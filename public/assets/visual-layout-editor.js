@@ -45,6 +45,22 @@
         if(j<0||j>=items.length) return false;
         [items[i],items[j]]=[items[j],items[i]];
     }
+    function choiceControl(label,options,value,callback) {
+        const wrap=el('label',label,'visual-range');
+        const select=el('select',null);
+        for(const option of options){
+            const node=el('option',option[0].toUpperCase()+option.slice(1));
+            node.value=option;node.selected=option===value;select.append(node);
+        }
+        select.addEventListener('change',()=>change(()=>callback(select.value)));
+        wrap.append(select);return wrap;
+    }
+    function textAppearance(node,item){
+        node.classList.add('vl-family-'+(item.font??'inherit'),'vl-color-'+(item.color??'inherit'),'vl-weight-'+(item.weight??'normal'));
+    }
+    function rowAppearance(node,row){
+        node.classList.add('vl-bg-'+(row.background??'none'),'vl-pad-'+(row.padding??0));
+    }
     function control(label,min,max,value,callback) {
         const wrap=el('label',label,'visual-range');
         const input=el('input',null); input.type='range'; input.min=min; input.max=max; input.value=value;
@@ -85,12 +101,14 @@
                 const grid=el('div',null,'visual-grid visual-preview-row');
                 grid.style.gridTemplateColumns=row.columns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
                 grid.style.gap=row.gap+'px';
+                rowAppearance(grid,row);
                 for(const column of row.columns){
                     const col=el('div',null,'visual-preview-column');
                     for(const item of column.elements){
                         if(item.type==='text'){
                             const node=el('div',item.text,'visual-preview-text');
                             node.style.fontSize=item.size+'px';node.style.textAlign=item.align;
+                            textAppearance(node,item);
                             col.append(node);
                         }else if(item.type==='image'){
                             if(!Number.isSafeInteger(item.asset_id)||item.asset_id<1)continue;
@@ -116,10 +134,13 @@
                 button('↓',()=>change(()=>move(doc.rows,ri,1))),
                 button('Duplicate row',()=>change(()=>duplicateRow(ri))),
                 button('Delete row',()=>change(()=>{doc.rows.splice(ri,1);})));
-            toolbar.append(control('Gap',0,64,row.gap,v=>{row.gap=v;}));
+            toolbar.append(control('Gap',0,64,row.gap,v=>{row.gap=v;}),
+                choiceControl('Background',['none','ink','slate','plum','burgundy','ivory'],row.background??'none',v=>{row.background=v;}),
+                control('Padding',0,64,row.padding??0,v=>{row.padding=v;}));
             const grid=el('div',null,'visual-grid');
             grid.style.gridTemplateColumns=row.columns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
             grid.style.gap=row.gap+'px';
+            rowAppearance(grid,row);
             row.columns.forEach((column,ci)=>{
                 const col=el('div',null,'visual-column');
                 const controls=el('div',null,'visual-toolbar');
@@ -165,6 +186,7 @@
                         const text=el('div',item.text,'visual-text');
                         text.contentEditable='plaintext-only';text.setAttribute('role','textbox');
                         text.setAttribute('aria-label','Edit text');text.style.fontSize=item.size+'px';text.style.textAlign=item.align;
+                        textAppearance(text,item);
                         let textSnapshot=null;
                         text.addEventListener('focus',()=>{textSnapshot=clone(doc);});
                         text.addEventListener('input',()=>{
@@ -178,7 +200,10 @@
                         const align=el('select',null);align.setAttribute('aria-label','Text alignment');
                         ['left','center','right'].forEach(v=>{const o=el('option',v);o.value=v;o.selected=item.align===v;align.append(o);});
                         align.addEventListener('change',()=>change(()=>{item.align=align.value;}));
-                        card.append(text,control('Font size',12,96,item.size,v=>{item.size=v;}),align);
+                        card.append(text,control('Font size',12,96,item.size,v=>{item.size=v;}),align,
+                            choiceControl('Typeface',['inherit','sans','serif','mono'],item.font??'inherit',v=>{item.font=v;}),
+                            choiceControl('Text color',['inherit','white','ink','gold','rose','violet','muted'],item.color??'inherit',v=>{item.color=v;}),
+                            choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}));
                     } else if(item.type==='image') {
                         const img=el('img',null,'visual-image');img.alt=item.alt;
                         img.src='/admin/design/asset/'+item.asset_id;img.style.width=item.width+'%';
