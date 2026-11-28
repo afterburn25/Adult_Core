@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+
+namespace AdultCore\Http;
+
+use AdultCore\Auth\AdminSession;
+use AdultCore\Auth\AdminAccounts;
+use AdultCore\Auth\RolePolicy;
+use AdultCore\Database\Connection;
+use AdultCore\Installer\InstallRateLimiter;
+use AdultCore\Licensing\LicenseManager;
+use AdultCore\Pro\MediaStore\ProMediaStorage;
+use AdultCore\UI\Layout;
+use Throwable;
+
+final class ProMediaStorageController
+{
+    public function __construct(private readonly string $root){}
+
+    public function handle(string $method,array $admin):void
+    {
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Robots-Tag: noindex, nofollow');
+        $edition=(new LicenseManager($this->root))->config()['edition']??'unknown';
+        if(!RolePolicy::allows($admin['role'],'site.settings.manage')||$edition!=='pro'){
+            $this->render(403,$edition,'<p>External media storage requires a Pro license and manager permission.</p>');return;
+        }
+        if(!in_array($method,['GET','POST'],true)){
+            header('Allow: GET, POST');$this->render(405,$edition,'<p>Method not allowed.</p>');return;
+        }
+        if($method==='POST'&&!AdminSession::csrfValid($_POST['csrf']??null)){
+            $this->render(403,$edition,'<p>Invalid session security token.</p>');return;
+        }
+        try{
+            $pdo=Connection::open($this->root);
+            if($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'){
+                $this->render(403,$edition,'<p>Installation edition does not match the license.</p>');return;
+            }
+            // Also checks signed installation identity and maintenance before
+            // opening any credential file.
+            $profiles=ProMediaStorage::profiles($this->root);
+            if($method==='POST'){
+                $action=$_POST['action']??null;
+                if($action==='verify'){
+                    $password=$_POST['manager_password']??null;
+                    if(!is_string($password)||$password===''||strlen($password)>72)
+                        throw new \RuntimeException('Invalid password confirmation.');
+                    (new InstallRateLimiter($this->root.'/storage'))->consume(
+                        'pro-media-stepup:'.(string)($_SERVER['REMOTE_ADDR']??'unknown'));
+                    $verified=(new AdminAccounts($pdo))->verifyCredentials($admin['email'],$password);
+                    if($verified===null||(int)$verified['id']!==$admin['id']
+                        ||!RolePolicy::allows($verified['role'],'site.settings.manage'))
+                        throw new \RuntimeException('Password confirmation failed.');
+                    AdminSession::markManagerVerified();
+                }elseif($action==='add'&&AdminSession::managerVerifiedRecently()){
+                    $id=$_POST['profile_id']??null;
+                    if(!is_string($id))throw new \RuntimeException('Invalid profile.');
+                    $profile=['type'=>'s3'];
+                    foreach(['host','region','bucket','access_key','secret_key'] as $field){
+                        if(!is_string($_POST[$field]??null))throw new \RuntimeException('Invalid profile.');
+                        $profile[$field]=$_POST[$field];
+                    }
+                    ProMediaStorage::addProfile($this->root,$id,$profile);
+                }else throw new \RuntimeException('Unsupported or unauthorized action.');
+                header('Location: /admin/pro-media-storage',true,303);return;
+            }
+            $e=static fn(string $s):string=>Layout::escape($s);
+            $csrf=$e(AdminSession::csrf());
+            $html='<p>Private per-site provider profiles. Configuration only; no provider connection, upload, streaming or purchase is enabled here.</p>'
+                .'<section class="panel"><h2>Configured profiles</h2><table class="page-table"><thead><tr><th>ID</th><th>Type</th><th>Endpoint</th><th>Bucket</th></tr></thead><tbody>';
+            foreach($profiles as $p){
+                $html.='<tr><td>'.$e($p['id']).'</td><td>'.$e($p['type']).'</td><td>'.$e($p['host']).'</td><td>'.$e($p['bucket']).'</td></tr>';
+            }
+            $html.='</tbody></table><p>Existing profile IDs cannot be changed or removed. Credentials are never displayed.</p></section>';
+            if(!AdminSession::managerVerifiedRecently()){
+                $html.='<section class="panel"><h2>Confirm manager password</h2><form method="post" action="/admin/pro-media-storage">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="verify">'
+                    .'<label>Manager password<input type="password" name="manager_password" required maxlength="72" autocomplete="current-password"></label>'
+                    .'<button type="submit">Confirm for 30 minutes</button></form></section>';
+            }else{
+                $html.='<section class="panel"><h2>Add S3-compatible provider</h2><p>Use a permitted provider and restricted read-only credentials. Remote connectivity is not yet verified.</p>'
+                    .'<form method="post" action="/admin/pro-media-storage"><input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="add">';
+                foreach(['profile_id'=>['Profile ID',40],'host'=>['HTTPS hostname (no scheme or path)',253],
+                    'region'=>['Region',40],'bucket'=>['Private bucket',63],'access_key'=>['Access key',128],
+                    'secret_key'=>['Secret key',256]] as $name=>[$label,$max]){
+                    $html.='<label>'.$label.'<input name="'.$name.'" type="'
+                        .(in_array($name,['access_key','secret_key'],true)?'password':'text')
+                        .'" maxlength="'.$max.'" required autocomplete="off"></label>';
+                }
+                $html.='<button type="submit">Save new private profile</button></form></section>';
+            }
+            $this->render(200,$edition,$html);
+        }catch(Throwable){
+            // Provider credentials and rejected input never appear in HTML.
+            $this->render(422,$edition,'<p>Storage configuration could not be verified or saved. Check the profile and try again.</p><p><a href="/admin/pro-media-storage">Return to configuration</a></p>');
+        }
+    }
+
+    private function render(int $status,string $edition,string $html):void
+    {
+        http_response_code($status);
+        echo Layout::admin('External media storage','<h1>External media storage</h1>'.$html,
+            '/admin/pro-media-storage',AdminSession::csrf(),$edition);
+    }
+}
