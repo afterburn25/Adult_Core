@@ -191,7 +191,7 @@ final class Layout
         $upgradeUrl = 'https://cajunwebpro.com'; // Placeholder until the verified upgrade URL exists.
         if ($role!=='moderator') {
         $nav .= '<div class="sidebar-group-label pro-feature-label">PRO FEATURES</div>';
-        foreach (['Video streaming', 'Live broadcasts', 'Real-time chat', 'Video processing'] as $proFeature) {
+        foreach (['Video streaming', 'Live broadcasts', 'Real-time chat', 'Video processing', 'External media storage', 'Purchased video downloads'] as $proFeature) {
             $nav .= '<div class="admin-nav-link pro-feature-locked" aria-disabled="true">'
                 . self::icon('puzzle') . '<span>' . self::escape($proFeature) . '</span>'
                 . '<small>' . ($edition === 'lite' ? 'Pro Version Only' : 'In development') . '</small></div>';
