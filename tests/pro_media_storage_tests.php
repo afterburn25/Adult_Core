@@ -3,10 +3,10 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Installer\InstallationState;
-use AdultCore\Pro\Storage\LocalMediaObjectStore;
-use AdultCore\Pro\Storage\MediaObjectStore;
-use AdultCore\Pro\Storage\ProMediaStorage;
-use AdultCore\Pro\Storage\S3MediaObjectStore;
+use AdultCore\Pro\MediaStore\LocalMediaObjectStore;
+use AdultCore\Pro\MediaStore\MediaObjectStore;
+use AdultCore\Pro\MediaStore\ProMediaStorage;
+use AdultCore\Pro\MediaStore\S3MediaObjectStore;
 use AdultCore\Release\BackupMaintenanceAdmission;
 
 $checks=0;

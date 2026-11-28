@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace AdultCore\Pro\Storage;
+namespace AdultCore\Pro\MediaStore;
 
 /** Internal exact byte-range reads. Storage never grants customer access. */
 interface MediaObjectStore

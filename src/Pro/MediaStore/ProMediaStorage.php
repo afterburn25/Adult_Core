@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace AdultCore\Pro\Storage;
+namespace AdultCore\Pro\MediaStore;
 
 use AdultCore\Pro\ProWorkerExecutionGuard;
 use RuntimeException;
