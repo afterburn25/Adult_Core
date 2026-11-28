@@ -57,7 +57,7 @@ final class ProMediaStorage
      * reassigned, deleted or silently changed. The HTTP caller must enforce
      * license, authenticated manager permission, CSRF and recent step-up.
      */
-    public static function addProfile(string $root,string $id,array $profile):void
+    public static function addProfile(string $root,string $id,#[\SensitiveParameter] array $profile):void
     {
         $guard=ProWorkerExecutionGuard::enter($root);
         $lock=null;$temp=null;$opened=null;
@@ -147,7 +147,7 @@ final class ProMediaStorage
             return $record;
     }
 
-    private static function buildProviders(string $root,array $record):array
+    private static function buildProviders(string $root,#[\SensitiveParameter] array $record):array
     {
             $providers=['local'=>new LocalMediaObjectStore($root)];
             foreach($record['providers'] as $id=>$p){
