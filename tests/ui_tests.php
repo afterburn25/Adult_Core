@@ -136,7 +136,7 @@ $liteStorage=Layout::admin('Dashboard','<p>Safe</p>','/admin',str_repeat('a',64)
 $proStorage=Layout::admin('Dashboard','<p>Safe</p>','/admin',str_repeat('a',64),'pro','owner');
 foreach(['External media storage','Purchased video downloads'] as $label){
     uiCheck(str_contains($liteStorage,'<span>'.$label.'</span><small>Pro Version Only</small>')
-        &&str_contains($proStorage,'<span>'.$label.'</span><small>In development</small>')
+        &&($label==='External media storage'?str_contains($proStorage,'href="/admin/pro-media-storage"'):str_contains($proStorage,'<span>'.$label.'</span><small>In development</small>'))
         &&!str_contains($moderator,$label),'Pro media feature visible but disabled on Lite; no premature Pro route or moderator access');
 }
 $empty = Layout::admin('Packages', '<p>Content</p>', '/admin/packages', null);
