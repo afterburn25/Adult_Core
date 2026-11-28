@@ -350,6 +350,32 @@ try {
     CutoutPlacement::migrate($pdo); // Interrupted/previous upgrades must be restart-safe.
     HighlightSchema::migrate($pdo);
     HighlightSchema::migrate($pdo);
+    // Real SQL coverage for the additive private visual draft table.
+    \AdultCore\Design\VisualLayoutDrafts::migrate($pdo);
+    $drafts=new \AdultCore\Design\VisualLayoutDrafts($pdo);
+    $initialDraft=$drafts->load();
+    if ($initialDraft['revision']!==1 || $initialDraft['layout']!==\AdultCore\Design\VisualLayout::empty()) {
+        throw new RuntimeException('Private visual layout default draft missing.');
+    }
+    $newLayout=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+        ['type'=>'text','text'=>'Local website draft','size'=>24,'align'=>'left']
+    ]]],'gap'=>16]]];
+    $layoutJson=json_encode($newLayout,JSON_THROW_ON_ERROR);
+    $drafts->save($layoutJson,1);
+    \AdultCore\Design\VisualLayoutDrafts::migrate($pdo);
+    if ($drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Repeated migration changed the saved visual draft.');
+    }
+    $refused=false;
+    try {$drafts->save($layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Stale layout draft was accepted.');
+    $invalid=$newLayout;
+    $invalid['rows'][0]['columns'][0]['elements'][]=['type'=>'image','asset_id'=>9007199254740991,'width'=>80,'alt'=>'Missing'];
+    $refused=false;
+    try {$drafts->save(json_encode($invalid,JSON_THROW_ON_ERROR),2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'existing local design image');}
+    if (!$refused || $drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Rejected layout changed the saved draft.');
+    }
     $testCards=HighlightSchema::defaults();
     $testCards[0]=['title'=>'Owner-made highlight','body'=>'Site-local title and text'];
     $cardsRepo=new DesignRepository($pdo);
