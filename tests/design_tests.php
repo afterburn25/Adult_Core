@@ -166,4 +166,19 @@ designCheck(str_contains($builder,'visual-clean-preview')&&str_contains($builder
 designCheck(str_contains($builder,"'/admin/design/asset/'")&&str_contains($source,'data-layout-json')
     &&str_contains($source,'layout_draft'),'Private preview and authenticated draft interface are wired');
 
+
+$renderer=\AdultCore\Design\VisualLayoutRenderer::class;
+$markup=$renderer::render($layout);
+designCheck(str_contains($markup,'&lt;b&gt;Plain text&lt;/b&gt;')&&!str_contains($markup,'<b>Plain text</b>'),'Structured text is escaped');
+designCheck(!str_contains($markup,'/design/asset/42'),'Renderer excludes images without independent public authorization');
+$markup=$renderer::render($layout,[42]);
+designCheck(str_contains($markup,'src="/design/asset/42"')&&str_contains($markup,'vl-width-80'),'Authorized decorative asset uses bounded size and existing delivery route');
+designCheck(str_contains($markup,'vl-col-7')&&str_contains($markup,'vl-col-5')&&str_contains($markup,'vl-gap-16')&&str_contains($markup,'vl-height-20'),'Structured dimensions are mapped to fixed CSS classes');
+designCheck(!str_contains($markup,'style=')&&!str_contains($markup,'<script'),'Renderer compatible with strict content security policy');
+$escaped=$layout;$escaped['rows'][0]['columns'][1]['elements'][0]['alt']='" onerror="alert(1)';
+$markup=$renderer::render($escaped,[42]);
+designCheck(str_contains($markup,'&quot; onerror=&quot;alert(1)')&&!str_contains($markup,'alt="" onerror='),'Image alternative text cannot escape the attribute');
+designCheck(str_contains($studioCSS,'.vl-gap-64{gap:64px}')&&str_contains($studioCSS,'.vl-font-96{font-size:96px}')
+    &&str_contains($studioCSS,'.vl-width-100{width:100%}')&&str_contains($studioCSS,'.vl-height-160{height:160px}'),'Maximum validated dimensions have matching style rules');
+
 echo "Passed $checks visual-design safety checks.\n";
