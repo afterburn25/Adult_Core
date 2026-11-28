@@ -94,6 +94,40 @@ try{
     $check(hash_file('sha256',$dir.'/'.$original.'.mp4')===$before
         &&hash_file('sha256',$dir.'/'.$normalized.'.mp4')===$normalizedHash
         &&ProJobReceiptAudit::inspect($root,$secret)['done_receipts']===1,'Source bytes unchanged and signed receipt done');
+    $read=static fn(string $relative,?string $siteKey=null)=>\AdultCore\Pro\PrivateHlsIntegrity::read($root,$bundle,$relative,$siteKey??$key);
+    $manifest=$dest.'/integrity.json';
+    $check(is_file($manifest)&&(fileperms($manifest)&0077)===0,'Site-signed owner-private integrity inventory published');
+    $check($read('master.m3u8')===['bytes'=>$master,'mime_type'=>'application/vnd.apple.mpegurl'],
+        'Only exact authenticated master bytes returned');
+    $segment=$dest.'/high/seg-00000.ts';
+    $segmentBytes=file_get_contents($segment);
+    $check($read('high/seg-00000.ts')===['bytes'=>$segmentBytes,'mime_type'=>'video/mp2t'],
+        'Exact authenticated MPEG-TS bytes returned');
+    $reject(static fn()=>$read('high/seg-00000.ts',str_repeat('0',64)),'Wrong site key refused');
+    $reject(static fn()=>$read('integrity.json'),'Private manifest cannot be requested as media');
+    $reject(static fn()=>$read('high/seg-00003.ts'),'Unregistered segment refused');
+    $reject(static fn()=>$read('../master.m3u8'),'Traversal refused');
+    $mutated=$segmentBytes;
+    $mutated[100]=chr(ord($mutated[100])^1);
+    file_put_contents($segment,$mutated);
+    $reject(static fn()=>$read('high/seg-00000.ts'),'Same-length tampered segment refused');
+    file_put_contents($segment,$segmentBytes);
+    chmod($segment,0644);
+    $reject(static fn()=>$read('high/seg-00000.ts'),'Nonprivate segment refused');
+    chmod($segment,0600);
+    $originalManifest=file_get_contents($manifest);
+    $record=json_decode($originalManifest,true,12,JSON_THROW_ON_ERROR);
+    $record['files']['high/seg-00000.ts']['sha256']=hash('sha256',$mutated);
+    file_put_contents($manifest,json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+    $reject(static fn()=>$read('master.m3u8'),'Tampered manifest refused even for unchanged master');
+    file_put_contents($manifest,$originalManifest);
+    $moved=$dir.'/'.$unused.'.hls';
+    rename($dest,$moved);
+    try{
+        $reject(static fn()=>\AdultCore\Pro\PrivateHlsIntegrity::read($root,$unused,'master.m3u8',$key),
+            'Manifest copied or moved to another bundle key refused');
+    }finally{rename($moved,$dest);}
+    $check($read('high/seg-00000.ts')['bytes']===$segmentBytes,'Restored signed bundle verifies');
     $masterHash=hash_file('sha256',$dest.'/master.m3u8');
     $reject(static fn()=>$hls->render($normalized,$bundle),'Existing bundle cannot be overwritten');
     $check(hash_file('sha256',$dest.'/master.m3u8')===$masterHash,'Existing bundle intact');
