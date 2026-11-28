@@ -63,6 +63,20 @@ try{
     chmod($profile,0644);
     $reject(static fn()=>ProMediaStorage::fromPrivateConfig($root),'World-readable provider credentials refused');
     chmod($profile,0600);
+    $listed=ProMediaStorage::profiles($root);
+    $check(count($listed)===3&&!str_contains(json_encode($listed),'test-secret-key-only')
+        &&!str_contains(json_encode($listed),'TESTACCESS123'),'Profile listing never exposes credentials');
+    $prior=file_get_contents($profile);
+    $reject(static fn()=>ProMediaStorage::addProfile($root,'remote-one',$config['providers']['remote-two']),
+        'Existing profile identity cannot be replaced');
+    $check(file_get_contents($profile)===$prior,'Rejected replacement preserves exact prior config');
+    ProMediaStorage::addProfile($root,'remote-three',$config['providers']['remote-two']);
+    $check(count(ProMediaStorage::profiles($root))===4&&(fileperms($profile)&0077)===0,
+        'New private profile atomically saved');
+    $saved=file_get_contents($profile);
+    $bad=$config['providers']['remote-two'];$bad['host']='http://bad.example.com';
+    $reject(static fn()=>ProMediaStorage::addProfile($root,'bad-profile',$bad),'Invalid profile refused');
+    $check(file_get_contents($profile)===$saved,'Invalid addition leaves configuration unchanged');
     $check($storage->read('local',$key,2,4)==='2345','Pro local exact byte range');
     $check($storage->read('remote-test',$key,2,4)==='cdef'&&$fake->calls===1,'Pro server-selected remote profile');
     $reject(static fn()=>$storage->read('unknown',$key,0,1),'Unknown provider refused');
