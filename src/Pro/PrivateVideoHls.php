@@ -101,6 +101,11 @@ final class PrivateVideoHls
                     .',RESOLUTION='.$report['width'].'x'.$report['height']."\n".$name."/index.m3u8\n";
             }
             $this->writePrivate($stage.'/master.m3u8',$master);
+            // The Pro lifetime guard has already validated the installed
+            // signed site identity. Bind every validated file to that site.
+            $key=require $root.'/config/app-key.php';
+            if(!is_string($key))throw new RuntimeException('Private HLS signing key unavailable.');
+            PrivateHlsIntegrity::seal($stage,$bundleKey,$key,count($low['durations']));
             $bytes=$this->checkBudget($stage);
             $after=$this->privateStat($input);
             if(!$this->same($input,$before))throw new RuntimeException('Normalized input identity changed.');
