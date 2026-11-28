@@ -67,7 +67,7 @@ try {
     foreach ([
         'storage/license-cache.json','storage/.license-update-pending',
         'storage/packages/module-licenses/.lock','config/app-key.php',
-        'config/license.php','config/database.php','config/verification.php',
+        'config/license.php','config/database.php','config/verification.php','config/pro-media-storage.json',
     ] as $secret) {
         $check($zip->locateName($secret)===false,'No private customer file '.$secret);
     }
