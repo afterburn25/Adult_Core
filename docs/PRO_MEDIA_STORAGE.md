@@ -42,3 +42,7 @@ The supplied CI tests are disposable local fixtures and a deterministic Signatur
 ## Administrator configuration
 
 The licensed Pro owner/admin route `/admin/pro-media-storage` lists credential-free profile summaries and allows creation of new S3-compatible profiles using a recent manager password confirmation, CSRF and edition checks. It never connects to the endpoint while saving. Existing profile IDs cannot be modified or removed in this increment. Lite displays the feature disabled; moderators have no management access. Private configuration publication is serialized and atomically replaces the prior JSON; no credential values are rendered back to the browser. Provider testing, rotation, deletion and asset migration remain pending.
+
+## Verified exact-range reads
+
+`ProMediaStorage::readVerified()` checks the exact returned bytes against a lowercase SHA-256 digest obtained from authenticated server-side metadata. It retains the existing Pro edition, maintenance, key and range checks and rejects same-length corrupt data. Never trust client-supplied hashes or use this primitive as proof of purchase, consent, or authorization. A trusted asset inventory and independent per-request authorization remain prerequisites to HTTP delivery. Google Drive's published abuse policies prohibit distribution of sexually explicit material and using Drive as a CDN substitute: https://support.google.com/docs/answer/148505 . Use storage providers that explicitly permit the intended content and distribution.
