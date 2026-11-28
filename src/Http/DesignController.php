@@ -300,6 +300,10 @@ final class DesignController
         }
         $html.='<button class="button-secondary" type="button" data-action="undo" disabled>Undo</button>'
             .'<button class="button-secondary" type="button" data-action="redo" disabled>Redo</button></div>'
+            .'<div class="visual-toolbar" aria-label="Insert starter section">'
+            .'<button class="button-secondary" type="button" data-layout-template="intro">+ Intro section</button>'
+            .'<button class="button-secondary" type="button" data-layout-template="two-column">+ Two-column section</button>'
+            .'<button class="button-secondary" type="button" data-layout-template="three-column">+ Three-column section</button></div>'
             .'<label>Image to insert <select data-layout-assets><option value="">Select an uploaded image</option>';
         foreach ($repo->assets() as $asset) {
             $id=(int)$asset['id'];
