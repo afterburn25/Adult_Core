@@ -132,6 +132,13 @@ uiCheck(!str_contains($moderator,'PRO FEATURES')
     && !str_contains($moderator,'Buy Pro license'),
     'Moderator does not receive privileged edition controls');
 
+$liteStorage=Layout::admin('Dashboard','<p>Safe</p>','/admin',str_repeat('a',64),'lite','owner');
+$proStorage=Layout::admin('Dashboard','<p>Safe</p>','/admin',str_repeat('a',64),'pro','owner');
+foreach(['External media storage','Purchased video downloads'] as $label){
+    uiCheck(str_contains($liteStorage,'<span>'.$label.'</span><small>Pro Version Only</small>')
+        &&str_contains($proStorage,'<span>'.$label.'</span><small>In development</small>')
+        &&!str_contains($moderator,$label),'Pro media feature visible but disabled on Lite; no premature Pro route or moderator access');
+}
 $empty = Layout::admin('Packages', '<p>Content</p>', '/admin/packages', null);
 uiCheck(!str_contains($empty, 'action="/admin/logout"'), 'No logout action without valid CSRF');
 uiCheck(str_contains($empty, 'href="/admin/packages" aria-current="page"'), 'Packages highlighted');
