@@ -306,7 +306,12 @@ final class DesignController
             if ($id>9007199254740991) continue;
             $html.='<option value="'.$id.'">Image #'.$id.((int)$asset['public_ok']===1?' — public-safe':' — private preview').'</option>';
         }
-        $html.='</select></label><div class="visual-canvas" data-layout-canvas></div>'
+        $html.='</select></label><div class="visual-toolbar visual-preview-controls" aria-label="Layout preview">'
+            .'<button class="button-secondary" type="button" data-preview-size="desktop" aria-pressed="true">Desktop</button>'
+            .'<button class="button-secondary" type="button" data-preview-size="tablet" aria-pressed="false">Tablet</button>'
+            .'<button class="button-secondary" type="button" data-preview-size="phone" aria-pressed="false">Phone</button>'
+            .'<button class="button-secondary" type="button" data-preview-toggle aria-pressed="false">Clean preview</button></div>'
+            .'<div class="visual-preview-viewport"><div class="visual-canvas" data-layout-canvas></div></div>'
             .'<p role="status" data-layout-status>'.(($_GET['result']??null)==='layout-saved'?'Private layout draft saved.':'Add a row to begin, or edit your saved draft.').'</p>'
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
