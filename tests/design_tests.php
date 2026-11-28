@@ -187,4 +187,29 @@ designCheck(str_contains($builder,'Move element to another column')&&str_contain
     'Keyboard-accessible cross-column movement checks destination capacity');
 designCheck(str_contains($builder,'Invalid or oversized image description')&&str_contains($builder,'TextEncoder'),
     'Editor validates image descriptions by UTF-8 byte length');
+
+$styled=$layout;
+$styled['rows'][0]['background']='burgundy';
+$styled['rows'][0]['padding']=24;
+$styled['rows'][0]['columns'][0]['elements'][0]['font']='serif';
+$styled['rows'][0]['columns'][0]['elements'][0]['color']='gold';
+$styled['rows'][0]['columns'][0]['elements'][0]['weight']='bold';
+designCheck($layoutClass::decode(json_encode($styled,JSON_THROW_ON_ERROR))===$styled,'Optional appearance settings survive round trip');
+$markup=$renderer::render($styled);
+designCheck(str_contains($markup,'vl-bg-burgundy vl-pad-24')&&str_contains($markup,'vl-family-serif vl-color-gold vl-weight-bold'),
+    'Validated styles reach the server renderer');
+$invalidStyles=[];
+$bad=$styled;$bad['rows'][0]['background']='url(https://example.invalid)';$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['padding']=65;$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['columns'][0]['elements'][0]['font']='serif onclick=alert(1)';$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['columns'][0]['elements'][0]['color']=null;$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['columns'][0]['elements'][0]['weight']='900';$invalidStyles[]=$bad;
+foreach($invalidStyles as $bad){
+    $rejected=false;
+    try{$layoutClass::validate($bad);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Unsafe appearance settings refused');
+}
+designCheck(str_contains($builder,'function textAppearance')&&str_contains($builder,'function rowAppearance')
+    &&str_contains($studioCSS,'.vl-bg-burgundy{')&&str_contains($studioCSS,'.vl-pad-64{padding:64px}'),
+    'Appearance controls and styles are shared across editor and preview');
 echo "Passed $checks visual-design safety checks.\n";
