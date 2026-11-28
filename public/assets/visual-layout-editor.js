@@ -22,7 +22,7 @@
     function sync() {
         field.value=JSON.stringify(doc);
         save.disabled=new TextEncoder().encode(field.value).length>131072;
-        root.querySelectorAll('[data-add-columns]').forEach(b=>{b.disabled=preview;});
+        root.querySelectorAll('[data-add-columns],[data-layout-template]').forEach(b=>{b.disabled=preview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
@@ -88,6 +88,21 @@
         if(index===0)target.elements.unshift(...source.elements);
         else target.elements.push(...source.elements);
         row.columns.splice(index,1);
+    }
+    function insertTemplate(key) {
+        const text=(value,size,weight='normal')=>({type:'text',text:value,size,align:'left',weight});
+        const column=(width,heading,body)=>({width,elements:[text(heading,28,'bold'),text(body,16)]});
+        const templates={
+            intro:{columns:[{width:12,elements:[text('Welcome',48,'bold'),text('Introduce your website here.',20)]}],gap:16,padding:24,background:'ink'},
+            'two-column':{columns:[column(6,'About','Add a short introduction.'),column(6,'Discover more','Add information here.')],gap:24,padding:16},
+            'three-column':{columns:[column(4,'First highlight','Add your text.'),column(4,'Second highlight','Add your text.'),column(4,'Third highlight','Add your text.')],gap:16,padding:16}
+        };
+        if(!Object.prototype.hasOwnProperty.call(templates,key))return false;
+        const row=templates[key];
+        if(doc.rows.length>=30||elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200){
+            say('Layout limit reached.');return false;
+        }
+        doc.rows.push(row);
     }
     function duplicateRow(index) {
         const row=doc.rows[index];
@@ -298,6 +313,7 @@
         previewToggle.textContent=preview?'Return to editing':'Clean preview';
         sync();render();
     });
+    root.querySelectorAll('[data-layout-template]').forEach(b=>b.addEventListener('click',()=>change(()=>insertTemplate(b.dataset.layoutTemplate))));
     root.querySelectorAll('[data-add-columns]').forEach(b=>b.addEventListener('click',()=>change(()=>{
         const count=Number(b.dataset.addColumns);
         if(doc.rows.length>=30||![1,2,3,4,5,6].includes(count)){say('Row limit reached.');return false;}
