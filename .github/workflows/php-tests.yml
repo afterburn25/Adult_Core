@@ -79,6 +79,8 @@ jobs:
           php tests/pro_video_thumbnail_tests.php
       - name: Real FFmpeg private synthetic MP4 transcoding
         run: php tests/pro_video_transcode_tests.php
+      - name: Real FFmpeg private adaptive HLS preparation
+        run: php tests/pro_video_hls_tests.php
       - name: Pro-only local and S3 private media storage boundaries
         run: php tests/pro_media_storage_tests.php
       - name: Lite shared-host / Pro VPS deployment preflight safety tests
