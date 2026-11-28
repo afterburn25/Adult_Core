@@ -23,3 +23,6 @@
 
 # Private Cajun Web Pro activation credential (never include in releases).
 /config/license.php
+
+# Per-site Pro-only remote media provider credentials
+/config/pro-media-storage.json
