@@ -93,7 +93,7 @@ try {
         'storage/packages/module-licenses/paid-chat.php','storage/packages/module-licenses/paid-chat.json'] as $candidate){
         backupAssert(SiteBackup::safePath($candidate),'Allowed private path: '.$candidate);
     }
-    foreach(['../../public/index.php','config/database.php','config/../public/index.php','storage/sessions/secret',
+    foreach(['../../public/index.php','config/database.php','config/pro-media-storage.json','config/../public/index.php','storage/sessions/secret',
         'storage/member-sessions/cookie','storage/pro-video-work/.thumbnail-interrupted.jpg','storage/pro-video-work/.transcode-interrupted.mp4','storage/.license-update.lock','storage/.license-update-pending','storage/.edition-upgrade-pending','storage/install-audit.jsonl',
         'storage/packages/module-licenses/.lock','storage/packages/module-licenses/.pending-paid-chat',
         'config/trusted-publishers/../app-key.php','storage//empty','storage/private-media/a\\b'] as $candidate){
