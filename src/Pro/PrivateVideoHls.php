@@ -161,7 +161,15 @@ final class PrivateVideoHls
         $this->privateStat($dir,true);
         $path=$dir.'/index.m3u8';$stat=$this->privateStat($path);
         if($stat['size']<1||$stat['size']>16384)throw new RuntimeException('Invalid HLS playlist size.');
-        $raw=file_get_contents($path,false,null,0,16385);
+        $fp=@fopen($path,'rb');
+        if(!is_resource($fp))throw new RuntimeException('Cannot open private playlist.');
+        try{
+            $opened=fstat($fp);
+            if(!is_array($opened)||!$this->same($path,$opened)
+                ||(function_exists('fsync')&&!fsync($fp)))
+                throw new RuntimeException('Private playlist identity or sync failed.');
+            $raw=stream_get_contents($fp,16385);
+        }finally{fclose($fp);}
         if(!is_string($raw)||strlen($raw)!==$stat['size'])throw new RuntimeException('Cannot read HLS playlist.');
         $lines=explode("\n",rtrim($raw,"\n"));
         if(array_slice($lines,0,2)!==['#EXTM3U','#EXT-X-VERSION:6']
@@ -202,13 +210,18 @@ final class PrivateVideoHls
         return ['durations'=>$durations,'bandwidth'=>$bandwidth];
     }
 
-    private function checkBudget(string $stage):int
+    private function checkBudget(string $stage,bool $writing=false):int
     {
         $bytes=0;$seen=0;
         $walk=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($stage,\FilesystemIterator::SKIP_DOTS));
         foreach($walk as $entry){
             if(++$seen>2*(self::MAX_SEGMENTS+2)+1)throw new RuntimeException('HLS file count exceeds budget.');
-            $s=$this->privateStat($entry->getPathname());
+            $path=$entry->getPathname();
+            clearstatcache(true,$path);
+            // FFmpeg may rename a transient playlist during a live scan.
+            // Final validation still rejects missing or unexpected files.
+            if($writing&&@lstat($path)===false)continue;
+            $s=$this->privateStat($path);
             $bytes+=$s['size'];
             if($bytes>self::MAX_BUNDLE)throw new RuntimeException('HLS bundle exceeds output budget.');
         }
@@ -273,7 +286,7 @@ final class PrivateVideoHls
                     if(!is_string($chunk)||strlen($raw.$chunk)>65536)throw new RuntimeException('Probe output exceeded limit.');
                     $raw.=$chunk;
                 }
-                if($stage!==null)$this->checkBudget($stage);
+                if($stage!==null)$this->checkBudget($stage,true);
                 $status=proc_get_status($proc);
                 if(!$status['running'])break;
                 if(hrtime(true)>=$deadline)throw new RuntimeException('Private HLS processing exceeded deadline.');
