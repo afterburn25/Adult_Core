@@ -27,6 +27,24 @@ final class S3MediaObjectStore implements MediaObjectStore
             throw new RuntimeException('Invalid private S3 storage configuration.');
     }
 
+    /** Keep accidental object dumps from exposing static credentials. */
+    public function __debugInfo():array
+    {
+        return ['host'=>$this->host,'region'=>$this->region,'bucket'=>$this->bucket,
+            'accessKey'=>'[redacted]','secretKey'=>'[redacted]'];
+    }
+
+    /** Provider instances contain secrets and must never be serialized. */
+    public function __serialize():array
+    {
+        throw new RuntimeException('Private storage providers cannot be serialized.');
+    }
+
+    public function __unserialize(array $data):void
+    {
+        throw new RuntimeException('Private storage providers cannot be unserialized.');
+    }
+
     /** Pure Signature V4 request construction; never log the returned headers. */
     public function signedRequest(string $key,int $offset,int $length,\DateTimeImmutable $now):array
     {
