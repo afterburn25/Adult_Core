@@ -220,8 +220,10 @@ final class PrivateVideoHls
             clearstatcache(true,$path);
             // FFmpeg may rename a transient playlist during a live scan.
             // Final validation still rejects missing or unexpected files.
-            if($writing&&@lstat($path)===false)continue;
-            $s=$this->privateStat($path);
+            $s=@lstat($path);
+            if($writing&&$s===false)continue;
+            if(!is_array($s)||($s['mode']&0170000)!==0100000||($s['mode']&0077)!==0)
+                throw new RuntimeException('Unsafe HLS stage file.');
             $bytes+=$s['size'];
             if($bytes>self::MAX_BUNDLE)throw new RuntimeException('HLS bundle exceeds output budget.');
         }
