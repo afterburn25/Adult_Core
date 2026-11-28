@@ -44,7 +44,25 @@ try{
     $reject(static fn()=>$storage->read('local',$key,2,4),'Lite cannot use the Pro local video storage registry');
     $reject(static fn()=>$storage->read('remote-test',$key,2,4),'Lite cannot dispatch a remote storage operation');
     $check($fake->calls===0,'Lite denial precedes remote calls');
+    $profile=$root.'/config/pro-media-storage.json';
+    file_put_contents($profile,'malformed-private-profile');chmod($profile,0600);
+    $reject(static fn()=>ProMediaStorage::fromPrivateConfig($root),'Lite cannot load remote profile configuration');
     file_put_contents($state,InstallationState::encode('pro',$appKey));
+    $reject(static fn()=>ProMediaStorage::fromPrivateConfig($root),'Malformed remote profile refused on Pro');
+    unlink($profile);
+    $check(ProMediaStorage::fromPrivateConfig($root)->read('local',$key,2,4)==='2345','Absent profiles default to private local storage only');
+    $config=['schema'=>'adult-core-pro-storage-v1','providers'=>[
+        'remote-one'=>['type'=>'s3','host'=>'objects.example.com','region'=>'us-east-1','bucket'=>'private-video',
+            'access_key'=>'TESTACCESS123','secret_key'=>'test-secret-key-only'],
+        'remote-two'=>['type'=>'s3','host'=>'objects.example.net','region'=>'us-east-1','bucket'=>'second-video',
+            'access_key'=>'TESTACCESS456','secret_key'=>'other-test-secret-only'],
+    ]];
+    file_put_contents($profile,json_encode($config,JSON_THROW_ON_ERROR));chmod($profile,0600);
+    $check(ProMediaStorage::fromPrivateConfig($root)->read('local',$key,2,4)==='2345',
+        'Multiple private provider profiles load without external requests');
+    chmod($profile,0644);
+    $reject(static fn()=>ProMediaStorage::fromPrivateConfig($root),'World-readable provider credentials refused');
+    chmod($profile,0600);
     $check($storage->read('local',$key,2,4)==='2345','Pro local exact byte range');
     $check($storage->read('remote-test',$key,2,4)==='cdef'&&$fake->calls===1,'Pro server-selected remote profile');
     $reject(static fn()=>$storage->read('unknown',$key,0,1),'Unknown provider refused');
