@@ -295,7 +295,7 @@ final class DesignController
             .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
             .'<input type="hidden" name="layout_json" data-layout-json value="'.self::e($json).'">'
             .'<div class="visual-toolbar" aria-label="Add a row">';
-        foreach ([1,2,3,4,6] as $count) {
+        foreach ([1,2,3,4,5,6] as $count) {
             $html.='<button class="button-secondary" type="button" data-add-columns="'.$count.'">+ '.$count.' column'.($count===1?'':'s').'</button>';
         }
         $html.='<button class="button-secondary" type="button" data-action="undo" disabled>Undo</button>'
