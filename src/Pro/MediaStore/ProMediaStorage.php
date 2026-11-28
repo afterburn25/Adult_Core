@@ -59,6 +59,17 @@ final class ProMediaStorage
      */
     public static function addProfile(string $root,string $id,#[\SensitiveParameter] array $profile):void
     {
+        self::mutateProfile($root,$id,$profile,false);
+    }
+
+    /** Rotate credentials only; endpoint, region, bucket and ID are immutable. */
+    public static function rotateCredentials(string $root,string $id,#[\SensitiveParameter] string $accessKey,#[\SensitiveParameter] string $secretKey):void
+    {
+        self::mutateProfile($root,$id,['access_key'=>$accessKey,'secret_key'=>$secretKey],true);
+    }
+
+    private static function mutateProfile(string $root,string $id,#[\SensitiveParameter] array $profile,bool $rotate):void
+    {
         $guard=ProWorkerExecutionGuard::enter($root);
         $lock=null;$temp=null;$opened=null;
         try{
@@ -74,10 +85,17 @@ final class ProMediaStorage
                 throw new RuntimeException('Storage profile mutex unavailable.');
             $record=self::loadRecord($root);
             self::buildProviders($root,$record);
-            if($id==='local'||isset($record['providers'][$id])||count($record['providers'])>=31)
-                throw new RuntimeException('Storage profile ID already exists or profile limit reached.');
             $next=$record;
-            $next['providers'][$id]=$profile;
+            if($rotate){
+                if($id==='local'||!isset($record['providers'][$id]))
+                    throw new RuntimeException('Remote storage profile unavailable.');
+                $next['providers'][$id]['access_key']=$profile['access_key'];
+                $next['providers'][$id]['secret_key']=$profile['secret_key'];
+            }else{
+                if($id==='local'||isset($record['providers'][$id])||count($record['providers'])>=31)
+                    throw new RuntimeException('Storage profile ID already exists or profile limit reached.');
+                $next['providers'][$id]=$profile;
+            }
             self::buildProviders($root,$next);
             $raw=json_encode($next,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
             if(strlen($raw)>65536)throw new RuntimeException('Private storage profile budget exceeded.');
