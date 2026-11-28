@@ -17,13 +17,16 @@ final class VisualLayoutRenderer
         $layout=VisualLayout::validate($document);
         $html='<section class="structured-layout site-container" aria-label="Page content">';
         foreach ($layout['rows'] as $row) {
-            $html.='<div class="structured-row vl-gap-'.$row['gap'].'">';
+            $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
+                .' vl-pad-'.($row['padding']??0).'">';
             foreach ($row['columns'] as $column) {
                 $html.='<div class="structured-column vl-col-'.$column['width'].'">';
                 foreach ($column['elements'] as $element) {
                     switch ($element['type']) {
                         case 'text':
-                            $html.='<div class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align'].'">'
+                            $html.='<div class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
+                                .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
+                                .' vl-weight-'.($element['weight']??'normal').'">'
                                 .Layout::escape($element['text']).'</div>';
                             break;
                         case 'image':
