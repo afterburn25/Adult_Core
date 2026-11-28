@@ -606,3 +606,16 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
 .visual-range input {width:min(100%,110px);accent-color:var(--accent)}
 .visual-layout-editor [data-layout-save] {justify-self:start}
 @media(max-width:760px){.visual-grid {grid-template-columns:minmax(0,1fr)!important}.visual-row,.visual-column {padding:8px}}
+
+/* Device-width simulations for the private visual layout canvas. */
+.visual-preview-viewport {min-width:0;overflow:auto;padding:8px 0}
+.visual-canvas {width:100%;margin-inline:auto;box-sizing:border-box}
+.visual-canvas[data-viewport=tablet] {width:min(768px,100%)}
+.visual-canvas[data-viewport=phone] {width:min(390px,100%)}
+.visual-canvas[data-viewport=phone] .visual-grid {grid-template-columns:minmax(0,1fr)!important}
+.visual-preview-controls button[aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.visual-clean-preview {padding:24px;background:#0e0c0d;color:#f6f5fc;border:1px solid var(--border);border-radius:12px}
+.visual-preview-row {margin-top:0}
+.visual-preview-column {min-width:0;display:flex;flex-direction:column;gap:12px}
+.visual-preview-text {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}
+.visual-clean-preview .visual-image {border:0}
