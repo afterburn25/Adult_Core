@@ -181,4 +181,10 @@ designCheck(str_contains($markup,'&quot; onerror=&quot;alert(1)')&&!str_contains
 designCheck(str_contains($studioCSS,'.vl-gap-64{gap:64px}')&&str_contains($studioCSS,'.vl-font-96{font-size:96px}')
     &&str_contains($studioCSS,'.vl-width-100{width:100%}')&&str_contains($studioCSS,'.vl-height-160{height:160px}'),'Maximum validated dimensions have matching style rules');
 
+designCheck(str_contains($builder,'function duplicateRow')&&str_contains($builder,'function duplicateElement')
+    &&str_contains($builder,'elementCount()'),'Duplication honors layout element limits');
+designCheck(str_contains($builder,'Move element to another column')&&str_contains($builder,'target.length>=20'),
+    'Keyboard-accessible cross-column movement checks destination capacity');
+designCheck(str_contains($builder,'Invalid or oversized image description')&&str_contains($builder,'TextEncoder'),
+    'Editor validates image descriptions by UTF-8 byte length');
 echo "Passed $checks visual-design safety checks.\n";
