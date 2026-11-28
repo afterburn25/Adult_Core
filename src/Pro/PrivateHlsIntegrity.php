@@ -84,6 +84,21 @@ final class PrivateHlsIntegrity
         $storage=$site.'/storage';$workspace=$storage.'/pro-video-work';$bundle=$workspace.'/'.$bundleKey.'.hls';
         foreach([$storage,$workspace,$bundle] as $d)self::directory($d);
         $raw=self::readPrivate($bundle,self::NAME,self::MAX_MANIFEST);
+        $record=self::verifyManifest($raw,$bundleKey,$appKey);
+        $expected=$record['files'][$relative]??null;
+        if(!is_array($expected))throw new RuntimeException('Requested HLS file is not registered in the signed bundle.');
+        $bytes=self::readPrivate($bundle,$relative,$expected['bytes']);
+        if(strlen($bytes)!==$expected['bytes']||!hash_equals($expected['sha256'],hash('sha256',$bytes)))
+            throw new RuntimeException('Private HLS file integrity mismatch.');
+        return ['bytes'=>$bytes,'mime_type'=>str_ends_with($relative,'.m3u8')?'application/vnd.apple.mpegurl':'video/mp2t'];
+    }
+
+    /** Authenticate a bounded inventory received from a configured private provider. */
+    public static function verifyManifest(string $raw,string $bundleKey,string $appKey):array
+    {
+        self::validateKeys($bundleKey,$appKey);
+        if(strlen($raw)<1||strlen($raw)>self::MAX_MANIFEST)
+            throw new RuntimeException('Invalid HLS manifest size.');
         try{$record=json_decode($raw,true,12,JSON_THROW_ON_ERROR);}
         catch(\JsonException){throw new RuntimeException('Invalid HLS manifest JSON.');}
         if(!is_array($record)||array_keys($record)!==['schema','bundle_key','segments_per_rendition','files','mac']
@@ -103,12 +118,7 @@ final class PrivateHlsIntegrity
             $total+=$file['bytes'];
             if($total>self::MAX_BUNDLE)throw new RuntimeException('Signed HLS bundle exceeds byte budget.');
         }
-        $expected=$record['files'][$relative]??null;
-        if(!is_array($expected))throw new RuntimeException('Requested HLS file is not registered in the signed bundle.');
-        $bytes=self::readPrivate($bundle,$relative,$expected['bytes']);
-        if(strlen($bytes)!==$expected['bytes']||!hash_equals($expected['sha256'],hash('sha256',$bytes)))
-            throw new RuntimeException('Private HLS file integrity mismatch.');
-        return ['bytes'=>$bytes,'mime_type'=>str_ends_with($relative,'.m3u8')?'application/vnd.apple.mpegurl':'video/mp2t'];
+        return $record;
     }
 
     private static function validateKeys(string $bundleKey,string $appKey):void
