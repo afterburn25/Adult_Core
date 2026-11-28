@@ -12,7 +12,9 @@
     try { doc=JSON.parse(field.value); } catch { status.textContent='Invalid saved layout. Reload before editing.'; return; }
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
-    let drag=null;
+    let drag=null, preview=false;
+    let viewport='desktop';
+    const previewToggle=root.querySelector('[data-preview-toggle]');
     const clone=value=>JSON.parse(JSON.stringify(value));
     const say=message=>{status.textContent=message;};
     function sync() {
@@ -63,6 +65,37 @@
     }
     function render() {
         canvas.replaceChildren();
+        canvas.classList.toggle('visual-clean-preview',preview);
+        canvas.dataset.viewport=viewport;
+        if(preview){
+            for(const row of doc.rows){
+                const grid=el('div',null,'visual-grid visual-preview-row');
+                grid.style.gridTemplateColumns=row.columns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
+                grid.style.gap=row.gap+'px';
+                for(const column of row.columns){
+                    const col=el('div',null,'visual-preview-column');
+                    for(const item of column.elements){
+                        if(item.type==='text'){
+                            const node=el('div',item.text,'visual-preview-text');
+                            node.style.fontSize=item.size+'px';node.style.textAlign=item.align;
+                            col.append(node);
+                        }else if(item.type==='image'){
+                            if(!Number.isSafeInteger(item.asset_id)||item.asset_id<1)continue;
+                            const img=el('img',null,'visual-image');
+                            img.src='/admin/design/asset/'+item.asset_id;
+                            img.alt=item.alt;img.style.width=item.width+'%';col.append(img);
+                        }else if(item.type==='spacer'){
+                            const spacer=el('div',null);spacer.style.height=item.height+'px';
+                            spacer.setAttribute('aria-hidden','true');col.append(spacer);
+                        }
+                    }
+                    grid.append(col);
+                }
+                canvas.append(grid);
+            }
+            if(!doc.rows.length)canvas.append(el('p','This layout is empty.','muted'));
+            return;
+        }
         doc.rows.forEach((row,ri)=>{
             const section=el('section',null,'visual-row');
             const toolbar=el('div',null,'visual-toolbar');
@@ -168,6 +201,19 @@
             target.splice(index,0,item);
         });
     }
+    root.querySelectorAll('[data-preview-size]').forEach(b=>b.addEventListener('click',()=>{
+        const size=b.dataset.previewSize;
+        if(!['desktop','tablet','phone'].includes(size))return;
+        viewport=size;
+        root.querySelectorAll('[data-preview-size]').forEach(option=>option.setAttribute('aria-pressed',String(option===b)));
+        render();
+    }));
+    if(previewToggle)previewToggle.addEventListener('click',()=>{
+        preview=!preview;drag=null;
+        previewToggle.setAttribute('aria-pressed',String(preview));
+        previewToggle.textContent=preview?'Return to editing':'Clean preview';
+        render();
+    });
     root.querySelectorAll('[data-add-columns]').forEach(b=>b.addEventListener('click',()=>change(()=>{
         const count=Number(b.dataset.addColumns);
         if(doc.rows.length>=30||![1,2,3,4,6].includes(count)){say('Row limit reached.');return false;}
