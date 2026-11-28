@@ -20,6 +20,7 @@
     function sync() {
         field.value=JSON.stringify(doc);
         save.disabled=new TextEncoder().encode(field.value).length>131072;
+        root.querySelectorAll('[data-add-columns]').forEach(b=>{b.disabled=preview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
@@ -52,8 +53,20 @@
         input.addEventListener('change',()=>change(()=>callback(Number(input.value))));
         wrap.append(input,out); return wrap;
     }
+    const elementCount=()=>doc.rows.reduce((n,r)=>n+r.columns.reduce((m,c)=>m+c.elements.length,0),0);
+    function duplicateRow(index) {
+        const row=doc.rows[index];
+        if(doc.rows.length>=30||elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200){
+            say('Layout limit reached.');return false;
+        }
+        doc.rows.splice(index+1,0,clone(row));
+    }
+    function duplicateElement(column,index) {
+        if(elementCount()>=200||column.elements.length>=20){say('Element limit reached.');return false;}
+        column.elements.splice(index+1,0,clone(column.elements[index]));
+    }
     function addElement(column,type) {
-        const count=doc.rows.reduce((n,r)=>n+r.columns.reduce((m,c)=>m+c.elements.length,0),0);
+        const count=elementCount();
         if(count>=200||column.elements.length>=20){say('Element limit reached.');return false;}
         if(type==='text')column.elements.push({type,text:'Edit this text',size:24,align:'left'});
         else if(type==='spacer')column.elements.push({type,height:24});
@@ -101,6 +114,7 @@
             const toolbar=el('div',null,'visual-toolbar');
             toolbar.append(el('strong','Row '+(ri+1)),button('↑',()=>change(()=>move(doc.rows,ri,-1))),
                 button('↓',()=>change(()=>move(doc.rows,ri,1))),
+                button('Duplicate row',()=>change(()=>duplicateRow(ri))),
                 button('Delete row',()=>change(()=>{doc.rows.splice(ri,1);})));
             toolbar.append(control('Gap',0,64,row.gap,v=>{row.gap=v;}));
             const grid=el('div',null,'visual-grid');
@@ -128,7 +142,24 @@
                     handle.addEventListener('dragend',()=>{drag=null;});
                     bar.append(handle,button('↑',()=>change(()=>move(column.elements,ei,-1))),
                         button('↓',()=>change(()=>move(column.elements,ei,1))),
+                        button('Duplicate',()=>change(()=>duplicateElement(column,ei))),
                         button('Delete',()=>change(()=>{column.elements.splice(ei,1);})));
+                    const destination=el('select',null);
+                    destination.setAttribute('aria-label','Move element to another column');
+                    const placeholder=el('option','Move to column…');placeholder.value='';destination.append(placeholder);
+                    doc.rows.forEach((otherRow,r)=>otherRow.columns.forEach((otherColumn,c)=>{
+                        if(otherColumn===column||otherColumn.elements.length>=20)return;
+                        const option=el('option','Row '+(r+1)+', column '+(c+1));option.value=r+':'+c;destination.append(option);
+                    }));
+                    destination.disabled=destination.options.length===1;
+                    destination.addEventListener('change',()=>{
+                        if(!destination.value)return;
+                        const [r,c]=destination.value.split(':').map(Number);
+                        const target=doc.rows[r]?.columns[c]?.elements;
+                        if(!target||target===column.elements||target.length>=20)return;
+                        change(()=>{target.push(column.elements.splice(ei,1)[0]);});
+                    });
+                    bar.append(destination);
                     card.append(bar);
                     if(item.type==='text') {
                         const text=el('div',item.text,'visual-text');
@@ -138,7 +169,7 @@
                         text.addEventListener('focus',()=>{textSnapshot=clone(doc);});
                         text.addEventListener('input',()=>{
                             const value=text.innerText;
-                            if(new TextEncoder().encode(value).length>4000){text.textContent=item.text;say('Text is too long.');return;}
+                            if(new TextEncoder().encode(value).length>4000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)){text.textContent=item.text;say('Text is too long.');return;}
                             if(value!==item.text){
                                 if(textSnapshot){undo.push(textSnapshot);if(undo.length>40)undo.shift();textSnapshot=null;redo.length=0;}
                                 item.text=value;sync();say('Draft changed. Save to keep changes.');
@@ -152,7 +183,12 @@
                         const img=el('img',null,'visual-image');img.alt=item.alt;
                         img.src='/admin/design/asset/'+item.asset_id;img.style.width=item.width+'%';
                         const alt=el('input',null);alt.value=item.alt;alt.maxLength=240;alt.setAttribute('aria-label','Image alternative text');
-                        alt.addEventListener('change',()=>change(()=>{item.alt=alt.value;}));
+                        alt.addEventListener('change',()=>{
+                            if(new TextEncoder().encode(alt.value).length>240||/[\x00-\x1f\x7f]/.test(alt.value)){
+                                alt.value=item.alt;say('Invalid or oversized image description.');return;
+                            }
+                            if(alt.value!==item.alt)change(()=>{item.alt=alt.value;});
+                        });
                         const resize=button('↘ Resize image',()=>{});
                         resize.style.touchAction='none';
                         let start=null;
@@ -212,7 +248,7 @@
         preview=!preview;drag=null;
         previewToggle.setAttribute('aria-pressed',String(preview));
         previewToggle.textContent=preview?'Return to editing':'Clean preview';
-        render();
+        sync();render();
     });
     root.querySelectorAll('[data-add-columns]').forEach(b=>b.addEventListener('click',()=>change(()=>{
         const count=Number(b.dataset.addColumns);
