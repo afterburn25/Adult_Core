@@ -31,6 +31,7 @@ use AdultCore\Verification\VerificationSchema;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
+use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\CutoutPlacement;
 use PDO;
 use Throwable;
@@ -191,6 +192,7 @@ final class SiteAdminController
             DesignSchema::migrate($pdo);
             CutoutPlacement::migrate($pdo);
             HighlightSchema::migrate($pdo);
+            VisualLayoutDrafts::migrate($pdo);
             MemberSchema::migrate($pdo);
             StaffSchema::migrate($pdo);
             MemberEmailSchema::migrate($pdo);
@@ -219,6 +221,7 @@ final class SiteAdminController
             'Design Studio'=>DesignSchema::VERSION,
             'Cutout position controls'=>CutoutPlacement::VERSION,
             'Homepage information cards'=>HighlightSchema::VERSION,
+            'Private visual layout drafts'=>VisualLayoutDrafts::VERSION,
             'Member accounts'=>MemberSchema::VERSION,
             'Restricted staff accounts'=>StaffSchema::VERSION,
             'Member email confirmation'=>MemberEmailSchema::VERSION,
