@@ -145,6 +145,10 @@ final class AdminController
             (new MemberSafetyController($this->root))->handle($method,$admin);
             return;
         }
+        if ($path === '/admin/pro-media-storage') {
+            (new ProMediaStorageController($this->root))->handle($method,$admin);
+            return;
+        }
         if ($path === '/admin/health') {
             (new HealthController($this->root))->handle($method, $admin);
             return;
