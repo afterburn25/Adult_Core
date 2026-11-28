@@ -14,6 +14,8 @@
     const undo=[], redo=[];
     let drag=null, preview=false;
     let viewport='desktop';
+    const savedSnapshot=JSON.stringify(doc);
+    let submitting=false;
     const previewToggle=root.querySelector('[data-preview-toggle]');
     const clone=value=>JSON.parse(JSON.stringify(value));
     const say=message=>{status.textContent=message;};
@@ -70,6 +72,23 @@
         wrap.append(input,out); return wrap;
     }
     const elementCount=()=>doc.rows.reduce((n,r)=>n+r.columns.reduce((m,c)=>m+c.elements.length,0),0);
+    function splitColumn(row,index) {
+        const column=row.columns[index];
+        if(row.columns.length>=6||column.width<2){say('This column cannot be split further.');return false;}
+        const width=Math.floor(column.width/2);
+        column.width-=width;
+        row.columns.splice(index+1,0,{width,elements:[]});
+    }
+    function mergeColumn(row,index) {
+        if(row.columns.length===1){say('Keep at least one column in each row.');return false;}
+        const source=row.columns[index];
+        const target=row.columns[index===0?1:index-1];
+        if(source.elements.length+target.elements.length>20){say('Combined column would exceed the element limit.');return false;}
+        target.width+=source.width;
+        if(index===0)target.elements.unshift(...source.elements);
+        else target.elements.push(...source.elements);
+        row.columns.splice(index,1);
+    }
     function duplicateRow(index) {
         const row=doc.rows[index];
         if(doc.rows.length>=30||elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200){
@@ -144,7 +163,11 @@
             row.columns.forEach((column,ci)=>{
                 const col=el('div',null,'visual-column');
                 const controls=el('div',null,'visual-toolbar');
-                controls.append(el('strong','Column '+(ci+1)));
+                controls.append(el('strong','Column '+(ci+1)),
+                    button('←',()=>change(()=>move(row.columns,ci,-1))),
+                    button('→',()=>change(()=>move(row.columns,ci,1))),
+                    button('Split',()=>change(()=>splitColumn(row,ci))),
+                    button('Merge',()=>change(()=>mergeColumn(row,ci))));
                 if(ci<row.columns.length-1) {
                     controls.append(control('Width',1,column.width+row.columns[ci+1].width-1,column.width,v=>{
                         row.columns[ci+1].width+=column.width-v; column.width=v;
@@ -277,8 +300,8 @@
     });
     root.querySelectorAll('[data-add-columns]').forEach(b=>b.addEventListener('click',()=>change(()=>{
         const count=Number(b.dataset.addColumns);
-        if(doc.rows.length>=30||![1,2,3,4,6].includes(count)){say('Row limit reached.');return false;}
-        doc.rows.push({columns:Array.from({length:count},()=>({width:12/count,elements:[]})),gap:16});
+        if(doc.rows.length>=30||![1,2,3,4,5,6].includes(count)){say('Row limit reached.');return false;}
+        doc.rows.push({columns:Array.from({length:count},(_,i)=>({width:Math.floor(12/count)+(i<12%count?1:0),elements:[]})),gap:16});
     })));
     root.querySelector('[data-action="undo"]').addEventListener('click',()=>{
         if(!undo.length)return;redo.push(clone(doc));doc=undo.pop();sync();render();say('Undone.');
@@ -287,7 +310,11 @@
         if(!redo.length)return;undo.push(clone(doc));doc=redo.pop();sync();render();say('Redone.');
     });
     root.querySelector('form').addEventListener('submit',event=>{
-        sync();if(save.disabled){event.preventDefault();say('Draft exceeds the size limit.');}
+        sync();if(save.disabled){event.preventDefault();say('Draft exceeds the size limit.');return;}
+        submitting=true;
+    });
+    window.addEventListener('beforeunload',event=>{
+        if(!submitting&&JSON.stringify(doc)!==savedSnapshot){event.preventDefault();event.returnValue='';}
     });
     sync();render();
 })();
