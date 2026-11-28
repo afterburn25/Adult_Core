@@ -13,6 +13,7 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
+use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -88,6 +89,15 @@ final class DesignController
                     }
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
+                }
+                if (($_POST['design_action'] ?? null)==='layout_draft') {
+                    if (!VisualLayoutDrafts::installed($pdo)) throw new RuntimeException('Apply the visual layout migration in Site setup.');
+                    $json=$_POST['layout_json']??null;
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_string($json)||!is_int($revision)) throw new RuntimeException('Invalid layout draft submission.');
+                    (new VisualLayoutDrafts($pdo))->save($json,$revision);
+                    header('Location: /admin/design?result=layout-saved#visual-layout',true,303); return;
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
@@ -266,7 +276,42 @@ final class DesignController
             . '<button class="button-secondary studio-change-image" id="studio-change-image" type="button">Change preview picture ↗</button>'
             . '<p class="muted">This preview is visible to administrators only. A private image will not appear on your published website until it has been marked suitable for public decorative use and selected in a saved design. Homepage draft/published status remains controlled in Pages.</p>'
             . '</section></div><script defer src="/assets/design-editor.js"></script>';
+        $html=$this->layoutEditor($pdo,$repo).$html;
         $this->render(200,'Visual Design Studio',$html);
+    }
+
+    private function layoutEditor(PDO $pdo, DesignRepository $repo): string
+    {
+        if (!VisualLayoutDrafts::installed($pdo)) {
+            return '<section class="panel"><h2>Visual page builder</h2><p>Back up the database and apply the private layout draft migration in <a href="/admin/setup">Site setup</a>.</p></section>';
+        }
+        $draft=(new VisualLayoutDrafts($pdo))->load();
+        $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+        $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor>'
+            .'<h2>Visual page builder</h2><p>Build a private homepage layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
+            .'<form method="post" action="/admin/design">'
+            .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
+            .'<input type="hidden" name="design_action" value="layout_draft">'
+            .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+            .'<input type="hidden" name="layout_json" data-layout-json value="'.self::e($json).'">'
+            .'<div class="visual-toolbar" aria-label="Add a row">';
+        foreach ([1,2,3,4,6] as $count) {
+            $html.='<button class="button-secondary" type="button" data-add-columns="'.$count.'">+ '.$count.' column'.($count===1?'':'s').'</button>';
+        }
+        $html.='<button class="button-secondary" type="button" data-action="undo" disabled>Undo</button>'
+            .'<button class="button-secondary" type="button" data-action="redo" disabled>Redo</button></div>'
+            .'<label>Image to insert <select data-layout-assets><option value="">Select an uploaded image</option>';
+        foreach ($repo->assets() as $asset) {
+            $id=(int)$asset['id'];
+            if ($id>9007199254740991) continue;
+            $html.='<option value="'.$id.'">Image #'.$id.((int)$asset['public_ok']===1?' — public-safe':' — private preview').'</option>';
+        }
+        $html.='</select></label><div class="visual-canvas" data-layout-canvas></div>'
+            .'<p role="status" data-layout-status>'.(($_GET['result']??null)==='layout-saved'?'Private layout draft saved.':'Add a row to begin, or edit your saved draft.').'</p>'
+            .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
+            .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
+            .'<script defer src="/assets/visual-layout-editor.js"></script>';
+        return $html;
     }
 
     private function render(int $code, string $title, string $content): void
