@@ -220,4 +220,7 @@ designCheck(str_contains($builder,'function splitColumn')&&str_contains($builder
     'Column restructuring preserves width and contents');
 designCheck(str_contains($builder,'beforeunload')&&str_contains($builder,'savedSnapshot')&&str_contains($builder,'submitting=true'),
     'Unsaved layout warning does not block intentional save');
+designCheck(str_contains($builder,'function insertTemplate')&&str_contains($builder,'doc.rows.push(row)')
+    &&str_contains($source,'data-layout-template="intro"')&&str_contains($source,'data-layout-template="three-column"'),
+    'Starter sections append editable content without replacing existing rows');
 echo "Passed $checks visual-design safety checks.\n";
