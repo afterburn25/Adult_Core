@@ -38,3 +38,7 @@ A future trusted asset registry must bind each approved asset to its server-owne
 Google Drive is not an implemented adapter. Only integrate services for content and distribution methods their terms actually permit; do not use a provider to evade its restrictions.
 
 The supplied CI tests are disposable local fixtures and a deterministic Signature V4 test vector, not live S3 acceptance. No media publication, customer charge, or production release gate is enabled.
+
+## Administrator configuration
+
+The licensed Pro owner/admin route `/admin/pro-media-storage` lists credential-free profile summaries and allows creation of new S3-compatible profiles using a recent manager password confirmation, CSRF and edition checks. It never connects to the endpoint while saving. Existing profile IDs cannot be modified or removed in this increment. Lite displays the feature disabled; moderators have no management access. Private configuration publication is serialized and atomically replaces the prior JSON; no credential values are rendered back to the browser. Provider testing, rotation, deletion and asset migration remain pending.
