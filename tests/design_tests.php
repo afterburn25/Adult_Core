@@ -131,4 +131,39 @@ designCheck(str_contains((string)$source,'PageHistorySchema::installed'),
     'Design Studio refuses writes before transactional private page-history migration');
 $studioCSS=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
 designCheck(str_contains($studioCSS,'.cutout-positioner') && str_contains($studioCSS,'touch-action:none'), 'Cutout image placement is styled for touch input');
+
+$layout=['version'=>1,'rows'=>[['columns'=>[
+    ['width'=>7,'elements'=>[['type'=>'text','text'=>'<b>Plain text</b>','size'=>32,'align'=>'left']]],
+    ['width'=>5,'elements'=>[['type'=>'image','asset_id'=>42,'width'=>80,'alt'=>'Sample'],['type'=>'spacer','height'=>20]]],
+],'gap'=>16]]];
+$layoutClass=\AdultCore\Design\VisualLayout::class;
+designCheck($layoutClass::decode(json_encode($layout,JSON_THROW_ON_ERROR))===$layout,'Structured layout round trip');
+designCheck($layoutClass::validate($layoutClass::empty())===['version'=>1,'rows'=>[]],'Empty layout accepted');
+$badLayouts=[];
+$bad=$layout;$bad['rows'][0]['columns'][1]['width']=6;$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['gap']='16px';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][0]['elements'][0]['align']='left;display:none';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][0]['elements'][0]['html']='<script>alert(1)</script>';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][1]['elements'][0]['asset_id']=0;$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][1]['elements'][0]['width']=101;$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][1]['elements'][0]['src']='https://example.invalid';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows']=array_fill(0,31,$layout['rows'][0]);$badLayouts[]=$bad;
+$bad=$layout;$bad['version']=2;$badLayouts[]=$bad;
+foreach($badLayouts as $bad){
+    $rejected=false;
+    try{$layoutClass::validate($bad);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Invalid structured layout refused');
+}
+foreach(['{broken',str_repeat(' ',131073)] as $raw){
+    $rejected=false;
+    try{$layoutClass::decode($raw);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Malformed or oversized layout refused');
+}
+$builder=(string)file_get_contents(dirname(__DIR__).'/public/assets/visual-layout-editor.js');
+designCheck(str_contains($builder,'visual-clean-preview')&&str_contains($builder,'data-preview-size')
+    &&str_contains($builder,'textContent=text')&&!str_contains($builder,'innerHTML'),
+    'Private preview uses inert DOM text and device controls');
+designCheck(str_contains($builder,"'/admin/design/asset/'")&&str_contains($source,'data-layout-json')
+    &&str_contains($source,'layout_draft'),'Private preview and authenticated draft interface are wired');
+
 echo "Passed $checks visual-design safety checks.\n";
