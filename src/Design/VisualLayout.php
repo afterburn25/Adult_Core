@@ -10,6 +10,10 @@ final class VisualLayout
 {
     public const VERSION = 1;
     public const MAX_BYTES = 131072;
+    public const BACKGROUNDS=['none','ink','slate','plum','burgundy','ivory'];
+    public const FONTS=['inherit','sans','serif','mono'];
+    public const COLORS=['inherit','white','ink','gold','rose','violet','muted'];
+    public const WEIGHTS=['normal','medium','bold'];
 
     public static function empty(): array
     {
@@ -31,7 +35,7 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap']);
+            self::shape($row,['columns','gap'],['background','padding']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
@@ -48,7 +52,10 @@ final class VisualLayout
                 $columns[]=['width'=>$span,'elements'=>$elements];
             }
             if ($width!==12) throw new RuntimeException('Column widths must total twelve grid units.');
-            $rows[]=['columns'=>$columns,'gap'=>$gap];
+            $normalized=['columns'=>$columns,'gap'=>$gap];
+            if (array_key_exists('background',$row)) $normalized['background']=self::choice($row['background'],self::BACKGROUNDS);
+            if (array_key_exists('padding',$row)) $normalized['padding']=self::integer($row['padding'],0,64);
+            $rows[]=$normalized;
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
     }
@@ -58,19 +65,23 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align']);
+                self::shape($value,['type','text','size','align'],['font','color','weight']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
                 if (!in_array($value['align'],['left','center','right'],true))
                     throw new RuntimeException('Invalid text alignment.');
-                return ['type'=>'text','text'=>$value['text'],'size'=>self::integer($value['size'],12,96),'align'=>$value['align']];
+                $text=['type'=>'text','text'=>$value['text'],'size'=>self::integer($value['size'],12,96),'align'=>$value['align']];
+                foreach (['font'=>self::FONTS,'color'=>self::COLORS,'weight'=>self::WEIGHTS] as $key=>$choices) {
+                    if (array_key_exists($key,$value)) $text[$key]=self::choice($value[$key],$choices);
+                }
+                return $text;
             case 'image':
                 self::shape($value,['type','asset_id','width','alt']);
                 if (!is_string($value['alt'])||strlen($value['alt'])>240||preg_match('//u',$value['alt'])!==1
                     ||preg_match('/[\x00-\x1f\x7f]/',$value['alt']))
                     throw new RuntimeException('Invalid image description.');
-                return ['type'=>'image','asset_id'=>self::integer($value['asset_id'],1,PHP_INT_MAX),
+                return ['type'=>'image','asset_id'=>self::integer($value['asset_id'],1,min(PHP_INT_MAX,9007199254740991)),
                     'width'=>self::integer($value['width'],10,100),'alt'=>$value['alt']];
             case 'spacer':
                 self::shape($value,['type','height']);
@@ -80,10 +91,16 @@ final class VisualLayout
         }
     }
 
-    private static function shape(mixed $value,array $keys): void
+    private static function shape(mixed $value,array $keys,array $optional=[]): void
     {
-        if (!is_array($value)||count($value)!==count($keys)||array_diff($keys,array_keys($value))!==[])
+        if (!is_array($value)||array_diff($keys,array_keys($value))!==[]||array_diff(array_keys($value),array_merge($keys,$optional))!==[])
             throw new RuntimeException('Invalid layout fields.');
+    }
+
+    private static function choice(mixed $value,array $choices): string
+    {
+        if (!is_string($value)||!in_array($value,$choices,true)) throw new RuntimeException('Invalid layout style.');
+        return $value;
     }
 
     private static function items(mixed $value,int $min,int $max): void
