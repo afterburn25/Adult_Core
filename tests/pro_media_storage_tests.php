@@ -98,6 +98,19 @@ try{
     $link=str_repeat('b',40).'.mp4';symlink($dir.'/'.$key,$dir.'/'.$link);
     $reject(static fn()=>$storage->read('local',$link,0,1),'Symlink source denied');
     $s3=new S3MediaObjectStore('objects.example.com','us-east-1','private-video','TESTACCESS123','test-secret-key-only');
+    ob_start();
+    var_dump($s3);
+    $dump=ob_get_clean();
+    $check(is_string($dump)&&!str_contains($dump,'TESTACCESS123')
+        &&!str_contains($dump,'test-secret-key-only')&&str_contains($dump,'[redacted]'),
+        'Provider debug dump redacts static credentials');
+    $reject(static fn()=>serialize($s3),'Provider serialization refused');
+    $parameter=(new ReflectionMethod(ProMediaStorage::class,'addProfile'))->getParameters()[2];
+    $check(count($parameter->getAttributes(SensitiveParameter::class))===1,
+        'Profile mutation argument marked sensitive');
+    $parameter=(new ReflectionMethod(ProMediaStorage::class,'buildProviders'))->getParameters()[1];
+    $check(count($parameter->getAttributes(SensitiveParameter::class))===1,
+        'Provider record argument marked sensitive');
     $signed=$s3->signedRequest($key,2,4,new DateTimeImmutable('2026-11-28T12:00:00Z'));
     $check($signed['url']==='https://objects.example.com/private-video/'.$key
         &&$signed['headers']['range']==='bytes=2-5'
