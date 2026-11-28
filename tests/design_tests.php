@@ -212,4 +212,12 @@ foreach($invalidStyles as $bad){
 designCheck(str_contains($builder,'function textAppearance')&&str_contains($builder,'function rowAppearance')
     &&str_contains($studioCSS,'.vl-bg-burgundy{')&&str_contains($studioCSS,'.vl-pad-64{padding:64px}'),
     'Appearance controls and styles are shared across editor and preview');
+
+$five=['version'=>1,'rows'=>[['gap'=>16,'columns'=>array_map(static fn($width)=>['width'=>$width,'elements'=>[]],[3,3,2,2,2])]]];
+designCheck($layoutClass::validate($five)===$five || $layoutClass::validate($five)['rows'][0]['columns']===$five['rows'][0]['columns'],'Five-column grid uses integer widths totaling twelve');
+designCheck(str_contains($builder,'function splitColumn')&&str_contains($builder,'function mergeColumn')
+    &&str_contains($builder,'target.width+=source.width')&&str_contains($builder,'target.elements.push(...source.elements)'),
+    'Column restructuring preserves width and contents');
+designCheck(str_contains($builder,'beforeunload')&&str_contains($builder,'savedSnapshot')&&str_contains($builder,'submitting=true'),
+    'Unsaved layout warning does not block intentional save');
 echo "Passed $checks visual-design safety checks.\n";
