@@ -1,0 +1,78 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Installer\InstallationState;
+use AdultCore\Pro\Storage\LocalMediaObjectStore;
+use AdultCore\Pro\Storage\MediaObjectStore;
+use AdultCore\Pro\Storage\ProMediaStorage;
+use AdultCore\Pro\Storage\S3MediaObjectStore;
+use AdultCore\Release\BackupMaintenanceAdmission;
+
+$checks=0;
+$check=static function(bool $ok,string $label)use(&$checks):void{
+    if(!$ok)throw new RuntimeException($label);
+    ++$checks;
+};
+$reject=static function(callable $fn,string $label)use($check):void{
+    try{$fn();}catch(RuntimeException){$check(true,$label);return;}
+    $check(false,$label);
+};
+$remove=static function(string $path)use(&$remove):void{
+    if(is_link($path)||is_file($path)){unlink($path);return;}
+    if(!is_dir($path))return;
+    foreach(new FilesystemIterator($path,FilesystemIterator::SKIP_DOTS) as $e)$remove($e->getPathname());
+    rmdir($path);
+};
+$root=sys_get_temp_dir().'/ac-media-storage-'.bin2hex(random_bytes(8));mkdir($root,0700);
+try{
+    mkdir($root.'/config',0700);mkdir($root.'/storage',0700);
+    $dir=$root.'/storage/pro-video-work';mkdir($dir,0700);
+    $appKey=bin2hex(random_bytes(32));$key=str_repeat('a',40).'.mp4';
+    file_put_contents($root.'/config/app-key.php','<?php return '.var_export($appKey,true).';');
+    file_put_contents($root.'/config/database.php',"<?php return ['driver'=>'mysql','database'=>'fixture','username'=>'fixture'];");
+    $state=$root.'/storage/install-state.json';
+    file_put_contents($dir.'/'.$key,'0123456789');chmod($dir.'/'.$key,0600);
+    $fake=new class implements MediaObjectStore{
+        public int $calls=0;
+        public function read(string $key,int $offset,int $length):string{
+            ++$this->calls;return substr('abcdefghij',$offset,$length);
+        }
+    };
+    $storage=new ProMediaStorage($root,['local'=>new LocalMediaObjectStore($root),'remote-test'=>$fake]);
+    file_put_contents($state,InstallationState::encode('lite',$appKey));
+    $reject(static fn()=>$storage->read('local',$key,2,4),'Lite cannot use the Pro local video storage registry');
+    $reject(static fn()=>$storage->read('remote-test',$key,2,4),'Lite cannot dispatch a remote storage operation');
+    $check($fake->calls===0,'Lite denial precedes remote calls');
+    file_put_contents($state,InstallationState::encode('pro',$appKey));
+    $check($storage->read('local',$key,2,4)==='2345','Pro local exact byte range');
+    $check($storage->read('remote-test',$key,2,4)==='cdef'&&$fake->calls===1,'Pro server-selected remote profile');
+    $reject(static fn()=>$storage->read('unknown',$key,0,1),'Unknown provider refused');
+    $reject(static fn()=>$storage->read('local','../secret',0,1),'Traversal refused');
+    $reject(static fn()=>$storage->read('local',$key,9,2),'Incomplete local range refused');
+    $reject(static fn()=>$storage->read('local',$key,-1,1),'Negative range refused');
+    $reject(static fn()=>$storage->read('local',$key,PHP_INT_MAX,1),'Overflow range refused');
+    $reject(static fn()=>$storage->read('remote-test',$key,0,8388609),'Over-budget read refused');
+    $reject(static fn()=>$storage->read('remote-test',$key,9,2),'Short remote read refused');
+    $guard=BackupMaintenanceAdmission::begin($root);
+    try{
+        $reject(static fn()=>$storage->read('local',$key,0,1),'Maintenance blocks local media read');
+        $reject(static fn()=>$storage->read('remote-test',$key,0,1),'Maintenance blocks remote media read');
+    }finally{BackupMaintenanceAdmission::finish($root,$guard['finish_token']);}
+    $check($fake->calls===2,'Invalid and maintenance-denied reads never invoke remote provider');
+    chmod($dir.'/'.$key,0644);
+    $reject(static fn()=>$storage->read('local',$key,0,1),'Nonprivate source denied');
+    chmod($dir.'/'.$key,0600);
+    $link=str_repeat('b',40).'.mp4';symlink($dir.'/'.$key,$dir.'/'.$link);
+    $reject(static fn()=>$storage->read('local',$link,0,1),'Symlink source denied');
+    $s3=new S3MediaObjectStore('objects.example.com','us-east-1','private-video','TESTACCESS123','test-secret-key-only');
+    $signed=$s3->signedRequest($key,2,4,new DateTimeImmutable('2026-11-28T12:00:00Z'));
+    $check($signed['url']==='https://objects.example.com/private-video/'.$key
+        &&$signed['headers']['range']==='bytes=2-5'
+        &&str_ends_with($signed['headers']['authorization'],'Signature=0b0d6e764e3742181ce235d0b2ad53413117fff5097983cad73372a87ccda898'),
+        'Deterministic SigV4 signing matches independently calculated test vector');
+    foreach(['127.0.0.1','http://objects.example.com','objects.example.com:443','objects.example.com/path'] as $host)
+        $reject(static fn()=>new S3MediaObjectStore($host,'us-east-1','private-video','TESTACCESS123','test-secret-key-only'),
+            'Noncanonical remote endpoint refused');
+    echo "Passed {$checks} Pro media storage checks.\n";
+}finally{$remove($root);}
