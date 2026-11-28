@@ -37,10 +37,16 @@ final class PrivateHlsIntegrity
         }
         // The generator must not silently sign an incomplete/extra stage.
         $expected=array_fill_keys(array_keys($files),true);
-        $walk=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($stage,\FilesystemIterator::SKIP_DOTS));
+        $walk=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($stage,\FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST);
         foreach($walk as $entry){
             $relative=substr($entry->getPathname(),strlen($stage)+1);
-            if(!isset($expected[$relative]))throw new RuntimeException('Unexpected HLS stage entry.');
+            if($entry->isDir()&&!$entry->isLink()){
+                if(!in_array($relative,['low','high'],true))throw new RuntimeException('Unexpected HLS stage directory.');
+                self::directory($entry->getPathname());
+                continue;
+            }
+            if($entry->isLink()||!isset($expected[$relative]))throw new RuntimeException('Unexpected HLS stage entry.');
             unset($expected[$relative]);
         }
         if($expected!==[])throw new RuntimeException('HLS stage inventory incomplete.');
