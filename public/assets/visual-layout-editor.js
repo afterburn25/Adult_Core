@@ -6,7 +6,8 @@
     const canvas=root.querySelector('[data-layout-canvas]');
     const status=root.querySelector('[data-layout-status]');
     const assets=root.querySelector('[data-layout-assets]');
-    if (!field || !canvas || !status || !assets) return;
+    const save=root.querySelector('[data-layout-save]');
+    if (!field || !canvas || !status || !assets || !save) return;
     let doc;
     try { doc=JSON.parse(field.value); } catch { status.textContent='Invalid saved layout. Reload before editing.'; return; }
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
@@ -16,6 +17,7 @@
     const say=message=>{status.textContent=message;};
     function sync() {
         field.value=JSON.stringify(doc);
+        save.disabled=new TextEncoder().encode(field.value).length>131072;
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
@@ -99,10 +101,15 @@
                         const text=el('div',item.text,'visual-text');
                         text.contentEditable='plaintext-only';text.setAttribute('role','textbox');
                         text.setAttribute('aria-label','Edit text');text.style.fontSize=item.size+'px';text.style.textAlign=item.align;
-                        text.addEventListener('blur',()=>{
+                        let textSnapshot=null;
+                        text.addEventListener('focus',()=>{textSnapshot=clone(doc);});
+                        text.addEventListener('input',()=>{
                             const value=text.innerText;
                             if(new TextEncoder().encode(value).length>4000){text.textContent=item.text;say('Text is too long.');return;}
-                            if(value!==item.text)change(()=>{item.text=value;});
+                            if(value!==item.text){
+                                if(textSnapshot){undo.push(textSnapshot);if(undo.length>40)undo.shift();textSnapshot=null;redo.length=0;}
+                                item.text=value;sync();say('Draft changed. Save to keep changes.');
+                            }
                         });
                         const align=el('select',null);align.setAttribute('aria-label','Text alignment');
                         ['left','center','right'].forEach(v=>{const o=el('option',v);o.value=v;o.selected=item.align===v;align.append(o);});
@@ -171,6 +178,9 @@
     });
     root.querySelector('[data-action="redo"]').addEventListener('click',()=>{
         if(!redo.length)return;undo.push(clone(doc));doc=redo.pop();sync();render();say('Redone.');
+    });
+    root.querySelector('form').addEventListener('submit',event=>{
+        sync();if(save.disabled){event.preventDefault();say('Draft exceeds the size limit.');}
     });
     sync();render();
 })();
