@@ -77,6 +77,22 @@ try{
     $bad=$config['providers']['remote-two'];$bad['host']='http://bad.example.com';
     $reject(static fn()=>ProMediaStorage::addProfile($root,'bad-profile',$bad),'Invalid profile refused');
     $check(file_get_contents($profile)===$saved,'Invalid addition leaves configuration unchanged');
+    $beforeRotation=ProMediaStorage::profiles($root);
+    ProMediaStorage::rotateCredentials($root,'remote-one','NEWACCESS123','new-secret-key-only');
+    $rotated=file_get_contents($profile);
+    $check(ProMediaStorage::profiles($root)===$beforeRotation,'Rotation preserves provider identity and public summary');
+    $record=json_decode($rotated,true,8,JSON_THROW_ON_ERROR);
+    $check($record['providers']['remote-one']['access_key']==='NEWACCESS123'
+        &&$record['providers']['remote-one']['secret_key']==='new-secret-key-only'
+        &&$record['providers']['remote-two']===$config['providers']['remote-two'],
+        'Rotation replaces only selected credentials');
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'remote-one','bad','short'),'Invalid rotation refused');
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'local','NEWACCESS123','new-secret-key-only'),'Local rotation refused');
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'unknown','NEWACCESS123','new-secret-key-only'),'Unknown profile rotation refused');
+    file_put_contents($state,InstallationState::encode('lite',$appKey));
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'remote-one','NEWACCESS456','other-new-secret-key'),'Lite rotation refused');
+    file_put_contents($state,InstallationState::encode('pro',$appKey));
+    $check(file_get_contents($profile)===$rotated&&(fileperms($profile)&0077)===0,'Rejected rotations preserve private configuration');
     $check($storage->read('local',$key,2,4)==='2345','Pro local exact byte range');
     $check($storage->read('remote-test',$key,2,4)==='cdef'&&$fake->calls===1,'Pro server-selected remote profile');
     $reject(static fn()=>$storage->read('unknown',$key,0,1),'Unknown provider refused');
