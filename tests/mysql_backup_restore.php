@@ -148,9 +148,18 @@ try{
     $pageDraft['rows'][0]['columns'][0]['elements'][0]['text']='Different private page layout after publication';
     $pageLayouts->save($layoutPage,json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
     $beforePageVisualDraft=$pageLayouts->load($layoutPage);
+    \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
+    $visualHistory=new \AdultCore\Design\VisualLayoutHistory($pdo);
+    $historyDraft=$pageDraft;
+    $historyDraft['rows'][0]['columns'][0]['elements'][0]['text']='Later draft history test';
+    $pageLayouts->save($layoutPage,json_encode($historyDraft,JSON_THROW_ON_ERROR),2);
+    $visualHistory->restore($layoutPage,3,2);
+    $beforePageVisualDraft=$pageLayouts->load($layoutPage);
+    $beforeVisualHistory=$visualHistory->all($layoutPage);
+
     \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
     $sectionLibrary=new \AdultCore\Design\VisualSectionLibrary($pdo);
-    $sectionLibrary->saveFromDraft($layoutPage,2,0,'Saved private section');
+    $sectionLibrary->saveFromDraft($layoutPage,4,0,'Saved private section');
     $beforeSectionRecovery=$sectionLibrary->all();
 
     $beforePageRecovery=$pdo->query("SELECT id,slug,title,body,status,revision,show_in_menu,nav_position
@@ -523,6 +532,10 @@ try{
     verifyRecovery(\AdultCore\Design\VisualSectionLibrary::installed($pdo)
         && (new \AdultCore\Design\VisualSectionLibrary($pdo))->all()===$beforeSectionRecovery,
         'Reusable private visual section library survives encrypted recovery');
+    verifyRecovery(\AdultCore\Design\VisualLayoutHistory::installed($pdo)
+        && (new \AdultCore\Design\VisualLayoutHistory($pdo))->all($layoutPage)===$beforeVisualHistory
+        && array_map('intval',array_column($beforeVisualHistory,'revision'))===[4,3,2],
+        'Private visual draft revision history survives encrypted recovery');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)
