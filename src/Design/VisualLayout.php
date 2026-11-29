@@ -142,7 +142,7 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size','typography']);
+                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size','typography','global_text_style']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
@@ -157,6 +157,7 @@ final class VisualLayout
                     if (array_key_exists($key,$value)) $text[$key]=self::integer($value[$key],12,96);
                 }
                 if (array_key_exists('typography',$value)) $text['typography']=self::typography($value['typography']);
+                if (array_key_exists('global_text_style',$value)) $text['global_text_style']=self::choice($value['global_text_style'],GlobalTextStyles::KEYS);
                 return $text;
             case 'image':
                 self::shape($value,['type','asset_id','width','alt'],['align','tablet_width','phone_width','rotation','offset_x','offset_y','layer','radius']);
