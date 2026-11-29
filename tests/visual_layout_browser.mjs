@@ -47,9 +47,18 @@ try {
         q('[data-palette-type]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));
         q('.visual-column').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
         check(layout().rows[0].columns[0].elements[0].type==='divider','palette insertion');
+        const addWidget=label=>Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='+ '+label).click();
+        addWidget('Button');
+        check(layout().rows[0].columns[0].elements[1].target==='/join','button widget');
+        addWidget('Gallery');
+        check(layout().rows[0].columns[0].elements[2].items[0].asset_id===42,'gallery widget');
+        Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='Add selected image').click();
+        check(layout().rows[0].columns[0].elements[2].items.length===2,'gallery image insertion');
         click('[data-preview-size="phone"]');click('[data-preview-toggle]');
         check(q('[data-layout-canvas]').dataset.viewport==='phone'&&q('.visual-clean-preview')!==null,'phone clean preview');
         check(q('.visual-preview-text').textContent==='Changed text','preview reflects saved model');
+        check(q('.structured-button').tagName==='SPAN','preview navigation inactive');
+        check(q('.structured-gallery').querySelectorAll('img').length===2,'gallery preview renders image collection');
         click('[data-preview-toggle]');
         click('[data-workspace-toggle]');
         check(q('.visual-workspace-expanded')!==null,'expand editor');
