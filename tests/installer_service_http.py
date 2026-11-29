@@ -26,9 +26,15 @@ if ($mode === 'insecure' || $mode === 'secure') {
     $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
     $_SERVER['HTTPS'] = $mode === 'secure' ? 'on' : 'off';
 }
+if ($mode === 'misbound') {
+    // A development listener exposed on all interfaces must never use
+    // the loopback HTTP exception merely because its client is local.
+    $_SERVER['SERVER_NAME'] = '0.0.0.0';
+}
 $fields = [
     'license_key' => 'ABCD-EF12-3456-7890',
-    'license_domain' => in_array($mode, ['match', 'insecure', 'secure', 'bad_dsn', 'unsafe'], true) ? '127.0.0.1' : 'wrong.example.test',
+    'license_domain' => $mode === 'proxied' ? 'staging.example.test'
+        : (in_array($mode, ['match', 'misbound', 'insecure', 'secure', 'bad_dsn', 'unsafe'], true) ? '127.0.0.1' : 'wrong.example.test'),
     'db_host' => $mode === 'bad_dsn' ? 'localhost;dbname=other' : 'localhost',
     'db_port' => 3306,
     'db_name' => 'disposable_db',
@@ -59,9 +65,10 @@ try {
 """
 
 
-def fetch(url):
+def fetch(url, headers=None):
+    request = urllib.request.Request(url, headers=headers or {})
     try:
-        response = urllib.request.urlopen(url, timeout=3)
+        response = urllib.request.urlopen(request, timeout=3)
     except urllib.error.HTTPError as error:
         response = error
     with response:
@@ -111,6 +118,18 @@ def run():
             status, body = fetch(f'http://127.0.0.1:{port}/?case=insecure')
             assert (status, body) == (422, 'HTTPS_REJECTED'), (status, body)
             assert not (root / 'storage' / 'issuer-called').exists(), 'Insecure request reached vendor'
+
+            # A reverse proxy can connect to PHP from loopback while the
+            # browser still sends a public-domain Host. Forwarded headers
+            # must never turn an insecure request into a credential submission.
+            status, body = fetch(f'http://127.0.0.1:{port}/?case=proxied',
+                                 {'Host': 'staging.example.test', 'X-Forwarded-Proto': 'https'})
+            assert (status, body) == (422, 'HTTPS_REJECTED'), (status, body)
+            assert not (root / 'storage' / 'issuer-called').exists(), 'Proxy loopback bypass reached issuer'
+
+            status, body = fetch(f'http://127.0.0.1:{port}/?case=misbound')
+            assert (status, body) == (422, 'HTTPS_REJECTED'), (status, body)
+            assert not (root / 'storage' / 'issuer-called').exists(), 'Non-loopback bound development server reached issuer'
 
             # A perfectly matching HTTP document root is still unsafe when
             # someone has placed executable source beside the front controller.
