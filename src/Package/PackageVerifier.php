@@ -147,6 +147,7 @@ final class PackageVerifier
             }
             $paths[$file['path']] = true;
         }
+        DependencyVersions::requirements($data);
         AdminInfoExtension::declared($data);
         // No user-uploaded key can implicitly become trusted; administrators provision
         // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.

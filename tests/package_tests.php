@@ -506,7 +506,20 @@ try {
     expectRefusal('Theme cannot include module-only license SKU',fn()=> $verifier->inspect($fakeZip));
 
     $dependentZip = $fixtureDir . '/dependent-module.zip';
-    packageFixture($dependentZip, manifestFixture('dependent-module', 'module', ['lite', 'pro'], ['base-module']), ['info.json' => '{}'], $privateKey);
+    $dependentManifest=manifestFixture('dependent-module','module',['lite','pro'],['base-module']);
+    $dependentManifest['dependency_versions']=[['id'=>'base-module','min'=>'1.0.0','max_exclusive'=>'1.1.0']];
+    $incompatibleManifest=$dependentManifest;
+    $incompatibleManifest['dependency_versions'][0]['min']='1.1.0';
+    $incompatibleManifest['dependency_versions'][0]['max_exclusive']='2.0.0';
+    $incompatibleZip=$fixtureDir.'/incompatible-dependent.zip';
+    packageFixture($incompatibleZip,$incompatibleManifest,['info.json'=>'{}'],$privateKey);
+    expectRefusal('Installed dependency below signed minimum prevents installation',fn()=> $store->install($incompatibleZip,'lite',$caps));
+    $invalidRange=$dependentManifest;
+    $invalidRange['dependency_versions'][0]['max_exclusive']='1.0.0';
+    $invalidRangeZip=$fixtureDir.'/invalid-range.zip';
+    packageFixture($invalidRangeZip,$invalidRange,['info.json'=>'{}'],$privateKey);
+    expectRefusal('Empty signed dependency range rejected',fn()=> $verifier->inspect($invalidRangeZip));
+    packageFixture($dependentZip,$dependentManifest,['info.json'=>'{}'],$privateKey);
     $store->install($dependentZip, 'lite', $caps);
     $store->changeStatus('module', 'dependent-module', true, 'lite', $caps);
     verifyPackageTest('Dependent is runnable when dependency is healthy', $store->isRunnable('module', 'dependent-module', 'lite', $caps));
@@ -523,12 +536,19 @@ try {
     verifyPackageTest('Disabling module works', !$store->isRunnable('module', 'base-module', 'lite', $caps));
 
     // Disabled dependents must be removed before their dependency.
+    expectRefusal('Disabled installed dependent blocks incompatible upgrade preview',fn()=> $store->previewUpdate($updateZip,'lite',$caps));
+    expectRefusal('Disabled installed dependent blocks incompatible apply',fn()=> $store->applyUpdate($updateZip,'lite',$caps));
     expectRefusal('Disabled dependency still protects installed dependent',fn()=> $store->removePackage('module','base-module','1.0.0'));
     $store->removePackage('module','dependent-module','1.0.0');
     verifyPackageTest('Removed dependent is absent from registry and private active path',
         !is_dir($root.'/storage/packages/modules/dependent-module')
         &&!isset(json_decode(file_get_contents($registryPath),true)['modules']['dependent-module']));
     $store->applyUpdate($updateZip,'lite',$caps);
+    $store->changeStatus('module','base-module',true,'lite',$caps);
+    $store->install($incompatibleZip,'lite',$caps);
+    $store->changeStatus('module','base-module',false,'lite',$caps);
+    expectRefusal('Installed dependent prevents rollback below its signed minimum',fn()=> $store->rollbackUpdate('module','base-module','lite',$caps));
+    $store->removePackage('module','dependent-module','1.0.0');
     expectRefusal('Cannot remove while prior version is retained',fn()=> $store->removePackage('module','base-module','1.1.0'));
     expectRefusal('Stale retirement denied',fn()=> $store->retirePrevious('module','base-module','1.1.0','0.9.0'));
     $store->retirePrevious('module','base-module','1.1.0','1.0.0');

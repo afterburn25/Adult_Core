@@ -136,6 +136,7 @@ final class PackageStore
         }
         $this->assertCompatible($candidate, $edition, $capabilities,
             $this->runtimeActiveModules($registry, $edition, $capabilities));
+        $this->assertDependentVersions($registry,$candidate);
         return [
             'id' => $id, 'type' => $type, 'publisher' => $candidate['publisher'],
             'current_version' => $current['version'],
@@ -248,6 +249,7 @@ final class PackageStore
                 throw new RuntimeException('Rollback versions changed. Reload the package manager.');
             }
             $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
+            $this->assertDependentVersions($registry,$old);
             $pending=$this->directory.'/.package-update-pending';
             $retired=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
             $this->writeUpdateJournal('rollback',$type,$id,$current,$previous,
@@ -344,6 +346,7 @@ final class PackageStore
                     throw new RuntimeException('Recovery changes paid product identity.');
                 }
                 $this->assertCompatible($new,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
+                $this->assertDependentVersions($registry,$new);
                 if($phase==='before_first_rename'&&!rename($current,$destination)){
                     throw new RuntimeException('Recovery first rename failed.');
                 }
@@ -534,7 +537,8 @@ final class PackageStore
             foreach ($registry[$category] as $id => $state) {
                 try {
                     $manifest = $this->installedManifest($type, $id);
-                    $reasons = $this->compatibility->blockedReasons($manifest, $edition, $capabilities, $active);
+                    $reasons = array_merge($this->compatibility->blockedReasons($manifest, $edition, $capabilities, $active),
+                        $this->dependencyVersionReasons($manifest));
                     if ($type === 'module' && isset($manifest['license_sku'])
                         && $this->moduleLicenses->status($id, $manifest['license_sku']) !== 'valid') {
                         $reasons[] = 'Paid module license is not authorized.';
@@ -639,6 +643,40 @@ final class PackageStore
     private function assertCompatible(array $manifest, string $edition, array $capabilities, array $activeModules): void
     {
         $this->compatibility->assertInstallable($manifest, $edition, $capabilities, $activeModules);
+        $reasons=$this->dependencyVersionReasons($manifest);
+        if($reasons!==[])throw new RuntimeException(implode(' ',$reasons));
+    }
+
+    private function dependencyVersionReasons(array $manifest):array
+    {
+        $reasons=[];
+        foreach(DependencyVersions::requirements($manifest) as $id=>$range){
+            try{
+                $dependency=$this->installedManifest('module',$id);
+                if(DependencyVersions::allows($range,$dependency['version']))continue;
+            }catch(Throwable){}
+            $reasons[]='Dependency '.$id.' requires version '.$range['min'].' or newer, below '.$range['max_exclusive'].'.';
+        }
+        return $reasons;
+    }
+
+    /** A disabled dependent must not silently be made incompatible by a replacement. */
+    private function assertDependentVersions(array $registry,array $candidate):void
+    {
+        if($candidate['type']!=='module')return;
+        foreach(['module'=>'modules','theme'=>'themes'] as $type=>$category){
+            foreach($registry[$category] as $id=>$state){
+                if($type==='module'&&$id===$candidate['id'])continue;
+                $manifest=$this->installedManifest($type,$id);
+                if($manifest['version']!==$state['version']||$manifest['publisher']!==$state['publisher']){
+                    throw new RuntimeException('Repair inconsistent dependent package identities before replacement.');
+                }
+                $range=DependencyVersions::requirements($manifest)[$candidate['id']]??null;
+                if($range!==null&&!DependencyVersions::allows($range,$candidate['version'])){
+                    throw new RuntimeException('Replacement conflicts with installed dependent '.$id.'.');
+                }
+            }
+        }
     }
 
     /** @return array<string, mixed> */
@@ -730,7 +768,7 @@ final class PackageStore
             }
             return $this->compatibility->blockedReasons(
                 $manifest, $edition, $capabilities, $manifest['dependencies'],
-            ) === [];
+            ) === [] && $this->dependencyVersionReasons($manifest)===[];
         } catch (Throwable) {
             return false;
         }
