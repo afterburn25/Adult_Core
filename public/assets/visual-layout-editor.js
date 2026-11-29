@@ -314,13 +314,56 @@
             node.classList.add('vl-global-bg-'+row.global_background);
             node.style.backgroundColor=globalColors[row.global_background];
         }
+        if(row.background_gradient){
+            const g=row.background_gradient;
+            node.style.backgroundImage='linear-gradient('+g.angle+'deg,'+g.from+','+g.to+')';
+        }
         if(row.vertical_align)node.classList.add('vl-vertical-'+row.vertical_align);
         if(row.phone_order)node.classList.add('vl-phone-order-'+row.phone_order);
         if(Number.isSafeInteger(row.background_asset_id)&&row.background_asset_id>0){
             const bg=el('img',null,'structured-row-background vl-fit-'+(row.background_fit??'cover')+' vl-opacity-'+(row.background_opacity??100));
             bg.src='/admin/design/asset/'+row.background_asset_id;bg.alt='';bg.setAttribute('aria-hidden','true');
+            const p=row.background_position??{x:50,y:50};
+            bg.style.objectPosition=p.x+'% '+p.y+'%';
             node.append(bg);
         }
+        if(row.background_overlay){
+            const overlay=el('span',null,'structured-row-overlay vl-overlay-opacity-'+row.background_overlay.opacity);
+            overlay.style.backgroundColor=row.background_overlay.color;
+            overlay.setAttribute('aria-hidden','true');
+            node.append(overlay);
+        }
+    }
+    function advancedBackgroundControls(row){
+        const group=el('div',null,'visual-background-controls');
+        const gradient=row.background_gradient??{from:'#17131b',to:'#52235a',angle:135};
+        const overlay=row.background_overlay??{color:'#000000',opacity:35};
+        const position=row.background_position??{x:50,y:50};
+        const setGradient=(key,value)=>{row.background_gradient={...gradient,[key]:value};};
+        const setOverlay=(key,value)=>{row.background_overlay={...overlay,[key]:value};};
+        const setPosition=(key,value)=>{row.background_position={...position,[key]:value};};
+        const toggle=(label,active,handler)=>{
+            const wrap=el('label',label);
+            const input=el('input',null);input.type='checkbox';input.checked=active;
+            input.addEventListener('change',()=>change(()=>handler(input.checked)));
+            wrap.append(input);return wrap;
+        };
+        group.append(el('strong','Advanced background'),
+            toggle('Enable gradient',!!row.background_gradient,on=>{
+                if(on)row.background_gradient={...gradient};else delete row.background_gradient;
+            }),
+            colorControl('Gradient start',gradient.from,v=>setGradient('from',v),()=>setGradient('from','#17131b')),
+            colorControl('Gradient end',gradient.to,v=>setGradient('to',v),()=>setGradient('to','#52235a')),
+            choiceControl('Gradient angle',['0','45','90','135','180','225','270','315'],String(gradient.angle),v=>setGradient('angle',Number(v))),
+            choiceControl('Background horizontal position',Array.from({length:21},(_,i)=>String(i*5)),String(position.x),v=>setPosition('x',Number(v))),
+            choiceControl('Background vertical position',Array.from({length:21},(_,i)=>String(i*5)),String(position.y),v=>setPosition('y',Number(v))),
+            button('Reset image position',()=>change(()=>{delete row.background_position;})),
+            toggle('Enable overlay',!!row.background_overlay,on=>{
+                if(on)row.background_overlay={...overlay};else delete row.background_overlay;
+            }),
+            colorControl('Overlay color',overlay.color,v=>setOverlay('color',v),()=>setOverlay('color','#000000')),
+            control('Overlay opacity (%)',0,100,overlay.opacity,v=>setOverlay('opacity',v)));
+        return group;
     }
     function control(label,min,max,value,callback) {
         const wrap=el('label',label,'visual-range');
@@ -836,7 +879,7 @@
                 control('Padding',0,64,row.padding??0,v=>{row.padding=v;}),
                 choiceControl('Vertical alignment',['stretch','start','center','end'],row.vertical_align??'stretch',v=>{row.vertical_align=v;}),
                 choiceControl('Phone column order',['normal','reverse'],row.phone_order??'normal',v=>{row.phone_order=v;}));
-            toolbar.append(visibilityControl(row,'Row'),effectControls(row,'Row'),
+            toolbar.append(advancedBackgroundControls(row),visibilityControl(row,'Row'),effectControls(row,'Row'),
                 responsiveControls('row gap','gap',row,0,64,row.gap),
                 responsiveControls('row padding','padding',row,0,64,row.padding??0));
             const grid=el('div',null,'visual-grid');
