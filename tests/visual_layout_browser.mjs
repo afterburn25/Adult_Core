@@ -270,6 +270,18 @@ try {
         check(freeGroup().elements.slice(0,2).every(e=>e.placement.width===Math.max(...selectedWidths)&&e.placement.x+e.placement.width<=100),'group match largest width remains bounded');
         click('[data-action="undo"]');
         check(JSON.stringify(layout())===alignBaseline,'undo group widening');
+        const groupPositions=()=>freeGroup().elements.slice(0,2).map((e,i)=>e.placement??{x:0,y:i*10,width:50,layer:0});
+        const groupBefore=groupPositions();
+        selectGroup();groupAction('moveRight');
+        check(groupPositions().every((p,i)=>p.x===groupBefore[i].x+5&&p.y===groupBefore[i].y),'group move preserves relative positions');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===alignBaseline,'undo group movement');
+        selectGroup();groupAction('moveLeft');
+        check(JSON.stringify(layout())===alignBaseline,'group boundary blocks movement when member is at left edge');
+        selectGroup();groupAction('moveDown');
+        check(groupPositions().every((p,i)=>p.y===groupBefore[i].y+5&&p.x===groupBefore[i].x),'group vertical move preserves relative positions');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===alignBaseline,'undo group vertical movement');
         click('[data-preview-toggle]');
         check(q('.vl-container-free').style.height==='420px'&&q('.vl-container-free > .structured-container-item').style.left==='20%','desktop free canvas preview');
         click('[data-preview-size="phone"]');
