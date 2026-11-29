@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Http;
 
 use AdultCore\Database\Connection;
+use AdultCore\Installer\InstallInput;
 use AdultCore\Verification\SignedAssertion;
 use AdultCore\Verification\VerificationRegistry;
 use RuntimeException;
@@ -21,8 +22,9 @@ final class VerificationWebhookController
         header('Cache-Control: no-store');
         if ($method !== 'POST') { header('Allow: POST'); http_response_code(405); echo '{"error":"method"}'; return; }
         $secure = in_array(strtolower((string)($_SERVER['HTTPS'] ?? '')),['on','1'],true);
-        $local = in_array((string)($_SERVER['REMOTE_ADDR'] ?? ''),['127.0.0.1','::1'],true);
-        if (!$secure && !$local) {http_response_code(403);echo '{"error":"secure transport required"}';return;}
+        // Signed webhook input does not waive transport security. A reverse
+        // proxy may connect from 127.0.0.1 while the browser uses HTTP.
+        if (!InstallInput::secureRequest($_SERVER)) {http_response_code(403);echo '{"error":"secure transport required"}';return;}
         $configFile=$this->root.'/config/verification.php';
         if (!is_file($configFile) || is_link($configFile)) { http_response_code(404); echo '{"error":"not configured"}'; return; }
         try {

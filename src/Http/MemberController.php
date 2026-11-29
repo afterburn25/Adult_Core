@@ -12,6 +12,7 @@ use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Database\Connection;
+use AdultCore\Installer\InstallInput;
 use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\MemberSchema;
 use AdultCore\Member\MemberEmailSchema;
@@ -46,8 +47,9 @@ final class MemberController
         header('Cache-Control: private, no-store, max-age=0');
         header('X-Robots-Tag: noindex, nofollow');
         $https = in_array(strtolower((string)($_SERVER['HTTPS'] ?? '')), ['on','1'], true);
-        $loopback = in_array((string)($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1','::1'], true);
-        if (!$https && !$loopback) { $this->view(403,'HTTPS required','<p>Membership accounts require HTTPS.</p>'); return; }
+        // Public-host requests proxied from loopback are not local HTTP
+        // development. Never accept untrusted forwarded TLS headers.
+        if (!InstallInput::secureRequest($_SERVER)) { $this->view(403,'HTTPS required','<p>Membership accounts require HTTPS.</p>'); return; }
         try {
             MemberSession::start($this->root, $https);
             $pdo = Connection::open($this->root);

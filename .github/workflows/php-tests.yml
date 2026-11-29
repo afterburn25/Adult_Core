@@ -135,6 +135,8 @@ jobs:
         run: php tests/cwp_staging_audit_tests.php
       - name: Direct HTTP installer service hostname/issuer boundary
         run: python3 tests/installer_service_http.py
+      - name: Public-host proxy TLS spoofing refuses administrator and member credentials
+        run: python3 tests/admin_member_https_proxy.py
       - name: HTTP lifecycle smoke tests
         run: python3 tests/http_smoke.py
       - name: Pro private video asset binding and exact-byte reads (disposable MySQL)
