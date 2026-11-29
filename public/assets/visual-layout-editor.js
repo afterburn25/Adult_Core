@@ -102,11 +102,25 @@
         select.addEventListener('change',()=>change(()=>callback(select.value)));
         wrap.append(select);return wrap;
     }
+    function colorControl(label,value,callback,clear){
+        const wrap=el('label',label,'visual-range');
+        const input=el('input',null);input.type='color';input.value=value;
+        input.addEventListener('change',()=>change(()=>callback(input.value)));
+        wrap.append(input,button('Reset',()=>change(clear)));
+        return wrap;
+    }
     function textAppearance(node,item){
         node.classList.add('vl-family-'+(item.font??'inherit'),'vl-color-'+(item.color??'inherit'),'vl-weight-'+(item.weight??'normal'));
+        if(/^#[0-9a-f]{6}$/i.test(item.color_hex??''))node.style.color=item.color_hex;
     }
     function rowAppearance(node,row){
-        node.classList.add('vl-bg-'+(row.background??'none'),'vl-pad-'+(row.padding??0));
+        node.classList.add('vl-bg-'+(row.background??'none'),'vl-pad-'+(row.padding??0),'visual-background-grid');
+        if(/^#[0-9a-f]{6}$/i.test(row.background_hex??''))node.style.backgroundColor=row.background_hex;
+        if(Number.isSafeInteger(row.background_asset_id)&&row.background_asset_id>0){
+            const bg=el('img',null,'structured-row-background vl-fit-'+(row.background_fit??'cover')+' vl-opacity-'+(row.background_opacity??100));
+            bg.src='/admin/design/asset/'+row.background_asset_id;bg.alt='';bg.setAttribute('aria-hidden','true');
+            node.append(bg);
+        }
     }
     function control(label,min,max,value,callback) {
         const wrap=el('label',label,'visual-range');
@@ -179,7 +193,7 @@
         column.elements.splice(index+1,0,clone(column.elements[index]));
     }
     const elementImageCount=e=>e.type==='image'?1:e.type==='gallery'?e.items.length:0;
-    const rowImageCount=r=>r.columns.reduce((n,c)=>n+c.elements.reduce((m,e)=>m+elementImageCount(e),0),0);
+    const rowImageCount=r=>(r.background_asset_id?1:0)+r.columns.reduce((n,c)=>n+c.elements.reduce((m,e)=>m+elementImageCount(e),0),0);
     const imageCount=()=>doc.rows.reduce((n,r)=>n+rowImageCount(r),0);
     function selectedImage(){
         const id=Number(assets.value);
@@ -294,7 +308,17 @@
                 button('Duplicate row',()=>change(()=>duplicateRow(ri))),
                 button('Delete row',()=>change(()=>{doc.rows.splice(ri,1);})));
             toolbar.append(control('Gap',0,64,row.gap,v=>{row.gap=v;}),
-                choiceControl('Background',['none','ink','slate','plum','burgundy','ivory'],row.background??'none',v=>{row.background=v;}),
+                choiceControl('Background',['none','ink','slate','plum','burgundy','ivory'],row.background??'none',v=>{row.background=v;delete row.background_hex;}),
+                colorControl('Custom background',row.background_hex??'#17131b',v=>{row.background_hex=v;},()=>{delete row.background_hex;}),
+                button('Use selected image as background',()=>change(()=>{
+                    const id=Number(assets.value);
+                    if(!Number.isSafeInteger(id)||id<1){say('Select a design image first.');return false;}
+                    if(!row.background_asset_id&&imageCount()>=200){say('Layout image limit reached.');return false;}
+                    row.background_asset_id=id;
+                })),
+                button('Remove background image',()=>change(()=>{delete row.background_asset_id;})),
+                choiceControl('Background fit',['cover','contain'],row.background_fit??'cover',v=>{row.background_fit=v;}),
+                control('Background opacity',0,100,row.background_opacity??100,v=>{row.background_opacity=v;}),
                 control('Padding',0,64,row.padding??0,v=>{row.padding=v;}));
             const grid=el('div',null,'visual-grid');
             grid.style.gridTemplateColumns=row.columns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
@@ -365,7 +389,8 @@
                         align.addEventListener('change',()=>change(()=>{item.align=align.value;}));
                         card.append(text,control('Font size',12,96,item.size,v=>{item.size=v;}),align,
                             choiceControl('Typeface',['inherit','sans','serif','mono'],item.font??'inherit',v=>{item.font=v;}),
-                            choiceControl('Text color',['inherit','white','ink','gold','rose','violet','muted'],item.color??'inherit',v=>{item.color=v;}),
+                            choiceControl('Text color',['inherit','white','ink','gold','rose','violet','muted'],item.color??'inherit',v=>{item.color=v;delete item.color_hex;}),
+                            colorControl('Custom text color',item.color_hex??'#ffffff',v=>{item.color_hex=v;},()=>{delete item.color_hex;}),
                             choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}),
                             choiceControl('Text role',['body','h2','h3','h4'],item.heading??'body',v=>{item.heading=v;}));
                     } else if(item.type==='image') {
