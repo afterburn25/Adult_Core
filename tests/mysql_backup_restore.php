@@ -190,6 +190,11 @@ try{
     $globalText->save(\AdultCore\Design\GlobalTextStyles::defaults(),2);
     $beforeTextStyles=$globalText->load();
     $beforePublishedStyles=$globalText->published();
+    \AdultCore\Design\GlobalColors::migrate($pdo);
+    $palette=new \AdultCore\Design\GlobalColors($pdo);
+    $colors=\AdultCore\Design\GlobalColors::defaults();$colors['primary']='#456789';
+    $palette->save($colors,1);$palette->publish(2);$palette->save(\AdultCore\Design\GlobalColors::defaults(),2);
+    $beforePalette=$palette->load();$beforePublishedPalette=$palette->published();
     $beforeNavigation=$visualNav->load();
     $beforeNavigationMenu=$visualNav->publishedMenu();
 
@@ -579,6 +584,9 @@ try{
     verifyRecovery(\AdultCore\Design\VisualPageTemplates::installed($pdo)
         &&(new \AdultCore\Design\VisualPageTemplates($pdo))->get($savedTemplateId)===$beforeTemplate,
         'Private full-layout template survives encrypted recovery');
+    $restoredPalette=new \AdultCore\Design\GlobalColors($pdo);
+    verifyRecovery($restoredPalette->load()===$beforePalette&&$restoredPalette->published()===$beforePublishedPalette,
+        'Global palette preserves private and published snapshots after recovery');
     $restoredTextStyles=new \AdultCore\Design\GlobalTextStyles($pdo);
     verifyRecovery($restoredTextStyles->load()===$beforeTextStyles&&$restoredTextStyles->published()===$beforePublishedStyles,
         'Global text styles preserve separate draft and public snapshots after recovery');
