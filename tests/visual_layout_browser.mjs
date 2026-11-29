@@ -153,6 +153,29 @@ try {
         click('[data-preview-size="desktop"]');
         check(q('.structured-container').textContent.includes('Nested editable text'),'desktop preview retains phone-hidden widget');
         click('[data-preview-toggle]');
+
+        const freeDirection=Array.from(q('.visual-column').querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Container direction').querySelector('select');
+        freeDirection.value='free';freeDirection.dispatchEvent(new Event('change',{bubbles:true}));
+        const freeGroup=()=>layout().rows[0].columns[0].elements[0];
+        check(freeGroup().direction==='free'&&q('.visual-free-stage')!==null,'free canvas editor available');
+        const freeHeight=Array.from(q('.visual-column').querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Canvas height (px)').querySelector('select');
+        freeHeight.value='420';freeHeight.dispatchEvent(new Event('change',{bubbles:true}));
+        check(freeGroup().canvas_height===420,'free canvas height');
+        function canvasPointer(selector,dx,dy){
+            const stage=q('.visual-free-stage'),handle=q(selector),bounds=stage.getBoundingClientRect();
+            handle.setPointerCapture=()=>{};
+            const fire=(type,x,y)=>handle.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:8,button:0,clientX:x,clientY:y}));
+            fire('pointerdown',0,0);fire('pointermove',bounds.width*dx,bounds.height*dy);fire('pointerup',bounds.width*dx,bounds.height*dy);
+        }
+        canvasPointer('.visual-free-move',0.2,0.3);
+        check(freeGroup().elements[0].placement.x===20&&freeGroup().elements[0].placement.y===30,'free canvas pointer positioning');
+        canvasPointer('.visual-free-resize',0.1,0);
+        check(freeGroup().elements[0].placement.width===60,'free canvas pointer resizing');
+        click('[data-preview-toggle]');
+        check(q('.vl-container-free').style.height==='420px'&&q('.vl-container-free > .structured-container-item').style.left==='20%','desktop free canvas preview');
+        click('[data-preview-size="phone"]');
+        check(getComputedStyle(q('.vl-container-free')).flexDirection==='column'&&getComputedStyle(q('.vl-container-free > .structured-container-item')).position==='static','free canvas phone fallback');
+        click('[data-preview-toggle]');
         check(!q('[data-layout-save]').disabled,'valid layout can be saved');
         let requests=0;
         window.fetch=async (_url,options)=>{
