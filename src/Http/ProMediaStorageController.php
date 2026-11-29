@@ -61,6 +61,11 @@ final class ProMediaStorageController
                         $profile[$field]=$_POST[$field];
                     }
                     ProMediaStorage::addProfile($this->root,$id,$profile);
+                }elseif($action==='rotate'&&AdminSession::managerVerifiedRecently()){
+                    foreach(['profile_id','access_key','secret_key'] as $field){
+                        if(!is_string($_POST[$field]??null))throw new \RuntimeException('Invalid rotation.');
+                    }
+                    ProMediaStorage::rotateCredentials($this->root,$_POST['profile_id'],$_POST['access_key'],$_POST['secret_key']);
                 }else throw new \RuntimeException('Unsupported or unauthorized action.');
                 header('Location: /admin/pro-media-storage',true,303);return;
             }
@@ -89,6 +94,18 @@ final class ProMediaStorageController
                         .'" maxlength="'.$max.'" required autocomplete="off"></label>';
                 }
                 $html.='<button type="submit">Save new private profile</button></form></section>';
+                foreach($profiles as $p){
+                    if($p['type']!=='s3')continue;
+                    $html.='<section class="panel"><h2>Rotate credentials: '.$e($p['id']).'</h2>'
+                        .'<p>Enter replacement restricted credentials. Endpoint and bucket stay unchanged. Saving does not verify connectivity; retain the previous credentials securely until validation.</p>'
+                        .'<form method="post" action="/admin/pro-media-storage">'
+                        .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                        .'<input type="hidden" name="action" value="rotate">'
+                        .'<input type="hidden" name="profile_id" value="'.$e($p['id']).'">'
+                        .'<label>New access key<input type="password" name="access_key" maxlength="128" required autocomplete="off"></label>'
+                        .'<label>New secret key<input type="password" name="secret_key" maxlength="256" required autocomplete="off"></label>'
+                        .'<button type="submit">Replace credentials</button></form></section>';
+                }
             }
             $this->render(200,$edition,$html);
         }catch(Throwable){

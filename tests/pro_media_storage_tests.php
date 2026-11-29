@@ -77,6 +77,22 @@ try{
     $bad=$config['providers']['remote-two'];$bad['host']='http://bad.example.com';
     $reject(static fn()=>ProMediaStorage::addProfile($root,'bad-profile',$bad),'Invalid profile refused');
     $check(file_get_contents($profile)===$saved,'Invalid addition leaves configuration unchanged');
+    $beforeRotation=ProMediaStorage::profiles($root);
+    ProMediaStorage::rotateCredentials($root,'remote-one','NEWACCESS123','new-secret-key-only');
+    $rotated=file_get_contents($profile);
+    $check(ProMediaStorage::profiles($root)===$beforeRotation,'Rotation preserves provider identity and public summary');
+    $record=json_decode($rotated,true,8,JSON_THROW_ON_ERROR);
+    $check($record['providers']['remote-one']['access_key']==='NEWACCESS123'
+        &&$record['providers']['remote-one']['secret_key']==='new-secret-key-only'
+        &&$record['providers']['remote-two']===$config['providers']['remote-two'],
+        'Rotation replaces only selected credentials');
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'remote-one','bad','short'),'Invalid rotation refused');
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'local','NEWACCESS123','new-secret-key-only'),'Local rotation refused');
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'unknown','NEWACCESS123','new-secret-key-only'),'Unknown profile rotation refused');
+    file_put_contents($state,InstallationState::encode('lite',$appKey));
+    $reject(static fn()=>ProMediaStorage::rotateCredentials($root,'remote-one','NEWACCESS456','other-new-secret-key'),'Lite rotation refused');
+    file_put_contents($state,InstallationState::encode('pro',$appKey));
+    $check(file_get_contents($profile)===$rotated&&(fileperms($profile)&0077)===0,'Rejected rotations preserve private configuration');
     $check($storage->read('local',$key,2,4)==='2345','Pro local exact byte range');
     $check($storage->read('remote-test',$key,2,4)==='cdef'&&$fake->calls===1,'Pro server-selected remote profile');
     $reject(static fn()=>$storage->read('unknown',$key,0,1),'Unknown provider refused');
@@ -98,6 +114,19 @@ try{
     $link=str_repeat('b',40).'.mp4';symlink($dir.'/'.$key,$dir.'/'.$link);
     $reject(static fn()=>$storage->read('local',$link,0,1),'Symlink source denied');
     $s3=new S3MediaObjectStore('objects.example.com','us-east-1','private-video','TESTACCESS123','test-secret-key-only');
+    ob_start();
+    var_dump($s3);
+    $dump=ob_get_clean();
+    $check(is_string($dump)&&!str_contains($dump,'TESTACCESS123')
+        &&!str_contains($dump,'test-secret-key-only')&&str_contains($dump,'[redacted]'),
+        'Provider debug dump redacts static credentials');
+    $reject(static fn()=>serialize($s3),'Provider serialization refused');
+    $parameter=(new ReflectionMethod(ProMediaStorage::class,'addProfile'))->getParameters()[2];
+    $check(count($parameter->getAttributes(SensitiveParameter::class))===1,
+        'Profile mutation argument marked sensitive');
+    $parameter=(new ReflectionMethod(ProMediaStorage::class,'buildProviders'))->getParameters()[1];
+    $check(count($parameter->getAttributes(SensitiveParameter::class))===1,
+        'Provider record argument marked sensitive');
     $signed=$s3->signedRequest($key,2,4,new DateTimeImmutable('2026-11-28T12:00:00Z'));
     $check($signed['url']==='https://objects.example.com/private-video/'.$key
         &&$signed['headers']['range']==='bytes=2-5'
