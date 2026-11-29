@@ -43,7 +43,7 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU sta
     || !str_contains($report['workstreams'][5]['implemented'],'pinned receipt file audits')
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
-    || !str_contains($report['workstreams'][8]['remaining'],'actual atomic live source activation')
+    || !str_contains($report['workstreams'][8]['remaining'],'Actual atomic live source activation')
     || !str_contains($report['workstreams'][8]['remaining'],'independent writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'
     || $report['open_count']!==10) {
