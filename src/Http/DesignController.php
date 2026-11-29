@@ -24,6 +24,7 @@ use AdultCore\Design\VisualNavigation;
 use AdultCore\Design\VisualPageTemplates;
 use AdultCore\Design\GlobalTextStyles;
 use AdultCore\Design\GlobalColors;
+use AdultCore\Design\SiteDesignBundle;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -140,6 +141,26 @@ final class DesignController
                         echo $json; return;
                     }
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=template-updated#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['site_bundle_export','site_bundle_import'],true)) {
+                    $bundle=new SiteDesignBundle($pdo);
+                    if ($_POST['design_action']==='site_bundle_export') {
+                        $json=SiteDesignBundle::encode($bundle->exportPublished());
+                        header('Content-Type: application/json; charset=UTF-8');
+                        header('Content-Disposition: attachment; filename="site-design-bundle.json"');
+                        header('Cache-Control: private, no-store');
+                        header('X-Content-Type-Options: nosniff');
+                        echo $json;return;
+                    }
+                    if (($_POST['confirm_bundle']??null)!=='1') throw new RuntimeException('Confirm importing private templates and replacing style drafts.');
+                    $json=$_POST['bundle_json']??null;
+                    $colorRevision=$_POST['colors_revision']??null;
+                    $textRevision=$_POST['styles_revision']??null;
+                    $colorRevision=is_string($colorRevision)?filter_var($colorRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    $textRevision=is_string($textRevision)?filter_var($textRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_string($json)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid bundle import form.');
+                    $bundle->import($json,$colorRevision,$textRevision);
+                    header('Location: /admin/design?site_bundle=1&result=bundle-imported',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['global_colors_save','global_colors_publish'],true)) {
                     $palette=new GlobalColors($pdo);
@@ -302,6 +323,9 @@ final class DesignController
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (($_GET['site_bundle']??null)==='1') {
+                $this->render(200,'Portable site design bundle',$this->siteBundleEditor($pdo));return;
             }
             if (($_GET['global_colors']??null)==='1') {
                 $this->render(200,'Global color palette',$this->globalColorsEditor($pdo));return;
@@ -524,6 +548,28 @@ final class DesignController
         return $id;
     }
 
+    private function siteBundleEditor(PDO $pdo): string
+    {
+        if (!VisualPageTemplates::installed($pdo)||!GlobalColors::installed($pdo)||!GlobalTextStyles::installed($pdo)
+            ||!PageVisualLayouts::publicationInstalled($pdo)||!GlobalVisualLayouts::installed($pdo)) {
+            return '<p>Back up and complete visual design migrations in <a href="/admin/setup">Site setup</a>.</p>';
+        }
+        $csrf=self::e(AdminSession::csrf());
+        $colors=(new GlobalColors($pdo))->load();
+        $styles=(new GlobalTextStyles($pdo))->load();
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'">';
+        $html='<section class="panel"><h2>Portable site design bundle</h2><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>'
+            .'<p>Export up to 30 published visual layouts, shared header/footer and published colors and text styles. Local image references are removed. No private media, accounts, payment data or unpublished layouts are exported.</p>';
+        if (($_GET['result']??null)==='bundle-imported') $html.='<p role="status">Bundle imported to private templates and style drafts. Live website unchanged.</p>';
+        return $html.$start.'<input type="hidden" name="design_action" value="site_bundle_export"><button type="submit">Export published site design</button></form>'
+            .$start.'<input type="hidden" name="design_action" value="site_bundle_import">'
+            .'<input type="hidden" name="colors_revision" value="'.$colors['revision'].'"><input type="hidden" name="styles_revision" value="'.$styles['revision'].'">'
+            .'<p>Import creates private templates and replaces the saved global style drafts. It does not create CMS pages or publish any content. Review imported text and links before applying.</p>'
+            .'<label>Bundle JSON (maximum 1 MB)<textarea name="bundle_json" rows="12" maxlength="1048576" required></textarea></label>'
+            .'<label><input type="checkbox" name="confirm_bundle" value="1" required> Import templates and replace private style drafts.</label>'
+            .'<button type="submit">Import private site design</button></form></section>';
+    }
+
     private function globalColorsEditor(PDO $pdo): string
     {
         if (!GlobalColors::installed($pdo)) return '<p>Back up and apply the global color migration in <a href="/admin/setup">Site setup</a>.</p>';
@@ -704,7 +750,8 @@ final class DesignController
             .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'')
             .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'')
             .(GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?global_styles=1">Global text styles</a>':'')
-            .(GlobalColors::installed($pdo)?' · <a href="/admin/design?global_colors=1">Global colors</a>':'').'</p>'
+            .(GlobalColors::installed($pdo)?' · <a href="/admin/design?global_colors=1">Global colors</a>':'')
+            .(VisualPageTemplates::installed($pdo)?' · <a href="/admin/design?site_bundle=1">Site design bundle</a>':'').'</p>'
             .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
