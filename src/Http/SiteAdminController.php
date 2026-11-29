@@ -392,7 +392,10 @@ final class SiteAdminController
             $id = (int) $page['id'];
             $html .= '<tr><td>' . self::e((string) $page['title']) . '</td><td>' . self::e((string) $page['slug'])
                 . '</td><td>' . self::e((string) $page['status']) . '</td><td><a href="/admin/page?id=' . $id . '">Edit</a>'
-                . ' · <a href="/admin/page/preview?id=' . $id . '" target="_blank" rel="noopener noreferrer">Preview saved</a></td></tr>';
+                . ' · <a href="/admin/page/preview?id=' . $id . '" target="_blank" rel="noopener noreferrer">Preview saved</a>'
+                . (PageVisualLayouts::installed($pdo)
+                    ? ' · <a href="/admin/design'.($page['slug']==='home'?'':'?layout_page='.$id).'#visual-layout">Visual editor</a>' : '')
+                . '</td></tr>';
         }
         $html .= '</tbody></table>';
         if ($pageSet['pages']===[]) {
