@@ -88,3 +88,9 @@ Each row, column and widget (including a container's children) has **Show on des
 Rows also support separate tablet and phone gap and padding overrides (0–64 pixels). Phone inherits the tablet override if there is no phone override; otherwise the base row spacing is used. Reset a device override to restore inheritance. Hidden columns retain their stored grid widths, while visible columns share the available space.
 
 Visibility is presentation only. It is not an access-control mechanism: hidden text remains in published HTML and decorative image references still require public approval before publication. Do not use device visibility to conceal sensitive information.
+
+### Free-position canvas
+
+Add a content container and choose **Free** as its direction. Set the canvas height from 160 to 800 pixels, then use the move and resize handles in the canvas or the individual widget's X, Y, width and layer controls. Positions and widths are percentages of the container, and layers range from 0 to 5. The editor clamps horizontal placement so a widget's box stays within the canvas width; vertical placement is capped at 90% of its height.
+
+Free placement applies on desktop and tablet. On phones, the same widgets return to a vertical stack in document order. Free mode permits deliberate overlap and clips overflowing content, so check the clean preview before publishing. Container gap and padding are not used in free mode. Returning to a normal container layout preserves the saved widget coordinates for later use. The existing 12-widget container limit, overall layout limits and decorative image authorization remain unchanged.
