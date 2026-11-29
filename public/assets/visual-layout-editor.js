@@ -668,7 +668,11 @@
         const duplicate=button('Duplicate widget',()=>change(()=>duplicateElement(source,index)));
         duplicate.dataset.canvasDuplicate='1';
         const copy=button('Copy widget',()=>copyWidget(item));copy.dataset.canvasCopy='1';
-        tools.append(handle,up,down,select,duplicate,copy);holder.prepend(tools);
+        tools.append(handle,up,down,select,duplicate,copy);
+        if(source.type==='container'&&source.direction==='free'&&viewport!=='phone'){
+            tools.append(freeAlignmentTools(item,index));
+        }
+        holder.prepend(tools);
     }
     function renderCanvasWidgets(host,source,nested=false){
         source.elements.forEach((item,index)=>{
@@ -683,6 +687,32 @@
     }
     function placement(item,index){
         return item.placement??{x:0,y:Math.min(90,index*10),width:50,layer:0};
+    }
+    function freeAlignmentTools(item,index){
+        const tools=el('div',null,'visual-toolbar');
+        tools.setAttribute('role','group');
+        tools.setAttribute('aria-label','Free canvas widget alignment');
+        tools.dataset.freeAlignment='1';
+        const commands={
+            left:p=>({...p,x:0}),
+            center:p=>({...p,x:Math.round((100-p.width)/2)}),
+            right:p=>({...p,x:100-p.width}),
+            top:p=>({...p,y:0}),
+            stretch:p=>({...p,x:0,width:100}),
+            front:p=>({...p,layer:5}),
+            back:p=>({...p,layer:0})
+        };
+        const labels={left:'Align left',center:'Align center',right:'Align right',top:'Align top',stretch:'Full width',front:'Bring to front layer',back:'Send to back layer'};
+        for(const key of Object.keys(commands)){
+            const control=button(labels[key],()=>change(()=>{
+                const old=placement(item,index),next=commands[key](old);
+                if(JSON.stringify(old)===JSON.stringify(next))return false;
+                item.placement=next;
+            }));
+            control.dataset.freeAlign=key;
+            tools.append(control);
+        }
+        return tools;
     }
     function applyPlacement(node,p){
         node.style.left=p.x+'%';node.style.top=p.y+'%';node.style.width=p.width+'%';node.style.zIndex=String(p.layer+1);
@@ -1011,7 +1041,7 @@
                 card.append(control('Canvas X (%)',0,100-p.width,p.x,v=>set('x',v)),
                     control('Canvas Y (%)',0,90,p.y,v=>set('y',v)),
                     control('Canvas width (%)',10,100-p.x,p.width,v=>set('width',v)),
-                    control('Canvas layer',0,5,p.layer,v=>set('layer',v)));
+                    control('Canvas layer',0,5,p.layer,v=>set('layer',v)),freeAlignmentTools(item,ei));
             }
             if(item.type==='text') {
                 const text=el('div',item.text,'visual-text');
