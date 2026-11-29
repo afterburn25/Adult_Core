@@ -18,6 +18,7 @@ use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\VisualSectionLibrary;
 use AdultCore\Design\VisualLayoutHistory;
+use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -93,6 +94,28 @@ final class DesignController
                     }
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['global_layout_draft','global_layout_publish','global_layout_unpublish'],true)) {
+                    $region=GlobalVisualLayouts::region($_POST['layout_region']??null);
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid global layout revision.');
+                    $global=new GlobalVisualLayouts($pdo);
+                    if ($_POST['design_action']==='global_layout_draft') {
+                        $json=$_POST['layout_json']??null;
+                        if (!is_string($json)) throw new RuntimeException('Invalid global layout draft.');
+                        $global->save($region,$json,$revision);
+                        if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
+                        $result='layout-saved';
+                    } else {
+                        if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the global layout action first.');
+                        if ($_POST['design_action']==='global_layout_publish') {
+                            $global->publish($region,$revision);$result='layout-published';
+                        } else {
+                            $global->unpublish($region,$revision);$result='layout-unpublished';
+                        }
+                    }
+                    header('Location: /admin/design?layout_region='.$region.'&result='.$result.'#visual-layout',true,303); return;
                 }
                 if (($_POST['design_action']??null)==='layout_restore') {
                     if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring this layout draft.');
@@ -175,6 +198,11 @@ final class DesignController
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (array_key_exists('layout_region',$_GET)) {
+                $region=GlobalVisualLayouts::region($_GET['layout_region']);
+                $this->render(200,ucfirst($region).' visual builder',$this->layoutEditor($pdo,$repo,null,$region));
+                return;
             }
             if (array_key_exists('layout_page',$_GET)) {
                 $pageId=self::layoutPageId($_GET['layout_page']);
@@ -374,13 +402,15 @@ final class DesignController
         return $id;
     }
 
-    private function layoutEditor(PDO $pdo, DesignRepository $repo, ?int $pageId=null): string
+    private function layoutEditor(PDO $pdo, DesignRepository $repo, ?int $pageId=null, ?string $region=null): string
     {
         if (!VisualLayoutDrafts::installed($pdo)) {
             return '<section class="panel"><h2>Visual page builder</h2><p>Back up the database and apply the private layout draft migration in <a href="/admin/setup">Site setup</a>.</p></section>';
         }
         $page=null;
-        if ($pageId!==null) {
+        if ($region!==null) {
+            $draft=(new GlobalVisualLayouts($pdo))->load($region);
+        } elseif ($pageId!==null) {
             $pages=new PageVisualLayouts($pdo);
             $page=$pages->page($pageId);
             $draft=$pages->load($pageId);
@@ -391,13 +421,15 @@ final class DesignController
         $sectionReady=VisualSectionLibrary::installed($pdo);
         $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor>'
-            .'<h2>Visual page builder'.($page===null?' — Homepage':' — '.self::e((string)$page['title'])).'</h2>'
+            .'<h2>Visual page builder'.($region!==null?' — Shared '.ucfirst($region):($page===null?' — Homepage':' — '.self::e((string)$page['title']))).'</h2>'
             .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
-            .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a></p>'
+            .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a>'
+            .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'').'</p>'
+            .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
-            .'<input type="hidden" name="design_action" value="'.($pageId===null?'layout_draft':'page_layout_draft').'">'
-            .($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">')
+            .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_draft':($pageId===null?'layout_draft':'page_layout_draft')).'">'
+            .($region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">'))
             .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
             .'<input type="hidden" name="layout_json" data-layout-json value="'.self::e($json).'">'
             .'<div class="visual-toolbar" aria-label="Add a row">';
@@ -445,7 +477,7 @@ final class DesignController
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
-        if ($sectionReady) {
+        if ($sectionReady && $region===null) {
             $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
             $csrf=self::e(AdminSession::csrf());
             $html.='<section class="panel"><h2>Reusable section library</h2><p>Save a row from the last saved draft. Inserting a section creates an independent editable copy.</p>';
@@ -472,10 +504,10 @@ final class DesignController
                     .'<button class="button-secondary" type="submit">Remove saved section</button></form>';
             }
             $html.='</section>';
-        } else {
+        } elseif ($region===null) {
             $html.='<p>Apply the reusable section library migration in Site setup to save sections.</p>';
         }
-        if (VisualLayoutHistory::installed($pdo)) {
+        if ($region===null && VisualLayoutHistory::installed($pdo)) {
             $history=(new VisualLayoutHistory($pdo))->all($pageId);
             $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
             $html.='<section class="panel"><h2>Private layout revision history</h2>'
@@ -498,11 +530,11 @@ final class DesignController
             }
             $html.='</section>';
         }
-        $publicationReady=$pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo);
+        $publicationReady=$region!==null?GlobalVisualLayouts::installed($pdo):($pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo));
         if ($publicationReady) {
-            $snapshot=$pageId===null?(new VisualLayoutPublication($pdo))->snapshot():(new PageVisualLayouts($pdo))->snapshot($pageId,false);
-            $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
-            $html.='<section class="panel"><h2>'.($pageId===null?'Homepage':'Page').' layout publication</h2>'
+            $snapshot=$region!==null?(new GlobalVisualLayouts($pdo))->snapshot($region):($pageId===null?(new VisualLayoutPublication($pdo))->snapshot():(new PageVisualLayouts($pdo))->snapshot($pageId,false));
+            $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+            $html.='<section class="panel"><h2>'.($region!==null?'Shared '.ucfirst($region):($pageId===null?'Homepage':'Page')).' layout publication</h2>'
                 .'<p>Saved draft revision '.$draft['revision'].'. '
                 .($snapshot===null?'The existing theme is active.':'Published layout revision '.$snapshot['revision'].'.')
                 .' Publication uses only the last saved draft. The underlying page must also be published in Pages.</p>';
@@ -512,14 +544,14 @@ final class DesignController
             $csrf=self::e(AdminSession::csrf());
             $html.='<form method="post" action="/admin/design" class="install-form">'
                 .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-                .'<input type="hidden" name="design_action" value="'.($pageId===null?'layout_publish':'page_layout_publish').'">'.$pageField
+                .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_publish':($pageId===null?'layout_publish':'page_layout_publish')).'">'.$pageField
                 .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
                 .'<label><input type="checkbox" name="confirm_publication" value="1" required> I confirm all saved text and decorative images are suitable for the public website.</label>'
                 .'<button class="install-button" type="submit"'.($draft['layout']['rows']===[]?' disabled':'').'>Publish saved layout</button></form>';
             if ($snapshot!==null) {
                 $html.='<form method="post" action="/admin/design" class="install-form">'
                     .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-                    .'<input type="hidden" name="design_action" value="'.($pageId===null?'layout_unpublish':'page_layout_unpublish').'">'.$pageField
+                    .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_unpublish':($pageId===null?'layout_unpublish':'page_layout_unpublish')).'">'.$pageField
                     .'<input type="hidden" name="layout_revision" value="'.$snapshot['revision'].'">'
                     .'<label><input type="checkbox" name="confirm_publication" value="1" required> Restore the existing theme without deleting the saved draft.</label>'
                     .'<button class="button-secondary" type="submit">Remove published layout</button></form>';
