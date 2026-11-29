@@ -13,7 +13,10 @@
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
-    let viewport='desktop';
+    let viewport='desktop', selectedCanvasImage=null;
+    const imageInspector=document.createElement('div');
+    imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
+    canvas.before(imageInspector);
     let savedSnapshot=JSON.stringify(doc);
     let submitting=false, autosaving=false, autosaveTimer=null, externalFormsStale=false;
     const draftForm=root.querySelector('form');
@@ -355,6 +358,82 @@
         });
         return stage;
     }
+    function bindCanvasImage(frame,img,item){
+        const select=()=>{
+            selectedCanvasImage=item;render();
+            canvas.querySelector('.visual-inline-image-selected img')?.focus();
+        };
+        img.tabIndex=0;img.setAttribute('role','button');
+        img.setAttribute('aria-label','Select image for canvas editing');
+        img.draggable=false;
+        img.addEventListener('click',select);
+        img.addEventListener('keydown',event=>{
+            if(event.key==='Enter'||event.key===' '){event.preventDefault();select();}
+        });
+        if(selectedCanvasImage!==item)return;
+        frame.classList.add('visual-inline-image-selected');
+        img.setAttribute('aria-pressed','true');
+        const widthKey=viewport==='desktop'?'width':viewport+'_width';
+        const widthValue=()=>deviceValue(item,'width',item.width);
+        const moveHandle=button('Move image',()=>say('Drag the move handle or use the offset controls.'));
+        const resizeHandle=button('Resize image',()=>say('Drag the resize handle or use the width control.'));
+        moveHandle.dataset.canvasImageMove='1';resizeHandle.dataset.canvasImageResize='1';
+        const handles=el('div',null,'visual-inline-image-handles');
+        handles.append(moveHandle,resizeHandle);frame.append(handles);
+        const bind=(handle,resize)=>{
+            let start=null;
+            const clamp=(n,min,max)=>Math.max(min,Math.min(max,Math.round(n)));
+            function next(event){
+                const dx=event.clientX-start.x,dy=event.clientY-start.y;
+                return resize?{width:clamp(start.width+dx*100/start.frameWidth,10,100)}:
+                    {x:clamp(start.ox+dx,-48,48),y:clamp(start.oy+dy,-48,48)};
+            }
+            function show(value){
+                if(resize)img.style.setProperty('width',value.width+'%','important');
+                else{
+                    img.style.setProperty('--vl-x',value.x+'px');
+                    img.style.setProperty('--vl-y',value.y+'px');
+                }
+            }
+            handle.addEventListener('pointerdown',event=>{
+                if(event.button!==0||start)return;
+                event.preventDefault();event.stopPropagation();
+                const frameWidth=frame.clientWidth;
+                if(!frameWidth)return;
+                start={id:event.pointerId,x:event.clientX,y:event.clientY,frameWidth,width:widthValue(),ox:item.offset_x??0,oy:item.offset_y??0};
+                handle.setPointerCapture(event.pointerId);
+            });
+            handle.addEventListener('pointermove',event=>{if(start&&event.pointerId===start.id)show(next(event));});
+            handle.addEventListener('pointerup',event=>{
+                if(!start||event.pointerId!==start.id)return;
+                const p=next(event);start=null;
+                change(()=>{
+                    if(resize)item[widthKey]=p.width;
+                    else {item.offset_x=p.x;item.offset_y=p.y;}
+                });
+            });
+            const cancel=()=>{
+                if(!start)return;
+                show(resize?{width:start.width}:{x:start.ox,y:start.oy});start=null;
+            };
+            handle.addEventListener('pointercancel',cancel);handle.addEventListener('lostpointercapture',cancel);
+        };
+        bind(moveHandle,false);bind(resizeHandle,true);
+        imageInspector.hidden=false;
+        imageInspector.append(el('strong','Selected image — '+viewport),
+            control('Canvas image width (%)',10,100,widthValue(),v=>{item[widthKey]=v;}),
+            control('Canvas image rotation',-180,180,item.rotation??0,v=>{item.rotation=v;}),
+            control('Canvas image horizontal offset',-48,48,item.offset_x??0,v=>{item.offset_x=v;}),
+            control('Canvas image vertical offset',-48,48,item.offset_y??0,v=>{item.offset_y=v;}),
+            control('Canvas image layer',0,5,item.layer??0,v=>{item.layer=v;}),
+            button('Replace with selected library image',()=>change(()=>{
+                const id=Number(assets.value);
+                if(!Number.isSafeInteger(id)||id<1||!Array.from(assets.options).some(o=>o.value===String(id))){say('Select a design image first.');return false;}
+                item.asset_id=id;item.alt='';
+            })),
+            button('Deselect image',()=>{selectedCanvasImage=null;render();}));
+        if(viewport!=='desktop')imageInspector.append(button('Reset device image width',()=>change(()=>{delete item[widthKey];})));
+    }
     function previewElement(col,item,ignoreVisibility=false){
         if(!ignoreVisibility&&!visibleOn(item,viewport))return;
         if(item.type==='text'){
@@ -367,7 +446,11 @@
             if(!Number.isSafeInteger(item.asset_id)||item.asset_id<1)return;
             const img=el('img',null,'visual-image');
             img.src='/admin/design/asset/'+item.asset_id;
-            img.alt=item.alt;img.style.width=item.width+'%';img.classList.add('vl-image-'+(item.align??'center'));imageAppearance(img,item);col.append(img);
+            img.alt=item.alt;img.style.width=item.width+'%';img.classList.add('vl-image-'+(item.align??'center'));imageAppearance(img,item);
+            if(inlinePreview&&!ignoreVisibility){
+                const frame=el('div',null,'visual-inline-image-frame');
+                frame.append(img);col.append(frame);bindCanvasImage(frame,img,item);
+            }else col.append(img);
         }else if(item.type==='button'){
             col.append(buttonPreview(item));
         }else if(item.type==='gallery'){
@@ -394,6 +477,7 @@
         }
     }
     function render() {
+        imageInspector.replaceChildren();imageInspector.hidden=true;
         canvas.replaceChildren();
         canvas.classList.toggle('visual-clean-preview',preview);
         canvas.classList.toggle('visual-inline-edit',inlinePreview);
@@ -718,7 +802,7 @@
         root.querySelectorAll('[data-preview-size]').forEach(option=>option.setAttribute('aria-pressed',String(option===b)));
         render();
     }));
-    const inlineToggle=button('Edit text on canvas',()=>{
+    const inlineToggle=button('Edit on canvas',()=>{
         inlinePreview=!inlinePreview;
         preview=inlinePreview;updatePreviewMode();
     });
@@ -730,9 +814,10 @@
         previewToggle?.setAttribute('aria-pressed',String(preview&&!inlinePreview));
         if(previewToggle)previewToggle.textContent=preview?'Return to editing':'Clean preview';
         inlineToggle.setAttribute('aria-pressed',String(inlinePreview));
-        inlineToggle.textContent=inlinePreview?'Exit canvas text editing':'Edit text on canvas';
+        inlineToggle.textContent=inlinePreview?'Exit canvas editing':'Edit on canvas';
+        if(!inlinePreview)selectedCanvasImage=null;
         sync();render();
-        if(inlinePreview)say('Click visible text on the canvas to edit. Save to keep changes.');
+        if(inlinePreview)say('Click visible text to edit or select an image to move and resize. Save to keep changes.');
     }
     previewToggle?.addEventListener('click',()=>{
         preview=!preview;inlinePreview=false;updatePreviewMode();
