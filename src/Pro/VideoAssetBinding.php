@@ -144,7 +144,7 @@ final class VideoAssetBinding
         $path=$this->directory(false).'/'.$id.'.json';
         clearstatcache(true,$path);$s=@lstat($path);
         if(!is_array($s)||($s['mode']&0170000)!==0100000||($s['mode']&0077)!==0
-            ||$s['size']<1||$s['size']>self::MAX_RECORD)
+            ||$s['nlink']!==1||$s['size']<1||$s['size']>self::MAX_RECORD)
             throw new RuntimeException('Private video binding unavailable.');
         $fp=@fopen($path,'rb');
         if(!is_resource($fp))throw new RuntimeException('Cannot read private video binding.');
@@ -154,7 +154,7 @@ final class VideoAssetBinding
                 ||$opened['ino']!==$s['ino']||$opened['dev']!==$s['dev']
                 ||!is_string($raw)||strlen($raw)!==$opened['size']||strlen($raw)>self::MAX_RECORD)
                 throw new RuntimeException('Video binding read failed.');
-            foreach(['size','mtime','ctime'] as $field)
+            foreach(['size','mtime','ctime','nlink','mode'] as $field)
                 if($after[$field]!==$opened[$field])throw new RuntimeException('Video binding changed during read.');
         }finally{fclose($fp);}
         try{$record=json_decode($raw,true,8,JSON_THROW_ON_ERROR);}
@@ -221,6 +221,7 @@ final class VideoAssetBinding
         clearstatcache(true,$path);$s=@lstat($path);
         return is_array($s)&&($s['mode']&0170000)===0100000&&($s['mode']&0077)===0
             &&($opened['mode']&0170000)===0100000&&($opened['mode']&0077)===0
+            &&$s['nlink']===1&&$opened['nlink']===1
             &&$s['dev']===$opened['dev']&&$s['ino']===$opened['ino'];
     }
 
