@@ -74,9 +74,12 @@ final class GlobalVisualLayouts
         $this->validateImages($layout,false);
         $canonical=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($canonical)>VisualLayout::MAX_BYTES) throw new RuntimeException('Layout is too large.');
-        $q=$this->pdo->prepare('UPDATE ac_global_visual_layouts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE region=? AND revision=?');
-        $q->execute([$canonical,$region,$revision]);
-        if ($q->rowCount()!==1) throw new RuntimeException('Global layout changed in another session. Reload before saving.');
+        (new VisualLayoutHistory($this->pdo))->atomic(function () use ($canonical,$region,$revision): void {
+            $q=$this->pdo->prepare('UPDATE ac_global_visual_layouts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE region=? AND revision=?');
+            $q->execute([$canonical,$region,$revision]);
+            if ($q->rowCount()!==1) throw new RuntimeException('Global layout changed in another session. Reload before saving.');
+            (new GlobalVisualLayoutHistory($this->pdo))->record($region,$revision+1,$canonical);
+        });
     }
 
     public function snapshot(string $region): ?array
