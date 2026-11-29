@@ -147,6 +147,13 @@ try {
         handle.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:navTransfer}));
         document.querySelectorAll('.visual-nav-item')[1].dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:navTransfer}));
         check(navItems()[0].page_id===42,'navigation drag reordering');
+        const parentSelect=q('[aria-label="Dropdown parent for Second"]');
+        parentSelect.value='42';parentSelect.dispatchEvent(new Event('change',{bubbles:true}));
+        check(navItems()[1].parent_id===42&&q('.visual-nav-child')!==null,'dropdown parent assignment');
+        check(q('[aria-label="Dropdown parent for First"]').disabled,'parent cannot become its own descendant');
+        Array.from(q('.visual-nav-item').querySelectorAll('button')).find(b=>b.textContent==='Remove').click();
+        check(navItems().length===1&&navItems()[0].page_id===99&&!('parent_id' in navItems()[0]),'removing parent promotes children');
+
         result.textContent='VISUAL_BROWSER_PASS';
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
