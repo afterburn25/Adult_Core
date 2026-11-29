@@ -181,6 +181,15 @@ try{
     $pageTemplates=new \AdultCore\Design\VisualPageTemplates($pdo);
     $savedTemplateId=$pageTemplates->saveFromDraft(null,'header',$globalLayouts->load('header')['revision'],'Backup template');
     $beforeTemplate=$pageTemplates->get($savedTemplateId);
+    \AdultCore\Design\GlobalTextStyles::migrate($pdo);
+    $globalText=new \AdultCore\Design\GlobalTextStyles($pdo);
+    $styles=\AdultCore\Design\GlobalTextStyles::defaults();
+    $styles['body']['color']='#123456';
+    $globalText->save($styles,1);
+    $globalText->publish(2);
+    $globalText->save(\AdultCore\Design\GlobalTextStyles::defaults(),2);
+    $beforeTextStyles=$globalText->load();
+    $beforePublishedStyles=$globalText->published();
     $beforeNavigation=$visualNav->load();
     $beforeNavigationMenu=$visualNav->publishedMenu();
 
@@ -570,6 +579,9 @@ try{
     verifyRecovery(\AdultCore\Design\VisualPageTemplates::installed($pdo)
         &&(new \AdultCore\Design\VisualPageTemplates($pdo))->get($savedTemplateId)===$beforeTemplate,
         'Private full-layout template survives encrypted recovery');
+    $restoredTextStyles=new \AdultCore\Design\GlobalTextStyles($pdo);
+    verifyRecovery($restoredTextStyles->load()===$beforeTextStyles&&$restoredTextStyles->published()===$beforePublishedStyles,
+        'Global text styles preserve separate draft and public snapshots after recovery');
     $restoredNavigation=new \AdultCore\Design\VisualNavigation($pdo);
     verifyRecovery(\AdultCore\Design\VisualNavigation::installed($pdo)
         &&$restoredNavigation->load()===$beforeNavigation
