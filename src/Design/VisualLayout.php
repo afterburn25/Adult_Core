@@ -50,7 +50,7 @@ final class VisualLayout
                     foreach (self::walkElements([$normalizedElement]) as $node) {
                         if (++$total>200) throw new RuntimeException('Too many layout elements.');
                         $images+=match($node['type']) {
-                            'image'=>1,'gallery'=>count($node['items']),default=>0
+                            'image'=>1,'gallery','carousel'=>count($node['items']),default=>0
                         };
                         if ($images>200) throw new RuntimeException('Too many layout images.');
                     }
@@ -182,6 +182,27 @@ final class VisualLayout
                 return ['type'=>'divider','width'=>self::integer($value['width'],10,100),
                     'weight'=>self::integer($value['weight'],1,8),
                     'color'=>self::choice($value['color'],self::COLORS)];
+            case 'tabs':
+                self::shape($value,['type','items','variant']);
+                self::items($value['items'],1,8);
+                $items=[];
+                foreach ($value['items'] as $item) {
+                    self::shape($item,['title','body']);
+                    $items[]=['title'=>self::plainText($item['title'],120,true),'body'=>self::plainText($item['body'],2000,false)];
+                }
+                return ['type'=>'tabs','items'=>$items,'variant'=>self::choice($value['variant'],['plain','outlined','filled'])];
+            case 'carousel':
+                self::shape($value,['type','items','height','fit']);
+                self::items($value['items'],1,8);
+                $items=[];
+                foreach ($value['items'] as $item) {
+                    self::shape($item,['asset_id','alt']);
+                    $image=self::element(['type'=>'image','asset_id'=>$item['asset_id'],'alt'=>$item['alt'],'width'=>100]);
+                    $items[]=['asset_id'=>$image['asset_id'],'alt'=>$image['alt']];
+                }
+                $height=self::integer($value['height'],160,640);
+                if ($height%20!==0) throw new RuntimeException('Carousel height must use 20 pixel increments.');
+                return ['type'=>'carousel','items'=>$items,'height'=>$height,'fit'=>self::choice($value['fit'],['contain','cover'])];
             case 'accordion':
                 self::shape($value,['type','items','variant']);
                 self::items($value['items'],1,8);
