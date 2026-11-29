@@ -3342,3 +3342,38 @@ body.visual-workspace-active{overflow:hidden}
 .vl-carousel-height-640 .structured-carousel-slide{height:640px}
 @media(max-width:760px){.structured-carousel-slide{max-height:360px}}
 .visual-clean-preview[data-viewport=phone] .structured-carousel-slide{max-height:360px}
+
+/* Bounded, one-shot effects. No content depends on animation completion. */
+.structured-widget-effect{min-width:0;max-width:100%}
+.vl-shadow-soft{box-shadow:0 6px 18px #0003}
+.vl-shadow-deep{box-shadow:0 12px 30px #0006}
+.vl-shadow-glow{box-shadow:0 0 20px #9b78d455}
+.vl-duration-200{--vl-effect-duration:200ms}
+.vl-duration-400{--vl-effect-duration:400ms}
+.vl-duration-600{--vl-effect-duration:600ms}
+.vl-duration-800{--vl-effect-duration:800ms}
+.vl-delay-0{--vl-effect-delay:0ms}
+.vl-delay-100{--vl-effect-delay:100ms}
+.vl-delay-200{--vl-effect-delay:200ms}
+.vl-delay-300{--vl-effect-delay:300ms}
+@keyframes vl-entrance-fade{from{opacity:.4}to{opacity:1}}
+@keyframes vl-entrance-rise{from{opacity:.55;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes vl-entrance-zoom{from{opacity:.55;scale:.97}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:no-preference){
+.vl-entrance-fade,.vl-entrance-rise,.vl-entrance-zoom{animation-duration:var(--vl-effect-duration,400ms);animation-delay:var(--vl-effect-delay,0ms);animation-timing-function:ease-out;animation-iteration-count:1}
+.vl-entrance-fade{animation-name:vl-entrance-fade}
+.vl-entrance-rise{animation-name:vl-entrance-rise}
+.vl-entrance-zoom{animation-name:vl-entrance-zoom}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+.vl-hover-lift,.vl-hover-grow{transition:translate 180ms ease,scale 180ms ease}
+.vl-hover-lift:hover{translate:0 -4px}
+.vl-hover-grow:hover{scale:1.02}
+}
+@media(prefers-reduced-motion:reduce){
+.vl-entrance-fade,.vl-entrance-rise,.vl-entrance-zoom{animation:none!important}
+.vl-hover-lift,.vl-hover-grow{transition:none!important}
+}
+.visual-effect-controls{min-width:0;border:1px solid #7365ad;border-radius:6px;padding:6px}
+.visual-effect-controls summary{cursor:pointer;font-size:12px}
+.visual-effect-controls[open]{display:grid;gap:6px}
