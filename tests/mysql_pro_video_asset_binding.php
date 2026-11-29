@@ -67,7 +67,12 @@ try{
     $dir=$root.'/storage/pro-video-work';mkdir($dir,0700);
     $key=bin2hex(random_bytes(32));$bundle=str_repeat('a',40);$download=str_repeat('b',40);
     file_put_contents($root.'/config/app-key.php','<?php return '.var_export($key,true).';');
-    file_put_contents($root.'/config/database.php',"<?php return ['driver'=>'mysql','database'=>'fixture','username'=>'fixture'];");
+    // Exercise the actual HTTP controller through Connection::open() with
+    // disposable-only SQL credentials, never a user-controlled DSN.
+    file_put_contents($root.'/config/database.php','<?php return '.var_export([
+        'driver'=>'mysql','host'=>$host,'port'=>(int)$port,'database'=>$name,
+        'username'=>$user,'password'=>$pass
+    ],true).';');
     $state=$root.'/storage/install-state.json';
     $stage=$dir.'/'.$bundle.'.hls';mkdir($stage,0700);
     // Synthetic integrity fixtures only: this test checks storage and SQL,
