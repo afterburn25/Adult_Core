@@ -30,7 +30,7 @@ try {
     $endpoint = CwpStagingAudit::endpoint($options['endpoint'], isset($options['allow-primary-host']));
     $key = CwpStagingAudit::readKey($options['key-file'], dirname(__DIR__));
     // Endpoint is explicitly validated and is never derived from an HTTP request.
-    $client = new CajunWebClient(static fn(string $body): array => CajunWebClient::postToEndpoint($endpoint, $body));
+    $client = new CajunWebClient(static fn(#[\SensitiveParameter] string $body): array => CajunWebClient::postToEndpoint($endpoint, $body));
     $report = CwpStagingAudit::run($client, $key, $options['domain'], strtoupper($options['sku']));
     echo json_encode($report, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), "\n";
     exit(match ($report['outcome']) { 'passed' => 0, 'failed' => 1, default => 2 });
