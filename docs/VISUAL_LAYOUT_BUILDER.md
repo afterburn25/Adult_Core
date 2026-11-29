@@ -19,6 +19,13 @@ This shared Lite/Pro feature provides a structured homepage and individual CMS p
 - Drag the palette's text, image, spacer or divider into a column to insert it at that position. Column add buttons remain available for keyboard and touch users.
 - The library is limited to 50 named sections and 16 KiB per saved section. Its data is included in the encrypted database recovery tests.
 
+## Buttons, galleries and row movement
+
+- Add a **Button** widget for a local page or membership destination. Change its label, alignment and solid/outline style. Supported destinations include /, /join, /members/login, /members, /members/library and /p/your-page. External URLs, scripts and administrator paths are not accepted.
+- Select an uploaded decorative image and add a **Gallery** widget. Add up to eight images, reorder them, set alternative text, and adjust the grid from one to four columns. Each image must exist locally and must be explicitly approved before public publication; revoked images are not served.
+- The layout-wide image limit is 200 image references, including images inside galleries.
+- Drag a row's **Move row** handle onto another row's toolbar to reorder entire sections, or use the arrow controls.
+
 ## Autosave and revision history
 
 - Enable **Automatically save private drafts after editing** to save after 1.5 seconds of inactivity. Autosave is opt-in for the open editor and never publishes changes.
