@@ -853,7 +853,13 @@
             if(item.direction==='free'){
                 const stage=canvasStage(item);
                 stage.classList.add('vl-bg-'+item.background);
-                col.append(stage);return;
+                col.append(stage);
+                if(inlinePreview&&!ignoreVisibility){
+                    const paste=button('Paste into free canvas',()=>change(()=>pasteWidget(item,item.elements.length)));
+                    paste.dataset.freeCanvasPaste='1';
+                    col.append(paste);
+                }
+                return;
             }
             const group=el('div',null,'structured-container vl-container-'+item.direction+' vl-gap-'+item.gap+' vl-pad-'+item.padding+' vl-bg-'+item.background);
             renderCanvasWidgets(group,item,true);

@@ -277,6 +277,12 @@ try {
         rootZone(0).querySelector('[data-canvas-paste]').click();
         check(layout().rows[0].columns[0].elements[0].type==='image'&&layout().rows[0].columns[0].elements.length===3,'paste copied canvas image at chosen position');
         click('[data-action="undo"]');
+        const freePaste=rootWidget(0).querySelector('[data-free-canvas-paste]');
+        check(!!freePaste,'free canvas paste control available');
+        const oldFreeLength=freeGroup().elements.length;
+        freePaste.click();
+        check(freeGroup().elements.length===oldFreeLength+1&&freeGroup().elements.at(-1).type==='image','paste into free-position container');
+        click('[data-action="undo"]');
         const otherColumn=canvasRow().querySelectorAll('.visual-preview-column')[1];
         if(otherColumn){
             otherColumn.querySelector('[data-canvas-paste]').click();
@@ -284,15 +290,15 @@ try {
             click('[data-action="undo"]');
         }
         rootWidget(0).querySelector(':scope > .visual-canvas-widget-tools [data-canvas-copy]').click();
-        const nestedPaste=rootWidget(0).querySelector('.vl-container-free [data-canvas-paste]');
-        if(nestedPaste){nestedPaste.click();check(JSON.stringify(layout())===copyBaseline,'clipboard refuses nested containers');}
+        rootWidget(0).querySelector('[data-free-canvas-paste]').click();
+        check(JSON.stringify(layout())===copyBaseline,'clipboard refuses nested containers');
         check(JSON.stringify(layout())===copyBaseline,'clipboard regression restores baseline');
 
         click('[data-inline-preview]');
         click('[data-preview-toggle]');
         check(q('.visual-preview-text[contenteditable]')===null,'clean preview remains read-only');
         check(q('.visual-inline-image-frame')===null&&q('.visual-inline-image-inspector').hidden,'clean preview contains no image controls');
-        check(q('.visual-canvas-widget-tools')===null&&q('.visual-canvas-drop-zone')===null,'clean preview contains no structural editing controls');
+        check(q('.visual-canvas-widget-tools')===null&&q('.visual-canvas-drop-zone')===null&&q('[data-free-canvas-paste]')===null,'clean preview contains no structural editing controls');
         click('[data-preview-toggle]');
         const addRootWidget=label=>Array.from(q('.visual-column').querySelectorAll(':scope > .visual-toolbar > button')).find(b=>b.textContent==='+ '+label).click();
         addRootWidget('Accordion');
