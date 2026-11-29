@@ -10,8 +10,9 @@ The authoritative issuer is the existing Cajun Web Pro POST /api/validate.php. I
 
 Create the four software-family catalog products **through Cajun Web Pro's owner UI** using the exact SKUs in docs/CWP_CATALOG_SETUP.md, with actual reviewed price/term metadata. Prepare a staging license registered for a test hostname. Use a non-master customer grant; a master key authorizes unrelated domains and is expected to fail the negative-domain control. Never put a license key in Git, CI variables, web requests, command-line arguments, public HTML or screenshots.
 
-Put the one staging key into a **private file outside the Adult_Core checkout and any public webroot**, owned by the operator and chmod 600 on Unix:
+Put the one staging key into a **private file outside the Adult_Core checkout and any public webroot**, owned by the operator and chmod 600 on Unix. Its immediate parent directory must be operator-only (chmod 700), not a symlink:
 
+    chmod 700 /private
     chmod 600 /private/staging-adult-core-license.txt
     php scripts/audit-cwp-staging.php \
       --endpoint=https://staging.cajunwebpro.com/api/validate.php \
@@ -50,6 +51,8 @@ License and request-body arguments on the licensing client and staging audit car
 
 ## Offline four-product report review
 
-Save each separately authorized probe's redacted JSON report to a private operator directory. Run `php scripts/review-cwp-staging-reports.php lite-once.json lite-month.json pro-once.json pro-month.json` from the source checkout. The report lists missing, failed, inconclusive and passed products, recomputes the verdict from all five controls, and rejects duplicates, inconsistent SKU metadata and contradictory outcomes. No network requests are made. A zero exit status means all four supplied reports are internally consistent and passed; it does **not** authenticate their origin, prove the keys were real, verify subscriptions or certify production readiness. The operator must retain and independently verify the actual staging evidence. Do not store keys or customer details in report files.
+Save each separately authorized probe's redacted JSON report to a private operator directory (**chmod 700**); set each report file to **chmod 600**. Run `php scripts/review-cwp-staging-reports.php /private/staging-reports/lite-once.json /private/staging-reports/lite-month.json /private/staging-reports/pro-once.json /private/staging-reports/pro-month.json` from the source checkout. The report lists missing, failed, inconclusive and passed products, recomputes the verdict from all five controls, and rejects duplicates, inconsistent SKU metadata and contradictory outcomes. No network requests are made.
+
+**Freshness boundary:** Each new report includes a canonical local UTC `checked_at` timestamp. The offline reviewer rejects legacy or malformed timestamps, reports older than 24 hours, and timestamps more than 60 seconds in the future. It also refuses non-private report files/directories and checks that each file remains the same inode and size throughout reading. This only limits accidental reuse of stale local records; it does **not** authenticate the issuer, the operator's clock, a customer key, or a paid subscription. A zero exit status means all four supplied reports are internally consistent, recent and passed; it does **not** certify production readiness. The operator must retain and independently verify actual staging issuer evidence. Do not store keys or customer details in report files.
 
 The source-release inventory now requires both licensing diagnostic scripts and their shared class. CLI regression tests cover complete, missing, inconclusive, duplicate, oversized, malformed, symlinked and missing-file inputs without contacting the issuer. The review command continues to report production readiness as false even when every supplied report passes.
