@@ -679,4 +679,19 @@ foreach (['entrance'=>'flash','duration'=>201,'delay'=>999,'shadow'=>'url(evil)'
 designCheck(str_contains($studioCSS,'prefers-reduced-motion:reduce')
     &&str_contains($studioCSS,'animation-iteration-count:1')
     &&str_contains($builder,'function effectControls'),'Motion preferences and effect controls supported');
+
+$typographyLayout=$nested;
+$typographyLayout['rows'][0]['columns'][0]['elements'][0]['elements'][0]['typography']=[
+    'line_height'=>18,'letter_spacing'=>-1,'style'=>'italic','transform'=>'uppercase','decoration'=>'underline'];
+designCheck($layoutClass::decode(json_encode($typographyLayout,JSON_THROW_ON_ERROR))===$typographyLayout,'Extended typography round trip');
+$typographyMarkup=$renderer::render($typographyLayout,[99,100,42]);
+designCheck(str_contains($typographyMarkup,'vl-leading-18 vl-tracking-n1 vl-font-style-italic vl-text-transform-uppercase vl-decoration-underline')
+    &&str_contains($typographyMarkup,'Nested &lt;text&gt;')&&!str_contains($typographyMarkup,'style='),'Typography uses bounded classes and preserves source text');
+foreach (['line_height'=>23,'letter_spacing'=>-3,'style'=>'url(evil)','transform'=>'none;display:none','decoration'=>'blink','css'=>'color:red'] as $key=>$value) {
+    $bad=$typographyLayout;$bad['rows'][0]['columns'][0]['elements'][0]['elements'][0]['typography'][$key]=$value;
+    $rejected=false;try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid typography refused');
+}
+designCheck(str_contains($builder,'function extractTextStyle')&&str_contains($builder,'function allTextWidgets')
+    &&str_contains($studioCSS,'.vl-leading-18{line-height:1.8}'),'Reusable text style and extended typography controls');
 echo "Passed $checks visual-design safety checks.\n";
