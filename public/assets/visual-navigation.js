@@ -20,12 +20,16 @@
         if(from===to||to<0||to>=items.length||!items[from])return;
         items.splice(to,0,items.splice(from,1)[0]);render();
     }
+    function pageTitle(id){
+        const option=Array.from(select.options).find(o=>o.value===String(id));
+        return option?.textContent??('Page #'+id+' — not currently selectable');
+    }
     function render(){
         list.replaceChildren();
         items.forEach((item,index)=>{
             const row=node('div');row.className='visual-toolbar visual-nav-item';
-            const option=Array.from(select.options).find(o=>o.value===String(item.page_id));
-            const title=option?.textContent??('Page #'+item.page_id+' — not currently selectable');
+            const title=pageTitle(item.page_id);
+            if(item.parent_id)row.classList.add('visual-nav-child');
             row.append(node('strong',title));
             const label=node('label','Custom label (optional)');const input=node('input');input.type='text';input.value=item.label;input.maxLength=80;
             input.addEventListener('input',()=>{
@@ -33,6 +37,22 @@
                 item.label=input.value;sync();
             });
             label.append(input);row.append(label);
+            const parentLabel=node('label','Dropdown parent');
+            const parent=node('select');parent.setAttribute('aria-label','Dropdown parent for '+title);
+            const top=node('option','Top-level link');top.value='';parent.append(top);
+            const hasChildren=items.some(other=>other.parent_id===item.page_id);
+            if(!hasChildren)for(const candidate of items){
+                if(candidate.page_id===item.page_id||candidate.parent_id)continue;
+                const option=node('option',pageTitle(candidate.page_id));option.value=String(candidate.page_id);parent.append(option);
+            }
+            parent.value=item.parent_id?String(item.parent_id):'';
+            parent.disabled=hasChildren;
+            parent.addEventListener('change',()=>{
+                if(parent.value==='')delete item.parent_id;
+                else item.parent_id=Number(parent.value);
+                render();
+            });
+            parentLabel.append(parent);row.append(parentLabel);
             const handle=button('↕ Move link',()=>say('Drag onto another link, or use the arrow buttons.'));
             handle.draggable=true;
             handle.addEventListener('dragstart',event=>{drag=index;event.dataTransfer.setData('text/plain','navigation-row');event.dataTransfer.effectAllowed='move';});
@@ -41,7 +61,7 @@
             row.addEventListener('drop',event=>{if(drag===null)return;event.preventDefault();const from=drag;drag=null;move(from,index);});
             const up=button('↑',()=>move(index,index-1));up.disabled=index===0;up.setAttribute('aria-label','Move '+title+' up');
             const down=button('↓',()=>move(index,index+1));down.disabled=index===items.length-1;down.setAttribute('aria-label','Move '+title+' down');
-            row.append(handle,up,down,button('Remove',()=>{items.splice(index,1);render();}));list.append(row);
+            row.append(handle,up,down,button('Remove',()=>{for(const other of items)if(other.parent_id===item.page_id)delete other.parent_id;items.splice(index,1);render();}));list.append(row);
         });
         sync();
         say(items.length+' of 30 custom links. Home and account links are always available.');
