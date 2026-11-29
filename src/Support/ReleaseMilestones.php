@@ -19,14 +19,14 @@ final class ReleaseMilestones
             [
                 'id'=>1, 'name'=>'Cajun Web Pro software licensing',
                 'status'=>'external_acceptance_pending',
-                'implemented'=>'Unified Lite/Pro key-selected installer, four SKU contracts, independent add-on licensing, signed caches and recovery; all four synthetic SKU installs from identical ZIP on disposable MySQL and MariaDB (PR #69).',
+                'implemented'=>'Unified Lite/Pro key-selected installer, four SKU contracts, signed caches and independent paid add-on licensing. Four synthetic grants install from the same ZIP on disposable MySQL/MariaDB; fresh private four-SKU staging audit reports reject missing/old/future evidence (PRs #69, #86).',
                 'remaining'=>'Owner-provisioned four-product catalog and approved prices/terms, one real staging key per SKU, positive/negative product and domain controls, real sandbox purchase/renewal/cancellation/failure and entitlement lifecycle; Cajun_Web issue #399.',
                 'needs_external'=>true,
             ],
             [
                 'id'=>2, 'name'=>'Lite shared hosting and Pro VPS',
                 'status'=>'external_acceptance_pending',
-                'implemented'=>'Host capability inspection, installer HTTPS/routing checks, fail-closed Pro-agent preflight, staging-host audit CLI, identical packaged installer acceptance on disposable MySQL/MariaDB with loopback Pro demo (PR #69).',
+                'implemented'=>'Host capability inspection, strict HTTPS installer credentials (including proxy-loopback refusal), Apache hidden-metadata/script denials, private installed-secret permission checks, staging-host HTTPS audit and single-ZIP Lite/Pro installs on disposable MySQL/MariaDB (PRs #69, #83, #85, #87, #88, #94).',
                 'remaining'=>'Real Apache/cPanel Lite installation and real configured Pro VPS/agent acceptance with TLS and deployment evidence.',
                 'needs_external'=>true,
             ],
@@ -54,15 +54,15 @@ final class ReleaseMilestones
             [
                 'id'=>6, 'name'=>'Production Pro video and streaming',
                 'status'=>'incomplete',
-                'implemented'=>'Signed job envelope, narrow payload allowlist, replay-conflict protected private job receipt, maintenance/recovery-aware receipt admission with shared local lifetime lock against operator source maintenance, bounded read-only signed receipt integrity and outstanding-work audit.',
+                'implemented'=>'Signed Pro job envelope, strict payload allowlist, receipt replay/conflict denial, owner-private pinned receipt file audits, local worker lifetime guards and single-inode operator maintenance barrier; bounded receipt/outstanding-work and interrupted-receipt recovery tests (PRs #97-98).',
                 'remaining'=>'Hardened FFmpeg service, durable worker queue, authorized segments, streaming, monitoring and real VPS load testing.',
                 'needs_external'=>true,
             ],
             [
                 'id'=>7, 'name'=>'Executable add-on lifecycle and updates',
                 'status'=>'incomplete',
-                'implemented'=>'Signed data-only packages, edition/host compatibility, separate paid-module license recovery, administrator update/rollback, real multipart HTTP lifecycle acceptance, console interrupted-transition recovery, previous-version retirement and dependency-protected removal (PRs #71–75).',
-                'remaining'=>'Executable extension isolation/API, migration and dependency version contracts, archived-generation retention policy, independent security review; data-only retirement/removal HTTP acceptance pending.',
+                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80).',
+                'remaining'=>'Arbitrary executable extension isolation/API, executable migration sandbox and independent trust review remain unsupported by design; archived-generation retention policy and production compatibility/security certification remain open. Data-only removal, dependency version contracts and extension settings migration already have CI acceptance.',
                 'needs_external'=>false,
             ],
             [
@@ -75,8 +75,8 @@ final class ReleaseMilestones
             [
                 'id'=>9, 'name'=>'Maintenance, backups and deployment',
                 'status'=>'external_acceptance_pending',
-                'implemented'=>'Encrypted backups and restore fixtures, pending-operation locks, read-only private-media integrity audit, CLI preflight, offline detached-signed source ZIP verification, read-only source update preview, private inert signed source staging, staged-source re-verification, offline signed runtime transition preflight, separate signed previous-source recovery material verification, immutable runtime-only signed staging, independent private runtime integrity verification, exclusive offline operator coordination lease, token-bound application HTTP and backup maintenance gates with in-flight HTTP/Pro receipt-drain exclusion, encrypted recovery archive identity/version evidence, read-only installed SQL migration/edition ledger audit, publisher-signed candidate migration contract review and CI recovery tests.',
-                'remaining'=>'Real host disaster recovery drills, managed updates, off-site retention, operational monitoring and rollback certification.',
+                'implemented'=>'Encrypted private backups plus disposable fresh-database recovery, single-link archive/vault custody, signed installed-site identity checks, source ZIP authenticity and private stage verification; exact signed runtime inventory, reversible source transition plan, offline full/partial-change-and-inverse rehearsal, token-owned local HTTP/Pro-receipt drain barrier, source lease/journal, signed candidate database contract, read-only installed migration ledger and CI recovery tests (PRs #81–98).',
+                'remaining'=>'Actual atomic live source activation and crash-safe database rollback, independent writer/Pro worker quiescence, real cPanel/VPS disaster restore drills, offsite retention, monitoring and signed operational rollback certification.',
                 'needs_external'=>true,
             ],
             [
