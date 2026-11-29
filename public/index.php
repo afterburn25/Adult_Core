@@ -155,6 +155,16 @@ if ($path === '/design.css' || preg_match('#^/design/asset/([1-9][0-9]{0,18})$#D
                 . ';--cutout-x:' . $placement['cutout_x'] . '%'
                 . ';--cutout-y:' . $placement['cutout_y'] . '%'
                 . ';--cutout-width:' . $placement['cutout_width'] . '%}';
+            // Custom colors come from the currently published snapshot only.
+            $snapshot=null;
+            if (array_key_exists('layout_page',$_GET)) {
+                $raw=$_GET['layout_page'];
+                $pageId=is_string($raw)?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                if (is_int($pageId)) $snapshot=(new \AdultCore\Design\PageVisualLayouts($pdo))->snapshot($pageId);
+            } elseif ((new \AdultCore\Website\PageRepository($pdo))->published('home')!==null) {
+                $snapshot=(new \AdultCore\Design\VisualLayoutPublication($pdo))->snapshot();
+            }
+            if ($snapshot!==null) echo "\n".\AdultCore\Design\VisualLayoutRenderer::colorsCss($snapshot['layout']);
         } else {
             $asset = $repo->publicAsset((int)$designMatch[1]);
             if ($asset === null) { http_response_code(404); exit; }
