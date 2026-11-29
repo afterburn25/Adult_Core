@@ -72,19 +72,9 @@ final class ProJobReceiptAudit
                 throw new RuntimeException('Pro inbox includes an unexpected entry.');
             }
             $path = $dir . '/' . $name;
-            if (is_link($path) || !is_file($path) || !is_readable($path)) {
-                throw new RuntimeException('Pro inbox includes an unsafe receipt file.');
-            }
-            $mode = fileperms($path);
-            $size = filesize($path);
-            if (!is_int($mode) || ($mode & 0077) !== 0
-                || !is_int($size) || $size < 2 || $size > self::MAX_RECORD_BYTES) {
-                throw new RuntimeException('Pro receipt mode or byte size is unsafe.');
-            }
-            $raw = file_get_contents($path);
-            if (!is_string($raw) || strlen($raw) !== $size) {
-                throw new RuntimeException('Pro receipt cannot be read reliably.');
-            }
+            // A signed record is not safe to consume if it is linked or
+            // replaced during parsing. Compare pre/open/post inode custody.
+            $raw = ProReceiptFile::read($path);
             try {
                 $record = json_decode($raw, true, 12, JSON_THROW_ON_ERROR);
             } catch (\JsonException) {

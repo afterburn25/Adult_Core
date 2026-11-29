@@ -85,18 +85,9 @@ final class JobInbox
             // A job ID is idempotent only if the stored signed-job data is
             // identical. A conflicting reissue, truncated receipt or unknown
             // status must never be misclassified as a successful duplicate.
-            clearstatcache(true,$path);
-            $mode=@fileperms($path);
-            $size=@filesize($path);
-            if (!is_file($path) || is_link($path) || !is_readable($path)
-                || !is_int($mode) || ($mode & 0077)!==0
-                || !is_int($size) || $size < 2 || $size > 20000) {
-                throw new RuntimeException('Cannot accept Pro job.');
-            }
-            $raw = @file_get_contents($path);
-            if (!is_string($raw) || strlen($raw) < 2) {
-                throw new RuntimeException('Pro job receipt unavailable.');
-            }
+            // Replays require an intact single-link inode throughout the
+            // full read. Do not follow a mutable receipt pathname.
+            $raw = ProReceiptFile::read($path);
             try { $prior = json_decode($raw, true, 12, JSON_THROW_ON_ERROR); }
             catch (\JsonException) { throw new RuntimeException('Pro job receipt corrupted.'); }
             if (!is_array($prior) || array_keys($prior)!==['received_at','job','signature','status','mac']
@@ -113,6 +104,7 @@ final class JobInbox
             }
             return false;
         }
+        $opened=null;
         try {
             // Require a private regular file immediately after exclusive
             // creation, BEFORE writing its signed private job metadata.
@@ -127,6 +119,8 @@ final class JobInbox
                 || ($named['mode'] & 0170000)!==0100000
                 || $opened['ino']!==$named['ino']
                 || $opened['dev']!==$named['dev']
+                || $opened['nlink']!==1 || $named['nlink']!==1
+                || ($opened['mode'] & 0077)!==0
                 || ($named['mode'] & 0077)!==0) {
                 throw new RuntimeException('Pro receipt file changed or is not private.');
             }
@@ -144,8 +138,33 @@ final class JobInbox
                 || (function_exists('fsync') && !fsync($fp))) {
                 throw new RuntimeException('Cannot persist Pro job.');
             }
+            clearstatcache(true,$path);
+            $published=@lstat($path);
+            $finished=@fstat($fp);
+            if (!is_array($published) || !is_array($finished)
+                || ($published['mode'] & 0170000)!==0100000
+                || ($published['mode'] & 0077)!==0
+                || $published['nlink']!==1 || $finished['nlink']!==1
+                || $published['ino']!==$opened['ino']
+                || $finished['ino']!==$opened['ino']
+                || $published['dev']!==$opened['dev']
+                || $finished['dev']!==$opened['dev']
+                || $published['size']!==strlen($data)
+                || $finished['size']!==strlen($data)) {
+                throw new RuntimeException('Signed Pro receipt changed before publication.');
+            }
         } catch (\Throwable $e) {
-            fclose($fp);@unlink($path);throw $e;
+            fclose($fp);
+            // Never unlink a different file substituted after creation.
+            clearstatcache(true,$path);
+            $current=@lstat($path);
+            if (is_array($opened) && is_array($current)
+                && ($current['mode'] & 0170000)===0100000
+                && $current['ino']===$opened['ino']
+                && $current['dev']===$opened['dev']) {
+                @unlink($path);
+            }
+            throw $e;
         }
         fclose($fp);
         return true;

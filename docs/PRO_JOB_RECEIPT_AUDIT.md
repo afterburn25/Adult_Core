@@ -1,5 +1,7 @@
 # Offline signed Pro inbox receipt audit — development only
 
+> **File identity safety:** Both signed Pro job replay checks and the offline inbox audit use the same bounded, owner-private receipt reader. It compares the named file to its opened inode before and after reading, rejects multiple hard links and changing modes/sizes/timestamps, and requires a private inbox. A correctly signed receipt in an unsafe filesystem location is still rejected. The cryptographic envelope and receipt MAC remain mandatory separate checks; this does not certify external workers as drained.
+
 Adult Core Pro currently stores signed and replay-safe **job receipts**, not a production video queue or FFmpeg worker. This operator tool audits those local receipt files without modifying them. It is intended as a diagnostic input for future source maintenance, not as permission to start an update.
 
 ## Run privately

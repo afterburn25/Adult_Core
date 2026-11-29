@@ -25,6 +25,22 @@ try {$inbox->accept($job,$secret);throw new RuntimeException('Publicly readable 
 catch(RuntimeException $e){ck($e->getMessage()!=='Publicly readable receipt replay accepted',
     'An owner-insecure existing receipt cannot be silently treated as a valid replay');}
 chmod($receiptPath,0600);
+// The replay reader and offline queue auditor must reject an otherwise
+// cryptographically valid receipt that has a second filesystem pathname.
+$alias=$root.'/storage/hardlinked-pro-receipt';
+if(!link($receiptPath,$alias))throw new RuntimeException('Cannot make hardlinked receipt fixture.');
+try {
+    try {$inbox->accept($job,$secret);throw new RuntimeException('Hardlinked Pro receipt replay accepted');}
+    catch(RuntimeException $e){ck($e->getMessage()!=='Hardlinked Pro receipt replay accepted',
+        'Replay admission refuses a hard-linked signed receipt');}
+    try {\AdultCore\Pro\ProJobReceiptAudit::inspect($root,$secret);
+        throw new RuntimeException('Hardlinked Pro receipt audit accepted');}
+    catch(RuntimeException $e){ck($e->getMessage()!=='Hardlinked Pro receipt audit accepted',
+        'Offline Pro receipt audit refuses hard-linked signed receipt');}
+} finally {unlink($alias);}
+ck(!$inbox->accept($job,$secret)
+    &&\AdultCore\Pro\ProJobReceiptAudit::inspect($root,$secret)['pending_receipts']===1,
+    'Single-link receipt recovers normal signed replay and offline audit');
 chmod($root.'/storage/pro-jobs',0755);
 ck(!$inbox->accept($job,$secret)
     &&(fileperms($root.'/storage/pro-jobs') & 0077)===0,
