@@ -39,6 +39,18 @@ foreach ([
     $reject('Untrusted or malformed endpoint refused ' . substr($bad, 0, 24), static fn() => CwpStagingAudit::endpoint($bad, true));
 }
 
+foreach ([
+    [CajunWebClient::class, 'key', 0],
+    [CajunWebClient::class, 'validate', 0],
+    [CajunWebClient::class, 'resolve', 0],
+    [CajunWebClient::class, 'request', 0],
+    [CajunWebClient::class, 'postToEndpoint', 1],
+    [CwpStagingAudit::class, 'run', 1],
+] as [$class, $method, $index]) {
+    $parameter = (new ReflectionMethod($class, $method))->getParameters()[$index];
+    $assert('Sensitive licensing argument redacted: '.$method, count($parameter->getAttributes(SensitiveParameter::class))===1);
+}
+
 $outside = sys_get_temp_dir() . '/ac-staging-audit-' . bin2hex(random_bytes(8));
 if (!mkdir($outside, 0700)) throw new RuntimeException('Could not prepare audit test fixture.');
 $keyPath = $outside . '/key';
@@ -56,6 +68,8 @@ try {
     unlink($alias);
     file_put_contents($keyPath, "FIRST-KEY\nSECOND-KEY\n");
     $reject('Multiple keys refused', static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
+    $reject('Directory rejected', static fn() => CwpStagingAudit::readKey($outside, dirname(__DIR__)));
+    $reject('Source-local key rejected', static fn() => CwpStagingAudit::readKey(__FILE__, dirname(__DIR__)));
     file_put_contents($keyPath, str_repeat('A', 1100));
     $reject('Oversize key refused', static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
     file_put_contents($keyPath, "$key\n");

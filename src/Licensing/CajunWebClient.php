@@ -38,7 +38,7 @@ final class CajunWebClient
         return $domain;
     }
 
-    public static function key(string $key): string
+    public static function key(#[\SensitiveParameter] string $key): string
     {
         $key = strtoupper(trim($key));
         if (strlen($key) < 8 || strlen($key) > 255 || preg_match('/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/D', $key) !== 1) {
@@ -48,7 +48,7 @@ final class CajunWebClient
     }
 
     /** @return 'valid'|'denied'|'transient' */
-    public function validate(string $key, string $domain, string $sku): string
+    public function validate(#[\SensitiveParameter] string $key, string $domain, string $sku): string
     {
         $key = self::key($key);
         $domain = self::domain($domain);
@@ -76,7 +76,7 @@ final class CajunWebClient
     }
 
     /** @return array{edition:string,term:string,sku:string}|null */
-    public function resolve(string $key, string $domain): ?array
+    public function resolve(#[\SensitiveParameter] string $key, string $domain): ?array
     {
         // API is product-bound, not a discovery endpoint. Maximum four attempts per initial key;
         // never guess from host type or an untrusted edition field.
@@ -97,13 +97,13 @@ final class CajunWebClient
     }
 
     /** @return array{status:int,body:string} */
-    private function request(string $body): array
+    private function request(#[\SensitiveParameter] string $body): array
     {
         return self::postToEndpoint(self::ENDPOINT, $body);
     }
 
     /** Shared bounded HTTPS transport used by production and the opted-in staging probe. */
-    public static function postToEndpoint(string $endpoint, string $body): array
+    public static function postToEndpoint(string $endpoint, #[\SensitiveParameter] string $body): array
     {
         // Neither production nor the operator CLI may send a key to an arbitrary host.
         $endpoint = CwpStagingAudit::endpoint($endpoint, true);

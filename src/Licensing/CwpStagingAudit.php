@@ -44,12 +44,27 @@ final class CwpStagingAudit
         if ($real === false || $source === false || str_starts_with($real, rtrim($source, '/') . '/')) {
             throw new InvalidArgumentException('The key file must be outside the Adult_Core checkout.');
         }
-        $mode = @fileperms($real);
-        $size = @filesize($real);
-        if ($mode === false || ($mode & 0077) !== 0 || $size === false || $size < 8 || $size > 1024) {
+        clearstatcache(true, $real);
+        $before = @lstat($real);
+        $safe = static fn($s): bool => is_array($s)
+            && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
+            && $s['size'] >= 8 && $s['size'] <= 1024;
+        if (!$safe($before)) {
             throw new InvalidArgumentException('The key file must be private (chmod 600) and contain only one key.');
         }
-        $raw = @file_get_contents($real);
+        $handle = @fopen($real, 'rb');
+        if (!is_resource($handle)) throw new InvalidArgumentException('The private key file could not be opened.');
+        try {
+            $opened = fstat($handle);
+            if (!$safe($opened) || $opened['dev'] !== $before['dev'] || $opened['ino'] !== $before['ino']) {
+                throw new InvalidArgumentException('The private key file changed before opening.');
+            }
+            $raw = stream_get_contents($handle, 1025);
+            $after = fstat($handle);
+            if (!$safe($after) || $after['size'] !== $opened['size'] || !is_string($raw) || strlen($raw) !== $opened['size']) {
+                throw new InvalidArgumentException('The private key file changed while reading.');
+            }
+        } finally { fclose($handle); }
         if (!is_string($raw) || str_contains(trim($raw), "\n") || str_contains(trim($raw), "\r")) {
             throw new InvalidArgumentException('The private key file contains invalid data.');
         }
@@ -61,7 +76,7 @@ final class CwpStagingAudit
      * Caller must ensure the negative domain is not independently licensed.
      * @return array{outcome:string,sku:string,edition:string,term:string,checks:array<string,string>,api_calls:int}
      */
-    public static function run(CajunWebClient $client, string $key, string $domain, string $sku): array
+    public static function run(CajunWebClient $client, #[\SensitiveParameter] string $key, string $domain, string $sku): array
     {
         $identity = CajunWebClient::identity($sku);
         if ($identity === null) throw new InvalidArgumentException('Choose one of the four Adult_Core license products.');

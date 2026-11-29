@@ -45,3 +45,5 @@ These use synthetic keys and injected responses, with **no network to Cajun Web 
 ### Mixed staging verdicts
 
 A confirmed denial of the expected product/domain, authorization of a competing SKU, or authorization of the unregistered control domain is a **failed** audit (exit 1), even if another control returns an outage or transient verdict. A transient response is inconclusive (exit 2) only when no definitive failure has been observed. All five control results remain visible. A passing probe is read-only license binding evidence, not a purchase, subscription, installation or commercial-release acceptance.
+
+License and request-body arguments on the licensing client and staging audit carry PHP sensitive-parameter annotations to reduce accidental exception-trace disclosure. The key reader validates a regular private file both before and after opening and caps the read at 1,025 bytes. These checks do not replace trusted private directory permissions or a secure operator workstation. Never use production keys in CI.
