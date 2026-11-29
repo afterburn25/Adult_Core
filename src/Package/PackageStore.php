@@ -143,6 +143,100 @@ final class PackageStore
         ];
     }
 
+    /**
+     * Apply a verified data-only replacement while disabled. Retain one
+     * independently signed previous version until explicit rollback.
+     * Never execute package code, migrations or network operations.
+     */
+    public function applyUpdate(string $incomingZip, string $edition, array $capabilities): array
+    {
+        return $this->locked(function () use ($incomingZip,$edition,$capabilities): array {
+            $zip=$this->directory.'/.upload-'.bin2hex(random_bytes(12)).'.zip';
+            if (!is_file($incomingZip)||is_link($incomingZip)||filesize($incomingZip)>PackageVerifier::MAX_ARCHIVE_BYTES
+                || !copy($incomingZip,$zip)) throw new RuntimeException('Could not stage update ZIP.');
+            chmod($zip,0600);
+            try {
+                $plan=$this->previewUpdate($zip,$edition,$capabilities);
+                $package=$this->verifier->inspect($zip);
+                $id=$plan['id'];$type=$plan['type'];$category=self::category($type);
+                $registry=$this->readRegistry();
+                $current=$this->directory.'/'.$category.'/'.$id;
+                $rollback=$this->directory.'/.previous-'.$category.'-'.$id;
+                $stage=$this->directory.'/.staging-'.bin2hex(random_bytes(12));
+                $pending=$this->directory.'/.package-update-pending';
+                if(file_exists($rollback)||is_link($rollback)) {
+                    throw new RuntimeException('A previous version is retained; resolve its rollback before another update.');
+                }
+                self::mkdirPrivate($stage);
+                try {
+                    self::writePrivate($stage.'/package.json',$package['raw_manifest']);
+                    self::writePrivate($stage.'/package.sig',$package['signature']);
+                    self::mkdirPrivate($stage.'/payload');
+                    foreach($package['files'] as $path=>$bytes){
+                        self::mkdirPrivate(dirname($stage.'/payload/'.$path));
+                        self::writePrivate($stage.'/payload/'.$path,$bytes);
+                    }
+                    if($this->verifier->verifyInstalled($stage)!==$package['manifest']) {
+                        throw new RuntimeException('Staged update identity mismatch.');
+                    }
+                    // Persistent marker survives a crash; no registry reader or
+                    // mutator can use a half-replaced package generation.
+                    self::writePrivate($pending,json_encode(['type'=>$type,'id'=>$id,
+                        'from'=>$plan['current_version'],'to'=>$plan['proposed_version']],
+                        JSON_THROW_ON_ERROR)."\n");
+                    if(!rename($current,$rollback)||!rename($stage,$current)) {
+                        throw new RuntimeException('Package replacement interrupted; keep recovery files.');
+                    }
+                    $registry[$category][$id]['version']=$plan['proposed_version'];
+                    $this->writeRegistry($registry);
+                    if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
+                    return $plan+['previous_version_retained'=>true,'enabled'=>false];
+                } finally {
+                    // Once a marker exists, preserve all recovery material.
+                    if(!file_exists($pending)&&!is_link($pending)&&is_dir($stage))self::removeDirectory($stage);
+                }
+            } finally { @unlink($zip); }
+        });
+    }
+
+    /**
+     * Restore the previous independently signed version while disabled.
+     * Requires the same publisher, SKU, current registry identity and
+     * compatibility. This is not a generic executable rollback facility.
+     */
+    public function rollbackUpdate(string $type,string $id,string $edition,array $capabilities): void
+    {
+        $this->locked(function()use($type,$id,$edition,$capabilities):void{
+            self::validateId($id);$category=self::category($type);
+            $registry=$this->readRegistry();$entry=$registry[$category][$id]??null;
+            if(!is_array($entry)||$entry['enabled']||($type==='theme'&&$registry['selected_theme']===$id)){
+                throw new RuntimeException('Disable the package before rollback.');
+            }
+            $current=$this->directory.'/'.$category.'/'.$id;
+            $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+            $old=$this->verifier->verifyInstalled($previous);
+            $new=$this->installedManifest($type,$id);
+            if($old['id']!==$id||$old['type']!==$type||$old['publisher']!==$new['publisher']
+                ||$new['publisher']!==$entry['publisher']||$new['version']!==$entry['version']
+                ||($old['license_sku']??null)!==($new['license_sku']??null)
+                ||!version_compare($old['version'],$new['version'],'<')){
+                throw new RuntimeException('Previous signed version does not match rollback target.');
+            }
+            $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
+            $pending=$this->directory.'/.package-update-pending';
+            $retired=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
+            self::writePrivate($pending,json_encode(['type'=>$type,'id'=>$id,'from'=>$new['version'],
+                'to'=>$old['version']],JSON_THROW_ON_ERROR)."\n");
+            if(!rename($current,$retired)||!rename($previous,$current)){
+                throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
+            }
+            $registry[$category][$id]['version']=$old['version'];
+            $this->writeRegistry($registry);
+            if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
+            self::removeDirectory($retired);
+        });
+    }
+
     /** @param list<string> $capabilities */
     public function changeStatus(string $type, string $id, bool $enable, string $edition, array $capabilities, ?string $moduleLicenseKey = null): void
     {
@@ -281,6 +375,8 @@ final class PackageStore
     /** @return array{modules:array<string,array<string,mixed>>,themes:array<string,array<string,mixed>>,selected_theme:?string} */
     private function readRegistry(): array
     {
+        $pending=$this->directory.'/.package-update-pending';
+        if(file_exists($pending)||is_link($pending))throw new RuntimeException('Interrupted package update requires console recovery.');
         $file = $this->directory . '/registry.json';
         if (!is_file($file)) {
             return ['modules' => [], 'themes' => [], 'selected_theme' => null];

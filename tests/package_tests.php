@@ -131,6 +131,28 @@ try {
     packageFixture($proUpdateZip,$proUpdateManifest,['readme.txt'=>'Pro-only update'], $privateKey);
     expectRefusal('Incompatible Pro-only update rejected on Lite',
         fn()=> $store->previewUpdate($proUpdateZip,'lite',$caps));
+    $applied=$store->applyUpdate($updateZip,'lite',$caps);
+    verifyPackageTest('Actual signed data-only update replaces payload and remains disabled',
+        $applied['previous_version_retained']===true
+        &&file_get_contents($root.'/storage/packages/modules/base-module/payload/readme.txt')==='Signed newer version'
+        &&!$store->isRunnable('module','base-module','lite',$caps));
+    $rollbackPath=$root.'/storage/packages/.previous-modules-base-module';
+    verifyPackageTest('Previous version retains exact signed bytes',
+        $verifier->verifyInstalled($rollbackPath)['version']==='1.0.0');
+    $store->changeStatus('module','base-module',true,'lite',$caps);
+    expectRefusal('Enabled package cannot roll back',fn()=> $store->rollbackUpdate('module','base-module','lite',$caps));
+    $store->changeStatus('module','base-module',false,'lite',$caps);
+    $store->rollbackUpdate('module','base-module','lite',$caps);
+    verifyPackageTest('Rollback restores original disabled data-only package',
+        !file_exists($rollbackPath)&&file_get_contents($root.'/storage/packages/modules/base-module/payload/readme.txt')===$beforeUpdatePayload
+        &&!$store->isRunnable('module','base-module','lite',$caps));
+    $pendingPackage=$root.'/storage/packages/.package-update-pending';
+    file_put_contents($pendingPackage,'synthetic interrupted update');
+    expectRefusal('Interrupted replacement blocks package mutation',fn()=> $store->changeStatus('module','base-module',true,'lite',$caps));
+    verifyPackageTest('Interrupted update blocks package runtime and backup',
+        !$store->isRunnable('module','base-module','lite',$caps)
+        &&!(new \AdultCore\Installer\InstallationGate($root))->eligibleForBackup());
+    unlink($pendingPackage);
     $store->changeStatus('module','base-module',true,'lite',$caps);
     verifyPackageTest('Signed update preview leaves original module executable state intact',
         $store->isRunnable('module','base-module','lite',$caps));

@@ -76,6 +76,8 @@ final class InstallationGate
         // from different generations. Never back up that inconsistent pair.
         $moduleDir = $this->projectRoot . '/storage/packages/module-licenses';
         if (is_link($moduleDir)) return false;
+        $packagePending=$this->projectRoot.'/storage/packages/.package-update-pending';
+        if(file_exists($packagePending)||is_link($packagePending))return false;
         if (is_dir($moduleDir)) {
             if (!is_readable($moduleDir)) return false;
             if (glob($moduleDir . '/.pending-*') ?: []) return false;
