@@ -15,7 +15,7 @@ final class Layout
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function head(string $title, string $class, string $brand = 'Adult Core'): string
+    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null): string
     {
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -23,7 +23,7 @@ final class Layout
             . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
             . '<link rel="stylesheet" href="/assets/style.css">'
             . '<link rel="stylesheet" href="/theme.css">'
-            . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css">' : '')
+            . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'">' : '')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
     }
@@ -111,6 +111,7 @@ final class Layout
         }
         $secondary.='</section>';
         $structured=null;
+        $layoutPageId=null;
         if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
             $ids=$design['visual_public_assets']??[];
             if (!is_array($ids)) $ids=[];
@@ -119,9 +120,10 @@ final class Layout
             && is_array($design['page_visual_layout']) && is_int($design['page_visual_id']) && $design['page_visual_id']>0) {
             $ids=$design['page_visual_assets']??[];
             if (!is_array($ids)) $ids=[];
-            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$design['page_visual_id']);
+            $layoutPageId=$design['page_visual_id'];
+            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName)
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName, $layoutPageId)
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
