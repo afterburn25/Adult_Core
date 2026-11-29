@@ -114,7 +114,7 @@ final class SourceOperationLease
 
     /** Check ownership of an existing private lease without exposing its token. */
     public static function matches(
-        string $installedRoot, string $privateCoordinationRoot, string $releaseToken
+        string $installedRoot, string $privateCoordinationRoot, #[\SensitiveParameter] string $releaseToken
     ): bool {
         if (preg_match('/^[a-f0-9]{64}$/D', $releaseToken) !== 1) return false;
         return self::matchesTokenDigest(
@@ -142,7 +142,7 @@ final class SourceOperationLease
     public static function release(
         string $installedRoot,
         string $privateCoordinationRoot,
-        string $releaseToken
+        #[\SensitiveParameter] string $releaseToken
     ): void {
         if (!preg_match('/^[a-f0-9]{64}$/D', $releaseToken)) {
             throw new RuntimeException('Source coordination release token is invalid.');
@@ -254,18 +254,35 @@ final class SourceOperationLease
         if (!is_int($dirMode) || ($dirMode & 0077) !== 0) {
             return null;
         }
+        // An intact lease contains only its expected receipt.
+        try {
+            foreach (new \FilesystemIterator($leaseDirectory, \FilesystemIterator::SKIP_DOTS) as $entry) {
+                if ($entry->getFilename() !== self::RECORD) return null;
+            }
+        } catch (\Throwable) { return null; }
         $receipt = $leaseDirectory . '/' . self::RECORD;
-        if (is_link($receipt) || !is_file($receipt)) {
-            return null;
-        }
-        $permissions = fileperms($receipt);
-        $bytes = filesize($receipt);
-        if (!is_int($permissions) || ($permissions & 0077) !== 0
-            || !is_int($bytes) || $bytes < 1 || $bytes > self::LIMIT) {
-            return null;
-        }
-        $json = file_get_contents($receipt);
-        if (!is_string($json)) return null;
+        clearstatcache(true, $receipt);
+        $before = @lstat($receipt);
+        $safe = static fn($s): bool => is_array($s)
+            && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
+            && $s['size'] >= 1 && $s['size'] <= self::LIMIT;
+        if (!$safe($before)) return null;
+        $handle = @fopen($receipt, 'rb');
+        if (!is_resource($handle)) return null;
+        try {
+            $opened = fstat($handle);
+            if (!$safe($opened) || $opened['ino'] !== $before['ino']
+                || $opened['dev'] !== $before['dev']) return null;
+            $json = stream_get_contents($handle, self::LIMIT + 1);
+            clearstatcache(true, $receipt);
+            $named = @lstat($receipt);
+            $after = fstat($handle);
+            if (!$safe($named) || !$safe($after)
+                || $named['ino'] !== $opened['ino'] || $named['dev'] !== $opened['dev']
+                || $after['size'] !== $opened['size'] || $after['mtime'] !== $opened['mtime']
+                || $after['ctime'] !== $opened['ctime'] || !is_string($json)
+                || strlen($json) !== $opened['size']) return null;
+        } finally { fclose($handle); }
         try {
             $data = json_decode($json, true, 8, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {

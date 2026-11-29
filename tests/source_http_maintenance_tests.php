@@ -479,6 +479,17 @@ try{
     $check($gate->status()===InstallationGate::SOURCE_UPDATE_MAINTENANCE,
         'Corrupt marker still blocks HTTP fail closed');
     file_put_contents($marker,$receipt);
+    chmod($marker,0644);
+    $reject(static fn()=>SourceUpdateMaintenance::end($site,$coord,$token),
+        'Nonprivate marker cannot reopen HTTP');
+    chmod($marker,0600);
+    file_put_contents($marker,str_repeat('x',2049));
+    $check(SourceUpdateMaintenance::status($site,$coord)['status']==='incomplete_manual_recovery_required',
+        'Oversized source maintenance marker stays blocked');
+    $reject(static fn()=>SourceUpdateMaintenance::end($site,$coord,$token),'Oversized marker cannot reopen HTTP');
+    file_put_contents($marker,$receipt);
+    $check($gate->status()===InstallationGate::SOURCE_UPDATE_MAINTENANCE,
+        'Invalid maintenance metadata never clears gate');
 
     // An unrelated database/restore pending condition must win priority.
     file_put_contents($site.'/storage/.backup-restore-pending',"pending\n");
