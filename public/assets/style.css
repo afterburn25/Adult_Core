@@ -3258,3 +3258,14 @@ body.visual-workspace-active{overflow:hidden}
 /* Inline draft editing is explicit; ordinary clean previews stay read-only. */
 .visual-inline-edit .visual-preview-text[contenteditable]{outline:1px dashed #b4a3ff;outline-offset:3px;cursor:text;min-height:1em}
 .visual-inline-edit .visual-preview-text[contenteditable]:focus{outline:2px solid #b4a3ff;outline-offset:3px}
+
+/* Selected inline image controls are confined to the private editor. */
+.visual-inline-image-inspector{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;margin-block:12px;border:1px solid #8f82c9;border-radius:8px;background:#171e30;color:#f6f5fc}
+.visual-inline-image-inspector[hidden]{display:none}
+.visual-inline-image-inspector>strong{flex-basis:100%}
+.visual-inline-image-frame{position:relative;isolation:isolate;min-width:0;min-height:36px}
+.visual-inline-image-frame>.visual-image{cursor:pointer;outline:1px dashed #b4a3ff;outline-offset:2px;min-height:16px}
+.visual-inline-image-selected>.visual-image,.visual-inline-image-frame>.visual-image:focus-visible{outline:2px solid #b4a3ff;outline-offset:2px}
+.visual-inline-image-handles{position:absolute;inset-block-start:0;inset-inline-end:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;z-index:6;max-width:100%}
+.visual-inline-image-handles button{touch-action:none;cursor:grab;font-size:11px;padding:4px 8px}
+.visual-inline-image-handles [data-canvas-image-resize]{cursor:ew-resize}
