@@ -338,4 +338,35 @@ designCheck($rejected,'Layout-wide image limit prevents excessive galleries');
 designCheck(str_contains($source,'data-palette-type="button"')&&str_contains($source,'data-palette-type="gallery"')
     &&str_contains($builder,'function galleryPreview')&&str_contains($builder,'function buttonPreview')
     &&str_contains($studioCSS,'.vl-gallery-4'),'Button and gallery editing and responsive styles are available');
+
+$custom=$widgetLayout;
+$custom['rows'][0]['background_hex']='#aabbcc';
+$custom['rows'][0]['background_asset_id']=101;
+$custom['rows'][0]['background_fit']='contain';
+$custom['rows'][0]['background_opacity']=35;
+$custom['rows'][0]['columns'][0]['elements'][0]['color_hex']='#fedcba';
+designCheck($layoutClass::decode(json_encode($custom,JSON_THROW_ON_ERROR))===$custom,'Custom colors and background properties round trip');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($custom)===[101,42,99],'Background assets participate in authorization');
+$markup=$renderer::render($custom,[101],37);
+designCheck(str_contains($markup,'vl-custom-bg-aabbcc')&&str_contains($markup,'vl-custom-text-fedcba')
+    &&str_contains($markup,'structured-row-background vl-fit-contain vl-opacity-35')
+    &&str_contains($markup,'/design/page-asset/37/101')&&!str_contains($markup,'style='),'Authorized background and custom color classes render without inline CSS');
+designCheck(!str_contains($renderer::render($custom,[],37),'/design/page-asset/37/101'),'Unapproved background asset omitted');
+$css=$renderer::colorsCss($custom);
+designCheck(str_contains($css,'.structured-row.vl-custom-bg-aabbcc{background-color:#aabbcc}')
+    &&str_contains($css,'.structured-text.vl-custom-text-fedcba{color:#fedcba}'),'Custom colors are emitted as strict selectors');
+foreach (['background_hex'=>'#fff;display:none','background_asset_id'=>0,'background_fit'=>'url(https://example.invalid)','background_opacity'=>101] as $key=>$badValue) {
+    $bad=$custom;$bad['rows'][0][$key]=$badValue;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Unsafe background property refused');
+}
+$bad=$custom;$bad['rows'][0]['columns'][0]['elements'][0]['color_hex']='red!important';
+$rejected=false;
+try {$renderer::colorsCss($bad);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Unsafe custom text CSS refused');
+designCheck(str_contains($builder,"colorControl('Custom background'")&&str_contains($builder,"colorControl('Custom text color'")
+    &&str_contains($studioCSS,'.vl-opacity-35{opacity:0.35}'),'Custom color pickers and opacity styles connected');
+$customPage=Layout::site('About','Fallback',[],'Local Studio',false,['page_visual_layout'=>$custom,'page_visual_id'=>37,'page_visual_assets'=>[101]],false,'about');
+designCheck(str_contains($customPage,'href="/design.css?layout_page=37"'),'Published page uses scoped color stylesheet');
 echo "Passed $checks visual-design safety checks.\n";
