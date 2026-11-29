@@ -684,6 +684,18 @@ try {
     if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Unpublished homepage exposed layout image.');
     $pdo->exec("UPDATE ac_pages SET status='published' WHERE slug='home'");
     $publication->unpublish(3);
+    \AdultCore\Design\GlobalColors::migrate($pdo);
+    \AdultCore\Design\GlobalColors::migrate($pdo);
+    $palette=new \AdultCore\Design\GlobalColors($pdo);
+    $defaultColors=\AdultCore\Design\GlobalColors::defaults();
+    $changedColors=$defaultColors;$changedColors['primary']='#456789';
+    $palette->save($changedColors,1);
+    if ($palette->published()!==$defaultColors) throw new RuntimeException('Private palette leaked.');
+    $refused=false;try {$palette->publish(1);} catch (RuntimeException) {$refused=true;}
+    if (!$refused) throw new RuntimeException('Stale palette publication accepted.');
+    $palette->publish(2);
+    $palette->save($defaultColors,2);
+    if ($palette->published()!==$changedColors||$palette->load()['published_revision']!==2) throw new RuntimeException('Palette draft changed live snapshot.');
     \AdultCore\Design\GlobalTextStyles::migrate($pdo);
     \AdultCore\Design\GlobalTextStyles::migrate($pdo);
     $globalText=new \AdultCore\Design\GlobalTextStyles($pdo);
@@ -2704,7 +2716,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
