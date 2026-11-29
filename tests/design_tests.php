@@ -303,4 +303,39 @@ designCheck(str_contains($source,'layout_autosave')&&str_contains($source,'autos
 designCheck(str_contains($builder,'function scheduleAutosave')&&str_contains($builder,"redirect:'error'")
     &&str_contains($builder,'autoToggle.checked=false')&&str_contains($builder,'savedSnapshot=snapshot'),
     'Autosave is opt-in, debounced, conflict-aware and retains unsaved changes');
+
+$widgetLayout=$layout;
+$buttonWidget=['type'=>'button','label'=>'Join <today>','target'=>'/join','variant'=>'outline','align'=>'center'];
+$galleryWidget=['type'=>'gallery','items'=>[['asset_id'=>42,'alt'=>'First'],['asset_id'=>99,'alt'=>'Second "photo"']],'columns'=>2,'gap'=>12];
+$widgetLayout['rows'][0]['columns'][0]['elements'][]=$buttonWidget;
+$widgetLayout['rows'][0]['columns'][1]['elements'][]=$galleryWidget;
+designCheck($layoutClass::decode(json_encode($widgetLayout,JSON_THROW_ON_ERROR))===$widgetLayout,'Button and gallery round trip');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($widgetLayout)===[42,99],'Gallery authorization includes all unique image IDs');
+$markup=$renderer::render($widgetLayout,[99],37);
+designCheck(str_contains($markup,'href="/join">Join &lt;today&gt;</a>')&&!str_contains($markup,'Join <today>'),'Button label escaped and local destination retained');
+designCheck(str_contains($markup,'/design/page-asset/37/99')&&!str_contains($markup,'/design/page-asset/37/42')
+    &&str_contains($markup,'Second &quot;photo&quot;'),'Gallery renders only approved assets through page-scoped delivery');
+foreach (['javascript:alert(1)','//example.invalid','https://example.invalid','/admin','/p/../admin','/join?redirect=evil','/p/a%2fb'] as $target) {
+    $bad=$widgetLayout;$bad['rows'][0]['columns'][0]['elements'][1]['target']=$target;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Unsafe button target refused');
+}
+foreach ([[],array_fill(0,9,$galleryWidget['items'][0]),[['asset_id'=>0,'alt'=>'Invalid']],[['asset_id'=>42,'alt'=>'','src'=>'https://example.invalid']]] as $images) {
+    $bad=$widgetLayout;$bad['rows'][0]['columns'][1]['elements'][2]['items']=$images;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Malformed or excessive gallery images refused');
+}
+$galleryHeavy=['type'=>'gallery','items'=>array_fill(0,8,['asset_id'=>42,'alt'=>'']),'columns'=>4,'gap'=>12];
+$bad=['version'=>1,'rows'=>[['columns'=>[
+    ['width'=>6,'elements'=>array_fill(0,20,$galleryHeavy)],
+    ['width'=>6,'elements'=>array_fill(0,6,$galleryHeavy)]
+],'gap'=>16]]];
+$rejected=false;
+try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Layout-wide image limit prevents excessive galleries');
+designCheck(str_contains($source,'data-palette-type="button"')&&str_contains($source,'data-palette-type="gallery"')
+    &&str_contains($builder,'function galleryPreview')&&str_contains($builder,'function buttonPreview')
+    &&str_contains($studioCSS,'.vl-gallery-4'),'Button and gallery editing and responsive styles are available');
 echo "Passed $checks visual-design safety checks.\n";
