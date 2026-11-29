@@ -34,6 +34,7 @@ use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
+use AdultCore\Design\VisualSectionLibrary;
 use AdultCore\Design\CutoutPlacement;
 use PDO;
 use Throwable;
@@ -198,6 +199,7 @@ final class SiteAdminController
             VisualLayoutPublication::migrate($pdo);
             PageVisualLayouts::migrate($pdo);
             PageVisualLayouts::migratePublication($pdo);
+            VisualSectionLibrary::migrate($pdo);
             MemberSchema::migrate($pdo);
             StaffSchema::migrate($pdo);
             MemberEmailSchema::migrate($pdo);
@@ -230,6 +232,7 @@ final class SiteAdminController
             'Visual layout publication snapshots'=>VisualLayoutPublication::VERSION,
             'Individual page visual drafts'=>PageVisualLayouts::VERSION,
             'Individual page layout publication'=>PageVisualLayouts::PUBLICATION_VERSION,
+            'Reusable visual sections'=>VisualSectionLibrary::VERSION,
             'Member accounts'=>MemberSchema::VERSION,
             'Restricted staff accounts'=>StaffSchema::VERSION,
             'Member email confirmation'=>MemberEmailSchema::VERSION,
