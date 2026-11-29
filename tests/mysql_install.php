@@ -730,6 +730,23 @@ try {
     if ($publication->snapshot()!==null||$design->publicAsset($layoutImage)!==null||$drafts->load()!==['revision'=>4,'layout'=>$portable]) {
         throw new RuntimeException('Removing published snapshot failed to retain private draft or revoke public image.');
     }
+    $bundleService=new \AdultCore\Design\SiteDesignBundle($pdo);
+    $exported=$bundleService->exportPublished();
+    if ($exported['colors']!==$changedColors||$exported['text_styles']!==$changedStyles) throw new RuntimeException('Bundle exported unpublished style drafts.');
+    foreach ($exported['layouts'] as $entry) {
+        if ($entry['scope']==='home'||\AdultCore\Design\VisualLayoutPublication::imageIds($entry['layout'])!==[]) throw new RuntimeException('Bundle exported unpublished home or local images.');
+    }
+    $bundle=['version'=>1,'layouts'=>[['scope'=>'home','name'=>'Imported home','layout'=>$portable]],
+        'colors'=>$changedColors,'text_styles'=>$changedStyles];
+    $bundleJson=\AdultCore\Design\SiteDesignBundle::encode($bundle);
+    $beforeColors=$palette->load();$beforeStyles=$globalText->load();
+    $refused=false;try {$bundleService->import($bundleJson,3,2);} catch (RuntimeException) {$refused=true;}
+    if (!$refused||$templates->all()!==[]||$palette->load()!==$beforeColors||$globalText->load()!==$beforeStyles) throw new RuntimeException('Stale bundle import did not roll back.');
+    if ($bundleService->import($bundleJson,3,3)!==1||count($templates->all())!==1
+        ||$palette->load()['revision']!==4||$globalText->load()['revision']!==4
+        ||$palette->published()!==$changedColors||$globalText->published()!==$changedStyles
+        ||$publication->snapshot()!==null||$drafts->load()['layout']!==$portable) throw new RuntimeException('Bundle import failed or modified live state.');
+    $templates->delete((int)$templates->all()[0]['id']);
     $drafts->save($layoutJson,4);
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$layoutImage]);
     $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
