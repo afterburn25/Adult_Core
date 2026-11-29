@@ -55,3 +55,10 @@ Regression coverage includes layout validation, safe rendering, repeatable SQL m
 - Choose a custom six-digit RGB color for a row or text element with the native color picker. Reset returns to the selected preset.
 - Select a library image, then choose **Use selected image as background** on a row. Choose cover or contain and adjust opacity from 0 to 100 percent. Removing the background does not delete the media asset.
 - Public background images use the same published-snapshot authorization as gallery images; revoked assets are not served. Custom colors are emitted through a same-origin stylesheet from the published snapshot only, without arbitrary CSS or inline styles.
+
+### Responsive styling and image placement
+
+- Set independent text sizes and image widths for tablet (761–1024 CSS pixels) and phone (760 CSS pixels or less). Unset overrides inherit the desktop size, or the tablet override on phones. Reset a device override to restore inheritance.
+- Use the row's vertical alignment and phone column order controls to change presentation. Desktop and tablet column order remains unchanged. Reverse phone order changes visual presentation only; screen readers retain document order.
+- Rotate images from -180 to +180 degrees, adjust horizontal and vertical offsets within 48 pixels, select layer 0–5, and round corners up to 48 pixels. Drag the image position handle to adjust the offsets with a pointer; sliders provide keyboard access. The clean preview shows the resulting placement.
+- Placement remains relative to the structured row, not an unrestricted absolute-position canvas. Images are clipped at row boundaries. A higher layer can overlap other row content, so check the preview before publishing.
