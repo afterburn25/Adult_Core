@@ -1,3 +1,9 @@
+## Gate 7 — data-only package lifecycle acceptance
+
+Merged PRs #71–75 establish signed replacement and rollback, confirmed administrator controls, successful real multipart HTTP install/preview/apply/rollback acceptance on disposable MySQL/MariaDB, explicit console recovery of simulated interrupted transitions, and signed retirement/removal with dependency checks. Both PHP workflows passed for each merged PR. The new HTTP retirement/removal/reinstallation cases are pending CI on this branch, not accepted evidence yet. The package lifecycle remains data-only: no arbitrary executable extension, migrations, automatic archive purge or independent production certification. Gate 7 remains incomplete. Gates 1–2 have eight successful synthetic packaged-install scenarios (PR #69), and Gate 8 has 16 successful offline rendered Chromium cases (PR #70); neither substitutes for external acceptance.
+
+---
+
 ## Gate 8 — rendered site responsive acceptance (development)
 
 The offline Chromium acceptance test renders the actual PHP public site shell under all four built-in themes and checks 320, 390, 768 and 1280 CSS-pixel viewports. It verifies landmarks, heading, skip-link focus, current route, disclosure controls, visible member entry links and layout bounds. This is a synthetic rendered shell using bundled CSS, not a real hosted database-backed browser session, full keyboard/screen reader evaluation or WCAG conformance assessment. The real HTTP SQL and editor interaction suites remain complementary. Independent mobile/browser/accessibility review and the remaining Gate 8 requirements stay open.
