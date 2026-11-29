@@ -156,7 +156,7 @@
         let row;
         try{row=JSON.parse(raw);}catch{say('Saved section is invalid.');return false;}
         if(!Array.isArray(row?.columns)||doc.rows.length>=30||
-            elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200){
+            elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200||imageCount()+rowImageCount(row)>200){
             say('Layout limit reached.');return false;
         }
         const proposed={version:doc.version,rows:[...doc.rows,row]};
@@ -170,13 +170,17 @@
         if(doc.rows.length>=30||elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200){
             say('Layout limit reached.');return false;
         }
+        if(imageCount()+rowImageCount(row)>200){say('Layout image limit reached.');return false;}
         doc.rows.splice(index+1,0,clone(row));
     }
     function duplicateElement(column,index) {
         if(elementCount()>=200||column.elements.length>=20){say('Element limit reached.');return false;}
+        if(imageCount()+elementImageCount(column.elements[index])>200){say('Layout image limit reached.');return false;}
         column.elements.splice(index+1,0,clone(column.elements[index]));
     }
-    const imageCount=()=>doc.rows.reduce((n,r)=>n+r.columns.reduce((m,c)=>m+c.elements.reduce((k,e)=>k+(e.type==='image'?1:e.type==='gallery'?e.items.length:0),0),0),0);
+    const elementImageCount=e=>e.type==='image'?1:e.type==='gallery'?e.items.length:0;
+    const rowImageCount=r=>r.columns.reduce((n,c)=>n+c.elements.reduce((m,e)=>m+elementImageCount(e),0),0);
+    const imageCount=()=>doc.rows.reduce((n,r)=>n+rowImageCount(r),0);
     function selectedImage(){
         const id=Number(assets.value);
         if(!Number.isSafeInteger(id)||id<1){say('Select a design image first.');return null;}
@@ -267,7 +271,25 @@
         doc.rows.forEach((row,ri)=>{
             const section=el('section',null,'visual-row');
             const toolbar=el('div',null,'visual-toolbar');
-            toolbar.append(el('strong','Row '+(ri+1)),button('↑',()=>change(()=>move(doc.rows,ri,-1))),
+            const rowHandle=button('↕ Move row',()=>say('Drag this row above or below another row, or use the arrow buttons.'));
+            rowHandle.draggable=true;
+            rowHandle.addEventListener('dragstart',event=>{
+                drag={rowIndex:ri};event.dataTransfer.effectAllowed='move';
+                event.dataTransfer.setData('text/plain','layout-row');
+            });
+            rowHandle.addEventListener('dragend',()=>{drag=null;});
+            toolbar.addEventListener('dragover',event=>{if(Number.isInteger(drag?.rowIndex))event.preventDefault();});
+            toolbar.addEventListener('drop',event=>{
+                if(!Number.isInteger(drag?.rowIndex))return;
+                event.preventDefault();event.stopPropagation();
+                const source=drag.rowIndex;drag=null;
+                if(source===ri||!doc.rows[source])return;
+                change(()=>{
+                    const [row]=doc.rows.splice(source,1);
+                    doc.rows.splice(ri,0,row);
+                });
+            });
+            toolbar.append(el('strong','Row '+(ri+1)),rowHandle,button('↑',()=>change(()=>move(doc.rows,ri,-1))),
                 button('↓',()=>change(()=>move(doc.rows,ri,1))),
                 button('Duplicate row',()=>change(()=>duplicateRow(ri))),
                 button('Delete row',()=>change(()=>{doc.rows.splice(ri,1);})));
@@ -423,7 +445,7 @@
         });
     }
     function drop(ri,ci,index) {
-        if(!drag)return;
+        if(!drag||Number.isInteger(drag.rowIndex))return;
         if(drag.palette){
             const type=drag.palette;drag=null;
             const column=doc.rows[ri]?.columns[ci];
