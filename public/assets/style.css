@@ -3297,3 +3297,48 @@ body.visual-workspace-active{overflow:hidden}
 .structured-callout>strong{display:block;font-size:1.15em;margin-bottom:8px}
 .visual-accordion-entry{border:1px dashed #7365ad;padding:8px;border-radius:6px;display:grid;gap:8px}
 .visual-accordion-entry textarea,.visual-element textarea{width:100%;resize:vertical;box-sizing:border-box}
+
+/* Progressive tabs: no JavaScript leaves every section readable. */
+.structured-tabs{min-width:0}
+.structured-tab-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.structured-tab-list button,.structured-carousel-controls button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:8px 12px;min-height:44px;cursor:pointer}
+.structured-tab-list button[aria-selected=true]{background:#7365ad44;font-weight:700}
+.structured-tab-list button:focus-visible,.structured-carousel-controls button:focus-visible,.structured-carousel-track:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.structured-tabs [data-tab-panel]{padding:12px;min-width:0}
+.structured-tabs [hidden]{display:none!important}
+.vl-tabs-outlined [data-tab-panel]{border:1px solid currentColor;border-radius:8px}
+.vl-tabs-filled [data-tab-panel]{background:#7365ad22;border-radius:8px}
+.structured-carousel{min-width:0;max-width:100%}
+.structured-carousel-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;border-radius:8px}
+.structured-carousel-slide{flex:0 0 100%;min-width:0;scroll-snap-align:start}
+.structured-carousel-slide img{width:100%;height:100%;display:block}
+.vl-carousel-contain img{object-fit:contain}
+.vl-carousel-cover img{object-fit:cover}
+.structured-carousel-controls{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.vl-carousel-height-160 .structured-carousel-slide{height:160px}
+.vl-carousel-height-180 .structured-carousel-slide{height:180px}
+.vl-carousel-height-200 .structured-carousel-slide{height:200px}
+.vl-carousel-height-220 .structured-carousel-slide{height:220px}
+.vl-carousel-height-240 .structured-carousel-slide{height:240px}
+.vl-carousel-height-260 .structured-carousel-slide{height:260px}
+.vl-carousel-height-280 .structured-carousel-slide{height:280px}
+.vl-carousel-height-300 .structured-carousel-slide{height:300px}
+.vl-carousel-height-320 .structured-carousel-slide{height:320px}
+.vl-carousel-height-340 .structured-carousel-slide{height:340px}
+.vl-carousel-height-360 .structured-carousel-slide{height:360px}
+.vl-carousel-height-380 .structured-carousel-slide{height:380px}
+.vl-carousel-height-400 .structured-carousel-slide{height:400px}
+.vl-carousel-height-420 .structured-carousel-slide{height:420px}
+.vl-carousel-height-440 .structured-carousel-slide{height:440px}
+.vl-carousel-height-460 .structured-carousel-slide{height:460px}
+.vl-carousel-height-480 .structured-carousel-slide{height:480px}
+.vl-carousel-height-500 .structured-carousel-slide{height:500px}
+.vl-carousel-height-520 .structured-carousel-slide{height:520px}
+.vl-carousel-height-540 .structured-carousel-slide{height:540px}
+.vl-carousel-height-560 .structured-carousel-slide{height:560px}
+.vl-carousel-height-580 .structured-carousel-slide{height:580px}
+.vl-carousel-height-600 .structured-carousel-slide{height:600px}
+.vl-carousel-height-620 .structured-carousel-slide{height:620px}
+.vl-carousel-height-640 .structured-carousel-slide{height:640px}
+@media(max-width:760px){.structured-carousel-slide{max-height:360px}}
+.visual-clean-preview[data-viewport=phone] .structured-carousel-slide{max-height:360px}
