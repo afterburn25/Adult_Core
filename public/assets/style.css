@@ -3243,3 +3243,14 @@ body.visual-workspace-active{overflow:hidden}
 .visual-clean-preview[data-viewport=desktop] .structured-container.vl-container-free,.visual-clean-preview[data-viewport=tablet] .structured-container.vl-container-free{display:block;overflow:clip}
 .visual-clean-preview[data-viewport=desktop] .vl-container-free>.structured-container-item,.visual-clean-preview[data-viewport=tablet] .vl-container-free>.structured-container-item{position:absolute}
 }
+
+/* Private front-end editing workspace, sharing the public site's theme shell. */
+.frontend-edit-main{width:100%;min-width:0}
+.frontend-edit-content{padding-block:24px;min-width:0}
+.frontend-edit-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px;margin-bottom:16px;border:1px solid #7365ad;border-radius:10px;background:#171e30;color:#fff}
+.frontend-edit-toolbar span{flex:1 1 260px;font-size:13px}
+.frontend-edit-content>.panel{margin-bottom:16px;color:#f1efff;background:#101421}
+.frontend-edit-content .visual-layout-editor{min-width:0}
+.frontend-edit-content .visual-clean-preview{background:var(--design-background,transparent)}
+.frontend-edit-content .visual-layout-editor a{color:#d2c4ff}
+.frontend-edit-content .visual-device-options{color:inherit}
