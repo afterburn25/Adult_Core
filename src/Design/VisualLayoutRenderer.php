@@ -150,6 +150,24 @@ final class VisualLayoutRenderer
                 if ($slides!=='') $html.='<div class="structured-carousel vl-carousel-height-'.$element['height']
                     .' vl-carousel-'.$element['fit'].'" data-visual-carousel><div class="structured-carousel-track" tabindex="0" aria-label="Image carousel, scroll to browse">'.$slides.'</div></div>';
                 break;
+            case 'member_links':
+                $actions=['join'=>['/join','Get access'],'login'=>['/members/login','Sign in'],
+                    'account'=>['/members','My account'],'library'=>['/members/library','My library'],
+                    'recover'=>['/members/recover','Recover account']];
+                $html.='<section class="structured-member-links vl-bg-'.$element['background'].' vl-align-'.$element['align'].'">'
+                    .'<h3>'.Layout::escape($element['title']).'</h3><div class="structured-widget-body">'.Layout::escape($element['body']).'</div>'
+                    .'<nav class="structured-member-actions" aria-label="Membership links">';
+                foreach ($element['actions'] as $action) {
+                    [$target,$label]=$actions[$action];
+                    $html.='<a class="structured-button vl-button-outline" href="'.$target.'">'.$label.'</a>';
+                }
+                $html.='</nav></section>';
+                break;
+            case 'benefits':
+                $html.='<section class="structured-benefits vl-benefits-'.$element['variant'].'"><h3>'.Layout::escape($element['title']).'</h3><ul>';
+                foreach ($element['items'] as $item) $html.='<li>'.Layout::escape($item).'</li>';
+                $html.='</ul></section>';
+                break;
             case 'accordion':
                 $html.='<div class="structured-accordion vl-accordion-'.$element['variant'].'">';
                 foreach ($element['items'] as $item) {
