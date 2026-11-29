@@ -84,7 +84,17 @@ final class VideoAssetBinding
                     throw new RuntimeException('Video binding publication refused.');
             }finally{fclose($fp);}
         }finally{
-            if(is_string($temp)&&is_array($opened)&&self::same($temp,$opened))@unlink($temp);
+            // A successful exclusive hard-link publication temporarily
+            // gives BOTH names nlink=2. Do not require nlink=1 when
+            // removing our original staging alias; the final bound record
+            // then regains nlink=1 and can pass normal reader checks.
+            if(is_string($temp)&&is_array($opened)){
+                clearstatcache(true,$temp);$remaining=@lstat($temp);
+                if(is_array($remaining)&&($remaining['mode']&0170000)===0100000
+                    &&($remaining['mode']&0077)===0
+                    &&$remaining['ino']===$opened['ino']
+                    &&$remaining['dev']===$opened['dev'])@unlink($temp);
+            }
             fclose($guard);
         }
     }
