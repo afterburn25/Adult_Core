@@ -369,4 +369,49 @@ designCheck(str_contains($builder,"colorControl('Custom background'")&&str_conta
     &&str_contains($studioCSS,'.vl-opacity-35{opacity:0.35}'),'Custom color pickers and opacity styles connected');
 $customPage=Layout::site('About','Fallback',[],'Local Studio',false,['page_visual_layout'=>$custom,'page_visual_id'=>37,'page_visual_assets'=>[101]],false,'about');
 designCheck(str_contains($customPage,'href="/design.css?layout_page=37"'),'Published page uses scoped color stylesheet');
+
+$responsive=$layout;
+$responsive['rows'][0]['vertical_align']='center';
+$responsive['rows'][0]['phone_order']='reverse';
+$responsive['rows'][0]['columns'][0]['elements'][0]['tablet_size']=28;
+$responsive['rows'][0]['columns'][0]['elements'][0]['phone_size']=18;
+$responsive['rows'][0]['columns'][1]['elements'][0]['tablet_width']=75;
+$responsive['rows'][0]['columns'][1]['elements'][0]['phone_width']=90;
+$responsive['rows'][0]['columns'][1]['elements'][0]['rotation']=-35;
+$responsive['rows'][0]['columns'][1]['elements'][0]['offset_x']=-12;
+$responsive['rows'][0]['columns'][1]['elements'][0]['offset_y']=24;
+$responsive['rows'][0]['columns'][1]['elements'][0]['layer']=3;
+$responsive['rows'][0]['columns'][1]['elements'][0]['radius']=16;
+designCheck($layoutClass::decode(json_encode($responsive,JSON_THROW_ON_ERROR))===$responsive,'Responsive appearance and placement round trip');
+$markup=$renderer::render($responsive,[42]);
+designCheck(str_contains($markup,'vl-vertical-center vl-phone-order-reverse')
+    &&str_contains($markup,'vl-tablet_size-28 vl-phone_size-18')
+    &&str_contains($markup,'vl-tablet_width-75 vl-phone_width-90 vl-rotation-n35 vl-offset_x-n12 vl-offset_y-p24 vl-layer-p3 vl-radius-p16')
+    &&!str_contains($markup,'style='),'Responsive and transform classes render safely');
+foreach (['tablet_width'=>9,'phone_width'=>101,'rotation'=>181,'offset_x'=>-49,'offset_y'=>49,'layer'=>6,'radius'=>49] as $key=>$value) {
+    $bad=$responsive;$bad['rows'][0]['columns'][1]['elements'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid image placement or responsive width refused');
+}
+foreach (['tablet_size'=>11,'phone_size'=>97] as $key=>$value) {
+    $bad=$responsive;$bad['rows'][0]['columns'][0]['elements'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid responsive text size refused');
+}
+foreach (['vertical_align'=>'absolute','phone_order'=>'arbitrary'] as $key=>$value) {
+    $bad=$responsive;$bad['rows'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid row alignment refused');
+}
+designCheck(str_contains($studioCSS,'.vl-rotation-n180{--vl-rotation:-180deg}')
+    &&str_contains($studioCSS,'.vl-offset_y-p48{--vl-y:48px}')
+    &&str_contains($studioCSS,'.structured-image.vl-phone_width-100{width:100%}')
+    &&str_contains($studioCSS,'.structured-text.vl-tablet_size-12{font-size:12px}'),
+    'Bounded responsive and placement controls have matching CSS');
+designCheck(str_contains($builder,'function responsiveControls')&&str_contains($builder,"control('Rotation'")
+    &&str_contains($builder,"control('Horizontal offset'")&&str_contains($builder,"choiceControl('Phone column order'"),
+    'Responsive controls and placement editing connected');
 echo "Passed $checks visual-design safety checks.\n";
