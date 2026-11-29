@@ -292,6 +292,28 @@ try {
         check(q('.structured-carousel-track').children.length===2&&q('.structured-carousel-controls').children.length===2,'carousel navigation controls');
         check(q('.structured-carousel-track img').getAttribute('src')==='/admin/design/asset/'+slides().items[0].asset_id,'carousel uses private image route');
         click('[data-preview-toggle]');
+        const effectSelect=(selector,label,value)=>{
+            const box=q(selector);
+            const select=Array.from(box.querySelectorAll('label')).find(e=>e.firstChild?.textContent===label).querySelector('select');
+            select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        effectSelect('.visual-row > .visual-toolbar .visual-effect-controls','Entrance animation','fade');
+        effectSelect('.visual-row > .visual-toolbar .visual-effect-controls','Animation duration (ms)','600');
+        effectSelect('.visual-column > .visual-element .visual-effect-controls','Shadow','glow');
+        effectSelect('.visual-column > .visual-element .visual-effect-controls','Hover effect','lift');
+        check(layout().rows[0].effects.entrance==='fade'&&layout().rows[0].effects.duration===600,'row animation controls');
+        check(layout().rows[0].columns[0].elements[0].effects.shadow==='glow','widget shadow controls');
+        click('[data-preview-toggle]');
+        check(q('.visual-preview-row').classList.contains('vl-entrance-fade')&&q('.visual-preview-row').classList.contains('vl-duration-600'),'row animation preview classes');
+        check(q('.structured-widget-effect.vl-shadow-glow.vl-hover-lift')!==null,'widget effects in preview');
+        click('[data-preview-toggle]');
+        click('[data-inline-preview]');
+        check(q('.structured-widget-effect')===null&&!q('.visual-preview-row').classList.contains('vl-entrance-fade'),'inline editing does not animate controls');
+        click('[data-inline-preview]');
+        Array.from(q('.visual-row > .visual-toolbar .visual-effect-controls').querySelectorAll('button')).find(b=>b.textContent==='Reset effects').click();
+        check(!layout().rows[0].effects,'reset effects');
+        click('[data-action="undo"]');
+        check(layout().rows[0].effects.entrance==='fade','undo reset effects');
         const revisionForm=q('#publish').closest('form');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
         let requests=0;
