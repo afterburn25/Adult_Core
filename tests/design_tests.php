@@ -436,4 +436,21 @@ designCheck(str_contains($source,'GlobalVisualLayoutHistory($pdo))->restore($reg
     'Shared region history and section actions explicitly preserve scope');
 designCheck(\AdultCore\Design\GlobalVisualLayoutHistory::RETAIN===30,
     'Shared regions retain a bounded private revision history');
+
+$navClass=\AdultCore\Design\VisualNavigation::class;
+$navItems=[['page_id'=>42,'label'=>'About <us>'],['page_id'=>99,'label'=>'']];
+designCheck($navClass::decode(json_encode($navItems,JSON_THROW_ON_ERROR))===$navItems,'Custom menu preserves order and labels');
+foreach ([
+    [['page_id'=>42,'label'=>'A'],['page_id'=>42,'label'=>'B']],
+    [['page_id'=>0,'label'=>'A']],
+    [['page_id'=>42,'label'=>'A','href'=>'https://example.invalid']],
+    [['page_id'=>42,'label'=>str_repeat('a',81)]]
+] as $badMenu) {
+    $rejected=false;
+    try {$navClass::decode(json_encode($badMenu,JSON_THROW_ON_ERROR));} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid custom menu refused');
+}
+$customNavPage=Layout::site('About','Body',[['slug'=>'about','title'=>'About <us>']],'Local Studio',false,[],false,'about');
+designCheck(str_contains($customNavPage,'About &lt;us&gt;')&&str_contains($customNavPage,'href="/members/login"'),
+    'Custom labels are escaped and account links remain available');
 echo "Passed $checks visual-design safety checks.\n";
