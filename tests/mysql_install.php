@@ -1832,11 +1832,21 @@ try {
         ||$videoAccess->authorize((int)$valid['id'],0,$videoAsset)!==null
         ||$videoAccess->authorize($videoMember,$videoGeneration,999999999)!==null)
         throw new RuntimeException('Video authorization exposed an invalid asset, role or session generation.');
+    $hasVideo=static function(?array $gallery)use($videoAsset):bool{
+        return is_array($gallery)&&in_array($videoAsset,array_column($gallery['media'],'id'),true);
+    };
+    $playerFilter=static fn(int $candidate):bool=>
+        $videoAccess->authorize($videoMember,$videoGeneration,$candidate)!==null;
+    if($hasVideo($library->detail($videoMember,$contentId))
+        ||$hasVideo($library->detail($videoMember,$contentId,static fn(int $candidate):bool=>false))
+        ||!$hasVideo($library->detail($videoMember,$contentId,$playerFilter)))
+        throw new RuntimeException('HLS must be omitted from Lite/unauthorized galleries and visible only to approved Pro policy.');
     $pdo->prepare("UPDATE ac_media SET private_storage_key='unsafe-path' WHERE id=?")->execute([$videoAsset]);
     if($authorizeVideo()!==null)throw new RuntimeException('Unsafe HLS bundle key authorized.');
     $pdo->prepare("UPDATE ac_media SET private_storage_key=? WHERE id=?")->execute([$videoKey,$videoAsset]);
     $pdo->prepare("UPDATE ac_content SET requires_consent=0 WHERE id=?")->execute([$contentId]);
-    if($authorizeVideo()!==null)throw new RuntimeException('Video bypassed mandatory consent.');
+    if($authorizeVideo()!==null||$hasVideo($library->detail($videoMember,$contentId,$playerFilter)))
+        throw new RuntimeException('Video gallery cannot appear without mandatory performer consent.');
     $pdo->prepare("UPDATE ac_content SET requires_consent=1 WHERE id=?")->execute([$contentId]);
     $pdo->prepare("UPDATE ac_performer_records SET review_status='pending' WHERE content_id=?")->execute([$contentId]);
     if($authorizeVideo()!==null)throw new RuntimeException('Unapproved performer evidence unlocked video.');
