@@ -45,7 +45,7 @@ try{
     $beforeVersion=file_get_contents($site.'/VERSION');
 
     $fixture=static function(string $file,string $key,string $installedKey,
-        string $edition,string $sourceVersion):void{
+        string $edition,string $sourceVersion,?string $createdAt=null):void{
         $files=[
             'config/app-key.php'=>"<?php\nreturn '".$installedKey."';\n",
             'config/license.php'=>"<?php return ['fixture'=>'BACKUP'];\n",
@@ -54,8 +54,10 @@ try{
             'storage/private-media/artificial.bin'=>'synthetic-fixture-only',
         ];
         StreamArchive::write($file,$key,static function(callable $emit)
-            use($files,$edition,$sourceVersion):void{
-            $emit(['type'=>'meta','source_version'=>$sourceVersion,'edition'=>$edition,'tables'=>5]);
+            use($files,$edition,$sourceVersion,$createdAt):void{
+            $meta=['type'=>'meta','source_version'=>$sourceVersion,'edition'=>$edition,'tables'=>5];
+            if($createdAt!==null)$meta['created_at']=$createdAt;
+            $emit($meta);
             for($i=0;$i<5;$i++){
                 $name='ac_fixture_'.$i;
                 $ddl='CREATE TABLE '.chr(96).$name.chr(96)
@@ -98,6 +100,27 @@ try{
         &&!str_contains(json_encode($report),$backupKey),
         'Redacted report never exposes backup key or private installation identity');
 
+    $check($report['authenticated_backup_created_at']===null
+        &&$report['backup_age_status']==='unknown','Legacy archive without timestamp remains readable');
+    $reject(static fn()=>SourceBackupEvidence::inspect($site,$archive,$backupKey,3600),
+        'Explicit freshness policy refuses unknown legacy timestamp');
+    $fresh=$vault.'/fresh.acfull';$stamp=gmdate('c',time()-120);
+    $fixture($fresh,$backupKey,$appKey,'lite',$version,$stamp);
+    $freshReport=SourceBackupEvidence::inspect($site,$fresh,$backupKey,3600);
+    $check($freshReport['authenticated_backup_created_at']===$stamp
+        &&$freshReport['backup_age_status']==='within_limit'
+        &&$freshReport['backup_age_seconds']>=120
+        &&$freshReport['backup_age_certified']===false
+        &&$freshReport['source_activation_authorized']===false,'Recent authenticated timestamp is evidence only');
+    foreach (['old'=>gmdate('c',time()-7200),'future'=>gmdate('c',time()+7200),
+        'malformed'=>'2026-02-30T12:00:00+00:00'] as $label=>$timestamp) {
+        $dated=$vault.'/'.$label.'.acfull';
+        $fixture($dated,$backupKey,$appKey,'lite',$version,$timestamp);
+        $reject(static fn()=>SourceBackupEvidence::inspect($site,$dated,$backupKey,3600),
+            'Age policy refuses '.$label.' timestamp');
+    }
+    $reject(static fn()=>SourceBackupEvidence::inspect($site,$fresh,$backupKey,0),
+        'Invalid age limit refused');
     $reject(static fn()=>SourceBackupEvidence::inspect($site,$archive,bin2hex(random_bytes(32))),
         'Wrong AES-GCM key refused');
     $reject(static fn()=>(new BackupVerifier())->verify($archive,$backupKey,bin2hex(random_bytes(32))),

@@ -18,7 +18,7 @@ final class BackupVerifier
     private const MAX_ROWS = 3000000;
     private const MAX_CHUNK = 65536;
 
-    /** @return array{source_version:string,edition:string,tables:int,rows:int,files:int,file_bytes:int,sha256:string} */
+    /** @return array{source_version:string,edition:string,created_at:?string,tables:int,rows:int,files:int,file_bytes:int,sha256:string} */
     public function verify(string $archive, string $key, ?string $expectedInstalledAppKey = null): array
     {
         return $this->inspect($archive, $key, $expectedInstalledAppKey, false);
@@ -71,6 +71,17 @@ final class BackupVerifier
                     || !in_array($r['edition'] ?? null, ['lite', 'pro'], true)
                     || !is_int($r['tables'] ?? null) || $r['tables'] < 5 || $r['tables'] > 250) {
                     throw new RuntimeException('Invalid backup metadata.');
+                }
+                // Older authenticated archives may lack a timestamp. A
+                // present timestamp must be the exact UTC producer format.
+                if (array_key_exists('created_at', $r)) {
+                    $stamp = $r['created_at'];
+                    $date = is_string($stamp) && strlen($stamp) === 25
+                        ? \DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:sP', $stamp) : false;
+                    if ($date === false || $date->format('Y-m-d\\TH:i:sP') !== $stamp
+                        || $date->getOffset() !== 0) {
+                        throw new RuntimeException('Invalid authenticated backup timestamp.');
+                    }
                 }
                 $meta = $r;
                 $phase = 1;
@@ -175,7 +186,8 @@ final class BackupVerifier
             throw new RuntimeException('Backup installation edition differs from metadata.');
         }
         $digest = $authenticated['sha256'];
-        $report = ['source_version' => $meta['source_version'], 'edition' => $meta['edition']]
+        $report = ['source_version' => $meta['source_version'], 'edition' => $meta['edition'],
+            'created_at' => $meta['created_at'] ?? null]
             + $stats + ['sha256' => $digest];
         if ($vaultBinding) {
             // Scoped to this encryption key, so different installations
