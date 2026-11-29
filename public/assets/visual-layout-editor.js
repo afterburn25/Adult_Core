@@ -430,6 +430,35 @@
                             }
                             if(alt.value!==item.alt)change(()=>{item.alt=alt.value;});
                         });
+                        const stage=el('div',null,'visual-image-placement-stage');
+                        stage.append(img);
+                        const position=button('↔ Drag image position',()=>say('Drag this handle to move the image within its row, or use the offset sliders.'));
+                        position.style.touchAction='none';
+                        let placement=null;
+                        const clampOffset=n=>Math.max(-48,Math.min(48,Math.round(n)));
+                        function placementPreview(x,y){
+                            img.style.setProperty('--vl-x',x+'px');
+                            img.style.setProperty('--vl-y',y+'px');
+                        }
+                        position.addEventListener('pointerdown',e=>{
+                            if(e.button!==0||placement)return;
+                            placement={id:e.pointerId,x:e.clientX,y:e.clientY,ox:item.offset_x??0,oy:item.offset_y??0};
+                            position.setPointerCapture(e.pointerId);
+                        });
+                        position.addEventListener('pointermove',e=>{
+                            if(!placement||placement.id!==e.pointerId)return;
+                            placementPreview(clampOffset(placement.ox+e.clientX-placement.x),clampOffset(placement.oy+e.clientY-placement.y));
+                        });
+                        position.addEventListener('pointerup',e=>{
+                            if(!placement||placement.id!==e.pointerId)return;
+                            const x=clampOffset(placement.ox+e.clientX-placement.x),y=clampOffset(placement.oy+e.clientY-placement.y);
+                            placement=null;
+                            if(x!==(item.offset_x??0)||y!==(item.offset_y??0))change(()=>{item.offset_x=x;item.offset_y=y;});
+                            else placementPreview(x,y);
+                        });
+                        const cancelPlacement=()=>{placement=null;placementPreview(item.offset_x??0,item.offset_y??0);};
+                        position.addEventListener('pointercancel',cancelPlacement);
+                        position.addEventListener('lostpointercapture',()=>{if(placement)cancelPlacement();});
                         const resize=button('↘ Resize image',()=>{});
                         resize.style.touchAction='none';
                         let start=null;
@@ -439,7 +468,7 @@
                         });
                         resize.addEventListener('pointermove',e=>{
                             if(!start)return;
-                            const width=Math.max(10,Math.min(100,Math.round(start.w+(e.clientX-start.x)*100/card.clientWidth)));
+                            const width=Math.max(10,Math.min(100,Math.round(start.w+(e.clientX-start.x)*100/Math.max(1,stage.clientWidth))));
                             img.style.width=width+'%';
                         });
                         resize.addEventListener('pointerup',()=>{
@@ -447,7 +476,7 @@
                             const w=parseInt(img.style.width,10);if(w!==item.width)change(()=>{item.width=w;});
                         });
                         resize.addEventListener('pointercancel',()=>{start=null;img.style.width=item.width+'%';});
-                        card.append(img,resize,control('Image width (%)',10,100,item.width,v=>{item.width=v;}),alt,
+                        card.append(stage,resize,position,control('Image width (%)',10,100,item.width,v=>{item.width=v;}),alt,
                             choiceControl('Image alignment',['left','center','right'],item.align??'center',v=>{item.align=v;}),
                             responsiveControls('image width (%)','width',item,10,100,item.width),
                             control('Rotation',-180,180,item.rotation??0,v=>{item.rotation=v;}),
