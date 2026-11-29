@@ -1,0 +1,32 @@
+name: Rendered site acceptance
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/UI/**'
+      - 'src/Design/**'
+      - 'public/assets/**'
+      - 'tests/rendered_site_acceptance.*'
+      - '.github/workflows/rendered-site-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Render actual PHP site shells and inspect responsive Chromium layout
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          php -l tests/rendered_site_acceptance.php
+          node tests/rendered_site_acceptance.mjs

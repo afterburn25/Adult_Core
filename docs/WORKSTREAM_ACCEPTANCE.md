@@ -1,3 +1,9 @@
+## Gate 8 — rendered site responsive acceptance (development)
+
+The offline Chromium acceptance test renders the actual PHP public site shell under all four built-in themes and checks 320, 390, 768 and 1280 CSS-pixel viewports. It verifies landmarks, heading, skip-link focus, current route, disclosure controls, visible member entry links and layout bounds. This is a synthetic rendered shell using bundled CSS, not a real hosted database-backed browser session, full keyboard/screen reader evaluation or WCAG conformance assessment. The real HTTP SQL and editor interaction suites remain complementary. Independent mobile/browser/accessibility review and the remaining Gate 8 requirements stay open.
+
+---
+
 ## Authenticated member password rotation integration — 2026-11-21
 
 A separate real HTTP member cookie jar now tests `/members/password`: profile link and signed-in access, member-specific CSRF denial, incorrect-current-password denial, same-password rejection, successful own-account credential rotation, current-cookie logout, replay of a copied pre-change cookie, old password rejection, re-login using the new password, and unchanged pending/paid-content-blocked account status. All browser tests operate on one disposable locally registered fixture member and never call an external provider. The site owner browser's CSRF/cookie remains separate. This complements direct MySQL/MariaDB transaction/epoch tests and unified Lite/Pro ZIP source checks; live production compliance remains blocked.
