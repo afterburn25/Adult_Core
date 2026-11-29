@@ -155,6 +155,15 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
+      - name: Acceptance — install identical release ZIP with all four synthetic license grants
+        run: python3 tests/packaged_install_acceptance.py
+        env:
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
+
       - name: Real MySQL installation and read-only signed migration ledger preflight
         run: php tests/mysql_install.php
         env:
@@ -229,6 +238,7 @@ jobs:
           AC_TEST_DB_PASSWORD: adultcorepass
         run: |
           set -euo pipefail
+          python3 tests/packaged_install_acceptance.py
           php tests/mysql_install.php
           python3 tests/mysql_http_auth.py
           php tests/mysql_backup_restore.php
