@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'public/assets/visual-layout-editor.js'
+      - 'public/assets/visual-widgets.js'
+      - 'src/UI/Layout.php'
       - 'public/assets/style.css'
       - 'src/Design/**'
       - 'src/Http/DesignController.php'
@@ -25,4 +27,5 @@ jobs:
           export CHROMIUM_BIN
           test -n "$CHROMIUM_BIN"
           node --check public/assets/visual-layout-editor.js
+          node --check public/assets/visual-widgets.js
           node tests/visual_layout_browser.mjs
