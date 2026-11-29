@@ -202,6 +202,9 @@ final class PackageStore
                     if($this->verifier->verifyInstalled($stage)!==$package['manifest']) {
                         throw new RuntimeException('Staged update identity mismatch.');
                     }
+                    $migration=AdminInfoExtension::migrateSettings($this->installedManifest($type,$id),
+                        $package['manifest'],hash_file('sha256',$current.'/package.json'),
+                        hash('sha256',$package['raw_manifest']),$registry[$category][$id]);
                     // Persistent marker survives a crash; no registry reader or
                     // mutator can use a half-replaced package generation.
                     $this->writeUpdateJournal('apply',$type,$id,$current,$stage,
@@ -211,6 +214,7 @@ final class PackageStore
                     }
                     $registry[$category][$id]['version']=$plan['proposed_version'];
                     unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
+                    if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
                     $this->writeRegistry($registry);
                     if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
                     return $plan+['previous_version_retained'=>true,'enabled'=>false];
@@ -349,6 +353,17 @@ final class PackageStore
                 }
                 $this->assertCompatible($new,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
                 $this->assertDependentVersions($registry,$new);
+                $migration=null;
+                if($apply){
+                    if($entry['version']===$j['from']){
+                        $migration=AdminInfoExtension::migrateSettings($old,$new,$j['from_sha256'],$j['to_sha256'],$entry);
+                    }elseif(isset($entry['admin_info_settings'])){
+                        // The registry commit already happened. Validate rather
+                        // than remigrate/reset the new generation on retry.
+                        AdminInfoExtension::settingsState($new,$j['to_sha256'],$entry);
+                        $migration=$entry['admin_info_settings'];
+                    }
+                }
                 if($phase==='before_first_rename'&&!rename($current,$destination)){
                     throw new RuntimeException('Recovery first rename failed.');
                 }
@@ -358,6 +373,7 @@ final class PackageStore
                 $verify($current,'to');$verify($destination,'from');
                 $registry[$category][$id]['version']=$j['to'];
                 unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
+                if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
                 $this->writeRegistry($registry);
                 if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
                 // Preserve the retired rollback generation for operator review;

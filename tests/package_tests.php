@@ -311,7 +311,56 @@ try {
     $nextDigest=hash_file('sha256',$root.'/storage/packages/modules/info-panel/package.json');
     $store->setAdminInfoGrant('info-panel','1.1.0',$nextDigest,true,'lite',$caps);
     verifyPackageTest('Updated generation starts with signed defaults',$store->adminInfoPanels('lite',$caps,'example.test')[0]['configured'][0]['value']==='Compact');
+    $store->saveAdminInfoSettings('info-panel','1.1.0',$nextDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
     $store->changeStatus('module','info-panel',false,'lite',$caps);
+    $store->retirePrevious('module','info-panel','1.1.0','1.0.0');
+    $infoThird=$infoNext;$infoThird['version']='1.2.0';
+    $infoThird['admin_info_migration']=['from_version'=>'1.1.0','preserve'=>['display_mode']];
+    $infoThird['admin_info_settings'][]=['key'=>'new_option','label'=>'New option','choices'=>['Off','On'],'default'=>'Off'];
+    $infoThirdZip=$fixtureDir.'/info-third.zip';
+    packageFixture($infoThirdZip,$infoThird,['extension.json'=>$infoRaw],$privateKey);
+    $badMigration=$infoThird;$badMigration['admin_info_migration']['preserve']=['unknown'];
+    $badMigrationZip=$fixtureDir.'/info-invalid-migration.zip';
+    packageFixture($badMigrationZip,$badMigration,['extension.json'=>$infoRaw],$privateKey);
+    expectRefusal('Unknown migration field refused',fn()=> $verifier->inspect($badMigrationZip));
+    $store->applyUpdate($infoThirdZip,'lite',$caps);
+    $store->changeStatus('module','info-panel',true,'lite',$caps);
+    verifyPackageTest('Migration cannot carry panel approval',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $thirdDigest=hash_file('sha256',$root.'/storage/packages/modules/info-panel/package.json');
+    $store->setAdminInfoGrant('info-panel','1.2.0',$thirdDigest,true,'lite',$caps);
+    $third=$store->adminInfoPanels('lite',$caps,'example.test')[0]['configured'];
+    verifyPackageTest('Signed migration preserves unchanged choice and defaults new fields',
+        $third[0]['value']==='Detailed'&&$third[1]['value']==='Off');
+    $store->changeStatus('module','info-panel',false,'lite',$caps);
+    $store->rollbackUpdate('module','info-panel','lite',$caps);
+    $store->changeStatus('module','info-panel',true,'lite',$caps);
+    $store->setAdminInfoGrant('info-panel','1.1.0',$nextDigest,true,'lite',$caps);
+    verifyPackageTest('Rollback resets settings rather than applying a reverse migration',
+        $store->adminInfoPanels('lite',$caps,'example.test')[0]['configured'][0]['value']==='Compact');
+    $store->saveAdminInfoSettings('info-panel','1.1.0',$nextDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
+    $store->changeStatus('module','info-panel',false,'lite',$caps);
+    // Interrupt after moving old generation, before publishing candidate.
+    $infoLive=$root.'/storage/packages/modules/info-panel';
+    $infoPrior=$root.'/storage/packages/.previous-modules-info-panel';
+    $infoStage=$root.'/storage/packages/.staging-'.str_repeat('d',24);
+    $infoRegistryBefore=file_get_contents($registryPath);
+    $store->applyUpdate($infoThirdZip,'lite',$caps);
+    $infoRegistryAfter=file_get_contents($registryPath);
+    rename($infoLive,$infoStage);
+    rename($infoPrior,$infoLive);
+    file_put_contents($registryPath,$infoRegistryBefore);
+    $writeJournal->invoke($store,'apply','module','info-panel',$infoLive,$infoStage,basename($infoStage),'1.1.0','1.2.0');
+    rename($infoLive,$infoPrior);
+    $store->recoverInterruptedUpdate('lite',$caps);
+    $migrated=json_decode(file_get_contents($registryPath),true)['modules']['info-panel'];
+    verifyPackageTest('Interrupted migration preserves compatible choice',
+        $migrated['admin_info_settings']['values']===['display_mode'=>'Detailed','new_option'=>'Off']
+        &&!isset($migrated['admin_info_grant']));
+    // Simulate marker surviving an already-committed registry.
+    $writeJournal->invoke($store,'apply','module','info-panel',$infoPrior,$infoLive,basename($infoStage),'1.1.0','1.2.0');
+    $store->recoverInterruptedUpdate('lite',$caps);
+    verifyPackageTest('Recovery after registry commit retains settings and revision exactly',
+        json_decode(file_get_contents($registryPath),true)['modules']['info-panel']===$migrated);
     verifyPackageTest('Disabling removes administrative extension panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $paidSku='SOFTWARE-ADULT-CORE-MODULE-CHAT';
     $paidZip=$fixtureDir.'/paid-chat.zip';

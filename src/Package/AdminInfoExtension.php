@@ -18,7 +18,7 @@ final class AdminInfoExtension
     public static function declared(array $manifest): bool
     {
         if(!array_key_exists('extension_api',$manifest)){
-            if(array_key_exists('admin_info_settings',$manifest))throw new RuntimeException('Settings require a signed extension API.');
+            if(array_key_exists('admin_info_settings',$manifest)||array_key_exists('admin_info_migration',$manifest))throw new RuntimeException('Settings require a signed extension API.');
             return false;
         }
         if($manifest['type']!=='module'||$manifest['extension_api']!==self::API){
@@ -26,6 +26,7 @@ final class AdminInfoExtension
         }
         self::digest($manifest);
         self::settingsSchema($manifest);
+        self::migrationSchema($manifest);
         return true;
     }
 
@@ -82,6 +83,47 @@ final class AdminInfoExtension
             $values=self::settingsValues($schema,$stored['values']);
         }
         return ['schema'=>$schema,'values'=>$values,'revision'=>$stored['revision']??str_repeat('0',32)];
+    }
+
+    /** Signed opt-in to preserving specific unchanged nonsecret enum choices. */
+    public static function migrationSchema(array $manifest):array
+    {
+        if(!array_key_exists('admin_info_migration',$manifest))return [];
+        $m=$manifest['admin_info_migration'];$schema=self::settingsSchema($manifest);
+        if(!is_array($m)||count($m)!==2||!is_string($m['from_version']??null)
+            ||!preg_match('/^\d+\.\d+\.\d+$/D',$m['from_version'])
+            ||!version_compare($m['from_version'],$manifest['version'],'<')
+            ||!is_array($m['preserve']??null)||!array_is_list($m['preserve'])
+            ||count($m['preserve'])<1||count($m['preserve'])>4){
+            throw new RuntimeException('Invalid signed settings migration.');
+        }
+        $keys=[];
+        foreach($m['preserve'] as $key){
+            if(!is_string($key)||!isset($schema[$key])||in_array($key,$keys,true))
+                throw new RuntimeException('Invalid settings migration key.');
+            $keys[]=$key;
+        }
+        return ['from_version'=>$m['from_version'],'preserve'=>$keys];
+    }
+
+    /** Pure bounded migration; no permission, script, SQL or secret is copied. */
+    public static function migrateSettings(array $old,array $new,string $oldDigest,string $newDigest,array $entry):?array
+    {
+        $migration=self::migrationSchema($new);
+        if($migration===[]||$migration['from_version']!==$old['version']
+            ||!self::declared($old)||!isset($entry['admin_info_settings']))return null;
+        $prior=self::settingsState($old,$oldDigest,$entry);
+        $schema=self::settingsSchema($new);
+        $values=array_map(static fn(array $field):string=>$field['default'],$schema);
+        foreach($migration['preserve'] as $key){
+            // Changed labels or removed values cannot silently change meaning.
+            if(isset($prior['schema'][$key])&&$prior['schema'][$key]['label']===$schema[$key]['label']
+                &&in_array($prior['values'][$key],$schema[$key]['choices'],true)){
+                $values[$key]=$prior['values'][$key];
+            }
+        }
+        return ['manifest_sha256'=>$newDigest,'values'=>self::settingsValues($schema,$values),
+            'revision'=>bin2hex(random_bytes(16))];
     }
 
     private static function digest(array $manifest): string
