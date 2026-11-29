@@ -908,6 +908,13 @@ def main():
                    and 'Synthetic draft <private>' not in live and 'data-visual-layout-editor' not in live)
             code,css=req('/design.css')
             ensure('Published custom color appears in CSS',code==200 and 'vl-custom-text-aabbcc' in css)
+            bundle_request={'csrf':studio_csrf.group(1),'design_action':'site_bundle_export'}
+            code,bundle_json=req('/admin/design',bundle_request)
+            ensure('Authorized portable bundle includes published layout',code==200 and any(
+                entry['scope']=='home' and 'Synthetic draft' in json.dumps(entry['layout'])
+                for entry in json.loads(bundle_json)['layouts']))
+            code,_=req('/admin/design',{**bundle_request,'csrf':'invalid'})
+            ensure('Bundle export requires CSRF',code==403)
             doc['rows'][0]['columns'][0]['elements'][0]['text']='Newer private autosave'
             code,result=req('/admin/design?frontend=1',{**payload,'layout_revision':str(rev+1),
                             'layout_json':json.dumps(doc),'layout_autosave':'1'})
@@ -916,6 +923,8 @@ def main():
             status,_,live=anonymous('/')
             ensure('Autosave cannot modify published snapshot',
                    status==200 and 'Synthetic draft' in live and 'Newer private autosave' not in live)
+            code,bundle_json=req('/admin/design',bundle_request)
+            ensure('Export omits newer private layout',code==200 and 'Synthetic draft' in bundle_json and 'Newer private autosave' not in bundle_json)
             code,_=req('/admin/design?frontend=1',{'csrf':studio_csrf.group(1),
                 'design_action':'layout_unpublish','layout_revision':str(rev+1),'confirm_publication':'1'})
             ensure('Remove published layout restores original theme',code==303)
