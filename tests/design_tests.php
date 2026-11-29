@@ -183,7 +183,7 @@ designCheck(str_contains($studioCSS,'.vl-gap-64{gap:64px}')&&str_contains($studi
 
 designCheck(str_contains($builder,'function duplicateRow')&&str_contains($builder,'function duplicateElement')
     &&str_contains($builder,'elementCount()'),'Duplication honors layout element limits');
-designCheck(str_contains($builder,'Move element to another column')&&str_contains($builder,'target.length>=20'),
+designCheck(str_contains($builder,'Move element to another column')&&str_contains($builder,'target.elements.length>=capacity(target)'),
     'Keyboard-accessible cross-column movement checks destination capacity');
 designCheck(str_contains($builder,'Invalid or oversized image description')&&str_contains($builder,'TextEncoder'),
     'Editor validates image descriptions by UTF-8 byte length');
@@ -474,4 +474,38 @@ designCheck(str_contains($dropdownPage,'<details class="site-nav-dropdown" open>
     'Active child opens native dropdown and labels are escaped');
 designCheck(str_contains($studioCSS,'.site-nav-children')&&str_contains($studioCSS,'.visual-nav-child'),
     'Dropdown and nested navigation editor styles present');
+
+$nested=$layout;
+$nested['rows'][0]['columns'][0]['elements']=[['type'=>'container','elements'=>[
+    ['type'=>'text','text'=>'Nested <text>','size'=>24,'align'=>'left','color_hex'=>'#123456'],
+    ['type'=>'image','asset_id'=>99,'width'=>80,'alt'=>'Nested image'],
+    ['type'=>'gallery','items'=>[['asset_id'=>100,'alt'=>'Gallery']],'columns'=>1,'gap'=>12]
+],'direction'=>'row','gap'=>12,'padding'=>16,'background'=>'ink']];
+designCheck($layoutClass::decode(json_encode($nested,JSON_THROW_ON_ERROR))===$nested,'Nested container round trip');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($nested)===[99,100,42],'Nested image authorization includes gallery descendants');
+$markup=$renderer::render($nested,[99],37);
+designCheck(str_contains($markup,'structured-container vl-container-row vl-gap-12 vl-pad-16 vl-bg-ink')
+    &&str_contains($markup,'Nested &lt;text&gt;')&&str_contains($markup,'/design/page-asset/37/99')
+    &&!str_contains($markup,'/design/page-asset/37/100')&&!str_contains($markup,'/design/page-asset/37/42'),
+    'Nested rendering escapes text and excludes unapproved child images');
+designCheck(str_contains($renderer::colorsCss($nested),'.structured-text.vl-custom-text-123456{color:#123456}'),'Nested text colors included in scoped stylesheet');
+$group=$nested['rows'][0]['columns'][0]['elements'][0];
+foreach ([
+    array_replace($group,['elements'=>[$group]]),
+    array_replace($group,['elements'=>array_fill(0,13,$group['elements'][0])]),
+    array_replace($group,['direction'=>'absolute']),
+    array_replace($group,['padding'=>65])
+] as $badGroup) {
+    $bad=$nested;$bad['rows'][0]['columns'][0]['elements']=[$badGroup];
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Excessive nesting or invalid group fields refused');
+}
+$heavyGroup=array_replace($group,['elements'=>array_fill(0,12,$group['elements'][0])]);
+$bad=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>array_fill(0,16,$heavyGroup)]],'gap'=>16]]];
+$rejected=false;
+try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Container descendants count toward the 200-widget document limit');
+designCheck(str_contains($source,'data-palette-type="container"')&&str_contains($builder,'renderElements(nested,item,ri,ci)')
+    &&str_contains($studioCSS,'.visual-nested-container'),'Nested editing and palette are connected');
 echo "Passed $checks visual-design safety checks.\n";
