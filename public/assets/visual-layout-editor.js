@@ -850,11 +850,12 @@
     function canvasStage(group,interactive=false){
         const stage=el('div',null,interactive?'visual-free-stage':'structured-container vl-container-free');
         stage.style.height=(group.canvas_height??360)+'px';
-        if(interactive){stage.dataset.freeGridStage='1';showGrid(stage);}
+        const pointerEditing=interactive||(inlinePreview&&viewport!=='phone');
+        if(pointerEditing){stage.dataset.freeGridStage='1';showGrid(stage);}
         const guideX=el('div',null,'visual-free-snap-guide visual-free-snap-guide-x');
         const guideY=el('div',null,'visual-free-snap-guide visual-free-snap-guide-y');
         guideX.hidden=true;guideY.hidden=true;
-        if(interactive){guideX.setAttribute('aria-hidden','true');guideY.setAttribute('aria-hidden','true');stage.append(guideX,guideY);}
+        if(pointerEditing){guideX.setAttribute('aria-hidden','true');guideY.setAttribute('aria-hidden','true');stage.append(guideX,guideY);}
         function guides(x,y){
             guideX.hidden=x===undefined;guideY.hidden=y===undefined;
             if(x!==undefined)guideX.style.left=x+'%';
@@ -866,9 +867,9 @@
             const initial=placement(child,index);
             applyPlacement(holder,initial);
             previewElement(holder,child,interactive);
-            if(interactive){
-                const moveHandle=button('↕ Move '+(index+1),()=>{});
-                const sizeHandle=button('↔ Resize '+(index+1),()=>{});
+            if(pointerEditing){
+                const moveHandle=button('↕ Move '+(index+1),()=>say('Drag to position this widget within its free canvas.'));
+                const sizeHandle=button('↔ Resize '+(index+1),()=>say('Drag to resize this widget within its free canvas.'));
                 moveHandle.classList.add('visual-free-move');sizeHandle.classList.add('visual-free-resize');
                 const bind=(handle,resize)=>{
                     let start=null;
@@ -877,7 +878,7 @@
                         event.preventDefault();event.stopPropagation();
                         const bounds=stage.getBoundingClientRect();
                         if(!bounds.width||!bounds.height)return;
-                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height,step:gridStep,smart:smartSnap,peers:group.elements.map((item,i)=>({item,p:placement(item,i)})).filter(e=>e.item!==child).map(e=>e.p)};
+                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height,step:gridStep,smart:smartSnap,peers:group.elements.map((item,i)=>({item,p:placement(item,i)})).filter(e=>e.item!==child&&(interactive||visibleOn(e.item,viewport))).map(e=>e.p)};
                         handle.setPointerCapture(event.pointerId);
                     });
                     const next=event=>{
@@ -1038,7 +1039,7 @@
                     const paste=button('Paste into free canvas',()=>change(()=>pasteWidget(item,item.elements.length)));
                     paste.dataset.freeCanvasPaste='1';
                     col.append(paste);
-                    if(viewport!=='phone')col.append(freeGroupTools(item,true));
+                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),freeGroupTools(item,true));
                 }
                 return;
             }

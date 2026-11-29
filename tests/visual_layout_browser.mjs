@@ -312,8 +312,28 @@ try {
         check(freeGroup().elements[0].placement.y===35,'direct canvas keyboard nudging');
         click('[data-action="undo"]');
         check(JSON.stringify(layout())===directAlignmentBaseline,'undo direct keyboard nudge');
+        const directStage=q('.vl-container-free');
+        const directPointer=(selector,dx,dy)=>{
+            const handle=directStage.querySelector(selector),bounds=directStage.getBoundingClientRect();
+            handle.setPointerCapture=()=>{};
+            for(const [type,x,y] of [['pointerdown',0,0],['pointermove',bounds.width*dx,bounds.height*dy],['pointerup',bounds.width*dx,bounds.height*dy]]){
+                handle.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:11,button:0,clientX:x,clientY:y}));
+            }
+        };
+        directPointer('.visual-free-move',0.05,0.05);
+        check(freeGroup().elements[0].placement.x===25&&freeGroup().elements[0].placement.y===35,'direct canvas pointer positioning');
+        click('[data-action="undo"]');
+        const directResizeStage=q('.vl-container-free'),directResize=directResizeStage.querySelector('.visual-free-resize');
+        directResize.setPointerCapture=()=>{};
+        const directWidth=directResizeStage.getBoundingClientRect().width;
+        for(const [type,x] of [['pointerdown',0],['pointermove',directWidth*0.05],['pointerup',directWidth*0.05]]){
+            directResize.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:12,button:0,clientX:x,clientY:0}));
+        }
+        check(freeGroup().elements[0].placement.width===65,'direct canvas pointer resize');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===directAlignmentBaseline,'undo direct pointer geometry');
         click('[data-preview-size="phone"]');
-        check(!q('[data-free-alignment]')&&!q('[data-free-group-tools]'),'phone canvas does not expose inactive absolute positioning');
+        check(!q('[data-free-alignment]')&&!q('[data-free-group-tools]')&&!q('.visual-free-move')&&!q('[data-free-grid-step]'),'phone canvas does not expose inactive absolute positioning');
         click('[data-preview-size="desktop"]');
         const inline=q('.visual-preview-text[contenteditable]');
         check(inline!==null&&inline.getAttribute('contenteditable')==='plaintext-only','direct canvas text editable');
