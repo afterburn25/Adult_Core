@@ -8,6 +8,7 @@ const directory=mkdtempSync(join(tmpdir(),'visual-layout-browser-'));
 try {
     copyFileSync(fileURLToPath(new URL('../public/assets/visual-layout-editor.js',import.meta.url)),join(directory,'editor.js'));
     copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
+    copyFileSync(fileURLToPath(new URL('../public/assets/visual-navigation.js',import.meta.url)),join(directory,'navigation.js'));
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body>
 <section data-visual-layout-editor><form>
 <input type="hidden" name="layout_revision" value="1"><input type="hidden" name="layout_json" data-layout-json value='{"version":1,"rows":[]}'>
@@ -19,7 +20,7 @@ try {
 <button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
-</form></section><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><output id="result">NOT RUN</output><script src="editor.js"></script><script src="assertions.js"></script></body></html>`);
+</form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><output id="result">NOT RUN</output><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
 (async () => {
     const q=s=>document.querySelector(s);
@@ -132,6 +133,20 @@ try {
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===2&&!q('[data-layout-autosave]').checked,'failed autosave stops retries');
         check(layout().rows.length===3,'failed save retains local edits');
+        const navSelect=q('[data-nav-page]');
+        const navItems=()=>JSON.parse(q('[name="navigation_json"]').value);
+        click('[data-nav-add]');navSelect.value='99';click('[data-nav-add]');click('[data-nav-add]');
+        check(navItems().length===2,'navigation duplicate refused');
+        const customLabel=q('[data-nav-items] input');customLabel.value='Custom first';
+        customLabel.dispatchEvent(new Event('input',{bubbles:true}));
+        check(navItems()[0].label==='Custom first','custom label updates private model');
+        click('[aria-label="Move Second up"]');
+        check(navItems()[0].page_id===99,'keyboard navigation reordering');
+        const handle=q('[data-nav-items] button[draggable=true]');
+        const navTransfer=new DataTransfer();
+        handle.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:navTransfer}));
+        document.querySelectorAll('.visual-nav-item')[1].dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:navTransfer}));
+        check(navItems()[0].page_id===42,'navigation drag reordering');
         result.textContent='VISUAL_BROWSER_PASS';
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
