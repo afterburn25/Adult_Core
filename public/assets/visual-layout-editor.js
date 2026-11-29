@@ -122,6 +122,24 @@
         }
         return wrap;
     }
+    const defaultEffects={entrance:'none',duration:400,delay:0,shadow:'none',hover:'none'};
+    function effectControls(item,label){
+        const panel=el('details',null,'visual-effect-controls');
+        panel.append(el('summary',label+' effects'));
+        const current={...defaultEffects,...item.effects};
+        const set=(key,value)=>{item.effects={...defaultEffects,...item.effects,[key]:value};};
+        panel.append(choiceControl('Entrance animation',['none','fade','rise','zoom'],current.entrance,v=>set('entrance',v)),
+            choiceControl('Animation duration (ms)',['200','400','600','800'],String(current.duration),v=>set('duration',Number(v))),
+            choiceControl('Animation delay (ms)',['0','100','200','300'],String(current.delay),v=>set('delay',Number(v))),
+            choiceControl('Shadow',['none','soft','deep','glow'],current.shadow,v=>set('shadow',v)),
+            choiceControl('Hover effect',['none','lift','grow'],current.hover,v=>set('hover',v)),
+            button('Reset effects',()=>change(()=>{delete item.effects;})));
+        return panel;
+    }
+    function applyEffects(node,item){
+        if(!item.effects||inlinePreview)return;
+        for(const [key,value] of Object.entries(item.effects))node.classList.add('vl-'+key+'-'+value);
+    }
     function visibleOn(item,device){return !(item.hidden_on??[]).includes(device);}
     function visibilityControl(item,label){
         const group=el('fieldset',null,'visual-device-options');
@@ -583,6 +601,10 @@
     }
     function previewElement(col,item,ignoreVisibility=false){
         if(!ignoreVisibility&&!visibleOn(item,viewport))return;
+        if(item.effects&&!inlinePreview&&!ignoreVisibility){
+            const wrapper=el('div',null,'structured-widget-effect');
+            applyEffects(wrapper,item);col.append(wrapper);col=wrapper;
+        }
         if(item.type==='text'){
             const node=el(['h2','h3','h4'].includes(item.heading)?item.heading:'div',item.text,'visual-preview-text');
             node.style.fontSize=item.size+'px';node.style.textAlign=item.align;
@@ -642,6 +664,7 @@
                 grid.style.gridTemplateColumns=visibleColumns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
                 grid.style.gap=deviceValue(row,'gap',row.gap)+'px';
                 rowAppearance(grid,row);
+                applyEffects(grid,row);
                 grid.style.padding=deviceValue(row,'padding',row.padding??0)+'px';
                 for(const column of visibleColumns){
                     const col=el('div',null,'visual-preview-column');
@@ -694,7 +717,7 @@
                 control('Padding',0,64,row.padding??0,v=>{row.padding=v;}),
                 choiceControl('Vertical alignment',['stretch','start','center','end'],row.vertical_align??'stretch',v=>{row.vertical_align=v;}),
                 choiceControl('Phone column order',['normal','reverse'],row.phone_order??'normal',v=>{row.phone_order=v;}));
-            toolbar.append(visibilityControl(row,'Row'),
+            toolbar.append(visibilityControl(row,'Row'),effectControls(row,'Row'),
                 responsiveControls('row gap','gap',row,0,64,row.gap),
                 responsiveControls('row padding','padding',row,0,64,row.padding??0));
             const grid=el('div',null,'visual-grid');
@@ -758,7 +781,7 @@
                 transfer(column,ei,target,target.elements.length);
             });
             bar.append(destination);
-            card.append(bar,visibilityControl(item,'Widget'));
+            card.append(bar,visibilityControl(item,'Widget'),effectControls(item,'Widget'));
             if(column.type==='container'&&column.direction==='free'){
                 const p=placement(item,ei);
                 const set=(key,value)=>{item.placement={...placement(item,ei),[key]:value};};
