@@ -31,6 +31,8 @@ def main():
             "$path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);\n"
             "if($path==='/admin/login'){(new \\AdultCore\\Http\\AdminController($root))->handle($path,'GET');return true;}\n"
             "if($path==='/members/login'){(new \\AdultCore\\Http\\MemberController($root))->handle($path,'GET');return true;}\n"
+            "if($path==='/media/1'){(new \\AdultCore\\Http\\PrivateMediaController($root))->handle($path,'GET');return true;}\n"
+            "if($path==='/webhooks/verification'){(new \\AdultCore\\Http\\VerificationWebhookController($root))->handle('POST');return true;}\n"
             "http_response_code(404);echo 'not found';return true;\n",
             encoding="utf-8",
         )
@@ -43,10 +45,12 @@ def main():
         )
         checks = 0
 
-        def get(path, headers):
+        def get(path, headers, method="GET"):
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
             try:
-                conn.request("GET", path, headers=headers)
+                conn.request(method, path,
+                             body=b"{}" if method == "POST" else None,
+                             headers=headers)
                 resp = conn.getresponse()
                 return resp.status, resp.read().decode("utf-8", errors="replace")
             finally:
@@ -62,9 +66,11 @@ def main():
             else:
                 raise RuntimeError("PHP loopback server did not start")
 
-            for path, hint in (
-                ("/admin/login", "Administrator access requires HTTPS"),
-                ("/members/login", "Membership accounts require HTTPS"),
+            for path, hint, method in (
+                ("/admin/login", "Administrator access requires HTTPS", "GET"),
+                ("/members/login", "Membership accounts require HTTPS", "GET"),
+                ("/media/1", "", "GET"),
+                ("/webhooks/verification", "secure transport required", "POST"),
             ):
                 for host in ("staging.example.test", "localhost.attacker.example", "127.0.0.1.attacker.example"):
                     status, body = get(path, {
@@ -72,7 +78,7 @@ def main():
                         "X-Forwarded-Proto": "https",
                         "Forwarded": "for=127.0.0.1;proto=https",
                         "HTTPS": "on",  # Untrusted HTTP header is not PHP HTTPS=on.
-                    })
+                    }, method=method)
                     if status != 403 or hint not in body:
                         raise AssertionError(f"{path} permitted proxied public HTTP Host {host}: {status}")
                     checks += 1
