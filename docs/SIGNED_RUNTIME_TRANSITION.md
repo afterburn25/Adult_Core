@@ -96,6 +96,26 @@ Full-source and runtime-only stage verification now read bounded private regular
 
 The existing preflight CLI now includes `transition_plan` and `transition_plan_sha256`. The plan is derived only from the two authenticated release manifests and the verified installed baseline: each changed path has an operation, old digest (null for an addition), new digest and inverse operation. Paths are sorted, with VERSION last in the proposed forward sequence; the reverse order is explicitly listed. The rollback-readiness audit reports the same digest after independently verifying the previous stage. No arbitrary user-supplied operations are accepted. The digest identifies the plan, not an independent signature or authorization. The plan describes source changes only: executing it, handling interrupted writes, database migrations, licensing, live request draining and safe rollback are still separate unfinished work. Never apply the plan to a live site as a script.
 
+### Offline forward-and-inverse source rehearsal
+
+An optional, **source-only, disposable** rehearsal can execute the independently signed plan on a fresh, private temporary copy. It copies the already-verified previous source stage's runtime paths, verifies the complete original inventory, applies every signed addition/replacement in forward order (with VERSION last), verifies every candidate runtime hash, executes the inverse operations in the signed reverse order, then independently verifies the complete restored baseline. Before reporting success it rechecks that the original installed source still matches its signed baseline. The temporary copy is securely removed after either success or failure.
+
+```sh
+php scripts/rehearse-source-transition.php \
+  /home/account/Adult_Core \
+  /private/staging/previous \
+  /private/staging/candidate \
+  /private/releases/previous.zip \
+  /private/releases/previous.manifest.json \
+  /private/releases/previous.sig \
+  /private/releases/candidate.zip \
+  /private/releases/candidate.manifest.json \
+  /private/releases/candidate.sig \
+  /private/keys/trusted-publisher.pem
+```
+
+The JSON report binds the exercised plan digest, the number of forward/inverse operations, the two authenticated versions, and the result of the complete candidate and restored-baseline inventory checks. This tool **never alters the installed site, either source stage, customer data, licensing state or live database**. It cannot demonstrate atomic cutover under active requests, quiesced database writers, safe migrations, crash-consistent database rollback or externally supervised Pro worker shutdown. A successful local rehearsal **does not** close a release gate or authorize production activation.
+
 ### Prepared transaction journal
 
 Under an owned source-maintenance lease, `scripts/source-transition-journal.php prepare|inspect|cancel installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token` creates, re-verifies or cancels a private prepared receipt. It reauthenticates both releases and rollback material under the exclusive local request guard. The receipt binds the exact plan to the lease via HMAC, blocks reopening and lease release even if the ordinary marker is absent, and cannot be cancelled after baseline drift or corrupted metadata. Cancellation requires a verified unchanged baseline, not an executed rollback. No source files are written. Corrupt/incomplete receipts require manual recovery. External workers, migrations and real deployment remain out of scope.

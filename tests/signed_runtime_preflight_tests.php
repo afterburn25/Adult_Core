@@ -8,6 +8,7 @@ use AdultCore\Release\SourceArchive;
 use AdultCore\Release\SourceStage;
 use AdultCore\Release\SourceUpdatePreflight;
 use AdultCore\Release\SourceRollbackReadiness;
+use AdultCore\Release\SourceTransitionRehearsal;
 use AdultCore\Release\RuntimeSourceStage;
 use AdultCore\Release\RuntimeSourceStageVerifier;
 
@@ -199,6 +200,28 @@ try {
         $candidate,$newJson,$newSig,$trusted
     ),'Signed baseline with missing database contract blocks integrated source preflight');
 
+    // Actually execute the authenticated source change plan and every
+    // inverse on a disposable private COPY, never on the installed fixture.
+    $rehearsal=static fn()=>SourceTransitionRehearsal::inspect(
+        $installed,$previousStage,$stage,$baseline,$oldJson,$oldSig,
+        $candidate,$newJson,$newSig,$trusted
+    );
+    $rehearsed=$rehearsal();
+    $check($rehearsed['schema']==='adult-core-source-transition-rehearsal-v1'
+        &&$rehearsed['signed_source_plan_sha256']===$report['transition_plan_sha256']
+        &&$rehearsed['candidate_source_verified']===true
+        &&$rehearsed['baseline_source_restored']===true
+        &&$rehearsed['installed_source_rechecked']===true
+        &&$rehearsed['forward_operations']===count($report['would_replace'])+count($report['would_add'])
+        &&$rehearsed['forward_operations']===$rehearsed['inverse_operations']
+        &&$rehearsed['ready_for_activation']===false
+        &&$rehearsed['database_rollback_verified']===false
+        &&$rehearsed['rollback_implemented']===false,
+        'Disposable signed update and exact reverse prove source-only plan without authorizing activation');
+    $check(file_get_contents($installed.'/VERSION')===$oldVersion
+        &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Offline forward and inverse operations never touch the installed version or private license');
+
     $recovery=$rollbackCheck();
     $check($recovery['previous_source_stage_verified']===true
         && $recovery['candidate_source_stage_verified']===true
@@ -321,6 +344,7 @@ try {
     $stageBytes=file_get_contents($target);
     file_put_contents($target,"<?php echo 'tamper';");
     $reject($inspect,'Tampered staged PHP refused on second audit');
+    $reject($rehearsal,'Offline rehearsal refuses a tampered signed candidate stage');
     file_put_contents($target,$stageBytes);
 
     // A link in a local executable path must never be followed.
@@ -348,6 +372,18 @@ try {
         $oldManifestPath=>$oldJson,$oldSigPath=>$oldSig,$newManifestPath=>$newJson,
         $newSigPath=>$newSig,$pubPath=>$trusted
     ] as $path=>$value) file_put_contents($path,$value);
+    $rehearsalCmd=escapeshellarg(PHP_BINARY).' '
+        .escapeshellarg($root.'/scripts/rehearse-source-transition.php').' '
+        .implode(' ',array_map('escapeshellarg',[
+            $installed,$previousStage,$stage,$baseline,$oldManifestPath,$oldSigPath,
+            $candidate,$newManifestPath,$newSigPath,$pubPath
+        ])).' 2>&1';
+    $rehearsalLines=[];exec($rehearsalCmd,$rehearsalLines,$rehearsalExit);
+    $check($rehearsalExit===0
+        &&str_contains(implode("\n",$rehearsalLines),'"baseline_source_restored": true')
+        &&str_contains(implode("\n",$rehearsalLines),'"ready_for_activation": false')
+        &&file_get_contents($installed.'/VERSION')===$oldVersion,
+        'Offline rehearsal CLI verifies forward and exact source rollback without live-site writes');
     $command=escapeshellarg(PHP_BINARY).' '
         .escapeshellarg($root.'/scripts/preflight-source-transition.php').' '
         .implode(' ',array_map('escapeshellarg',[
