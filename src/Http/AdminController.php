@@ -10,6 +10,7 @@ use AdultCore\Auth\AdminSession;
 use AdultCore\Auth\LoginRateLimiter;
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
+use AdultCore\Installer\InstallInput;
 use AdultCore\Capability\HostInspector;
 use AdultCore\Package\PackageStore;
 use AdultCore\Licensing\LicenseManager;
@@ -35,8 +36,10 @@ final class AdminController
         header('Cache-Control: private, no-store, max-age=0');
         header('X-Robots-Tag: noindex, nofollow');
         $https = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true);
-        $loopback = in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true);
-        if (!$https && !$loopback) {
+        // A public reverse proxy may contact PHP from 127.0.0.1 over
+        // plaintext. Never treat REMOTE_ADDR or forwarded-proto headers as
+        // proof the browser used HTTPS; share the installer's strict gate.
+        if (!InstallInput::secureRequest($_SERVER)) {
             $this->error(403, 'HTTPS required', 'Administrator access requires HTTPS.');
             return;
         }
