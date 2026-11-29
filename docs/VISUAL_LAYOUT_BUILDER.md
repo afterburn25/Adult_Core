@@ -120,3 +120,9 @@ Revision-bound publication, restore and template/section actions refuse to proce
 In **Edit on canvas**, use the Move handle to drag a widget to a drop zone before another visible widget or to the end of a visible column or container. You can also use the arrow buttons to change the stored order or select another visible destination from the widget's Move to menu. Drag a widget from the palette to a drop zone to insert it without leaving canvas mode. Free-position containers accept drops at the end of their widget order; use their full controls to edit absolute canvas coordinates.
 
 The layout retains its existing widget and nesting limits. A container cannot be moved into itself or another container. Hidden widgets remain in the saved document; editing their order may require switching devices or returning to the full widget controls. Structural edits affect the shared layout across devices, not a separate device-specific document. Clean preview never shows editing handles or drop zones. All changes remain private until saved and explicitly published.
+
+### Accordion and callout widgets
+
+Add **Accordion** or **Callout** from the palette or the column's add-widget controls. An accordion contains one to eight independently expandable question/answer items, with plain, outlined or filled styling. Edit titles and answers, reorder or remove entries, and choose which ones start expanded. The live page uses native HTML disclosure controls and needs no JavaScript for expansion. Preview toggling does not change the saved initial state.
+
+Callouts display a title and body with a selectable background and alignment. Both widgets use escaped plain text, permit up to 120 UTF-8 bytes for titles and 2,000 bytes for each body, and work inside existing containers, responsive visibility controls and portable templates. They require no new database migration. Content is edited using the full widget controls; canvas mode supports insertion and movement.
