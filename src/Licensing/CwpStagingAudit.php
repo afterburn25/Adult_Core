@@ -10,6 +10,8 @@ use InvalidArgumentException;
 final class CwpStagingAudit
 {
     public const NEGATIVE_DOMAIN = 'unregistered-audit-domain.invalid';
+    public const REPORT_MAX_AGE_SECONDS = 86400;
+    public const REPORT_FUTURE_SKEW_SECONDS = 60;
 
     public static function endpoint(string $url, bool $allowPrimary = false): string
     {
@@ -43,12 +45,26 @@ final class CwpStagingAudit
         $products=CajunWebClient::products();
         $bySku=[];
         foreach ($reports as $report) {
-            if (!is_array($report) || count($report)!==6
+            if (!is_array($report) || count($report)!==7
                 || !is_string($report['sku']??null)
                 || !isset($products[$report['sku']])
                 || isset($bySku[$report['sku']])
                 || ($report['api_calls']??null)!==5) {
                 throw new InvalidArgumentException('Malformed or duplicate audit report.');
+            }
+            // Locally generated timestamps cannot authenticate the issuer,
+            // but an old or future-dated snapshot must never be treated as
+            // current staging acceptance evidence.
+            $stamp=$report['checked_at']??null;
+            $utc=is_string($stamp) && strlen($stamp)===20
+                ? \DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $stamp, new \DateTimeZone('UTC'))
+                : false;
+            if ($utc===false || $utc->format('Y-m-d\\TH:i:s\\Z')!==$stamp) {
+                throw new InvalidArgumentException('Audit report UTC timestamp is missing or malformed.');
+            }
+            $age=time()-$utc->getTimestamp();
+            if ($age < -self::REPORT_FUTURE_SKEW_SECONDS || $age > self::REPORT_MAX_AGE_SECONDS) {
+                throw new InvalidArgumentException('Staging report is stale or from an invalid future time.');
             }
             $sku=$report['sku'];
             $identity=$products[$sku];
@@ -79,8 +95,10 @@ final class CwpStagingAudit
         $outcomes=[];
         foreach ($products as $sku=>$identity) $outcomes[$sku]=$bySku[$sku]??'missing';
         return [
-            'schema'=>'cwp-staging-report-review-v1',
+            'schema'=>'cwp-staging-report-review-v2',
             'products'=>$outcomes,
+            'all_reports_recent'=>count($bySku)===4,
+            'issuer_time_authenticated'=>false,
             'all_reported_checks_passed'=>count($bySku)===4&&!in_array('failed',$outcomes,true)&&!in_array('inconclusive',$outcomes,true),
             'issuer_evidence_authenticated'=>false,
             'billing_lifecycle_verified'=>false,
@@ -98,6 +116,14 @@ final class CwpStagingAudit
         $source = realpath($sourceRoot);
         if ($real === false || $source === false || str_starts_with($real, rtrim($source, '/') . '/')) {
             throw new InvalidArgumentException('The key file must be outside the Adult_Core checkout.');
+        }
+        // A 0600 file placed in a publicly traversable or symlinked
+        // directory is not an acceptable operator key vault.
+        $parent = dirname($file);
+        $parentMode = @fileperms($parent);
+        if (is_link($parent) || !is_dir($parent)
+            || !is_int($parentMode) || ($parentMode & 0077) !== 0) {
+            throw new InvalidArgumentException('The staging key directory must be private (chmod 700), not a symlink.');
         }
         clearstatcache(true, $real);
         $before = @lstat($real);
@@ -129,7 +155,7 @@ final class CwpStagingAudit
     /**
      * Five bounded read-only validations, never a card charge or customer mutation.
      * Caller must ensure the negative domain is not independently licensed.
-     * @return array{outcome:string,sku:string,edition:string,term:string,checks:array<string,string>,api_calls:int}
+     * @return array{outcome:string,sku:string,edition:string,term:string,checked_at:string,checks:array<string,mixed>,api_calls:int}
      */
     public static function run(CajunWebClient $client, #[\SensitiveParameter] string $key, string $domain, string $sku): array
     {
@@ -162,7 +188,8 @@ final class CwpStagingAudit
             : (in_array('transient', $results, true) ? 'inconclusive' : 'passed');
         return [
             'outcome' => $outcome, 'sku' => $sku, 'edition' => $identity['edition'],
-            'term' => $identity['term'], 'checks' => $checks, 'api_calls' => count($results),
+            'term' => $identity['term'], 'checked_at' => gmdate('Y-m-d\\TH:i:s\\Z'),
+            'checks' => $checks, 'api_calls' => count($results),
         ];
     }
 }

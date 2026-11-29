@@ -59,6 +59,14 @@ try {
     file_put_contents($keyPath, $key . "\n");
     chmod($keyPath, 0600);
     $assert('Private key read from outside source checkout', CwpStagingAudit::readKey($keyPath, dirname(__DIR__)) === $key);
+    chmod($outside, 0755);
+    clearstatcache(true, $outside);
+    $reject('Key in publicly traversable directory refused',
+        static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
+    chmod($outside, 0700);
+    clearstatcache(true, $outside);
+    $assert('Restored private vault allows key audit',
+        CwpStagingAudit::readKey($keyPath, dirname(__DIR__)) === $key);
     chmod($keyPath, 0644);
     $reject('World-readable license key refused', static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
     chmod($keyPath, 0600);
@@ -98,6 +106,9 @@ try {
         && $calls[4]['domain'] === CwpStagingAudit::NEGATIVE_DOMAIN
         && $calls[4]['product_id'] === $sku);
     $assert('Report never includes the private key', !str_contains(json_encode($report, JSON_THROW_ON_ERROR), $key));
+    $assert('Report carries a bounded canonical UTC timestamp',
+        preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $report['checked_at'])===1
+        && abs((new DateTimeImmutable($report['checked_at']))->getTimestamp()-time())<=5);
 
     $reports=[];
     foreach (array_keys(CajunWebClient::products()) as $product) {
@@ -108,7 +119,27 @@ try {
         $reports[]=CwpStagingAudit::run($client,$key,$domain,$product);
     }
     $summary=CwpStagingAudit::summarizeReports($reports);
-    $assert('All four supplied report checks pass without certifying issuer or billing', $summary['all_reported_checks_passed'] && !$summary['issuer_evidence_authenticated'] && !$summary['billing_lifecycle_verified'] && !$summary['production_ready']);
+    $assert('All four supplied report checks pass without certifying issuer or billing',
+        $summary['all_reported_checks_passed'] && $summary['all_reports_recent']
+        && $summary['schema']==='cwp-staging-report-review-v2'
+        && !$summary['issuer_time_authenticated'] && !$summary['issuer_evidence_authenticated']
+        && !$summary['billing_lifecycle_verified'] && !$summary['production_ready']);
+    $noTimestamp=$reports[0];unset($noTimestamp['checked_at']);
+    $reject('Legacy report without UTC timestamp refused', static fn()=>CwpStagingAudit::summarizeReports([$noTimestamp]));
+    foreach ([
+        'two-day-old report'=>gmdate('Y-m-d\\TH:i:s\\Z',time()-172800),
+        'future timestamp'=>gmdate('Y-m-d\\TH:i:s\\Z',time()+3600),
+        'malformed calendar date'=>'2026-02-30T12:00:00Z',
+        'explicit timezone offset'=>gmdate('Y-m-d\\TH:i:s+00:00'),
+        'lowercase UTC marker'=>strtolower(gmdate('Y-m-d\\TH:i:s\\Z')),
+    ] as $label=>$stamp) {
+        $bad=$reports[0];$bad['checked_at']=$stamp;
+        $reject('Staging review refuses '.$label,
+            static fn()=>CwpStagingAudit::summarizeReports([$bad]));
+    }
+    $recent=$reports[0];$recent['checked_at']=gmdate('Y-m-d\\TH:i:s\\Z',time()-3600);
+    $assert('Previously issued report within one-day policy remains structurally reviewable',
+        CwpStagingAudit::summarizeReports([$recent])['products'][$recent['sku']]==='passed');
     $assert('Missing product report blocks completeness', !CwpStagingAudit::summarizeReports(array_slice($reports,0,3))['all_reported_checks_passed']);
     $reject('Duplicate report rejected', static fn()=>CwpStagingAudit::summarizeReports([$reports[0],$reports[0]]));
     $invalid=$reports[0];$invalid['edition']='invalid';
@@ -143,6 +174,25 @@ try {
     try {
         [$exit,$output]=$review($reportPaths);
         $assert('Complete CLI report review exits zero', $exit===0 && json_decode($output,true,8,JSON_THROW_ON_ERROR)===$summary);
+        chmod($reportPaths[0],0644);
+        [$exit,$output]=$review($reportPaths);
+        $assert('World-readable staging report refused', $exit===64);
+        chmod($reportPaths[0],0600);
+        chmod($outside,0755);
+        clearstatcache(true,$outside);
+        [$exit,$output]=$review($reportPaths);
+        $assert('Report in publicly traversable directory refused', $exit===64);
+        chmod($outside,0700);
+        clearstatcache(true,$outside);
+        [$exit,$output]=$review($reportPaths);
+        $assert('Restored private report permissions regain review', $exit===0);
+        $oldReport=$reports[0];
+        $oldReport['checked_at']=gmdate('Y-m-d\\TH:i:s\\Z',time()-172800);
+        file_put_contents($badReport,json_encode($oldReport,JSON_THROW_ON_ERROR));
+        chmod($badReport,0600);
+        [$exit,$output]=$review([$badReport,...array_slice($reportPaths,1)]);
+        $assert('CLI refuses stale supplied report before declaring four-SKU pass',
+            $exit===64 && !str_contains($output,$key));
         [$exit,$output]=$review(array_slice($reportPaths,0,3));
         $assert('Missing product exits one', $exit===1 && json_decode($output,true,8,JSON_THROW_ON_ERROR)['all_reported_checks_passed']===false);
         [$exit,$output]=$review([]);

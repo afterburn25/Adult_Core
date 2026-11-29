@@ -11,14 +11,42 @@ try {
     if (count($paths)>4) throw new InvalidArgumentException('Supply at most four report files.');
     $reports=[];
     foreach ($paths as $path) {
-        if (is_link($path)||!is_file($path)||!is_readable($path)) throw new InvalidArgumentException('Invalid report file.');
+        if (!is_string($path) || $path===''
+            || is_link($path) || !is_file($path) || !is_readable($path)
+            || is_link(dirname($path)) || !is_dir(dirname($path))) {
+            throw new InvalidArgumentException('Invalid report file.');
+        }
+        $parentMode=@fileperms(dirname($path));
+        if (!is_int($parentMode) || ($parentMode & 0077)!==0) {
+            throw new InvalidArgumentException('Report directory must be private.');
+        }
+        clearstatcache(true,$path);
+        $before=@lstat($path);
+        $safe=static fn($info):bool=>is_array($info)
+            &&($info['mode']&0170000)===0100000&&($info['mode']&0077)===0
+            &&$info['size']>=2&&$info['size']<=16384;
+        if (!$safe($before)) throw new InvalidArgumentException('Unsafe staging report file.');
         $handle=@fopen($path,'rb');
         if (!is_resource($handle)) throw new InvalidArgumentException('Invalid report file.');
         try {
-            $info=fstat($handle);
-            if (!is_array($info)||($info['mode']&0170000)!==0100000||$info['size']>16384) throw new InvalidArgumentException('Invalid report file size.');
+            $opened=fstat($handle);
+            if (!$safe($opened) || $opened['ino']!==$before['ino']
+                || $opened['dev']!==$before['dev'] || $opened['size']!==$before['size']) {
+                throw new InvalidArgumentException('Report file changed before reading.');
+            }
             $bytes=stream_get_contents($handle,16385);
-            if (!is_string($bytes)||strlen($bytes)>16384) throw new InvalidArgumentException('Invalid report file size.');
+            $end=fstat($handle);
+            clearstatcache(true,$path);
+            $after=@lstat($path);
+            if (!is_string($bytes)||strlen($bytes)!==$opened['size']
+                || !$safe($end) || !$safe($after)) {
+                throw new InvalidArgumentException('Report file changed during reading.');
+            }
+            foreach (['dev','ino','mode','size','mtime','ctime'] as $field) {
+                if ($opened[$field]!==$end[$field]||$opened[$field]!==$after[$field]) {
+                    throw new InvalidArgumentException('Report file changed during reading.');
+                }
+            }
         } finally { fclose($handle); }
         $reports[]=json_decode($bytes,true,8,JSON_THROW_ON_ERROR);
     }
