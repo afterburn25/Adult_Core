@@ -22,7 +22,7 @@
     function sync() {
         field.value=JSON.stringify(doc);
         save.disabled=new TextEncoder().encode(field.value).length>131072;
-        root.querySelectorAll('[data-add-columns],[data-layout-template]').forEach(b=>{b.disabled=preview;});
+        root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert]').forEach(b=>{b.disabled=preview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
@@ -103,6 +103,22 @@
             say('Layout limit reached.');return false;
         }
         doc.rows.push(row);
+    }
+    function insertSavedSection() {
+        const select=root.querySelector('[data-section-choice]');
+        const raw=select?.selectedOptions[0]?.dataset.sectionRow;
+        if(!raw){say('Choose a saved section first.');return false;}
+        let row;
+        try{row=JSON.parse(raw);}catch{say('Saved section is invalid.');return false;}
+        if(!Array.isArray(row?.columns)||doc.rows.length>=30||
+            elementCount()+row.columns.reduce((n,c)=>n+c.elements.length,0)>200){
+            say('Layout limit reached.');return false;
+        }
+        const proposed={version:doc.version,rows:[...doc.rows,row]};
+        if(new TextEncoder().encode(JSON.stringify(proposed)).length>131072){
+            say('Layout would exceed the size limit.');return false;
+        }
+        doc.rows.push(clone(row));
     }
     function duplicateRow(index) {
         const row=doc.rows[index];
@@ -324,6 +340,7 @@
         previewToggle.textContent=preview?'Return to editing':'Clean preview';
         sync();render();
     });
+    root.querySelector('[data-section-insert]')?.addEventListener('click',()=>change(insertSavedSection));
     root.querySelectorAll('[data-layout-template]').forEach(b=>b.addEventListener('click',()=>change(()=>insertTemplate(b.dataset.layoutTemplate))));
     root.querySelectorAll('[data-add-columns]').forEach(b=>b.addEventListener('click',()=>change(()=>{
         const count=Number(b.dataset.addColumns);
