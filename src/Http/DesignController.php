@@ -15,6 +15,7 @@ use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\PageVisualLayouts;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -91,6 +92,15 @@ final class DesignController
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
                 }
+                if (($_POST['design_action']??null)==='page_layout_draft') {
+                    $pageId=self::layoutPageId($_POST['layout_page']??null);
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]):false;
+                    $json=$_POST['layout_json']??null;
+                    if (!is_int($revision)||!is_string($json)) throw new RuntimeException('Invalid page layout draft submission.');
+                    (new PageVisualLayouts($pdo))->save($pageId,$json,$revision);
+                    header('Location: /admin/design?layout_page='.$pageId.'&result=layout-saved#visual-layout',true,303); return;
+                }
                 if (($_POST['design_action'] ?? null)==='layout_draft') {
                     if (!VisualLayoutDrafts::installed($pdo)) throw new RuntimeException('Apply the visual layout migration in Site setup.');
                     $json=$_POST['layout_json']??null;
@@ -116,6 +126,11 @@ final class DesignController
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (array_key_exists('layout_page',$_GET)) {
+                $pageId=self::layoutPageId($_GET['layout_page']);
+                $this->render(200,'Visual page builder',$this->layoutEditor($pdo,$repo,$pageId));
+                return;
             }
             $this->studio($pdo,$repo);
         } catch (Throwable $e) {
@@ -295,18 +310,35 @@ final class DesignController
         $this->render(200,'Visual Design Studio',$html);
     }
 
-    private function layoutEditor(PDO $pdo, DesignRepository $repo): string
+    private static function layoutPageId(mixed $value): int
+    {
+        $id=is_string($value)?filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+        if (!is_int($id)) throw new RuntimeException('Invalid page selection.');
+        return $id;
+    }
+
+    private function layoutEditor(PDO $pdo, DesignRepository $repo, ?int $pageId=null): string
     {
         if (!VisualLayoutDrafts::installed($pdo)) {
             return '<section class="panel"><h2>Visual page builder</h2><p>Back up the database and apply the private layout draft migration in <a href="/admin/setup">Site setup</a>.</p></section>';
         }
-        $draft=(new VisualLayoutDrafts($pdo))->load();
+        $page=null;
+        if ($pageId!==null) {
+            $pages=new PageVisualLayouts($pdo);
+            $page=$pages->page($pageId);
+            $draft=$pages->load($pageId);
+        } else {
+            $draft=(new VisualLayoutDrafts($pdo))->load();
+        }
         $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor>'
-            .'<h2>Visual page builder</h2><p>Build a private homepage layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
+            .'<h2>Visual page builder'.($page===null?' — Homepage':' — '.self::e((string)$page['title'])).'</h2>'
+            .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
+            .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a></p>'
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
-            .'<input type="hidden" name="design_action" value="layout_draft">'
+            .'<input type="hidden" name="design_action" value="'.($pageId===null?'layout_draft':'page_layout_draft').'">'
+            .($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">')
             .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
             .'<input type="hidden" name="layout_json" data-layout-json value="'.self::e($json).'">'
             .'<div class="visual-toolbar" aria-label="Add a row">';
@@ -335,6 +367,9 @@ final class DesignController
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
+        if ($pageId!==null) {
+            return $html.'<p>Individual page layouts are private drafts at this stage. The existing public page remains unchanged.</p>';
+        }
         if (VisualLayoutPublication::installed($pdo)) {
             $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
             $html.='<section class="panel"><h2>Homepage layout publication</h2>'
