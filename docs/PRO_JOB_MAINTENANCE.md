@@ -1,5 +1,7 @@
 # Pro signed job intake during maintenance (development foundation)
 
+> **Local mutex identity:** The shared dynamic-HTTP / signed Pro receipt / operator source-maintenance mutex and the Pro execution mutex must be ordinary owner-private files with **one filesystem link**. An unexpected hard link is treated as a deployment fault; both cooperative access and operator maintenance fail closed until the alias is investigated and removed. This only guards local cooperative processes and does not quiesce independent database writers, external Pro workers, static assets or remote nodes.
+
 Adult Core Pro currently provides a signed, replay-resistant **job receipt inbox**. It does not run FFmpeg or any executable video worker. This change ensures that new signed job receipts are refused when the local site is in source-update maintenance, backup maintenance, backup restore recovery, edition-upgrade recovery, or license-update recovery.
 
 The `ProJobAdmission` policy checks local private `storage/` and these block markers without reading untrusted marker contents:
