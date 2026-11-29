@@ -704,6 +704,7 @@ final class DesignController
         $templates=(new VisualPageTemplates($pdo))->all();
         $scope=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
         $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'.$scope;
+        $mutation=str_replace('<form ','<form data-template-mutation ',$start);
         $revision='<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">';
         $html='<section class="panel"><h2>Full-layout template library</h2><p>'.count($templates).' of '.VisualPageTemplates::MAX_TEMPLATES.' template slots used.</p><p>Save independent copies of entire layouts, including local image references. Applying a template replaces only the private saved draft.</p>';
         if (($_GET['result']??null)==='template-updated') $html.='<p role="status">Template action completed.</p>';
@@ -722,16 +723,16 @@ final class DesignController
                 .$start.'<input type="hidden" name="design_action" value="template_export">'.$options
                 .'<p>Portable JSON omits all local image and gallery widgets and background images. Text and local page links remain; review before sharing.</p>'
                 .'<button type="submit" class="button-secondary">Export portable JSON</button></form>'
-                .$start.'<input type="hidden" name="design_action" value="template_delete">'.$options
+                .$mutation.'<input type="hidden" name="design_action" value="template_delete">'.$options
                 .'<label><input type="checkbox" name="confirm_template" value="1" required> Remove this template only.</label>'
                 .'<button type="submit" class="button-secondary">Delete template</button></form>'
-                .$start.'<input type="hidden" name="design_action" value="template_duplicate">'.$options
+                .$mutation.'<input type="hidden" name="design_action" value="template_duplicate">'.$options
                 .'<label>Name for independent copy <input name="template_name" maxlength="80" required></label>'
                 .'<button type="submit" class="button-secondary">Duplicate template</button></form>'
                 .'<details><summary>Rename saved templates</summary>';
             foreach ($templates as $template) {
                 $name=self::e((string)$template['name']);
-                $html.=$start.'<input type="hidden" name="design_action" value="template_rename">'
+                $html.=$mutation.'<input type="hidden" name="design_action" value="template_rename">'
                     .'<input type="hidden" name="template_id" value="'.(int)$template['id'].'">'
                     .'<input type="hidden" name="template_expected_name" value="'.$name.'">'
                     .'<label>Rename '.$name.' <input name="template_name" value="'.$name.'" maxlength="80" required></label>'
@@ -739,7 +740,7 @@ final class DesignController
             }
             $html.='</details>';
         }
-        $html.=str_replace('<form ','<form data-layout-template-import ',$start).'<input type="hidden" name="design_action" value="template_import">'
+        $html.=str_replace('<form ','<form data-layout-template-import ',$mutation).'<input type="hidden" name="design_action" value="template_import">'
             .'<label>Imported template name <input name="template_name" maxlength="80" required></label>'
             .'<div data-bundle-picker hidden><label>Load exported template file<input type="file" accept=".json,application/json" data-bundle-file></label><p role="status" data-bundle-status></p></div>'
             .'<label>Portable layout JSON <textarea name="template_json" rows="6" maxlength="131072" required></textarea></label>'

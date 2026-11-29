@@ -1305,10 +1305,13 @@
     // pending draft save or apply a previous server-rendered revision.
     document.addEventListener('submit',event=>{
         const form=event.target;
-        if(form===draftForm||!(form instanceof HTMLFormElement)||!form.querySelector('[name="layout_revision"]'))return;
-        if(autosaving||externalFormsStale||field.value!==savedSnapshot){
+        if(form===draftForm||!(form instanceof HTMLFormElement))return;
+        const revisionBound=!!form.querySelector('[name="layout_revision"]');
+        const libraryMutation=form.hasAttribute('data-template-mutation');
+        if(!revisionBound&&!libraryMutation)return;
+        if(autosaving||(revisionBound&&externalFormsStale)||field.value!==savedSnapshot){
             event.preventDefault();
-            say(autosaving?'Autosave in progress.':externalFormsStale?'Reload to refresh revision controls.':'Save your private draft before using revision controls.');
+            say(autosaving?'Autosave in progress.':revisionBound&&externalFormsStale?'Reload to refresh revision controls.':'Save your private draft before using these controls.');
             status.scrollIntoView({block:'nearest'});
         }
     },true);
