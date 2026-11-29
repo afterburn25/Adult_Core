@@ -117,6 +117,14 @@ final class CwpStagingAudit
         if ($real === false || $source === false || str_starts_with($real, rtrim($source, '/') . '/')) {
             throw new InvalidArgumentException('The key file must be outside the Adult_Core checkout.');
         }
+        // A 0600 file placed in a publicly traversable or symlinked
+        // directory is not an acceptable operator key vault.
+        $parent = dirname($file);
+        $parentMode = @fileperms($parent);
+        if (is_link($parent) || !is_dir($parent)
+            || !is_int($parentMode) || ($parentMode & 0077) !== 0) {
+            throw new InvalidArgumentException('The staging key directory must be private (chmod 700), not a symlink.');
+        }
         clearstatcache(true, $real);
         $before = @lstat($real);
         $safe = static fn($s): bool => is_array($s)
