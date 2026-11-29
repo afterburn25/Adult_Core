@@ -108,6 +108,16 @@ try{
         $reject(static fn()=>$storage->read('remote-test',$key,0,1),'Maintenance blocks remote media read');
     }finally{BackupMaintenanceAdmission::finish($root,$guard['finish_token']);}
     $check($fake->calls===2,'Invalid and maintenance-denied reads never invoke remote provider');
+    $check($storage->readVerified('local',$key,2,4,hash('sha256','2345'))==='2345','Verified local range');
+    $check($storage->readVerified('remote-test',$key,2,4,hash('sha256','cdef'))==='cdef','Verified remote range');
+    $reject(static fn()=>$storage->readVerified('remote-test',$key,2,4,hash('sha256','xxxx')),'Same-length tampered bytes refused');
+    $calls=$fake->calls;
+    $reject(static fn()=>$storage->readVerified('remote-test',$key,2,4,'bad'),'Malformed trusted digest refused');
+    $check($fake->calls===$calls,'Invalid digest does not invoke provider');
+    file_put_contents($state,InstallationState::encode('lite',$appKey));
+    $reject(static fn()=>$storage->readVerified('remote-test',$key,2,4,hash('sha256','cdef')),'Verified read remains Pro-only');
+    $check($fake->calls===$calls,'Lite verified read does not invoke provider');
+    file_put_contents($state,InstallationState::encode('pro',$appKey));
     chmod($dir.'/'.$key,0644);
     $reject(static fn()=>$storage->read('local',$key,0,1),'Nonprivate source denied');
     chmod($dir.'/'.$key,0600);

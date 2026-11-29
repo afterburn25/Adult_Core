@@ -178,6 +178,21 @@ final class ProMediaStorage
             return $providers;
     }
 
+    /**
+     * Verify an exact range against a SHA-256 digest from trusted, authenticated
+     * server-side metadata. Never accept the expected digest from a client.
+     * This is an integrity primitive, not a license or entitlement decision.
+     */
+    public function readVerified(string $providerId,string $key,int $offset,int $length,string $expectedSha256):string
+    {
+        if(preg_match('/^[a-f0-9]{64}$/D',$expectedSha256)!==1)
+            throw new RuntimeException('Invalid trusted range digest.');
+        $bytes=$this->read($providerId,$key,$offset,$length);
+        if(!hash_equals($expectedSha256,hash('sha256',$bytes)))
+            throw new RuntimeException('Private media range integrity check failed.');
+        return $bytes;
+    }
+
     public function read(string $providerId,string $key,int $offset,int $length):string
     {
         MediaObjectKey::assertValid($key,$offset,$length);
