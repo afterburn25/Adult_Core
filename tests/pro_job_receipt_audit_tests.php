@@ -217,6 +217,42 @@ try{
     }finally{\AdultCore\Release\BackupMaintenanceAdmission::finish($site,$owned['finish_token']);}
     $check((fileperms($storage.'/.pro-worker-execution.lock')&0077)===0,
         'Persistent local worker mutex is owner-only and maintenance can resume after execution');
+    $fourth=JobEnvelope::create('verified-job-00004','video.thumbnail',['asset_id'=>10],$secret);
+    $check($inbox->accept($fourth,$secret)
+        &&$inspect()['pending_receipts']===1,
+        'Separate new signed Pro job remains pending for file-alias safety tests');
+    $workerLock=$storage.'/.pro-worker-execution.lock';
+    $workerLockAlias=$tmp.'/linked-pro-execution-mutex';
+    if (!link($workerLock,$workerLockAlias)) {
+        throw new RuntimeException('Cannot prepare hardlinked Pro worker mutex fixture.');
+    }
+    try {
+        $handlersBefore=$ran;
+        $reject(static fn()=>$lifecycle->execute('verified-job-00004',$secret,$handler),
+            'Hard-linked Pro worker lock refuses a pending job before invoking handler');
+        $check($ran===$handlersBefore,
+            'Refused hard-linked worker lock leaves trusted handler unexecuted');
+    } finally { unlink($workerLockAlias); }
+
+    $pendingReceipt=$storage.'/pro-jobs/'.hash('sha256','verified-job-00004').'.json';
+    $receiptAlias=$tmp.'/linked-pro-pending-receipt';
+    if (!link($pendingReceipt,$receiptAlias)) {
+        throw new RuntimeException('Cannot prepare hardlinked Pro receipt fixture.');
+    }
+    try {
+        $handlersBefore=$ran;
+        $reject(static fn()=>$lifecycle->execute('verified-job-00004',$secret,$handler),
+            'Hard-linked signed Pro receipt cannot be executed or transitioned');
+        $check($ran===$handlersBefore,
+            'Hard-linked Pro receipt never invokes trusted handler');
+    } finally { unlink($receiptAlias); }
+    $check($inspect()['pending_receipts']===1,
+        'Restoring single-link worker and receipt files leaves original job pending');
+    $check($lifecycle->execute('verified-job-00004',$secret,
+        static fn(array $job):bool=>true)
+        &&$inspect()['pending_receipts']===0,
+        'Corrected single-link files allow explicit, verified pending job completion');
+
     // An interrupted receipt requires explicit operator reconciliation.
     // Source operation leases require the installed source identity files.
     mkdir($site.'/public',0700);

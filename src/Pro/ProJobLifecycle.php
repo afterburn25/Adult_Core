@@ -140,6 +140,8 @@ final class ProJobLifecycle
         $named=@lstat($path);
         return is_array($named)&&($named['mode']&0170000)===0100000
             &&($opened['mode']&0170000)===0100000&&($named['mode']&0077)===0
+            &&($opened['mode']&0077)===0
+            &&$named['nlink']===1&&$opened['nlink']===1
             &&$named['ino']===$opened['ino']&&$named['dev']===$opened['dev'];
     }
 

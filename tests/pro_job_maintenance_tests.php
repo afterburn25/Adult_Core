@@ -142,6 +142,27 @@ try {
     }
     rename($savedLock,$receiptLock);
 
+    // Two names for the same lock inode undermine its single authoritative
+    // location: refuse both request and worker admission until fixed.
+    $lockAlias=$tmp.'/source-lock-hardlink';
+    if (!link($receiptLock,$lockAlias)) throw new RuntimeException('Cannot prepare linked source lock.');
+    try {
+        $reject(static fn()=>SourceHttpRequestLock::enter($root),
+            'Hard-linked request mutex refuses dynamic/worker shared admission');
+        $reject(static fn()=>SourceHttpRequestLock::exclusive($root),
+            'Hard-linked request mutex refuses operator-exclusive maintenance');
+        $new=JobEnvelope::create('linked-source-lock-0001','video.thumbnail',['asset_id'=>21],$secret);
+        $reject(static fn()=>$inbox->accept($new,$secret),
+            'Hard-linked mutex refuses signed Pro receipt submission');
+        $check(ProJobAdmission::status($root)['job_receipt_admission_open']===false,
+            'Pro admission status fails closed while request mutex is hard linked');
+    } finally { unlink($lockAlias); }
+    $shared=SourceHttpRequestLock::enter($root);
+    $check(is_resource($shared),'Removing source mutex alias restores shared admission');
+    fclose($shared);
+    $check(ProJobAdmission::status($root)['job_receipt_admission_open']===true,
+        'Recovered single-link mutex restores Pro admission status');
+
     $sourceMarker=$storage.'/.source-update-maintenance';
     if (function_exists('symlink') && symlink($oldReceipt,$sourceMarker)) {
         $env=JobEnvelope::create('symlink-blocked-pro-job','video.thumbnail',['asset_id'=>9],$secret);
