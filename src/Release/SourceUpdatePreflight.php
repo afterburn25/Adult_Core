@@ -117,7 +117,7 @@ final class SourceUpdatePreflight
                 throw new RuntimeException('Installed runtime differs from signed baseline.');
             }
         }
-        self::rejectUnmanagedExecutable($root, $previous);
+        self::rejectUnmanagedRuntime($root, $previous);
 
         $added = [];
         $changed = [];
@@ -236,17 +236,19 @@ final class SourceUpdatePreflight
     }
 
     /**
-     * Reject unsigned PHP executables under core source and public trees.
+     * Every file in the immutable runtime trees must belong to the signed
+     * baseline, including JavaScript, server policy and edition declarations.
      * This intentionally does not walk customer storage or private media.
      *
      * @param array<string,string> $baseline
      */
-    private static function rejectUnmanagedExecutable(string $root, array $baseline): void
+    private static function rejectUnmanagedRuntime(string $root, array $baseline): void
     {
         $inspected = 0;
-        foreach (['src', 'public'] as $folder) {
+        foreach (['src', 'public', 'config/editions'] as $folder) {
             $base = $root . '/' . $folder;
-            if (is_link($base) || !is_dir($base)) {
+            if (($folder === 'config/editions' && is_link($root . '/config'))
+                || is_link($base) || !is_dir($base)) {
                 throw new RuntimeException('Required installed executable tree is missing or unsafe.');
             }
             $iterator = new RecursiveIteratorIterator(
@@ -265,9 +267,8 @@ final class SourceUpdatePreflight
                     throw new RuntimeException('Installed source includes an unsupported file type.');
                 }
                 $relative = substr($entry->getPathname(), strlen($root) + 1);
-                if (preg_match('/\.(?:php|phtml|phar)(?:[0-9])?$/iD', $relative) === 1
-                    && !isset($baseline[$relative])) {
-                    throw new RuntimeException('Installed executable is absent from signed baseline.');
+                if (!isset($baseline[$relative])) {
+                    throw new RuntimeException('Installed runtime file is absent from signed baseline.');
                 }
             }
         }

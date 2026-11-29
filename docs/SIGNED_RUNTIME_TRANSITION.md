@@ -4,7 +4,7 @@ This command connects the earlier private source-stage verification to a **trust
 
 ## Trust requirements
 
-Before running it, retain a separately authenticated source ZIP, detached manifest, detached signature, and pinned publisher public key for **both the installed baseline and the newer candidate**. The installed application must still match the signed baseline byte-for-byte for every selected runtime file. Local modifications or unknown executable PHP under `src/` or `public/` cause a refusal. A complete candidate must already have been copied to a separately verified, private staging directory outside all HTTP document roots.
+Before running it, retain a separately authenticated source ZIP, detached manifest, detached signature, and pinned publisher public key for **both the installed baseline and the newer candidate**. The installed application must still match the signed baseline byte-for-byte for every selected runtime file. Local modifications or any unsigned files under `src/`, `public/`, or `config/editions/` cause a refusal. A complete candidate must already have been copied to a separately verified, private staging directory outside all HTTP document roots.
 
 ```sh
 php scripts/preflight-source-transition.php \
@@ -21,7 +21,7 @@ php scripts/preflight-source-transition.php \
 
 Only `VERSION`, `src/**`, `public/**`, and `config/editions/**` are included in the **proposed runtime inventory**. Other package files remain part of signed-release authentication, but are not proposed for this source transition. In particular, a removed `install/index.php` must **never** be recreated by an updater; local customer configuration (`config/license.php`, `config/database.php`, and other secrets), storage, themes, add-on modules, tests, documentation, and maintainer tooling are excluded. Modules and themes need their own independent signed lifecycle and migrations.
 
-The check refuses same-version or older candidates, changes to current signed runtime files, path/symlink conflicts, unexpected executable PHP, and candidates that would remove a signed runtime file. It reauthenticates the candidate ZIP, reruns staged-tree verification, and reports exact prospective runtime additions and replacements. For customer privacy, it does not enumerate or inspect unrelated private storage files.
+The check refuses same-version or older candidates, changes to current signed runtime files, path/symlink conflicts, unexpected unsigned runtime files (including JavaScript, nested server policy and edition declarations), and candidates that would remove a signed runtime file. It reauthenticates the candidate ZIP, reruns staged-tree verification, and reports exact prospective runtime additions and replacements. For customer privacy, it does not enumerate or inspect unrelated private storage files.
 
 ## Acceptance and limitations
 
@@ -83,3 +83,5 @@ The standard `SourceUpdatePreflight::inspect()` / `scripts/preflight-source-tran
 The read-only JSON now exposes `signed_database_contract_checked`, `declared_database_contract_changed`, `new_declared_migration_ids`, `database_sensitive_source_changes` and `manual_database_review_required`. If *any* application PHP file changes, the reviewer requires manual database compatibility assessment, even when the contract itself is unchanged. The gate still returns `migration_compatibility_checked: false`, `installed_database_migrations_checked: false`, `ready_for_activation: false` and `rollback_implemented: false`. It does **not** execute SQL or prove the live SQL migration ledger is compatible. See [SIGNED_CANDIDATE_DB_CONTRACT.md](SIGNED_CANDIDATE_DB_CONTRACT.md) and [INSTALLED_MIGRATION_LEDGER.md](INSTALLED_MIGRATION_LEDGER.md).
 
 `tests/signed_runtime_preflight_tests.php` checks the integrated fields and refuses an independently publisher-signed baseline with no database contract. Old distributions predating the contract require separately reviewed migration planning; no compatibility bypass is provided.
+
+The immutable runtime inventory scan now rejects every extra regular file in the selected runtime trees rather than relying on a PHP filename suffix. It also scans the edition directory and refuses linked configuration ancestors. Customer configuration outside `config/editions/`, storage, themes and modules remain outside this scan. The diagnostic does not remove unknown files or activate an update. Operators must investigate unexpected files and retain a trusted baseline before attempting a transition.

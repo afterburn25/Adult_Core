@@ -224,6 +224,29 @@ try {
     $reject($inspect,'Unmanaged executable PHP in public tree refused');
     unlink($unsigned);
 
+    // Non-PHP runtime files can alter browser code, server policy or edition
+    // capabilities just as effectively as PHP. None may be silently retained.
+    foreach (['public/unsigned.js','public/.user.ini','src/unsigned.json',
+        'config/editions/unsigned.json'] as $relative) {
+        $extra=$installed.'/'.$relative;
+        file_put_contents($extra,'synthetic unsigned runtime file');
+        try {
+            $reject($inspect,'Unmanaged runtime file refused: '.$relative);
+            $check(file_get_contents($extra)==='synthetic unsigned runtime file',
+                'Read-only preflight does not delete unsigned file');
+        } finally { unlink($extra); }
+    }
+    mkdir($installed.'/public/unsigned-directory',0700);
+    file_put_contents($installed.'/public/unsigned-directory/.htaccess','synthetic server policy');
+    try {
+        $reject($inspect,'Unsigned nested server policy refused');
+    } finally {
+        unlink($installed.'/public/unsigned-directory/.htaccess');
+        rmdir($installed.'/public/unsigned-directory');
+    }
+    $check($inspect()['source_integrity_verified']===true,
+        'Clean inventory accepted after removing synthetic unsigned files');
+
     $target=$stage.'/src/Support/Autoload.php';
     $stageBytes=file_get_contents($target);
     file_put_contents($target,"<?php echo 'tamper';");
