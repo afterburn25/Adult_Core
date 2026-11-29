@@ -1276,7 +1276,8 @@ body.visual-workspace-active{overflow:hidden}
 .structured-image,.visual-clean-preview .visual-image{position:relative;transform:translate(var(--vl-x,0px),var(--vl-y,0px)) rotate(var(--vl-rotation,0deg))}
 .visual-element .visual-image{border-radius:var(--vl-radius,0px)}
 .structured-image,.visual-clean-preview .visual-image{border-radius:var(--vl-radius,0px);z-index:var(--vl-layer,0)}
-.visual-element .visual-image{transform:rotate(var(--vl-rotation,0deg));pointer-events:none;max-height:440px;object-fit:contain}
+.visual-image-placement-stage{min-width:0;overflow:clip;min-height:64px;padding-block:12px}
+.visual-element .visual-image{transform:translate(var(--vl-x,0px),var(--vl-y,0px)) rotate(var(--vl-rotation,0deg));pointer-events:none;max-height:440px;object-fit:contain}
 .structured-row{overflow:clip}
 .visual-clean-preview .visual-grid{overflow:clip}
 .vl-vertical-start{align-items:flex-start}
