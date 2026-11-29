@@ -17,6 +17,13 @@ final class StreamArchive
     public static function write(string $destination, string $hexKey, callable $produce): int
     {
         $secret = self::key($hexKey);
+        $parent=dirname($destination);
+        clearstatcache(true,$parent);
+        $parentBefore=@lstat($parent);
+        if (!is_array($parentBefore) || ($parentBefore['mode'] & 0170000)!==0040000
+            || ($parentBefore['mode'] & 0077)!==0) {
+            throw new RuntimeException('Archive output directory must be owner-private.');
+        }
         $oldMask = umask(0077);
         try { $fp = @fopen($destination, 'x+b'); }
         finally { umask($oldMask); }
@@ -49,8 +56,17 @@ final class StreamArchive
                 if($record['type']==='end')$finished=true;
             };
             $produce($emit);
+            clearstatcache(true,$parent);
+            $parentAfter=@lstat($parent);
             if(!$finished||!fflush($fp)||(function_exists('fsync')&&!fsync($fp))
-                ||!self::sameFile($destination,$opened))throw new RuntimeException('Archive did not finish safely.');
+                ||!self::sameFile($destination,$opened)
+                ||!is_array($parentAfter)
+                ||($parentAfter['mode'] & 0170000)!==0040000
+                ||($parentAfter['mode'] & 0077)!==0
+                ||$parentAfter['ino']!==$parentBefore['ino']
+                ||$parentAfter['dev']!==$parentBefore['dev']) {
+                throw new RuntimeException('Archive did not finish safely.');
+            }
             $success=true;
             return $seq;
         } finally {
@@ -74,6 +90,16 @@ final class StreamArchive
     public static function readVerified(string $source, string $hexKey, callable $consume): array
     {
         $secret=self::key($hexKey);
+        // Restore, vault verification and source-update evidence all consume
+        // this reader. Enforce private file custody at the common entrypoint,
+        // not only in a particular higher-level release preflight.
+        $parent=dirname($source);
+        clearstatcache(true,$parent);
+        $parentInfo=@lstat($parent);
+        if (!is_array($parentInfo) || ($parentInfo['mode'] & 0170000)!==0040000
+            || ($parentInfo['mode'] & 0077)!==0) {
+            throw new RuntimeException('Archive parent directory must be private.');
+        }
         if(is_link($source)||!is_file($source))throw new RuntimeException('Archive must be a regular private file.');
         $fp=@fopen($source,'rb');
         if(!is_resource($fp))throw new RuntimeException('Cannot open private archive.');
@@ -112,7 +138,14 @@ final class StreamArchive
             }
             if(!feof($fp)||!$done)throw new RuntimeException('Archive is truncated or cannot be read.');
             $end=fstat($fp);
+            clearstatcache(true,$parent);
+            $parentAfter=@lstat($parent);
             if(!is_array($end)||!self::sameFile($source,$opened)
+                ||!is_array($parentAfter)
+                ||($parentAfter['mode'] & 0170000)!==0040000
+                ||($parentAfter['mode'] & 0077)!==0
+                ||$parentAfter['ino']!==$parentInfo['ino']
+                ||$parentAfter['dev']!==$parentInfo['dev']
                 ||$end['size']!==$opened['size']||$end['mtime']!==$opened['mtime']
                 ||$end['ctime']!==$opened['ctime']||ftell($fp)!==$opened['size'])
                 throw new RuntimeException('Archive changed during authenticated read.');
@@ -127,6 +160,8 @@ final class StreamArchive
         $named=@lstat($path);
         return is_array($named)&&($opened['mode']&0170000)===0100000
             &&($named['mode']&0170000)===0100000
+            &&($opened['mode']&0077)===0&&($named['mode']&0077)===0
+            &&$opened['nlink']===1&&$named['nlink']===1
             &&$named['dev']===$opened['dev']&&$named['ino']===$opened['ino'];
     }
 
