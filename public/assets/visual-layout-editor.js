@@ -194,6 +194,17 @@
             if(Number.isInteger(value))node.classList.add('vl-'+device+'_width-'+value);
         }
     }
+    const paletteDefaults={primary:'#d9ae75',secondary:'#b76b80',surface:'#17131b',text:'#f6f5fc',accent:'#a78bfa'};
+    let globalColors=paletteDefaults;
+    try{
+        const parsed=JSON.parse(root.dataset.globalColors??'null');
+        if(parsed&&Object.keys(paletteDefaults).every(key=>typeof parsed[key]==='string'&&/^#[0-9a-f]{6}$/i.test(parsed[key])))globalColors=parsed;
+    }catch{}
+    function paletteControl(label,item,key){
+        return choiceControl(label,['local',...Object.keys(paletteDefaults)],item[key]??'local',v=>{
+            if(v==='local')delete item[key];else item[key]=v;
+        });
+    }
     const globalStyleDefaults={
         body:{font:'sans',weight:'normal',color:'inherit',line_height:16},
         heading:{font:'serif',weight:'bold',color:'inherit',line_height:12},
@@ -215,7 +226,7 @@
         body:{font:'sans',weight:'normal',typography:{line_height:16,letter_spacing:0,style:'normal',transform:'none',decoration:'none'}},
         caption:{font:'sans',weight:'medium',typography:{line_height:14,letter_spacing:2,style:'normal',transform:'uppercase',decoration:'none'}}
     };
-    const styleKeys=['size','align','font','color','weight','color_hex','tablet_size','phone_size','typography','global_text_style'];
+    const styleKeys=['size','align','font','color','weight','color_hex','tablet_size','phone_size','typography','global_text_style','global_color'];
     let copiedTextStyle=null;
     function extractTextStyle(item){
         return Object.fromEntries(styleKeys.filter(key=>Object.hasOwn(item,key)).map(key=>[key,clone(item[key])]));
@@ -287,6 +298,10 @@
             node.style.fontFamily=fonts[s.font];node.style.fontWeight=String(weights[s.weight]);
             node.style.color=s.color;node.style.lineHeight=String(s.line_height/10);
         }
+        if(Object.hasOwn(paletteDefaults,item.global_color)){
+            node.classList.add('vl-global-color-'+item.global_color);
+            node.style.color=globalColors[item.global_color];
+        }
         for(const device of ['tablet','phone']){
             const value=item[device+'_size'];
             if(Number.isInteger(value))node.classList.add('vl-'+device+'_size-'+value);
@@ -295,6 +310,10 @@
     function rowAppearance(node,row){
         node.classList.add('vl-bg-'+(row.background??'none'),'vl-pad-'+(row.padding??0),'visual-background-grid');
         if(/^#[0-9a-f]{6}$/i.test(row.background_hex??''))node.style.backgroundColor=row.background_hex;
+        if(Object.hasOwn(paletteDefaults,row.global_background)){
+            node.classList.add('vl-global-bg-'+row.global_background);
+            node.style.backgroundColor=globalColors[row.global_background];
+        }
         if(row.vertical_align)node.classList.add('vl-vertical-'+row.vertical_align);
         if(row.phone_order)node.classList.add('vl-phone-order-'+row.phone_order);
         if(Number.isSafeInteger(row.background_asset_id)&&row.background_asset_id>0){
@@ -804,6 +823,7 @@
             toolbar.append(control('Gap',0,64,row.gap,v=>{row.gap=v;}),
                 choiceControl('Background',['none','ink','slate','plum','burgundy','ivory'],row.background??'none',v=>{row.background=v;delete row.background_hex;}),
                 colorControl('Custom background',row.background_hex??'#17131b',v=>{row.background_hex=v;},()=>{delete row.background_hex;}),
+                paletteControl('Linked background color',row,'global_background'),
                 button('Use selected image as background',()=>change(()=>{
                     const id=Number(assets.value);
                     if(!Number.isSafeInteger(id)||id<1){say('Select a design image first.');return false;}
@@ -900,6 +920,7 @@
                     choiceControl('Typeface',['inherit','sans','serif','mono'],item.font??'inherit',v=>{item.font=v;}),
                     choiceControl('Text color',['inherit','white','ink','gold','rose','violet','muted'],item.color??'inherit',v=>{item.color=v;delete item.color_hex;}),
                     colorControl('Custom text color',item.color_hex??'#ffffff',v=>{item.color_hex=v;},()=>{delete item.color_hex;}),
+                    paletteControl('Linked text color',item,'global_color'),
                     choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}),
                     choiceControl('Text role',['body','h2','h3','h4'],item.heading??'body',v=>{item.heading=v;}),
                     responsiveControls('text size','size',item,12,96,item.size),typographyControls(item));
