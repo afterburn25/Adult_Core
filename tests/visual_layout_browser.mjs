@@ -83,6 +83,15 @@ try {
         const image=layout().rows[0].columns[0].elements[3];
         check(image.rotation===-35&&image.offset_x===-12&&image.offset_y===24&&image.layer===3&&image.radius===16&&image.tablet_width===75&&image.phone_width===90,'image placement model');
         check(layout().rows[0].columns[1].elements[0].phone_size===18,'responsive text model');
+        // Synthetic pointer events exercise the bounded model update; native
+        // pointer capture itself requires a physical pointer on an active page.
+        const position=Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='↔ Drag image position');
+        position.setPointerCapture=()=>{};
+        const pointer=(type,x,y)=>position.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,button:0,clientX:x,clientY:y}));
+        pointer('pointerdown',20,20);pointer('pointermove',100,30);pointer('pointerup',100,30);
+        const moved=layout().rows[0].columns[0].elements[3];
+        check(moved.offset_x===48&&moved.offset_y===34,'pointer placement clamps image offsets');
+
         click('[data-preview-size="phone"]');click('[data-preview-toggle]');
         check(q('[data-layout-canvas]').dataset.viewport==='phone'&&q('.visual-clean-preview')!==null,'phone clean preview');
         check(q('.visual-preview-text').textContent==='Changed text','preview reflects saved model');
