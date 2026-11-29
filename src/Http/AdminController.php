@@ -638,7 +638,7 @@ final class AdminController
             . '<button class="button-secondary" type="submit">Check compatibility without installing</button></form></section>'
             ;
         if($preview!==null){
-            $out.='<section class="panel"><h2>Apply verified data-only update</h2><p>Re-select the exact previewed ZIP. The previous signed version is retained. The package stays disabled.</p>'
+            $out.='<section class="panel"><h2>Apply verified data-only update</h2><p>Re-select the exact previewed ZIP. The previous signed version is retained. The package stays disabled. Compatible local choices may carry forward only when explicitly declared in the signed update; other choices reset. Panel permission always resets.</p>'
                 .'<form method="post" action="/admin/packages" enctype="multipart/form-data" class="install-form">'
                 .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="apply_update">';
             foreach(['id','type','publisher','current_version','proposed_version','archive_sha256'] as $field){
