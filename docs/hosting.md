@@ -20,6 +20,7 @@ Pro requires all Lite features **plus** a verified local Pro agent/persistent pr
 - **Document root check fails:** ensure your virtual host points to the literal `public/` directory rather than the repo root or another symlinked directory.
 - **Existing Adult Core tables:** installer never overwrites prior data. Recover manually with a fresh empty DB or a trusted backup.
 - **Site locked after installation:** this is by design. Delete the entire top-level `install/` folder, not only the installer index file.
+- **Installed-site credential permission audit:** run `php scripts/deployment-preflight.php --document-root=/absolute/path/Adult_Core/public --expected-edition=lite --phase=installed --json=1` (substitute `pro` only for a verified Pro installation). The `private_installation_file_permissions` check requires regular, readable **0600 owner-only** `config/database.php`, `config/app-key.php`, `config/license.php`, `storage/license-cache.json`, and `storage/install-state.json`. Missing files, world/group-readable files and symlinks block local preflight. The audit only displays relative filenames, never keys or database credentials. Passing local checks does not certify your actual cPanel/VPS file isolation, HTTPS or backups.
 - **Invalid installation state:** restore trustworthy matching marker/app key/database config; don't hand-create an unsigned marker.
 - **Shared hosting PHP cron, payments and media:** upcoming milestones. Verify the host allows the planned adult content before deployment.
 
