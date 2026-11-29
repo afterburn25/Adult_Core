@@ -12,9 +12,16 @@ final class AtomicFile
     public static function write(string $path, string $contents): void
     {
         $directory = dirname($path);
-        if (!is_dir($directory) || !is_writable($directory) || is_link($path) || is_file($path)) {
+        clearstatcache(true, $directory);
+        $parent = @lstat($directory);
+        if (!is_array($parent) || ($parent['mode'] & 0170000) !== 0040000
+            || ($parent['mode'] & 0002) !== 0 || !is_writable($directory)
+            || file_exists($path) || is_link($path)) {
             throw new RuntimeException('Secure configuration target unavailable.');
         }
+        // This check lives at the final secret-write boundary, independently
+        // of installer/host preflight. It rejects redirected or world-writable
+        // parents even when an earlier capability check passed.
         $temporary = tempnam($directory, '.ac-');
         if ($temporary === false) {
             throw new RuntimeException('Could not create private temporary file.');
@@ -23,11 +30,24 @@ final class AtomicFile
             if (!chmod($temporary, 0600)) {
                 throw new RuntimeException('Could not secure temporary file.');
             }
-            $handle = fopen($temporary, 'wb');
-            if ($handle === false) {
+            // c+b cannot truncate a substituted pathname before verifying
+            // that it is still the owner-private file tempnam() created.
+            clearstatcache(true, $temporary);
+            $before = @lstat($temporary);
+            $handle = @fopen($temporary, 'c+b');
+            if (!is_resource($handle)) {
                 throw new RuntimeException('Could not open temporary file.');
             }
             try {
+                $opened = fstat($handle);
+                $regular = static fn($info): bool => is_array($info)
+                    && ($info['mode'] & 0170000) === 0100000
+                    && ($info['mode'] & 0077) === 0
+                    && $info['nlink'] === 1;
+                if (!$regular($before) || !$regular($opened) || $opened['size'] !== 0
+                    || $opened['ino'] !== $before['ino'] || $opened['dev'] !== $before['dev']) {
+                    throw new RuntimeException('Private temporary configuration file was redirected.');
+                }
                 $written = 0;
                 while ($written < strlen($contents)) {
                     $n = fwrite($handle, substr($contents, $written));
@@ -36,17 +56,34 @@ final class AtomicFile
                     }
                     $written += $n;
                 }
-                if (!fflush($handle)) {
-                    throw new RuntimeException('Could not flush configuration.');
+                if (!fflush($handle) || (function_exists('fsync') && !fsync($handle))) {
+                    throw new RuntimeException('Could not flush private configuration.');
                 }
-                if (function_exists('fsync')) {
-                    fsync($handle);
+                clearstatcache(true, $temporary);
+                $named = @lstat($temporary);
+                $after = fstat($handle);
+                if (!$regular($named) || !$regular($after) || $after['size'] !== strlen($contents)) {
+                    throw new RuntimeException('Private configuration changed while writing.');
+                }
+                foreach (['ino', 'dev', 'nlink', 'mode'] as $field) {
+                    if ($opened[$field] !== $named[$field] || $opened[$field] !== $after[$field]) {
+                        throw new RuntimeException('Private configuration identity changed while writing.');
+                    }
+                }
+                clearstatcache(true, $directory);
+                $currentParent = @lstat($directory);
+                if (!is_array($currentParent) || ($currentParent['mode'] & 0170000) !== 0040000
+                    || ($currentParent['mode'] & 0002) !== 0
+                    || $currentParent['ino'] !== $parent['ino']
+                    || $currentParent['dev'] !== $parent['dev']) {
+                    throw new RuntimeException('Private configuration directory changed during write.');
                 }
             } finally {
                 fclose($handle);
             }
-            // PHP rename overwrites on POSIX, but exclusive installer lock +
-            // no-existing-file checks prevent normal concurrent installations.
+            // POSIX rename replaces an existing destination; the one-shot
+            // installer lock serializes cooperating writers. There is still
+            // no claim of atomicity across arbitrary same-owner attackers.
             if (file_exists($path) || is_link($path) || !rename($temporary, $path)) {
                 throw new RuntimeException('Could not publish private configuration.');
             }
