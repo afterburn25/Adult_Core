@@ -40,16 +40,20 @@ final class HostInspector
             && ($path === $expectedDocroot || str_starts_with($path, $expectedDocroot . '/'));
 
         $storage = realpath($this->root . '/storage');
+        $storageMode = $storage === false ? false : @fileperms($storage);
         $safeStorage = $storage !== false && !is_link($this->root . '/storage')
-            && is_dir($storage) && is_writable($storage) && !$insidePublic($storage);
+            && is_dir($storage) && is_writable($storage) && !$insidePublic($storage)
+            && is_int($storageMode) && ($storageMode & 0002) === 0;
         $check('storage_writable', 'Application storage writable', $safeStorage,
-            'The storage/ directory must be real, private, writable and outside public/ (no symlinks).');
+            'The storage/ directory must be real, writable, outside public/, not symlinked and not world-writable.');
 
         $config = realpath($this->root . '/config');
+        $configMode = $config === false ? false : @fileperms($config);
         $safeConfig = $config !== false && !is_link($this->root . '/config')
-            && is_dir($config) && is_writable($config) && !$insidePublic($config);
+            && is_dir($config) && is_writable($config) && !$insidePublic($config)
+            && is_int($configMode) && ($configMode & 0002) === 0;
         $check('config_writable', 'Private configuration directory writable', $safeConfig,
-            'The config/ directory must be real, private, writable and outside public/ (no symlinks).');
+            'The config/ directory must be real, writable, outside public/, not symlinked and not world-writable.');
 
         $actualDocroot = $documentRoot === null ? false : realpath($documentRoot);
         $public = $this->root . '/public';

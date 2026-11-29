@@ -36,8 +36,20 @@ final class InstallationGate
         // A redirected private directory can expose the site key, database
         // credentials, or license cache without changing their filenames.
         // Refuse it on every entry, not just during the initial installer.
-        if (is_link($this->projectRoot . '/config') || is_link($this->projectRoot . '/storage')) {
-            return self::INVALID_STATE;
+        foreach (['config', 'storage'] as $directory) {
+            $path = $this->projectRoot . '/' . $directory;
+            if (is_link($path)) {
+                return self::INVALID_STATE;
+            }
+            // On shared hosting, a world-writable parent lets a different
+            // local account rename/replace owner-only secrets despite 0600
+            // permissions on the secret files themselves.
+            if (is_dir($path)) {
+                $mode = @fileperms($path);
+                if (!is_int($mode) || ($mode & 0002) !== 0) {
+                    return self::INVALID_STATE;
+                }
+            }
         }
         // Never serve a half-restored site, even if an operator removed install/ early.
         if (file_exists($this->projectRoot . '/storage/.backup-restore-pending')

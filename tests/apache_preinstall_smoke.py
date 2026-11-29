@@ -46,9 +46,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="adultcore-apache-disposable-") as directory:
         checkout = pathlib.Path(directory) / "Adult_Core"
         shutil.copytree(SOURCE, checkout, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        # These are synthetic development fixtures and carry no customer secrets.
+        # Keep private trees non-world-writable. Apache's worker gets
+        # access through its own trusted group inside the disposable container.
         for private in ("storage", "config"):
-            (checkout / private).chmod(0o777)
+            (checkout / private).chmod(0o770)
         public = checkout / "public"
         asset_dir = public / "assets"
         # A misplaced script must be forbidden by Apache even when the file exists.
@@ -61,6 +62,7 @@ def main():
         try:
             command = """
 set -eu
+chgrp www-data /srv/adult-core/storage /srv/adult-core/config
 sed -ri 's#DocumentRoot /var/www/html#DocumentRoot /srv/adult-core/public#g' /etc/apache2/sites-available/000-default.conf
 printf '<Directory /srv/adult-core/public>\n  Options -Indexes\n  AllowOverride All\n  Require all granted\n</Directory>\n' >/etc/apache2/conf-enabled/adult-core.conf
 a2enmod rewrite >/dev/null
