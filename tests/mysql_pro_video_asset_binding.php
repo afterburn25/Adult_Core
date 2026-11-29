@@ -6,6 +6,10 @@ use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallationState;
 use AdultCore\Pro\PrivateHlsIntegrity;
 use AdultCore\Pro\VideoAssetBinding;
+use AdultCore\Pro\PrivateVideoDelivery;
+use AdultCore\Release\SourceHttpRequestLock;
+use AdultCore\Licensing\CajunWebClient;
+use AdultCore\Licensing\LicenseState;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
     throw new RuntimeException('Disposable database confirmation required.');
@@ -38,6 +42,26 @@ try{
     $pdo->exec("CREATE TABLE ac_media (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         content_id BIGINT UNSIGNED NOT NULL,private_storage_key VARCHAR(190) NOT NULL UNIQUE,
         mime_type VARCHAR(120) NOT NULL,review_status VARCHAR(24) NOT NULL DEFAULT 'pending') ENGINE=InnoDB");
+    // Minimal SQL-compatible member, moderation, age and consent fixture
+    // for the *real* default-deny Entitlements and PrivateVideoAccess policy.
+    $pdo->exec("CREATE TABLE ac_users (id BIGINT UNSIGNED PRIMARY KEY,
+        role VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,
+        status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,
+        tier_id BIGINT UNSIGNED NULL,review_status VARCHAR(20) NOT NULL,
+        requires_consent TINYINT NOT NULL,expected_performers INT NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content_reports (content_id BIGINT UNSIGNED NOT NULL,
+        status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_performer_records (content_id BIGINT UNSIGNED NOT NULL,
+        review_status VARCHAR(20) NOT NULL,
+        verified_at DATETIME NULL,consent_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_member_email_confirmations (
+        user_id BIGINT UNSIGNED NOT NULL,confirmed_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_age_verifications (
+        user_id BIGINT UNSIGNED NOT NULL,verified_at DATETIME NOT NULL,
+        expires_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_member_password_resets (
+        user_id BIGINT UNSIGNED NOT NULL,session_generation INT NOT NULL) ENGINE=InnoDB");
     $pdo->exec("INSERT INTO ac_installations VALUES (1,'pro',UTC_TIMESTAMP())");
     mkdir($root.'/storage',0700);mkdir($root.'/config',0700);
     $dir=$root.'/storage/pro-video-work';mkdir($dir,0700);
