@@ -236,6 +236,14 @@ if ($path === '/webhooks/verification') {
     exit;
 }
 
+// Licensed Pro HLS requests require a fresh member session, verified
+// performer/age/entitlement policy and authenticated private video bytes.
+// This is not a shareable media URL; each segment is checked independently.
+if (str_starts_with($path, '/video/')) {
+    (new \AdultCore\Http\PrivateVideoController($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
+
 // Authorized image delivery only; no direct public storage URLs.
 if (str_starts_with($path, '/media/')) {
     (new \AdultCore\Http\PrivateMediaController($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -249,7 +257,7 @@ if (in_array($path, ['/join', '/members', '/members/library', '/members/login', 
     exit;
 }
 
-// Only published plain-text pages are public. No private media routes exist yet.
+// Only published plain-text pages are public; private video routes require per-segment authorization.
 if ($path === '/' || str_starts_with($path, '/p/')) {
     (new \AdultCore\Website\PublicSite($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     exit;

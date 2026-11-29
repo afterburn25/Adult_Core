@@ -67,7 +67,12 @@ try{
     $dir=$root.'/storage/pro-video-work';mkdir($dir,0700);
     $key=bin2hex(random_bytes(32));$bundle=str_repeat('a',40);$download=str_repeat('b',40);
     file_put_contents($root.'/config/app-key.php','<?php return '.var_export($key,true).';');
-    file_put_contents($root.'/config/database.php',"<?php return ['driver'=>'mysql','database'=>'fixture','username'=>'fixture'];");
+    // Exercise the actual HTTP controller through Connection::open() with
+    // disposable-only SQL credentials, never a user-controlled DSN.
+    file_put_contents($root.'/config/database.php','<?php return '.var_export([
+        'driver'=>'mysql','host'=>$host,'port'=>(int)$port,'database'=>$name,
+        'username'=>$user,'password'=>$pass
+    ],true).';');
     $state=$root.'/storage/install-state.json';
     $stage=$dir.'/'.$bundle.'.hls';mkdir($stage,0700);
     // Synthetic integrity fixtures only: this test checks storage and SQL,
@@ -199,6 +204,57 @@ try{
     $denyDelivery('Another hostname cannot reuse a signed Pro license');
     $_SERVER['HTTP_HOST']=$testDomain;
     $check(count($emissions)===2,'All negative authorization scenarios emitted zero additional bytes');
+
+    // Invoke the actual HTTP controller on real disposable MySQL/MariaDB
+    // using a synthetic signed member cookie. Internal API tests above do
+    // not substitute for checking the final session-to-response boundary.
+    $_SERVER['HTTPS']='on';
+    $_SERVER['HTTP_HOST']=$testDomain;
+    $controller=new \AdultCore\Http\PrivateVideoController($root);
+    $httpRequest=static function(string $path,string $method='GET',bool $range=false)
+        use($controller):array {
+        if($range)$_SERVER['HTTP_RANGE']='bytes=0-9';
+        else unset($_SERVER['HTTP_RANGE']);
+        http_response_code(200);
+        ob_start();
+        try {
+            $controller->handle($path,$method);
+            return ['code'=>http_response_code(),'bytes'=>(string)ob_get_contents()];
+        } finally {
+            ob_end_clean();
+            if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
+            unset($_SERVER['HTTP_RANGE']);
+        }
+    };
+    $anonymous=$httpRequest($url);
+    $check($anonymous===['code'=>404,'bytes'=>''],
+        'Anonymous HLS request returns no private media bytes');
+    \AdultCore\Member\MemberSession::start($root,true);
+    \AdultCore\Member\MemberSession::login($memberId,$generation);
+    $cookie=session_id();
+    session_write_close();
+    $_COOKIE['adultcore_member']=$cookie;
+    $playlist=$httpRequest($url);
+    $check($playlist===['code'=>200,'bytes'=>$master],
+        'Authenticated HTTP controller emits only verified master playlist bytes');
+    $segment=$httpRequest('/video/'.$id.'/low/seg-00000.ts');
+    $check($segment===['code'=>200,'bytes'=>str_repeat("\x47",188)],
+        'Authenticated HTTP controller emits exact private HLS segment bytes');
+    $head=$httpRequest($url,'HEAD');
+    $check($head===['code'=>405,'bytes'=>''],
+        'HEAD never exposes a protected HLS response');
+    $range=$httpRequest($url,'GET',true);
+    $check($range===['code'=>400,'bytes'=>''],
+        'Unsupported media byte range fails closed without exposing object size');
+    $badPath=$httpRequest('/video/'.$id.'/../master.m3u8');
+    $check($badPath===['code'=>404,'bytes'=>''],
+        'Noncanonical private media path cannot reach the provider');
+    $oldHost=$_SERVER['HTTP_HOST'];
+    $_SERVER['HTTP_HOST']='unlicensed.example.test';
+    $wrongHost=$httpRequest($url);
+    $_SERVER['HTTP_HOST']=$oldHost;
+    $check($wrongHost===['code'=>404,'bytes'=>''],
+        'Authenticated session cannot reuse another site license to stream media');
 
     $reject(static fn()=> $binding->readDownloadChunk($id,2),'Unregistered download chunk denied');
     $reject(static fn()=> $binding->readHls($id,'integrity.json'),'Manifest is not exposed as playback bytes');

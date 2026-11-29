@@ -32,6 +32,7 @@ def main():
             "if($path==='/admin/login'){(new \\AdultCore\\Http\\AdminController($root))->handle($path,'GET');return true;}\n"
             "if($path==='/members/login'){(new \\AdultCore\\Http\\MemberController($root))->handle($path,'GET');return true;}\n"
             "if($path==='/media/1'){(new \\AdultCore\\Http\\PrivateMediaController($root))->handle($path,'GET');return true;}\n"
+            "if(str_starts_with($path,'/video/')){(new \\AdultCore\\Http\\PrivateVideoController($root))->handle($path,$_SERVER['REQUEST_METHOD']);return true;}\n"
             "if($path==='/webhooks/verification'){(new \\AdultCore\\Http\\VerificationWebhookController($root))->handle('POST');return true;}\n"
             "http_response_code(404);echo 'not found';return true;\n",
             encoding="utf-8",
@@ -70,6 +71,7 @@ def main():
                 ("/admin/login", "Administrator access requires HTTPS", "GET"),
                 ("/members/login", "Membership accounts require HTTPS", "GET"),
                 ("/media/1", "", "GET"),
+                ("/video/1/master.m3u8", "", "GET"),
                 ("/webhooks/verification", "secure transport required", "POST"),
             ):
                 for host in ("staging.example.test", "localhost.attacker.example", "127.0.0.1.attacker.example"):
@@ -90,6 +92,18 @@ def main():
                 status, body = get(path, {"Host": f"127.0.0.1:{port}"})
                 if status == 403 and "requires HTTPS" in body:
                     raise AssertionError(f"{path} improperly refused legitimate loopback development")
+                checks += 1
+
+            # Real protected-HLS endpoint explicitly refuses unsupported
+            # methods/ranges and anonymous loopback access without private bytes.
+            for method, headers, expected in (
+                ("HEAD", {"Host": f"127.0.0.1:{port}"}, 405),
+                ("GET", {"Host": f"127.0.0.1:{port}", "Range": "bytes=0-1"}, 400),
+                ("GET", {"Host": f"127.0.0.1:{port}"}, 404),
+            ):
+                status, body = get("/video/1/master.m3u8", headers, method=method)
+                if status != expected or body != "":
+                    raise AssertionError(f"Protected HLS {method} negative response leaked bytes: {status}")
                 checks += 1
 
             # None of the spoofed requests was able to produce a signed site,
