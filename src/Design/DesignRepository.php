@@ -84,7 +84,18 @@ final class DesignRepository
            WHERE a.id=? AND a.public_ok=1 LIMIT 1");
         $s->execute([$id]);
         $row = $s->fetch(PDO::FETCH_ASSOC);
-        return is_array($row) ? $row : null;
+        if (is_array($row)) return $row;
+        // Draft references alone never authorize delivery. The live snapshot
+        // and the current public flag must both authorize the requested ID.
+        $publication=new VisualLayoutPublication($this->pdo);
+        $snapshot=$publication->snapshot();
+        if ($snapshot===null||!in_array($id,VisualLayoutPublication::imageIds($snapshot['layout']),true)) return null;
+        $s=$this->pdo->prepare("SELECT a.id,a.filename,a.mime,a.byte_size FROM ac_design_assets a
+            JOIN ac_pages p ON p.slug='home' AND p.status='published'
+            WHERE a.id=? AND a.public_ok=1 LIMIT 1");
+        $s->execute([$id]);
+        $row=$s->fetch(PDO::FETCH_ASSOC);
+        return is_array($row)?$row:null;
     }
 
     public function save(string $theme, string $accent, string $side, string $size, ?int $assetId,
