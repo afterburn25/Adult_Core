@@ -24,8 +24,13 @@ PRIVATE_PATHS = (
     '/storage/install-state.json', '/storage/license-cache.json',
     '/src/Support/Autoload.php', '/scripts/backup-site.php',
     '/tests/run.php', '/AGENTS.md', '/.env',
+    # Catch common source metadata accidentally exposed by a wrong
+    # document root, and alternate PHP handler suffixes bypassing a weak
+    # Apache denial rule. A 404 is absence, not proof of future safety.
+    '/.git/config', '/.svn/entries', '/assets/.git/config',
+    '/assets/.hg/hgrc', '/assets/unsafe.php83',
 )
-MAX_REQUESTS = 17
+MAX_REQUESTS = 21
 
 
 class AuditInputError(ValueError):
