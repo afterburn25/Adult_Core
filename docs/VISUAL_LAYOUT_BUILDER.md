@@ -99,6 +99,8 @@ In the full free-position widget editor or direct desktop/tablet canvas, choose 
 
 Expand **Canvas layers** to inspect the stack from front to back. Select a widget to outline it without altering the draft, and choose its layer (0–5) from the list. Widgets on equal layers are listed in reverse document order. Layer changes are undoable. The panel is available in the full editor and desktop/tablet direct canvas and excludes device-hidden widgets in direct mode. Selection is an editor-only aid, not published metadata. Use **Lock pointer movement** to temporarily disable a widget's drag and resize handles. The lock affects pointer geometry only: explicit alignment, layer, group, structural and full widget controls still work. It is not saved or published, and undo/redo or reloading clears locks for restored widget objects.
 
+Choose **Canvas zoom** (50–200%) in direct editing or clean preview to magnify or shrink the workspace without changing layout geometry. The selected device width is retained within the available viewport, pointer movements use the scaled bounding rectangle, and zoom is a temporary editor preference. Return to 100% for ordinary sizing. Zoom is inactive in the full widget editor.
+
 Free placement applies on desktop and tablet. On phones, the same widgets return to a vertical stack in document order. Free mode permits deliberate overlap and clips overflowing content, so check the clean preview before publishing. Container gap and padding are not used in free mode. Returning to a normal container layout preserves the saved widget coordinates for later use. The existing 12-widget container limit, overall layout limits and decorative image authorization remain unchanged.
 
 ### Full-layout templates and portable exchange

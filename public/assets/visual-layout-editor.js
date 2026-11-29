@@ -13,7 +13,7 @@
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
-    let viewport='desktop', selectedCanvasImage=null, copiedWidget=null;
+    let viewport='desktop', selectedCanvasImage=null, copiedWidget=null, canvasZoom=100;
     let gridStep=0,smartSnap=false,selectedLayerWidget=null;
     const pointerLocked=new WeakSet();
     const imageInspector=document.createElement('div');
@@ -1128,7 +1128,20 @@
             spacer.setAttribute('aria-hidden','true');col.append(spacer);
         }
     }
+    function applyCanvasZoom(){
+        const active=preview&&canvasZoom!==100;
+        if(!active){
+            canvas.style.removeProperty('zoom');canvas.style.removeProperty('width');
+            return;
+        }
+        const available=canvas.parentElement.clientWidth;
+        const deviceWidth=viewport==='phone'?390:viewport==='tablet'?768:available;
+        canvas.style.width=Math.min(available,deviceWidth)+'px';
+        canvas.style.zoom=String(canvasZoom/100);
+    }
     function render() {
+        applyCanvasZoom();
+        if(zoomControl){zoomControl.hidden=!preview;zoomSelect.value=String(canvasZoom);}
         imageInspector.replaceChildren();imageInspector.hidden=true;
         canvas.replaceChildren();
         canvas.classList.toggle('visual-clean-preview',preview);
@@ -1556,6 +1569,25 @@
     inlineToggle.dataset.inlinePreview='1';
     inlineToggle.setAttribute('aria-pressed','false');
     previewToggle?.after(inlineToggle);
+    const zoomControl=el('label','Canvas zoom ','visual-range');
+    zoomControl.dataset.canvasZoomControl='1';
+    const zoomSelect=el('select',null);zoomSelect.dataset.canvasZoom='1';
+    for(const level of [50,75,100,125,150,200])zoomSelect.add(new Option(level+'%',String(level)));
+    zoomSelect.value='100';zoomControl.hidden=true;
+    zoomControl.append(zoomSelect);inlineToggle.after(zoomControl);
+    zoomSelect.addEventListener('change',()=>{
+        const value=Number(zoomSelect.value);
+        if(![50,75,100,125,150,200].includes(value))return;
+        canvasZoom=value;applyCanvasZoom();
+        say('Canvas zoom: '+canvasZoom+'%. Draft geometry is unchanged.');
+    });
+    if(typeof ResizeObserver==='function'){
+        let lastWidth=canvas.parentElement.clientWidth;
+        new ResizeObserver(()=>{
+            const width=canvas.parentElement.clientWidth;
+            if(width!==lastWidth){lastWidth=width;applyCanvasZoom();}
+        }).observe(canvas.parentElement);
+    }
     function updatePreviewMode(){
         drag=null;
         previewToggle?.setAttribute('aria-pressed',String(preview&&!inlinePreview));

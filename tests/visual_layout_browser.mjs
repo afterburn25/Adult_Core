@@ -327,6 +327,15 @@ try {
         click('[data-preview-size="desktop"]');
         click('[data-inline-preview]');
         const directAlignmentBaseline=JSON.stringify(layout());
+        const zoomSelect=q('[data-canvas-zoom]'),zoomCanvas=q('[data-layout-canvas]');
+        check(!q('[data-canvas-zoom-control]').hidden,'zoom is available in direct preview');
+        zoomSelect.value='150';zoomSelect.dispatchEvent(new Event('change',{bubbles:true}));
+        check(zoomCanvas.style.zoom==='1.5'&&JSON.stringify(layout())===directAlignmentBaseline,'zoom changes view only');
+        click('[data-preview-size="phone"]');
+        check(zoomCanvas.style.width==='390px'&&zoomCanvas.style.zoom==='1.5','zoom preserves simulated phone width');
+        click('[data-preview-size="desktop"]');
+        zoomSelect.value='100';zoomSelect.dispatchEvent(new Event('change',{bubbles:true}));
+        check(!zoomCanvas.style.zoom&&!zoomCanvas.style.width,'reset zoom restores ordinary sizing');
         layerPanel().querySelector('[data-free-layer-select="0"]').click();
         check(q('.vl-container-free [data-free-widget-index="0"]').classList.contains('visual-free-widget-selected'),'direct layer selection highlights widget');
         Array.from(layerPanel().querySelectorAll('button')).find(b=>b.textContent==='Clear layer selection').click();
@@ -353,6 +362,7 @@ try {
                 handle.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:11,button:0,clientX:x,clientY:y}));
             }
         };
+        zoomSelect.value='125';zoomSelect.dispatchEvent(new Event('change',{bubbles:true}));
         directPointer('.visual-free-move',0.05,0.05);
         check(freeGroup().elements[0].placement.x===25&&freeGroup().elements[0].placement.y===35,'direct canvas pointer positioning');
         click('[data-action="undo"]');
@@ -364,7 +374,8 @@ try {
         }
         check(freeGroup().elements[0].placement.width===65,'direct canvas pointer resize');
         click('[data-action="undo"]');
-        check(JSON.stringify(layout())===directAlignmentBaseline,'undo direct pointer geometry');
+        check(JSON.stringify(layout())===directAlignmentBaseline,'undo direct pointer geometry at zoom');
+        zoomSelect.value='100';zoomSelect.dispatchEvent(new Event('change',{bubbles:true}));
         click('[data-preview-size="phone"]');
         check(!q('[data-free-alignment]')&&!q('[data-free-group-tools]')&&!q('.visual-free-move')&&!q('[data-free-grid-step]')&&!q('[data-free-layer-tools]'),'phone canvas does not expose inactive absolute positioning');
         click('[data-preview-size="desktop"]');
