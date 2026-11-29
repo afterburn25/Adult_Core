@@ -54,8 +54,8 @@ final class ReleaseMilestones
             [
                 'id'=>6, 'name'=>'Production Pro video and streaming',
                 'status'=>'incomplete',
-                'implemented'=>'Signed Pro job envelope, strict payload allowlist, receipt replay/conflict denial, owner-private pinned receipt file audits, local worker lifetime guards and single-inode operator maintenance barrier; bounded receipt/outstanding-work and interrupted-receipt recovery tests (PRs #97-98).',
-                'remaining'=>'Hardened FFmpeg service, durable worker queue, authorized segments, streaming, monitoring and real VPS load testing.',
+                'implemented'=>'Signed Pro job envelopes, replay-resistant signed receipt audit, local execution locks, real FFmpeg thumbnail/MP4/HLS synthetic CI, authenticated private HLS manifest and chunk reads, CLI-bound video assets, signed Pro license plus session/age/performer-consent/entitlement rechecks on every HLS HTTP request, and native authorized Pro member-gallery player (PRs #97–104).',
+                'remaining'=>'Production VPS external worker lifecycle and quiescence, independent provider/FFmpeg security certification, monitored live media hosting, universal browser HLS compatibility, individual purchased-video payment/refund entitlements, protected MP4 range downloads and real VPS streaming/load acceptance remain open.',
                 'needs_external'=>true,
             ],
             [
@@ -68,8 +68,8 @@ final class ReleaseMilestones
             [
                 'id'=>8, 'name'=>'Design and member experience',
                 'status'=>'incomplete',
-                'implemented'=>'Responsive admin, integrated Lite/Pro visual website builder, responsive canvas, draft history, explicit publication, navigation, global styles, reusable sections and templates, portable layout exchange, built-in themes, member accounts and private member library; rendered Chromium site shell acceptance across 16 theme/viewport combinations (PR #70).',
-                'remaining'=>'Creator dashboard and member tier UX, combined integration acceptance, real-host mobile/accessibility and cross-browser testing; optional canvas polish is deferred until commercial blockers are resolved.',
+                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104).',
+                'remaining'=>'Creator dashboard and member tier UX, audited cross-browser HLS playback beyond native Safari, combined real-host mobile/accessibility tests, and production end-to-end playback/purchase review remain pending; optional canvas polish deferred until launch blockers are resolved.',
                 'needs_external'=>false,
             ],
             [
