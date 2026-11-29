@@ -95,6 +95,8 @@ Add a content container and choose **Free** as its direction. Set the canvas hei
 
 Expand **Align or space multiple widgets** and select at least two widgets in the same free-position container. Align their edges or centers to the canvas, space them horizontally across its width when their combined widths fit, or distribute their vertical top anchors from 0–90%. Vertical anchor spacing does not account for content height; inspect overlap. Selection is temporary and clears after an edit. Each group operation is a single undoable change. Direct canvas mode offers only currently visible widgets.
 
+In the full free-position widget editor, choose **Snap pointer movement to grid** to show 5% or 10% guides and snap pointer moves and resizes. Hold Alt during a drag to temporarily bypass snapping. Canvas boundaries take priority over grid increments. The preference is shared across free stages in the current editor session, is not saved in the layout, and never appears in clean preview or published pages. Existing widget positions are unchanged until moved or resized.
+
 Free placement applies on desktop and tablet. On phones, the same widgets return to a vertical stack in document order. Free mode permits deliberate overlap and clips overflowing content, so check the clean preview before publishing. Container gap and padding are not used in free mode. Returning to a normal container layout preserves the saved widget coordinates for later use. The existing 12-widget container limit, overall layout limits and decorative image authorization remain unchanged.
 
 ### Full-layout templates and portable exchange

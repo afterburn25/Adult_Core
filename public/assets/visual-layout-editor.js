@@ -14,6 +14,7 @@
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop', selectedCanvasImage=null, copiedWidget=null;
+    let gridStep=0;
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
@@ -688,6 +689,35 @@
     function placement(item,index){
         return item.placement??{x:0,y:Math.min(90,index*10),width:50,layer:0};
     }
+    function snapCoordinate(value,step,min,max){
+        return Math.max(min,Math.min(max,step?Math.round(value/step)*step:Math.round(value)));
+    }
+    function gridControls(){
+        const label=el('label','Snap pointer movement to grid','visual-range');
+        const select=el('select',null);select.dataset.freeGridStep='1';
+        for(const step of [0,5,10]){
+            const option=el('option',step?step+'% grid':'Off');option.value=String(step);select.append(option);
+        }
+        select.value=String(gridStep);
+        select.addEventListener('change',()=>{
+            const next=Number(select.value);
+            if(![0,5,10].includes(next))return;
+            gridStep=next;
+            for(const other of canvas.querySelectorAll('[data-free-grid-step]'))other.value=String(gridStep);
+            for(const stage of canvas.querySelectorAll('[data-free-grid-stage]'))showGrid(stage);
+            say(gridStep?'Pointer snapping enabled: '+gridStep+'%.':'Pointer snapping disabled.');
+        });
+        label.append(select);
+        return label;
+    }
+    function showGrid(stage){
+        if(gridStep){
+            stage.style.backgroundImage='linear-gradient(to right, rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,.28) 1px, transparent 1px)';
+            stage.style.backgroundSize=gridStep+'% '+gridStep+'%';
+        }else{
+            stage.style.removeProperty('background-image');stage.style.removeProperty('background-size');
+        }
+    }
     function freeGroupTools(group,visibleOnly=false){
         const panel=el('details',null,'visual-free-group-tools');
         panel.dataset.freeGroupTools='1';
@@ -780,6 +810,7 @@
     function canvasStage(group,interactive=false){
         const stage=el('div',null,interactive?'visual-free-stage':'structured-container vl-container-free');
         stage.style.height=(group.canvas_height??360)+'px';
+        if(interactive){stage.dataset.freeGridStage='1';showGrid(stage);}
         group.elements.forEach((child,index)=>{
             if(!interactive&&!visibleOn(child,viewport))return;
             const holder=el('div',null,'structured-container-item');
@@ -797,18 +828,22 @@
                         event.preventDefault();event.stopPropagation();
                         const bounds=stage.getBoundingClientRect();
                         if(!bounds.width||!bounds.height)return;
-                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height};
+                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height,step:gridStep};
                         handle.setPointerCapture(event.pointerId);
                     });
                     const next=event=>{
                         const dx=Math.round((event.clientX-start.x)*100/start.w),dy=Math.round((event.clientY-start.y)*100/start.h);
-                        return resize?{...start.p,width:Math.max(10,Math.min(100-start.p.x,start.p.width+dx))}:
-                            {...start.p,x:Math.max(0,Math.min(100-start.p.width,start.p.x+dx)),y:Math.max(0,Math.min(90,start.p.y+dy))};
+                        const step=event.altKey?0:start.step;
+                        return resize?{...start.p,width:snapCoordinate(start.p.width+dx,step,10,100-start.p.x)}:
+                            {...start.p,x:snapCoordinate(start.p.x+dx,step,0,100-start.p.width),y:snapCoordinate(start.p.y+dy,step,0,90)};
                     };
                     handle.addEventListener('pointermove',event=>{if(start&&event.pointerId===start.id)applyPlacement(holder,next(event));});
                     handle.addEventListener('pointerup',event=>{
                         if(!start||event.pointerId!==start.id)return;
+                        const old=start.p;
+                        const moved=event.clientX!==start.x||event.clientY!==start.y;
                         const p=next(event);start=null;
+                        if(!moved||JSON.stringify(p)===JSON.stringify(old)){applyPlacement(holder,old);return;}
                         change(()=>{child.placement=p;});
                     });
                     const cancel=()=>{if(start){applyPlacement(holder,start.p);start=null;}};
@@ -1309,7 +1344,7 @@
                 if(item.direction==='free'){
                     card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
                         el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
-                        canvasStage(item,true),freeGroupTools(item));
+                        gridControls(),canvasStage(item,true),freeGroupTools(item));
                 }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){
