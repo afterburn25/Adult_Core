@@ -491,6 +491,20 @@ try {
     if (!$refused) throw new RuntimeException('Stale menu publication accepted.');
     $customNav->reset(2);
     if ($customNav->publishedMenu()!==null||$customNav->load()['items']!==[]) throw new RuntimeException('Default navigation restore changed saved draft.');
+
+    $pdo->prepare("UPDATE ac_pages SET status='published',show_in_menu=1 WHERE id IN (?,?)")->execute([$pageOne,$pageTwo]);
+    $nestedNav=[['page_id'=>$pageOne,'label'=>'Parent'],['page_id'=>$pageTwo,'label'=>'Child','parent_id'=>$pageOne]];
+    $customNav->save(json_encode($nestedNav,JSON_THROW_ON_ERROR),3);
+    $customNav->publish(4);
+    $expectedNav=[['slug'=>'layout-fixture-one','title'=>'Parent','children'=>[['slug'=>'layout-fixture-two','title'=>'Child']]]];
+    if ($customNav->publishedMenu()!==$expectedNav) throw new RuntimeException('Nested navigation publication failed.');
+    $pdo->prepare("UPDATE ac_pages SET show_in_menu=0 WHERE id=?")->execute([$pageOne]);
+    if ($customNav->publishedMenu()!==[]) throw new RuntimeException('Hidden dropdown parent exposed its children.');
+    $pdo->prepare("UPDATE ac_pages SET show_in_menu=1 WHERE id=?")->execute([$pageOne]);
+    $pdo->prepare("UPDATE ac_pages SET status='draft' WHERE id=?")->execute([$pageTwo]);
+    if ($customNav->publishedMenu()!==[['slug'=>'layout-fixture-one','title'=>'Parent']]) throw new RuntimeException('Draft dropdown child exposed.');
+    $customNav->reset(4);
+
     $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
 
