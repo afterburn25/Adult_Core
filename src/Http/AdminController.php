@@ -512,7 +512,7 @@ final class AdminController
                 }
                 try {
                     $action = $_POST['action'] ?? null;
-                    if(in_array($action,['apply_update','rollback_update','retire_previous','remove_package'],true)){
+                    if(in_array($action,['apply_update','rollback_update','retire_previous','remove_package','admin_info_grant'],true)){
                         if(($_POST['confirm_change']??null)!=='1'){
                             throw new \RuntimeException('Confirm the package version change before continuing.');
                         }
@@ -546,6 +546,13 @@ final class AdminController
                                 . $plan['current_version'] . ' → ' . $plan['proposed_version']
                                 . '. Nothing was installed or changed.';
                         }
+                    } elseif($action==='admin_info_grant'){
+                        foreach(['id','current_version','manifest_sha256','allow'] as $field){
+                            if(!is_string($_POST[$field]??null)||strlen($_POST[$field])>120)throw new \RuntimeException('Invalid extension permission.');
+                        }
+                        if(!in_array($_POST['allow'],['0','1'],true))throw new \RuntimeException('Invalid extension permission action.');
+                        $store->setAdminInfoGrant($_POST['id'],$_POST['current_version'],$_POST['manifest_sha256'],
+                            $_POST['allow']==='1',$edition,$capabilities);
                     } elseif($action==='retire_previous'||$action==='remove_package'){
                         $fields=$action==='retire_previous'?['type','id','current_version','previous_version']:['type','id','current_version'];
                         foreach($fields as $field){
@@ -679,6 +686,17 @@ final class AdminController
                     $out.='<label><input type="checkbox" name="confirm_change" value="1" required> Confirm package change; this does not cancel billing.</label>'
                         .'<button class="button-secondary" type="submit">'.self::escape($label).'</button></form>';
                 }
+            }
+            if(is_string($package['admin_info_digest']??null)){
+                $allowed=$package['admin_info_allowed']===true;
+                $out.='<form method="post" action="/admin/packages" class="package-action">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="admin_info_grant">';
+                foreach(['id'=>$package['id'],'current_version'=>$package['version'],'manifest_sha256'=>$package['admin_info_digest'],'allow'=>$allowed?'0':'1'] as $field=>$value){
+                    $out.='<input type="hidden" name="'.$field.'" value="'.self::escape($value).'">';
+                }
+                $out.='<p>Administrative information panel: '.($allowed?'Allowed':'Not allowed').'. Approval applies only to this signed generation.</p>'
+                    .'<label><input type="checkbox" name="confirm_change" value="1" required> Confirm panel permission change</label>'
+                    .'<button class="button-secondary" type="submit">'.($allowed?'Revoke panel permission':'Allow information panel').'</button></form>';
             }
             // A paid module may remain marked enabled after a crash during
             // a two-file license activation. Its runtime is fail-closed, but

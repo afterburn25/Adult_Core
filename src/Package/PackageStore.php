@@ -210,6 +210,7 @@ final class PackageStore
                         throw new RuntimeException('Package replacement interrupted; keep recovery files.');
                     }
                     $registry[$category][$id]['version']=$plan['proposed_version'];
+                    unset($registry[$category][$id]['admin_info_grant']);
                     $this->writeRegistry($registry);
                     if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
                     return $plan+['previous_version_retained'=>true,'enabled'=>false];
@@ -258,6 +259,7 @@ final class PackageStore
                 throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
             }
             $registry[$category][$id]['version']=$old['version'];
+            unset($registry[$category][$id]['admin_info_grant']);
             $this->writeRegistry($registry);
             if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
             self::removeDirectory($retired);
@@ -355,6 +357,7 @@ final class PackageStore
                 }
                 $verify($current,'to');$verify($destination,'from');
                 $registry[$category][$id]['version']=$j['to'];
+                unset($registry[$category][$id]['admin_info_grant']);
                 $this->writeRegistry($registry);
                 if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
                 // Preserve the retired rollback generation for operator review;
@@ -517,6 +520,7 @@ final class PackageStore
                     }
                 }
                 $registry[$category][$id]['enabled'] = false;
+                unset($registry[$category][$id]['admin_info_grant']);
                 if ($type === 'theme' && $registry['selected_theme'] === $id) {
                     $registry['selected_theme'] = null;
                 }
@@ -559,7 +563,14 @@ final class PackageStore
                             }
                         }catch(Throwable){$reasons[]='Retained previous package could not be verified.';}
                     }
+                    $infoDigest=null;
+                    if($type==='module'&&$state['enabled']&&$state['version']===$manifest['version']
+                        &&$state['publisher']===$manifest['publisher']&&AdminInfoExtension::declared($manifest)){
+                        $infoDigest=$this->adminInfoDigest($id);
+                    }
                     $result[] = [
+                        'admin_info_digest'=>$infoDigest,
+                        'admin_info_allowed'=>$infoDigest!==null&&($state['admin_info_grant']??null)===$infoDigest,
                         'previous_version'=>$previousVersion,
                         'id' => $id, 'type' => $type,
                         'name' => $manifest['name'], 'version' => $state['version'],
@@ -576,6 +587,38 @@ final class PackageStore
             }
         }
         return $result;
+    }
+
+    /** A grant is local, explicitly confirmed, and bound to exact signed bytes. */
+    public function setAdminInfoGrant(string $id,string $version,string $digest,bool $allow,string $edition,array $capabilities):void
+    {
+        $this->locked(function()use($id,$version,$digest,$allow,$edition,$capabilities):void{
+            self::validateId($id);
+            if(!preg_match('/^[a-f0-9]{64}$/D',$digest))throw new RuntimeException('Invalid extension identity.');
+            $registry=$this->readRegistry();
+            $entry=$registry['modules'][$id]??null;
+            if(!is_array($entry)||!$entry['enabled']||$entry['version']!==$version)
+                throw new RuntimeException('Enable the current signed module first.');
+            $manifest=$this->installedManifest('module',$id);
+            $actual=$this->adminInfoDigest($id);
+            if($manifest['version']!==$version||$manifest['publisher']!==$entry['publisher']
+                ||!AdminInfoExtension::declared($manifest)||!hash_equals($actual,$digest))
+                throw new RuntimeException('Extension identity changed; reload package manager.');
+            if($allow){
+                if(!$this->runtimeModuleReady($id,$registry,$edition,$capabilities))
+                    throw new RuntimeException('Extension requirements are not met.');
+                $registry['modules'][$id]['admin_info_grant']=$actual;
+            }else{
+                unset($registry['modules'][$id]['admin_info_grant']);
+            }
+            $this->writeRegistry($registry);
+        });
+    }
+
+    private function adminInfoDigest(string $id):string
+    {
+        return \AdultCore\Release\SourceStageVerifier::inspectPrivateFile(
+            $this->directory.'/modules/'.$id.'/package.json',32768)['sha256'];
     }
 
     /**
@@ -600,7 +643,8 @@ final class PackageStore
                     try{
                         $manifest=$this->installedManifest('module',$id);
                         if($manifest['publisher']!==$state['publisher']||!AdminInfoExtension::declared($manifest)
-                            ||!$this->runtimeModuleReady($id,$registry,$edition,$capabilities))continue;
+                            ||!$this->runtimeModuleReady($id,$registry,$edition,$capabilities)
+                            ||($state['admin_info_grant']??null)!==$this->adminInfoDigest($id))continue;
                         $panel=AdminInfoExtension::read($this->directory.'/modules/'.$id,$manifest);
                         $panels[]=['id'=>$id,'version'=>$manifest['version'],'publisher'=>$manifest['publisher']]+$panel;
                     }catch(Throwable){continue;}
