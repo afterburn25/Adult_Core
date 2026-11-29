@@ -276,4 +276,23 @@ designCheck(!str_contains($renderer::render($widgets,[],37),'/design/page-asset/
     'Page renderer excludes unapproved asset references');
 designCheck(str_contains($source,'page_layout_draft')&&str_contains($source,'page_layout_publish')&&str_contains($source,'layoutPageId'),
     'Page-specific draft and publication submissions are explicitly scoped');
+
+$library=\AdultCore\Design\VisualSectionLibrary::class;
+designCheck($library::validateName('  My section  ')==='My section'
+    &&$library::validateSection($layout['rows'][0])===$layout['rows'][0],'Saved sections use validated single-row copies');
+foreach (['',str_repeat('x',81),"bad\nname"] as $name) {
+    $rejected=false;
+    try {$library::validateName($name);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid reusable section name refused');
+}
+$largeRow=['columns'=>[['width'=>12,'elements'=>array_fill(0,5,['type'=>'text','text'=>str_repeat('a',4000),'size'=>24,'align'=>'left'])]],'gap'=>16];
+$rejected=false;
+try {$library::validateSection($largeRow);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Oversized reusable section refused');
+designCheck(str_contains($builder,'function insertSavedSection')&&str_contains($source,'data-section-row')
+    &&str_contains($source,'section_save')&&str_contains($source,'section_delete'),'Private reusable library controls are connected');
+designCheck(str_contains($builder,'drag.palette')&&str_contains($source,'data-palette-type')
+    &&str_contains($builder,'addElement(column,type,index)'),'Palette insertion is bounded and uses the selected drop position');
+designCheck(str_contains($builder,'visual-workspace-expanded')&&str_contains($builder,"event.key==='Escape'")
+    &&str_contains($studioCSS,'.visual-workspace-active'),'Expanded workspace provides an Escape exit');
 echo "Passed $checks visual-design safety checks.\n";
