@@ -579,4 +579,14 @@ designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($free)===[99,100
     &&!str_contains($renderer::render($free,[],37),'/design/page-asset/37/99'),'Free placement cannot bypass image authorization');
 designCheck(str_contains($builder,'function canvasStage')&&str_contains($builder,'function applyPlacement')
     &&str_contains($studioCSS,'.vl-canvas-height-420{height:420px}'),'Free canvas editor and public styling connected');
+
+$portableTemplate=\AdultCore\Design\VisualPageTemplates::portable($free);
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($portableTemplate)===[],'Portable template omits nested gallery and image references');
+designCheck($portableTemplate['rows'][0]['columns'][0]['elements'][0]['elements'][0]['text']==='Nested <text>'
+    &&$portableTemplate['rows'][0]['columns'][0]['elements'][0]['direction']==='free'
+    &&$portableTemplate['rows'][0]['columns'][0]['elements'][0]['elements'][0]['placement']['x']===20,'Portable export preserves non-image widget styling and placement');
+designCheck(!isset(\AdultCore\Design\VisualPageTemplates::portable($custom)['rows'][0]['background_asset_id']),'Portable export omits background image IDs');
+designCheck(str_contains($source,'template_export')&&str_contains($source,'template_import')
+    &&str_contains($source,'confirm_template')&&str_contains($source,'attachment; filename="layout-template-'),
+    'Template management includes confirmed apply and private JSON attachment');
 echo "Passed $checks visual-design safety checks.\n";
