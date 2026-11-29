@@ -32,14 +32,27 @@ final class VisualLayoutHistory
             revision INT UNSIGNED NOT NULL,
             layout_json MEDIUMTEXT NOT NULL,
             saved_at DATETIME NOT NULL,
-            PRIMARY KEY(page_scope,revision)
+            PRIMARY KEY(page_scope,revision),
+            CONSTRAINT ac_visual_history_page_fk FOREIGN KEY(page_scope) REFERENCES ac_pages(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $pdo->exec("INSERT IGNORE INTO ac_visual_layout_history(page_scope,revision,layout_json,saved_at)
-            SELECT 0,revision,layout_json,updated_at FROM ac_visual_layout_drafts WHERE id=1");
+            SELECT p.id,d.revision,d.layout_json,d.updated_at FROM ac_visual_layout_drafts d
+            JOIN ac_pages p ON p.slug='home' WHERE d.id=1");
         $pdo->exec("INSERT IGNORE INTO ac_visual_layout_history(page_scope,revision,layout_json,saved_at)
             SELECT page_id,revision,layout_json,updated_at FROM ac_page_visual_layouts");
         $q=$pdo->prepare('INSERT IGNORE INTO ac_schema_migrations(version,applied_at) VALUES (?,UTC_TIMESTAMP())');
         $q->execute([self::VERSION]);
+    }
+
+    private function scope(?int $pageId): int
+    {
+        if ($pageId!==null) {
+            (new PageVisualLayouts($this->pdo))->page($pageId);
+            return $pageId;
+        }
+        $id=(int)$this->pdo->query("SELECT id FROM ac_pages WHERE slug='home' LIMIT 1")->fetchColumn();
+        if ($id<1) throw new RuntimeException('Homepage does not exist.');
+        return $id;
     }
 
     /** Called inside the same transaction as the successful revision-checked write. */
@@ -47,7 +60,7 @@ final class VisualLayoutHistory
     {
         if (!self::installed($this->pdo)) return;
         if (!$this->pdo->inTransaction()) throw new RuntimeException('History requires an atomic draft write.');
-        $scope=$pageId??0;
+        $scope=$this->scope($pageId);
         $q=$this->pdo->prepare('INSERT INTO ac_visual_layout_history(page_scope,revision,layout_json,saved_at) VALUES (?,?,?,UTC_TIMESTAMP())');
         $q->execute([$scope,$revision,$json]);
         $q=$this->pdo->prepare('DELETE FROM ac_visual_layout_history WHERE page_scope=? AND revision<=?');
@@ -57,9 +70,9 @@ final class VisualLayoutHistory
     public function all(?int $pageId): array
     {
         if (!self::installed($this->pdo)) return [];
-        if ($pageId!==null) (new PageVisualLayouts($this->pdo))->page($pageId);
+        $scope=$this->scope($pageId);
         $q=$this->pdo->prepare('SELECT revision,saved_at FROM ac_visual_layout_history WHERE page_scope=? ORDER BY revision DESC LIMIT 30');
-        $q->execute([$pageId??0]);
+        $q->execute([$scope]);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -68,9 +81,9 @@ final class VisualLayoutHistory
         if (!self::installed($this->pdo)||$sourceRevision<1||$sourceRevision>=$expectedRevision) {
             throw new RuntimeException('Choose an earlier saved revision.');
         }
-        if ($pageId!==null) (new PageVisualLayouts($this->pdo))->page($pageId);
+        $scope=$this->scope($pageId);
         $q=$this->pdo->prepare('SELECT layout_json FROM ac_visual_layout_history WHERE page_scope=? AND revision=?');
-        $q->execute([$pageId??0,$sourceRevision]);
+        $q->execute([$scope,$sourceRevision]);
         $json=$q->fetchColumn();
         if (!is_string($json)) throw new RuntimeException('Saved layout revision not found.');
         if ($pageId===null) (new VisualLayoutDrafts($this->pdo))->save($json,$expectedRevision);
