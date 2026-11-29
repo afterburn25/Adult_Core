@@ -35,12 +35,12 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order']);
+            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
             foreach ($row['columns'] as $column) {
-                self::shape($column,['width','elements']);
+                self::shape($column,['width','elements'],['hidden_on']);
                 $span=self::integer($column['width'],1,12);
                 $width+=$span;
                 self::items($column['elements'],0,20);
@@ -56,7 +56,7 @@ final class VisualLayout
                     }
                     $elements[]=$normalizedElement;
                 }
-                $columns[]=['width'=>$span,'elements'=>$elements];
+                $columns[]=self::visibility($column,['width'=>$span,'elements'=>$elements]);
             }
             if ($width!==12) throw new RuntimeException('Column widths must total twelve grid units.');
             $normalized=['columns'=>$columns,'gap'=>$gap];
@@ -71,7 +71,10 @@ final class VisualLayout
             if (array_key_exists('background_opacity',$row)) $normalized['background_opacity']=self::integer($row['background_opacity'],0,100);
             if (array_key_exists('vertical_align',$row)) $normalized['vertical_align']=self::choice($row['vertical_align'],['start','center','end','stretch']);
             if (array_key_exists('phone_order',$row)) $normalized['phone_order']=self::choice($row['phone_order'],['normal','reverse']);
-            $rows[]=$normalized;
+            foreach (['tablet_gap','phone_gap','tablet_padding','phone_padding'] as $key) {
+                if (array_key_exists($key,$row)) $normalized[$key]=self::integer($row[$key],0,64);
+            }
+            $rows[]=self::visibility($row,$normalized);
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
     }
@@ -85,7 +88,30 @@ final class VisualLayout
         }
     }
 
+    private static function visibility(array $source,array $normalized): array
+    {
+        if (array_key_exists('hidden_on',$source)) {
+            self::items($source['hidden_on'],0,3);
+            $seen=[];
+            foreach ($source['hidden_on'] as $device) {
+                $device=self::choice($device,['desktop','tablet','phone']);
+                if (isset($seen[$device])) throw new RuntimeException('Duplicate device visibility.');
+                $seen[$device]=true;
+            }
+            $normalized['hidden_on']=array_keys($seen);
+        }
+        return $normalized;
+    }
+
     private static function element(mixed $value,bool $allowContainer=true): array
+    {
+        if (!is_array($value)) throw new RuntimeException('Invalid element.');
+        $base=$value;
+        unset($base['hidden_on']);
+        return self::visibility($value,self::elementBody($base,$allowContainer));
+    }
+
+    private static function elementBody(array $value,bool $allowContainer): array
     {
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
