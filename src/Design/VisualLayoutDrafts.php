@@ -57,8 +57,12 @@ final class VisualLayoutDrafts
         }
         $canonical=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($canonical)>VisualLayout::MAX_BYTES) throw new RuntimeException('Layout is too large.');
-        $q=$this->pdo->prepare('UPDATE ac_visual_layout_drafts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE id=1 AND revision=?');
-        $q->execute([$canonical,$revision]);
-        if ($q->rowCount()!==1) throw new RuntimeException('Draft changed in another session. Reload before saving.');
+        $history=new VisualLayoutHistory($this->pdo);
+        $history->atomic(function () use ($canonical,$revision,$history): void {
+            $q=$this->pdo->prepare('UPDATE ac_visual_layout_drafts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE id=1 AND revision=?');
+            $q->execute([$canonical,$revision]);
+            if ($q->rowCount()!==1) throw new RuntimeException('Draft changed in another session. Reload before saving.');
+            $history->record(null,$revision+1,$canonical);
+        });
     }
 }
