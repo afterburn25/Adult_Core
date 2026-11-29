@@ -262,4 +262,18 @@ designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($widgets)===[42]
     'Snapshot image IDs are derived exclusively from validated image elements');
 designCheck(str_contains($source,'layout_publish')&&str_contains($source,'layout_unpublish')
     &&str_contains($source,'confirm_publication'),'Explicit publication and removal require confirmation');
+
+$individualDesign=['page_visual_layout'=>$widgets,'page_visual_id'=>37,'page_visual_assets'=>[42]];
+$individualPage=Layout::site('About','Legacy text',[],'Local Studio',false,$individualDesign,false,'about');
+designCheck(str_contains($individualPage,'class="structured-layout site-container"')
+    &&str_contains($individualPage,'src="/design/page-asset/37/42"')&&!str_contains($individualPage,'Legacy text'),
+    'Individual published pages render page-scoped custom layouts');
+designCheck(!str_contains(Layout::site('Home','Legacy home',[],'Local Studio',true,$individualDesign),'src="/design/page-asset/37/42"'),
+    'Individual page layout cannot replace homepage');
+designCheck(!str_contains(Layout::site('About','Preview text',[],'Local Studio',false,$individualDesign,true,'about'),'src="/design/page-asset/37/42"'),
+    'Saved page admin preview remains separate from public layout snapshot');
+designCheck(!str_contains($renderer::render($widgets,[],37),'/design/page-asset/37/42'),
+    'Page renderer excludes unapproved asset references');
+designCheck(str_contains($source,'page_layout_draft')&&str_contains($source,'page_layout_publish')&&str_contains($source,'layoutPageId'),
+    'Page-specific draft and publication submissions are explicitly scoped');
 echo "Passed $checks visual-design safety checks.\n";
