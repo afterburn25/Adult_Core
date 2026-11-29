@@ -59,8 +59,9 @@ try {
 } catch (\RuntimeException $error) {
     http_response_code(409);
     echo str_contains($error->getMessage(), 'License not authorized')
-        ? 'ISSUER_DENIED' : (str_contains($error->getMessage(), 'Unsafe web document root')
-            ? 'LAYOUT_REJECTED' : 'UNEXPECTED_ERROR');
+        ? 'ISSUER_DENIED' : (str_contains($error->getMessage(), 'Unsafe installation lock file')
+            ? 'LOCK_REJECTED' : (str_contains($error->getMessage(), 'Unsafe web document root')
+                ? 'LAYOUT_REJECTED' : 'UNEXPECTED_ERROR'));
 }
 """
 
@@ -140,6 +141,31 @@ def run():
             assert not (root / 'storage' / 'issuer-called').exists(), 'Unsafe layout reached issuer'
             assert not (root / 'storage' / 'install-state.json').exists(), 'Unsafe layout created install marker'
             exposed.unlink()
+
+            # An attacker-controlled filesystem alias must never be
+            # opened as the installer mutex before the vendor boundary.
+            lock = root / 'storage' / '.installation.lock'
+            target = root / 'external-sentinel'
+            target.write_text('SENTINEL-CONTENT', encoding='utf-8')
+            if lock.exists() or lock.is_symlink():
+                lock.unlink()
+            lock.symlink_to(target)
+            try:
+                status, body = fetch(f'http://127.0.0.1:{port}/?case=match')
+                assert (status, body) == (409, 'LOCK_REJECTED'), (status, body)
+                assert not (root / 'storage' / 'issuer-called').exists(), 'Symlinked mutex reached issuer'
+                assert target.read_text(encoding='utf-8') == 'SENTINEL-CONTENT', 'Symlink target changed'
+            finally:
+                lock.unlink()
+            os.link(target, lock)
+            try:
+                status, body = fetch(f'http://127.0.0.1:{port}/?case=match')
+                assert (status, body) == (409, 'LOCK_REJECTED'), (status, body)
+                assert not (root / 'storage' / 'issuer-called').exists(), 'Hardlinked mutex reached issuer'
+                assert target.read_text(encoding='utf-8') == 'SENTINEL-CONTENT', 'Hardlink target changed'
+            finally:
+                lock.unlink()
+            target.unlink()
 
             status, body = fetch(f'http://127.0.0.1:{port}/?case=secure')
             assert (status, body) == (409, 'ISSUER_DENIED'), (status, body)
