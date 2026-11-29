@@ -35,7 +35,7 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding','effects']);
+            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding','effects','global_background']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
@@ -74,6 +74,7 @@ final class VisualLayout
             foreach (['tablet_gap','phone_gap','tablet_padding','phone_padding'] as $key) {
                 if (array_key_exists($key,$row)) $normalized[$key]=self::integer($row[$key],0,64);
             }
+            if (array_key_exists('global_background',$row)) $normalized['global_background']=self::choice($row['global_background'],GlobalColors::KEYS);
             $rows[]=self::effects($row,self::visibility($row,$normalized));
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
@@ -142,7 +143,7 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size','typography','global_text_style']);
+                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size','typography','global_text_style','global_color']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
@@ -158,6 +159,7 @@ final class VisualLayout
                 }
                 if (array_key_exists('typography',$value)) $text['typography']=self::typography($value['typography']);
                 if (array_key_exists('global_text_style',$value)) $text['global_text_style']=self::choice($value['global_text_style'],GlobalTextStyles::KEYS);
+                if (array_key_exists('global_color',$value)) $text['global_color']=self::choice($value['global_color'],GlobalColors::KEYS);
                 return $text;
             case 'image':
                 self::shape($value,['type','asset_id','width','alt'],['align','tablet_width','phone_width','rotation','offset_x','offset_y','layer','radius']);
