@@ -55,15 +55,19 @@ final class VisualSectionLibrary
     }
 
     /** Copies only the specified revision of a saved page; no publication side effects. */
-    public function saveFromDraft(?int $pageId,int $revision,int $rowIndex,string $name): int
+    public function saveFromDraft(?int $pageId,int $revision,int $rowIndex,string $name,?string $region=null): int
     {
         if (!self::installed($this->pdo)) throw new RuntimeException('Apply the section library migration first.');
         $name=self::validateName($name);
+        if ($region!==null) {
+            GlobalVisualLayouts::region($region);
+            if ($pageId!==null) throw new RuntimeException('Ambiguous section source.');
+        }
         $this->pdo->beginTransaction();
         try {
             // Serialize library insertions on the permanent homepage draft row.
             $this->pdo->query('SELECT id FROM ac_visual_layout_drafts WHERE id=1 FOR UPDATE')->fetchColumn();
-            $draft=$pageId===null?(new VisualLayoutDrafts($this->pdo))->load():(new PageVisualLayouts($this->pdo))->load($pageId);
+            $draft=$region!==null?(new GlobalVisualLayouts($this->pdo))->load($region):($pageId===null?(new VisualLayoutDrafts($this->pdo))->load():(new PageVisualLayouts($this->pdo))->load($pageId));
             if ($draft['revision']!==$revision||!isset($draft['layout']['rows'][$rowIndex])) {
                 throw new RuntimeException('Saved layout changed; reload before copying a section.');
             }
