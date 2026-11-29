@@ -138,3 +138,9 @@ Use **Carousel** to display one to eight local design images with manual previou
 Open **Row effects** or **Widget effects** in the full editing controls. Choose an entrance animation (none, fade, rise or zoom), duration of 200–800 milliseconds in 200 ms increments, delay of 0–300 milliseconds in 100 ms increments, shadow (none, soft, deep or glow), and hover effect (none, lift or grow). Reset removes the entire optional effect configuration. The clean preview and published layout use the same fixed style classes.
 
 Entrance effects run once on rendering, not on scroll. Hover motion is limited to fine pointers with hover support. Reduced-motion preferences disable entrance and hover animation. Inline editing intentionally suppresses effects to keep controls stable. Content remains readable without animation, and effects do not change permissions, image approvals or visibility rules. No schema migration is required.
+
+### Typography and reusable text styles
+
+Text widgets support line-height multipliers from 1.0 to 2.2, letter spacing from -2 to 8 pixels, italic styling, uppercase/lowercase/capitalized display, underline and strike-through. The underlying text retains its original case. Editorial, modern, body and caption presets apply coordinated font and typography settings without replacing text or links.
+
+Use **Copy text style** and **Paste text style** to reuse a widget's font, size, alignment, color, responsive sizes and typography within the current editor session. **Apply style to all matching text roles** asks for confirmation and copies the same style to other text widgets of the same semantic role in the current layout, including nested widgets. It is a single undoable draft change. These are copied settings, not live site-wide linked styles; the clipboard is not persisted after reload. No additional database migration is required.
