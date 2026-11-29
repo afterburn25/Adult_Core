@@ -78,6 +78,7 @@ final class SourceRollbackReadiness
             'candidate_runtime_files' => $preflight['candidate_runtime_files'],
             'runtime_changes' => count($preflight['would_replace']),
             'runtime_additions' => count($preflight['would_add']),
+            'transition_plan_sha256' => $preflight['transition_plan_sha256'],
             'installer_excluded' => true,
             'ready_for_activation' => false,
             'rollback_implemented' => false,

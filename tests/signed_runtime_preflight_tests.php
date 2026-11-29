@@ -148,6 +148,37 @@ try {
         && $report['manual_database_review_required']===true,
         'Signed DB declaration is unchanged but changed autoloader PHP still requires DB review');
 
+    $plan=$report['transition_plan'];
+    $ops=$plan['operations'];
+    $byPath=array_column($ops,null,'path');
+    $check($plan['schema']==='adult-core-source-transition-plan-v1'
+        &&$plan['execution_authorized']===false
+        &&$plan['baseline_manifest_sha256']===hash('sha256',$oldJson)
+        &&$plan['candidate_manifest_sha256']===hash('sha256',$newJson),
+        'Plan binds both independently signed manifests and grants no execution');
+    $oldHashes=array_column($previous['files'],'sha256','path');
+    $newHashes=array_column(SourceArchive::verifiedInventory($candidate,$newJson,$newSig,$trusted)['files'],'sha256','path');
+    $check(count($ops)===count($report['would_add'])+count($report['would_replace'])
+        &&$byPath['public/assets/preflight-new.css']['operation']==='add'
+        &&$byPath['public/assets/preflight-new.css']['before_sha256']===null
+        &&$byPath['public/assets/preflight-new.css']['after_sha256']===$newHashes['public/assets/preflight-new.css']
+        &&$byPath['public/assets/preflight-new.css']['inverse']==='remove_added_file',
+        'Plan records exact signed addition and inverse');
+    $check($byPath['src/Support/Autoload.php']['before_sha256']===$oldHashes['src/Support/Autoload.php']
+        &&$byPath['src/Support/Autoload.php']['after_sha256']===$newHashes['src/Support/Autoload.php']
+        &&$byPath['src/Support/Autoload.php']['inverse']==='restore_baseline_file',
+        'Plan records baseline and candidate digests for replacement');
+    $check($ops[count($ops)-1]['path']==='VERSION'
+        &&$plan['rollback_order']===array_reverse(array_column($ops,'path')),
+        'Version marker last in forward plan, inverse order explicit');
+    $check($report['transition_plan_sha256']===hash('sha256',json_encode($plan,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR))
+        &&$inspect()['transition_plan_sha256']===$report['transition_plan_sha256']
+        &&$rollbackCheck()['transition_plan_sha256']===$report['transition_plan_sha256'],
+        'Repeated preflight and verified rollback stage bind the same deterministic source plan');
+    $check(!isset($byPath['config/license.php']) && !isset($byPath['install/index.php'])
+        &&!str_contains(json_encode($plan),'customer-license-should-remain'),
+        'Plan excludes customer secrets and removed installer');
+
     // A separately signed older baseline that predates the DB contract
     // must FAIL CLOSED in the integrated transition preflight, not quietly
     // return an incomplete migration risk report.
