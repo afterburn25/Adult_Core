@@ -109,13 +109,37 @@
         wrap.append(input,button('Reset',()=>change(clear)));
         return wrap;
     }
+    function responsiveControls(label,key,item,min,max,fallback){
+        const wrap=el('div',null,'visual-toolbar');
+        for(const device of ['tablet','phone']){
+            const field=device+'_'+key;
+            wrap.append(control(device[0].toUpperCase()+device.slice(1)+' '+label,min,max,item[field]??fallback,v=>{item[field]=v;}),
+                button('Reset '+device,()=>change(()=>{delete item[field];})));
+        }
+        return wrap;
+    }
+    function imageAppearance(node,item){
+        for(const key of ['rotation','offset_x','offset_y','layer','radius']){
+            if(Number.isInteger(item[key]))node.classList.add('vl-'+key+'-'+(item[key]<0?'n'+Math.abs(item[key]):'p'+item[key]));
+        }
+        for(const device of ['tablet','phone']){
+            const value=item[device+'_width'];
+            if(Number.isInteger(value))node.classList.add('vl-'+device+'_width-'+value);
+        }
+    }
     function textAppearance(node,item){
         node.classList.add('vl-family-'+(item.font??'inherit'),'vl-color-'+(item.color??'inherit'),'vl-weight-'+(item.weight??'normal'));
         if(/^#[0-9a-f]{6}$/i.test(item.color_hex??''))node.style.color=item.color_hex;
+        for(const device of ['tablet','phone']){
+            const value=item[device+'_size'];
+            if(Number.isInteger(value))node.classList.add('vl-'+device+'_size-'+value);
+        }
     }
     function rowAppearance(node,row){
         node.classList.add('vl-bg-'+(row.background??'none'),'vl-pad-'+(row.padding??0),'visual-background-grid');
         if(/^#[0-9a-f]{6}$/i.test(row.background_hex??''))node.style.backgroundColor=row.background_hex;
+        if(row.vertical_align)node.classList.add('vl-vertical-'+row.vertical_align);
+        if(row.phone_order)node.classList.add('vl-phone-order-'+row.phone_order);
         if(Number.isSafeInteger(row.background_asset_id)&&row.background_asset_id>0){
             const bg=el('img',null,'structured-row-background vl-fit-'+(row.background_fit??'cover')+' vl-opacity-'+(row.background_opacity??100));
             bg.src='/admin/design/asset/'+row.background_asset_id;bg.alt='';bg.setAttribute('aria-hidden','true');
@@ -262,7 +286,7 @@
                             if(!Number.isSafeInteger(item.asset_id)||item.asset_id<1)continue;
                             const img=el('img',null,'visual-image');
                             img.src='/admin/design/asset/'+item.asset_id;
-                            img.alt=item.alt;img.style.width=item.width+'%';img.classList.add('vl-image-'+(item.align??'center'));col.append(img);
+                            img.alt=item.alt;img.style.width=item.width+'%';img.classList.add('vl-image-'+(item.align??'center'));imageAppearance(img,item);col.append(img);
                         }else if(item.type==='button'){
                             col.append(buttonPreview(item));
                         }else if(item.type==='gallery'){
@@ -319,7 +343,9 @@
                 button('Remove background image',()=>change(()=>{delete row.background_asset_id;})),
                 choiceControl('Background fit',['cover','contain'],row.background_fit??'cover',v=>{row.background_fit=v;}),
                 control('Background opacity',0,100,row.background_opacity??100,v=>{row.background_opacity=v;}),
-                control('Padding',0,64,row.padding??0,v=>{row.padding=v;}));
+                control('Padding',0,64,row.padding??0,v=>{row.padding=v;}),
+                choiceControl('Vertical alignment',['stretch','start','center','end'],row.vertical_align??'stretch',v=>{row.vertical_align=v;}),
+                choiceControl('Phone column order',['normal','reverse'],row.phone_order??'normal',v=>{row.phone_order=v;}));
             const grid=el('div',null,'visual-grid');
             grid.style.gridTemplateColumns=row.columns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
             grid.style.gap=row.gap+'px';
@@ -392,10 +418,11 @@
                             choiceControl('Text color',['inherit','white','ink','gold','rose','violet','muted'],item.color??'inherit',v=>{item.color=v;delete item.color_hex;}),
                             colorControl('Custom text color',item.color_hex??'#ffffff',v=>{item.color_hex=v;},()=>{delete item.color_hex;}),
                             choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}),
-                            choiceControl('Text role',['body','h2','h3','h4'],item.heading??'body',v=>{item.heading=v;}));
+                            choiceControl('Text role',['body','h2','h3','h4'],item.heading??'body',v=>{item.heading=v;}),
+                            responsiveControls('text size','size',item,12,96,item.size));
                     } else if(item.type==='image') {
                         const img=el('img',null,'visual-image');img.alt=item.alt;img.classList.add('vl-image-'+(item.align??'center'));
-                        img.src='/admin/design/asset/'+item.asset_id;img.style.width=item.width+'%';
+                        img.src='/admin/design/asset/'+item.asset_id;img.style.width=item.width+'%';imageAppearance(img,item);
                         const alt=el('input',null);alt.value=item.alt;alt.maxLength=240;alt.setAttribute('aria-label','Image alternative text');
                         alt.addEventListener('change',()=>{
                             if(new TextEncoder().encode(alt.value).length>240||/[\x00-\x1f\x7f]/.test(alt.value)){
@@ -421,7 +448,14 @@
                         });
                         resize.addEventListener('pointercancel',()=>{start=null;img.style.width=item.width+'%';});
                         card.append(img,resize,control('Image width (%)',10,100,item.width,v=>{item.width=v;}),alt,
-                            choiceControl('Image alignment',['left','center','right'],item.align??'center',v=>{item.align=v;}));
+                            choiceControl('Image alignment',['left','center','right'],item.align??'center',v=>{item.align=v;}),
+                            responsiveControls('image width (%)','width',item,10,100,item.width),
+                            control('Rotation',-180,180,item.rotation??0,v=>{item.rotation=v;}),
+                            control('Horizontal offset',-48,48,item.offset_x??0,v=>{item.offset_x=v;}),
+                            control('Vertical offset',-48,48,item.offset_y??0,v=>{item.offset_y=v;}),
+                            control('Layer',0,5,item.layer??0,v=>{item.layer=v;}),
+                            control('Corner radius',0,48,item.radius??0,v=>{item.radius=v;}),
+                            button('Reset image placement',()=>change(()=>{for(const key of ['rotation','offset_x','offset_y','layer','radius'])delete item[key];})));
                     } else if(item.type==='button') {
                         card.append(buttonPreview(item),
                             stringControl('Button label',item.label,120,v=>v.trim()!==''&&new TextEncoder().encode(v).length<=120&&!/[\x00-\x1f\x7f]/.test(v),v=>{item.label=v;}),
