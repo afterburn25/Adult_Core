@@ -14,24 +14,68 @@
     const undo=[], redo=[];
     let drag=null, preview=false, expanded=false;
     let viewport='desktop';
-    const savedSnapshot=JSON.stringify(doc);
-    let submitting=false;
+    let savedSnapshot=JSON.stringify(doc);
+    let submitting=false, autosaving=false, autosaveTimer=null;
+    const draftForm=root.querySelector('form');
+    const autoToggle=root.querySelector('[data-layout-autosave]');
+    const autoNotice=root.querySelector('[data-autosave-notice]');
+    const revisionField=draftForm?.querySelector('[name="layout_revision"]');
     const previewToggle=root.querySelector('[data-preview-toggle]');
     const clone=value=>JSON.parse(JSON.stringify(value));
     const say=message=>{status.textContent=message;};
     function sync() {
         field.value=JSON.stringify(doc);
-        save.disabled=new TextEncoder().encode(field.value).length>131072;
+        save.disabled=autosaving||new TextEncoder().encode(field.value).length>131072;
         root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert]').forEach(b=>{b.disabled=preview;});
         root.querySelectorAll('[data-palette-type]').forEach(b=>{b.disabled=preview;b.draggable=!preview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
+    function scheduleAutosave(){
+        clearTimeout(autosaveTimer);
+        if(!autoToggle?.checked||!revisionField||autosaving||submitting||field.value===savedSnapshot||save.disabled)return;
+        autosaveTimer=setTimeout(runAutosave,1500);
+    }
+    async function runAutosave(){
+        if(!autoToggle?.checked||!revisionField||autosaving||submitting||field.value===savedSnapshot||save.disabled)return;
+        const snapshot=field.value;
+        const expected=Number(revisionField.value);
+        if(!Number.isSafeInteger(expected)||expected<0||expected>=4294967295){autoToggle.checked=false;say('Invalid revision. Reload before saving.');return;}
+        const payload=new FormData(draftForm);
+        payload.set('layout_autosave','1');
+        payload.set('layout_json',snapshot);
+        autosaving=true;sync();say('Saving private draft…');
+        try{
+            const response=await fetch(draftForm.action,{method:'POST',body:payload,credentials:'same-origin',redirect:'error',cache:'no-store'});
+            if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error('Save rejected');
+            const result=await response.json();
+            if(result.saved!==true||result.revision!==expected+1)throw Error('Invalid save response');
+            revisionField.value=String(result.revision);
+            savedSnapshot=snapshot;
+            if(autoNotice)autoNotice.hidden=false;
+            // External forms describe the previous server-rendered revision and
+            // its row indices. Never silently rebind them to a newer draft.
+            document.querySelectorAll('form').forEach(form=>{
+                if(form===draftForm||!form.querySelector('[name="layout_revision"]'))return;
+                form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>{button.disabled=true;});
+            });
+            say('Private draft saved automatically. Reload to refresh publication and history.');
+        }catch{
+            autoToggle.checked=false;
+            say('Autosave stopped. Your edits remain here; check the session or revision before saving.');
+        }finally{
+            autosaving=false;sync();scheduleAutosave();
+        }
+    }
+    autoToggle?.addEventListener('change',()=>{
+        if(!autoToggle.checked)clearTimeout(autosaveTimer);
+        else scheduleAutosave();
+    });
     function change(fn) {
         const old=clone(doc);
         if (fn()===false) return;
         undo.push(old); if(undo.length>40) undo.shift();
-        redo.length=0; sync(); render(); say('Draft changed. Save to keep changes.');
+        redo.length=0; sync(); render(); say('Draft changed. Save to keep changes.');scheduleAutosave();
     }
     function el(tag,text,cls) {
         const node=document.createElement(tag);
@@ -253,7 +297,7 @@
                             if(new TextEncoder().encode(value).length>4000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)){text.textContent=item.text;say('Text is too long.');return;}
                             if(value!==item.text){
                                 if(textSnapshot){undo.push(textSnapshot);if(undo.length>40)undo.shift();textSnapshot=null;redo.length=0;}
-                                item.text=value;sync();say('Draft changed. Save to keep changes.');
+                                item.text=value;sync();say('Draft changed. Save to keep changes.');scheduleAutosave();
                             }
                         });
                         const align=el('select',null);align.setAttribute('aria-label','Text alignment');
@@ -374,17 +418,17 @@
         doc.rows.push({columns:Array.from({length:count},(_,i)=>({width:Math.floor(12/count)+(i<12%count?1:0),elements:[]})),gap:16});
     })));
     root.querySelector('[data-action="undo"]').addEventListener('click',()=>{
-        if(!undo.length)return;redo.push(clone(doc));doc=undo.pop();sync();render();say('Undone.');
+        if(!undo.length)return;redo.push(clone(doc));doc=undo.pop();sync();render();say('Undone.');scheduleAutosave();
     });
     root.querySelector('[data-action="redo"]').addEventListener('click',()=>{
-        if(!redo.length)return;undo.push(clone(doc));doc=redo.pop();sync();render();say('Redone.');
+        if(!redo.length)return;undo.push(clone(doc));doc=redo.pop();sync();render();say('Redone.');scheduleAutosave();
     });
-    root.querySelector('form').addEventListener('submit',event=>{
-        sync();if(save.disabled){event.preventDefault();say('Draft exceeds the size limit.');return;}
-        submitting=true;
+    draftForm.addEventListener('submit',event=>{
+        sync();if(save.disabled){event.preventDefault();say(autosaving?'Autosave in progress.':'Draft exceeds the size limit.');return;}
+        clearTimeout(autosaveTimer);submitting=true;
     });
     window.addEventListener('beforeunload',event=>{
-        if(!submitting&&JSON.stringify(doc)!==savedSnapshot){event.preventDefault();event.returnValue='';}
+        if(!submitting&&(autosaving||JSON.stringify(doc)!==savedSnapshot)){event.preventDefault();event.returnValue='';}
     });
     sync();render();
 })();
