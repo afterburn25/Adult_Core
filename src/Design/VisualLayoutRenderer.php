@@ -37,6 +37,18 @@ final class VisualLayoutRenderer
                             $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').'" loading="lazy" decoding="async" src="'
                                 .$assetPrefix.$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
                             break;
+                        case 'button':
+                            $html.='<div class="vl-align-'.$element['align'].'"><a class="structured-button vl-button-'.$element['variant']
+                                .'" href="'.Layout::escape($element['target']).'">'.Layout::escape($element['label']).'</a></div>';
+                            break;
+                        case 'gallery':
+                            $html.='<div class="structured-gallery vl-gallery-'.$element['columns'].' vl-gap-'.$element['gap'].'">';
+                            foreach ($element['items'] as $image) {
+                                if (!in_array($image['asset_id'],$publicAssetIds,true)) continue;
+                                $html.='<img loading="lazy" decoding="async" src="'.$assetPrefix.$image['asset_id'].'" alt="'.Layout::escape($image['alt']).'">';
+                            }
+                            $html.='</div>';
+                            break;
                         case 'divider':
                             $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
                                 .' vl-color-'.$element['color'].'">';
