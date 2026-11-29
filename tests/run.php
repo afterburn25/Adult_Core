@@ -146,6 +146,36 @@ try {
 }
 rmdir($fixtureRoot . '/install');
 assertCheck('Deleting install directory unlocks completed site', $gate->status() === InstallationGate::READY);
+
+// A signed marker must not authenticate a site whose whole private tree
+// is redirected after installation, even if every signed file is unchanged.
+foreach (['storage', 'config'] as $privateDirectory) {
+    $real = $fixtureRoot . '/' . $privateDirectory;
+    $saved = $fixtureRoot . '/' . $privateDirectory . '-original';
+    if (!rename($real, $saved)) {
+        throw new RuntimeException('Cannot prepare private directory redirect test.');
+    }
+    try {
+        if (!symlink($saved, $real)) {
+            throw new RuntimeException('Cannot create private directory redirect test.');
+        }
+        assertCheck('Signed site rejects redirected ' . $privateDirectory,
+            $gate->status() === InstallationGate::INVALID_STATE);
+        try {
+            $gate->assertSiteAccessible();
+            assertCheck('Redirected ' . $privateDirectory . ' cannot serve authenticated requests', false);
+        } catch (RuntimeException) {
+            assertCheck('Redirected ' . $privateDirectory . ' cannot serve authenticated requests', true);
+        }
+    } finally {
+        if (is_link($real)) unlink($real);
+        if (!rename($saved, $real)) {
+            throw new RuntimeException('Cannot restore private directory redirect test.');
+        }
+    }
+}
+assertCheck('Restored actual private trees regain signed access',
+    $gate->status() === InstallationGate::READY);
 try {
     $gate->assertSiteAccessible();
     assertCheck('Site access guard allows completed clean installs', true);
