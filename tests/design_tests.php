@@ -636,4 +636,29 @@ foreach ([
     designCheck($rejected,'Invalid native widget rejected');
 }
 designCheck(\AdultCore\Design\VisualPageTemplates::portable($nativeWidgets)===$nativeWidgets,'Portable templates preserve native text widgets');
+
+$tabCarousel=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'tabs','items'=>[['title'=>'First <tag>','body'=>'Body <script>'],['title'=>'Second','body'=>'More']],'variant'=>'outlined'],
+    ['type'=>'carousel','items'=>[['asset_id'=>42,'alt'=>'One <tag>'],['asset_id'=>99,'alt'=>'Two']],'height'=>320,'fit'=>'contain']
+]]],'gap'=>12]]];
+designCheck($layoutClass::decode(json_encode($tabCarousel,JSON_THROW_ON_ERROR))===$tabCarousel,'Tabs and carousel round trip');
+$widgetMarkup=$renderer::render($tabCarousel,[42],37);
+designCheck(str_contains($widgetMarkup,'data-visual-tabs')&&str_contains($widgetMarkup,'First &lt;tag&gt;')
+    &&str_contains($widgetMarkup,'Body &lt;script&gt;')&&!str_contains($widgetMarkup,'<script>')
+    &&str_contains($widgetMarkup,'vl-carousel-height-320')&&str_contains($widgetMarkup,'/design/page-asset/37/42')
+    &&!str_contains($widgetMarkup,'/design/page-asset/37/99'),'Tabs and carousel rendering escapes text and excludes unapproved images');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($tabCarousel)===[42,99]
+    &&\AdultCore\Design\VisualLayoutPublication::imageIds(\AdultCore\Design\VisualPageTemplates::portable($tabCarousel))===[],
+    'Carousel image IDs are authorized and removed from portable templates');
+foreach ([
+    ['type'=>'tabs','items'=>[],'variant'=>'plain'],
+    ['type'=>'tabs','items'=>[['title'=>'Tab','body'=>str_repeat('A',2001)]],'variant'=>'plain'],
+    ['type'=>'carousel','items'=>[['asset_id'=>42,'alt'=>'One']],'height'=>321,'fit'=>'contain'],
+    ['type'=>'carousel','items'=>[['asset_id'=>0,'alt'=>'One']],'height'=>320,'fit'=>'cover'],
+    ['type'=>'carousel','items'=>array_fill(0,9,['asset_id'=>42,'alt'=>'One']),'height'=>320,'fit'=>'contain']
+] as $invalidWidget) {
+    $bad=$tabCarousel;$bad['rows'][0]['columns'][0]['elements']=[$invalidWidget];$rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid tab or carousel refused');
+}
 echo "Passed $checks visual-design safety checks.\n";
