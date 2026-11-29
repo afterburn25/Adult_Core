@@ -148,6 +148,37 @@ try {
         && $report['manual_database_review_required']===true,
         'Signed DB declaration is unchanged but changed autoloader PHP still requires DB review');
 
+    $plan=$report['transition_plan'];
+    $ops=$plan['operations'];
+    $byPath=array_column($ops,null,'path');
+    $check($plan['schema']==='adult-core-source-transition-plan-v1'
+        &&$plan['execution_authorized']===false
+        &&$plan['baseline_manifest_sha256']===hash('sha256',$oldJson)
+        &&$plan['candidate_manifest_sha256']===hash('sha256',$newJson),
+        'Plan binds both independently signed manifests and grants no execution');
+    $oldHashes=array_column($previous['files'],'sha256','path');
+    $newHashes=array_column(SourceArchive::verifiedInventory($candidate,$newJson,$newSig,$trusted)['files'],'sha256','path');
+    $check(count($ops)===count($report['would_add'])+count($report['would_replace'])
+        &&$byPath['public/assets/preflight-new.css']['operation']==='add'
+        &&$byPath['public/assets/preflight-new.css']['before_sha256']===null
+        &&$byPath['public/assets/preflight-new.css']['after_sha256']===$newHashes['public/assets/preflight-new.css']
+        &&$byPath['public/assets/preflight-new.css']['inverse']==='remove_added_file',
+        'Plan records exact signed addition and inverse');
+    $check($byPath['src/Support/Autoload.php']['before_sha256']===$oldHashes['src/Support/Autoload.php']
+        &&$byPath['src/Support/Autoload.php']['after_sha256']===$newHashes['src/Support/Autoload.php']
+        &&$byPath['src/Support/Autoload.php']['inverse']==='restore_baseline_file',
+        'Plan records baseline and candidate digests for replacement');
+    $check($ops[count($ops)-1]['path']==='VERSION'
+        &&$plan['rollback_order']===array_reverse(array_column($ops,'path')),
+        'Version marker last in forward plan, inverse order explicit');
+    $check($report['transition_plan_sha256']===hash('sha256',json_encode($plan,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR))
+        &&$inspect()['transition_plan_sha256']===$report['transition_plan_sha256']
+        &&$rollbackCheck()['transition_plan_sha256']===$report['transition_plan_sha256'],
+        'Repeated preflight and verified rollback stage bind the same deterministic source plan');
+    $check(!isset($byPath['config/license.php']) && !isset($byPath['install/index.php'])
+        &&!str_contains(json_encode($plan),'customer-license-should-remain'),
+        'Plan excludes customer secrets and removed installer');
+
     // A separately signed older baseline that predates the DB contract
     // must FAIL CLOSED in the integrated transition preflight, not quietly
     // return an incomplete migration risk report.
@@ -476,6 +507,42 @@ try {
     $check(file_get_contents($installed.'/config/license.php')===$customerBefore
         && file_get_contents($installed.'/VERSION')===$oldVersion,
         'Runtime source preparation, re-verification and CLI preserve installed version and license');
+
+    // Persistent prepared journal on a disposable signed installation.
+    $coord=$tmp.'/journal-coordination';mkdir($coord,0700);
+    $appKey=bin2hex(random_bytes(32));
+    file_put_contents($installed.'/config/app-key.php',"<?php return '".$appKey."';");
+    file_put_contents($installed.'/config/database.php',"<?php return ['driver'=>'mysql','database'=>'fixture','username'=>'fixture'];");
+    file_put_contents($installed.'/storage/install-state.json',\AdultCore\Installer\InstallationState::encode('lite',$appKey));
+    $claim=\AdultCore\Release\SourceOperationLease::acquire($installed,$coord);
+    $token=$claim['release_token'];
+    $journal=static fn(string $action,string $owner)=>\AdultCore\Release\SourceTransitionJournal::review(
+        $action,$installed,$coord,$owner,$previousStage,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted
+    );
+    $reject(static fn()=>$journal('prepare',$token),'Journal requires owned maintenance');
+    \AdultCore\Release\SourceUpdateMaintenance::begin($installed,$coord,$token);
+    $prepared=$journal('prepare',$token);
+    $journalPath=$installed.'/storage/.source-transition-journal';
+    $check(is_file($journalPath)&&$prepared['transition_plan_sha256']===$report['transition_plan_sha256']
+        &&$prepared['execution_authorized']===false&&!str_contains(file_get_contents($journalPath),$token),
+        'Persistent prepared receipt binds exact plan without exposing token');
+    $reject(static fn()=>$journal('prepare',$token),'Duplicate preparation cannot overwrite receipt');
+    $reject(static fn()=>$journal('cancel',str_repeat('0',64)),'Wrong lease cannot cancel journal');
+    $reject(static fn()=>\AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$token),'Prepared receipt blocks reopening');
+    $check($journal('inspect',$token)['state']==='prepared_no_source_writes','Receipt reverified from signed stages');
+    $original=file_get_contents($journalPath);
+    file_put_contents($journalPath,'broken');
+    $reject(static fn()=>$journal('cancel',$token),'Corrupt journal stays blocking');
+    file_put_contents($journalPath,$original);
+    $marker=$installed.'/storage/.source-update-maintenance';
+    $markerBytes=file_get_contents($marker);unlink($marker);
+    $check((new \AdultCore\Installer\InstallationGate($installed))->status()===\AdultCore\Installer\InstallationGate::SOURCE_UPDATE_MAINTENANCE,'Journal alone keeps site blocked');
+    $reject(static fn()=>\AdultCore\Release\SourceOperationLease::release($installed,$coord,$token),'Journal alone prevents lease release');
+    file_put_contents($marker,$markerBytes);chmod($marker,0600);
+    $check($journal('cancel',$token)['state']==='cancelled_without_source_writes'&&!file_exists($journalPath),'Verified unchanged baseline allows cancellation');
+    \AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$token);
+    \AdultCore\Release\SourceOperationLease::release($installed,$coord,$token);
+    $check(file_get_contents($installed.'/VERSION')===$oldVersion&&file_get_contents($installed.'/config/license.php')===$customerBefore,'Journal lifecycle never changes runtime or license');
 
     echo "Passed {$checks} signed runtime source, rollback material and private staging verification checks.\n";
 } finally {

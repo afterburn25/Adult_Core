@@ -58,7 +58,9 @@ final class InstallationGate
         // block ALL Adult Core application HTTP routes before source work.
         // An interrupted/corrupt/symlink marker keeps requests blocked.
         if (file_exists($this->projectRoot . '/storage/.source-update-maintenance')
-            || is_link($this->projectRoot . '/storage/.source-update-maintenance')) {
+            || is_link($this->projectRoot . '/storage/.source-update-maintenance')
+            || file_exists($this->projectRoot . '/storage/.source-transition-journal')
+            || is_link($this->projectRoot . '/storage/.source-transition-journal')) {
             return self::SOURCE_UPDATE_MAINTENANCE;
         }
         return $this->installedStatus();
