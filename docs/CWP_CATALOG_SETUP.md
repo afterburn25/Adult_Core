@@ -40,3 +40,7 @@ Use **one downloadable Adult_Core installer**. Each key belongs to *one* SKU; th
 ## Release prerequisites
 
 There is no automated live catalog seeding, production payment enablement or public upgrade sales URL in this milestone. The placeholder purchase/upgrade link remains `https://cajunwebpro.com`. See [Cajun Web Pro issue #399](https://github.com/afterburn25/Cajun_Web/issues/399) for owner-controlled staging work, and `docs/RELEASE_GATES.md` for the still-open Adult_Core 1.0 gates. Any external staging license and merchant integration must be tested without customer data and independently reviewed before sale.
+
+## Unified package installer acceptance (CI)
+
+`python3 tests/packaged_install_acceptance.py` builds one ZIP, checks its checksum, and separately unpacks and installs that exact artifact under each of the four synthetic SKU grants using disposable local SQL. The actual installer must persist edition and term, enforce cleanup, create working administrator credentials and deny Pro installation when the loopback demo agent token is wrong. Both MySQL and MariaDB jobs run this suite. This is a code-side integration acceptance step, not real issuer, commercial subscription, cPanel or VPS certification. The four real staging keys, approved catalog terms, and actual sandbox lifecycle in Cajun_Web #399 remain required.
