@@ -107,6 +107,26 @@ final class DeploymentPreflight
                 ? 'No existing installer-generated secrets or completion marker.'
                 : 'Existing private setup file(s) detected; do not overwrite a site: ' . implode(', ', $existing) . '.');
         } else {
+            // The installer creates these as owner-only regular files. A
+            // hosting migration or manual chmod must not silently turn
+            // database credentials and site keys into readable web assets.
+            // Inspect metadata only: never read or print private bytes.
+            $unsafePrivate=[];
+            foreach ([
+                'config/database.php', 'config/app-key.php', 'config/license.php',
+                'storage/license-cache.json', 'storage/install-state.json',
+            ] as $relative) {
+                $path=$root.'/'.$relative;
+                clearstatcache(true,$path);
+                $info=@lstat($path);
+                if (!is_array($info) || ($info['mode'] & 0170000)!==0100000
+                    || ($info['mode'] & 0077)!==0 || !is_readable($path)) {
+                    $unsafePrivate[]=$relative;
+                }
+            }
+            $record('private_installation_file_permissions', $unsafePrivate===[],
+                $unsafePrivate===[] ? 'Generated private installation files are regular owner-only files.'
+                    : 'Missing or unsafe private file(s): '.implode(', ',$unsafePrivate).'. Restrict to owner-only 0600 and investigate exposure.');
             $license = (new LicenseManager($root))->config(); // local only: NO HTTP/license-key output
             $record('signed_edition_matches', $license !== null && $license['edition'] === $expectedEdition,
                 $license !== null && $license['edition'] === $expectedEdition
