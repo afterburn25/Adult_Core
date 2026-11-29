@@ -79,6 +79,17 @@ ck(PrivateMedia::validDimensions([8000,4000]),'Maximum permitted pixel count acc
 foreach ([[8193,1],[1,8193],[8000,5000],[0,100],[200,0],[-1,400],[],[1.2,1],['500',500],false] as $size) {
     ck(!PrivateMedia::validDimensions($size),'Unsafe or malformed private image dimensions refused');
 }
+$parse=static fn(string $path)=>\AdultCore\Pro\PrivateVideoAccess::parsePath($path);
+ck($parse('/video/42/master.m3u8')===['asset_id'=>42,'relative_path'=>'master.m3u8',
+    'mime_type'=>'application/vnd.apple.mpegurl'],'Canonical master request');
+ck($parse('/video/42/low/index.m3u8')['relative_path']==='low/index.m3u8','Canonical variant request');
+ck($parse('/video/42/high/seg-00063.ts')===['asset_id'=>42,'relative_path'=>'high/seg-00063.ts',
+    'mime_type'=>'video/mp2t'],'Canonical maximum segment request');
+foreach(['/video/0/master.m3u8','/video/01/master.m3u8','/video/42/../master.m3u8',
+    '/video/42/low/%2e%2e/master.m3u8','/video/42/high/seg-00064.ts','/video/42/high/seg-99999.ts',
+    '/video/42/master.m3u8?key=x','/video/42/high/anything.ts','/video/42//master.m3u8',
+    '/video/42/high/seg-00000.ts/','/video/42/master.m3u8'."\n",'/video/42/other/index.m3u8'] as $bad)
+    ck($parse($bad)===null,'Noncanonical HLS request refused');
 ck(!ReleaseReadiness::productionReady(),'Production release fails closed');
 // Never allow a signed receipt to be redirected through a linked storage
 // parent, even though the envelope itself is authentic.

@@ -1815,6 +1815,63 @@ try {
     $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,consent_at,review_status) VALUES (?,'test-fixture',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'approved')")
         ->execute([$contentId]);
     if (!$policy->canView($member['id'],$contentId)) throw new RuntimeException('Approved test fixture was denied.');
+
+    // Synthetic registration only, no bytes or production consent supplied.
+    $videoAccess=new \AdultCore\Pro\PrivateVideoAccess($pdo);
+    $videoMember=(int)$member['id'];
+    $videoGeneration=(new PasswordRecovery($pdo))->generation($videoMember);
+    $videoKey=str_repeat('9',40);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,?,'pending')")->execute([$contentId,$videoKey,\AdultCore\Pro\PrivateVideoAccess::MIME]);
+    $videoAsset=(int)$pdo->lastInsertId();
+    $authorizeVideo=static fn()=>$videoAccess->authorize($videoMember,$videoGeneration,$videoAsset);
+    if($authorizeVideo()!==null)throw new RuntimeException('Pending video exposed private metadata.');
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")->execute([$videoAsset]);
+    if($authorizeVideo()!==['content_id'=>$contentId,'bundle_key'=>$videoKey]
+        ||$videoAccess->authorize($videoMember,$videoGeneration+1,$videoAsset)!==null
+        ||$videoAccess->authorize((int)$valid['id'],0,$videoAsset)!==null
+        ||$videoAccess->authorize($videoMember,$videoGeneration,999999999)!==null)
+        throw new RuntimeException('Video authorization exposed an invalid asset, role or session generation.');
+    $pdo->prepare("UPDATE ac_media SET private_storage_key='unsafe-path' WHERE id=?")->execute([$videoAsset]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Unsafe HLS bundle key authorized.');
+    $pdo->prepare("UPDATE ac_media SET private_storage_key=? WHERE id=?")->execute([$videoKey,$videoAsset]);
+    $pdo->prepare("UPDATE ac_content SET requires_consent=0 WHERE id=?")->execute([$contentId]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Video bypassed mandatory consent.');
+    $pdo->prepare("UPDATE ac_content SET requires_consent=1 WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='pending' WHERE content_id=?")->execute([$contentId]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Unapproved performer evidence unlocked video.');
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE content_id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_content SET visibility='private' WHERE id=?")->execute([$contentId]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Private draft visibility unlocked video.');
+    $pdo->prepare("UPDATE ac_content SET visibility='members' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("INSERT INTO ac_content_reports (content_id,reporter_id,reason,status,created_at)
+        VALUES (?,?,'Synthetic authorization test','open',UTC_TIMESTAMP())")->execute([$contentId,$videoMember]);
+    $videoReport=(int)$pdo->lastInsertId();
+    if($authorizeVideo()!==null)throw new RuntimeException('Open complaint did not block video.');
+    $pdo->prepare("DELETE FROM ac_content_reports WHERE id=?")->execute([$videoReport]);
+    $pdo->exec("INSERT INTO ac_membership_tiers (name,is_active) VALUES ('Video authorization fixture',1)");
+    $videoTier=(int)$pdo->lastInsertId();
+    $pdo->prepare("UPDATE ac_content SET visibility='paid',tier_id=? WHERE id=?")->execute([$videoTier,$contentId]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Unpaid member received video authorization.');
+    $pdo->prepare("INSERT INTO ac_memberships (user_id,tier_id,status,starts_at,expires_at)
+        VALUES (?,?,'active',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))")
+        ->execute([$videoMember,$videoTier]);
+    $videoMembership=(int)$pdo->lastInsertId();
+    if($authorizeVideo()===null)throw new RuntimeException('Authorized synthetic paid video fixture denied.');
+    $pdo->prepare("UPDATE ac_memberships SET status='cancelled' WHERE id=?")->execute([$videoMembership]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Cancelled membership retained video authorization.');
+    $pdo->prepare("UPDATE ac_content SET visibility='members',tier_id=NULL WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("DELETE FROM ac_memberships WHERE id=?")->execute([$videoMembership]);
+    $pdo->prepare("DELETE FROM ac_membership_tiers WHERE id=?")->execute([$videoTier]);
+    $pdo->beginTransaction();
+    try{
+        $blocked=false;
+        try{$authorizeVideo();}catch(RuntimeException){$blocked=true;}
+        if(!$blocked)throw new RuntimeException('Stale transaction authorization was accepted.');
+    }finally{$pdo->rollBack();}
+    if($authorizeVideo()===null)throw new RuntimeException('Restored approved test fixture denied.');
+    $pdo->prepare("DELETE FROM ac_media WHERE id=?")->execute([$videoAsset]);
+    if($authorizeVideo()!==null)throw new RuntimeException('Removed video record retained access.');
     $imagePage=(new ModerationRepository($pdo))->pendingDraftImagesPage();
     if (!is_array($imagePage['items']) || $imagePage['next']!==null) {
         throw new RuntimeException('Pending image queue page structure invalid.');
