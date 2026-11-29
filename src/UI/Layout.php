@@ -23,7 +23,7 @@ final class Layout
             . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
             . '<link rel="stylesheet" href="/assets/style.css">'
             . '<link rel="stylesheet" href="/theme.css">'
-            . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'">' : '')
+            . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
     }
