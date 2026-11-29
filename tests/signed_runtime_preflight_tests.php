@@ -301,6 +301,22 @@ try {
     $check($inspect()['source_integrity_verified']===true,
         'Clean inventory accepted after removing synthetic unsigned files');
 
+    // Reject unknown EMPTY directories as well, not just the unsigned files
+    // they might later contain. The allowed tree comes from signed source.
+    foreach (['public/empty-source-dir','src/empty-source-dir',
+              'config/editions/empty-source-dir'] as $relative) {
+        $folder=$installed.'/'.$relative;
+        if (!mkdir($folder,0700)) throw new RuntimeException('Cannot create extra directory fixture.');
+        try {
+            $reject($inspect,'Unsigned empty runtime directory refused: '.$relative);
+            $reject($rollbackCheck,'Rollback readiness refuses empty unsigned directory: '.$relative);
+        } finally {
+            rmdir($folder);
+        }
+        $check($inspect()['source_integrity_verified']===true,
+            'Signed runtime accepted after empty directory removal: '.$relative);
+    }
+
     $target=$stage.'/src/Support/Autoload.php';
     $stageBytes=file_get_contents($target);
     file_put_contents($target,"<?php echo 'tamper';");

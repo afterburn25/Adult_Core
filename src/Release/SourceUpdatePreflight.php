@@ -354,6 +354,20 @@ final class SourceUpdatePreflight
      */
     private static function rejectUnmanagedRuntime(string $root, array $baseline): void
     {
+        // An empty, unsigned folder is still an unexpected source path:
+        // a later file placed there could bypass the operator's reviewed
+        // signed tree layout. Derive every allowed ancestor only from the
+        // independently verified baseline file inventory.
+        $expectedDirectories = [];
+        foreach (array_keys($baseline) as $relative) {
+            $parts = explode('/', $relative);
+            array_pop($parts);
+            $prefix = [];
+            foreach ($parts as $part) {
+                $prefix[] = $part;
+                $expectedDirectories[implode('/', $prefix)] = true;
+            }
+        }
         $inspected = 0;
         foreach (['src', 'public', 'config/editions'] as $folder) {
             $base = $root . '/' . $folder;
@@ -372,11 +386,16 @@ final class SourceUpdatePreflight
                 if ($entry->isLink()) {
                     throw new RuntimeException('Installed executable tree contains a symlink.');
                 }
-                if ($entry->isDir()) continue;
+                $relative = substr($entry->getPathname(), strlen($root) + 1);
+                if ($entry->isDir()) {
+                    if (!isset($expectedDirectories[$relative])) {
+                        throw new RuntimeException('Installed runtime contains an unsigned directory.');
+                    }
+                    continue;
+                }
                 if (!$entry->isFile()) {
                     throw new RuntimeException('Installed source includes an unsupported file type.');
                 }
-                $relative = substr($entry->getPathname(), strlen($root) + 1);
                 if (!isset($baseline[$relative])) {
                     throw new RuntimeException('Installed runtime file is absent from signed baseline.');
                 }
