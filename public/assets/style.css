@@ -2611,3 +2611,15 @@ body.visual-workspace-active{overflow:hidden}
 .global-visual-header,.global-visual-footer{width:100%;min-width:0}
 .global-visual-header .structured-layout,.global-visual-footer .structured-layout{padding-block:16px}
 .global-visual-header .structured-row,.global-visual-footer .structured-row{max-width:100%}
+
+/* Native disclosure navigation, including touch and keyboard activation. */
+.site-nav-group{display:flex;align-items:center;gap:4px;position:relative;min-width:0}
+.site-nav-dropdown{position:relative}
+.site-nav-dropdown summary{list-style:none;cursor:pointer;display:grid;place-items:center;min-width:36px;min-height:44px;border-radius:6px;color:inherit}
+.site-nav-dropdown summary::-webkit-details-marker{display:none}
+.site-nav-dropdown summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.site-nav-children{position:absolute;inset-inline-start:0;top:100%;z-index:20;min-width:180px;max-width:min(300px,80vw);padding:8px 14px;border:1px solid #4d5976;border-radius:8px;background:#17131b;color:#fff;box-shadow:0 8px 24px #0005}
+.site-nav-children a{display:block;white-space:normal;overflow-wrap:anywhere;padding:12px 0;color:#f6f5fc}
+.site-nav-children a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.visual-nav-child{margin-inline-start:24px;padding-inline-start:12px;border-inline-start:2px solid #8f82c9}
+@media(max-width:760px){.site-nav:has(.site-nav-group){overflow:visible;white-space:normal;flex-wrap:wrap;align-items:flex-start}.site-nav-group{flex-wrap:wrap}.site-nav-dropdown[open]{flex-basis:100%}.site-nav-children{position:static;box-shadow:none;min-width:140px;max-width:100%}}
