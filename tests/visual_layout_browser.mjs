@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 
 const directory=mkdtempSync(join(tmpdir(),'visual-layout-browser-'));
 try {
+    copyFileSync(fileURLToPath(new URL('../public/assets/visual-widgets.js',import.meta.url)),join(directory,'widgets.js'));
     copyFileSync(fileURLToPath(new URL('../public/assets/visual-layout-editor.js',import.meta.url)),join(directory,'editor.js'));
     copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
     copyFileSync(fileURLToPath(new URL('../public/assets/visual-navigation.js',import.meta.url)),join(directory,'navigation.js'));
@@ -20,7 +21,7 @@ try {
 <button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
-</form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
+</form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
 (async () => {
     const q=s=>document.querySelector(s);
@@ -272,6 +273,24 @@ try {
         disclosure.querySelector('summary').click();
         check(!disclosure.open&&accordion().items[0].open,'preview disclosure does not mutate saved state');
         check(q('.structured-callout').textContent.includes('Helpful notice'),'callout preview');
+        click('[data-preview-toggle]');
+        addRootWidget('Tabs');
+        const tabs=()=>layout().rows[0].columns[0].elements[4];
+        check(tabs().type==='tabs','create tabs');
+        Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='Add tab').click();
+        check(tabs().items.length===2,'add tab');
+        addRootWidget('Carousel');
+        const slides=()=>layout().rows[0].columns[0].elements[5];
+        check(slides().type==='carousel','create carousel');
+        Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='Add carousel image').click();
+        check(slides().items.length===2,'add carousel slide');
+        click('[data-preview-toggle]');
+        const tabButtons=q('.structured-tab-list').querySelectorAll('[role=tab]');
+        check(tabButtons.length===2&&tabButtons[0].getAttribute('aria-selected')==='true','tabs enhanced');
+        tabButtons[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+        check(tabButtons[1].getAttribute('aria-selected')==='true'&&q('.structured-tabs [role=tabpanel]').hidden,'keyboard tabs switch panels');
+        check(q('.structured-carousel-track').children.length===2&&q('.structured-carousel-controls').children.length===2,'carousel navigation controls');
+        check(q('.structured-carousel-track img').getAttribute('src')==='/admin/design/asset/'+slides().items[0].asset_id,'carousel uses private image route');
         click('[data-preview-toggle]');
         const revisionForm=q('#publish').closest('form');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
