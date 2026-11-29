@@ -85,6 +85,9 @@ final class SourceHttpRequestLock
                 || $metadata['ino'] !== $pathMetadata['ino']
                 || $metadata['dev'] !== $pathMetadata['dev']
                 || ($metadata['mode'] & 0077) !== 0
+                || ($pathMetadata['mode'] & 0077) !== 0
+                || $metadata['nlink'] !== 1
+                || $pathMetadata['nlink'] !== 1
                 || $metadata['size'] !== 0) {
                 throw new RuntimeException('The source HTTP request lock changed or is not private.');
             }
@@ -99,7 +102,10 @@ final class SourceHttpRequestLock
             $current = @lstat($lockFile);
             if (!is_array($current) || is_link($lockFile)
                 || $metadata['ino'] !== $current['ino']
-                || $metadata['dev'] !== $current['dev']) {
+                || $metadata['dev'] !== $current['dev']
+                || $current['nlink'] !== 1
+                || ($current['mode'] & 0077) !== 0
+                || $current['size'] !== 0) {
                 throw new RuntimeException('Source HTTP request lock was replaced during acquisition.');
             }
             return $handle;
