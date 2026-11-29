@@ -1126,3 +1126,18 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
 .vl-pad-62{padding:62px}
 .vl-pad-63{padding:63px}
 .vl-pad-64{padding:64px}
+
+/* Structured image alignment and semantic divider controls. */
+.structured-image.vl-image-left,.visual-image.vl-image-left{margin-inline:0 auto}
+.structured-image.vl-image-center,.visual-image.vl-image-center{margin-inline:auto}
+.structured-image.vl-image-right,.visual-image.vl-image-right{margin-inline:auto 0}
+.structured-divider{display:block;flex-shrink:0;margin:8px auto;max-width:100%;height:0;border:0;border-top-style:solid;border-top-color:currentColor;background:none}
+.vl-rule-1{border-top-width:1px}
+.vl-rule-2{border-top-width:2px}
+.vl-rule-3{border-top-width:3px}
+.vl-rule-4{border-top-width:4px}
+.vl-rule-5{border-top-width:5px}
+.vl-rule-6{border-top-width:6px}
+.vl-rule-7{border-top-width:7px}
+.vl-rule-8{border-top-width:8px}
+h2.structured-text,h3.structured-text,h4.structured-text,h2.visual-preview-text,h3.visual-preview-text,h4.visual-preview-text{margin:0}
