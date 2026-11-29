@@ -694,4 +694,18 @@ foreach (['line_height'=>23,'letter_spacing'=>-3,'style'=>'url(evil)','transform
 }
 designCheck(str_contains($builder,'function extractTextStyle')&&str_contains($builder,'function allTextWidgets')
     &&str_contains($studioCSS,'.vl-leading-18{line-height:1.8}'),'Reusable text style and extended typography controls');
+
+$linked=$typographyLayout;
+$linked['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_text_style']='heading';
+designCheck($layoutClass::decode(json_encode($linked,JSON_THROW_ON_ERROR))===$linked
+    &&str_contains($renderer::render($linked,[99]),'vl-global-text-heading'),'Linked text style round trip');
+$styles=\AdultCore\Design\GlobalTextStyles::defaults();
+$styles['heading']['color']='#123456';
+designCheck(str_contains(\AdultCore\Design\GlobalTextStyles::css($styles),'.structured-text.vl-global-text-heading{font-family:Georgia,serif;font-weight:700;color:#123456;line-height:1.2}'),'Global styles generate fixed safe CSS');
+$styles['heading']['color']='red;display:none';
+$refused=false;try {\AdultCore\Design\GlobalTextStyles::validate($styles);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Invalid global CSS rejected');
+$linked['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_text_style']='custom-css';
+$refused=false;try {$layoutClass::validate($linked);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Unknown linked style rejected');
 echo "Passed $checks visual-design safety checks.\n";
