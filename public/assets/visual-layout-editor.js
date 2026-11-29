@@ -506,6 +506,18 @@
         node.append(track);const scope=el('div',null);scope.append(node);window.AdultCoreVisualWidgets?.enhance(scope);
         return node;
     }
+    const memberActionLabels={join:'Get access',login:'Sign in',account:'My account',library:'My library',recover:'Recover account'};
+    function memberLinksPreview(item){
+        const node=el('section',null,'structured-member-links vl-bg-'+item.background+' vl-align-'+item.align);
+        const nav=el('div',null,'structured-member-actions');
+        item.actions.forEach(action=>nav.append(el('span',memberActionLabels[action],'structured-button vl-button-outline')));
+        node.append(el('h3',item.title),el('div',item.body,'structured-widget-body'),nav);return node;
+    }
+    function benefitsPreview(item){
+        const node=el('section',null,'structured-benefits vl-benefits-'+item.variant),list=el('ul',null);
+        item.items.forEach(value=>list.append(el('li',value)));
+        node.append(el('h3',item.title),list);return node;
+    }
     function accordionPreview(item){
         const group=el('div',null,'structured-accordion vl-accordion-'+item.variant);
         for(const entry of item.items){
@@ -532,6 +544,8 @@
             const image=selectedImage();if(!image)return false;
             column.elements.splice(index,0,{type,items:[image],height:320,fit:'contain'});
         }
+        else if(type==='member_links')column.elements.splice(index,0,{type,title:'Member access',body:'Manage your membership or sign in.',actions:['join','login','account','library'],background:'ink',align:'center'});
+        else if(type==='benefits')column.elements.splice(index,0,{type,title:'Membership information',items:['Describe an included benefit'],variant:'check'});
         else if(type==='accordion')column.elements.splice(index,0,{type,items:[{title:'Frequently asked question',body:'Add your answer here.',open:false}],variant:'outlined'});
         else if(type==='callout')column.elements.splice(index,0,{type,title:'Important information',body:'Add a note for your visitors.',background:'plum',align:'left'});
         else if(type==='container')column.elements.splice(index,0,{type,elements:[],direction:'stack',gap:12,padding:16,background:'none'});
@@ -789,6 +803,10 @@
             col.append(tabsPreview(item));
         }else if(item.type==='carousel'){
             col.append(carouselPreview(item));
+        }else if(item.type==='member_links'){
+            col.append(memberLinksPreview(item));
+        }else if(item.type==='benefits'){
+            col.append(benefitsPreview(item));
         }else if(item.type==='accordion'){
             col.append(accordionPreview(item));
         }else if(item.type==='callout'){
@@ -1088,6 +1106,36 @@
                     if(item.items.length>=8){say('Carousel limit is eight images.');return false;}
                     const image=selectedImage();if(!image)return false;item.items.push(image);
                 })));
+            } else if(item.type==='member_links') {
+                card.append(memberLinksPreview(item),
+                    stringControl('Member panel title',item.title,120,validWidgetTitle,v=>{item.title=v;}),
+                    widgetBodyControl('Member panel body',item.body,v=>{item.body=v;}),
+                    choiceControl('Member panel background',['none','ink','slate','plum','burgundy','ivory'],item.background,v=>{item.background=v;}),
+                    choiceControl('Member panel alignment',['left','center','right'],item.align,v=>{item.align=v;}));
+                for(const [action,label] of Object.entries(memberActionLabels)){
+                    const wrap=el('label',label),input=el('input',null);input.type='checkbox';input.checked=item.actions.includes(action);
+                    input.addEventListener('change',()=>change(()=>{
+                        if(input.checked){if(!item.actions.includes(action))item.actions.push(action);}
+                        else if(item.actions.length>1)item.actions=item.actions.filter(a=>a!==action);
+                        else{input.checked=true;say('Keep at least one membership link.');return false;}
+                    }));
+                    wrap.append(input);card.append(wrap);
+                }
+            } else if(item.type==='benefits') {
+                card.append(benefitsPreview(item),
+                    stringControl('Benefits title',item.title,120,validWidgetTitle,v=>{item.title=v;}),
+                    choiceControl('Benefits style',['plain','check','outlined'],item.variant,v=>{item.variant=v;}));
+                item.items.forEach((value,i)=>{
+                    const line=el('div',null,'visual-toolbar');
+                    line.append(stringControl('Benefit '+(i+1),value,240,v=>v.trim()!==''&&new TextEncoder().encode(v).length<=240&&!/[\x00-\x1f\x7f]/.test(v),v=>{item.items[i]=v;}),
+                        button('↑',()=>change(()=>move(item.items,i,-1))),button('↓',()=>change(()=>move(item.items,i,1))));
+                    if(item.items.length>1)line.append(button('Remove benefit',()=>change(()=>{item.items.splice(i,1);})));
+                    card.append(line);
+                });
+                card.append(button('Add benefit',()=>change(()=>{
+                    if(item.items.length>=8){say('Benefits limit is eight.');return false;}
+                    item.items.push('Describe another benefit');
+                })));
             } else if(item.type==='accordion') {
                 card.append(accordionPreview(item),choiceControl('Accordion style',['plain','outlined','filled'],item.variant,v=>{item.variant=v;}));
                 item.items.forEach((entry,i)=>{
@@ -1146,7 +1194,7 @@
             col.append(card);
         });
         const add=el('div',null,'visual-toolbar');
-        [['Text','text'],['Image','image'],['Spacer','spacer'],['Divider','divider'],['Button','button'],['Gallery','gallery'],['Tabs','tabs'],['Carousel','carousel'],['Accordion','accordion'],['Callout','callout'],['Container','container']].filter(([,type])=>type!=='container'||column.type!=='container').forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
+        [['Text','text'],['Image','image'],['Spacer','spacer'],['Divider','divider'],['Button','button'],['Gallery','gallery'],['Tabs','tabs'],['Carousel','carousel'],['Member links','member_links'],['Benefits','benefits'],['Accordion','accordion'],['Callout','callout'],['Container','container']].filter(([,type])=>type!=='container'||column.type!=='container').forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
         col.append(add);
         col.addEventListener('dragover',e=>{if(drag)e.preventDefault();});
         col.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();drop(ri,ci,column.elements.length,column);});
@@ -1164,7 +1212,7 @@
         if(!drag||Number.isInteger(drag.rowIndex))return;
         if(drag.palette){
             const type=drag.palette;drag=null;
-            if(column&&['text','image','divider','spacer','button','gallery','tabs','carousel','accordion','callout','container'].includes(type))change(()=>addElement(column,type,index));
+            if(column&&['text','image','divider','spacer','button','gallery','tabs','carousel','member_links','benefits','accordion','callout','container'].includes(type))change(()=>addElement(column,type,index));
             return;
         }
         const source=drag.source;
