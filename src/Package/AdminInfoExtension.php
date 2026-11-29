@@ -12,7 +12,8 @@ final class AdminInfoExtension
 {
     public const API='admin-info-v1';
     public const PATH='extension.json';
-    public const MAX_BYTES=8192;
+    // Match the shared bounded capture reader; never expand its security limit.
+    public const MAX_BYTES=4096;
 
     public static function declared(array $manifest): bool
     {

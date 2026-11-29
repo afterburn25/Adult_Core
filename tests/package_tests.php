@@ -261,6 +261,9 @@ try {
     $badInfo=$fixtureDir.'/info-bad.zip';
     packageFixture($badInfo,$infoManifest,['extension.json'=>'{"schema":"admin-info-v1","title":"Bad","items":[{"label":"x","value":"y","url":"https://example.test"}]}'],$privateKey);
     expectRefusal('Unrecognized extension action or field denied',fn()=> $verifier->inspect($badInfo));
+    $oversizeInfo=$fixtureDir.'/info-oversized.zip';
+    packageFixture($oversizeInfo,$infoManifest,['extension.json'=>$infoRaw.str_repeat(' ',4096)],$privateKey);
+    expectRefusal('Descriptor larger than private reader limit rejected at ZIP admission',fn()=> $verifier->inspect($oversizeInfo));
     $store->install($infoZip,'lite',$caps);
     verifyPackageTest('Disabled extension provides no panels',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $store->changeStatus('module','info-panel',true,'lite',$caps);
