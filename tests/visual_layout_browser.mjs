@@ -255,6 +255,17 @@ try {
         check(!nudgeKey('ArrowLeft',true)&&JSON.stringify(layout())===edgeBaseline,'keyboard nudge clamps to canvas edge');
         click('[data-action="undo"]');
         check(JSON.stringify(layout())===alignBaseline,'boundary no-op does not add undo entry');
+        const layerPanel=()=>q('[data-free-layer-tools]');
+        const layerBaseline=JSON.stringify(layout());
+        layerPanel().querySelector('[data-free-layer-select="0"]').click();
+        check(q('[data-free-widget-index="0"]').classList.contains('visual-free-widget-selected')&&JSON.stringify(layout())===layerBaseline,'layer selection highlights without draft edit');
+        const layerSelect=layerPanel().querySelector('[data-free-layer-level="0"]');
+        layerSelect.value='4';layerSelect.dispatchEvent(new Event('change',{bubbles:true}));
+        check(freeGroup().elements[0].placement.layer===4&&layerPanel().open,'layer panel changes layer and remains open');
+        check(layerPanel().querySelector('[data-free-layer-select]').dataset.freeLayerSelect==='0','layer panel sorts frontmost first');
+        check(document.activeElement===layerPanel().querySelector('[data-free-layer-level="0"]'),'layer control focus retained');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===layerBaseline&&!q('.visual-free-widget-selected'),'undo layer edit clears stale selection');
         const groupTools=()=>q('[data-free-group-tools]');
         const groupAction=key=>groupTools().querySelector('[data-free-group-action="'+key+'"]').click();
         const selectGroup=()=>Array.from(groupTools().querySelectorAll('[data-free-group-select]')).slice(0,2).forEach(c=>{c.checked=true;});
@@ -302,6 +313,10 @@ try {
         click('[data-preview-size="desktop"]');
         click('[data-inline-preview]');
         const directAlignmentBaseline=JSON.stringify(layout());
+        layerPanel().querySelector('[data-free-layer-select="0"]').click();
+        check(q('.vl-container-free [data-free-widget-index="0"]').classList.contains('visual-free-widget-selected'),'direct layer selection highlights widget');
+        Array.from(layerPanel().querySelectorAll('button')).find(b=>b.textContent==='Clear layer selection').click();
+        check(!q('.visual-free-widget-selected')&&JSON.stringify(layout())===directAlignmentBaseline,'clear layer selection does not edit draft');
         click('.vl-container-free [data-free-align="right"]');
         check(freeGroup().elements[0].placement.x===40,'direct canvas horizontal alignment');
         click('[data-action="undo"]');
@@ -333,7 +348,7 @@ try {
         click('[data-action="undo"]');
         check(JSON.stringify(layout())===directAlignmentBaseline,'undo direct pointer geometry');
         click('[data-preview-size="phone"]');
-        check(!q('[data-free-alignment]')&&!q('[data-free-group-tools]')&&!q('.visual-free-move')&&!q('[data-free-grid-step]'),'phone canvas does not expose inactive absolute positioning');
+        check(!q('[data-free-alignment]')&&!q('[data-free-group-tools]')&&!q('.visual-free-move')&&!q('[data-free-grid-step]')&&!q('[data-free-layer-tools]'),'phone canvas does not expose inactive absolute positioning');
         click('[data-preview-size="desktop"]');
         const inline=q('.visual-preview-text[contenteditable]');
         check(inline!==null&&inline.getAttribute('contenteditable')==='plaintext-only','direct canvas text editable');

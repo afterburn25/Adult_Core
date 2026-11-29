@@ -14,7 +14,7 @@
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop', selectedCanvasImage=null, copiedWidget=null;
-    let gridStep=0,smartSnap=false;
+    let gridStep=0,smartSnap=false,selectedLayerWidget=null;
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
@@ -745,6 +745,49 @@
             stage.style.removeProperty('background-image');stage.style.removeProperty('background-size');
         }
     }
+    function freeLayerTools(group,stage,visibleOnly=false){
+        const panel=el('details',null,'visual-free-layer-tools');
+        panel.dataset.freeLayerTools='1';
+        panel.append(el('summary','Canvas layers'));
+        const entries=group.elements.map((item,index)=>({item,index,p:placement(item,index)}))
+            .filter(e=>!visibleOnly||visibleOn(e.item,viewport))
+            .sort((a,b)=>b.p.layer-a.p.layer||b.index-a.index);
+        panel.open=entries.some(e=>e.item===selectedLayerWidget);
+        function highlight(item){
+            selectedLayerWidget=item;
+            for(const node of canvas.querySelectorAll('.visual-free-widget-selected'))node.classList.remove('visual-free-widget-selected');
+            for(const select of canvas.querySelectorAll('[data-free-layer-select]'))select.setAttribute('aria-pressed','false');
+            const entry=entries.find(e=>e.item===item);
+            if(!entry)return;
+            stage.querySelector(':scope > [data-free-widget-index="'+entry.index+'"]')?.classList.add('visual-free-widget-selected');
+            panel.querySelector('[data-free-layer-select="'+entry.index+'"]')?.setAttribute('aria-pressed','true');
+        }
+        panel.append(button('Clear layer selection',()=>highlight(null)));
+        for(const entry of entries){
+            const row=el('div',null,'visual-toolbar');
+            const choose=button('Widget '+(entry.index+1)+' ('+entry.item.type+')',()=>highlight(entry.item));
+            choose.dataset.freeLayerSelect=String(entry.index);
+            choose.setAttribute('aria-pressed',String(selectedLayerWidget===entry.item));
+            const label=el('label','Layer ');
+            const level=el('select',null);level.dataset.freeLayerLevel=String(entry.index);
+            level.setAttribute('aria-label','Layer of widget '+(entry.index+1));
+            for(let i=0;i<=5;i++)level.add(new Option(String(i),String(i)));
+            level.value=String(entry.p.layer);
+            level.addEventListener('change',()=>{
+                const value=Number(level.value);
+                if(!Number.isInteger(value)||value<0||value>5)return;
+                const p=placement(entry.item,entry.index);
+                if(value===p.layer)return;
+                selectedLayerWidget=entry.item;
+                change(()=>{entry.item.placement={...p,layer:value};});
+                const selected=canvas.querySelector('[data-free-layer-select][aria-pressed="true"]');
+                selected?.closest('.visual-toolbar')?.querySelector('[data-free-layer-level]')?.focus({preventScroll:true});
+            });
+            label.append(level);row.append(choose,label);panel.append(row);
+        }
+        panel.append(el('small','Frontmost layers first. Equal layers follow reverse document order. Select a widget to outline it without changing its layout.'));
+        return panel;
+    }
     function freeGroupTools(group,visibleOnly=false){
         const panel=el('details',null,'visual-free-group-tools');
         panel.dataset.freeGroupTools='1';
@@ -865,6 +908,10 @@
             if(!interactive&&!visibleOn(child,viewport))return;
             const holder=el('div',null,'structured-container-item');
             const initial=placement(child,index);
+            if(pointerEditing){
+                holder.dataset.freeWidgetIndex=String(index);
+                holder.classList.toggle('visual-free-widget-selected',selectedLayerWidget===child);
+            }
             applyPlacement(holder,initial);
             previewElement(holder,child,interactive);
             if(pointerEditing){
@@ -1039,7 +1086,7 @@
                     const paste=button('Paste into free canvas',()=>change(()=>pasteWidget(item,item.elements.length)));
                     paste.dataset.freeCanvasPaste='1';
                     col.append(paste);
-                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),freeGroupTools(item,true));
+                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),freeGroupTools(item,true),freeLayerTools(item,stage,true));
                 }
                 return;
             }
@@ -1398,9 +1445,10 @@
                     control('Container padding',0,64,item.padding,v=>{item.padding=v;}),
                     choiceControl('Container background',['none','ink','slate','plum','burgundy','ivory'],item.background,v=>{item.background=v;}));
                 if(item.direction==='free'){
+                    const stage=canvasStage(item,true);
                     card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
                         el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
-                        gridControls(),smartSnapControls(),canvasStage(item,true),freeGroupTools(item));
+                        gridControls(),smartSnapControls(),stage,freeGroupTools(item),freeLayerTools(item,stage));
                 }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){
