@@ -167,6 +167,11 @@ try{
     $globalLayouts->publish('header',2);
     $globalLayouts->save('header',json_encode($pageDraft,JSON_THROW_ON_ERROR),2);
     $globalLayouts->save('footer',json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
+    \AdultCore\Design\GlobalVisualLayoutHistory::migrate($pdo);
+    $globalHistory=new \AdultCore\Design\GlobalVisualLayoutHistory($pdo);
+    $globalLayouts->save('header',json_encode($layoutDocument,JSON_THROW_ON_ERROR),3);
+    $globalHistory->restore('header',4,3);
+    $beforeGlobalHistory=$globalHistory->all('header');
     $beforeGlobalDraft=$globalLayouts->load('header');
     $beforeGlobalPublication=$globalLayouts->snapshot('header');
     $beforeGlobalFooter=$globalLayouts->load('footer');
@@ -546,6 +551,10 @@ try{
         && (new \AdultCore\Design\VisualLayoutHistory($pdo))->all($layoutPage)===$beforeVisualHistory
         && array_map('intval',array_column($beforeVisualHistory,'revision'))===[4,3,2],
         'Private visual draft revision history survives encrypted recovery');
+    verifyRecovery(\AdultCore\Design\GlobalVisualLayoutHistory::installed($pdo)
+        &&(new \AdultCore\Design\GlobalVisualLayoutHistory($pdo))->all('header')===$beforeGlobalHistory
+        &&array_map('intval',array_column($beforeGlobalHistory,'revision'))===[5,4,3],
+        'Private shared-region revision history survives encrypted recovery');
     $restoredGlobalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
     verifyRecovery(\AdultCore\Design\GlobalVisualLayouts::installed($pdo)
         &&$restoredGlobalLayouts->load('header')===$beforeGlobalDraft
