@@ -197,6 +197,7 @@ final class SiteAdminController
             VisualLayoutDrafts::migrate($pdo);
             VisualLayoutPublication::migrate($pdo);
             PageVisualLayouts::migrate($pdo);
+            PageVisualLayouts::migratePublication($pdo);
             MemberSchema::migrate($pdo);
             StaffSchema::migrate($pdo);
             MemberEmailSchema::migrate($pdo);
@@ -228,6 +229,7 @@ final class SiteAdminController
             'Private visual layout drafts'=>VisualLayoutDrafts::VERSION,
             'Visual layout publication snapshots'=>VisualLayoutPublication::VERSION,
             'Individual page visual drafts'=>PageVisualLayouts::VERSION,
+            'Individual page layout publication'=>PageVisualLayouts::PUBLICATION_VERSION,
             'Member accounts'=>MemberSchema::VERSION,
             'Restricted staff accounts'=>StaffSchema::VERSION,
             'Member email confirmation'=>MemberEmailSchema::VERSION,
