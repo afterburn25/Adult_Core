@@ -120,6 +120,7 @@
         if(count>=200||column.elements.length>=20){say('Element limit reached.');return false;}
         if(type==='text')column.elements.push({type,text:'Edit this text',size:24,align:'left'});
         else if(type==='spacer')column.elements.push({type,height:24});
+        else if(type==='divider')column.elements.push({type,width:100,weight:1,color:'inherit'});
         else {
             const asset=Number(assets.value);
             if(!Number.isSafeInteger(asset)||asset<1){say('Select a design image first.');return false;}
@@ -140,7 +141,7 @@
                     const col=el('div',null,'visual-preview-column');
                     for(const item of column.elements){
                         if(item.type==='text'){
-                            const node=el('div',item.text,'visual-preview-text');
+                            const node=el(['h2','h3','h4'].includes(item.heading)?item.heading:'div',item.text,'visual-preview-text');
                             node.style.fontSize=item.size+'px';node.style.textAlign=item.align;
                             textAppearance(node,item);
                             col.append(node);
@@ -148,7 +149,10 @@
                             if(!Number.isSafeInteger(item.asset_id)||item.asset_id<1)continue;
                             const img=el('img',null,'visual-image');
                             img.src='/admin/design/asset/'+item.asset_id;
-                            img.alt=item.alt;img.style.width=item.width+'%';col.append(img);
+                            img.alt=item.alt;img.style.width=item.width+'%';img.classList.add('vl-image-'+(item.align??'center'));col.append(img);
+                        }else if(item.type==='divider'){
+                            const line=el('hr',null,'structured-divider vl-width-'+item.width+' vl-rule-'+item.weight+' vl-color-'+item.color);
+                            col.append(line);
                         }else if(item.type==='spacer'){
                             const spacer=el('div',null);spacer.style.height=item.height+'px';
                             spacer.setAttribute('aria-hidden','true');col.append(spacer);
@@ -241,9 +245,10 @@
                         card.append(text,control('Font size',12,96,item.size,v=>{item.size=v;}),align,
                             choiceControl('Typeface',['inherit','sans','serif','mono'],item.font??'inherit',v=>{item.font=v;}),
                             choiceControl('Text color',['inherit','white','ink','gold','rose','violet','muted'],item.color??'inherit',v=>{item.color=v;}),
-                            choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}));
+                            choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}),
+                            choiceControl('Text role',['body','h2','h3','h4'],item.heading??'body',v=>{item.heading=v;}));
                     } else if(item.type==='image') {
-                        const img=el('img',null,'visual-image');img.alt=item.alt;
+                        const img=el('img',null,'visual-image');img.alt=item.alt;img.classList.add('vl-image-'+(item.align??'center'));
                         img.src='/admin/design/asset/'+item.asset_id;img.style.width=item.width+'%';
                         const alt=el('input',null);alt.value=item.alt;alt.maxLength=240;alt.setAttribute('aria-label','Image alternative text');
                         alt.addEventListener('change',()=>{
@@ -269,7 +274,13 @@
                             const w=parseInt(img.style.width,10);if(w!==item.width)change(()=>{item.width=w;});
                         });
                         resize.addEventListener('pointercancel',()=>{start=null;img.style.width=item.width+'%';});
-                        card.append(img,resize,control('Image width (%)',10,100,item.width,v=>{item.width=v;}),alt);
+                        card.append(img,resize,control('Image width (%)',10,100,item.width,v=>{item.width=v;}),alt,
+                            choiceControl('Image alignment',['left','center','right'],item.align??'center',v=>{item.align=v;}));
+                    } else if(item.type==='divider') {
+                        const line=el('hr',null,'structured-divider vl-width-'+item.width+' vl-rule-'+item.weight+' vl-color-'+item.color);
+                        card.append(line,control('Divider width (%)',10,100,item.width,v=>{item.width=v;}),
+                            control('Thickness',1,8,item.weight,v=>{item.weight=v;}),
+                            choiceControl('Color',['inherit','white','ink','gold','rose','violet','muted'],item.color,v=>{item.color=v;}));
                     } else if(item.type==='spacer') {
                         const spacer=el('div','Spacer','visual-spacer');spacer.style.minHeight=item.height+'px';
                         card.append(spacer,control('Height',4,160,item.height,v=>{item.height=v;}));
@@ -279,7 +290,7 @@
                     col.append(card);
                 });
                 const add=el('div',null,'visual-toolbar');
-                [['Text','text'],['Image','image'],['Spacer','spacer']].forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
+                [['Text','text'],['Image','image'],['Spacer','spacer'],['Divider','divider']].forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
                 col.append(add);
                 col.addEventListener('dragover',e=>{if(drag)e.preventDefault();});
                 col.addEventListener('drop',e=>{e.preventDefault();drop(ri,ci,column.elements.length);});
