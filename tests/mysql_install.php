@@ -684,10 +684,29 @@ try {
     if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Unpublished homepage exposed layout image.');
     $pdo->exec("UPDATE ac_pages SET status='published' WHERE slug='home'");
     $publication->unpublish(3);
-    if ($publication->snapshot()!==null||$design->publicAsset($layoutImage)!==null||$drafts->load()!==['revision'=>3,'layout'=>$withImage]) {
+    \AdultCore\Design\VisualPageTemplates::migrate($pdo);
+    $templates=new \AdultCore\Design\VisualPageTemplates($pdo);
+    $templateId=$templates->saveFromDraft(null,null,3,'Saved home');
+    if ($templates->get($templateId)!==['name'=>'Saved home','layout'=>$withImage]) throw new RuntimeException('Local template lost image reference.');
+    $portable=\AdultCore\Design\VisualPageTemplates::portable($withImage);
+    $portableId=$templates->import('Portable home',json_encode($portable,JSON_THROW_ON_ERROR));
+    if ($templates->get($portableId)['layout']!==$portable||\AdultCore\Design\VisualLayoutPublication::imageIds($portable)!==[]) throw new RuntimeException('Portable template retained local assets.');
+    $refused=false;
+    try {$templates->import('Invalid import',json_encode($withImage,JSON_THROW_ON_ERROR));} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'local image IDs');}
+    if (!$refused) throw new RuntimeException('Foreign local image references accepted.');
+    $refused=false;
+    try {$templates->apply($portableId,null,null,2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$drafts->load()['revision']!==3) throw new RuntimeException('Stale template apply accepted.');
+    $templates->apply($portableId,null,null,3);
+    if ($drafts->load()!==['revision'=>4,'layout'=>$portable]||$publication->snapshot()!==null) throw new RuntimeException('Template apply changed publication or failed to save draft.');
+    $templates->delete($templateId);
+    $templates->delete($portableId);
+    if ($templates->all()!==[]||$drafts->load()['layout']!==$portable) throw new RuntimeException('Template deletion altered applied copy.');
+
+    if ($publication->snapshot()!==null||$design->publicAsset($layoutImage)!==null||$drafts->load()!==['revision'=>4,'layout'=>$portable]) {
         throw new RuntimeException('Removing published snapshot failed to retain private draft or revoke public image.');
     }
-    $drafts->save($layoutJson,3);
+    $drafts->save($layoutJson,4);
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$layoutImage]);
     $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
 
@@ -2673,7 +2692,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
