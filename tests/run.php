@@ -355,6 +355,50 @@ try {
 } catch (RuntimeException) {
     assertCheck('Atomic secret file refuses overwrite', true);
 }
+// A final secure writer must not rely on an earlier host preflight if
+// another process redirects the config directory before publication.
+$realPrivate=$testRoot.'/real-private';
+$redirected=$testRoot.'/redirected-private';
+mkdir($realPrivate,0700);
+if (!symlink($realPrivate,$redirected)) {
+    throw new RuntimeException('Cannot construct redirected atomic-secret fixture.');
+}
+try {
+    try {
+        AtomicFile::write($redirected.'/app-key.php','synthetic-private-secret');
+        assertCheck('Atomic writer refuses redirected private directory',false);
+    } catch(RuntimeException) {
+        assertCheck('Atomic writer refuses redirected private directory',true);
+    }
+    assertCheck('Redirected writer created no app secret in its target',
+        !file_exists($realPrivate.'/app-key.php'));
+} finally {
+    unlink($redirected);
+}
+$unsafePrivate=$testRoot.'/unsafe-private';
+mkdir($unsafePrivate,0700);
+chmod($unsafePrivate,0777);
+clearstatcache(true,$unsafePrivate);
+try {
+    try {
+        AtomicFile::write($unsafePrivate.'/database.php','synthetic-db-credentials');
+        assertCheck('Atomic writer refuses world-writable directory',false);
+    } catch(RuntimeException) {
+        assertCheck('Atomic writer refuses world-writable directory',true);
+    }
+    assertCheck('World-writable directory received no partial secret',
+        !file_exists($unsafePrivate.'/database.php'));
+} finally {
+    chmod($unsafePrivate,0700);
+    clearstatcache(true,$unsafePrivate);
+}
+AtomicFile::write($unsafePrivate.'/database.php','synthetic-owner-only-data');
+assertCheck('Restored private directory permits secure atomic publication',
+    file_get_contents($unsafePrivate.'/database.php')==='synthetic-owner-only-data'
+    &&(fileperms($unsafePrivate.'/database.php') & 0077)===0);
+unlink($unsafePrivate.'/database.php');
+rmdir($unsafePrivate);
+rmdir($realPrivate);
 $limiter = new InstallRateLimiter($testRoot);
 for ($i = 0; $i < 5; $i++) {
     $limiter->consume('127.0.0.1');
