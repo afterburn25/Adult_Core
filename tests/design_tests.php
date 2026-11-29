@@ -453,4 +453,25 @@ foreach ([
 $customNavPage=Layout::site('About','Body',[['slug'=>'about','title'=>'About <us>']],'Local Studio',false,[],false,'about');
 designCheck(str_contains($customNavPage,'About &lt;us&gt;')&&str_contains($customNavPage,'href="/members/login"'),
     'Custom labels are escaped and account links remain available');
+
+$nestedMenu=[['page_id'=>42,'label'=>'Parent'],['page_id'=>99,'label'=>'Child','parent_id'=>42]];
+designCheck($navClass::decode(json_encode($nestedMenu,JSON_THROW_ON_ERROR))===$nestedMenu,'Dropdown menu preserves parent relationship');
+foreach ([
+    [['page_id'=>42,'label'=>'A','parent_id'=>42]],
+    [['page_id'=>42,'label'=>'A','parent_id'=>99]],
+    [['page_id'=>42,'label'=>'A','parent_id'=>99],['page_id'=>99,'label'=>'B','parent_id'=>42]],
+    [['page_id'=>42,'label'=>'A'],['page_id'=>99,'label'=>'B','parent_id'=>42],['page_id'=>100,'label'=>'C','parent_id'=>99]],
+    [['page_id'=>42,'label'=>'A'],['page_id'=>99,'label'=>'B','parent_id'=>'42']]
+] as $badMenu) {
+    $rejected=false;
+    try {$navClass::decode(json_encode($badMenu,JSON_THROW_ON_ERROR));} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid dropdown relationship refused');
+}
+$dropdownPage=Layout::site('Child','Body',[['slug'=>'parent','title'=>'Parent <link>','children'=>[['slug'=>'child','title'=>'Child <link>']]]],'Local Studio',false,[],false,'child');
+designCheck(str_contains($dropdownPage,'<details class="site-nav-dropdown" open>')
+    &&str_contains($dropdownPage,'href="/p/child" aria-current="page"')
+    &&str_contains($dropdownPage,'Parent &lt;link&gt;')&&str_contains($dropdownPage,'Child &lt;link&gt;'),
+    'Active child opens native dropdown and labels are escaped');
+designCheck(str_contains($studioCSS,'.site-nav-children')&&str_contains($studioCSS,'.visual-nav-child'),
+    'Dropdown and nested navigation editor styles present');
 echo "Passed $checks visual-design safety checks.\n";
