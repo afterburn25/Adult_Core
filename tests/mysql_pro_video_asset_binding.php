@@ -136,12 +136,69 @@ try{
         'Registration preserves pending moderation state');
     $reject(static fn()=> $binding->readHls($id,'master.m3u8'),'Pending asset cannot deliver HLS bytes');
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Pending asset cannot deliver MP4 bytes');
+    $delivery=new PrivateVideoDelivery($root,$pdo);
+    $url='/video/'.$id.'/master.m3u8';
+    $emissions=[];$emit=static function(string $bytes,string $mime)use(&$emissions):void{
+        $emissions[]=[$bytes,$mime];
+    };
+    $reject(static fn()=> $delivery->deliverHls($url,$memberId,$generation,$emit),
+        'Unapproved video cannot be emitted even with synthetic signed license and member eligibility');
+    $check($emissions===[],'Pending video never passes bytes to trusted emitter');
     $pdo->exec("UPDATE ac_media SET review_status='approved' WHERE id=".$id);
     $check($binding->readHls($id,'master.m3u8')===['bytes'=>$master,'mime_type'=>'application/vnd.apple.mpegurl'],
         'Approved test asset reads exact authenticated master bytes');
     $check($binding->readDownloadChunk($id,0)['bytes']===substr($mp4,0,VideoAssetBinding::CHUNK)
         &&$binding->readDownloadChunk($id,1)===['bytes'=>'tail-bytes','offset'=>VideoAssetBinding::CHUNK,'total_bytes'=>strlen($mp4)],
         'Bounded verified MP4 chunks match immutable identity');
+    $delivery->deliverHls($url,$memberId,$generation,
+        static function(string $bytes,string $mime)use(&$emissions,$root,&$lockDenied):void{
+            $emissions[]=[$bytes,$mime];
+            try{
+                $guard=SourceHttpRequestLock::exclusive($root);
+                fclose($guard);
+                $lockDenied=false;
+            }catch(RuntimeException){$lockDenied=true;}
+        });
+    $check($emissions===[[$master,'application/vnd.apple.mpegurl']]
+        &&$lockDenied===true,
+        'Trusted server emitter sees authenticated master bytes under source-maintenance lifetime guard');
+    $delivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$emit);
+    $check(count($emissions)===2
+        &&$emissions[1]=== [str_repeat("\x47",188),'video/mp2t'],
+        'Verified segment delivery returns only registered bytes with fixed MIME');
+
+    $denyDelivery=static function(string $label,?string $path=null,?int $who=null,?int $epoch=null)
+        use($reject,$check,$delivery,$url,$memberId,$generation,$emit,&$emissions):void{
+        $before=count($emissions);
+        $reject(static fn()=>$delivery->deliverHls(
+            $path??$url,$who??$memberId,$epoch??$generation,$emit
+        ),$label);
+        $check(count($emissions)===$before,$label.' cannot emit any bytes');
+    };
+    $denyDelivery('Unauthorized member session generation denied',null,null,$generation+1);
+    $denyDelivery('Unknown member cannot receive HLS',null,999);
+    $denyDelivery('Unknown HLS path refused','/video/'.$id.'/secrets.json');
+    $denyDelivery('Path traversal never accesses private media','/video/'.$id.'/../master.m3u8');
+    $pdo->exec("DELETE FROM ac_age_verifications WHERE user_id=17");
+    $denyDelivery('Revoked age verification blocks video');
+    $pdo->exec("INSERT INTO ac_age_verifications VALUES (17,UTC_TIMESTAMP(),NULL)");
+    $pdo->exec("DELETE FROM ac_performer_records WHERE content_id=42");
+    $denyDelivery('Withdrawn performer consent blocks video');
+    $pdo->exec("INSERT INTO ac_performer_records VALUES (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_content_reports VALUES (42,'open')");
+    $denyDelivery('Open abuse report blocks video');
+    $pdo->exec("DELETE FROM ac_content_reports");
+    $pdo->exec("UPDATE ac_member_password_resets SET session_generation=5 WHERE user_id=17");
+    $denyDelivery('Rotated member password invalidates stale session');
+    $pdo->exec("UPDATE ac_member_password_resets SET session_generation=4 WHERE user_id=17");
+    file_put_contents($root.'/storage/license-cache.json',$deniedLicense);
+    $denyDelivery('Revoked Pro license blocks verified HLS');
+    file_put_contents($root.'/storage/license-cache.json',$validLicense);
+    $_SERVER['HTTP_HOST']='other.example.test';
+    $denyDelivery('Another hostname cannot reuse a signed Pro license');
+    $_SERVER['HTTP_HOST']=$testDomain;
+    $check(count($emissions)===2,'All negative authorization scenarios emitted zero additional bytes');
+
     $reject(static fn()=> $binding->readDownloadChunk($id,2),'Unregistered download chunk denied');
     $reject(static fn()=> $binding->readHls($id,'integrity.json'),'Manifest is not exposed as playback bytes');
     $write($stage.'/master.m3u8',str_replace('1000','9999',$master));
@@ -169,6 +226,7 @@ try{
         'Removing private binding alias restores authenticated internal video reads');
     $pdo->exec("UPDATE ac_media SET review_status='rejected' WHERE id=".$id);
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Revoked media approval blocks subsequent reads');
+    $denyDelivery('Revoked media approval blocks previously authorized video delivery');
     $check(glob($root.'/storage/.video-binding-*')===[],'No unfinished binding stage left behind');
     echo "Passed {$checks} Pro private asset binding SQL checks.\n";
 }finally{
