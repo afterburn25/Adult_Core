@@ -74,6 +74,12 @@ try {
     symlink($keyPath, $alias);
     $reject('License key symlink refused', static fn() => CwpStagingAudit::readKey($alias, dirname(__DIR__)));
     unlink($alias);
+    if (!link($keyPath, $alias)) throw new RuntimeException('Could not create key hard-link fixture.');
+    try {
+        $reject('Multiply linked license key refused', static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
+        $reject('Hard-linked key alias refused', static fn() => CwpStagingAudit::readKey($alias, dirname(__DIR__)));
+    } finally { unlink($alias); }
+    $assert('Single-link key accepted after alias removal', CwpStagingAudit::readKey($keyPath, dirname(__DIR__)) === $key);
     file_put_contents($keyPath, "FIRST-KEY\nSECOND-KEY\n");
     $reject('Multiple keys refused', static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
     $reject('Directory rejected', static fn() => CwpStagingAudit::readKey($outside, dirname(__DIR__)));
@@ -210,6 +216,15 @@ try {
         file_put_contents($badReport,json_encode($invalid,JSON_THROW_ON_ERROR));
         [$exit,$output]=$review([$badReport,...array_slice($reportPaths,1)]);
         $assert('Inconclusive result exits one', $exit===1 && json_decode($output,true,8,JSON_THROW_ON_ERROR)['products'][$invalid['sku']]==='inconclusive');
+        if (!link($reportPaths[0], $linkedReport)) throw new RuntimeException('Could not create report hard-link fixture.');
+        try {
+            [$exit,$output]=$review($reportPaths);
+            $assert('Multiply linked staging report refused', $exit===64);
+            [$exit,$output]=$review([$linkedReport]);
+            $assert('Hard-linked report alias refused', $exit===64);
+        } finally { unlink($linkedReport); }
+        [$exit,$output]=$review($reportPaths);
+        $assert('Single-link reports accepted after alias removal', $exit===0);
         symlink($reportPaths[0],$linkedReport);
         [$exit,$output]=$review([$linkedReport]);
         $assert('Linked report refused', $exit===64);
