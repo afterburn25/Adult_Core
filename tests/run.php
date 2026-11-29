@@ -176,6 +176,34 @@ foreach (['storage', 'config'] as $privateDirectory) {
 }
 assertCheck('Restored actual private trees regain signed access',
     $gate->status() === InstallationGate::READY);
+
+// World-write on the parent defeats owner-only private files because another
+// local account can rename files without reading their original 0600 bytes.
+foreach (['storage', 'config'] as $privateDirectory) {
+    $path = $fixtureRoot . '/' . $privateDirectory;
+    $originalMode = fileperms($path) & 0777;
+    if (!chmod($path, 0777)) {
+        throw new RuntimeException('Cannot prepare world-writable private directory fixture.');
+    }
+    clearstatcache(true, $path);
+    try {
+        assertCheck('Signed site refuses world-writable ' . $privateDirectory,
+            $gate->status() === InstallationGate::INVALID_STATE);
+        try {
+            $gate->assertSiteAccessible();
+            assertCheck('World-writable ' . $privateDirectory . ' denies runtime access', false);
+        } catch (RuntimeException) {
+            assertCheck('World-writable ' . $privateDirectory . ' denies runtime access', true);
+        }
+    } finally {
+        if (!chmod($path, $originalMode)) {
+            throw new RuntimeException('Cannot restore private directory permissions.');
+        }
+        clearstatcache(true, $path);
+    }
+}
+assertCheck('Restored private permissions regain authenticated site access',
+    $gate->status() === InstallationGate::READY);
 try {
     $gate->assertSiteAccessible();
     assertCheck('Site access guard allows completed clean installs', true);
