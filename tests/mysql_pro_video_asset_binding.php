@@ -150,6 +150,7 @@ try{
     $check($binding->readDownloadChunk($id,0)['bytes']===substr($mp4,0,VideoAssetBinding::CHUNK)
         &&$binding->readDownloadChunk($id,1)===['bytes'=>'tail-bytes','offset'=>VideoAssetBinding::CHUNK,'total_bytes'=>strlen($mp4)],
         'Bounded verified MP4 chunks match immutable identity');
+    $lockDenied=false;
     $delivery->deliverHls($url,$memberId,$generation,
         static function(string $bytes,string $mime)use(&$emissions,$root,&$lockDenied):void{
             $emissions[]=[$bytes,$mime];
@@ -230,7 +231,16 @@ try{
     $check(glob($root.'/storage/.video-binding-*')===[],'No unfinished binding stage left behind');
     echo "Passed {$checks} Pro private asset binding SQL checks.\n";
 }finally{
-    $pdo->exec('DROP TABLE IF EXISTS ac_media');
-    $pdo->exec('DROP TABLE IF EXISTS ac_installations');
+    // The integration test owns ONLY its freshly created isolated tables.
+    // Drop all synthetic membership/age/consent tables before the next
+    // disposable MySQL/MariaDB acceptance job uses this connection.
+    foreach ([
+        'ac_member_password_resets','ac_age_verifications',
+        'ac_member_email_confirmations','ac_performer_records',
+        'ac_content_reports','ac_content','ac_users',
+        'ac_media','ac_installations',
+    ] as $table) {
+        $pdo->exec('DROP TABLE IF EXISTS '.$table);
+    }
     $remove($root);
 }
