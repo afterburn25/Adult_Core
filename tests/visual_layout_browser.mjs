@@ -337,6 +337,14 @@ try {
         check(q('.visual-preview-text.vl-text-transform-uppercase')!==null&&q('.vl-leading-18.vl-tracking-n1')!==null,'typography preview classes');
         click('[data-preview-toggle]');
         click('[data-action="undo"]');
+        const linkControl=()=>Array.from(textPanels()[0].querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Linked global text style').querySelector('select');
+        linkControl().value='heading';linkControl().dispatchEvent(new Event('change',{bubbles:true}));
+        check(firstText().global_text_style==='heading','link global text style');
+        click('[data-preview-toggle]');
+        check(q('.visual-preview-text.vl-global-text-heading').style.fontWeight==='700','published global heading preview');
+        click('[data-preview-toggle]');
+        linkControl().value='local';linkControl().dispatchEvent(new Event('change',{bubbles:true}));
+        check(!firstText().global_text_style,'unlink preserves local styles');
         const revisionForm=q('#publish').closest('form');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
         let requests=0;
