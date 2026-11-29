@@ -470,6 +470,27 @@ try {
         throw new RuntimeException('Library deletion modified source draft.');
     }
 
+
+    \AdultCore\Design\VisualNavigation::migrate($pdo);
+    $customNav=new \AdultCore\Design\VisualNavigation($pdo);
+    if ($customNav->publishedMenu()!==null) throw new RuntimeException('Migration changed default navigation.');
+    $navItems=[['page_id'=>$pageTwo,'label'=>'Second custom'],['page_id'=>$pageOne,'label'=>'']];
+    $navJson=json_encode($navItems,JSON_THROW_ON_ERROR);
+    $customNav->save($navJson,1);
+    if ($customNav->publishedMenu()!==null) throw new RuntimeException('Private navigation draft exposed.');
+    $customNav->publish(2);
+    $pdo->prepare("UPDATE ac_pages SET status='published',show_in_menu=1 WHERE id IN (?,?)")->execute([$pageOne,$pageTwo]);
+    if ($customNav->publishedMenu()!==[['slug'=>'layout-fixture-two','title'=>'Second custom'],['slug'=>'layout-fixture-one','title'=>'Layout fixture one']]) throw new RuntimeException('Custom menu order or label incorrect.');
+    $customNav->save('[]',2);
+    if (count($customNav->publishedMenu())!==2) throw new RuntimeException('Draft save modified public menu.');
+    $pdo->prepare("UPDATE ac_pages SET status='draft' WHERE id=?")->execute([$pageTwo]);
+    $pdo->prepare("UPDATE ac_pages SET show_in_menu=0 WHERE id=?")->execute([$pageOne]);
+    if ($customNav->publishedMenu()!==[]) throw new RuntimeException('Hidden or draft page exposed by menu.');
+    $refused=false;
+    try {$customNav->publish(2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Stale menu publication accepted.');
+    $customNav->reset(2);
+    if ($customNav->publishedMenu()!==null||$customNav->load()['items']!==[]) throw new RuntimeException('Default navigation restore changed saved draft.');
     $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
 
@@ -2636,7 +2657,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
