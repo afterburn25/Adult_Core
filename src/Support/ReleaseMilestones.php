@@ -20,7 +20,7 @@ final class ReleaseMilestones
                 'id'=>1, 'name'=>'Cajun Web Pro software licensing',
                 'status'=>'external_acceptance_pending',
                 'implemented'=>'Unified Lite/Pro key-selected installer, four SKU contracts, independent add-on licensing, signed caches and recovery.',
-                'remaining'=>'Owner provisioned product catalog, prices, real staged keys, subscriptions, cancellation and payment-sandbox lifecycle.',
+                'remaining'=>'Owner-provisioned four-product catalog and approved prices/terms, one real staging key per SKU, positive/negative product and domain controls, real sandbox purchase/renewal/cancellation/failure and entitlement lifecycle; Cajun_Web issue #399.',
                 'needs_external'=>true,
             ],
             [
@@ -68,8 +68,8 @@ final class ReleaseMilestones
             [
                 'id'=>8, 'name'=>'Design and member experience',
                 'status'=>'incomplete',
-                'implemented'=>'Responsive admin, visual design editor, built-in theme presets, safe pages, member accounts and private member library.',
-                'remaining'=>'Creator dashboard, member tiers UX, complete page builder, mobile/accessibility testing and production polish.',
+                'implemented'=>'Responsive admin, integrated Lite/Pro visual website builder, responsive canvas, draft history, explicit publication, navigation, global styles, reusable sections and templates, portable layout exchange, built-in themes, member accounts and private member library.',
+                'remaining'=>'Creator dashboard and member tier UX, combined integration acceptance, real-host mobile/accessibility and cross-browser testing; optional canvas polish is deferred until commercial blockers are resolved.',
                 'needs_external'=>false,
             ],
             [

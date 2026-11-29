@@ -118,6 +118,26 @@ try {
         $assert('Staging control outage is inconclusive '.$uncertainSku, $result['outcome'] === 'inconclusive');
     }
 
+    // Definitive failures must not be hidden behind unrelated outages.
+    foreach (['positive_denied', 'cross_product_granted', 'negative_domain_granted'] as $fault) {
+        $mixed = new CajunWebClient(static function (string $request) use ($sku, $domain, $fault): array {
+            $in = json_decode($request, true, 8, JSON_THROW_ON_ERROR);
+            if ($in['domain'] === CwpStagingAudit::NEGATIVE_DOMAIN) {
+                return ['status'=>200, 'body'=>json_encode(['authorized'=>$fault==='negative_domain_granted'], JSON_THROW_ON_ERROR)];
+            }
+            if ($in['product_id'] === $sku) {
+                return ['status'=>200, 'body'=>json_encode(['authorized'=>$fault!=='positive_denied'], JSON_THROW_ON_ERROR)];
+            }
+            if ($fault==='cross_product_granted' && $in['product_id']===CajunWebClient::SKU_PRO_MONTH) {
+                return ['status'=>200, 'body'=>'{"authorized":true}'];
+            }
+            return ['status'=>503, 'body'=>'{}'];
+        });
+        $result = CwpStagingAudit::run($mixed, $key, $domain, $sku);
+        $assert('Confirmed failure takes precedence over outage: '.$fault, $result['outcome']==='failed');
+        $assert('Mixed verdict still records all five controls: '.$fault, $result['api_calls']===5);
+    }
+
     $allTrue = new CajunWebClient(static fn(string $request): array => ['status'=>200, 'body'=>'{"authorized":true}']);
     $assert('Master/overbroad grants fail negative controls', CwpStagingAudit::run($allTrue, $key, $domain, $sku)['outcome'] === 'failed');
     $allFalse = new CajunWebClient(static fn(string $request): array => ['status'=>200, 'body'=>'{"authorized":false}']);

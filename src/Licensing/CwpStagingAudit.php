@@ -82,10 +82,14 @@ final class CwpStagingAudit
         $checks['other_products'] = $otherProducts;
         $checks['unregistered_domain'] = $client->validate($key, self::NEGATIVE_DOMAIN, $sku);
         $results = [$checks['correct_product_domain'], ...array_values($otherProducts), $checks['unregistered_domain']];
-        $outcome = in_array('transient', $results, true) ? 'inconclusive'
-            : ($checks['correct_product_domain'] === 'valid'
-                && !in_array('valid', $otherProducts, true)
-                && $checks['unregistered_domain'] === 'denied' ? 'passed' : 'failed');
+        // A confirmed unsafe grant or explicit denial remains a failure,
+        // even when a different control times out. An outage cannot conceal
+        // definitive evidence of incorrect product/domain binding.
+        $confirmedFailure = $checks['correct_product_domain'] === 'denied'
+            || in_array('valid', $otherProducts, true)
+            || $checks['unregistered_domain'] === 'valid';
+        $outcome = $confirmedFailure ? 'failed'
+            : (in_array('transient', $results, true) ? 'inconclusive' : 'passed');
         return [
             'outcome' => $outcome, 'sku' => $sku, 'edition' => $identity['edition'],
             'term' => $identity['term'], 'checks' => $checks, 'api_calls' => count($results),

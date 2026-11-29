@@ -30,6 +30,12 @@ foreach($report['workstreams'] as $item){
 if ($ids!==range(1,10)) {
     throw new RuntimeException('Release matrix must enumerate exactly the ten ordered workstreams.');
 }
+if ($report['workstreams'][0]['status']!=='external_acceptance_pending'
+    || !str_contains($report['workstreams'][0]['remaining'],'one real staging key per SKU')
+    || $report['workstreams'][7]['status']!=='incomplete'
+    || !str_contains($report['workstreams'][7]['implemented'],'integrated Lite/Pro visual website builder')) {
+    throw new RuntimeException('Integrated development must not erase external licensing or design acceptance.');
+}
 $blockers=ReleaseReadiness::blockers();
 if (count($blockers)!==10 || !str_contains($blockers[0], 'Cajun Web Pro')
     || !str_contains($blockers[9], 'Independent security')) {

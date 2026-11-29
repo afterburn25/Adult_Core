@@ -40,3 +40,8 @@ The audit must use a non-master license and the negative hostname must **never b
     python3 tests/cwp_subscription_contract.py
 
 These use synthetic keys and injected responses, with **no network to Cajun Web Pro**. The suite checks key-file confinement/permissions, trusted endpoint policy, exact five-call negative controls across all four product SKUs, cross-SKU overauthorization, product and domain mismatch, malformed vendor replies, rate-limit/outage classification and CLI opt-in. Real HTTPS acceptance requires an authorized staging host and license, and is not executed in public GitHub Actions CI. No actual live subscription/payment should be claimed on the basis of these fixtures.
+
+
+### Mixed staging verdicts
+
+A confirmed denial of the expected product/domain, authorization of a competing SKU, or authorization of the unregistered control domain is a **failed** audit (exit 1), even if another control returns an outage or transient verdict. A transient response is inconclusive (exit 2) only when no definitive failure has been observed. All five control results remain visible. A passing probe is read-only license binding evidence, not a purchase, subscription, installation or commercial-release acceptance.
