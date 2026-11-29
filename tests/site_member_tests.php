@@ -142,6 +142,30 @@ claim(str_contains($detailPage,'&lt;img src=x onerror=alert(1)&gt;')
 claim(str_contains(MemberLibrary::renderDetail([
     'id'=>99,'title'=>'Empty gallery','media'=>[],
 ]),'no approved images'), 'Approved text-only empty galleries render safely');
+
+$hlsGallery=MemberLibrary::renderDetail([
+    'id'=>23,'title'=>'Safe <video>','visibility'=>'members',
+    'media'=>[
+        ['id'=>30,'mime_type'=>'application/vnd.apple.mpegurl'],
+        ['id'=>31,'mime_type'=>'video/mp4'],
+        ['id'=>32,'mime_type'=>'text/html'],
+        ['id'=>33,'mime_type'=>'image/png'],
+    ],
+]);
+claim(str_contains($hlsGallery,'Safe &lt;video&gt;')
+    && str_contains($hlsGallery,'<video controls playsinline preload="none"')
+    && str_contains($hlsGallery,'src="/video/30/master.m3u8"')
+    && str_contains($hlsGallery,'type="application/vnd.apple.mpegurl"')
+    && str_contains($hlsGallery,'src="/media/33"')
+    && !str_contains($hlsGallery,'/video/31')
+    && !str_contains($hlsGallery,'/video/32')
+    && !str_contains($hlsGallery,'autoplay')
+    && !str_contains($hlsGallery,'/storage/')
+    && str_contains($hlsGallery,'/members/report?id=23'),
+    'Native HLS player embeds only trusted numeric authenticated routes without auto-play');
+claim(str_contains($publicRouter,"media-src 'self'")
+    && !str_contains($publicRouter,"media-src *"),
+    'Public-site CSP authorizes only same-origin authenticated media');
 try {
     MemberLibrary::renderDetail(['id'=>0,'title'=>'Invalid','media'=>[]]);
     throw new RuntimeException('Invalid gallery accepted');
