@@ -35,7 +35,7 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding','effects','global_background']);
+            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding','effects','global_background','background_gradient','background_position','background_overlay']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
@@ -75,6 +75,25 @@ final class VisualLayout
                 if (array_key_exists($key,$row)) $normalized[$key]=self::integer($row[$key],0,64);
             }
             if (array_key_exists('global_background',$row)) $normalized['global_background']=self::choice($row['global_background'],GlobalColors::KEYS);
+            if (array_key_exists('background_gradient',$row)) {
+                $g=$row['background_gradient'];
+                self::shape($g,['from','to','angle']);
+                $angle=self::integer($g['angle'],0,315);
+                if ($angle%45!==0) throw new RuntimeException('Gradient angle must use 45 degree increments.');
+                $normalized['background_gradient']=['from'=>self::hex($g['from']),'to'=>self::hex($g['to']),'angle'=>$angle];
+            }
+            if (array_key_exists('background_position',$row)) {
+                $p=$row['background_position'];
+                self::shape($p,['x','y']);
+                $x=self::integer($p['x'],0,100);$y=self::integer($p['y'],0,100);
+                if ($x%5!==0||$y%5!==0) throw new RuntimeException('Background position must use 5 percent increments.');
+                $normalized['background_position']=['x'=>$x,'y'=>$y];
+            }
+            if (array_key_exists('background_overlay',$row)) {
+                $o=$row['background_overlay'];
+                self::shape($o,['color','opacity']);
+                $normalized['background_overlay']=['color'=>self::hex($o['color']),'opacity'=>self::integer($o['opacity'],0,100)];
+            }
             $rows[]=self::effects($row,self::visibility($row,$normalized));
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
