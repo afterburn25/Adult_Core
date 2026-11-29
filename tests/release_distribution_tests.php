@@ -104,6 +104,24 @@ try {
         @unlink($other.'.sha256');@unlink($other);@unlink($target);
     }
 
+    // Refuse a contaminated public source tree BEFORE publishing any ZIP
+    // or sidecar checksum, even though individual ZIP entries are readable.
+    $unsafeSource = $root.'/public/assets/unsafe-release.php83';
+    $badDest = $dir.'/unsafe-public.zip';
+    if (file_exists($unsafeSource)) throw new RuntimeException('Unsafe source fixture already exists.');
+    file_put_contents($unsafeSource, '<?php echo "unsafe";');
+    try {
+        $cmdBad = escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/scripts/build-release.php')
+            .' '.escapeshellarg($badDest).' 2>&1';
+        $lines=[];$code=0;exec($cmdBad,$lines,$code);
+        $check($code!==0 && !file_exists($badDest) && !file_exists($badDest.'.sha256'),
+            'Release publisher fails closed for unexpected public PHP handler');
+    } finally {
+        unlink($unsafeSource);
+        @unlink($badDest);
+        @unlink($badDest.'.sha256');
+    }
+
     // The builder must never write a downloadable release under public/.
     $unsafe=$root.'/public/should-not-exist-release-test.zip';
     $lines=[];$code=0;
