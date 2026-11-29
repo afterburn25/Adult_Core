@@ -610,4 +610,30 @@ designCheck(str_contains($source,'function frontendEditor')
 designCheck(str_contains($builder,'function canTransfer')&&str_contains($builder,'function liveColumn')
     &&str_contains($builder,'function canvasDropZone')&&str_contains($builder,'function canvasWidgetTools')
     &&str_contains($studioCSS,'.visual-canvas-drop-active'),'Direct canvas structural editing has validated transfer and drop controls');
+
+$nativeWidgets=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'accordion','items'=>[['title'=>'Question <tag>','body'=>'Answer <script>','open'=>true],['title'=>'Second','body'=>"Line one\nLine two",'open'=>false]],'variant'=>'outlined'],
+    ['type'=>'callout','title'=>'Note <tag>','body'=>'Body & more','background'=>'plum','align'=>'center']
+]]],'gap'=>12]]];
+designCheck($layoutClass::decode(json_encode($nativeWidgets,JSON_THROW_ON_ERROR))===$nativeWidgets,'Native widgets round trip');
+$widgetMarkup=$renderer::render($nativeWidgets);
+designCheck(str_contains($widgetMarkup,'<details open><summary>Question &lt;tag&gt;</summary>')
+    &&str_contains($widgetMarkup,'<details><summary>Second</summary>')
+    &&str_contains($widgetMarkup,'Answer &lt;script&gt;')
+    &&str_contains($widgetMarkup,'structured-callout vl-bg-plum vl-align-center')
+    &&str_contains($widgetMarkup,'Body &amp; more')&&!str_contains($widgetMarkup,'<script>'),'Native widgets render safely without scripts');
+foreach ([
+    ['type'=>'accordion','items'=>[],'variant'=>'plain'],
+    ['type'=>'accordion','items'=>array_fill(0,9,['title'=>'Q','body'=>'A','open'=>false]),'variant'=>'plain'],
+    ['type'=>'accordion','items'=>[['title'=>'Q','body'=>'A','open'=>'true']],'variant'=>'plain'],
+    ['type'=>'accordion','items'=>[['title'=>'Q','body'=>str_repeat('A',2001),'open'=>false]],'variant'=>'plain'],
+    ['type'=>'callout','title'=>' ','body'=>'A','background'=>'plum','align'=>'left'],
+    ['type'=>'callout','title'=>'Note','body'=>'A','background'=>'url(evil)','align'=>'left'],
+    ['type'=>'callout','title'=>'Note','body'=>'A','background'=>'ink','align'=>'left','html'=>'<script>']
+] as $badWidget) {
+    $bad=$nativeWidgets;$bad['rows'][0]['columns'][0]['elements']=[$badWidget];$rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid native widget rejected');
+}
+designCheck(\AdultCore\Design\VisualPageTemplates::portable($nativeWidgets)===$nativeWidgets,'Portable templates preserve native text widgets');
 echo "Passed $checks visual-design safety checks.\n";
