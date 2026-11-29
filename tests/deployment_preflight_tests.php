@@ -48,6 +48,28 @@ try {
     ensure(count($fresh['external_verification_required']) >= 5, 'Manual checks persist even on local pass');
     ensure(!isset($fresh['license_key']), 'No key in report');
 
+    foreach (['storage' => 'host_application_storage_writable',
+              'config' => 'host_private_configuration_directory_writable'] as $directory => $checkId) {
+        $path = $base . '/' . $directory;
+        $mode = fileperms($path) & 0777;
+        if (!chmod($path, 0777)) {
+            throw new RuntimeException('Cannot prepare world-writable private directory fixture.');
+        }
+        clearstatcache(true, $path);
+        try {
+            $exposed = $tool->inspect($base . '/public', 'lite', 'preinstall');
+            ensure(!row($exposed, $checkId)['pass'],
+                'Preinstall refuses world-writable private ' . $directory);
+            ensure($exposed['result'] === 'blocked',
+                'Unsafe private ' . $directory . ' mode prevents preinstall acceptance');
+        } finally {
+            if (!chmod($path, $mode)) {
+                throw new RuntimeException('Cannot restore private directory mode.');
+            }
+            clearstatcache(true, $path);
+        }
+    }
+
     $wrong = $tool->inspect($base, 'lite', 'preinstall');
     ensure(!row($wrong,'host_secure_public_document_root')['pass'], 'Repository-root docroot is rejected');
     ensure($wrong['result'] === 'blocked', 'Wrong docroot blocks preflight');
