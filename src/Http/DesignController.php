@@ -14,6 +14,7 @@ use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
 use AdultCore\Design\VisualLayoutDrafts;
+use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -98,6 +99,20 @@ final class DesignController
                     if (!is_string($json)||!is_int($revision)) throw new RuntimeException('Invalid layout draft submission.');
                     (new VisualLayoutDrafts($pdo))->save($json,$revision);
                     header('Location: /admin/design?result=layout-saved#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['layout_publish','layout_unpublish'],true)) {
+                    if (!VisualLayoutPublication::installed($pdo)) throw new RuntimeException('Apply the layout publication migration in Site setup.');
+                    if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the saved layout action first.');
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid layout revision.');
+                    $publication=new VisualLayoutPublication($pdo);
+                    if ($_POST['design_action']==='layout_publish') {
+                        $publication->publish($revision);
+                        header('Location: /admin/design?result=layout-published#visual-layout',true,303); return;
+                    }
+                    $publication->unpublish($revision);
+                    header('Location: /admin/design?result=layout-unpublished#visual-layout',true,303); return;
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
@@ -320,6 +335,34 @@ final class DesignController
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
+        if (VisualLayoutPublication::installed($pdo)) {
+            $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
+            $html.='<section class="panel"><h2>Homepage layout publication</h2>'
+                .'<p>Saved draft revision '.$draft['revision'].'. '
+                .($snapshot===null?'The existing theme is active.':'Published layout revision '.$snapshot['revision'].'.')
+                .' Publication uses only the last saved draft. The homepage must also be published in Pages.</p>';
+            $result=$_GET['result']??null;
+            if ($result==='layout-published') $html.='<p role="status">Saved layout published.</p>';
+            if ($result==='layout-unpublished') $html.='<p role="status">Default theme restored.</p>';
+            $csrf=self::e(AdminSession::csrf());
+            $html.='<form method="post" action="/admin/design" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="design_action" value="layout_publish">'
+                .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+                .'<label><input type="checkbox" name="confirm_publication" value="1" required> I confirm all saved text and decorative images are suitable for the public website.</label>'
+                .'<button class="install-button" type="submit"'.($draft['layout']['rows']===[]?' disabled':'').'>Publish saved layout</button></form>';
+            if ($snapshot!==null) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="design_action" value="layout_unpublish">'
+                    .'<input type="hidden" name="layout_revision" value="'.$snapshot['revision'].'">'
+                    .'<label><input type="checkbox" name="confirm_publication" value="1" required> Restore the existing theme without deleting the saved draft.</label>'
+                    .'<button class="button-secondary" type="submit">Remove published layout</button></form>';
+            }
+            $html.='</section>';
+        } else {
+            $html.='<p>Apply the layout publication migration in Site setup to enable publishing.</p>';
+        }
         return $html;
     }
 
