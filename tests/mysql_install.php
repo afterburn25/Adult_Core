@@ -540,7 +540,13 @@ try {
         ||array_map('intval',array_column($globalHistory->all('footer'),'revision'))!==[3]) {
         throw new RuntimeException('Shared history migration failed to backfill region drafts.');
     }
-    $global->save('header',json_encode($newLayout,JSON_THROW_ON_ERROR),2);
+    $editedHeader=$newLayout;
+    $editedHeader['rows'][0]['columns'][0]['elements'][0]['text']='Changed shared header draft';
+    $global->save('header',json_encode($editedHeader,JSON_THROW_ON_ERROR),2);
+    if ($global->load('header')!==['revision'=>3,'layout'=>$editedHeader]
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Shared header edit changed its published snapshot.');
+    }
     $globalHistory->restore('header',3,2);
     if ($global->load('header')!==['revision'=>4,'layout'=>$newLayout]
         ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]
