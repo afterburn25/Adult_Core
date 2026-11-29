@@ -50,6 +50,7 @@ final class VisualLayoutPublication
         foreach (VisualLayout::validate($document)['rows'] as $row) {
             foreach ($row['columns'] as $column) foreach ($column['elements'] as $element) {
                 if ($element['type']==='image') $ids[$element['asset_id']]=$element['asset_id'];
+                if ($element['type']==='gallery') foreach ($element['items'] as $item) $ids[$item['asset_id']]=$item['asset_id'];
             }
         }
         return array_values($ids);
