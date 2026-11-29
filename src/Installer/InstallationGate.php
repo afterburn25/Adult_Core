@@ -33,6 +33,12 @@ final class InstallationGate
 
     public function status(): string
     {
+        // A redirected private directory can expose the site key, database
+        // credentials, or license cache without changing their filenames.
+        // Refuse it on every entry, not just during the initial installer.
+        if (is_link($this->projectRoot . '/config') || is_link($this->projectRoot . '/storage')) {
+            return self::INVALID_STATE;
+        }
         // Never serve a half-restored site, even if an operator removed install/ early.
         if (file_exists($this->projectRoot . '/storage/.backup-restore-pending')
             || is_link($this->projectRoot . '/storage/.backup-restore-pending')) {
