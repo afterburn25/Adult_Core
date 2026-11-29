@@ -172,6 +172,14 @@ try{
     $globalLayouts->save('header',json_encode($layoutDocument,JSON_THROW_ON_ERROR),3);
     $globalHistory->restore('header',4,3);
     $beforeGlobalHistory=$globalHistory->all('header');
+    \AdultCore\Design\VisualNavigation::migrate($pdo);
+    $visualNav=new \AdultCore\Design\VisualNavigation($pdo);
+    $visualNav->save(json_encode([['page_id'=>$layoutPage,'label'=>'Unlisted fixture']],JSON_THROW_ON_ERROR),1);
+    $visualNav->publish(2);
+    $visualNav->save('[]',2);
+    $beforeNavigation=$visualNav->load();
+    $beforeNavigationMenu=$visualNav->publishedMenu();
+
     $beforeGlobalDraft=$globalLayouts->load('header');
     $beforeGlobalPublication=$globalLayouts->snapshot('header');
     $beforeGlobalFooter=$globalLayouts->load('footer');
@@ -555,6 +563,12 @@ try{
         &&(new \AdultCore\Design\GlobalVisualLayoutHistory($pdo))->all('header')===$beforeGlobalHistory
         &&array_map('intval',array_column($beforeGlobalHistory,'revision'))===[5,4,3],
         'Private shared-region revision history survives encrypted recovery');
+    $restoredNavigation=new \AdultCore\Design\VisualNavigation($pdo);
+    verifyRecovery(\AdultCore\Design\VisualNavigation::installed($pdo)
+        &&$restoredNavigation->load()===$beforeNavigation
+        &&$restoredNavigation->publishedMenu()===$beforeNavigationMenu
+        &&$beforeNavigationMenu===[],
+        'Custom navigation draft and published menu survive encrypted recovery with hidden links filtered');
     $restoredGlobalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
     verifyRecovery(\AdultCore\Design\GlobalVisualLayouts::installed($pdo)
         &&$restoredGlobalLayouts->load('header')===$beforeGlobalDraft
