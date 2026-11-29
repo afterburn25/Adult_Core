@@ -19,6 +19,14 @@ This shared Lite/Pro feature provides a structured homepage and individual CMS p
 - Drag the palette's text, image, spacer or divider into a column to insert it at that position. Column add buttons remain available for keyboard and touch users.
 - The library is limited to 50 named sections and 16 KiB per saved section. Its data is included in the encrypted database recovery tests.
 
+## Autosave and revision history
+
+- Enable **Automatically save private drafts after editing** to save after 1.5 seconds of inactivity. Autosave is opt-in for the open editor and never publishes changes.
+- If a session or revision conflict prevents saving, autosave stops and preserves the current browser document. Resolve the conflict before continuing. Reloading can discard unsaved changes.
+- After an automatic save, reload to refresh the publication, section-copy and history forms. Their old revision controls are deliberately not rebound.
+- The history migration preserves the current draft and retains up to 30 subsequent saved revisions per page. Restore an earlier revision as a new private draft; the published snapshot is unchanged.
+- History is scoped to stable CMS page IDs and removed when its page is deleted. Draft history is included in encrypted database backup and recovery testing.
+
 ## Publication
 
 The publication panel is separate from the editor. It publishes only the most recently saved draft, not changes that are still in the browser.
