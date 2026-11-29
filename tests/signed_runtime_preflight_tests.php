@@ -250,6 +250,29 @@ try {
     $check($inspect()['source_integrity_verified']===true,
         'Restored clean source passes signed baseline check');
 
+    // Hashing only the path is insufficient: a same-content hard link can
+    // share mutable bytes with another source outside the signed tree.
+    // The installed baseline must be independently owned (nlink=1).
+    foreach (['src/Support/Autoload.php', 'VERSION'] as $relative) {
+        $signedPath=$installed.'/'.$relative;
+        $alias=$tmp.'/external-runtime-hardlink-'.basename($relative);
+        if (!link($signedPath,$alias)) {
+            throw new RuntimeException('Could not prepare hard-linked installed source fixture.');
+        }
+        try {
+            $reject($inspect,'Same-byte installed hard link refused: '.$relative);
+            $reject($rollbackCheck,'Rollback preflight refuses linked baseline: '.$relative);
+            $check(file_get_contents($signedPath)===file_get_contents($alias),
+                'Hard-link negative fixture preserved exact authenticated bytes');
+        } finally {
+            unlink($alias);
+        }
+        $check($inspect()['source_integrity_verified']===true,
+            'Removing installed hard link restores signed baseline: '.$relative);
+    }
+    $check($rollbackCheck()['installed_runtime_integrity_verified']===true,
+        'Independently verified rollback remains available after hard link cleanup');
+
     $unsigned=$installed.'/public/unsigned-hook.php';
     file_put_contents($unsigned,"<?php echo 'unsigned';");
     $reject($inspect,'Unmanaged executable PHP in public tree refused');

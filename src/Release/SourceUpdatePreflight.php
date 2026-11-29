@@ -103,19 +103,17 @@ final class SourceUpdatePreflight
 
         // ALL previous runtime files must be byte-identical to the baseline.
         // This prevents overwriting private local patches or changed code.
+        $installedBytes = 0;
         foreach ($previous as $relative => $digest) {
             $path = self::regularFile($root, $relative);
             if ($path === null) {
                 throw new RuntimeException('Installed signed runtime source is missing.');
             }
-            $size = filesize($path);
-            if (!is_int($size) || $size > SourceArchive::MAX_ENTRY_BYTES) {
-                throw new RuntimeException('Installed signed runtime file is oversized.');
+            $size = self::verifyInstalledFile($path, $digest);
+            if ($installedBytes > SourceArchive::MAX_UNPACKED_BYTES - $size) {
+                throw new RuntimeException('Installed signed runtime exceeds source byte limit.');
             }
-            $hash = hash_file('sha256', $path);
-            if (!is_string($hash) || !hash_equals($digest, $hash)) {
-                throw new RuntimeException('Installed runtime differs from signed baseline.');
-            }
+            $installedBytes += $size;
         }
         self::rejectUnmanagedRuntime($root, $previous);
 
@@ -237,6 +235,70 @@ final class SourceUpdatePreflight
             'source_only' => true,
             'execution_authorized' => false,
         ];
+    }
+
+    /**
+     * Verify a LIVE installed runtime file through the same opened stream,
+     * rather than hashing its mutable pathname after a separate stat call.
+     * Installed web assets may be world-readable, unlike private stage files.
+     * This is read-only integrity evidence, not a live update or writer lock.
+     */
+    private static function verifyInstalledFile(string $path, string $expectedSha256): int
+    {
+        $safe = static fn($info): bool => is_array($info)
+            && ($info['mode'] & 0170000) === 0100000
+            && $info['nlink'] === 1
+            && $info['size'] >= 0
+            && $info['size'] <= SourceArchive::MAX_ENTRY_BYTES;
+        clearstatcache(true, $path);
+        $namedBefore = @lstat($path);
+        if (!$safe($namedBefore)) {
+            throw new RuntimeException('Installed source file is linked, nonregular or oversized.');
+        }
+        $stream = @fopen($path, 'rb');
+        if (!is_resource($stream)) {
+            throw new RuntimeException('Installed source file cannot be opened.');
+        }
+        try {
+            $opened = fstat($stream);
+            if (!$safe($opened)
+                || $opened['ino'] !== $namedBefore['ino']
+                || $opened['dev'] !== $namedBefore['dev']) {
+                throw new RuntimeException('Installed source file changed before read.');
+            }
+            $digest = hash_init('sha256');
+            $read = 0;
+            while (!feof($stream)) {
+                $chunk = fread($stream, min(65536, $opened['size'] - $read + 1));
+                if (!is_string($chunk) || ($chunk === '' && !feof($stream))) {
+                    throw new RuntimeException('Installed source file could not be read.');
+                }
+                $read += strlen($chunk);
+                if ($read > $opened['size'] || $read > SourceArchive::MAX_ENTRY_BYTES) {
+                    throw new RuntimeException('Installed source size changed during read.');
+                }
+                hash_update($digest, $chunk);
+            }
+            $openedAfter = fstat($stream);
+            clearstatcache(true, $path);
+            $namedAfter = @lstat($path);
+            if (!$safe($openedAfter) || !$safe($namedAfter) || $read !== $opened['size']) {
+                throw new RuntimeException('Installed source file changed during read.');
+            }
+            foreach (['dev','ino','mode','nlink','size','mtime','ctime'] as $attribute) {
+                if ($opened[$attribute] !== $namedBefore[$attribute]
+                    || $opened[$attribute] !== $openedAfter[$attribute]
+                    || $opened[$attribute] !== $namedAfter[$attribute]) {
+                    throw new RuntimeException('Installed source file identity changed during read.');
+                }
+            }
+            if (!hash_equals($expectedSha256, hash_final($digest))) {
+                throw new RuntimeException('Installed runtime differs from signed baseline.');
+            }
+            return $read;
+        } finally {
+            fclose($stream);
+        }
     }
 
     /**
