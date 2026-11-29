@@ -464,6 +464,16 @@ try {
     $refused=false;
     try {$library->saveFromDraft($pageTwo,0,0,'Stale section');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'changed');}
     if (!$refused) throw new RuntimeException('Stale section source accepted.');
+    $library->rename($homeSectionId,'Homepage section','Renamed homepage section');
+    $library->rename($homeSectionId,'Renamed homepage section','Renamed homepage section');
+    $refused=false;
+    try {$library->rename($homeSectionId,'Homepage section','Stale name');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'name changed');}
+    if (!$refused) throw new RuntimeException('Stale section rename accepted.');
+    $sectionCopy=$library->duplicate($homeSectionId,'Independent section');
+    $sections=$library->all();
+    if ($sectionCopy===$homeSectionId||$sections[0]!==['id'=>$sectionCopy,'name'=>'Independent section','row'=>$newLayout['rows'][0]]
+        ||$sections[1]!==['id'=>$homeSectionId,'name'=>'Renamed homepage section','row'=>$newLayout['rows'][0]]) throw new RuntimeException('Independent section copy failed.');
+    $library->delete($sectionCopy);
     $library->delete($homeSectionId);
     $library->delete($sectionId);
     if ($library->all()!==[]||$pageLayouts->load($pageTwo)!==['revision'=>1,'layout'=>$secondLayout]) {

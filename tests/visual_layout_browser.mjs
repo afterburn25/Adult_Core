@@ -21,7 +21,7 @@ try {
 <button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
-</form></section><form data-site-bundle-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="bundle_json"></textarea><input type="checkbox" name="confirm_bundle"></form><form data-layout-template-import data-template-mutation><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="template_json"></textarea></form><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><form data-template-mutation id="template-management"><button type="submit">Rename template</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
+</form></section><form data-site-bundle-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="bundle_json"></textarea><input type="checkbox" name="confirm_bundle"></form><form data-layout-template-import data-template-mutation><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="template_json"></textarea></form><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><form data-template-mutation id="template-management"><button type="submit">Rename template</button></form><form data-section-mutation id="section-management"><button type="submit">Rename section</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
 (async () => {
     const q=s=>document.querySelector(s);
@@ -401,7 +401,8 @@ try {
         check(q('.structured-benefits li')!==null,'membership benefit preview');
         click('[data-preview-toggle]');
         const revisionForm=q('#publish').closest('form');
-        const management=q('#template-management');
+        const management=q('#template-management'),sectionManagement=q('#section-management');
+        check(!sectionManagement.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits block section management');
         check(!management.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits block template management navigation');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
         let requests=0;
@@ -422,6 +423,7 @@ try {
         check(q('#publish').disabled&&!q('[data-autosave-notice]').hidden,'stale publication controls disabled');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'stale forms cannot submit after autosave');
         check(management.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'saved draft allows independent template management');
+        check(sectionManagement.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'saved draft allows independent section management');
         click('[data-add-columns]');
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===2&&!q('[data-layout-autosave]').checked,'failed autosave stops retries');

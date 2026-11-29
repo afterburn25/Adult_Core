@@ -71,19 +71,69 @@ final class VisualSectionLibrary
             if ($draft['revision']!==$revision||!isset($draft['layout']['rows'][$rowIndex])) {
                 throw new RuntimeException('Saved layout changed; reload before copying a section.');
             }
-            $row=self::validateSection($draft['layout']['rows'][$rowIndex]);
-            $assets=new DesignRepository($this->pdo);
-            foreach (VisualLayoutPublication::imageIds(['version'=>1,'rows'=>[$row]]) as $id) {
-                if ($assets->asset($id)===null) throw new RuntimeException('Section refers to a missing design image.');
-            }
-            if ((int)$this->pdo->query('SELECT COUNT(*) FROM ac_visual_sections')->fetchColumn()>=self::MAX_SECTIONS) {
-                throw new RuntimeException('Section library is full. Remove a saved section first.');
-            }
-            $q=$this->pdo->prepare('INSERT INTO ac_visual_sections(name,layout_json,created_at) VALUES (?,?,UTC_TIMESTAMP())');
-            $q->execute([$name,json_encode(['version'=>1,'rows'=>[$row]],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
-            $id=(int)$this->pdo->lastInsertId();
+            $id=$this->insertLocked($name,$draft['layout']['rows'][$rowIndex]);
             $this->pdo->commit();
             return $id;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Caller holds the homepage draft lock inside a transaction. */
+    private function insertLocked(string $name,array $row): int
+    {
+        $row=self::validateSection($row);
+        $assets=new DesignRepository($this->pdo);
+        foreach (VisualLayoutPublication::imageIds(['version'=>1,'rows'=>[$row]]) as $id) {
+            if ($assets->asset($id)===null) throw new RuntimeException('Section refers to a missing design image.');
+        }
+        if ((int)$this->pdo->query('SELECT COUNT(*) FROM ac_visual_sections')->fetchColumn()>=self::MAX_SECTIONS) {
+            throw new RuntimeException('Section library is full. Remove a saved section first.');
+        }
+        $q=$this->pdo->prepare('INSERT INTO ac_visual_sections(name,layout_json,created_at) VALUES (?,?,UTC_TIMESTAMP())');
+        $q->execute([$name,json_encode(['version'=>1,'rows'=>[$row]],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    public function rename(int $id,string $expectedName,string $name): void
+    {
+        if ($id<1||!self::installed($this->pdo)) throw new RuntimeException('Invalid section selection.');
+        $name=self::validateName($name);
+        $this->pdo->beginTransaction();
+        try {
+            $q=$this->pdo->prepare('SELECT name FROM ac_visual_sections WHERE id=? FOR UPDATE');
+            $q->execute([$id]);
+            $current=$q->fetchColumn();
+            if (!is_string($current)) throw new RuntimeException('Saved section not found.');
+            if ($current!==$expectedName) throw new RuntimeException('Section name changed. Reload before renaming.');
+            if ($current!==$name) {
+                $q=$this->pdo->prepare('UPDATE ac_visual_sections SET name=? WHERE id=?');
+                $q->execute([$name,$id]);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function duplicate(int $id,string $name): int
+    {
+        if ($id<1||!self::installed($this->pdo)) throw new RuntimeException('Invalid section selection.');
+        $name=self::validateName($name);
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->query('SELECT id FROM ac_visual_layout_drafts WHERE id=1 FOR UPDATE')->fetchColumn();
+            $q=$this->pdo->prepare('SELECT layout_json FROM ac_visual_sections WHERE id=? FOR UPDATE');
+            $q->execute([$id]);
+            $json=$q->fetchColumn();
+            if (!is_string($json)) throw new RuntimeException('Saved section not found.');
+            $layout=VisualLayout::decode($json);
+            if (count($layout['rows'])!==1) throw new RuntimeException('Invalid stored section.');
+            $copy=$this->insertLocked($name,$layout['rows'][0]);
+            $this->pdo->commit();
+            return $copy;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
             throw $e;

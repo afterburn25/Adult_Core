@@ -1307,7 +1307,7 @@
         const form=event.target;
         if(form===draftForm||!(form instanceof HTMLFormElement))return;
         const revisionBound=!!form.querySelector('[name="layout_revision"]');
-        const libraryMutation=form.hasAttribute('data-template-mutation');
+        const libraryMutation=form.hasAttribute('data-template-mutation')||form.hasAttribute('data-section-mutation');
         if(!revisionBound&&!libraryMutation)return;
         if(autosaving||(revisionBound&&externalFormsStale)||field.value!==savedSnapshot){
             event.preventDefault();

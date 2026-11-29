@@ -261,7 +261,7 @@ final class DesignController
                     else (new VisualLayoutHistory($pdo))->restore($pageId,$revision,$source);
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=layout-restored#visual-layout',true,303); return;
                 }
-                if (in_array(($_POST['design_action']??null),['section_save','section_delete'],true)) {
+                if (in_array(($_POST['design_action']??null),['section_save','section_delete','section_rename','section_duplicate'],true)) {
                     $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
                     $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
                     if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous layout scope.');
@@ -276,6 +276,17 @@ final class DesignController
                         $row=is_string($row)?filter_var($row,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>29]]):false;
                         if (!is_int($revision)||!is_int($row)||!is_string($name)) throw new RuntimeException('Invalid section selection.');
                         $library->saveFromDraft($pageId,$revision,$row,$name,$region);
+                    } elseif (in_array($_POST['design_action'],['section_rename','section_duplicate'],true)) {
+                        $name=$_POST['section_name']??null;
+                        if (!is_string($name)) throw new RuntimeException('Invalid section name.');
+                        $id=self::layoutPageId($_POST['section_id']??null);
+                        if ($_POST['design_action']==='section_rename') {
+                            $expected=$_POST['section_expected_name']??null;
+                            if (!is_string($expected)) throw new RuntimeException('Invalid original section name.');
+                            $library->rename($id,$expected,$name);
+                        } else {
+                            $library->duplicate($id,$name);
+                        }
                     } else {
                         if (($_POST['confirm_delete']??null)!=='1') throw new RuntimeException('Confirm section removal first.');
                         $library->delete(self::layoutPageId($_POST['section_id']??null));
@@ -841,7 +852,7 @@ final class DesignController
         if ($sectionReady) {
             $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
             $csrf=self::e(AdminSession::csrf());
-            $html.='<section class="panel"><h2>Reusable section library</h2><p>Save a row from the last saved draft. Inserting a section creates an independent editable copy.</p>';
+            $html.='<section class="panel"><h2>Reusable section library</h2><p>'.count($sections).' of '.VisualSectionLibrary::MAX_SECTIONS.' section slots used.</p><p>Save a row from the last saved draft. Inserting a section creates an independent editable copy.</p>';
             if (($_GET['result']??null)==='section-updated') $html.='<p role="status">Section library updated.</p>';
             if ($draft['revision']>0 && $draft['layout']['rows']!==[]) {
                 $html.='<form method="post" action="/admin/design" class="install-form">'
@@ -856,13 +867,27 @@ final class DesignController
                     .'<button class="button-secondary" type="submit">Save reusable section</button></form>';
             }
             if ($sections!==[]) {
-                $html.='<form method="post" action="/admin/design" class="install-form">'
-                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-                    .'<input type="hidden" name="design_action" value="section_delete">'.$pageField
+                $sectionForm='<form method="post" action="/admin/design" class="install-form" data-section-mutation>'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'.$pageField;
+                $html.=$sectionForm.'<input type="hidden" name="design_action" value="section_delete">'
                     .'<label>Saved section <select name="section_id" required>';
                 foreach ($sections as $section) $html.='<option value="'.$section['id'].'">'.self::e($section['name']).'</option>';
                 $html.='</select></label><label><input type="checkbox" name="confirm_delete" value="1" required> Remove from library (existing inserted copies remain).</label>'
                     .'<button class="button-secondary" type="submit">Remove saved section</button></form>';
+                $html.=$sectionForm.'<input type="hidden" name="design_action" value="section_duplicate">'
+                    .'<label>Saved section <select name="section_id" required>';
+                foreach ($sections as $section) $html.='<option value="'.$section['id'].'">'.self::e($section['name']).'</option>';
+                $html.='</select></label><label>Name for independent copy <input name="section_name" maxlength="80" required></label>'
+                    .'<button type="submit" class="button-secondary">Duplicate section</button></form><details><summary>Rename saved sections</summary>';
+                foreach ($sections as $section) {
+                    $name=self::e($section['name']);
+                    $html.=$sectionForm.'<input type="hidden" name="design_action" value="section_rename">'
+                        .'<input type="hidden" name="section_id" value="'.$section['id'].'">'
+                        .'<input type="hidden" name="section_expected_name" value="'.$name.'">'
+                        .'<label>Rename '.$name.' <input name="section_name" value="'.$name.'" maxlength="80" required></label>'
+                        .'<button type="submit" class="button-secondary">Rename section</button></form>';
+                }
+                $html.='</details>';
             }
             $html.='</section>';
         } else {

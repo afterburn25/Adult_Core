@@ -17,7 +17,7 @@ This shared Lite/Pro feature provides a structured homepage and individual CMS p
 - Insert a saved section into any page from the builder toolbar. Each inserted section is an independent editable copy; removing the library entry does not delete inserted copies.
 - Use **Expand editor** for a larger editing workspace; Escape restores the normal view.
 - Drag the palette's text, image, spacer or divider into a column to insert it at that position. Column add buttons remain available for keyboard and touch users.
-- The library is limited to 50 named sections and 16 KiB per saved section. Its data is included in the encrypted database recovery tests.
+- The library shows used capacity (50 named sections maximum, 16 KiB per saved section). Rename or duplicate an entry without changing any previously inserted copy. Stale renames are rejected, and section-management actions require a saved canvas with no autosave in progress. Its data is included in the encrypted database recovery tests.
 
 ## Buttons, galleries and row movement
 
