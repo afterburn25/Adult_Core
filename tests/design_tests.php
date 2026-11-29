@@ -246,4 +246,20 @@ foreach ([
 }
 designCheck(str_contains($builder,"choiceControl('Image alignment'")&&str_contains($builder,"choiceControl('Text role'")
     &&str_contains($studioCSS,'.vl-rule-8{border-top-width:8px}'),'New widget controls and shared styles are available');
+
+$publicDesign=['visual_layout'=>$widgets,'visual_public_assets'=>[42]];
+$customHome=Layout::site('Welcome','Legacy hero text',[],'Local Studio',true,$publicDesign);
+designCheck(str_contains($customHome,'class="structured-layout site-container"')
+    && !str_contains($customHome,'Legacy hero text') && str_contains($customHome,'src="/design/asset/42"'),
+    'Published custom layout replaces fixed hero and information cards');
+$normalPage=Layout::site('About','Ordinary page text',[],'Local Studio',false,$publicDesign);
+designCheck(str_contains($normalPage,'Ordinary page text')&&!str_contains($normalPage,'class="structured-layout site-container"'),
+    'Custom homepage layout does not affect other published pages');
+$previewHome=Layout::site('Welcome','Legacy preview text',[],'Local Studio',true,$publicDesign,true);
+designCheck(str_contains($previewHome,'Legacy preview text')&&!str_contains($previewHome,'class="structured-layout site-container"'),
+    'Existing saved-page preview is not replaced by a public layout snapshot');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($widgets)===[42],
+    'Snapshot image IDs are derived exclusively from validated image elements');
+designCheck(str_contains($source,'layout_publish')&&str_contains($source,'layout_unpublish')
+    &&str_contains($source,'confirm_publication'),'Explicit publication and removal require confirmation');
 echo "Passed $checks visual-design safety checks.\n";
