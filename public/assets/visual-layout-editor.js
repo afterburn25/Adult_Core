@@ -1335,15 +1335,21 @@
     const confirm=form.querySelector('[name="confirm_bundle"]');
     if(!picker||!wrapper||!status||!json||!confirm)return;
     const maxBytes=1048576;
-    let generation=0;
+    let generation=0,reading=false;
+    function setReading(value){reading=value;confirm.disabled=value;}
     wrapper.hidden=false;
-    json.addEventListener('input',()=>{generation++;picker.value='';confirm.checked=false;status.textContent='Review the JSON and confirm before importing.';});
+    form.addEventListener('submit',event=>{
+        if(reading){event.preventDefault();status.textContent='Wait for the selected file to finish reading.';}
+    });
+    json.addEventListener('input',()=>{generation++;setReading(false);picker.value='';confirm.checked=false;status.textContent='Review the JSON and confirm before importing.';});
     picker.addEventListener('change',async()=>{
         const current=++generation;
         const file=picker.files?.[0];
+        setReading(false);
         confirm.checked=false;
         if(!file){status.textContent='No file selected.';return;}
         if(file.size===0||file.size>maxBytes){status.textContent='Choose a nonempty JSON file of at most 1 MB.';picker.value='';return;}
+        setReading(true);
         status.textContent='Reading the local file…';
         try{
             const bytes=await file.arrayBuffer();
@@ -1358,6 +1364,8 @@
             if(current!==generation)return;
             picker.value='';
             status.textContent='Cannot read valid UTF-8 JSON. Existing text was kept.';
+        }finally{
+            if(current===generation)setReading(false);
         }
     });
 })();

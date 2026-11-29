@@ -429,18 +429,22 @@ try {
             const transfer=new DataTransfer();transfer.items.add(file);picker.files=transfer.files;
             picker.dispatchEvent(new Event('change',{bubbles:true}));
             if(bundleStatus.textContent.startsWith('Reading')){
+                check(bundleConfirm.disabled,'confirmation disabled during file read');
+                check(!picker.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'form blocked during file read');
                 await new Promise(resolve=>{
-                    const observer=new MutationObserver(()=>{if(!bundleStatus.textContent.startsWith('Reading')){observer.disconnect();resolve();}});
+                    const observer=new MutationObserver(()=>{if(!bundleConfirm.disabled){observer.disconnect();resolve();}});
                     observer.observe(bundleStatus,{childList:true,characterData:true,subtree:true});
                 });
             }
         };
         bundleText.value='previous';bundleConfirm.checked=true;
         await chooseBundle(new File(['{"version":1}'],'design.json',{type:'application/json'}));
-        check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&bundleStatus.textContent.startsWith('File loaded'),'local JSON file loaded without confirmation');
+        check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&!bundleConfirm.disabled&&bundleStatus.textContent.startsWith('File loaded'),'local JSON file loaded without confirmation');
         bundleConfirm.checked=true;
         await chooseBundle(new File(['invalid json'],'bad.json'));
         check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&bundleStatus.textContent.startsWith('Cannot read'),'invalid file preserves existing text');
+        await chooseBundle(new File([new Uint8Array([0xc3,0x28])],'invalid-utf8.json'));
+        check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.startsWith('Cannot read'),'malformed UTF-8 refused');
         await chooseBundle(new File([new Uint8Array(1048577)],'oversized.json'));
         check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.includes('at most 1 MB'),'oversized file refused');
         bundleConfirm.checked=true;bundleText.dispatchEvent(new Event('input',{bubbles:true}));
