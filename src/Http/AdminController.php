@@ -512,7 +512,7 @@ final class AdminController
                 }
                 try {
                     $action = $_POST['action'] ?? null;
-                    if(in_array($action,['apply_update','rollback_update'],true)){
+                    if(in_array($action,['apply_update','rollback_update','retire_previous','remove_package'],true)){
                         if(($_POST['confirm_change']??null)!=='1'){
                             throw new \RuntimeException('Confirm the package version change before continuing.');
                         }
@@ -545,6 +545,16 @@ final class AdminController
                                 . $plan['type'] . ' ' . $plan['id'] . ' '
                                 . $plan['current_version'] . ' → ' . $plan['proposed_version']
                                 . '. Nothing was installed or changed.';
+                        }
+                    } elseif($action==='retire_previous'||$action==='remove_package'){
+                        $fields=$action==='retire_previous'?['type','id','current_version','previous_version']:['type','id','current_version'];
+                        foreach($fields as $field){
+                            if(!is_string($_POST[$field]??null)||strlen($_POST[$field])>120)throw new \RuntimeException('Invalid package identity.');
+                        }
+                        if($action==='retire_previous'){
+                            $store->retirePrevious($_POST['type'],$_POST['id'],$_POST['current_version'],$_POST['previous_version']);
+                        }else{
+                            $store->removePackage($_POST['type'],$_POST['id'],$_POST['current_version']);
                         }
                     } elseif($action==='rollback_update'){
                         foreach(['type','id','current_version','previous_version'] as $field){
@@ -656,6 +666,18 @@ final class AdminController
                 }
                 $out.='<label><input type="checkbox" name="confirm_change" value="1" required> Confirm restore of v'.self::escape($package['previous_version']).'</label>'
                     .'<button class="button-secondary" type="submit">Restore previous signed version</button></form>';
+            }
+            if(!$package['enabled']){
+                $actions=is_string($package['previous_version']??null)?['retire_previous'=>'Archive previous version (ends rollback availability)']:['remove_package'=>'Remove package (retain private archive)'];
+                foreach($actions as $action=>$label){
+                    $out.='<form method="post" action="/admin/packages" class="package-action">'
+                        .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="'.$action.'">';
+                    $fields=['type'=>$package['type'],'id'=>$package['id'],'current_version'=>$package['version']];
+                    if($action==='retire_previous')$fields['previous_version']=$package['previous_version'];
+                    foreach($fields as $field=>$value)$out.='<input type="hidden" name="'.$field.'" value="'.self::escape($value).'">';
+                    $out.='<label><input type="checkbox" name="confirm_change" value="1" required> Confirm package change; this does not cancel billing.</label>'
+                        .'<button class="button-secondary" type="submit">'.self::escape($label).'</button></form>';
+                }
             }
             // A paid module may remain marked enabled after a crash during
             // a two-file license activation. Its runtime is fail-closed, but
