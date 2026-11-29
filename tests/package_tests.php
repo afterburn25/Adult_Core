@@ -267,6 +267,10 @@ try {
     $store->install($infoZip,'lite',$caps);
     verifyPackageTest('Disabled extension provides no panels',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $store->changeStatus('module','info-panel',true,'lite',$caps);
+    verifyPackageTest('Enabled module alone grants no extension permission',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $infoDigest=hash_file('sha256',$root.'/storage/packages/modules/info-panel/package.json');
+    expectRefusal('Stale manifest digest cannot grant permission',fn()=> $store->setAdminInfoGrant('info-panel','1.0.0',str_repeat('0',64),true,'lite',$caps));
+    $store->setAdminInfoGrant('info-panel','1.0.0',$infoDigest,true,'lite',$caps);
     $panels=$store->adminInfoPanels('lite',$caps,'example.test');
     verifyPackageTest('Signed enabled extension provides one bounded panel',count($panels)===1&&$panels[0]['title']==='Fixture <panel>');
     $panelHtml=$renderUpdate->invoke(null,'lite',[],null,null,null,$panels);
@@ -281,6 +285,13 @@ try {
     file_put_contents($infoPath,'tampered');
     verifyPackageTest('Modified signed descriptor cannot contribute a panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     file_put_contents($infoPath,$infoRaw);
+    $store->setAdminInfoGrant('info-panel','1.0.0',$infoDigest,false,'lite',$caps);
+    verifyPackageTest('Revocation hides panel without disabling module',
+        $store->adminInfoPanels('lite',$caps,'example.test')===[]&&$store->isRunnable('module','info-panel','lite',$caps));
+    $store->setAdminInfoGrant('info-panel','1.0.0',$infoDigest,true,'lite',$caps);
+    $store->changeStatus('module','info-panel',false,'lite',$caps);
+    $store->changeStatus('module','info-panel',true,'lite',$caps);
+    verifyPackageTest('Reenable never resurrects prior panel grant',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $store->changeStatus('module','info-panel',false,'lite',$caps);
     verifyPackageTest('Disabling removes administrative extension panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $paidSku='SOFTWARE-ADULT-CORE-MODULE-CHAT';

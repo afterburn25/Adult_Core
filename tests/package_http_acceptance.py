@@ -37,7 +37,7 @@ def exercise_packages(root, port, opener, req, ensure):
         anchor.write_bytes(public)
         anchor.chmod(0o600)
 
-        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None):
+        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False):
             manifest = {
                 'id': package_id, 'name': 'HTTP package fixture',
                 'type': 'module', 'publisher': 'http-fixture-publisher',
@@ -46,6 +46,9 @@ def exercise_packages(root, port, opener, req, ensure):
                 'required_capabilities': ['fileinfo'], 'dependencies': dependencies or [],
                 'files': [{'path': 'readme.txt', 'sha256': hashlib.sha256(payload).hexdigest()}],
             }
+            if panel:
+                manifest['extension_api'] = 'admin-info-v1'
+                manifest['files'][0]['path'] = 'extension.json'
             raw = json.dumps(manifest, separators=(',', ':')).encode()
             signature = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(key)],
                                        input=raw, capture_output=True, check=True, timeout=10).stdout
@@ -53,7 +56,7 @@ def exercise_packages(root, port, opener, req, ensure):
             with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr('package.json', raw)
                 archive.writestr('package.sig', base64.b64encode(signature))
-                archive.writestr('payload/readme.txt', payload)
+                archive.writestr('payload/' + ('extension.json' if panel else 'readme.txt'), payload)
             return path.read_bytes()
 
         base = build('1.0.0', b'original fixture')
@@ -224,3 +227,33 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Removed identifier can be reinstalled disabled using signed ZIP',
                code == 303 and (installed / 'payload/readme.txt').read_bytes() == b'original fixture'
                and not json.loads(registry.read_bytes())['modules']['http-acceptance']['enabled'])
+
+        descriptor = json.dumps({'schema': 'admin-info-v1', 'title': 'Fixture <info>',
+                                 'items': [{'label': 'Example', 'value': '<script>fixture</script>'}]}).encode()
+        info = build('1.0.0', descriptor, package_id='http-info', panel=True)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, info)
+        ensure('Signed information extension installs', code == 303)
+        code, _ = req('/admin/packages', dict(toggle, id='http-info'))
+        ensure('Information extension enables', code == 303)
+        code, page = req('/admin/packages')
+        digest = re.search(r'name="manifest_sha256" value="([a-f0-9]{64})"', page)
+        ensure('Unapproved panel is hidden and permission form binds manifest', code == 200
+               and 'Fixture &lt;info&gt;' not in page and digest is not None)
+        grant = {'csrf': csrf, 'action': 'admin_info_grant', 'id': 'http-info',
+                 'current_version': '1.0.0', 'manifest_sha256': digest.group(1),
+                 'allow': '1', 'confirm_change': '1'}
+        code, _ = req('/admin/packages', dict(grant, csrf='bad'))
+        ensure('Panel permission CSRF enforced', code == 403)
+        code, _ = req('/admin/packages', dict(grant, manifest_sha256='0'*64))
+        ensure('Stale panel permission refused', code == 422)
+        code, _ = req('/admin/packages', grant)
+        ensure('Explicit permission succeeds', code == 303)
+        code, page = req('/admin/packages')
+        ensure('Panel rendered safely through actual admin HTTP',
+               code == 200 and 'Fixture &lt;info&gt;' in page
+               and '&lt;script&gt;fixture&lt;/script&gt;' in page and '<script>fixture</script>' not in page)
+        code, _ = req('/admin/packages', dict(grant, allow='0'))
+        ensure('Permission revocation succeeds', code == 303)
+        code, page = req('/admin/packages')
+        ensure('Revoked panel is hidden despite enabled module', code == 200 and 'Fixture &lt;info&gt;' not in page
+               and json.loads(registry.read_bytes())['modules']['http-info']['enabled'])

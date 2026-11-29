@@ -111,3 +111,7 @@ A signed module can declare `"extension_api":"admin-info-v1"` and include an exa
 ### Signed dependency versions
 
 Optional `dependency_versions` is a list of objects with `id` (already declared in `dependencies`), `min` (inclusive) and `max_exclusive` (exclusive), all canonical three-part numeric versions. Empty ranges, duplicates and undeclared IDs are refused. Admission, activation, runtime checks and package list diagnostics enforce these constraints against signed installed versions; updates, rollback and interrupted replacement recovery refuse versions incompatible with any installed dependent, even disabled dependents. Existing manifests without constraints retain ID-based compatibility. There is no automatic dependency fetching or multi-package transaction; resolve conflicting dependencies explicitly.
+
+### Explicit extension hook permission
+
+An enabled signed information module no longer renders until a manager separately allows its administrative information hook. Approval is local and bound to the exact signed manifest SHA-256; it is removed on disable, replacement, rollback or recovery. A manager can revoke the hook while leaving the package enabled. The action requires role, CSRF, recent manager authentication, explicit confirmation and current manifest identity. This is a single scoped permission and local setting, not a general extension settings database or executable sandbox. Real HTTP acceptance is included in the disposable SQL suite.
