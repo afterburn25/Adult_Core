@@ -8,6 +8,10 @@ use AdultCore\Database\Connection;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignRepository;
 use AdultCore\Design\DesignSchema;
+use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\PageVisualLayouts;
+use AdultCore\Design\GlobalVisualLayouts;
+use AdultCore\Design\VisualNavigation;
 use PDO;
 use Throwable;
 
@@ -37,11 +41,17 @@ final class PublicSite
             }
             $repo = new PageRepository($pdo);
             $page = $repo->published($slug);
-            $menu = $repo->publishedMenu();
+            $menu = (new VisualNavigation($pdo))->publishedMenu() ?? $repo->publishedMenu();
             if ($page === null) {
                 http_response_code($slug === 'home' ? 503 : 404);
                 $this->show($slug === 'home' ? 'Opening soon' : 'Page not found',
                     $slug === 'home' ? 'The website is being prepared.' : 'This page has not been published.', $menu);
+                return;
+            }
+            // Explicit edit request enters the existing administrator authentication gate.
+            // Ordinary public requests remain session-free and never read private drafts.
+            if ($method==='GET'&&($_GET['edit']??null)==='1') {
+                header('Location: /admin/design?frontend=1'.($slug==='home'?'':'&layout_page='.(int)$page['id']).'#visual-layout',true,302);
                 return;
             }
             $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key = 'site_name'")->fetchColumn() ?: 'Adult Core');
@@ -52,6 +62,41 @@ final class PublicSite
             if ((int)$d->fetchColumn() > 0) {
                 $designRepo = new DesignRepository($pdo);
                 $design = $designRepo->current();
+                if ($slug==='home') {
+                    $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
+                    if ($snapshot!==null) {
+                        $design['visual_layout']=$snapshot['layout'];
+                        $design['visual_public_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                            $record=$designRepo->asset($id);
+                            if ($record!==null&&(int)$record['public_ok']===1) $design['visual_public_assets'][]=$id;
+                        }
+                    }
+                }
+                if ($slug!=='home') {
+                    $pageId=(int)$page['id'];
+                    $snapshot=(new PageVisualLayouts($pdo))->snapshot($pageId);
+                    if ($snapshot!==null) {
+                        $design['page_visual_layout']=$snapshot['layout'];
+                        $design['page_visual_id']=$pageId;
+                        $design['page_visual_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                            $record=$designRepo->asset($id);
+                            if ($record!==null&&(int)$record['public_ok']===1) $design['page_visual_assets'][]=$id;
+                        }
+                    }
+                }
+                $global=new GlobalVisualLayouts($pdo);
+                foreach (GlobalVisualLayouts::REGIONS as $region) {
+                    $snapshot=$global->snapshot($region);
+                    if ($snapshot===null) continue;
+                    $design['global_'.$region.'_layout']=$snapshot['layout'];
+                    $design['global_'.$region.'_assets']=[];
+                    foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                        $record=$designRepo->asset($id);
+                        if ($record!==null&&(int)$record['public_ok']===1) $design['global_'.$region.'_assets'][]=$id;
+                    }
+                }
                 $assetId = (int)($design['hero_asset_id'] ?? 0);
                 if ($slug === 'home' && $assetId > 0 && $designRepo->publicAsset($assetId) !== null) {
                     $design['public_asset_id'] = $assetId;

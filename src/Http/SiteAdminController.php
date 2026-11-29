@@ -31,6 +31,17 @@ use AdultCore\Verification\VerificationSchema;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
+use AdultCore\Design\VisualLayoutDrafts;
+use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\PageVisualLayouts;
+use AdultCore\Design\VisualSectionLibrary;
+use AdultCore\Design\VisualLayoutHistory;
+use AdultCore\Design\GlobalVisualLayouts;
+use AdultCore\Design\GlobalVisualLayoutHistory;
+use AdultCore\Design\VisualNavigation;
+use AdultCore\Design\VisualPageTemplates;
+use AdultCore\Design\GlobalTextStyles;
+use AdultCore\Design\GlobalColors;
 use AdultCore\Design\CutoutPlacement;
 use PDO;
 use Throwable;
@@ -191,6 +202,18 @@ final class SiteAdminController
             DesignSchema::migrate($pdo);
             CutoutPlacement::migrate($pdo);
             HighlightSchema::migrate($pdo);
+            VisualLayoutDrafts::migrate($pdo);
+            VisualLayoutPublication::migrate($pdo);
+            PageVisualLayouts::migrate($pdo);
+            PageVisualLayouts::migratePublication($pdo);
+            VisualSectionLibrary::migrate($pdo);
+            VisualLayoutHistory::migrate($pdo);
+            GlobalVisualLayouts::migrate($pdo);
+            GlobalVisualLayoutHistory::migrate($pdo);
+            VisualNavigation::migrate($pdo);
+            VisualPageTemplates::migrate($pdo);
+            GlobalTextStyles::migrate($pdo);
+            GlobalColors::migrate($pdo);
             MemberSchema::migrate($pdo);
             StaffSchema::migrate($pdo);
             MemberEmailSchema::migrate($pdo);
@@ -219,6 +242,18 @@ final class SiteAdminController
             'Design Studio'=>DesignSchema::VERSION,
             'Cutout position controls'=>CutoutPlacement::VERSION,
             'Homepage information cards'=>HighlightSchema::VERSION,
+            'Private visual layout drafts'=>VisualLayoutDrafts::VERSION,
+            'Visual layout publication snapshots'=>VisualLayoutPublication::VERSION,
+            'Individual page visual drafts'=>PageVisualLayouts::VERSION,
+            'Individual page layout publication'=>PageVisualLayouts::PUBLICATION_VERSION,
+            'Reusable visual sections'=>VisualSectionLibrary::VERSION,
+            'Private visual layout revision history'=>VisualLayoutHistory::VERSION,
+            'Shared header and footer visual layouts'=>GlobalVisualLayouts::VERSION,
+            'Shared layout revision history'=>GlobalVisualLayoutHistory::VERSION,
+            'Custom visual navigation'=>VisualNavigation::VERSION,
+            'Private page templates'=>VisualPageTemplates::VERSION,
+            'Global text styles'=>GlobalTextStyles::VERSION,
+            'Global color palette'=>GlobalColors::VERSION,
             'Member accounts'=>MemberSchema::VERSION,
             'Restricted staff accounts'=>StaffSchema::VERSION,
             'Member email confirmation'=>MemberEmailSchema::VERSION,
@@ -383,7 +418,10 @@ final class SiteAdminController
             $id = (int) $page['id'];
             $html .= '<tr><td>' . self::e((string) $page['title']) . '</td><td>' . self::e((string) $page['slug'])
                 . '</td><td>' . self::e((string) $page['status']) . '</td><td><a href="/admin/page?id=' . $id . '">Edit</a>'
-                . ' · <a href="/admin/page/preview?id=' . $id . '" target="_blank" rel="noopener noreferrer">Preview saved</a></td></tr>';
+                . ' · <a href="/admin/page/preview?id=' . $id . '" target="_blank" rel="noopener noreferrer">Preview saved</a>'
+                . (PageVisualLayouts::installed($pdo)
+                    ? ' · <a href="/admin/design'.($page['slug']==='home'?'':'?layout_page='.$id).'#visual-layout">Visual editor</a>' : '')
+                . '</td></tr>';
         }
         $html .= '</tbody></table>';
         if ($pageSet['pages']===[]) {

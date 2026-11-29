@@ -99,6 +99,25 @@ try{
     PageNavigationSchema::migrate($pdo);
     PageHistorySchema::migrate($pdo);
     HighlightSchema::migrate($pdo);
+    \AdultCore\Design\VisualLayoutDrafts::migrate($pdo);
+    $layoutDrafts=new \AdultCore\Design\VisualLayoutDrafts($pdo);
+    $layoutDocument=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+        ['type'=>'text','text'=>'Private unsaved-to-public layout <draft>','size'=>28,'align'=>'center','font'=>'serif']
+    ]]],'gap'=>24,'background'=>'plum','padding'=>20]]];
+    $layoutDrafts->save(json_encode($layoutDocument,JSON_THROW_ON_ERROR),1);
+    $beforeLayoutRecovery=$layoutDrafts->load();
+    verifyRecovery($beforeLayoutRecovery===['revision'=>2,'layout'=>$layoutDocument],
+        'Private structured visual draft prepared for encrypted recovery');
+    \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
+    $publication=new \AdultCore\Design\VisualLayoutPublication($pdo);
+    $publication->publish(2);
+    $beforePublishedLayoutRecovery=$publication->snapshot();
+    $layoutDocument['rows'][0]['columns'][0]['elements'][0]['text']='New private draft after publication';
+    $layoutDrafts->save(json_encode($layoutDocument,JSON_THROW_ON_ERROR),2);
+    $beforeLayoutRecovery=$layoutDrafts->load();
+    verifyRecovery($beforeLayoutRecovery['revision']===3
+        && $publication->snapshot()===$beforePublishedLayoutRecovery,
+        'Private edits and separate published snapshot are prepared for backup');
     MemberEmailSchema::migrate($pdo);
     PasswordRecoverySchema::migrate($pdo);
     MemberSafetySchema::migrate($pdo);
@@ -118,6 +137,72 @@ try{
     $pages->save(0,'backup-unlisted','Backup unlisted page',
         'Public direct URL with intentionally hidden navigation.','published',
         null,false,7);
+    \AdultCore\Design\PageVisualLayouts::migrate($pdo);
+    \AdultCore\Design\PageVisualLayouts::migratePublication($pdo);
+    $pageLayouts=new \AdultCore\Design\PageVisualLayouts($pdo);
+    $layoutPage=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='backup-unlisted'")->fetchColumn();
+    $pageLayouts->save($layoutPage,json_encode($layoutDocument,JSON_THROW_ON_ERROR),0);
+    $pageLayouts->publish($layoutPage,1);
+    $beforePageVisualPublication=$pageLayouts->snapshot($layoutPage);
+    $pageDraft=$layoutDocument;
+    $pageDraft['rows'][0]['columns'][0]['elements'][0]['text']='Different private page layout after publication';
+    $pageLayouts->save($layoutPage,json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
+    $beforePageVisualDraft=$pageLayouts->load($layoutPage);
+    \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
+    $visualHistory=new \AdultCore\Design\VisualLayoutHistory($pdo);
+    $historyDraft=$pageDraft;
+    $historyDraft['rows'][0]['columns'][0]['elements'][0]['text']='Later draft history test';
+    $pageLayouts->save($layoutPage,json_encode($historyDraft,JSON_THROW_ON_ERROR),2);
+    $visualHistory->restore($layoutPage,3,2);
+    $beforePageVisualDraft=$pageLayouts->load($layoutPage);
+    $beforeVisualHistory=$visualHistory->all($layoutPage);
+
+    \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
+    $sectionLibrary=new \AdultCore\Design\VisualSectionLibrary($pdo);
+    $sectionLibrary->saveFromDraft($layoutPage,4,0,'Saved private section');
+    $beforeSectionRecovery=$sectionLibrary->all();
+    \AdultCore\Design\GlobalVisualLayouts::migrate($pdo);
+    $globalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+    $globalLayouts->save('header',json_encode($layoutDocument,JSON_THROW_ON_ERROR),1);
+    $globalLayouts->publish('header',2);
+    $globalLayouts->save('header',json_encode($pageDraft,JSON_THROW_ON_ERROR),2);
+    $globalLayouts->save('footer',json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
+    \AdultCore\Design\GlobalVisualLayoutHistory::migrate($pdo);
+    $globalHistory=new \AdultCore\Design\GlobalVisualLayoutHistory($pdo);
+    $globalLayouts->save('header',json_encode($layoutDocument,JSON_THROW_ON_ERROR),3);
+    $globalHistory->restore('header',4,3);
+    $beforeGlobalHistory=$globalHistory->all('header');
+    \AdultCore\Design\VisualNavigation::migrate($pdo);
+    $visualNav=new \AdultCore\Design\VisualNavigation($pdo);
+    $visualNav->save(json_encode([['page_id'=>$layoutPage,'label'=>'Unlisted fixture']],JSON_THROW_ON_ERROR),1);
+    $visualNav->publish(2);
+    $visualNav->save('[]',2);
+    \AdultCore\Design\VisualPageTemplates::migrate($pdo);
+    $pageTemplates=new \AdultCore\Design\VisualPageTemplates($pdo);
+    $savedTemplateId=$pageTemplates->saveFromDraft(null,'header',$globalLayouts->load('header')['revision'],'Backup template');
+    $beforeTemplate=$pageTemplates->get($savedTemplateId);
+    \AdultCore\Design\GlobalTextStyles::migrate($pdo);
+    $globalText=new \AdultCore\Design\GlobalTextStyles($pdo);
+    $styles=\AdultCore\Design\GlobalTextStyles::defaults();
+    $styles['body']['color']='#123456';
+    $globalText->save($styles,1);
+    $globalText->publish(2);
+    $globalText->save(\AdultCore\Design\GlobalTextStyles::defaults(),2);
+    $beforeTextStyles=$globalText->load();
+    $beforePublishedStyles=$globalText->published();
+    \AdultCore\Design\GlobalColors::migrate($pdo);
+    $palette=new \AdultCore\Design\GlobalColors($pdo);
+    $colors=\AdultCore\Design\GlobalColors::defaults();$colors['primary']='#456789';
+    $palette->save($colors,1);$palette->publish(2);$palette->save(\AdultCore\Design\GlobalColors::defaults(),2);
+    $beforePalette=$palette->load();$beforePublishedPalette=$palette->published();
+    $beforeNavigation=$visualNav->load();
+    $beforeNavigationMenu=$visualNav->publishedMenu();
+
+    $beforeGlobalDraft=$globalLayouts->load('header');
+    $beforeGlobalPublication=$globalLayouts->snapshot('header');
+    $beforeGlobalFooter=$globalLayouts->load('footer');
+
+
     $beforePageRecovery=$pdo->query("SELECT id,slug,title,body,status,revision,show_in_menu,nav_position
         FROM ac_pages ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery(count($beforePageRecovery)===2
@@ -474,6 +559,50 @@ try{
     verifyRecovery($afterHighlightRecovery===$beforeHighlightRecovery
         && HighlightSchema::installed($pdo),
         'Encrypted restore preserves customizable homepage card text and migration marker');
+    verifyRecovery(\AdultCore\Design\VisualLayoutDrafts::installed($pdo)
+        && (new \AdultCore\Design\VisualLayoutDrafts($pdo))->load()===$beforeLayoutRecovery,
+        'Encrypted recovery retains the exact private layout document and revision');
+    verifyRecovery(\AdultCore\Design\VisualLayoutPublication::installed($pdo)
+        && (new \AdultCore\Design\VisualLayoutPublication($pdo))->snapshot()===$beforePublishedLayoutRecovery,
+        'Encrypted recovery retains the published snapshot separately from the private draft');
+    $restoredPageLayouts=new \AdultCore\Design\PageVisualLayouts($pdo);
+    verifyRecovery(\AdultCore\Design\PageVisualLayouts::publicationInstalled($pdo)
+        && $restoredPageLayouts->snapshot($layoutPage)===$beforePageVisualPublication
+        && $restoredPageLayouts->load($layoutPage)===$beforePageVisualDraft,
+        'Individual page private draft and public snapshot survive encrypted recovery separately');
+    verifyRecovery(\AdultCore\Design\VisualSectionLibrary::installed($pdo)
+        && (new \AdultCore\Design\VisualSectionLibrary($pdo))->all()===$beforeSectionRecovery,
+        'Reusable private visual section library survives encrypted recovery');
+    verifyRecovery(\AdultCore\Design\VisualLayoutHistory::installed($pdo)
+        && (new \AdultCore\Design\VisualLayoutHistory($pdo))->all($layoutPage)===$beforeVisualHistory
+        && array_map('intval',array_column($beforeVisualHistory,'revision'))===[4,3,2],
+        'Private visual draft revision history survives encrypted recovery');
+    verifyRecovery(\AdultCore\Design\GlobalVisualLayoutHistory::installed($pdo)
+        &&(new \AdultCore\Design\GlobalVisualLayoutHistory($pdo))->all('header')===$beforeGlobalHistory
+        &&array_map('intval',array_column($beforeGlobalHistory,'revision'))===[5,4,3],
+        'Private shared-region revision history survives encrypted recovery');
+    verifyRecovery(\AdultCore\Design\VisualPageTemplates::installed($pdo)
+        &&(new \AdultCore\Design\VisualPageTemplates($pdo))->get($savedTemplateId)===$beforeTemplate,
+        'Private full-layout template survives encrypted recovery');
+    $restoredPalette=new \AdultCore\Design\GlobalColors($pdo);
+    verifyRecovery($restoredPalette->load()===$beforePalette&&$restoredPalette->published()===$beforePublishedPalette,
+        'Global palette preserves private and published snapshots after recovery');
+    $restoredTextStyles=new \AdultCore\Design\GlobalTextStyles($pdo);
+    verifyRecovery($restoredTextStyles->load()===$beforeTextStyles&&$restoredTextStyles->published()===$beforePublishedStyles,
+        'Global text styles preserve separate draft and public snapshots after recovery');
+    $restoredNavigation=new \AdultCore\Design\VisualNavigation($pdo);
+    verifyRecovery(\AdultCore\Design\VisualNavigation::installed($pdo)
+        &&$restoredNavigation->load()===$beforeNavigation
+        &&$restoredNavigation->publishedMenu()===$beforeNavigationMenu
+        &&$beforeNavigationMenu===[],
+        'Custom navigation draft and published menu survive encrypted recovery with hidden links filtered');
+    $restoredGlobalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+    verifyRecovery(\AdultCore\Design\GlobalVisualLayouts::installed($pdo)
+        &&$restoredGlobalLayouts->load('header')===$beforeGlobalDraft
+        &&$restoredGlobalLayouts->snapshot('header')===$beforeGlobalPublication
+        &&$restoredGlobalLayouts->load('footer')===$beforeGlobalFooter
+        &&$restoredGlobalLayouts->snapshot('footer')===null,
+        'Shared header and footer draft and publication snapshots survive encrypted recovery');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)

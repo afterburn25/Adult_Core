@@ -15,7 +15,7 @@ final class Layout
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function head(string $title, string $class, string $brand = 'Adult Core'): string
+    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null): string
     {
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -23,7 +23,7 @@ final class Layout
             . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
             . '<link rel="stylesheet" href="/assets/style.css">'
             . '<link rel="stylesheet" href="/theme.css">'
-            . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css">' : '')
+            . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
     }
@@ -58,7 +58,7 @@ final class Layout
     /**
      * @param list<array<string,mixed>> $menu Published, DB-backed navigation only.
      */
-    public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null): string
+    public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null, ?string $editorMarkup=null): string
     {
         $siteName = trim($siteName) ?: 'Adult Core';
         $nav = '<a class="' . ($homepage ? 'is-active' : '') . '" href="/"' . ($homepage ? ' aria-current="page"' : '') . '>Home</a>';
@@ -68,8 +68,22 @@ final class Layout
                 continue;
             }
             // Titles are not unique. Only the actual route slug may mark an active link.
-            $nav .= '<a href="/p/' . self::escape($slug) . '"' . (!$homepage && $currentSlug!==null && $currentSlug===$slug ? ' aria-current="page"' : '') . '>'
+            $link = '<a href="/p/' . self::escape($slug) . '"' . (!$homepage && $currentSlug!==null && $currentSlug===$slug ? ' aria-current="page"' : '') . '>'
                 . self::escape((string) ($page['title'] ?? 'Page')) . '</a>';
+            $children='';
+            $childActive=false;
+            foreach (is_array($page['children']??null)?$page['children']:[] as $child) {
+                $childSlug=(string)($child['slug']??'');
+                if ($childSlug==='home'||preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$childSlug)!==1) continue;
+                $active=!$homepage&&$currentSlug===$childSlug;
+                $childActive=$childActive||$active;
+                $children.='<a href="/p/'.self::escape($childSlug).'"'.($active?' aria-current="page"':'').'>'
+                    .self::escape((string)($child['title']??'Page')).'</a>';
+            }
+            $nav.=$children===''?$link:'<div class="site-nav-group">'.$link
+                .'<details class="site-nav-dropdown"'.($childActive?' open':'').'><summary aria-label="More pages under '
+                .self::escape((string)($page['title']??'Page')).'"><span aria-hidden="true">▾</span></summary>'
+                .'<div class="site-nav-children">'.$children.'</div></details></div>';
         }
         $intro = $homepage ? 'A space that feels entirely yours' : 'Discover more';
         $siteWords = preg_split('/\s+/u', $siteName) ?: ['Adult','Core'];
@@ -110,18 +124,46 @@ final class Layout
                 .self::escape($card['body']).'</p></div>';
         }
         $secondary.='</section>';
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName)
+        $globalMarkup=['header'=>'','footer'=>''];
+        if (!$adminPreview) {
+            foreach (['header','footer'] as $region) {
+                $globalLayout=$design['global_'.$region.'_layout']??null;
+                $globalAssets=$design['global_'.$region.'_assets']??[];
+                if (is_array($globalLayout)&&is_array($globalAssets)) {
+                    $globalMarkup[$region]='<div class="global-visual-'.$region.'">'
+                        .\AdultCore\Design\VisualLayoutRenderer::render($globalLayout,$globalAssets,null,$region).'</div>';
+                }
+            }
+        }
+        $structured=null;
+        $layoutPageId=null;
+        if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
+            $ids=$design['visual_public_assets']??[];
+            if (!is_array($ids)) $ids=[];
+            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['visual_layout'],$ids);
+        } elseif (!$homepage && !$adminPreview && isset($design['page_visual_layout'],$design['page_visual_id'])
+            && is_array($design['page_visual_layout']) && is_int($design['page_visual_id']) && $design['page_visual_id']>0) {
+            $ids=$design['page_visual_assets']??[];
+            if (!is_array($ids)) $ids=[];
+            $layoutPageId=$design['page_visual_id'];
+            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
+        }
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName, $layoutPageId)
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
-            . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div></header>'
-            . '<main id="main-content" class="site-main">'
+            . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
+            . '<main id="main-content" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
                 . '<strong>ADMIN PREVIEW — SAVED PAGE</strong> · This is not the live website.'
                 . ' Draft pages remain unpublished. <a href="/admin/pages">Return to pages</a></div></div>' : '')
-            . '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
-            . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : '')
-            . '</main><footer class="site-footer"><div class="site-container footer-inner"><span>© ' . date('Y')
+            . ($editorMarkup!==null
+                ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
+                : ($structured!==null
+                ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured
+                : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
+                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : '')))
+            . '</main><footer class="site-footer">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 

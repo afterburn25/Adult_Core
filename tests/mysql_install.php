@@ -350,6 +350,273 @@ try {
     CutoutPlacement::migrate($pdo); // Interrupted/previous upgrades must be restart-safe.
     HighlightSchema::migrate($pdo);
     HighlightSchema::migrate($pdo);
+    // Real SQL coverage for the additive private visual draft table.
+    \AdultCore\Design\VisualLayoutDrafts::migrate($pdo);
+    $drafts=new \AdultCore\Design\VisualLayoutDrafts($pdo);
+    $initialDraft=$drafts->load();
+    if ($initialDraft['revision']!==1 || $initialDraft['layout']!==\AdultCore\Design\VisualLayout::empty()) {
+        throw new RuntimeException('Private visual layout default draft missing.');
+    }
+    $newLayout=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+        ['type'=>'text','text'=>'Local website draft','size'=>24,'align'=>'left']
+    ]]],'gap'=>16]]];
+    $layoutJson=json_encode($newLayout,JSON_THROW_ON_ERROR);
+    $drafts->save($layoutJson,1);
+    \AdultCore\Design\VisualLayoutDrafts::migrate($pdo);
+    if ($drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Repeated migration changed the saved visual draft.');
+    }
+    $refused=false;
+    try {$drafts->save($layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Stale layout draft was accepted.');
+    $invalid=$newLayout;
+    $invalid['rows'][0]['columns'][0]['elements'][]=['type'=>'image','asset_id'=>9007199254740991,'width'=>80,'alt'=>'Missing'];
+    $refused=false;
+    try {$drafts->save(json_encode($invalid,JSON_THROW_ON_ERROR),2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'existing local design image');}
+    if (!$refused || $drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Rejected layout changed the saved draft.');
+    }
+
+    \AdultCore\Design\PageVisualLayouts::migrate($pdo);
+    $pageLayouts=new \AdultCore\Design\PageVisualLayouts($pdo);
+    $homeId=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='home'")->fetchColumn();
+    $refused=false;
+    try {$pageLayouts->load($homeId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'non-home');}
+    if (!$refused) throw new RuntimeException('Non-home layout repository accepted homepage ID.');
+    $pdo->exec("INSERT INTO ac_pages(slug,title,body,status,updated_at,created_at)
+        VALUES ('layout-fixture-one','Layout fixture one','Text','draft',UTC_TIMESTAMP(),UTC_TIMESTAMP()),
+               ('layout-fixture-two','Layout fixture two','Text','draft',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pageOne=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='layout-fixture-one'")->fetchColumn();
+    $pageTwo=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='layout-fixture-two'")->fetchColumn();
+    if ($pageLayouts->load($pageOne)!==['revision'=>0,'layout'=>\AdultCore\Design\VisualLayout::empty()]) {
+        throw new RuntimeException('New page visual draft not empty.');
+    }
+    $pageLayouts->save($pageOne,$layoutJson,0);
+    $secondLayout=$newLayout;
+    $secondLayout['rows'][0]['columns'][0]['elements'][0]['text']='Second page only';
+    $pageLayouts->save($pageTwo,json_encode($secondLayout,JSON_THROW_ON_ERROR),0);
+    \AdultCore\Design\PageVisualLayouts::migrate($pdo);
+    if ($pageLayouts->load($pageOne)!==['revision'=>1,'layout'=>$newLayout]
+        || $pageLayouts->load($pageTwo)!==['revision'=>1,'layout'=>$secondLayout]
+        || $drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Page visual drafts were not isolated.');
+    }
+    $refused=false;
+    try {$pageLayouts->save($pageOne,$layoutJson,0);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Duplicate first page draft accepted.');
+    $pageLayouts->save($pageOne,$layoutJson,1);
+    $refused=false;
+    try {$pageLayouts->save($pageOne,$layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$pageLayouts->load($pageOne)['revision']!==2) throw new RuntimeException('Stale page layout overwrite accepted.');
+
+    \AdultCore\Design\PageVisualLayouts::migratePublication($pdo);
+    if ($pageLayouts->snapshot($pageOne,false)!==null) throw new RuntimeException('Migration automatically published private page.');
+    $pageLayouts->publish($pageOne,2);
+    if ($pageLayouts->snapshot($pageOne)!==null||$pageLayouts->snapshot($pageOne,false)!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Draft CMS page bypassed publication gate.');
+    }
+    $pdo->prepare("UPDATE ac_pages SET status='published' WHERE id=?")->execute([$pageOne]);
+    if ($pageLayouts->snapshot($pageOne)!==['revision'=>2,'layout'=>$newLayout]||$pageLayouts->snapshot($pageTwo)!==null) {
+        throw new RuntimeException('Per-page public snapshot was not isolated.');
+    }
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $pageAsset=(int)$pdo->lastInsertId();
+    $pageWithImage=$secondLayout;
+    $pageWithImage['rows'][0]['background_hex']='#352238';
+    $pageWithImage['rows'][0]['background_asset_id']=$pageAsset;
+    $pageWithImage['rows'][0]['background_fit']='cover';
+    $pageWithImage['rows'][0]['background_opacity']=40;
+    $missingBackground=$pageWithImage;
+    $missingBackground['rows'][0]['background_asset_id']=9007199254740991;
+    $refused=false;
+    try {$pageLayouts->save($pageOne,json_encode($missingBackground,JSON_THROW_ON_ERROR),2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'existing local design image');}
+    if (!$refused||$pageLayouts->load($pageOne)['revision']!==2) throw new RuntimeException('Missing background image accepted.');
+    $pageLayouts->save($pageOne,json_encode($pageWithImage,JSON_THROW_ON_ERROR),2);
+    $refused=false;
+    try {$pageLayouts->publish($pageOne,3);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'not approved');}
+    if (!$refused||$pageLayouts->snapshot($pageOne)!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Unsafe page publication altered public snapshot.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$pageAsset]);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)!==null) throw new RuntimeException('Unpublished draft image exposed.');
+    $pageLayouts->publish($pageOne,3);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)===null||$pageLayouts->publicAsset($pageTwo,$pageAsset)!==null
+        || (new DesignRepository($pdo))->publicAsset($pageAsset)!==null) throw new RuntimeException('Page asset authorization not scoped.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=0 WHERE id=?')->execute([$pageAsset]);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)!==null) throw new RuntimeException('Revoked page asset still public.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$pageAsset]);
+    $pdo->prepare("UPDATE ac_pages SET status='draft' WHERE id=?")->execute([$pageOne]);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)!==null||$pageLayouts->snapshot($pageOne)!==null) throw new RuntimeException('Unpublished CMS page still public.');
+    $pageLayouts->unpublish($pageOne,3);
+    if ($pageLayouts->snapshot($pageOne,false)!==null||$pageLayouts->load($pageOne)!==['revision'=>3,'layout'=>$pageWithImage]) throw new RuntimeException('Unpublishing page layout altered saved draft.');
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$pageAsset]);
+
+
+    \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
+    $library=new \AdultCore\Design\VisualSectionLibrary($pdo);
+    $sectionId=$library->saveFromDraft($pageTwo,1,0,'Second page section');
+    $homeSectionId=$library->saveFromDraft(null,2,0,'Homepage section');
+    \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
+    $sections=$library->all();
+    if (count($sections)!==2||$sections[0]!==['id'=>$homeSectionId,'name'=>'Homepage section','row'=>$newLayout['rows'][0]]
+        ||$sections[1]!==['id'=>$sectionId,'name'=>'Second page section','row'=>$secondLayout['rows'][0]]) {
+        throw new RuntimeException('Reusable layout library did not preserve independent section copies.');
+    }
+    $refused=false;
+    try {$library->saveFromDraft($pageTwo,0,0,'Stale section');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'changed');}
+    if (!$refused) throw new RuntimeException('Stale section source accepted.');
+    $library->rename($homeSectionId,'Homepage section','Renamed homepage section');
+    $library->rename($homeSectionId,'Renamed homepage section','Renamed homepage section');
+    $refused=false;
+    try {$library->rename($homeSectionId,'Homepage section','Stale name');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'name changed');}
+    if (!$refused) throw new RuntimeException('Stale section rename accepted.');
+    $sectionCopy=$library->duplicate($homeSectionId,'Independent section');
+    $sections=$library->all();
+    if ($sectionCopy===$homeSectionId||$sections[0]!==['id'=>$sectionCopy,'name'=>'Independent section','row'=>$newLayout['rows'][0]]
+        ||$sections[1]!==['id'=>$homeSectionId,'name'=>'Renamed homepage section','row'=>$newLayout['rows'][0]]) throw new RuntimeException('Independent section copy failed.');
+    $library->delete($sectionCopy);
+    $library->delete($homeSectionId);
+    $library->delete($sectionId);
+    if ($library->all()!==[]||$pageLayouts->load($pageTwo)!==['revision'=>1,'layout'=>$secondLayout]) {
+        throw new RuntimeException('Library deletion modified source draft.');
+    }
+
+
+    \AdultCore\Design\VisualNavigation::migrate($pdo);
+    $customNav=new \AdultCore\Design\VisualNavigation($pdo);
+    if ($customNav->publishedMenu()!==null) throw new RuntimeException('Migration changed default navigation.');
+    $navItems=[['page_id'=>$pageTwo,'label'=>'Second custom'],['page_id'=>$pageOne,'label'=>'']];
+    $navJson=json_encode($navItems,JSON_THROW_ON_ERROR);
+    $customNav->save($navJson,1);
+    if ($customNav->publishedMenu()!==null) throw new RuntimeException('Private navigation draft exposed.');
+    $customNav->publish(2);
+    $pdo->prepare("UPDATE ac_pages SET status='published',show_in_menu=1 WHERE id IN (?,?)")->execute([$pageOne,$pageTwo]);
+    if ($customNav->publishedMenu()!==[['slug'=>'layout-fixture-two','title'=>'Second custom'],['slug'=>'layout-fixture-one','title'=>'Layout fixture one']]) throw new RuntimeException('Custom menu order or label incorrect.');
+    $customNav->save('[]',2);
+    if (count($customNav->publishedMenu())!==2) throw new RuntimeException('Draft save modified public menu.');
+    $pdo->prepare("UPDATE ac_pages SET status='draft' WHERE id=?")->execute([$pageTwo]);
+    $pdo->prepare("UPDATE ac_pages SET show_in_menu=0 WHERE id=?")->execute([$pageOne]);
+    if ($customNav->publishedMenu()!==[]) throw new RuntimeException('Hidden or draft page exposed by menu.');
+    $refused=false;
+    try {$customNav->publish(2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Stale menu publication accepted.');
+    $customNav->reset(2);
+    if ($customNav->publishedMenu()!==null||$customNav->load()['items']!==[]) throw new RuntimeException('Default navigation restore changed saved draft.');
+
+    $pdo->prepare("UPDATE ac_pages SET status='published',show_in_menu=1 WHERE id IN (?,?)")->execute([$pageOne,$pageTwo]);
+    $nestedNav=[['page_id'=>$pageOne,'label'=>'Parent'],['page_id'=>$pageTwo,'label'=>'Child','parent_id'=>$pageOne]];
+    $customNav->save(json_encode($nestedNav,JSON_THROW_ON_ERROR),3);
+    $customNav->publish(4);
+    $expectedNav=[['slug'=>'layout-fixture-one','title'=>'Parent','children'=>[['slug'=>'layout-fixture-two','title'=>'Child']]]];
+    if ($customNav->publishedMenu()!==$expectedNav) throw new RuntimeException('Nested navigation publication failed.');
+    $pdo->prepare("UPDATE ac_pages SET show_in_menu=0 WHERE id=?")->execute([$pageOne]);
+    if ($customNav->publishedMenu()!==[]) throw new RuntimeException('Hidden dropdown parent exposed its children.');
+    $pdo->prepare("UPDATE ac_pages SET show_in_menu=1 WHERE id=?")->execute([$pageOne]);
+    $pdo->prepare("UPDATE ac_pages SET status='draft' WHERE id=?")->execute([$pageTwo]);
+    if ($customNav->publishedMenu()!==[['slug'=>'layout-fixture-one','title'=>'Parent']]) throw new RuntimeException('Draft dropdown child exposed.');
+    $customNav->reset(4);
+
+    $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
+    if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
+
+
+    \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
+    $history=new \AdultCore\Design\VisualLayoutHistory($pdo);
+    if (array_map('intval',array_column($history->all(null),'revision'))!==[2]) throw new RuntimeException('Visual history did not backfill current draft.');
+    $changedLayout=$newLayout;
+    $changedLayout['rows'][0]['columns'][0]['elements'][0]['text']='History test';
+    $drafts->save(json_encode($changedLayout,JSON_THROW_ON_ERROR),2);
+    $history->restore(null,3,2);
+    if ($drafts->load()!==['revision'=>4,'layout'=>$newLayout]||
+        array_map('intval',array_column($history->all(null),'revision'))!==[4,3,2]) {
+        throw new RuntimeException('Private revision restore did not create a new revision.');
+    }
+    $refused=false;
+    try {$history->restore(null,3,2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$drafts->load()['revision']!==4) throw new RuntimeException('Stale history restore succeeded.');
+    // Keep existing later homepage publication fixture's expected revision,
+    // testing history on isolated temporary data before resetting the fixture.
+    $pdo->prepare('DELETE FROM ac_visual_layout_history WHERE page_scope=?')->execute([$homeId]);
+    $pdo->prepare('UPDATE ac_visual_layout_drafts SET revision=2,layout_json=? WHERE id=1')->execute([$layoutJson]);
+    \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
+
+
+    \AdultCore\Design\GlobalVisualLayouts::migrate($pdo);
+    $global=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+    if ($global->snapshot('header')!==null||$global->snapshot('footer')!==null
+        ||$global->load('header')!==['revision'=>1,'layout'=>\AdultCore\Design\VisualLayout::empty()]) {
+        throw new RuntimeException('Global layout migration changed public site.');
+    }
+    $global->save('header',$layoutJson,1);
+    $global->publish('header',2);
+    $footerLayout=$newLayout;
+    $footerLayout['rows'][0]['columns'][0]['elements'][0]['text']='Footer fixture';
+    $global->save('footer',json_encode($footerLayout,JSON_THROW_ON_ERROR),1);
+    \AdultCore\Design\GlobalVisualLayouts::migrate($pdo);
+    if ($global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]||$global->snapshot('footer')!==null
+        ||$global->load('footer')!==['revision'=>2,'layout'=>$footerLayout]) {
+        throw new RuntimeException('Global region draft or publication was not isolated.');
+    }
+    $refused=false;
+    try {$global->save('header',$layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Stale global draft overwrite accepted.');
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $globalAsset=(int)$pdo->lastInsertId();
+    $footerLayout['rows'][0]['background_asset_id']=$globalAsset;
+    $global->save('footer',json_encode($footerLayout,JSON_THROW_ON_ERROR),2);
+    $refused=false;
+    try {$global->publish('footer',3);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'not approved');}
+    if (!$refused||$global->publicAsset('footer',$globalAsset)!==null) throw new RuntimeException('Private global image exposed.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$globalAsset]);
+    $global->publish('footer',3);
+    if ($global->publicAsset('footer',$globalAsset)===null||$global->publicAsset('header',$globalAsset)!==null) {
+        throw new RuntimeException('Global image authorization is not region scoped.');
+    }
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=0 WHERE id=?')->execute([$globalAsset]);
+    if ($global->publicAsset('footer',$globalAsset)!==null) throw new RuntimeException('Revoked global asset still exposed.');
+    $global->unpublish('footer',3);
+    if ($global->snapshot('footer')!==null||$global->load('footer')!==['revision'=>3,'layout'=>$footerLayout]
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Global unpublish modified draft or another region.');
+    }
+    \AdultCore\Design\GlobalVisualLayoutHistory::migrate($pdo);
+    $globalHistory=new \AdultCore\Design\GlobalVisualLayoutHistory($pdo);
+    if (array_map('intval',array_column($globalHistory->all('header'),'revision'))!==[2]
+        ||array_map('intval',array_column($globalHistory->all('footer'),'revision'))!==[3]) {
+        throw new RuntimeException('Shared history migration failed to backfill region drafts.');
+    }
+    $editedHeader=$newLayout;
+    $editedHeader['rows'][0]['columns'][0]['elements'][0]['text']='Changed shared header draft';
+    $global->save('header',json_encode($editedHeader,JSON_THROW_ON_ERROR),2);
+    if ($global->load('header')!==['revision'=>3,'layout'=>$editedHeader]
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Shared header edit changed its published snapshot.');
+    }
+    $globalHistory->restore('header',3,2);
+    if ($global->load('header')!==['revision'=>4,'layout'=>$newLayout]
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]
+        ||array_map('intval',array_column($globalHistory->all('header'),'revision'))!==[4,3,2]
+        ||array_map('intval',array_column($globalHistory->all('footer'),'revision'))!==[3]) {
+        throw new RuntimeException('Shared history restore changed another region or publication.');
+    }
+    $refused=false;
+    try {$globalHistory->restore('header',3,2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$global->load('header')['revision']!==4) throw new RuntimeException('Stale shared history restore succeeded.');
+    $sectionLibrary=new \AdultCore\Design\VisualSectionLibrary($pdo);
+    $globalSectionId=$sectionLibrary->saveFromDraft(null,4,0,'Shared header section','header');
+    $globalSections=$sectionLibrary->all();
+    if ($globalSections[0]!==['id'=>$globalSectionId,'name'=>'Shared header section','row'=>$newLayout['rows'][0]]) {
+        throw new RuntimeException('Shared region section copy not preserved.');
+    }
+    $sectionLibrary->delete($globalSectionId);
+    for ($rev=4;$rev<36;$rev++) $global->save('header',$layoutJson,$rev);
+    if (array_map('intval',array_column($globalHistory->all('header'),'revision'))!==range(36,7)
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Shared history retention altered public snapshot.');
+    }
+    $global->unpublish('header',2);
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$globalAsset]);
+
     $testCards=HighlightSchema::defaults();
     $testCards[0]=['title'=>'Owner-made highlight','body'=>'Site-local title and text'];
     $cardsRepo=new DesignRepository($pdo);
@@ -385,6 +652,125 @@ try {
     if ($design->publicAsset($assetId)===null) throw new RuntimeException('Approved selected image inaccessible after publication.');
     $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
     if ($design->publicAsset($assetId)!==null) throw new RuntimeException('Draft unpublishing failed to revoke image.');
+
+    \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
+    $publication=new \AdultCore\Design\VisualLayoutPublication($pdo);
+    if ($publication->snapshot()!==null) throw new RuntimeException('Migration unexpectedly published private draft.');
+    $publication->publish(2);
+    if ($publication->snapshot()!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Saved layout snapshot missing.');
+    $pdo->prepare("INSERT INTO ac_design_assets (filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $layoutImage=(int)$pdo->lastInsertId();
+    $withImage=$newLayout;
+    $withImage['rows'][0]['columns'][0]['elements'][]=['type'=>'container','elements'=>[
+        ['type'=>'gallery','items'=>[['asset_id'=>$layoutImage,'alt'=>'Decorative test image']],'columns'=>2,'gap'=>12]
+    ],'direction'=>'row','gap'=>12,'padding'=>16,'background'=>'ink'];
+    $missingGallery=$withImage;
+    $missingGallery['rows'][0]['columns'][0]['elements'][1]['elements'][0]['items'][]=['asset_id'=>9007199254740991,'alt'=>'Missing'];
+    $refused=false;
+    try {$drafts->save(json_encode($missingGallery,JSON_THROW_ON_ERROR),2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'existing local design image');}
+    if (!$refused||$drafts->load()['revision']!==2) throw new RuntimeException('Missing gallery image was accepted.');
+    $drafts->save(json_encode($withImage,JSON_THROW_ON_ERROR),2);
+    \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
+    if ($publication->snapshot()!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Draft save or repeat migration changed public snapshot.');
+    foreach ([2,3] as $revision) {
+        $refused=false;
+        try {$publication->publish($revision);} catch (RuntimeException $e) {
+            $refused=str_contains($e->getMessage(),$revision===2?'another session':'not approved');
+        }
+        if (!$refused) throw new RuntimeException('Stale or private-image publication accepted.');
+    }
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$layoutImage]);
+    $pdo->exec("UPDATE ac_pages SET status='published' WHERE slug='home'");
+    if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Private draft reference granted public delivery.');
+    $publication->publish(3);
+    if ($publication->snapshot()!==['revision'=>3,'layout'=>$withImage]||$design->publicAsset($layoutImage)===null) {
+        throw new RuntimeException('Published approved decorative asset inaccessible.');
+    }
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=0 WHERE id=?')->execute([$layoutImage]);
+    if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Publication bypassed revoked public flag.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$layoutImage]);
+    $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
+    if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Unpublished homepage exposed layout image.');
+    $pdo->exec("UPDATE ac_pages SET status='published' WHERE slug='home'");
+    $publication->unpublish(3);
+    \AdultCore\Design\GlobalColors::migrate($pdo);
+    \AdultCore\Design\GlobalColors::migrate($pdo);
+    $palette=new \AdultCore\Design\GlobalColors($pdo);
+    $defaultColors=\AdultCore\Design\GlobalColors::defaults();
+    $changedColors=$defaultColors;$changedColors['primary']='#456789';
+    $palette->save($changedColors,1);
+    if ($palette->published()!==$defaultColors) throw new RuntimeException('Private palette leaked.');
+    $refused=false;try {$palette->publish(1);} catch (RuntimeException) {$refused=true;}
+    if (!$refused) throw new RuntimeException('Stale palette publication accepted.');
+    $palette->publish(2);
+    $palette->save($defaultColors,2);
+    if ($palette->published()!==$changedColors||$palette->load()['published_revision']!==2) throw new RuntimeException('Palette draft changed live snapshot.');
+    \AdultCore\Design\GlobalTextStyles::migrate($pdo);
+    \AdultCore\Design\GlobalTextStyles::migrate($pdo);
+    $globalText=new \AdultCore\Design\GlobalTextStyles($pdo);
+    $styleDefaults=\AdultCore\Design\GlobalTextStyles::defaults();
+    $changedStyles=$styleDefaults;$changedStyles['heading']['color']='#123456';
+    $globalText->save($changedStyles,1);
+    if ($globalText->published()!==$styleDefaults||$globalText->load()['revision']!==2) throw new RuntimeException('Private global styles leaked.');
+    $refused=false;try {$globalText->publish(1);} catch (RuntimeException) {$refused=true;}
+    if (!$refused) throw new RuntimeException('Stale global style publication accepted.');
+    $globalText->publish(2);
+    $globalText->save($styleDefaults,2);
+    if ($globalText->published()!==$changedStyles||$globalText->load()['published_revision']!==2) throw new RuntimeException('Global style draft changed live snapshot.');
+    \AdultCore\Design\VisualPageTemplates::migrate($pdo);
+    $templates=new \AdultCore\Design\VisualPageTemplates($pdo);
+    $templateId=$templates->saveFromDraft(null,null,3,'Saved home');
+    if ($templates->get($templateId)!==['name'=>'Saved home','layout'=>$withImage]) throw new RuntimeException('Local template lost image reference.');
+    $templates->rename($templateId,'Saved home','Renamed home');
+    $templates->rename($templateId,'Renamed home','Renamed home');
+    if ($templates->get($templateId)!==['name'=>'Renamed home','layout'=>$withImage]) throw new RuntimeException('Template rename modified layout.');
+    $refused=false;
+    try {$templates->rename($templateId,'Saved home','Stale name');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'name changed');}
+    if (!$refused||$templates->get($templateId)['name']!=='Renamed home') throw new RuntimeException('Stale template rename accepted.');
+    $copyId=$templates->duplicate($templateId,'Independent copy');
+    if ($copyId===$templateId||$templates->get($copyId)!==['name'=>'Independent copy','layout'=>$withImage]) throw new RuntimeException('Template duplication failed.');
+    $templates->delete($copyId);
+    if ($templates->get($templateId)['name']!=='Renamed home'||$drafts->load()['revision']!==3) throw new RuntimeException('Independent template management changed original or draft.');
+    $portable=\AdultCore\Design\VisualPageTemplates::portable($withImage);
+    $portableId=$templates->import('Portable home',json_encode($portable,JSON_THROW_ON_ERROR));
+    if ($templates->get($portableId)['layout']!==$portable||\AdultCore\Design\VisualLayoutPublication::imageIds($portable)!==[]) throw new RuntimeException('Portable template retained local assets.');
+    $refused=false;
+    try {$templates->import('Invalid import',json_encode($withImage,JSON_THROW_ON_ERROR));} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'local image IDs');}
+    if (!$refused) throw new RuntimeException('Foreign local image references accepted.');
+    $refused=false;
+    try {$templates->apply($portableId,null,null,2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$drafts->load()['revision']!==3) throw new RuntimeException('Stale template apply accepted.');
+    $templates->apply($portableId,null,null,3);
+    if ($drafts->load()!==['revision'=>4,'layout'=>$portable]||$publication->snapshot()!==null) throw new RuntimeException('Template apply changed publication or failed to save draft.');
+    $templates->delete($templateId);
+    $templates->delete($portableId);
+    if ($templates->all()!==[]||$drafts->load()['layout']!==$portable) throw new RuntimeException('Template deletion altered applied copy.');
+
+    if ($publication->snapshot()!==null||$design->publicAsset($layoutImage)!==null||$drafts->load()!==['revision'=>4,'layout'=>$portable]) {
+        throw new RuntimeException('Removing published snapshot failed to retain private draft or revoke public image.');
+    }
+    $bundleService=new \AdultCore\Design\SiteDesignBundle($pdo);
+    $exported=$bundleService->exportPublished();
+    if ($exported['colors']!==$changedColors||$exported['text_styles']!==$changedStyles) throw new RuntimeException('Bundle exported unpublished style drafts.');
+    foreach ($exported['layouts'] as $entry) {
+        if ($entry['scope']==='home'||\AdultCore\Design\VisualLayoutPublication::imageIds($entry['layout'])!==[]) throw new RuntimeException('Bundle exported unpublished home or local images.');
+    }
+    $bundle=['version'=>1,'layouts'=>[['scope'=>'home','name'=>'Imported home','layout'=>$portable]],
+        'colors'=>$changedColors,'text_styles'=>$changedStyles];
+    $bundleJson=\AdultCore\Design\SiteDesignBundle::encode($bundle);
+    $beforeColors=$palette->load();$beforeStyles=$globalText->load();
+    $refused=false;try {$bundleService->import($bundleJson,3,2);} catch (RuntimeException) {$refused=true;}
+    if (!$refused||$templates->all()!==[]||$palette->load()!==$beforeColors||$globalText->load()!==$beforeStyles) throw new RuntimeException('Stale bundle import did not roll back.');
+    if ($bundleService->import($bundleJson,3,3)!==1||count($templates->all())!==1
+        ||$palette->load()['revision']!==4||$globalText->load()['revision']!==4
+        ||$palette->published()!==$changedColors||$globalText->published()!==$changedStyles
+        ||$publication->snapshot()!==null||$drafts->load()['layout']!==$portable) throw new RuntimeException('Bundle import failed or modified live state.');
+    $templates->delete((int)$templates->all()[0]['id']);
+    $drafts->save($layoutJson,4);
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$layoutImage]);
+    $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
+
     MemberSchema::migrate($pdo);
     MemberSchema::migrate($pdo);
     StaffSchema::migrate($pdo);
@@ -2367,7 +2753,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

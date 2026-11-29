@@ -112,6 +112,34 @@ if ($licenseStatus !== 'valid' && !in_array($path, ['/admin/login', '/admin/logo
     exit;
 }
 
+// Shared decorative assets are independently authorized for their global region.
+if (preg_match('#^/design/global-asset/(header|footer)/([1-9][0-9]{0,17})$#D', $path, $globalAssetMatch)===1) {
+    if (!in_array(($_SERVER['REQUEST_METHOD']??'GET'),['GET','HEAD'],true)) {
+        header('Allow: GET, HEAD'); http_response_code(405); exit;
+    }
+    try {
+        $pdo=\AdultCore\Database\Connection::open($root);
+        $asset=(new \AdultCore\Design\GlobalVisualLayouts($pdo))->publicAsset($globalAssetMatch[1],(int)$globalAssetMatch[2]);
+        if ($asset===null) { http_response_code(404); exit; }
+        (new \AdultCore\Design\DesignImages($root,$pdo))->serve($asset);
+    } catch (Throwable) { http_response_code(503); }
+    exit;
+}
+
+// Page-scoped decorative assets are available only while the exact page and layout are published.
+if (preg_match('#^/design/page-asset/([1-9][0-9]{0,17})/([1-9][0-9]{0,17})$#D', $path, $pageAssetMatch)===1) {
+    if (!in_array(($_SERVER['REQUEST_METHOD']??'GET'),['GET','HEAD'],true)) {
+        header('Allow: GET, HEAD'); http_response_code(405); exit;
+    }
+    try {
+        $pdo=\AdultCore\Database\Connection::open($root);
+        $asset=(new \AdultCore\Design\PageVisualLayouts($pdo))->publicAsset((int)$pageAssetMatch[1],(int)$pageAssetMatch[2]);
+        if ($asset===null) { http_response_code(404); exit; }
+        (new \AdultCore\Design\DesignImages($root,$pdo))->serve($asset);
+    } catch (Throwable) { http_response_code(503); }
+    exit;
+}
+
 // Built-in layout palette and explicitly public-safe decorative assets only.
 if ($path === '/design.css' || preg_match('#^/design/asset/([1-9][0-9]{0,18})$#D', $path, $designMatch) === 1) {
     if (!in_array(($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET','HEAD'], true)) {
@@ -141,6 +169,23 @@ if ($path === '/design.css' || preg_match('#^/design/asset/([1-9][0-9]{0,18})$#D
                 . ';--cutout-x:' . $placement['cutout_x'] . '%'
                 . ';--cutout-y:' . $placement['cutout_y'] . '%'
                 . ';--cutout-width:' . $placement['cutout_width'] . '%}';
+            // Custom colors come from the currently published snapshot only.
+            $snapshot=null;
+            if (array_key_exists('layout_page',$_GET)) {
+                $raw=$_GET['layout_page'];
+                $pageId=is_string($raw)?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                if (is_int($pageId)) $snapshot=(new \AdultCore\Design\PageVisualLayouts($pdo))->snapshot($pageId);
+            } elseif ((new \AdultCore\Website\PageRepository($pdo))->published('home')!==null) {
+                $snapshot=(new \AdultCore\Design\VisualLayoutPublication($pdo))->snapshot();
+            }
+            if ($snapshot!==null) echo "\n".\AdultCore\Design\VisualLayoutRenderer::colorsCss($snapshot['layout']);
+            $global=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+            foreach (\AdultCore\Design\GlobalVisualLayouts::REGIONS as $region) {
+                $shared=$global->snapshot($region);
+                if ($shared!==null) echo "\n".\AdultCore\Design\VisualLayoutRenderer::colorsCss($shared['layout']);
+            }
+            echo "\n".\AdultCore\Design\GlobalTextStyles::css((new \AdultCore\Design\GlobalTextStyles($pdo))->published());
+            echo "\n".\AdultCore\Design\GlobalColors::css((new \AdultCore\Design\GlobalColors($pdo))->published());
         } else {
             $asset = $repo->publicAsset((int)$designMatch[1]);
             if ($asset === null) { http_response_code(404); exit; }

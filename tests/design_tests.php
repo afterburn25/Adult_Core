@@ -131,4 +131,666 @@ designCheck(str_contains((string)$source,'PageHistorySchema::installed'),
     'Design Studio refuses writes before transactional private page-history migration');
 $studioCSS=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
 designCheck(str_contains($studioCSS,'.cutout-positioner') && str_contains($studioCSS,'touch-action:none'), 'Cutout image placement is styled for touch input');
+
+$layout=['version'=>1,'rows'=>[['columns'=>[
+    ['width'=>7,'elements'=>[['type'=>'text','text'=>'<b>Plain text</b>','size'=>32,'align'=>'left']]],
+    ['width'=>5,'elements'=>[['type'=>'image','asset_id'=>42,'width'=>80,'alt'=>'Sample'],['type'=>'spacer','height'=>20]]],
+],'gap'=>16]]];
+$layoutClass=\AdultCore\Design\VisualLayout::class;
+designCheck($layoutClass::decode(json_encode($layout,JSON_THROW_ON_ERROR))===$layout,'Structured layout round trip');
+designCheck($layoutClass::validate($layoutClass::empty())===['version'=>1,'rows'=>[]],'Empty layout accepted');
+$badLayouts=[];
+$bad=$layout;$bad['rows'][0]['columns'][1]['width']=6;$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['gap']='16px';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][0]['elements'][0]['align']='left;display:none';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][0]['elements'][0]['html']='<script>alert(1)</script>';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][1]['elements'][0]['asset_id']=0;$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][1]['elements'][0]['width']=101;$badLayouts[]=$bad;
+$bad=$layout;$bad['rows'][0]['columns'][1]['elements'][0]['src']='https://example.invalid';$badLayouts[]=$bad;
+$bad=$layout;$bad['rows']=array_fill(0,31,$layout['rows'][0]);$badLayouts[]=$bad;
+$bad=$layout;$bad['version']=2;$badLayouts[]=$bad;
+foreach($badLayouts as $bad){
+    $rejected=false;
+    try{$layoutClass::validate($bad);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Invalid structured layout refused');
+}
+foreach(['{broken',str_repeat(' ',131073)] as $raw){
+    $rejected=false;
+    try{$layoutClass::decode($raw);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Malformed or oversized layout refused');
+}
+$builder=(string)file_get_contents(dirname(__DIR__).'/public/assets/visual-layout-editor.js');
+designCheck(str_contains($builder,'visual-clean-preview')&&str_contains($builder,'data-preview-size')
+    &&str_contains($builder,'textContent=text')&&!str_contains($builder,'innerHTML'),
+    'Private preview uses inert DOM text and device controls');
+designCheck(str_contains($builder,"'/admin/design/asset/'")&&str_contains($source,'data-layout-json')
+    &&str_contains($source,'layout_draft'),'Private preview and authenticated draft interface are wired');
+
+
+$renderer=\AdultCore\Design\VisualLayoutRenderer::class;
+$markup=$renderer::render($layout);
+designCheck(str_contains($markup,'&lt;b&gt;Plain text&lt;/b&gt;')&&!str_contains($markup,'<b>Plain text</b>'),'Structured text is escaped');
+designCheck(!str_contains($markup,'/design/asset/42'),'Renderer excludes images without independent public authorization');
+$markup=$renderer::render($layout,[42]);
+designCheck(str_contains($markup,'src="/design/asset/42"')&&str_contains($markup,'vl-width-80'),'Authorized decorative asset uses bounded size and existing delivery route');
+designCheck(str_contains($markup,'vl-col-7')&&str_contains($markup,'vl-col-5')&&str_contains($markup,'vl-gap-16')&&str_contains($markup,'vl-height-20'),'Structured dimensions are mapped to fixed CSS classes');
+designCheck(!str_contains($markup,'style=')&&!str_contains($markup,'<script'),'Renderer compatible with strict content security policy');
+$escaped=$layout;$escaped['rows'][0]['columns'][1]['elements'][0]['alt']='" onerror="alert(1)';
+$markup=$renderer::render($escaped,[42]);
+designCheck(str_contains($markup,'&quot; onerror=&quot;alert(1)')&&!str_contains($markup,'alt="" onerror='),'Image alternative text cannot escape the attribute');
+designCheck(str_contains($studioCSS,'.vl-gap-64{gap:64px}')&&str_contains($studioCSS,'.vl-font-96{font-size:96px}')
+    &&str_contains($studioCSS,'.vl-width-100{width:100%}')&&str_contains($studioCSS,'.vl-height-160{height:160px}'),'Maximum validated dimensions have matching style rules');
+
+designCheck(str_contains($builder,'function duplicateRow')&&str_contains($builder,'function duplicateElement')
+    &&str_contains($builder,'elementCount()'),'Duplication honors layout element limits');
+designCheck(str_contains($builder,'Move element to another column')&&str_contains($builder,'target.elements.length<capacity(target)'),
+    'Keyboard-accessible cross-column movement checks destination capacity');
+designCheck(str_contains($builder,'Invalid or oversized image description')&&str_contains($builder,'TextEncoder'),
+    'Editor validates image descriptions by UTF-8 byte length');
+
+$styled=$layout;
+$styled['rows'][0]['background']='burgundy';
+$styled['rows'][0]['padding']=24;
+$styled['rows'][0]['columns'][0]['elements'][0]['font']='serif';
+$styled['rows'][0]['columns'][0]['elements'][0]['color']='gold';
+$styled['rows'][0]['columns'][0]['elements'][0]['weight']='bold';
+designCheck($layoutClass::decode(json_encode($styled,JSON_THROW_ON_ERROR))===$styled,'Optional appearance settings survive round trip');
+$markup=$renderer::render($styled);
+designCheck(str_contains($markup,'vl-bg-burgundy vl-pad-24')&&str_contains($markup,'vl-family-serif vl-color-gold vl-weight-bold'),
+    'Validated styles reach the server renderer');
+$invalidStyles=[];
+$bad=$styled;$bad['rows'][0]['background']='url(https://example.invalid)';$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['padding']=65;$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['columns'][0]['elements'][0]['font']='serif onclick=alert(1)';$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['columns'][0]['elements'][0]['color']=null;$invalidStyles[]=$bad;
+$bad=$styled;$bad['rows'][0]['columns'][0]['elements'][0]['weight']='900';$invalidStyles[]=$bad;
+foreach($invalidStyles as $bad){
+    $rejected=false;
+    try{$layoutClass::validate($bad);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Unsafe appearance settings refused');
+}
+designCheck(str_contains($builder,'function textAppearance')&&str_contains($builder,'function rowAppearance')
+    &&str_contains($studioCSS,'.vl-bg-burgundy{')&&str_contains($studioCSS,'.vl-pad-64{padding:64px}'),
+    'Appearance controls and styles are shared across editor and preview');
+
+$five=['version'=>1,'rows'=>[['gap'=>16,'columns'=>array_map(static fn($width)=>['width'=>$width,'elements'=>[]],[3,3,2,2,2])]]];
+designCheck($layoutClass::validate($five)===$five || $layoutClass::validate($five)['rows'][0]['columns']===$five['rows'][0]['columns'],'Five-column grid uses integer widths totaling twelve');
+designCheck(str_contains($builder,'function splitColumn')&&str_contains($builder,'function mergeColumn')
+    &&str_contains($builder,'target.width+=source.width')&&str_contains($builder,'target.elements.push(...source.elements)'),
+    'Column restructuring preserves width and contents');
+designCheck(str_contains($builder,'beforeunload')&&str_contains($builder,'savedSnapshot')&&str_contains($builder,'submitting=true'),
+    'Unsaved layout warning does not block intentional save');
+designCheck(str_contains($builder,'function insertTemplate')&&str_contains($builder,'doc.rows.push(row)')
+    &&str_contains($source,'data-layout-template="intro"')&&str_contains($source,'data-layout-template="three-column"'),
+    'Starter sections append editable content without replacing existing rows');
+
+$widgets=$layout;
+$widgets['rows'][0]['columns'][0]['elements'][0]['heading']='h2';
+$widgets['rows'][0]['columns'][1]['elements'][0]['align']='right';
+$widgets['rows'][0]['columns'][1]['elements'][]=['type'=>'divider','width'=>65,'weight'=>4,'color'=>'gold'];
+designCheck($layoutClass::decode(json_encode($widgets,JSON_THROW_ON_ERROR))===$widgets,'New widgets and alignment survive layout round trip');
+$markup=$renderer::render($widgets,[42]);
+designCheck(str_contains($markup,'<h2 class="structured-text')&&str_contains($markup,'</h2>'),'Semantic heading is rendered safely');
+designCheck(str_contains($markup,'vl-image-right')&&str_contains($markup,'<hr class="structured-divider vl-width-65 vl-rule-4 vl-color-gold">'),'Image alignment and divider appearance reach renderer');
+foreach ([
+    ['type'=>'divider','width'=>101,'weight'=>4,'color'=>'gold'],
+    ['type'=>'divider','width'=>65,'weight'=>0,'color'=>'gold'],
+    ['type'=>'divider','width'=>65,'weight'=>4,'color'=>'red;display:none'],
+    ['type'=>'text','text'=>'Heading','size'=>24,'align'=>'left','heading'=>'script'],
+    ['type'=>'image','asset_id'=>42,'width'=>80,'alt'=>'Image','align'=>'absolute']
+] as $badElement) {
+    $bad=$layout;$bad['rows'][0]['columns'][0]['elements']=[$badElement];
+    $rejected=false;
+    try{$layoutClass::validate($bad);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Unsafe widget configuration refused');
+}
+designCheck(str_contains($builder,"choiceControl('Image alignment'")&&str_contains($builder,"choiceControl('Text role'")
+    &&str_contains($studioCSS,'.vl-rule-8{border-top-width:8px}'),'New widget controls and shared styles are available');
+
+$publicDesign=['visual_layout'=>$widgets,'visual_public_assets'=>[42]];
+$customHome=Layout::site('Welcome','Legacy hero text',[],'Local Studio',true,$publicDesign);
+designCheck(str_contains($customHome,'class="structured-layout site-container"')
+    && !str_contains($customHome,'Legacy hero text') && str_contains($customHome,'src="/design/asset/42"'),
+    'Published custom layout replaces fixed hero and information cards');
+$normalPage=Layout::site('About','Ordinary page text',[],'Local Studio',false,$publicDesign);
+designCheck(str_contains($normalPage,'Ordinary page text')&&!str_contains($normalPage,'class="structured-layout site-container"'),
+    'Custom homepage layout does not affect other published pages');
+$previewHome=Layout::site('Welcome','Legacy preview text',[],'Local Studio',true,$publicDesign,true);
+designCheck(str_contains($previewHome,'Legacy preview text')&&!str_contains($previewHome,'class="structured-layout site-container"'),
+    'Existing saved-page preview is not replaced by a public layout snapshot');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($widgets)===[42],
+    'Snapshot image IDs are derived exclusively from validated image elements');
+designCheck(str_contains($source,'layout_publish')&&str_contains($source,'layout_unpublish')
+    &&str_contains($source,'confirm_publication'),'Explicit publication and removal require confirmation');
+
+$individualDesign=['page_visual_layout'=>$widgets,'page_visual_id'=>37,'page_visual_assets'=>[42]];
+$individualPage=Layout::site('About','Legacy text',[],'Local Studio',false,$individualDesign,false,'about');
+designCheck(str_contains($individualPage,'class="structured-layout site-container"')
+    &&str_contains($individualPage,'src="/design/page-asset/37/42"')&&!str_contains($individualPage,'Legacy text'),
+    'Individual published pages render page-scoped custom layouts');
+designCheck(!str_contains(Layout::site('Home','Legacy home',[],'Local Studio',true,$individualDesign),'src="/design/page-asset/37/42"'),
+    'Individual page layout cannot replace homepage');
+designCheck(!str_contains(Layout::site('About','Preview text',[],'Local Studio',false,$individualDesign,true,'about'),'src="/design/page-asset/37/42"'),
+    'Saved page admin preview remains separate from public layout snapshot');
+designCheck(!str_contains($renderer::render($widgets,[],37),'/design/page-asset/37/42'),
+    'Page renderer excludes unapproved asset references');
+designCheck(str_contains($source,'page_layout_draft')&&str_contains($source,'page_layout_publish')&&str_contains($source,'layoutPageId'),
+    'Page-specific draft and publication submissions are explicitly scoped');
+
+$library=\AdultCore\Design\VisualSectionLibrary::class;
+designCheck($library::validateName('  My section  ')==='My section'
+    &&$library::validateSection($layout['rows'][0])===$layout['rows'][0],'Saved sections use validated single-row copies');
+foreach (['',str_repeat('x',81),"bad\nname"] as $name) {
+    $rejected=false;
+    try {$library::validateName($name);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid reusable section name refused');
+}
+$largeRow=['columns'=>[['width'=>12,'elements'=>array_fill(0,5,['type'=>'text','text'=>str_repeat('a',4000),'size'=>24,'align'=>'left'])]],'gap'=>16];
+$rejected=false;
+try {$library::validateSection($largeRow);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Oversized reusable section refused');
+designCheck(str_contains($builder,'function insertSavedSection')&&str_contains($source,'data-section-row')
+    &&str_contains($source,'section_save')&&str_contains($source,'section_delete'),'Private reusable library controls are connected');
+designCheck(str_contains($builder,'drag.palette')&&str_contains($source,'data-palette-type')
+    &&str_contains($builder,'addElement(column,type,index)'),'Palette insertion is bounded and uses the selected drop position');
+designCheck(str_contains($builder,'visual-workspace-expanded')&&str_contains($builder,"event.key==='Escape'")
+    &&str_contains($studioCSS,'.visual-workspace-active'),'Expanded workspace provides an Escape exit');
+
+designCheck(str_contains($source,'layout_restore')&&str_contains($source,'confirm_restore')
+    &&str_contains($source,'Restore as private draft'),'History restore uses an explicit confirmed private action');
+designCheck(str_contains($source,'layout_autosave')&&str_contains($source,'autosaveResponse($revision+1)')
+    &&str_contains($source,"connect-src 'self'"),'Authenticated editor supports revision-bound same-origin autosave');
+designCheck(str_contains($builder,'function scheduleAutosave')&&str_contains($builder,"redirect:'error'")
+    &&str_contains($builder,'autoToggle.checked=false')&&str_contains($builder,'savedSnapshot=snapshot'),
+    'Autosave is opt-in, debounced, conflict-aware and retains unsaved changes');
+
+$widgetLayout=$layout;
+$buttonWidget=['type'=>'button','label'=>'Join <today>','target'=>'/join','variant'=>'outline','align'=>'center'];
+$galleryWidget=['type'=>'gallery','items'=>[['asset_id'=>42,'alt'=>'First'],['asset_id'=>99,'alt'=>'Second "photo"']],'columns'=>2,'gap'=>12];
+$widgetLayout['rows'][0]['columns'][0]['elements'][]=$buttonWidget;
+$widgetLayout['rows'][0]['columns'][1]['elements'][]=$galleryWidget;
+designCheck($layoutClass::decode(json_encode($widgetLayout,JSON_THROW_ON_ERROR))===$widgetLayout,'Button and gallery round trip');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($widgetLayout)===[42,99],'Gallery authorization includes all unique image IDs');
+$markup=$renderer::render($widgetLayout,[99],37);
+designCheck(str_contains($markup,'href="/join">Join &lt;today&gt;</a>')&&!str_contains($markup,'Join <today>'),'Button label escaped and local destination retained');
+designCheck(str_contains($markup,'/design/page-asset/37/99')&&!str_contains($markup,'/design/page-asset/37/42')
+    &&str_contains($markup,'Second &quot;photo&quot;'),'Gallery renders only approved assets through page-scoped delivery');
+foreach (['javascript:alert(1)','//example.invalid','https://example.invalid','/admin','/p/../admin','/join?redirect=evil','/p/a%2fb'] as $target) {
+    $bad=$widgetLayout;$bad['rows'][0]['columns'][0]['elements'][1]['target']=$target;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Unsafe button target refused');
+}
+foreach ([[],array_fill(0,9,$galleryWidget['items'][0]),[['asset_id'=>0,'alt'=>'Invalid']],[['asset_id'=>42,'alt'=>'','src'=>'https://example.invalid']]] as $images) {
+    $bad=$widgetLayout;$bad['rows'][0]['columns'][1]['elements'][2]['items']=$images;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Malformed or excessive gallery images refused');
+}
+$galleryHeavy=['type'=>'gallery','items'=>array_fill(0,8,['asset_id'=>42,'alt'=>'']),'columns'=>4,'gap'=>12];
+$bad=['version'=>1,'rows'=>[['columns'=>[
+    ['width'=>6,'elements'=>array_fill(0,20,$galleryHeavy)],
+    ['width'=>6,'elements'=>array_fill(0,6,$galleryHeavy)]
+],'gap'=>16]]];
+$rejected=false;
+try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Layout-wide image limit prevents excessive galleries');
+designCheck(str_contains($source,'data-palette-type="button"')&&str_contains($source,'data-palette-type="gallery"')
+    &&str_contains($builder,'function galleryPreview')&&str_contains($builder,'function buttonPreview')
+    &&str_contains($studioCSS,'.vl-gallery-4'),'Button and gallery editing and responsive styles are available');
+
+$custom=$widgetLayout;
+$custom['rows'][0]['background_hex']='#aabbcc';
+$custom['rows'][0]['background_asset_id']=101;
+$custom['rows'][0]['background_fit']='contain';
+$custom['rows'][0]['background_opacity']=35;
+$custom['rows'][0]['columns'][0]['elements'][0]['color_hex']='#fedcba';
+designCheck($layoutClass::decode(json_encode($custom,JSON_THROW_ON_ERROR))===$custom,'Custom colors and background properties round trip');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($custom)===[101,42,99],'Background assets participate in authorization');
+$markup=$renderer::render($custom,[101],37);
+designCheck(str_contains($markup,'vl-custom-bg-aabbcc')&&str_contains($markup,'vl-custom-text-fedcba')
+    &&str_contains($markup,'structured-row-background vl-fit-contain vl-opacity-35')
+    &&str_contains($markup,'/design/page-asset/37/101')&&!str_contains($markup,'style='),'Authorized background and custom color classes render without inline CSS');
+designCheck(!str_contains($renderer::render($custom,[],37),'/design/page-asset/37/101'),'Unapproved background asset omitted');
+$css=$renderer::colorsCss($custom);
+designCheck(str_contains($css,'.structured-row.vl-custom-bg-aabbcc{background-color:#aabbcc}')
+    &&str_contains($css,'.structured-text.vl-custom-text-fedcba{color:#fedcba}'),'Custom colors are emitted as strict selectors');
+foreach (['background_hex'=>'#fff;display:none','background_asset_id'=>0,'background_fit'=>'url(https://example.invalid)','background_opacity'=>101] as $key=>$badValue) {
+    $bad=$custom;$bad['rows'][0][$key]=$badValue;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Unsafe background property refused');
+}
+$bad=$custom;$bad['rows'][0]['columns'][0]['elements'][0]['color_hex']='red!important';
+$rejected=false;
+try {$renderer::colorsCss($bad);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Unsafe custom text CSS refused');
+designCheck(str_contains($builder,"colorControl('Custom background'")&&str_contains($builder,"colorControl('Custom text color'")
+    &&str_contains($studioCSS,'.vl-opacity-35{opacity:0.35}'),'Custom color pickers and opacity styles connected');
+$customPage=Layout::site('About','Fallback',[],'Local Studio',false,['page_visual_layout'=>$custom,'page_visual_id'=>37,'page_visual_assets'=>[101]],false,'about');
+designCheck(str_contains($customPage,'href="/design.css?layout_page=37"'),'Published page uses scoped color stylesheet');
+
+$responsive=$layout;
+$responsive['rows'][0]['vertical_align']='center';
+$responsive['rows'][0]['phone_order']='reverse';
+$responsive['rows'][0]['columns'][0]['elements'][0]['tablet_size']=28;
+$responsive['rows'][0]['columns'][0]['elements'][0]['phone_size']=18;
+$responsive['rows'][0]['columns'][1]['elements'][0]['tablet_width']=75;
+$responsive['rows'][0]['columns'][1]['elements'][0]['phone_width']=90;
+$responsive['rows'][0]['columns'][1]['elements'][0]['rotation']=-35;
+$responsive['rows'][0]['columns'][1]['elements'][0]['offset_x']=-12;
+$responsive['rows'][0]['columns'][1]['elements'][0]['offset_y']=24;
+$responsive['rows'][0]['columns'][1]['elements'][0]['layer']=3;
+$responsive['rows'][0]['columns'][1]['elements'][0]['radius']=16;
+designCheck($layoutClass::decode(json_encode($responsive,JSON_THROW_ON_ERROR))===$responsive,'Responsive appearance and placement round trip');
+$markup=$renderer::render($responsive,[42]);
+designCheck(str_contains($markup,'vl-vertical-center vl-phone-order-reverse')
+    &&str_contains($markup,'vl-tablet_size-28 vl-phone_size-18')
+    &&str_contains($markup,'vl-tablet_width-75 vl-phone_width-90 vl-rotation-n35 vl-offset_x-n12 vl-offset_y-p24 vl-layer-p3 vl-radius-p16')
+    &&!str_contains($markup,'style='),'Responsive and transform classes render safely');
+foreach (['tablet_width'=>9,'phone_width'=>101,'rotation'=>181,'offset_x'=>-49,'offset_y'=>49,'layer'=>6,'radius'=>49] as $key=>$value) {
+    $bad=$responsive;$bad['rows'][0]['columns'][1]['elements'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid image placement or responsive width refused');
+}
+foreach (['tablet_size'=>11,'phone_size'=>97] as $key=>$value) {
+    $bad=$responsive;$bad['rows'][0]['columns'][0]['elements'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid responsive text size refused');
+}
+foreach (['vertical_align'=>'absolute','phone_order'=>'arbitrary'] as $key=>$value) {
+    $bad=$responsive;$bad['rows'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid row alignment refused');
+}
+designCheck(str_contains($studioCSS,'.vl-rotation-n180{--vl-rotation:-180deg}')
+    &&str_contains($studioCSS,'.vl-offset_y-p48{--vl-y:48px}')
+    &&str_contains($studioCSS,'.structured-image.vl-phone_width-100{width:100%}')
+    &&str_contains($studioCSS,'.structured-text.vl-tablet_size-12{font-size:12px}'),
+    'Bounded responsive and placement controls have matching CSS');
+designCheck(str_contains($builder,'function responsiveControls')&&str_contains($builder,"control('Rotation'")
+    &&str_contains($builder,"control('Horizontal offset'")&&str_contains($builder,"choiceControl('Phone column order'"),
+    'Responsive controls and placement editing connected');
+
+$globalDesign=['global_header_layout'=>$layout,'global_header_assets'=>[42],'global_footer_layout'=>$layout,'global_footer_assets'=>[]];
+$globalPage=Layout::site('About','Normal page',[],'Local Studio',false,$globalDesign,false,'about');
+designCheck(str_contains($globalPage,'class="global-visual-header"')&&str_contains($globalPage,'class="global-visual-footer"')
+    &&str_contains($globalPage,'src="/design/global-asset/header/42"')&&!str_contains($globalPage,'/design/global-asset/footer/42')
+    &&str_contains($globalPage,'Normal page')&&str_contains($globalPage,'href="/members/login"'),
+    'Shared regions preserve navigation and normal page content with scoped asset access');
+designCheck(!str_contains(Layout::site('About','Preview',[],'Local Studio',false,$globalDesign,true,'about'),'class="global-visual-header"'),
+    'Existing saved page preview does not expose shared publication');
+$rejected=false;
+try {$renderer::render($layout,[42],null,'admin');} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Unknown shared layout region rejected');
+designCheck(str_contains($source,'global_layout_draft')&&str_contains($source,'global_layout_publish')
+    &&str_contains($source,'layout_region=header')&&str_contains($source,'layout_region=footer'),
+    'Shared region editor and explicit publication controls connected');
+
+designCheck(str_contains($source,'GlobalVisualLayoutHistory($pdo))->restore($region,$revision,$source)')
+    &&str_contains($source,'saveFromDraft($pageId,$revision,$row,$name,$region)')
+    &&str_contains($source,"'Ambiguous layout scope.'"),
+    'Shared region history and section actions explicitly preserve scope');
+designCheck(\AdultCore\Design\GlobalVisualLayoutHistory::RETAIN===30,
+    'Shared regions retain a bounded private revision history');
+
+$navClass=\AdultCore\Design\VisualNavigation::class;
+$navItems=[['page_id'=>42,'label'=>'About <us>'],['page_id'=>99,'label'=>'']];
+designCheck($navClass::decode(json_encode($navItems,JSON_THROW_ON_ERROR))===$navItems,'Custom menu preserves order and labels');
+foreach ([
+    [['page_id'=>42,'label'=>'A'],['page_id'=>42,'label'=>'B']],
+    [['page_id'=>0,'label'=>'A']],
+    [['page_id'=>42,'label'=>'A','href'=>'https://example.invalid']],
+    [['page_id'=>42,'label'=>str_repeat('a',81)]]
+] as $badMenu) {
+    $rejected=false;
+    try {$navClass::decode(json_encode($badMenu,JSON_THROW_ON_ERROR));} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid custom menu refused');
+}
+$customNavPage=Layout::site('About','Body',[['slug'=>'about','title'=>'About <us>']],'Local Studio',false,[],false,'about');
+designCheck(str_contains($customNavPage,'About &lt;us&gt;')&&str_contains($customNavPage,'href="/members/login"'),
+    'Custom labels are escaped and account links remain available');
+
+$nestedMenu=[['page_id'=>42,'label'=>'Parent'],['page_id'=>99,'label'=>'Child','parent_id'=>42]];
+designCheck($navClass::decode(json_encode($nestedMenu,JSON_THROW_ON_ERROR))===$nestedMenu,'Dropdown menu preserves parent relationship');
+foreach ([
+    [['page_id'=>42,'label'=>'A','parent_id'=>42]],
+    [['page_id'=>42,'label'=>'A','parent_id'=>99]],
+    [['page_id'=>42,'label'=>'A','parent_id'=>99],['page_id'=>99,'label'=>'B','parent_id'=>42]],
+    [['page_id'=>42,'label'=>'A'],['page_id'=>99,'label'=>'B','parent_id'=>42],['page_id'=>100,'label'=>'C','parent_id'=>99]],
+    [['page_id'=>42,'label'=>'A'],['page_id'=>99,'label'=>'B','parent_id'=>'42']]
+] as $badMenu) {
+    $rejected=false;
+    try {$navClass::decode(json_encode($badMenu,JSON_THROW_ON_ERROR));} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid dropdown relationship refused');
+}
+$dropdownPage=Layout::site('Child','Body',[['slug'=>'parent','title'=>'Parent <link>','children'=>[['slug'=>'child','title'=>'Child <link>']]]],'Local Studio',false,[],false,'child');
+designCheck(str_contains($dropdownPage,'<details class="site-nav-dropdown" open>')
+    &&str_contains($dropdownPage,'href="/p/child" aria-current="page"')
+    &&str_contains($dropdownPage,'Parent &lt;link&gt;')&&str_contains($dropdownPage,'Child &lt;link&gt;'),
+    'Active child opens native dropdown and labels are escaped');
+designCheck(str_contains($studioCSS,'.site-nav-children')&&str_contains($studioCSS,'.visual-nav-child'),
+    'Dropdown and nested navigation editor styles present');
+
+$nested=$layout;
+$nested['rows'][0]['columns'][0]['elements']=[['type'=>'container','elements'=>[
+    ['type'=>'text','text'=>'Nested <text>','size'=>24,'align'=>'left','color_hex'=>'#123456'],
+    ['type'=>'image','asset_id'=>99,'width'=>80,'alt'=>'Nested image'],
+    ['type'=>'gallery','items'=>[['asset_id'=>100,'alt'=>'Gallery']],'columns'=>1,'gap'=>12]
+],'direction'=>'row','gap'=>12,'padding'=>16,'background'=>'ink']];
+designCheck($layoutClass::decode(json_encode($nested,JSON_THROW_ON_ERROR))===$nested,'Nested container round trip');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($nested)===[99,100,42],'Nested image authorization includes gallery descendants');
+$markup=$renderer::render($nested,[99],37);
+designCheck(str_contains($markup,'structured-container vl-container-row vl-gap-12 vl-pad-16 vl-bg-ink')
+    &&str_contains($markup,'Nested &lt;text&gt;')&&str_contains($markup,'/design/page-asset/37/99')
+    &&!str_contains($markup,'/design/page-asset/37/100')&&!str_contains($markup,'/design/page-asset/37/42'),
+    'Nested rendering escapes text and excludes unapproved child images');
+designCheck(str_contains($renderer::colorsCss($nested),'.structured-text.vl-custom-text-123456{color:#123456}'),'Nested text colors included in scoped stylesheet');
+$group=$nested['rows'][0]['columns'][0]['elements'][0];
+foreach ([
+    array_replace($group,['elements'=>[$group]]),
+    array_replace($group,['elements'=>array_fill(0,13,$group['elements'][0])]),
+    array_replace($group,['direction'=>'absolute']),
+    array_replace($group,['padding'=>65])
+] as $badGroup) {
+    $bad=$nested;$bad['rows'][0]['columns'][0]['elements']=[$badGroup];
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Excessive nesting or invalid group fields refused');
+}
+$heavyGroup=array_replace($group,['elements'=>array_fill(0,12,$group['elements'][0])]);
+$bad=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>array_fill(0,16,$heavyGroup)]],'gap'=>16]]];
+$rejected=false;
+try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Container descendants count toward the 200-widget document limit');
+designCheck(str_contains($source,'data-palette-type="container"')&&str_contains($builder,'renderElements(nested,item,ri,ci)')
+    &&str_contains($studioCSS,'.visual-nested-container'),'Nested editing and palette are connected');
+
+$deviceLayout=$nested;
+$deviceLayout['rows'][0]['tablet_gap']=24;
+$deviceLayout['rows'][0]['phone_gap']=8;
+$deviceLayout['rows'][0]['tablet_padding']=20;
+$deviceLayout['rows'][0]['phone_padding']=4;
+$deviceLayout['rows'][0]['hidden_on']=['desktop'];
+$deviceLayout['rows'][0]['columns'][1]['hidden_on']=['phone'];
+$deviceLayout['rows'][0]['columns'][0]['elements'][0]['hidden_on']=['tablet'];
+$deviceLayout['rows'][0]['columns'][0]['elements'][0]['elements'][1]['hidden_on']=['phone'];
+designCheck($layoutClass::decode(json_encode($deviceLayout,JSON_THROW_ON_ERROR))===$deviceLayout,'Device visibility and spacing round trip');
+$markup=$renderer::render($deviceLayout,[99,42],37);
+designCheck(str_contains($markup,'vl-tablet_gap-24 vl-phone_gap-8 vl-tablet_padding-20 vl-phone_padding-4 vl-hide-desktop')
+    &&str_contains($markup,'structured-column vl-col-5 vl-hide-phone')
+    &&str_contains($markup,'structured-widget vl-hide-tablet')
+    &&str_contains($markup,'structured-container-item vl-hide-phone'),
+    'Responsive visibility classes apply to rows, columns, groups and nested widgets');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($deviceLayout)===[99,100,42]
+    &&!str_contains($renderer::render($deviceLayout,[],37),'/design/page-asset/37/99'),
+    'Device hiding does not bypass image authorization');
+foreach ([['phone','phone'],['tv'],['desktop',false],['phone'=>true],'phone'] as $badVisibility) {
+    $bad=$deviceLayout;$bad['rows'][0]['hidden_on']=$badVisibility;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid device visibility refused');
+}
+foreach (['phone_gap'=>65,'tablet_padding'=>-1,'phone_padding'=>'12'] as $key=>$value) {
+    $bad=$deviceLayout;$bad['rows'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid responsive spacing refused');
+}
+designCheck(str_contains($studioCSS,'.vl-hide-phone{display:none!important}')
+    &&str_contains($studioCSS,'.structured-row.vl-phone_padding-4{padding:4px}')
+    &&str_contains($builder,'function visibilityControl')&&str_contains($builder,'function deviceValue'),
+    'Responsive visibility and spacing controls connected to public styles');
+
+$free=$nested;
+$free['rows'][0]['columns'][0]['elements'][0]['direction']='free';
+$free['rows'][0]['columns'][0]['elements'][0]['canvas_height']=420;
+$free['rows'][0]['columns'][0]['elements'][0]['elements'][0]['placement']=['x'=>20,'y'=>30,'width'=>60,'layer'=>4];
+designCheck($layoutClass::decode(json_encode($free,JSON_THROW_ON_ERROR))===$free,'Free canvas placement round trip');
+$markup=$renderer::render($free,[99],37);
+designCheck(str_contains($markup,'vl-container-free')&&str_contains($markup,'vl-canvas-height-420')
+    &&str_contains($markup,'vl-canvas-x-20 vl-canvas-y-30 vl-canvas-width-60 vl-canvas-layer-4')
+    &&str_contains($markup,'vl-canvas-x-0 vl-canvas-y-10 vl-canvas-width-50 vl-canvas-layer-0')
+    &&str_contains($markup,'/design/page-asset/37/99')&&!str_contains($markup,'style='),
+    'Free canvas renders bounded class coordinates with existing asset scope');
+foreach ([
+    ['x'=>50,'y'=>30,'width'=>60,'layer'=>4],
+    ['x'=>0,'y'=>91,'width'=>60,'layer'=>4],
+    ['x'=>0,'y'=>30,'width'=>9,'layer'=>4],
+    ['x'=>0,'y'=>30,'width'=>60,'layer'=>6],
+    ['x'=>'0','y'=>30,'width'=>60,'layer'=>4],
+    ['x'=>0,'y'=>30,'width'=>60,'layer'=>4,'css'=>'position:fixed']
+] as $invalidPlacement) {
+    $bad=$free;$bad['rows'][0]['columns'][0]['elements'][0]['elements'][0]['placement']=$invalidPlacement;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid free placement refused');
+}
+foreach ([159,801,321] as $invalidHeight) {
+    $bad=$free;$bad['rows'][0]['columns'][0]['elements'][0]['canvas_height']=$invalidHeight;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid free canvas height refused');
+}
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($free)===[99,100,42]
+    &&!str_contains($renderer::render($free,[],37),'/design/page-asset/37/99'),'Free placement cannot bypass image authorization');
+designCheck(str_contains($builder,'function canvasStage')&&str_contains($builder,'function applyPlacement')
+    &&str_contains($studioCSS,'.vl-canvas-height-420{height:420px}'),'Free canvas editor and public styling connected');
+
+$portableTemplate=\AdultCore\Design\VisualPageTemplates::portable($free);
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($portableTemplate)===[],'Portable template omits nested gallery and image references');
+designCheck($portableTemplate['rows'][0]['columns'][0]['elements'][0]['elements'][0]['text']==='Nested <text>'
+    &&$portableTemplate['rows'][0]['columns'][0]['elements'][0]['direction']==='free'
+    &&$portableTemplate['rows'][0]['columns'][0]['elements'][0]['elements'][0]['placement']['x']===20,'Portable export preserves non-image widget styling and placement');
+designCheck(!isset(\AdultCore\Design\VisualPageTemplates::portable($custom)['rows'][0]['background_asset_id']),'Portable export omits background image IDs');
+designCheck(str_contains($source,'template_export')&&str_contains($source,'template_import')
+    &&str_contains($source,'confirm_template')&&str_contains($source,'attachment; filename="layout-template-'),
+    'Template management includes confirmed apply and private JSON attachment');
+designCheck(str_contains($source,'template_rename')&&str_contains($source,'template_expected_name')
+    &&str_contains($source,'template_duplicate')&&str_contains($source,'template slots used'),
+    'Template management exposes stale-safe rename, duplication and capacity');
+
+$frontPage=Layout::site('Edit About','Public body',[],'Local Studio',false,[],false,'about','<div data-visual-layout-editor>Private editor fixture</div>');
+designCheck(str_contains($frontPage,'frontend-edit-main')&&str_contains($frontPage,'Private editor fixture')
+    &&str_contains($frontPage,'site-header')&&str_contains($frontPage,'site-footer')
+    &&!str_contains($frontPage,'Public body'),'Front-end editor occupies main content in the actual site shell');
+$ordinary=Layout::site('About','Public body',[],'Local Studio',false,[],false,'about');
+designCheck(!str_contains($ordinary,'frontend-edit-main')&&!str_contains($ordinary,'data-visual-layout-editor')
+    &&str_contains($ordinary,'Public body'),'Ordinary public layout has no private editor');
+$publicSource=(string)file_get_contents(dirname(__DIR__).'/src/Website/PublicSite.php');
+designCheck(str_contains($publicSource,"(\$_GET['edit']??null)==='1'")
+    &&str_contains($publicSource,'/admin/design?frontend=1')
+    &&!str_contains($publicSource,'VisualLayoutDrafts'),'Explicit public edit requests redirect to admin without reading private drafts');
+designCheck(str_contains($source,'function frontendEditor')
+    &&str_contains($source,'action="/admin/design?frontend=1"')
+    &&str_contains($source,'Cache-Control: private, no-store, max-age=0')
+    &&str_contains($source,'X-Robots-Tag: noindex, nofollow')
+    &&str_contains($source,'$frontendQuery.$scope'),
+    'Private front-end workspace uses protected scoped mutations and non-cacheable rendering');
+designCheck(str_contains($builder,'function canTransfer')&&str_contains($builder,'function liveColumn')
+    &&str_contains($builder,'function canvasDropZone')&&str_contains($builder,'function canvasWidgetTools')
+    &&str_contains($studioCSS,'.visual-canvas-drop-active'),'Direct canvas structural editing has validated transfer and drop controls');
+
+$nativeWidgets=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'accordion','items'=>[['title'=>'Question <tag>','body'=>'Answer <script>','open'=>true],['title'=>'Second','body'=>"Line one\nLine two",'open'=>false]],'variant'=>'outlined'],
+    ['type'=>'callout','title'=>'Note <tag>','body'=>'Body & more','background'=>'plum','align'=>'center']
+]]],'gap'=>12]]];
+designCheck($layoutClass::decode(json_encode($nativeWidgets,JSON_THROW_ON_ERROR))===$nativeWidgets,'Native widgets round trip');
+$widgetMarkup=$renderer::render($nativeWidgets);
+designCheck(str_contains($widgetMarkup,'<details open><summary>Question &lt;tag&gt;</summary>')
+    &&str_contains($widgetMarkup,'<details><summary>Second</summary>')
+    &&str_contains($widgetMarkup,'Answer &lt;script&gt;')
+    &&str_contains($widgetMarkup,'structured-callout vl-bg-plum vl-align-center')
+    &&str_contains($widgetMarkup,'Body &amp; more')&&!str_contains($widgetMarkup,'<script>'),'Native widgets render safely without scripts');
+foreach ([
+    ['type'=>'accordion','items'=>[],'variant'=>'plain'],
+    ['type'=>'accordion','items'=>array_fill(0,9,['title'=>'Q','body'=>'A','open'=>false]),'variant'=>'plain'],
+    ['type'=>'accordion','items'=>[['title'=>'Q','body'=>'A','open'=>'true']],'variant'=>'plain'],
+    ['type'=>'accordion','items'=>[['title'=>'Q','body'=>str_repeat('A',2001),'open'=>false]],'variant'=>'plain'],
+    ['type'=>'callout','title'=>' ','body'=>'A','background'=>'plum','align'=>'left'],
+    ['type'=>'callout','title'=>'Note','body'=>'A','background'=>'url(evil)','align'=>'left'],
+    ['type'=>'callout','title'=>'Note','body'=>'A','background'=>'ink','align'=>'left','html'=>'<script>']
+] as $badWidget) {
+    $bad=$nativeWidgets;$bad['rows'][0]['columns'][0]['elements']=[$badWidget];$rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid native widget rejected');
+}
+designCheck(\AdultCore\Design\VisualPageTemplates::portable($nativeWidgets)===$nativeWidgets,'Portable templates preserve native text widgets');
+
+$tabCarousel=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'tabs','items'=>[['title'=>'First <tag>','body'=>'Body <script>'],['title'=>'Second','body'=>'More']],'variant'=>'outlined'],
+    ['type'=>'carousel','items'=>[['asset_id'=>42,'alt'=>'One <tag>'],['asset_id'=>99,'alt'=>'Two']],'height'=>320,'fit'=>'contain']
+]]],'gap'=>12]]];
+designCheck($layoutClass::decode(json_encode($tabCarousel,JSON_THROW_ON_ERROR))===$tabCarousel,'Tabs and carousel round trip');
+$widgetMarkup=$renderer::render($tabCarousel,[42],37);
+designCheck(str_contains($widgetMarkup,'data-visual-tabs')&&str_contains($widgetMarkup,'First &lt;tag&gt;')
+    &&str_contains($widgetMarkup,'Body &lt;script&gt;')&&!str_contains($widgetMarkup,'<script>')
+    &&str_contains($widgetMarkup,'vl-carousel-height-320')&&str_contains($widgetMarkup,'/design/page-asset/37/42')
+    &&!str_contains($widgetMarkup,'/design/page-asset/37/99'),'Tabs and carousel rendering escapes text and excludes unapproved images');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($tabCarousel)===[42,99]
+    &&\AdultCore\Design\VisualLayoutPublication::imageIds(\AdultCore\Design\VisualPageTemplates::portable($tabCarousel))===[],
+    'Carousel image IDs are authorized and removed from portable templates');
+foreach ([
+    ['type'=>'tabs','items'=>[],'variant'=>'plain'],
+    ['type'=>'tabs','items'=>[['title'=>'Tab','body'=>str_repeat('A',2001)]],'variant'=>'plain'],
+    ['type'=>'carousel','items'=>[['asset_id'=>42,'alt'=>'One']],'height'=>321,'fit'=>'contain'],
+    ['type'=>'carousel','items'=>[['asset_id'=>0,'alt'=>'One']],'height'=>320,'fit'=>'cover'],
+    ['type'=>'carousel','items'=>array_fill(0,9,['asset_id'=>42,'alt'=>'One']),'height'=>320,'fit'=>'contain']
+] as $invalidWidget) {
+    $bad=$tabCarousel;$bad['rows'][0]['columns'][0]['elements']=[$invalidWidget];$rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid tab or carousel refused');
+}
+
+$effectLayout=$tabCarousel;
+$effectLayout['rows'][0]['effects']=['entrance'=>'fade','duration'=>400,'delay'=>100,'shadow'=>'soft','hover'=>'none'];
+$effectLayout['rows'][0]['columns'][0]['elements'][1]['effects']=['entrance'=>'rise','duration'=>600,'delay'=>200,'shadow'=>'glow','hover'=>'lift'];
+designCheck($layoutClass::decode(json_encode($effectLayout,JSON_THROW_ON_ERROR))===$effectLayout,'Visual effects round trip');
+$effectMarkup=$renderer::render($effectLayout,[42],37);
+designCheck(str_contains($effectMarkup,'vl-entrance-fade vl-duration-400 vl-delay-100 vl-shadow-soft vl-hover-none')
+    &&str_contains($effectMarkup,'structured-widget-effect vl-entrance-rise vl-duration-600 vl-delay-200 vl-shadow-glow vl-hover-lift')
+    &&str_contains($effectMarkup,'/design/page-asset/37/42')&&!str_contains($effectMarkup,'/design/page-asset/37/99')
+    &&!str_contains($effectMarkup,'style='),'Bounded visual effects preserve authorization and no-inline-style rendering');
+foreach (['entrance'=>'flash','duration'=>201,'delay'=>999,'shadow'=>'url(evil)','hover'=>'rotate(9deg)','css'=>'display:none'] as $key=>$value) {
+    $bad=$effectLayout;$bad['rows'][0]['effects'][$key]=$value;$rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid effect field rejected');
+}
+designCheck(str_contains($studioCSS,'prefers-reduced-motion:reduce')
+    &&str_contains($studioCSS,'animation-iteration-count:1')
+    &&str_contains($builder,'function effectControls'),'Motion preferences and effect controls supported');
+
+$typographyLayout=$nested;
+$typographyLayout['rows'][0]['columns'][0]['elements'][0]['elements'][0]['typography']=[
+    'line_height'=>18,'letter_spacing'=>-1,'style'=>'italic','transform'=>'uppercase','decoration'=>'underline'];
+designCheck($layoutClass::decode(json_encode($typographyLayout,JSON_THROW_ON_ERROR))===$typographyLayout,'Extended typography round trip');
+$typographyMarkup=$renderer::render($typographyLayout,[99,100,42]);
+designCheck(str_contains($typographyMarkup,'vl-leading-18 vl-tracking-n1 vl-font-style-italic vl-text-transform-uppercase vl-decoration-underline')
+    &&str_contains($typographyMarkup,'Nested &lt;text&gt;')&&!str_contains($typographyMarkup,'style='),'Typography uses bounded classes and preserves source text');
+foreach (['line_height'=>23,'letter_spacing'=>-3,'style'=>'url(evil)','transform'=>'none;display:none','decoration'=>'blink','css'=>'color:red'] as $key=>$value) {
+    $bad=$typographyLayout;$bad['rows'][0]['columns'][0]['elements'][0]['elements'][0]['typography'][$key]=$value;
+    $rejected=false;try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid typography refused');
+}
+designCheck(str_contains($builder,'function extractTextStyle')&&str_contains($builder,'function allTextWidgets')
+    &&str_contains($studioCSS,'.vl-leading-18{line-height:1.8}'),'Reusable text style and extended typography controls');
+
+$linked=$typographyLayout;
+$linked['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_text_style']='heading';
+designCheck($layoutClass::decode(json_encode($linked,JSON_THROW_ON_ERROR))===$linked
+    &&str_contains($renderer::render($linked,[99]),'vl-global-text-heading'),'Linked text style round trip');
+$styles=\AdultCore\Design\GlobalTextStyles::defaults();
+$styles['heading']['color']='#123456';
+designCheck(str_contains(\AdultCore\Design\GlobalTextStyles::css($styles),'.structured-text.vl-global-text-heading{font-family:Georgia,serif;font-weight:700;color:#123456;line-height:1.2}'),'Global styles generate fixed safe CSS');
+$styles['heading']['color']='red;display:none';
+$refused=false;try {\AdultCore\Design\GlobalTextStyles::validate($styles);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Invalid global CSS rejected');
+$linked['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_text_style']='custom-css';
+$refused=false;try {$layoutClass::validate($linked);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Unknown linked style rejected');
+
+$paletteLayout=$typographyLayout;
+$paletteLayout['rows'][0]['global_background']='surface';
+$paletteLayout['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_color']='accent';
+designCheck($layoutClass::decode(json_encode($paletteLayout,JSON_THROW_ON_ERROR))===$paletteLayout,'Global palette links round trip');
+$paletteMarkup=$renderer::render($paletteLayout,[99]);
+designCheck(str_contains($paletteMarkup,'vl-global-bg-surface')&&str_contains($paletteMarkup,'vl-global-color-accent'),'Global palette classes render');
+$palette=\AdultCore\Design\GlobalColors::defaults();$palette['accent']='#123456';
+designCheck(str_contains(\AdultCore\Design\GlobalColors::css($palette),'.structured-text.vl-global-color-accent{color:#123456}'),'Global palette CSS uses fixed selectors');
+$palette['accent']='red;display:none';$refused=false;
+try {\AdultCore\Design\GlobalColors::validate($palette);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Unsafe palette values refused');
+$paletteLayout['rows'][0]['global_background']='unknown';$refused=false;
+try {$layoutClass::validate($paletteLayout);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Unknown palette role refused');
+
+$backgroundLayout=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'text','text'=>'Background fixture','size'=>24,'align'=>'left']
+]]],'gap'=>12,'background_asset_id'=>42,'background_gradient'=>['from'=>'#123456','to'=>'#654321','angle'=>135],
+    'background_position'=>['x'=>25,'y'=>75],'background_overlay'=>['color'=>'#abcdef','opacity'=>40]]]];
+designCheck($layoutClass::decode(json_encode($backgroundLayout,JSON_THROW_ON_ERROR))===$backgroundLayout,'Advanced background settings round trip');
+$backgroundMarkup=$renderer::render($backgroundLayout,[42],37);
+designCheck(str_contains($backgroundMarkup,'vl-gradient-123456-654321-135')
+    &&str_contains($backgroundMarkup,'vl-bg-x-25 vl-bg-y-75')
+    &&str_contains($backgroundMarkup,'vl-overlay-abcdef vl-overlay-opacity-40')
+    &&str_contains($backgroundMarkup,'/design/page-asset/37/42')&&!str_contains($backgroundMarkup,'style='),'Advanced backgrounds use bounded classes and authorized images');
+designCheck(!str_contains($renderer::render($backgroundLayout,[],37),'/design/page-asset/37/42')
+    &&\AdultCore\Design\VisualLayoutPublication::imageIds($backgroundLayout)===[42],'Background authorization unaffected');
+$backgroundCss=$renderer::colorsCss($backgroundLayout);
+designCheck(str_contains($backgroundCss,'linear-gradient(135deg,#123456,#654321)')
+    &&str_contains($backgroundCss,'.structured-row-overlay.vl-overlay-abcdef{background-color:#abcdef}'),'Safe gradient and overlay CSS');
+foreach ([
+    ['background_gradient'=>['from'=>'url(evil)','to'=>'#654321','angle'=>135]],
+    ['background_gradient'=>['from'=>'#123456','to'=>'#654321','angle'=>1]],
+    ['background_position'=>['x'=>23,'y'=>75]],
+    ['background_position'=>['x'=>25,'y'=>105]],
+    ['background_overlay'=>['color'=>'#abcdef','opacity'=>101]],
+    ['background_overlay'=>['color'=>'red;display:none','opacity'=>40]]
+] as $invalidBackground) {
+    $bad=$backgroundLayout;$bad['rows'][0]=array_replace($bad['rows'][0],$invalidBackground);
+    $refused=false;try {$layoutClass::validate($bad);} catch (RuntimeException) {$refused=true;}
+    designCheck($refused,'Invalid background setting refused');
+}
+$portableBackground=\AdultCore\Design\VisualPageTemplates::portable($backgroundLayout);
+designCheck(!isset($portableBackground['rows'][0]['background_asset_id'],$portableBackground['rows'][0]['background_position'])
+    &&$portableBackground['rows'][0]['background_gradient']===$backgroundLayout['rows'][0]['background_gradient']
+    &&$portableBackground['rows'][0]['background_overlay']===$backgroundLayout['rows'][0]['background_overlay'],
+    'Portable background retains decorative colors but omits installation-specific image settings');
+
+$memberWidgets=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'member_links','title'=>'Member <tag>','body'=>'Account & help','actions'=>['join','login','account','library','recover'],'background'=>'ink','align'=>'center'],
+    ['type'=>'benefits','title'=>'Information','items'=>['First <tag>','Second & more'],'variant'=>'check']
+]]],'gap'=>12]]];
+designCheck($layoutClass::decode(json_encode($memberWidgets,JSON_THROW_ON_ERROR))===$memberWidgets,'Membership widget round trip');
+$memberMarkup=$renderer::render($memberWidgets);
+designCheck(str_contains($memberMarkup,'href="/join"')&&str_contains($memberMarkup,'href="/members/login"')
+    &&str_contains($memberMarkup,'href="/members"')&&str_contains($memberMarkup,'href="/members/library"')
+    &&str_contains($memberMarkup,'href="/members/recover"')&&str_contains($memberMarkup,'Member &lt;tag&gt;')
+    &&str_contains($memberMarkup,'First &lt;tag&gt;')&&!str_contains($memberMarkup,'<form'),'Membership widgets expose only existing navigation and escaped text');
+foreach ([['join','join'],[],['logout'],['https://external.example']] as $actions) {
+    $bad=$memberWidgets;$bad['rows'][0]['columns'][0]['elements'][0]['actions']=$actions;$refused=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$refused=true;}
+    designCheck($refused,'Invalid membership action refused');
+}
+designCheck(\AdultCore\Design\VisualPageTemplates::portable($memberWidgets)===$memberWidgets,'Membership widgets are portable data');
+
+$bundleClass=\AdultCore\Design\SiteDesignBundle::class;
+$bundle=['version'=>1,'layouts'=>[['scope'=>'home','name'=>'Homepage','layout'=>$memberWidgets]],
+    'colors'=>\AdultCore\Design\GlobalColors::defaults(),'text_styles'=>\AdultCore\Design\GlobalTextStyles::defaults()];
+designCheck($bundleClass::decode($bundleClass::encode($bundle))===$bundle,'Portable site design bundle round trip');
+foreach ([
+    array_replace($bundle,['version'=>2]),
+    array_replace($bundle,['layouts'=>[$bundle['layouts'][0],$bundle['layouts'][0]]]),
+    array_replace($bundle,['layouts'=>[['scope'=>'page/../admin','name'=>'Bad','layout'=>$memberWidgets]]]),
+    array_replace($bundle,['layouts'=>[['scope'=>'home','name'=>'Bad','layout'=>$backgroundLayout]]]),
+    array_replace($bundle,['accounts'=>[]])
+] as $invalidBundle) {
+    $refused=false;try {$bundleClass::validate($invalidBundle);} catch (RuntimeException) {$refused=true;}
+    designCheck($refused,'Invalid or nonportable bundle rejected');
+}
+$refused=false;try {$bundleClass::decode(str_repeat(' ',1048577));} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Oversized site bundle refused');
 echo "Passed $checks visual-design safety checks.\n";

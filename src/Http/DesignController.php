@@ -13,6 +13,18 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
+use AdultCore\Design\VisualLayoutDrafts;
+use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\PageVisualLayouts;
+use AdultCore\Design\VisualSectionLibrary;
+use AdultCore\Design\VisualLayoutHistory;
+use AdultCore\Design\GlobalVisualLayouts;
+use AdultCore\Design\GlobalVisualLayoutHistory;
+use AdultCore\Design\VisualNavigation;
+use AdultCore\Design\VisualPageTemplates;
+use AdultCore\Design\GlobalTextStyles;
+use AdultCore\Design\GlobalColors;
+use AdultCore\Design\SiteDesignBundle;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -80,6 +92,8 @@ final class DesignController
                 return;
             }
             $repo = new DesignRepository($pdo);
+            $frontend=($_GET['frontend']??null)==='1';
+            $frontendQuery=$frontend?'frontend=1&':'';
             if ($method === 'POST') {
                 if ($path === '/admin/design/upload') {
                     $public = ($_POST['public_use_confirm'] ?? null) === '1';
@@ -89,8 +103,279 @@ final class DesignController
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
                 }
+                if (in_array(($_POST['design_action']??null),['template_save','template_apply','template_delete','template_export','template_import','template_rename','template_duplicate'],true)) {
+                    $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                    if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous template scope.');
+                    $scope=$region!==null?'layout_region='.$region.'&':($pageId===null?'':'layout_page='.$pageId.'&');
+                    $templates=new VisualPageTemplates($pdo);
+                    $action=$_POST['design_action'];
+                    if (in_array($action,['template_save','template_apply'],true)) {
+                        $revision=$_POST['layout_revision']??null;
+                        $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]):false;
+                        if (!is_int($revision)) throw new RuntimeException('Invalid template revision.');
+                        if ($action==='template_save') {
+                            $name=$_POST['template_name']??null;
+                            if (!is_string($name)) throw new RuntimeException('Invalid template name.');
+                            $templates->saveFromDraft($pageId,$region,$revision,$name);
+                        } else {
+                            if (($_POST['confirm_template']??null)!=='1') throw new RuntimeException('Confirm replacing the saved draft.');
+                            $templates->apply(self::layoutPageId($_POST['template_id']??null),$pageId,$region,$revision);
+                        }
+                    } elseif ($action==='template_import') {
+                        $name=$_POST['template_name']??null;
+                        $json=$_POST['template_json']??null;
+                        if (!is_string($name)||!is_string($json)) throw new RuntimeException('Invalid portable template.');
+                        $templates->import($name,$json);
+                    } elseif (in_array($action,['template_rename','template_duplicate'],true)) {
+                        $name=$_POST['template_name']??null;
+                        if (!is_string($name)) throw new RuntimeException('Invalid template name.');
+                        $id=self::layoutPageId($_POST['template_id']??null);
+                        if ($action==='template_rename') {
+                            $expected=$_POST['template_expected_name']??null;
+                            if (!is_string($expected)) throw new RuntimeException('Invalid original template name.');
+                            $templates->rename($id,$expected,$name);
+                        } else {
+                            $templates->duplicate($id,$name);
+                        }
+                    } elseif ($action==='template_delete') {
+                        if (($_POST['confirm_template']??null)!=='1') throw new RuntimeException('Confirm deleting the template.');
+                        $templates->delete(self::layoutPageId($_POST['template_id']??null));
+                    } else {
+                        $id=self::layoutPageId($_POST['template_id']??null);
+                        $layout=VisualPageTemplates::portable($templates->get($id)['layout']);
+                        $json=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+                        header('Content-Type: application/json; charset=UTF-8');
+                        header('Content-Disposition: attachment; filename="layout-template-'.$id.'.json"');
+                        header('Cache-Control: no-store');
+                        header('X-Content-Type-Options: nosniff');
+                        echo $json; return;
+                    }
+                    header('Location: /admin/design?'.$frontendQuery.$scope.'result=template-updated#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['site_bundle_export','site_bundle_import'],true)) {
+                    $bundle=new SiteDesignBundle($pdo);
+                    if ($_POST['design_action']==='site_bundle_export') {
+                        $json=SiteDesignBundle::encode($bundle->exportPublished());
+                        header('Content-Type: application/json; charset=UTF-8');
+                        header('Content-Disposition: attachment; filename="site-design-bundle.json"');
+                        header('Cache-Control: private, no-store');
+                        header('X-Content-Type-Options: nosniff');
+                        echo $json;return;
+                    }
+                    if (($_POST['confirm_bundle']??null)!=='1') throw new RuntimeException('Confirm importing private templates and replacing style drafts.');
+                    $json=$_POST['bundle_json']??null;
+                    $colorRevision=$_POST['colors_revision']??null;
+                    $textRevision=$_POST['styles_revision']??null;
+                    $colorRevision=is_string($colorRevision)?filter_var($colorRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    $textRevision=is_string($textRevision)?filter_var($textRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_string($json)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid bundle import form.');
+                    $bundle->import($json,$colorRevision,$textRevision);
+                    header('Location: /admin/design?site_bundle=1&result=bundle-imported',true,303);return;
+                }
+                if (in_array(($_POST['design_action']??null),['global_colors_save','global_colors_publish'],true)) {
+                    $palette=new GlobalColors($pdo);
+                    $revision=$_POST['colors_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid palette revision.');
+                    if ($_POST['design_action']==='global_colors_save') {
+                        $values=$_POST['colors']??null;
+                        if (!is_array($values)) throw new RuntimeException('Invalid palette form.');
+                        $palette->save($values,$revision);
+                    } else {
+                        if (($_POST['confirm_colors']??null)!=='1') throw new RuntimeException('Confirm site-wide palette publication.');
+                        $palette->publish($revision);
+                    }
+                    header('Location: /admin/design?global_colors=1&result=colors-updated',true,303);return;
+                }
+                if (in_array(($_POST['design_action']??null),['global_styles_save','global_styles_publish'],true)) {
+                    $styles=new GlobalTextStyles($pdo);
+                    $revision=$_POST['styles_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid style revision.');
+                    if ($_POST['design_action']==='global_styles_save') {
+                        $values=$_POST['styles']??null;
+                        if (!is_array($values)) throw new RuntimeException('Invalid global style form.');
+                        foreach ($values as &$value) {
+                            if (!is_array($value)||!is_string($value['line_height']??null)) throw new RuntimeException('Invalid line height.');
+                            $value['line_height']=filter_var($value['line_height'],FILTER_VALIDATE_INT);
+                        }
+                        unset($value);
+                        $styles->save($values,$revision);
+                    } else {
+                        if (($_POST['confirm_styles']??null)!=='1') throw new RuntimeException('Confirm site-wide style publication.');
+                        $styles->publish($revision);
+                    }
+                    header('Location: /admin/design?global_styles=1&result=styles-updated',true,303);return;
+                }
+                if (in_array(($_POST['design_action']??null),['navigation_save','navigation_publish','navigation_reset'],true)) {
+                    $revision=$_POST['navigation_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid navigation revision.');
+                    $navigation=new VisualNavigation($pdo);
+                    if ($_POST['design_action']==='navigation_save') {
+                        $json=$_POST['navigation_json']??null;
+                        if (!is_string($json)) throw new RuntimeException('Invalid navigation draft.');
+                        $navigation->save($json,$revision);
+                    } else {
+                        if (($_POST['confirm_navigation']??null)!=='1') throw new RuntimeException('Confirm navigation publication first.');
+                        if ($_POST['design_action']==='navigation_publish') $navigation->publish($revision);
+                        else $navigation->reset($revision);
+                    }
+                    header('Location: /admin/design?navigation=1&result=navigation-updated',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['global_layout_draft','global_layout_publish','global_layout_unpublish'],true)) {
+                    $region=GlobalVisualLayouts::region($_POST['layout_region']??null);
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid global layout revision.');
+                    $global=new GlobalVisualLayouts($pdo);
+                    if ($_POST['design_action']==='global_layout_draft') {
+                        $json=$_POST['layout_json']??null;
+                        if (!is_string($json)) throw new RuntimeException('Invalid global layout draft.');
+                        $global->save($region,$json,$revision);
+                        if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
+                        $result='layout-saved';
+                    } else {
+                        if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the global layout action first.');
+                        if ($_POST['design_action']==='global_layout_publish') {
+                            $global->publish($region,$revision);$result='layout-published';
+                        } else {
+                            $global->unpublish($region,$revision);$result='layout-unpublished';
+                        }
+                    }
+                    header('Location: /admin/design?'.$frontendQuery.'layout_region='.$region.'&result='.$result.'#visual-layout',true,303); return;
+                }
+                if (($_POST['design_action']??null)==='layout_restore') {
+                    if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring this layout draft.');
+                    $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                    if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous layout scope.');
+                    $scope=$region!==null?'layout_region='.$region.'&':($pageId===null?'':'layout_page='.$pageId.'&');
+                    $revision=$_POST['layout_revision']??null;
+                    $source=$_POST['source_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    $source=is_string($source)?filter_var($source,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)||!is_int($source)) throw new RuntimeException('Invalid layout revision.');
+                    if ($region!==null) (new GlobalVisualLayoutHistory($pdo))->restore($region,$revision,$source);
+                    else (new VisualLayoutHistory($pdo))->restore($pageId,$revision,$source);
+                    header('Location: /admin/design?'.$frontendQuery.$scope.'result=layout-restored#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['section_save','section_delete','section_rename','section_duplicate'],true)) {
+                    $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                    if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous layout scope.');
+                    $scope=$region!==null?'layout_region='.$region.'&':($pageId===null?'':'layout_page='.$pageId.'&');
+                    if ($pageId!==null) (new PageVisualLayouts($pdo))->page($pageId);
+                    $library=new VisualSectionLibrary($pdo);
+                    if ($_POST['design_action']==='section_save') {
+                        $revision=$_POST['layout_revision']??null;
+                        $row=$_POST['section_row']??null;
+                        $name=$_POST['section_name']??null;
+                        $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                        $row=is_string($row)?filter_var($row,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>29]]):false;
+                        if (!is_int($revision)||!is_int($row)||!is_string($name)) throw new RuntimeException('Invalid section selection.');
+                        $library->saveFromDraft($pageId,$revision,$row,$name,$region);
+                    } elseif (in_array($_POST['design_action'],['section_rename','section_duplicate'],true)) {
+                        $name=$_POST['section_name']??null;
+                        if (!is_string($name)) throw new RuntimeException('Invalid section name.');
+                        $id=self::layoutPageId($_POST['section_id']??null);
+                        if ($_POST['design_action']==='section_rename') {
+                            $expected=$_POST['section_expected_name']??null;
+                            if (!is_string($expected)) throw new RuntimeException('Invalid original section name.');
+                            $library->rename($id,$expected,$name);
+                        } else {
+                            $library->duplicate($id,$name);
+                        }
+                    } else {
+                        if (($_POST['confirm_delete']??null)!=='1') throw new RuntimeException('Confirm section removal first.');
+                        $library->delete(self::layoutPageId($_POST['section_id']??null));
+                    }
+                    header('Location: /admin/design?'.$frontendQuery.$scope.'result=section-updated#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['page_layout_publish','page_layout_unpublish'],true)) {
+                    if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the saved layout action first.');
+                    $pageId=self::layoutPageId($_POST['layout_page']??null);
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid layout revision.');
+                    $layouts=new PageVisualLayouts($pdo);
+                    if ($_POST['design_action']==='page_layout_publish') {
+                        $layouts->publish($pageId,$revision);
+                        $result='layout-published';
+                    } else {
+                        $layouts->unpublish($pageId,$revision);
+                        $result='layout-unpublished';
+                    }
+                    header('Location: /admin/design?'.$frontendQuery.'layout_page='.$pageId.'&result='.$result.'#visual-layout',true,303); return;
+                }
+                if (($_POST['design_action']??null)==='page_layout_draft') {
+                    $pageId=self::layoutPageId($_POST['layout_page']??null);
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]):false;
+                    $json=$_POST['layout_json']??null;
+                    if (!is_int($revision)||!is_string($json)) throw new RuntimeException('Invalid page layout draft submission.');
+                    (new PageVisualLayouts($pdo))->save($pageId,$json,$revision);
+                    if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
+                    header('Location: /admin/design?'.$frontendQuery.'layout_page='.$pageId.'&result=layout-saved#visual-layout',true,303); return;
+                }
+                if (($_POST['design_action'] ?? null)==='layout_draft') {
+                    if (!VisualLayoutDrafts::installed($pdo)) throw new RuntimeException('Apply the visual layout migration in Site setup.');
+                    $json=$_POST['layout_json']??null;
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_string($json)||!is_int($revision)) throw new RuntimeException('Invalid layout draft submission.');
+                    (new VisualLayoutDrafts($pdo))->save($json,$revision);
+                    if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
+                    header('Location: /admin/design?'.$frontendQuery.'result=layout-saved#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['layout_publish','layout_unpublish'],true)) {
+                    if (!VisualLayoutPublication::installed($pdo)) throw new RuntimeException('Apply the layout publication migration in Site setup.');
+                    if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the saved layout action first.');
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid layout revision.');
+                    $publication=new VisualLayoutPublication($pdo);
+                    if ($_POST['design_action']==='layout_publish') {
+                        $publication->publish($revision);
+                        header('Location: /admin/design?'.$frontendQuery.'result=layout-published#visual-layout',true,303); return;
+                    }
+                    $publication->unpublish($revision);
+                    header('Location: /admin/design?'.$frontendQuery.'result=layout-unpublished#visual-layout',true,303); return;
+                }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (($_GET['site_bundle']??null)==='1') {
+                $this->render(200,'Portable site design bundle',$this->siteBundleEditor($pdo));return;
+            }
+            if (($_GET['global_colors']??null)==='1') {
+                $this->render(200,'Global color palette',$this->globalColorsEditor($pdo));return;
+            }
+            if (($_GET['global_styles']??null)==='1') {
+                $this->render(200,'Global text styles',$this->globalStylesEditor($pdo));return;
+            }
+            if ($frontend) {
+                if (array_key_exists('layout_region',$_GET)||array_key_exists('navigation',$_GET)) {
+                    throw new RuntimeException('Front-end editing supports individual pages only.');
+                }
+                $pageId=array_key_exists('layout_page',$_GET)?self::layoutPageId($_GET['layout_page']):null;
+                $this->frontendEditor($pdo,$repo,$pageId);
+                return;
+            }
+            if (($_GET['navigation']??null)==='1') {
+                $this->render(200,'Visual navigation',$this->navigationEditor($pdo));
+                return;
+            }
+            if (array_key_exists('layout_region',$_GET)) {
+                $region=GlobalVisualLayouts::region($_GET['layout_region']);
+                $this->render(200,ucfirst($region).' visual builder',$this->layoutEditor($pdo,$repo,null,$region));
+                return;
+            }
+            if (array_key_exists('layout_page',$_GET)) {
+                $pageId=self::layoutPageId($_GET['layout_page']);
+                $this->render(200,'Visual page builder',$this->layoutEditor($pdo,$repo,$pageId));
+                return;
             }
             $this->studio($pdo,$repo);
         } catch (Throwable $e) {
@@ -266,12 +551,413 @@ final class DesignController
             . '<button class="button-secondary studio-change-image" id="studio-change-image" type="button">Change preview picture ↗</button>'
             . '<p class="muted">This preview is visible to administrators only. A private image will not appear on your published website until it has been marked suitable for public decorative use and selected in a saved design. Homepage draft/published status remains controlled in Pages.</p>'
             . '</section></div><script defer src="/assets/design-editor.js"></script>';
+        $html=$this->layoutEditor($pdo,$repo).$html;
         $this->render(200,'Visual Design Studio',$html);
+    }
+
+    private static function autosaveResponse(int $revision): void
+    {
+        http_response_code(200);
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['saved'=>true,'revision'=>$revision],JSON_THROW_ON_ERROR);
+    }
+
+    private static function layoutPageId(mixed $value): int
+    {
+        $id=is_string($value)?filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+        if (!is_int($id)) throw new RuntimeException('Invalid page selection.');
+        return $id;
+    }
+
+    private function siteBundleEditor(PDO $pdo): string
+    {
+        if (!VisualPageTemplates::installed($pdo)||!GlobalColors::installed($pdo)||!GlobalTextStyles::installed($pdo)
+            ||!PageVisualLayouts::publicationInstalled($pdo)||!GlobalVisualLayouts::installed($pdo)) {
+            return '<p>Back up and complete visual design migrations in <a href="/admin/setup">Site setup</a>.</p>';
+        }
+        $csrf=self::e(AdminSession::csrf());
+        $colors=(new GlobalColors($pdo))->load();
+        $styles=(new GlobalTextStyles($pdo))->load();
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'">';
+        $html='<section class="panel"><h2>Portable site design bundle</h2><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>'
+            .'<p>Export up to 30 published visual layouts, shared header/footer and published colors and text styles. Local image references are removed. No private media, accounts, payment data or unpublished layouts are exported.</p>';
+        if (($_GET['result']??null)==='bundle-imported') $html.='<p role="status">Bundle imported to private templates and style drafts. Live website unchanged.</p>';
+        return $html.$start.'<input type="hidden" name="design_action" value="site_bundle_export"><button type="submit">Export published site design</button></form>'
+             .str_replace('<form ','<form data-site-bundle-import ',$start).'<input type="hidden" name="design_action" value="site_bundle_import">'
+            .'<input type="hidden" name="colors_revision" value="'.$colors['revision'].'"><input type="hidden" name="styles_revision" value="'.$styles['revision'].'">'
+            .'<p>Import creates private templates and replaces the saved global style drafts. It does not create CMS pages or publish any content. Review imported text and links before applying.</p>'
+            .'<div data-bundle-picker hidden><label>Load exported JSON file<input type="file" accept=".json,application/json" data-bundle-file></label><p role="status" data-bundle-status></p></div>'
+            .'<label>Bundle JSON (maximum 1 MB)<textarea name="bundle_json" rows="12" maxlength="1048576" required></textarea></label>'
+            .'<label><input type="checkbox" name="confirm_bundle" value="1" required> Import templates and replace private style drafts.</label>'
+            .'<button type="submit">Import private site design</button></form></section><script defer src="/assets/visual-layout-editor.js"></script>';
+    }
+
+    private function globalColorsEditor(PDO $pdo): string
+    {
+        if (!GlobalColors::installed($pdo)) return '<p>Back up and apply the global color migration in <a href="/admin/setup">Site setup</a>.</p>';
+        $record=(new GlobalColors($pdo))->load();
+        $csrf=self::e(AdminSession::csrf());
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="colors_revision" value="'.$record['revision'].'">';
+        $html='<section class="panel"><h2>Site-wide linked colors</h2><p>Only explicitly linked text and row backgrounds use these colors. Check contrast before publishing.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>';
+        if (($_GET['result']??null)==='colors-updated') $html.='<p role="status">Global palette action completed.</p>';
+        $html.='<p>Draft revision '.$record['revision'].' · Published '.($record['published_revision']===null?'built-in defaults':('revision '.$record['published_revision'])).'</p>';
+        $html.=$start.'<input type="hidden" name="design_action" value="global_colors_save">';
+        foreach ($record['styles'] as $key=>$color) {
+            $html.='<label>'.ucfirst($key).' <input type="color" name="colors['.$key.']" value="'.self::e($color).'" required></label>';
+        }
+        return $html.'<button type="submit">Save private palette</button></form>'.$start
+            .'<input type="hidden" name="design_action" value="global_colors_publish"><label><input type="checkbox" name="confirm_colors" value="1" required> Apply the saved palette to all linked published widgets and rows.</label>'
+            .'<button type="submit">Publish global colors</button></form></section>';
+    }
+
+    private function globalStylesEditor(PDO $pdo): string
+    {
+        if (!GlobalTextStyles::installed($pdo)) return '<p>Back up and apply the global text style migration in <a href="/admin/setup">Site setup</a>.</p>';
+        $record=(new GlobalTextStyles($pdo))->load();
+        $csrf=self::e(AdminSession::csrf());
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="styles_revision" value="'.$record['revision'].'">';
+        $html='<section class="panel"><h2>Site-wide linked typography</h2><p>Only text widgets explicitly linked to Body, Heading or Caption use these settings. Draft style changes stay private until published.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>';
+        if (($_GET['result']??null)==='styles-updated') $html.='<p role="status">Global style action completed.</p>';
+        $html.='<p>Draft revision '.$record['revision'].' · Published '.($record['published_revision']===null?'built-in defaults':('revision '.$record['published_revision'])).'</p>';
+        $html.=$start.'<input type="hidden" name="design_action" value="global_styles_save">';
+        foreach ($record['styles'] as $key=>$style) {
+            $html.='<fieldset><legend>'.ucfirst($key).'</legend>';
+            foreach (['font'=>['inherit','sans','serif','mono'],'weight'=>['normal','medium','bold']] as $field=>$options) {
+                $html.='<label>'.ucfirst($field).' <select name="styles['.$key.']['.$field.']">';
+                foreach ($options as $option) $html.='<option value="'.$option.'"'.($style[$field]===$option?' selected':'').'>'.ucfirst($option).'</option>';
+                $html.='</select></label>';
+            }
+            $html.='<label>Color (inherit or #RRGGBB) <input name="styles['.$key.'][color]" value="'.self::e($style['color']).'" maxlength="7" required></label>'
+                .'<label>Line height × 0.1 <input type="number" min="10" max="22" name="styles['.$key.'][line_height]" value="'.$style['line_height'].'" required></label></fieldset>';
+        }
+        $html.='<button type="submit">Save private global styles</button></form>'.$start
+            .'<input type="hidden" name="design_action" value="global_styles_publish"><label><input type="checkbox" name="confirm_styles" value="1" required> Apply this saved revision to linked text on all published layouts.</label>'
+            .'<button type="submit">Publish global styles</button></form></section>';
+        return $html;
+    }
+
+    private function navigationEditor(PDO $pdo): string
+    {
+        if (!VisualNavigation::installed($pdo)) return '<p>Apply the navigation migration in <a href="/admin/setup">Site setup</a>.</p>';
+        $nav=new VisualNavigation($pdo);
+        $draft=$nav->load();
+        $csrf=self::e(AdminSession::csrf());
+        $html='<section class="panel"><h2>Custom navigation</h2><p>Choose and reorder public pages, customize labels, and assign a top-level dropdown parent. Home, account and membership links remain available. Saving does not change the live menu.</p>'
+            .'<p><a href="/admin/design">Return to Design Studio</a></p>'
+            .'<p>'.($draft['published_revision']===null?'Default page menu active.':'Custom menu revision '.$draft['published_revision'].' active.').'</p>'
+            .'<form method="post" action="/admin/design" data-visual-navigation>'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="design_action" value="navigation_save">'
+            .'<input type="hidden" name="navigation_revision" value="'.$draft['revision'].'">'
+            .'<input type="hidden" name="navigation_json" value="'.self::e(json_encode($draft['items'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'">'
+            .'<label>Choose a page <select data-nav-page><option value="">Select page</option>';
+        foreach ($nav->candidates() as $page) {
+            $id=(int)$page['id'];
+            if ($id>9007199254740991) continue;
+            $html.='<option value="'.$id.'">'.self::e((string)$page['title']).'</option>';
+        }
+        $html.='</select></label><button type="button" class="button-secondary" data-nav-add>Add link</button>'
+            .'<div data-nav-items></div><p role="status" data-nav-status></p>'
+            .'<button type="submit" class="install-button" data-nav-save disabled>Save private menu</button></form>'
+            .'<script defer src="/assets/visual-navigation.js"></script></section>';
+        $html.='<section class="panel"><h2>Navigation publication</h2><p>Publishes the last saved menu. Hidden or unpublished pages and their dropdown children are omitted automatically.</p>'
+            .'<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
+            .'<input type="hidden" name="design_action" value="navigation_publish"><input type="hidden" name="navigation_revision" value="'.$draft['revision'].'">'
+            .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Publish the saved menu across public pages (an empty menu shows Home only).</label>'
+            .'<button type="submit" class="install-button">Publish saved menu</button></form>';
+        if ($draft['published_revision']!==null) {
+            $html.='<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="design_action" value="navigation_reset"><input type="hidden" name="navigation_revision" value="'.$draft['published_revision'].'">'
+                .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Restore default page menu without deleting custom draft.</label>'
+                .'<button type="submit" class="button-secondary">Restore default navigation</button></form>';
+        }
+        return $html.'</section>';
+    }
+
+    private function frontendEditor(PDO $pdo,DesignRepository $repo,?int $pageId): void
+    {
+        $pages=new PageRepository($pdo);
+        $page=$pageId===null
+            ? $pdo->query("SELECT slug,title,body,status FROM ac_pages WHERE slug='home' LIMIT 1")->fetch(PDO::FETCH_ASSOC)
+            : $pages->byId($pageId);
+        if (!is_array($page)||($pageId!==null&&$page['slug']==='home')) throw new RuntimeException('Page not found.');
+        $slug=(string)$page['slug'];
+        $siteName=(string)($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn()?:'Adult Core');
+        $menu=(new VisualNavigation($pdo))->publishedMenu()??$pages->publishedMenu();
+        $design=$repo->current();
+        $global=new GlobalVisualLayouts($pdo);
+        foreach (GlobalVisualLayouts::REGIONS as $region) {
+            $snapshot=$global->snapshot($region);
+            if ($snapshot===null) continue;
+            $design['global_'.$region.'_layout']=$snapshot['layout'];
+            $design['global_'.$region.'_assets']=[];
+            foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                $asset=$repo->asset($id);
+                if ($asset!==null&&(int)$asset['public_ok']===1) $design['global_'.$region.'_assets'][]=$id;
+            }
+        }
+        $publicUrl=$pageId===null?'/':'/p/'.rawurlencode($slug);
+        $studioUrl='/admin/design'.($pageId===null?'':'?layout_page='.$pageId).'#visual-layout';
+        $editor=$this->layoutEditor($pdo,$repo,$pageId);
+        $editor=str_replace('action="/admin/design"','action="/admin/design?frontend=1"',$editor);
+        $toolbar='<div class="frontend-edit-toolbar" role="status"><strong>PRIVATE FRONT-END EDITOR</strong>'
+            .'<span>Editing '.self::e((string)$page['title']).' · '.self::e((string)$page['status']).'. Changes stay private until published.</span>'
+            .'<a class="button-secondary" href="'.self::e($studioUrl).'">Design Studio</a>'
+            .'<a class="button-secondary" href="'.self::e($publicUrl).'">View live page</a></div>';
+        header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Robots-Tag: noindex, nofollow');
+        echo Layout::site('Edit '.(string)$page['title'],(string)$page['body'],$menu,$siteName,$pageId===null,$design,false,$slug,$toolbar.$editor);
+    }
+
+    private function pageTemplates(PDO $pdo,array $draft,?int $pageId,?string $region): string
+    {
+        $templates=(new VisualPageTemplates($pdo))->all();
+        $scope=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'.$scope;
+        $mutation=str_replace('<form ','<form data-template-mutation ',$start);
+        $revision='<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">';
+        $html='<section class="panel"><h2>Full-layout template library</h2><p>'.count($templates).' of '.VisualPageTemplates::MAX_TEMPLATES.' template slots used.</p><p>Save independent copies of entire layouts, including local image references. Applying a template replaces only the private saved draft.</p>';
+        if (($_GET['result']??null)==='template-updated') $html.='<p role="status">Template action completed.</p>';
+        if ($draft['layout']['rows']!==[]) {
+            $html.=$start.$revision.'<input type="hidden" name="design_action" value="template_save">'
+                .'<label>Template name <input name="template_name" maxlength="80" required></label>'
+                .'<button type="submit" class="button-secondary">Save entire layout as template</button></form>';
+        }
+        if ($templates!==[]) {
+            $options='<label>Choose template <select name="template_id" required><option value="">Select template</option>';
+            foreach ($templates as $template) $options.='<option value="'.(int)$template['id'].'">'.self::e((string)$template['name']).'</option>';
+            $options.='</select></label>';
+            $html.=$start.$revision.'<input type="hidden" name="design_action" value="template_apply">'.$options
+                .'<label><input type="checkbox" name="confirm_template" value="1" required> Replace the saved private draft.</label>'
+                .'<button type="submit" class="button-secondary">Apply template</button></form>'
+                .$start.'<input type="hidden" name="design_action" value="template_export">'.$options
+                .'<p>Portable JSON omits all local image and gallery widgets and background images. Text and local page links remain; review before sharing.</p>'
+                .'<button type="submit" class="button-secondary">Export portable JSON</button></form>'
+                .$mutation.'<input type="hidden" name="design_action" value="template_delete">'.$options
+                .'<label><input type="checkbox" name="confirm_template" value="1" required> Remove this template only.</label>'
+                .'<button type="submit" class="button-secondary">Delete template</button></form>'
+                .$mutation.'<input type="hidden" name="design_action" value="template_duplicate">'.$options
+                .'<label>Name for independent copy <input name="template_name" maxlength="80" required></label>'
+                .'<button type="submit" class="button-secondary">Duplicate template</button></form>'
+                .'<details><summary>Rename saved templates</summary>';
+            foreach ($templates as $template) {
+                $name=self::e((string)$template['name']);
+                $html.=$mutation.'<input type="hidden" name="design_action" value="template_rename">'
+                    .'<input type="hidden" name="template_id" value="'.(int)$template['id'].'">'
+                    .'<input type="hidden" name="template_expected_name" value="'.$name.'">'
+                    .'<label>Rename '.$name.' <input name="template_name" value="'.$name.'" maxlength="80" required></label>'
+                    .'<button type="submit" class="button-secondary">Rename template</button></form>';
+            }
+            $html.='</details>';
+        }
+        $html.=str_replace('<form ','<form data-layout-template-import ',$mutation).'<input type="hidden" name="design_action" value="template_import">'
+            .'<label>Imported template name <input name="template_name" maxlength="80" required></label>'
+            .'<div data-bundle-picker hidden><label>Load exported template file<input type="file" accept=".json,application/json" data-bundle-file></label><p role="status" data-bundle-status></p></div>'
+            .'<label>Portable layout JSON <textarea name="template_json" rows="6" maxlength="131072" required></textarea></label>'
+            .'<p>Choose an exported JSON file or paste its contents. Import creates a private library entry; it never publishes or replaces a draft.</p>'
+            .'<button type="submit" class="button-secondary">Import portable template</button></form>';
+        return $html.'</section>';
+    }
+
+    private function layoutEditor(PDO $pdo, DesignRepository $repo, ?int $pageId=null, ?string $region=null): string
+    {
+        if (!VisualLayoutDrafts::installed($pdo)) {
+            return '<section class="panel"><h2>Visual page builder</h2><p>Back up the database and apply the private layout draft migration in <a href="/admin/setup">Site setup</a>.</p></section>';
+        }
+        $page=null;
+        if ($region!==null) {
+            $draft=(new GlobalVisualLayouts($pdo))->load($region);
+        } elseif ($pageId!==null) {
+            $pages=new PageVisualLayouts($pdo);
+            $page=$pages->page($pageId);
+            $draft=$pages->load($pageId);
+        } else {
+            $draft=(new VisualLayoutDrafts($pdo))->load();
+        }
+        $sections=(new VisualSectionLibrary($pdo))->all();
+        $sectionReady=VisualSectionLibrary::installed($pdo);
+        $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+        $globalStyles=(new GlobalTextStyles($pdo))->published();
+        $globalColors=(new GlobalColors($pdo))->published();
+        $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor data-global-text-styles="'.self::e(json_encode($globalStyles,JSON_THROW_ON_ERROR)).'" data-global-colors="'.self::e(json_encode($globalColors,JSON_THROW_ON_ERROR)).'">'
+            .'<h2>Visual page builder'.($region!==null?' — Shared '.ucfirst($region):($page===null?' — Homepage':' — '.self::e((string)$page['title']))).'</h2>'
+            .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
+            .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a>'
+            .($region===null?' · <a href="/admin/design?frontend=1'.($pageId===null?'':'&amp;layout_page='.$pageId).'#visual-layout">Edit in site theme</a>':'')
+            .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'')
+            .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'')
+            .(GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?global_styles=1">Global text styles</a>':'')
+            .(GlobalColors::installed($pdo)?' · <a href="/admin/design?global_colors=1">Global colors</a>':'')
+            .(VisualPageTemplates::installed($pdo)?' · <a href="/admin/design?site_bundle=1">Site design bundle</a>':'').'</p>'
+            .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
+            .'<form method="post" action="/admin/design">'
+            .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
+            .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_draft':($pageId===null?'layout_draft':'page_layout_draft')).'">'
+            .($region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">'))
+            .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+            .'<input type="hidden" name="layout_json" data-layout-json value="'.self::e($json).'">'
+            .'<div class="visual-toolbar" aria-label="Add a row">';
+        foreach ([1,2,3,4,5,6] as $count) {
+            $html.='<button class="button-secondary" type="button" data-add-columns="'.$count.'">+ '.$count.' column'.($count===1?'':'s').'</button>';
+        }
+        $html.='<button class="button-secondary" type="button" data-action="undo" disabled>Undo</button>'
+            .'<button class="button-secondary" type="button" data-action="redo" disabled>Redo</button></div>'
+            .'<div class="visual-toolbar" aria-label="Insert starter section">'
+            .'<button class="button-secondary" type="button" data-layout-template="intro">+ Intro section</button>'
+            .'<button class="button-secondary" type="button" data-layout-template="two-column">+ Two-column section</button>'
+            .'<button class="button-secondary" type="button" data-layout-template="three-column">+ Three-column section</button></div>'
+            .'<label>Image to insert <select data-layout-assets><option value="">Select an uploaded image</option>';
+        foreach ($repo->assets() as $asset) {
+            $id=(int)$asset['id'];
+            if ($id>9007199254740991) continue;
+            $html.='<option value="'.$id.'">Image #'.$id.((int)$asset['public_ok']===1?' — public-safe':' — private preview').'</option>';
+        }
+        $html.='</select></label>';
+        if ($sections!==[]) {
+            $html.='<div class="visual-toolbar"><label>Reusable section <select data-section-choice><option value="">Select a saved section</option>';
+            foreach ($sections as $section) {
+                $html.='<option value="'.$section['id'].'" data-section-row="'.self::e(json_encode($section['row'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'">'.self::e($section['name']).'</option>';
+            }
+            $html.='</select></label><label>Insert position <select data-section-position><option value="end">End of layout</option></select></label><button class="button-secondary" type="button" data-section-insert>Insert saved section</button></div>';
+        }
+        $html.='<div class="visual-toolbar visual-preview-controls" aria-label="Layout preview">'
+            .'<button class="button-secondary" type="button" data-preview-size="desktop" aria-pressed="true">Desktop</button>'
+            .'<button class="button-secondary" type="button" data-preview-size="tablet" aria-pressed="false">Tablet</button>'
+            .'<button class="button-secondary" type="button" data-preview-size="phone" aria-pressed="false">Phone</button>'
+            .'<button class="button-secondary" type="button" data-preview-toggle aria-pressed="false">Clean preview</button>'
+            .'<button class="button-secondary" type="button" data-workspace-toggle aria-expanded="false">Expand editor</button></div>'
+            .'<div class="visual-toolbar" data-layout-palette aria-label="Drag elements into a column"><strong>Elements</strong>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="text">Text</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="image">Image</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="divider">Divider</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="spacer">Spacer</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="button">Button</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="gallery">Gallery</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="tabs">Tabs</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="carousel">Carousel</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="member_links">Member links</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="benefits">Benefits</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="accordion">Accordion</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="callout">Callout</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="container">Container</button>'
+            .'<small>Drag into a column or use its add buttons.</small></div>'
+            .'<div class="visual-preview-viewport"><div class="visual-canvas" data-layout-canvas></div></div>'
+            .'<p role="status" data-layout-status>'.(($_GET['result']??null)==='layout-saved'?'Private layout draft saved.':'Add a row to begin, or edit your saved draft.').'</p>'
+            .'<label><input type="checkbox" data-layout-autosave> Automatically save private drafts after editing</label>'
+            .'<p data-autosave-notice hidden>Draft saved automatically. Reload the editor to refresh publication, saved-section and history controls.</p>'
+            .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
+            .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
+            .'<script defer src="/assets/visual-widgets.js"></script><script defer src="/assets/visual-layout-editor.js"></script>';
+        if ($sectionReady) {
+            $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+            $csrf=self::e(AdminSession::csrf());
+            $html.='<section class="panel"><h2>Reusable section library</h2><p>'.count($sections).' of '.VisualSectionLibrary::MAX_SECTIONS.' section slots used.</p><p>Save a row from the last saved draft. Inserting a section creates an independent editable copy.</p>';
+            if (($_GET['result']??null)==='section-updated') $html.='<p role="status">Section library updated.</p>';
+            if ($draft['revision']>0 && $draft['layout']['rows']!==[]) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="design_action" value="section_save">'.$pageField
+                    .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+                    .'<label>Saved row <select name="section_row" required>';
+                foreach ($draft['layout']['rows'] as $index=>$row) {
+                    $html.='<option value="'.$index.'">Row '.($index+1).' ('.count($row['columns']).' columns)</option>';
+                }
+                $html.='</select></label><label>Section name <input name="section_name" maxlength="80" required></label>'
+                    .'<button class="button-secondary" type="submit">Save reusable section</button></form>';
+            }
+            if ($sections!==[]) {
+                $sectionForm='<form method="post" action="/admin/design" class="install-form" data-section-mutation>'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'.$pageField;
+                $html.=$sectionForm.'<input type="hidden" name="design_action" value="section_delete">'
+                    .'<label>Saved section <select name="section_id" required>';
+                foreach ($sections as $section) $html.='<option value="'.$section['id'].'">'.self::e($section['name']).'</option>';
+                $html.='</select></label><label><input type="checkbox" name="confirm_delete" value="1" required> Remove from library (existing inserted copies remain).</label>'
+                    .'<button class="button-secondary" type="submit">Remove saved section</button></form>';
+                $html.=$sectionForm.'<input type="hidden" name="design_action" value="section_duplicate">'
+                    .'<label>Saved section <select name="section_id" required>';
+                foreach ($sections as $section) $html.='<option value="'.$section['id'].'">'.self::e($section['name']).'</option>';
+                $html.='</select></label><label>Name for independent copy <input name="section_name" maxlength="80" required></label>'
+                    .'<button type="submit" class="button-secondary">Duplicate section</button></form><details><summary>Rename saved sections</summary>';
+                foreach ($sections as $section) {
+                    $name=self::e($section['name']);
+                    $html.=$sectionForm.'<input type="hidden" name="design_action" value="section_rename">'
+                        .'<input type="hidden" name="section_id" value="'.$section['id'].'">'
+                        .'<input type="hidden" name="section_expected_name" value="'.$name.'">'
+                        .'<label>Rename '.$name.' <input name="section_name" value="'.$name.'" maxlength="80" required></label>'
+                        .'<button type="submit" class="button-secondary">Rename section</button></form>';
+                }
+                $html.='</details>';
+            }
+            $html.='</section>';
+        } else {
+            $html.='<p>Apply the reusable section library migration in Site setup to save sections.</p>';
+        }
+        if ($region!==null?GlobalVisualLayoutHistory::installed($pdo):VisualLayoutHistory::installed($pdo)) {
+            $history=$region!==null?(new GlobalVisualLayoutHistory($pdo))->all($region):(new VisualLayoutHistory($pdo))->all($pageId);
+            $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+            $html.='<section class="panel"><h2>Private layout revision history</h2>'
+                .'<p>Up to 30 saved draft revisions are retained. Restoring makes a new private draft; it never changes the published page.</p>';
+            if (($_GET['result']??null)==='layout-restored') $html.='<p role="status">Earlier layout restored as a private draft.</p>';
+            $older=array_filter($history,static fn(array $entry): bool => (int)$entry['revision']<$draft['revision']);
+            if ($older!==[]) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
+                    .'<input type="hidden" name="design_action" value="layout_restore">'.$pageField
+                    .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+                    .'<label>Earlier saved draft <select name="source_revision" required>';
+                foreach ($older as $entry) {
+                    $html.='<option value="'.(int)$entry['revision'].'">Revision '.(int)$entry['revision'].' — '.self::e((string)$entry['saved_at']).' UTC</option>';
+                }
+                $html.='</select></label><label><input type="checkbox" name="confirm_restore" value="1" required> Replace the current draft with this earlier version.</label>'
+                    .'<button class="button-secondary" type="submit">Restore as private draft</button></form>';
+            } else {
+                $html.='<p>No earlier saved revisions yet.</p>';
+            }
+            $html.='</section>';
+        }
+        if (VisualPageTemplates::installed($pdo)) {
+            $html.=$this->pageTemplates($pdo,$draft,$pageId,$region);
+        }
+        $publicationReady=$region!==null?GlobalVisualLayouts::installed($pdo):($pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo));
+        if ($publicationReady) {
+            $snapshot=$region!==null?(new GlobalVisualLayouts($pdo))->snapshot($region):($pageId===null?(new VisualLayoutPublication($pdo))->snapshot():(new PageVisualLayouts($pdo))->snapshot($pageId,false));
+            $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+            $html.='<section class="panel"><h2>'.($region!==null?'Shared '.ucfirst($region):($pageId===null?'Homepage':'Page')).' layout publication</h2>'
+                .'<p>Saved draft revision '.$draft['revision'].'. '
+                .($snapshot===null?'The existing theme is active.':'Published layout revision '.$snapshot['revision'].'.')
+                .' Publication uses only the last saved draft. The underlying page must also be published in Pages.</p>';
+            $result=$_GET['result']??null;
+            if ($result==='layout-published') $html.='<p role="status">Saved layout published.</p>';
+            if ($result==='layout-unpublished') $html.='<p role="status">Default theme restored.</p>';
+            $csrf=self::e(AdminSession::csrf());
+            $html.='<form method="post" action="/admin/design" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_publish':($pageId===null?'layout_publish':'page_layout_publish')).'">'.$pageField
+                .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+                .'<label><input type="checkbox" name="confirm_publication" value="1" required> I confirm all saved text and decorative images are suitable for the public website.</label>'
+                .'<button class="install-button" type="submit"'.($draft['layout']['rows']===[]?' disabled':'').'>Publish saved layout</button></form>';
+            if ($snapshot!==null) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_unpublish':($pageId===null?'layout_unpublish':'page_layout_unpublish')).'">'.$pageField
+                    .'<input type="hidden" name="layout_revision" value="'.$snapshot['revision'].'">'
+                    .'<label><input type="checkbox" name="confirm_publication" value="1" required> Restore the existing theme without deleting the saved draft.</label>'
+                    .'<button class="button-secondary" type="submit">Remove published layout</button></form>';
+            }
+            $html.='</section>';
+        } else {
+            $html.='<p>Apply the layout publication migration in Site setup to enable publishing.</p>';
+        }
+        return $html;
     }
 
     private function render(int $code, string $title, string $content): void
     {
         http_response_code($code);
+        // Only this authenticated editor needs same-origin fetch for private autosaves.
+        header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        header('Cache-Control: no-store');
         echo Layout::admin($title,
             '<div class="admin-heading"><div><p class="eyebrow">THEME BUILDER</p><h1>' . self::e($title) . '</h1></div><span class="page-heading-tag">Adult Core / Design</span></div>' . $content,
             '/admin/design',AdminSession::csrf(), (new \AdultCore\Licensing\LicenseManager($this->root))->config()['edition'] ?? 'unknown');
