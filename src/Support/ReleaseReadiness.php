@@ -20,6 +20,8 @@ final class ReleaseReadiness
 
     public static function productionReady(): bool
     {
-        return self::blockers() === [];
+        // No external approval verifier exists yet. An empty or accidentally
+        // removed checklist is not a signed authorization to launch.
+        return false;
     }
 }

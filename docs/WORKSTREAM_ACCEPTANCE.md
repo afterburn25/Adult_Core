@@ -1,3 +1,9 @@
+## Fail-closed commercial release authorization (development)
+
+`ReleaseReadiness::productionReady()` explicitly denies authorization until independent external signoff verification is implemented; an accidentally empty checklist cannot approve launch. `scripts/release-check.php` now requires CLI execution, rejects unexpected arguments, and reports an empty checklist as blocked. Regression coverage checks both CLI outputs, unsupported arguments and an isolated empty-checklist fixture. This is a release-control hardening change, not external acceptance or production authorization; all ten workstreams remain open.
+
+---
+
 ## Gate 7 — data-only package lifecycle acceptance
 
 Merged PRs #71–75 establish signed replacement and rollback, confirmed administrator controls, successful real multipart HTTP install/preview/apply/rollback acceptance on disposable MySQL/MariaDB, explicit console recovery of simulated interrupted transitions, and signed retirement/removal with dependency checks. Both PHP workflows passed for each merged PR. The new HTTP retirement/removal/reinstallation cases are pending CI on this branch, not accepted evidence yet. The package lifecycle remains data-only: no arbitrary executable extension, migrations, automatic archive purge or independent production certification. Gate 7 remains incomplete. Gates 1–2 have eight successful synthetic packaged-install scenarios (PR #69), and Gate 8 has 16 successful offline rendered Chromium cases (PR #70); neither substitutes for external acceptance.
