@@ -174,6 +174,25 @@ try {
     try {
         [$exit,$output]=$review($reportPaths);
         $assert('Complete CLI report review exits zero', $exit===0 && json_decode($output,true,8,JSON_THROW_ON_ERROR)===$summary);
+        chmod($reportPaths[0],0644);
+        [$exit,$output]=$review($reportPaths);
+        $assert('World-readable staging report refused', $exit===64);
+        chmod($reportPaths[0],0600);
+        chmod($outside,0755);
+        clearstatcache(true,$outside);
+        [$exit,$output]=$review($reportPaths);
+        $assert('Report in publicly traversable directory refused', $exit===64);
+        chmod($outside,0700);
+        clearstatcache(true,$outside);
+        [$exit,$output]=$review($reportPaths);
+        $assert('Restored private report permissions regain review', $exit===0);
+        $oldReport=$reports[0];
+        $oldReport['checked_at']=gmdate('Y-m-d\\TH:i:s\\Z',time()-172800);
+        file_put_contents($badReport,json_encode($oldReport,JSON_THROW_ON_ERROR));
+        chmod($badReport,0600);
+        [$exit,$output]=$review([$badReport,...array_slice($reportPaths,1)]);
+        $assert('CLI refuses stale supplied report before declaring four-SKU pass',
+            $exit===64 && !str_contains($output,$key));
         [$exit,$output]=$review(array_slice($reportPaths,0,3));
         $assert('Missing product exits one', $exit===1 && json_decode($output,true,8,JSON_THROW_ON_ERROR)['all_reported_checks_passed']===false);
         [$exit,$output]=$review([]);
