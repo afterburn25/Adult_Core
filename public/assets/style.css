@@ -1149,3 +1149,17 @@ body.visual-workspace-active{overflow:hidden}
 .visual-layout-editor [data-palette-type][draggable=true]{cursor:grab}
 .visual-layout-editor [data-palette-type][draggable=true]:active{cursor:grabbing}
 .visual-layout-editor [data-layout-palette]{padding:10px;border:1px solid #4d5976;border-radius:8px}
+
+/* Shared local navigation and decorative gallery widgets. */
+.structured-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:12px 24px;border:1px solid var(--design-accent,#d9ae75);border-radius:8px;font-weight:700;text-decoration:none;overflow-wrap:anywhere;text-align:center}
+.structured-button.vl-button-solid{background:var(--design-accent,#d9ae75);color:#151015}
+.structured-button.vl-button-outline{background:transparent;color:inherit}
+.structured-button:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.structured-gallery{display:grid;min-width:0}
+.structured-gallery img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+.vl-gallery-1{grid-template-columns:minmax(0,1fr)}
+.vl-gallery-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vl-gallery-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vl-gallery-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:600px){.vl-gallery-3,.vl-gallery-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.visual-canvas[data-viewport=phone] .vl-gallery-3,.visual-canvas[data-viewport=phone] .vl-gallery-4{grid-template-columns:repeat(2,minmax(0,1fr))}
