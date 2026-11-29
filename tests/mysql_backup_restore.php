@@ -108,6 +108,16 @@ try{
     $beforeLayoutRecovery=$layoutDrafts->load();
     verifyRecovery($beforeLayoutRecovery===['revision'=>2,'layout'=>$layoutDocument],
         'Private structured visual draft prepared for encrypted recovery');
+    \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
+    $publication=new \AdultCore\Design\VisualLayoutPublication($pdo);
+    $publication->publish(2);
+    $beforePublishedLayoutRecovery=$publication->snapshot();
+    $layoutDocument['rows'][0]['columns'][0]['elements'][0]['text']='New private draft after publication';
+    $layoutDrafts->save(json_encode($layoutDocument,JSON_THROW_ON_ERROR),2);
+    $beforeLayoutRecovery=$layoutDrafts->load();
+    verifyRecovery($beforeLayoutRecovery['revision']===3
+        && $publication->snapshot()===$beforePublishedLayoutRecovery,
+        'Private edits and separate published snapshot are prepared for backup');
     MemberEmailSchema::migrate($pdo);
     PasswordRecoverySchema::migrate($pdo);
     MemberSafetySchema::migrate($pdo);
@@ -486,6 +496,9 @@ try{
     verifyRecovery(\AdultCore\Design\VisualLayoutDrafts::installed($pdo)
         && (new \AdultCore\Design\VisualLayoutDrafts($pdo))->load()===$beforeLayoutRecovery,
         'Encrypted recovery retains the exact private layout document and revision');
+    verifyRecovery(\AdultCore\Design\VisualLayoutPublication::installed($pdo)
+        && (new \AdultCore\Design\VisualLayoutPublication($pdo))->snapshot()===$beforePublishedLayoutRecovery,
+        'Encrypted recovery retains the published snapshot separately from the private draft');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)
