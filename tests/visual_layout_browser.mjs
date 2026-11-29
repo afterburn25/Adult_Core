@@ -259,6 +259,13 @@ try {
         const layerBaseline=JSON.stringify(layout());
         layerPanel().querySelector('[data-free-layer-select="0"]').click();
         check(q('[data-free-widget-index="0"]').classList.contains('visual-free-widget-selected')&&JSON.stringify(layout())===layerBaseline,'layer selection highlights without draft edit');
+        const pointerLock=layerPanel().querySelector('[data-free-pointer-lock="0"]');
+        pointerLock.checked=true;pointerLock.dispatchEvent(new Event('change',{bubbles:true}));
+        check(q('[data-free-widget-index="0"] > .visual-free-move').disabled&&q('[data-free-widget-index="0"] > .visual-free-resize').disabled,'pointer lock disables both geometry handles');
+        canvasPointer('.visual-free-move',0.05,0.05);
+        check(JSON.stringify(layout())===layerBaseline,'locked widget ignores pointer movement');
+        pointerLock.checked=false;pointerLock.dispatchEvent(new Event('change',{bubbles:true}));
+        check(!q('[data-free-widget-index="0"] > .visual-free-move').disabled,'pointer unlock restores handles');
         const layerSelect=layerPanel().querySelector('[data-free-layer-level="0"]');
         layerSelect.value='4';layerSelect.dispatchEvent(new Event('change',{bubbles:true}));
         check(freeGroup().elements[0].placement.layer===4&&layerPanel().open,'layer panel changes layer and remains open');
@@ -327,6 +334,10 @@ try {
         check(freeGroup().elements[0].placement.y===35,'direct canvas keyboard nudging');
         click('[data-action="undo"]');
         check(JSON.stringify(layout())===directAlignmentBaseline,'undo direct keyboard nudge');
+        const directLock=layerPanel().querySelector('[data-free-pointer-lock="0"]');
+        directLock.checked=true;directLock.dispatchEvent(new Event('change',{bubbles:true}));
+        check(q('.vl-container-free [data-free-widget-index="0"] > .visual-free-move').disabled&&JSON.stringify(layout())===directAlignmentBaseline,'direct canvas lock stays editor-only');
+        directLock.checked=false;directLock.dispatchEvent(new Event('change',{bubbles:true}));
         const directStage=q('.vl-container-free');
         const directPointer=(selector,dx,dy)=>{
             const handle=directStage.querySelector(selector),bounds=directStage.getBoundingClientRect();

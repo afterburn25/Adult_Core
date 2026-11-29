@@ -15,6 +15,7 @@
     let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop', selectedCanvasImage=null, copiedWidget=null;
     let gridStep=0,smartSnap=false,selectedLayerWidget=null;
+    const pointerLocked=new WeakSet();
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
@@ -783,7 +784,20 @@
                 const selected=canvas.querySelector('[data-free-layer-select][aria-pressed="true"]');
                 selected?.closest('.visual-toolbar')?.querySelector('[data-free-layer-level]')?.focus({preventScroll:true});
             });
-            label.append(level);row.append(choose,label);panel.append(row);
+            const lockLabel=el('label','Lock pointer movement ');
+            const lock=el('input',null);lock.type='checkbox';lock.dataset.freePointerLock=String(entry.index);
+            lock.checked=pointerLocked.has(entry.item);
+            lock.addEventListener('change',()=>{
+                if(lock.checked)pointerLocked.add(entry.item);else pointerLocked.delete(entry.item);
+                const holder=stage.querySelector(':scope > [data-free-widget-index="'+entry.index+'"]');
+                if(holder){
+                    holder.classList.toggle('visual-free-widget-locked',lock.checked);
+                    holder.querySelectorAll(':scope > .visual-free-move,:scope > .visual-free-resize').forEach(handle=>{handle.disabled=lock.checked;});
+                }
+                say(lock.checked?'Widget pointer movement and resizing locked.':'Widget pointer movement and resizing unlocked.');
+            });
+            lockLabel.append(lock);
+            label.append(level);row.append(choose,label,lockLabel);panel.append(row);
         }
         panel.append(el('small','Frontmost layers first. Equal layers follow reverse document order. Select a widget to outline it without changing its layout.'));
         return panel;
@@ -911,6 +925,7 @@
             if(pointerEditing){
                 holder.dataset.freeWidgetIndex=String(index);
                 holder.classList.toggle('visual-free-widget-selected',selectedLayerWidget===child);
+                holder.classList.toggle('visual-free-widget-locked',pointerLocked.has(child));
             }
             applyPlacement(holder,initial);
             previewElement(holder,child,interactive);
@@ -918,10 +933,11 @@
                 const moveHandle=button('↕ Move '+(index+1),()=>say('Drag to position this widget within its free canvas.'));
                 const sizeHandle=button('↔ Resize '+(index+1),()=>say('Drag to resize this widget within its free canvas.'));
                 moveHandle.classList.add('visual-free-move');sizeHandle.classList.add('visual-free-resize');
+                moveHandle.disabled=pointerLocked.has(child);sizeHandle.disabled=pointerLocked.has(child);
                 const bind=(handle,resize)=>{
                     let start=null;
                     handle.addEventListener('pointerdown',event=>{
-                        if(event.button!==0)return;
+                        if(event.button!==0||pointerLocked.has(child))return;
                         event.preventDefault();event.stopPropagation();
                         const bounds=stage.getBoundingClientRect();
                         if(!bounds.width||!bounds.height)return;
@@ -940,10 +956,15 @@
                         }
                         guides();return p;
                     };
-                    handle.addEventListener('pointermove',event=>{if(start&&event.pointerId===start.id)applyPlacement(holder,next(event));});
+                    handle.addEventListener('pointermove',event=>{
+                        if(!start||event.pointerId!==start.id)return;
+                        if(pointerLocked.has(child)){applyPlacement(holder,start.p);start=null;guides();return;}
+                        applyPlacement(holder,next(event));
+                    });
                     handle.addEventListener('pointerup',event=>{
                         if(!start||event.pointerId!==start.id)return;
                         const old=start.p;
+                        if(pointerLocked.has(child)){applyPlacement(holder,old);start=null;guides();return;}
                         const moved=event.clientX!==start.x||event.clientY!==start.y;
                         const p=next(event);start=null;guides();
                         if(!moved||JSON.stringify(p)===JSON.stringify(old)){applyPlacement(holder,old);return;}
