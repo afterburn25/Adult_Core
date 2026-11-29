@@ -11,6 +11,25 @@ use AdultCore\UI\Layout;
  */
 final class VisualLayoutRenderer
 {
+    /** Generate only fixed selectors and strictly validated six-digit colors. */
+    public static function colorsCss(array $document): string
+    {
+        $rules=[];
+        foreach (VisualLayout::validate($document)['rows'] as $row) {
+            if (isset($row['background_hex'])) {
+                $hex=substr($row['background_hex'],1);
+                $rules['bg-'.$hex]='.structured-row.vl-custom-bg-'.$hex.'{background-color:#'.$hex.'}';
+            }
+            foreach ($row['columns'] as $column) foreach ($column['elements'] as $element) {
+                if ($element['type']==='text'&&isset($element['color_hex'])) {
+                    $hex=substr($element['color_hex'],1);
+                    $rules['text-'.$hex]='.structured-text.vl-custom-text-'.$hex.'{color:#'.$hex.'}';
+                }
+            }
+        }
+        return implode("\n",$rules);
+    }
+
     /** @param list<int> $publicAssetIds */
     public static function render(array $document,array $publicAssetIds=[],?int $pageId=null): string
     {
@@ -20,7 +39,13 @@ final class VisualLayoutRenderer
         $html='<section class="structured-layout site-container" aria-label="Page content">';
         foreach ($layout['rows'] as $row) {
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
-                .' vl-pad-'.($row['padding']??0).'">';
+                .' vl-pad-'.($row['padding']??0)
+                .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'').'">';
+            if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$publicAssetIds,true)) {
+                $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
+                    .' vl-opacity-'.($row['background_opacity']??100).'" src="'.$assetPrefix.$row['background_asset_id']
+                    .'" alt="" aria-hidden="true" loading="lazy" decoding="async">';
+            }
             foreach ($row['columns'] as $column) {
                 $html.='<div class="structured-column vl-col-'.$column['width'].'">';
                 foreach ($column['elements'] as $element) {
@@ -29,7 +54,8 @@ final class VisualLayoutRenderer
                             $tag=($element['heading']??'body')==='body'?'div':$element['heading'];
                             $html.='<'.$tag.' class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
                                 .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
-                                .' vl-weight-'.($element['weight']??'normal').'">'
+                                .' vl-weight-'.($element['weight']??'normal')
+                                .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'').'">'
                                 .Layout::escape($element['text']).'</'.$tag.'>';
                             break;
                         case 'image':
