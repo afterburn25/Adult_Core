@@ -183,7 +183,7 @@ designCheck(str_contains($studioCSS,'.vl-gap-64{gap:64px}')&&str_contains($studi
 
 designCheck(str_contains($builder,'function duplicateRow')&&str_contains($builder,'function duplicateElement')
     &&str_contains($builder,'elementCount()'),'Duplication honors layout element limits');
-designCheck(str_contains($builder,'Move element to another column')&&str_contains($builder,'target.elements.length>=capacity(target)'),
+designCheck(str_contains($builder,'Move element to another column')&&str_contains($builder,'target.elements.length<capacity(target)'),
     'Keyboard-accessible cross-column movement checks destination capacity');
 designCheck(str_contains($builder,'Invalid or oversized image description')&&str_contains($builder,'TextEncoder'),
     'Editor validates image descriptions by UTF-8 byte length');
@@ -607,4 +607,7 @@ designCheck(str_contains($source,'function frontendEditor')
     &&str_contains($source,'X-Robots-Tag: noindex, nofollow')
     &&str_contains($source,'$frontendQuery.$scope'),
     'Private front-end workspace uses protected scoped mutations and non-cacheable rendering');
+designCheck(str_contains($builder,'function canTransfer')&&str_contains($builder,'function liveColumn')
+    &&str_contains($builder,'function canvasDropZone')&&str_contains($builder,'function canvasWidgetTools')
+    &&str_contains($studioCSS,'.visual-canvas-drop-active'),'Direct canvas structural editing has validated transfer and drop controls');
 echo "Passed $checks visual-design safety checks.\n";
