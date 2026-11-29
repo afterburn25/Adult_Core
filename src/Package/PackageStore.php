@@ -143,20 +143,42 @@ final class PackageStore
         ];
     }
 
+    /** Browser upload paths are not necessarily named .zip; inspect a private copy. */
+    public function previewUploadedUpdate(string $incomingZip,string $edition,array $capabilities): array
+    {
+        return $this->locked(function()use($incomingZip,$edition,$capabilities):array{
+            if(!is_file($incomingZip)||is_link($incomingZip)||!is_readable($incomingZip)
+                ||filesize($incomingZip)>PackageVerifier::MAX_ARCHIVE_BYTES){
+                throw new RuntimeException('Invalid update ZIP.');
+            }
+            $zip=$this->directory.'/.upload-'.bin2hex(random_bytes(12)).'.zip';
+            try{
+                if(!copy($incomingZip,$zip)||!chmod($zip,0600))throw new RuntimeException('Cannot stage update preview.');
+                $plan=$this->previewUpdate($zip,$edition,$capabilities);
+                $hash=hash_file('sha256',$zip);
+                if(!is_string($hash))throw new RuntimeException('Cannot identify preview archive.');
+                return $plan+['archive_sha256'=>$hash];
+            }finally{@unlink($zip);}
+        });
+    }
+
     /**
      * Apply a verified data-only replacement while disabled. Retain one
      * independently signed previous version until explicit rollback.
      * Never execute package code, migrations or network operations.
      */
-    public function applyUpdate(string $incomingZip, string $edition, array $capabilities): array
+    public function applyUpdate(string $incomingZip, string $edition, array $capabilities, ?array $expected = null): array
     {
-        return $this->locked(function () use ($incomingZip,$edition,$capabilities): array {
+        return $this->locked(function () use ($incomingZip,$edition,$capabilities,$expected): array {
             $zip=$this->directory.'/.upload-'.bin2hex(random_bytes(12)).'.zip';
             if (!is_file($incomingZip)||is_link($incomingZip)||filesize($incomingZip)>PackageVerifier::MAX_ARCHIVE_BYTES
                 || !copy($incomingZip,$zip)) throw new RuntimeException('Could not stage update ZIP.');
             chmod($zip,0600);
             try {
                 $plan=$this->previewUpdate($zip,$edition,$capabilities);
+                if($expected!==null && $expected!==($plan+['archive_sha256'=>hash_file('sha256',$zip)])){
+                    throw new RuntimeException('The uploaded ZIP or installed package changed since preview. Preview again.');
+                }
                 $package=$this->verifier->inspect($zip);
                 $id=$plan['id'];$type=$plan['type'];$category=self::category($type);
                 $registry=$this->readRegistry();
@@ -204,9 +226,9 @@ final class PackageStore
      * Requires the same publisher, SKU, current registry identity and
      * compatibility. This is not a generic executable rollback facility.
      */
-    public function rollbackUpdate(string $type,string $id,string $edition,array $capabilities): void
+    public function rollbackUpdate(string $type,string $id,string $edition,array $capabilities,?string $expectedCurrent=null,?string $expectedPrevious=null): void
     {
-        $this->locked(function()use($type,$id,$edition,$capabilities):void{
+        $this->locked(function()use($type,$id,$edition,$capabilities,$expectedCurrent,$expectedPrevious):void{
             self::validateId($id);$category=self::category($type);
             $registry=$this->readRegistry();$entry=$registry[$category][$id]??null;
             if(!is_array($entry)||$entry['enabled']||($type==='theme'&&$registry['selected_theme']===$id)){
@@ -221,6 +243,10 @@ final class PackageStore
                 ||($old['license_sku']??null)!==($new['license_sku']??null)
                 ||!version_compare($old['version'],$new['version'],'<')){
                 throw new RuntimeException('Previous signed version does not match rollback target.');
+            }
+            if(($expectedCurrent!==null&&$new['version']!==$expectedCurrent)
+                ||($expectedPrevious!==null&&$old['version']!==$expectedPrevious)){
+                throw new RuntimeException('Rollback versions changed. Reload the package manager.');
             }
             $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
             $pending=$this->directory.'/.package-update-pending';
@@ -307,7 +333,21 @@ final class PackageStore
                     if (($manifest['version'] ?? null) !== $state['version']) {
                         $reasons[] = 'Registered version does not match the installed package.';
                     }
+                    $previousVersion=null;
+                    $previousPath=$this->directory.'/.previous-'.$category.'-'.$id;
+                    if(!$state['enabled']&&file_exists($previousPath)&&!is_link($previousPath)){
+                        try{
+                            $prior=$this->verifier->verifyInstalled($previousPath);
+                            if($prior['id']===$id&&$prior['type']===$type&&$prior['publisher']===$manifest['publisher']
+                                &&$manifest['publisher']===$state['publisher']&&$manifest['version']===$state['version']
+                                &&($prior['license_sku']??null)===($manifest['license_sku']??null)
+                                &&version_compare($prior['version'],$manifest['version'],'<')){
+                                $previousVersion=$prior['version'];
+                            }
+                        }catch(Throwable){$reasons[]='Retained previous package could not be verified.';}
+                    }
                     $result[] = [
+                        'previous_version'=>$previousVersion,
                         'id' => $id, 'type' => $type,
                         'name' => $manifest['name'], 'version' => $state['version'],
                         'enabled' => $state['enabled'], 'publisher' => $state['publisher'], 'blocked' => $reasons,

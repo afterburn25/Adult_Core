@@ -131,7 +131,24 @@ try {
     packageFixture($proUpdateZip,$proUpdateManifest,['readme.txt'=>'Pro-only update'], $privateKey);
     expectRefusal('Incompatible Pro-only update rejected on Lite',
         fn()=> $store->previewUpdate($proUpdateZip,'lite',$caps));
-    $applied=$store->applyUpdate($updateZip,'lite',$caps);
+    $previewUpload=$fixtureDir.'/upload-without-extension';
+    copy($updateZip,$previewUpload);
+    $confirmed=$store->previewUploadedUpdate($previewUpload,'lite',$caps);
+    verifyPackageTest('Browser upload preview identifies exact archive and installed version',
+        $confirmed['archive_sha256']===hash_file('sha256',$updateZip)&&$confirmed['current_version']==='1.0.0');
+    $stale=$confirmed;$stale['current_version']='0.9.0';
+    expectRefusal('Stale preview refuses update without mutation',fn()=> $store->applyUpdate($previewUpload,'lite',$caps,$stale));
+    $wrongHash=$confirmed;$wrongHash['archive_sha256']=str_repeat('0',64);
+    expectRefusal('Different archive hash refuses update',fn()=> $store->applyUpdate($previewUpload,'lite',$caps,$wrongHash));
+    verifyPackageTest('Rejected confirmations preserve current package',
+        file_get_contents($root.'/storage/packages/registry.json')===$beforeUpdateRegistry);
+    $_SESSION??=[];
+    $renderUpdate=new \ReflectionMethod(\AdultCore\Http\AdminController::class,'packagesContent');
+    $previewHtml=$renderUpdate->invoke(null,'lite',$store->listPackages('lite',$caps),null,null,$confirmed);
+    verifyPackageTest('Preview renders a separate explicit version-bound apply form',
+        str_contains($previewHtml,'value="apply_update"')&&str_contains($previewHtml,$confirmed['archive_sha256'])
+        &&str_contains($previewHtml,'name="confirm_change"'));
+    $applied=$store->applyUpdate($previewUpload,'lite',$caps,$confirmed);
     verifyPackageTest('Actual signed data-only update replaces payload and remains disabled',
         $applied['previous_version_retained']===true
         &&file_get_contents($root.'/storage/packages/modules/base-module/payload/readme.txt')==='Signed newer version'
@@ -142,7 +159,11 @@ try {
     $store->changeStatus('module','base-module',true,'lite',$caps);
     expectRefusal('Enabled package cannot roll back',fn()=> $store->rollbackUpdate('module','base-module','lite',$caps));
     $store->changeStatus('module','base-module',false,'lite',$caps);
-    $store->rollbackUpdate('module','base-module','lite',$caps);
+    expectRefusal('Stale rollback version refuses restoration',fn()=> $store->rollbackUpdate('module','base-module','lite',$caps,'1.2.0','1.0.0'));
+    $rollbackHtml=$renderUpdate->invoke(null,'lite',$store->listPackages('lite',$caps),null,null);
+    verifyPackageTest('Disabled updated package exposes verified previous version',
+        str_contains($rollbackHtml,'value="rollback_update"')&&str_contains($rollbackHtml,'name="previous_version" value="1.0.0"'));
+    $store->rollbackUpdate('module','base-module','lite',$caps,'1.1.0','1.0.0');
     verifyPackageTest('Rollback restores original disabled data-only package',
         !file_exists($rollbackPath)&&file_get_contents($root.'/storage/packages/modules/base-module/payload/readme.txt')===$beforeUpdatePayload
         &&!$store->isRunnable('module','base-module','lite',$caps));
