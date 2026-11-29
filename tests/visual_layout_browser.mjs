@@ -9,7 +9,7 @@ try {
     copyFileSync(fileURLToPath(new URL('../public/assets/visual-layout-editor.js',import.meta.url)),join(directory,'editor.js'));
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"></head><body>
 <section data-visual-layout-editor><form>
-<input type="hidden" data-layout-json value='{"version":1,"rows":[]}'>
+<input type="hidden" name="layout_revision" value="1"><input type="hidden" name="layout_json" data-layout-json value='{"version":1,"rows":[]}'>
 <select data-layout-assets><option value="42">Image 42</option></select>
 <select data-section-choice><option value="1" data-section-row='{"columns":[{"width":12,"elements":[{"type":"text","text":"Reusable","size":24,"align":"left"}]}],"gap":16}'>Reusable</option></select>
 <button type="button" data-section-insert>Insert section</button>
@@ -17,10 +17,10 @@ try {
 <button type="button" data-action="undo">Undo</button><button type="button" data-action="redo">Redo</button>
 <button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
-<div data-layout-canvas></div><p data-layout-status></p><button type="submit" data-layout-save>Save</button>
-</form></section><output id="result">NOT RUN</output><script src="editor.js"></script><script src="assertions.js"></script></body></html>`);
+<div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
+</form></section><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><output id="result">NOT RUN</output><script src="editor.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
-(() => {
+(async () => {
     const q=s=>document.querySelector(s);
     const click=s=>q(s).click();
     const layout=()=>JSON.parse(q('[data-layout-json]').value);
@@ -56,11 +56,31 @@ try {
         document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
         check(q('.visual-workspace-expanded')===null,'escape expanded mode');
         check(!q('[data-layout-save]').disabled,'valid layout can be saved');
+        let requests=0;
+        window.fetch=async (_url,options)=>{
+            requests++;
+            check(options.body.get('layout_autosave')==='1','autosave flag');
+            check(options.credentials==='same-origin','same-origin credentials');
+            if(requests===1){
+                check(options.body.get('layout_revision')==='1','first expected revision');
+                return new Response(JSON.stringify({saved:true,revision:2}),{status:200,headers:{'Content-Type':'application/json'}});
+            }
+            check(options.body.get('layout_revision')==='2','updated expected revision');
+            return new Response('Conflict',{status:422});
+        };
+        click('[data-layout-autosave]');
+        await new Promise(resolve=>setTimeout(resolve,1700));
+        check(requests===1&&q('[name="layout_revision"]').value==='2','autosave updates revision');
+        check(q('#publish').disabled&&!q('[data-autosave-notice]').hidden,'stale publication controls disabled');
+        click('[data-add-columns]');
+        await new Promise(resolve=>setTimeout(resolve,1700));
+        check(requests===2&&!q('[data-layout-autosave]').checked,'failed autosave stops retries');
+        check(layout().rows.length===3,'failed save retains local edits');
         result.textContent='VISUAL_BROWSER_PASS';
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
     const binary=process.env.CHROMIUM_BIN||'chromium';
-    const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--virtual-time-budget=2000','--user-data-dir='+join(directory,'profile'),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
+    const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--virtual-time-budget=6000','--user-data-dir='+join(directory,'profile'),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
     if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">VISUAL_BROWSER_PASS</output>')){
         console.error(run.error||run.stderr||'Chromium failed');
         console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');
