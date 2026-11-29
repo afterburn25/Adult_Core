@@ -22,6 +22,7 @@ use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\GlobalVisualLayoutHistory;
 use AdultCore\Design\VisualNavigation;
 use AdultCore\Design\VisualPageTemplates;
+use AdultCore\Design\GlobalTextStyles;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -138,6 +139,26 @@ final class DesignController
                         echo $json; return;
                     }
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=template-updated#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['global_styles_save','global_styles_publish'],true)) {
+                    $styles=new GlobalTextStyles($pdo);
+                    $revision=$_POST['styles_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid style revision.');
+                    if ($_POST['design_action']==='global_styles_save') {
+                        $values=$_POST['styles']??null;
+                        if (!is_array($values)) throw new RuntimeException('Invalid global style form.');
+                        foreach ($values as &$value) {
+                            if (!is_array($value)||!is_string($value['line_height']??null)) throw new RuntimeException('Invalid line height.');
+                            $value['line_height']=filter_var($value['line_height'],FILTER_VALIDATE_INT);
+                        }
+                        unset($value);
+                        $styles->save($values,$revision);
+                    } else {
+                        if (($_POST['confirm_styles']??null)!=='1') throw new RuntimeException('Confirm site-wide style publication.');
+                        $styles->publish($revision);
+                    }
+                    header('Location: /admin/design?global_styles=1&result=styles-updated',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['navigation_save','navigation_publish','navigation_reset'],true)) {
                     $revision=$_POST['navigation_revision']??null;
@@ -265,6 +286,9 @@ final class DesignController
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (($_GET['global_styles']??null)==='1') {
+                $this->render(200,'Global text styles',$this->globalStylesEditor($pdo));return;
             }
             if ($frontend) {
                 if (array_key_exists('layout_region',$_GET)||array_key_exists('navigation',$_GET)) {
@@ -481,6 +505,32 @@ final class DesignController
         return $id;
     }
 
+    private function globalStylesEditor(PDO $pdo): string
+    {
+        if (!GlobalTextStyles::installed($pdo)) return '<p>Back up and apply the global text style migration in <a href="/admin/setup">Site setup</a>.</p>';
+        $record=(new GlobalTextStyles($pdo))->load();
+        $csrf=self::e(AdminSession::csrf());
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="styles_revision" value="'.$record['revision'].'">';
+        $html='<section class="panel"><h2>Site-wide linked typography</h2><p>Only text widgets explicitly linked to Body, Heading or Caption use these settings. Draft style changes stay private until published.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>';
+        if (($_GET['result']??null)==='styles-updated') $html.='<p role="status">Global style action completed.</p>';
+        $html.='<p>Draft revision '.$record['revision'].' · Published '.($record['published_revision']===null?'built-in defaults':('revision '.$record['published_revision'])).'</p>';
+        $html.=$start.'<input type="hidden" name="design_action" value="global_styles_save">';
+        foreach ($record['styles'] as $key=>$style) {
+            $html.='<fieldset><legend>'.ucfirst($key).'</legend>';
+            foreach (['font'=>['inherit','sans','serif','mono'],'weight'=>['normal','medium','bold']] as $field=>$options) {
+                $html.='<label>'.ucfirst($field).' <select name="styles['.$key.']['.$field.']">';
+                foreach ($options as $option) $html.='<option value="'.$option.'"'.($style[$field]===$option?' selected':'').'>'.ucfirst($option).'</option>';
+                $html.='</select></label>';
+            }
+            $html.='<label>Color (inherit or #RRGGBB) <input name="styles['.$key.'][color]" value="'.self::e($style['color']).'" maxlength="7" required></label>'
+                .'<label>Line height × 0.1 <input type="number" min="10" max="22" name="styles['.$key.'][line_height]" value="'.$style['line_height'].'" required></label></fieldset>';
+        }
+        $html.='<button type="submit">Save private global styles</button></form>'.$start
+            .'<input type="hidden" name="design_action" value="global_styles_publish"><label><input type="checkbox" name="confirm_styles" value="1" required> Apply this saved revision to linked text on all published layouts.</label>'
+            .'<button type="submit">Publish global styles</button></form></section>';
+        return $html;
+    }
+
     private function navigationEditor(PDO $pdo): string
     {
         if (!VisualNavigation::installed($pdo)) return '<p>Apply the navigation migration in <a href="/admin/setup">Site setup</a>.</p>';
@@ -607,13 +657,15 @@ final class DesignController
         $sections=(new VisualSectionLibrary($pdo))->all();
         $sectionReady=VisualSectionLibrary::installed($pdo);
         $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
-        $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor>'
+        $globalStyles=(new GlobalTextStyles($pdo))->published();
+        $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor data-global-text-styles="'.self::e(json_encode($globalStyles,JSON_THROW_ON_ERROR)).'">'
             .'<h2>Visual page builder'.($region!==null?' — Shared '.ucfirst($region):($page===null?' — Homepage':' — '.self::e((string)$page['title']))).'</h2>'
             .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
             .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a>'
             .($region===null?' · <a href="/admin/design?frontend=1'.($pageId===null?'':'&amp;layout_page='.$pageId).'#visual-layout">Edit in site theme</a>':'')
             .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'')
-            .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'').'</p>'
+            .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'')
+            .(GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?global_styles=1">Global text styles</a>':'').'</p>'
             .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
