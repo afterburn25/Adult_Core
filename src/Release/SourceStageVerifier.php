@@ -50,10 +50,7 @@ final class SourceStageVerifier
             || is_link($root . '/.ac-stage-pending')) {
             throw new RuntimeException('Source stage is incomplete or lacks trusted completion evidence.');
         }
-        $receipt = file_get_contents($receiptPath);
-        if (!is_string($receipt) || strlen($receipt) > 4096) {
-            throw new RuntimeException('Private staging receipt cannot be inspected safely.');
-        }
+        $receipt = self::inspectPrivateFile($receiptPath, 4096, true)['bytes'];
         try {
             $decoded = json_decode($receipt, true, 8, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
@@ -70,6 +67,7 @@ final class SourceStageVerifier
             throw new RuntimeException('Source staging receipt does not match authenticated release.');
         }
         $seen = [];
+        $total = 0;
         $tree = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::SELF_FIRST
@@ -93,11 +91,12 @@ final class SourceStageVerifier
             if (!isset($expected[$relative]) || isset($seen[$relative])) {
                 throw new RuntimeException('Staged source tree contains an unlisted file.');
             }
-            $size = $entry->getSize();
-            if ($size < 0 || $size > SourceArchive::MAX_ENTRY_BYTES) {
-                throw new RuntimeException('Staged source file exceeds its verified size limit.');
+            $file = self::inspectPrivateFile($entry->getPathname(), SourceArchive::MAX_ENTRY_BYTES);
+            if ($total > SourceArchive::MAX_UNPACKED_BYTES - $file['size']) {
+                throw new RuntimeException('Staged source exceeds its verified byte budget.');
             }
-            $hash = hash_file('sha256', $entry->getPathname());
+            $total += $file['size'];
+            $hash = $file['sha256'];
             if (!is_string($hash) || !hash_equals($expected[$relative], $hash)) {
                 throw new RuntimeException('Private staged source file does not match its signed hash.');
             }
@@ -114,6 +113,58 @@ final class SourceStageVerifier
             'verified_files' => count($seen),
             'unexpected_files' => 0,
         ];
+    }
+
+    /**
+     * Shared read-only verification for files inside an operator-owned stage.
+     * Refuse linked files, bound the actual read and hash that same stream.
+     * Private directory custody remains required; this is not a write lock.
+     * @return array{size:int,sha256:string,bytes:string}
+     */
+    public static function inspectPrivateFile(string $path, int $limit, bool $capture = false): array
+    {
+        if ($limit < 1 || $limit > SourceArchive::MAX_ENTRY_BYTES || ($capture && $limit > 4096)) {
+            throw new RuntimeException('Invalid staged file read limit.');
+        }
+        $safe = static fn($s): bool => is_array($s)
+            && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
+            && $s['nlink'] === 1 && $s['size'] >= 0 && $s['size'] <= $limit;
+        clearstatcache(true, $path);
+        $before = @lstat($path);
+        if (!$safe($before)) throw new RuntimeException('Staged file is linked, nonprivate or oversized.');
+        $handle = @fopen($path, 'rb');
+        if (!is_resource($handle)) throw new RuntimeException('Cannot open staged file.');
+        try {
+            $opened = fstat($handle);
+            if (!$safe($opened) || $opened['dev'] !== $before['dev'] || $opened['ino'] !== $before['ino']) {
+                throw new RuntimeException('Staged file changed before reading.');
+            }
+            $hash = hash_init('sha256');
+            $size = 0;
+            $bytes = '';
+            while (!feof($handle)) {
+                $chunk = fread($handle, min(65536, $limit - $size + 1));
+                if (!is_string($chunk) || ($chunk === '' && !feof($handle))) {
+                    throw new RuntimeException('Staged file cannot be read.');
+                }
+                $size += strlen($chunk);
+                if ($size > $limit || $size > $opened['size']) {
+                    throw new RuntimeException('Staged file exceeded verified size.');
+                }
+                hash_update($hash, $chunk);
+                if ($capture) $bytes .= $chunk;
+            }
+            $after = fstat($handle);
+            clearstatcache(true, $path);
+            $named = @lstat($path);
+            if (!$safe($after) || !$safe($named) || $size !== $opened['size']
+                || $named['ino'] !== $opened['ino'] || $named['dev'] !== $opened['dev']
+                || $after['size'] !== $size || $after['mtime'] !== $opened['mtime']
+                || $after['ctime'] !== $opened['ctime']) {
+                throw new RuntimeException('Staged file changed while reading.');
+            }
+            return ['size'=>$size, 'sha256'=>hash_final($hash), 'bytes'=>$bytes];
+        } finally { fclose($handle); }
     }
 
     private static function assertPrivate(string $path): void

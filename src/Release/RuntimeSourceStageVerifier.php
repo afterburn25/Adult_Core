@@ -60,15 +60,7 @@ final class RuntimeSourceStageVerifier
             || is_link($root . '/.ac-runtime-stage-pending')) {
             throw new RuntimeException('Runtime stage is incomplete or lacks an exact completion receipt.');
         }
-        self::requirePrivate($receipt);
-        $size = filesize($receipt);
-        if (!is_int($size) || $size < 1 || $size > 4096) {
-            throw new RuntimeException('Runtime stage receipt exceeds allowed size.');
-        }
-        $bytes = file_get_contents($receipt);
-        if (!is_string($bytes)) {
-            throw new RuntimeException('Runtime stage receipt is unreadable.');
-        }
+        $bytes = SourceStageVerifier::inspectPrivateFile($receipt, 4096, true)['bytes'];
         try {
             $data = json_decode($bytes, true, 8, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
@@ -114,13 +106,12 @@ final class RuntimeSourceStageVerifier
             if (!isset($expected[$relative]) || isset($seen[$relative])) {
                 throw new RuntimeException('Runtime stage contains an extra or unapproved source file.');
             }
-            $length = $entry->getSize();
-            if ($length < 0 || $length > SourceArchive::MAX_ENTRY_BYTES
-                || $total > SourceArchive::MAX_UNPACKED_BYTES - $length) {
+            $file = SourceStageVerifier::inspectPrivateFile($entry->getPathname(), SourceArchive::MAX_ENTRY_BYTES);
+            if ($total > SourceArchive::MAX_UNPACKED_BYTES - $file['size']) {
                 throw new RuntimeException('Runtime stage file size exceeds safe source bounds.');
             }
-            $total += $length;
-            $hash = hash_file('sha256', $entry->getPathname());
+            $total += $file['size'];
+            $hash = $file['sha256'];
             if (!is_string($hash) || !hash_equals($expected[$relative], $hash)) {
                 throw new RuntimeException('Runtime stage source differs from publisher-signed content.');
             }
