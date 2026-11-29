@@ -203,9 +203,8 @@ final class PackageStore
                     }
                     // Persistent marker survives a crash; no registry reader or
                     // mutator can use a half-replaced package generation.
-                    self::writePrivate($pending,json_encode(['type'=>$type,'id'=>$id,
-                        'from'=>$plan['current_version'],'to'=>$plan['proposed_version']],
-                        JSON_THROW_ON_ERROR)."\n");
+                    $this->writeUpdateJournal('apply',$type,$id,$current,$stage,
+                        basename($stage),$plan['current_version'],$plan['proposed_version']);
                     if(!rename($current,$rollback)||!rename($stage,$current)) {
                         throw new RuntimeException('Package replacement interrupted; keep recovery files.');
                     }
@@ -251,8 +250,8 @@ final class PackageStore
             $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
             $pending=$this->directory.'/.package-update-pending';
             $retired=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
-            self::writePrivate($pending,json_encode(['type'=>$type,'id'=>$id,'from'=>$new['version'],
-                'to'=>$old['version']],JSON_THROW_ON_ERROR)."\n");
+            $this->writeUpdateJournal('rollback',$type,$id,$current,$previous,
+                basename($retired),$new['version'],$old['version']);
             if(!rename($current,$retired)||!rename($previous,$current)){
                 throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
             }
@@ -261,6 +260,103 @@ final class PackageStore
             if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
             self::removeDirectory($retired);
         });
+    }
+
+    private function writeUpdateJournal(string $operation,string $type,string $id,string $fromPath,
+        string $toPath,string $slot,string $from,string $to): void
+    {
+        $fromHash=hash_file('sha256',$fromPath.'/package.json');
+        $toHash=hash_file('sha256',$toPath.'/package.json');
+        if(!is_string($fromHash)||!is_string($toHash))throw new RuntimeException('Cannot identify signed package generations.');
+        $record=['schema'=>'package-transition-v2','operation'=>$operation,'type'=>$type,'id'=>$id,
+            'from'=>$from,'to'=>$to,'slot'=>$slot,'from_sha256'=>$fromHash,'to_sha256'=>$toHash];
+        self::writePrivate($this->directory.'/.package-update-pending',json_encode($record,JSON_THROW_ON_ERROR)."\n");
+    }
+
+    /**
+     * Finish a recognized interrupted data-only rename transaction. Never
+     * infer a generation from its directory name alone. The private journal
+     * is operator-owned metadata, not a publisher signature.
+     */
+    public function recoverInterruptedUpdate(string $edition,array $capabilities): array
+    {
+        if(PHP_SAPI!=='cli')throw new RuntimeException('Package recovery is console-only.');
+        $guard=\AdultCore\Release\SourceHttpRequestLock::exclusive($this->root);
+        try {
+            return $this->locked(function()use($edition,$capabilities):array{
+                $pending=$this->directory.'/.package-update-pending';
+                $bytes=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($pending,4096,true)['bytes'];
+                $j=json_decode($bytes,true,8,JSON_THROW_ON_ERROR);
+                if(!is_array($j)||array_keys($j)!==['schema','operation','type','id','from','to','slot','from_sha256','to_sha256']
+                    ||count(array_filter($j,'is_string'))!==9||$j['schema']!=='package-transition-v2'
+                    ||!in_array($j['operation'],['apply','rollback'],true)
+                    ||!preg_match('/^\d+\.\d+\.\d+$/D',$j['from'])
+                    ||!preg_match('/^\d+\.\d+\.\d+$/D',$j['to'])
+                    ||!preg_match('/^[a-f0-9]{64}$/D',$j['from_sha256'])
+                    ||!preg_match('/^[a-f0-9]{64}$/D',$j['to_sha256'])){
+                    throw new RuntimeException('Unknown or corrupt package recovery journal.');
+                }
+                $apply=$j['operation']==='apply';
+                if(!preg_match($apply?'/^\.staging-[a-f0-9]{24}$/D':'/^\.retired-[a-f0-9]{24}$/D',$j['slot'])
+                    ||!version_compare($j['to'],$j['from'],$apply?'>':'<')){
+                    throw new RuntimeException('Invalid package recovery transition.');
+                }
+                $type=$j['type'];$id=$j['id'];self::validateId($id);$category=self::category($type);
+                $parent=$this->directory.'/'.$category;
+                if(is_link($parent)||!is_dir($parent))throw new RuntimeException('Unsafe package category.');
+                $current=$parent.'/'.$id;
+                $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+                $slot=$this->directory.'/'.$j['slot'];
+                $destination=$apply?$previous:$slot; // from generation moves here
+                $source=$apply?$slot:$previous; // to generation moves from here
+                $registry=$this->readRegistry(true);
+                $entry=$registry[$category][$id]??null;
+                if(!is_array($entry)||$entry['enabled']||($type==='theme'&&$registry['selected_theme']===$id)
+                    ||!in_array($entry['version'],[$j['from'],$j['to']],true)){
+                    throw new RuntimeException('Registry no longer matches disabled recovery target.');
+                }
+                $present=static fn(string $p):bool=>file_exists($p)||is_link($p);
+                $verify=function(string $path,string $generation)use($j,$entry,$type,$id):array{
+                    if(is_link($path)||!is_dir($path))throw new RuntimeException('Unsafe recovery package directory.');
+                    $manifest=$this->verifier->verifyInstalled($path);
+                    $hash=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($path.'/package.json',32768)['sha256'];
+                    if(!hash_equals($j[$generation.'_sha256'],$hash)||$manifest['id']!==$id
+                        ||$manifest['type']!==$type||$manifest['publisher']!==$entry['publisher']
+                        ||$manifest['version']!==$j[$generation]){
+                        throw new RuntimeException('Signed recovery generation does not match journal.');
+                    }
+                    return $manifest;
+                };
+                $hasCurrent=$present($current);$hasDestination=$present($destination);$hasSource=$present($source);
+                if($hasCurrent&&!$hasDestination&&$hasSource&&$entry['version']===$j['from']){
+                    $old=$verify($current,'from');$new=$verify($source,'to');$phase='before_first_rename';
+                }elseif(!$hasCurrent&&$hasDestination&&$hasSource&&$entry['version']===$j['from']){
+                    $old=$verify($destination,'from');$new=$verify($source,'to');$phase='between_renames';
+                }elseif($hasCurrent&&$hasDestination&&!$hasSource){
+                    $old=$verify($destination,'from');$new=$verify($current,'to');$phase='after_second_rename';
+                }else{
+                    throw new RuntimeException('Ambiguous package recovery files; preserve all material.');
+                }
+                if(($old['license_sku']??null)!==($new['license_sku']??null)){
+                    throw new RuntimeException('Recovery changes paid product identity.');
+                }
+                $this->assertCompatible($new,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
+                if($phase==='before_first_rename'&&!rename($current,$destination)){
+                    throw new RuntimeException('Recovery first rename failed.');
+                }
+                if($phase!=='after_second_rename'&&!rename($source,$current)){
+                    throw new RuntimeException('Recovery second rename failed.');
+                }
+                $verify($current,'to');$verify($destination,'from');
+                $registry[$category][$id]['version']=$j['to'];
+                $this->writeRegistry($registry);
+                if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
+                // Preserve the retired rollback generation for operator review;
+                // do not delete evidence during interrupted recovery.
+                return ['operation'=>$j['operation'],'id'=>$id,'version'=>$j['to'],
+                    'recovered_from'=>$phase,'enabled'=>false,'executed_code'=>false];
+            });
+        }finally{fclose($guard);}
     }
 
     /** @param list<string> $capabilities */
@@ -413,10 +509,10 @@ final class PackageStore
     }
 
     /** @return array{modules:array<string,array<string,mixed>>,themes:array<string,array<string,mixed>>,selected_theme:?string} */
-    private function readRegistry(): array
+    private function readRegistry(bool $recovering = false): array
     {
         $pending=$this->directory.'/.package-update-pending';
-        if(file_exists($pending)||is_link($pending))throw new RuntimeException('Interrupted package update requires console recovery.');
+        if(!$recovering&&(file_exists($pending)||is_link($pending)))throw new RuntimeException('Interrupted package update requires console recovery.');
         $file = $this->directory . '/registry.json';
         if (!is_file($file)) {
             return ['modules' => [], 'themes' => [], 'selected_theme' => null];
