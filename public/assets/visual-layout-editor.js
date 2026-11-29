@@ -12,7 +12,7 @@
     try { doc=JSON.parse(field.value); } catch { status.textContent='Invalid saved layout. Reload before editing.'; return; }
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
-    let drag=null, preview=false;
+    let drag=null, preview=false, expanded=false;
     let viewport='desktop';
     const savedSnapshot=JSON.stringify(doc);
     let submitting=false;
@@ -23,6 +23,7 @@
         field.value=JSON.stringify(doc);
         save.disabled=new TextEncoder().encode(field.value).length>131072;
         root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert]').forEach(b=>{b.disabled=preview;});
+        root.querySelectorAll('[data-palette-type]').forEach(b=>{b.disabled=preview;b.draggable=!preview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
@@ -131,16 +132,16 @@
         if(elementCount()>=200||column.elements.length>=20){say('Element limit reached.');return false;}
         column.elements.splice(index+1,0,clone(column.elements[index]));
     }
-    function addElement(column,type) {
+    function addElement(column,type,index=column.elements.length) {
         const count=elementCount();
         if(count>=200||column.elements.length>=20){say('Element limit reached.');return false;}
-        if(type==='text')column.elements.push({type,text:'Edit this text',size:24,align:'left'});
-        else if(type==='spacer')column.elements.push({type,height:24});
-        else if(type==='divider')column.elements.push({type,width:100,weight:1,color:'inherit'});
+        if(type==='text')column.elements.splice(index,0,{type,text:'Edit this text',size:24,align:'left'});
+        else if(type==='spacer')column.elements.splice(index,0,{type,height:24});
+        else if(type==='divider')column.elements.splice(index,0,{type,width:100,weight:1,color:'inherit'});
         else {
             const asset=Number(assets.value);
             if(!Number.isSafeInteger(asset)||asset<1){say('Select a design image first.');return false;}
-            column.elements.push({type:'image',asset_id:asset,width:100,alt:''});
+            column.elements.splice(index,0,{type:'image',asset_id:asset,width:100,alt:''});
         }
     }
     function render() {
@@ -317,6 +318,12 @@
     }
     function drop(ri,ci,index) {
         if(!drag)return;
+        if(drag.palette){
+            const type=drag.palette;drag=null;
+            const column=doc.rows[ri]?.columns[ci];
+            if(column&&['text','image','divider','spacer'].includes(type))change(()=>addElement(column,type,index));
+            return;
+        }
         const source=doc.rows[drag.ri]?.columns[drag.ci]?.elements;
         const target=doc.rows[ri]?.columns[ci]?.elements;
         const old=drag.ei;drag=null;
@@ -327,6 +334,25 @@
             target.splice(index,0,item);
         });
     }
+    const workspace=root.querySelector('[data-workspace-toggle]');
+    function expand(value){
+        expanded=value;
+        root.classList.toggle('visual-workspace-expanded',expanded);
+        document.body.classList.toggle('visual-workspace-active',expanded);
+        if(workspace){workspace.setAttribute('aria-expanded',String(expanded));workspace.textContent=expanded?'Exit expanded editor':'Expand editor';}
+    }
+    workspace?.addEventListener('click',()=>expand(!expanded));
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&expanded){expand(false);workspace?.focus();}});
+    root.querySelectorAll('[data-palette-type]').forEach(b=>{
+        b.addEventListener('dragstart',event=>{
+            if(preview){event.preventDefault();return;}
+            drag={palette:b.dataset.paletteType};
+            event.dataTransfer.effectAllowed='copy';
+            event.dataTransfer.setData('text/plain','layout-palette');
+        });
+        b.addEventListener('dragend',()=>{drag=null;});
+        b.addEventListener('click',()=>say('Drag this element into a column, or use the add buttons inside a column.'));
+    });
     root.querySelectorAll('[data-preview-size]').forEach(b=>b.addEventListener('click',()=>{
         const size=b.dataset.previewSize;
         if(!['desktop','tablet','phone'].includes(size))return;
