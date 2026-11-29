@@ -442,6 +442,26 @@ try {
     if ($pageLayouts->snapshot($pageOne,false)!==null||$pageLayouts->load($pageOne)!==['revision'=>3,'layout'=>$pageWithImage]) throw new RuntimeException('Unpublishing page layout altered saved draft.');
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$pageAsset]);
 
+
+    \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
+    $library=new \AdultCore\Design\VisualSectionLibrary($pdo);
+    $sectionId=$library->saveFromDraft($pageTwo,1,0,'Second page section');
+    $homeSectionId=$library->saveFromDraft(null,2,0,'Homepage section');
+    \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
+    $sections=$library->all();
+    if (count($sections)!==2||$sections[0]!==['id'=>$homeSectionId,'name'=>'Homepage section','row'=>$newLayout['rows'][0]]
+        ||$sections[1]!==['id'=>$sectionId,'name'=>'Second page section','row'=>$secondLayout['rows'][0]]) {
+        throw new RuntimeException('Reusable layout library did not preserve independent section copies.');
+    }
+    $refused=false;
+    try {$library->saveFromDraft($pageTwo,0,0,'Stale section');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'changed');}
+    if (!$refused) throw new RuntimeException('Stale section source accepted.');
+    $library->delete($homeSectionId);
+    $library->delete($sectionId);
+    if ($library->all()!==[]||$pageLayouts->load($pageTwo)!==['revision'=>1,'layout'=>$secondLayout]) {
+        throw new RuntimeException('Library deletion modified source draft.');
+    }
+
     $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
 
