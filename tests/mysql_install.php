@@ -534,6 +534,35 @@ try {
         ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
         throw new RuntimeException('Global unpublish modified draft or another region.');
     }
+    \AdultCore\Design\GlobalVisualLayoutHistory::migrate($pdo);
+    $globalHistory=new \AdultCore\Design\GlobalVisualLayoutHistory($pdo);
+    if (array_map('intval',array_column($globalHistory->all('header'),'revision'))!==[2]
+        ||array_map('intval',array_column($globalHistory->all('footer'),'revision'))!==[3]) {
+        throw new RuntimeException('Shared history migration failed to backfill region drafts.');
+    }
+    $global->save('header',json_encode($newLayout,JSON_THROW_ON_ERROR),2);
+    $globalHistory->restore('header',3,2);
+    if ($global->load('header')!==['revision'=>4,'layout'=>$newLayout]
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]
+        ||array_map('intval',array_column($globalHistory->all('header'),'revision'))!==[4,3,2]
+        ||array_map('intval',array_column($globalHistory->all('footer'),'revision'))!==[3]) {
+        throw new RuntimeException('Shared history restore changed another region or publication.');
+    }
+    $refused=false;
+    try {$globalHistory->restore('header',3,2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$global->load('header')['revision']!==4) throw new RuntimeException('Stale shared history restore succeeded.');
+    $sectionLibrary=new \AdultCore\Design\VisualSectionLibrary($pdo);
+    $globalSectionId=$sectionLibrary->saveFromDraft(null,4,0,'Shared header section','header');
+    $globalSections=$sectionLibrary->all();
+    if ($globalSections[0]!==['id'=>$globalSectionId,'name'=>'Shared header section','row'=>$newLayout['rows'][0]]) {
+        throw new RuntimeException('Shared region section copy not preserved.');
+    }
+    $sectionLibrary->delete($globalSectionId);
+    for ($rev=4;$rev<36;$rev++) $global->save('header',$layoutJson,$rev);
+    if (array_map('intval',array_column($globalHistory->all('header'),'revision'))!==range(36,7)
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Shared history retention altered public snapshot.');
+    }
     $global->unpublish('header',2);
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$globalAsset]);
 
@@ -2601,7 +2630,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
