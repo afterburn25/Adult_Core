@@ -30,7 +30,7 @@
         field.value=JSON.stringify(doc);
         save.disabled=autosaving||new TextEncoder().encode(field.value).length>131072;
         root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert]').forEach(b=>{b.disabled=preview;});
-        root.querySelectorAll('[data-palette-type]').forEach(b=>{b.disabled=preview;b.draggable=!preview;});
+        root.querySelectorAll('[data-palette-type]').forEach(b=>{b.disabled=preview&&!inlinePreview;b.draggable=!preview||inlinePreview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
     }
@@ -308,6 +308,93 @@
             column.elements.splice(index,0,{type:'image',asset_id:image.asset_id,width:100,alt:''});
         }
     }
+    function liveColumn(target){
+        return doc.rows.some(row=>row.columns.some(column=>column===target||
+            column.elements.some(item=>item.type==='container'&&item===target)));
+    }
+    function canTransfer(source,index,target){
+        return liveColumn(source)&&liveColumn(target)&&!!source.elements[index]&&
+            (source===target||target.elements.length<capacity(target))&&
+            !(target.type==='container'&&source.elements[index].type==='container');
+    }
+    function canvasDrop(node,target,index){
+        node.addEventListener('dragover',event=>{
+            if(!inlinePreview||!drag)return;
+            const valid=drag.palette?
+                target.elements.length<capacity(target)&&!(drag.palette==='container'&&target.type==='container'):
+                canTransfer(drag.source,drag.ei,target);
+            if(!valid)return;
+            event.preventDefault();event.stopPropagation();
+            event.dataTransfer.dropEffect=drag.palette?'copy':'move';
+            node.classList.add('visual-canvas-drop-active');
+        });
+        node.addEventListener('dragleave',()=>node.classList.remove('visual-canvas-drop-active'));
+        node.addEventListener('drop',event=>{
+            if(!inlinePreview||!drag)return;
+            event.preventDefault();event.stopPropagation();
+            node.classList.remove('visual-canvas-drop-active');
+            const current=drag;drag=null;
+            if(!liveColumn(target))return;
+            if(current.palette)change(()=>addElement(target,current.palette,index));
+            else transfer(current.source,current.ei,target,index);
+        });
+    }
+    function canvasDropZone(target,index){
+        const zone=el('div','Drop widget here','visual-canvas-drop-zone');
+        zone.dataset.canvasDropIndex=String(index);
+        canvasDrop(zone,target,index);
+        return zone;
+    }
+    function canvasWidgetTools(holder,source,index){
+        const item=source.elements[index];
+        const tools=el('div',null,'visual-canvas-widget-tools');
+        const handle=button('Move '+item.type,()=>say('Drag to a drop zone or use the destination control.'));
+        handle.draggable=true;handle.dataset.canvasWidgetDrag='1';
+        handle.addEventListener('dragstart',event=>{
+            drag={source,ei:index};
+            event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','canvas-widget');
+        });
+        handle.addEventListener('dragend',()=>{drag=null;canvas.querySelectorAll('.visual-canvas-drop-active').forEach(node=>node.classList.remove('visual-canvas-drop-active'));});
+        const up=button('↑',()=>change(()=>move(source.elements,index,-1)));
+        const down=button('↓',()=>change(()=>move(source.elements,index,1)));
+        up.disabled=index===0;down.disabled=index===source.elements.length-1;
+        up.setAttribute('aria-label','Move '+item.type+' earlier');down.setAttribute('aria-label','Move '+item.type+' later');
+        const destinations=new Map(),select=el('select',null);
+        select.setAttribute('aria-label','Move canvas '+item.type+' to');
+        const placeholder=el('option','Move to…');placeholder.value='';select.append(placeholder);
+        const add=(target,key,label)=>{
+            if(target===source||!canTransfer(source,index,target))return;
+            const option=el('option',label);option.value=key;select.append(option);destinations.set(key,target);
+        };
+        doc.rows.forEach((row,ri)=>{
+            if(!visibleOn(row,viewport))return;
+            row.columns.forEach((column,ci)=>{
+                if(!visibleOn(column,viewport))return;
+                const key=ri+':'+ci,label='Row '+(ri+1)+', column '+(ci+1);
+                add(column,key,label);
+                column.elements.forEach((group,gi)=>{
+                    if(group.type==='container'&&visibleOn(group,viewport))add(group,key+':'+gi,label+', container '+(gi+1));
+                });
+            });
+        });
+        select.disabled=destinations.size===0;
+        select.addEventListener('change',()=>{
+            const target=destinations.get(select.value);
+            if(target)transfer(source,index,target,target.elements.length);
+        });
+        tools.append(handle,up,down,select);holder.prepend(tools);
+    }
+    function renderCanvasWidgets(host,source,nested=false){
+        source.elements.forEach((item,index)=>{
+            if(!visibleOn(item,viewport))return;
+            if(inlinePreview)host.append(canvasDropZone(source,index));
+            const holder=el('div',null,(nested?'structured-container-item':'visual-canvas-widget')+(inlinePreview?' visual-canvas-editable-widget':''));
+            previewElement(holder,item);
+            if(inlinePreview)canvasWidgetTools(holder,source,index);
+            host.append(holder);
+        });
+        if(inlinePreview)host.append(canvasDropZone(source,source.elements.length));
+    }
     function placement(item,index){
         return item.placement??{x:0,y:Math.min(90,index*10),width:50,layer:0};
     }
@@ -354,8 +441,10 @@
                 bind(moveHandle,false);bind(sizeHandle,true);
                 holder.append(moveHandle,sizeHandle);
             }
+            if(inlinePreview&&!interactive)canvasWidgetTools(holder,group,index);
             stage.append(holder);
         });
+        if(inlinePreview&&!interactive)canvasDrop(stage,group,group.elements.length);
         return stage;
     }
     function bindCanvasImage(frame,img,item){
@@ -465,11 +554,7 @@
                 col.append(stage);return;
             }
             const group=el('div',null,'structured-container vl-container-'+item.direction+' vl-gap-'+item.gap+' vl-pad-'+item.padding+' vl-bg-'+item.background);
-            for(const child of item.elements){
-                if(!visibleOn(child,viewport))continue;
-                const holder=el('div',null,'structured-container-item');
-                previewElement(holder,child);group.append(holder);
-            }
+            renderCanvasWidgets(group,item,true);
             col.append(group);
         }else if(item.type==='spacer'){
             const spacer=el('div',null);spacer.style.height=item.height+'px';
@@ -494,7 +579,8 @@
                 grid.style.padding=deviceValue(row,'padding',row.padding??0)+'px';
                 for(const column of visibleColumns){
                     const col=el('div',null,'visual-preview-column');
-                    for(const item of column.elements)previewElement(col,item);
+                    if(inlinePreview)renderCanvasWidgets(col,column);
+                    else for(const item of column.elements)previewElement(col,item);
                     grid.append(col);
                 }
                 canvas.append(grid);
@@ -757,8 +843,8 @@
         col.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();drop(ri,ci,column.elements.length,column);});
     }
     function transfer(source,old,target,index){
-        if(!source||!target||!source.elements[old]||(source!==target&&target.elements.length>=capacity(target)))return;
-        if(target.type==='container'&&source.elements[old].type==='container'){say('Containers cannot be nested further.');return;}
+        if(!canTransfer(source,old,target)){say('Move unavailable: check container and widget limits.');return;}
+        if(source===target&&(index===old||index===old+1))return;
         change(()=>{
             const [item]=source.elements.splice(old,1);
             if(source===target&&old<index)index--;
@@ -787,13 +873,13 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&expanded){expand(false);workspace?.focus();}});
     root.querySelectorAll('[data-palette-type]').forEach(b=>{
         b.addEventListener('dragstart',event=>{
-            if(preview){event.preventDefault();return;}
+            if(preview&&!inlinePreview){event.preventDefault();return;}
             drag={palette:b.dataset.paletteType};
             event.dataTransfer.effectAllowed='copy';
             event.dataTransfer.setData('text/plain','layout-palette');
         });
-        b.addEventListener('dragend',()=>{drag=null;});
-        b.addEventListener('click',()=>say('Drag this element into a column, or use the add buttons inside a column.'));
+        b.addEventListener('dragend',()=>{drag=null;canvas.querySelectorAll('.visual-canvas-drop-active').forEach(node=>node.classList.remove('visual-canvas-drop-active'));});
+        b.addEventListener('click',()=>say('Drag this element into a column or canvas drop zone.'));
     });
     root.querySelectorAll('[data-preview-size]').forEach(b=>b.addEventListener('click',()=>{
         const size=b.dataset.previewSize;
