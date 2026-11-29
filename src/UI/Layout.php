@@ -115,6 +115,11 @@ final class Layout
             $ids=$design['visual_public_assets']??[];
             if (!is_array($ids)) $ids=[];
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['visual_layout'],$ids);
+        } elseif (!$homepage && !$adminPreview && isset($design['page_visual_layout'],$design['page_visual_id'])
+            && is_array($design['page_visual_layout']) && is_int($design['page_visual_id']) && $design['page_visual_id']>0) {
+            $ids=$design['page_visual_assets']??[];
+            if (!is_array($ids)) $ids=[];
+            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$design['page_visual_id']);
         }
         return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName)
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
