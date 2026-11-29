@@ -35,7 +35,8 @@ final class SourceTransitionRehearsal
         string $candidateZip,
         string $candidateManifest,
         string $candidateSignature,
-        string $trustedPublicKey
+        string $trustedPublicKey,
+        ?int $simulateInterruptAfter = null
     ): array {
         // Authentication and installed-baseline integrity come FIRST.
         $baseline = SourceRollbackReadiness::inspect(
@@ -67,6 +68,15 @@ final class SourceTransitionRehearsal
             throw new RuntimeException('Signed rehearsal plan has an invalid transition order.');
         }
 
+        // An interruption can only occur after one or more source writes
+        // but BEFORE the signed final VERSION marker. No partial run may
+        // report the candidate inventory as fully deployed.
+        $plannedCount = count($plan['operations']);
+        if ($simulateInterruptAfter !== null
+            && ($simulateInterruptAfter < 1 || $simulateInterruptAfter >= $plannedCount)) {
+            throw new RuntimeException('Interruption point must precede VERSION source commit.');
+        }
+
         $site = realpath($installedRoot);
         $old = realpath($previousStage);
         $new = realpath($candidateStage);
@@ -91,6 +101,7 @@ final class SourceTransitionRehearsal
                 self::copySigned($old . '/' . $path, $scratch, $path, $sha, false);
             }
             self::verifyInventory($scratch, $prior);
+            $applied = [];
             foreach ($plan['operations'] as $operation) {
                 $path = $operation['path'];
                 if (!isset($next[$path])
@@ -114,12 +125,28 @@ final class SourceTransitionRehearsal
                 } else {
                     throw new RuntimeException('Unexpected signed source operation.');
                 }
+                $applied[] = $path;
+                if ($simulateInterruptAfter !== null && count($applied) === $simulateInterruptAfter) {
+                    break; // Simulated crash: a disposable copy only.
+                }
             }
-            self::verifyInventory($scratch, $next);
-            // The inverse is deliberately executed in the signed reverse
-            // order, including VERSION first when undoing a source transition.
+            $intermediate = $prior;
+            foreach ($applied as $path) {
+                $intermediate[$path] = $next[$path];
+            }
+            self::verifyInventory($scratch, $intermediate);
+            if ($simulateInterruptAfter === null) {
+                self::verifyInventory($scratch, $next);
+            } elseif (!hash_equals($prior['VERSION'], $intermediate['VERSION'])) {
+                throw new RuntimeException('Interrupted source rehearsal advanced VERSION prematurely.');
+            }
+            // Only undo operations actually applied. Preserve the exact
+            // inverse ordering from the authenticated signed plan.
             $operations = array_column($plan['operations'], null, 'path');
-            foreach ($plan['rollback_order'] as $path) {
+            $rollbackPaths = $simulateInterruptAfter === null
+                ? $plan['rollback_order']
+                : array_values(array_intersect($plan['rollback_order'], $applied));
+            foreach ($rollbackPaths as $path) {
                 $operation = $operations[$path] ?? null;
                 if (!is_array($operation) || !isset($next[$path])) {
                     throw new RuntimeException('Rehearsal rollback operation is missing.');
@@ -156,11 +183,15 @@ final class SourceTransitionRehearsal
                 'signed_source_plan_sha256' => $preflight['transition_plan_sha256'],
                 'baseline_version' => $preflight['installed_version'],
                 'candidate_version' => $preflight['candidate_version'],
-                'forward_files_verified' => count($next),
+                'forward_files_verified' => $simulateInterruptAfter === null ? count($next) : 0,
                 'reversed_files_verified' => count($prior),
-                'forward_operations' => count($plan['operations']),
-                'inverse_operations' => count($plan['rollback_order']),
-                'candidate_source_verified' => true,
+                'forward_operations' => count($applied),
+                'inverse_operations' => count($rollbackPaths),
+                'interruption_simulated' => $simulateInterruptAfter !== null,
+                'interrupted_after_operations' => $simulateInterruptAfter,
+                'interrupted_before_version_commit' => $simulateInterruptAfter !== null,
+                'intermediate_source_verified' => true,
+                'candidate_source_verified' => $simulateInterruptAfter === null,
                 'baseline_source_restored' => true,
                 'installed_source_rechecked' => true,
                 'database_writers_quiesced' => false,
