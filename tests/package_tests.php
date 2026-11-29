@@ -251,6 +251,7 @@ try {
         (new \AdultCore\Licensing\LicenseManager($root))->status('example.test') === 'valid');
     $infoManifest=manifestFixture('info-panel');
     $infoManifest['extension_api']='admin-info-v1';
+    $infoManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
     $infoZip=$fixtureDir.'/info-panel.zip';
     $infoRaw=json_encode(['schema'=>'admin-info-v1','title'=>'Fixture <panel>',
         'items'=>[['label'=>'Example','value'=>'<script>alert(1)</script>']]],JSON_THROW_ON_ERROR);
@@ -272,6 +273,13 @@ try {
     expectRefusal('Stale manifest digest cannot grant permission',fn()=> $store->setAdminInfoGrant('info-panel','1.0.0',str_repeat('0',64),true,'lite',$caps));
     $store->setAdminInfoGrant('info-panel','1.0.0',$infoDigest,true,'lite',$caps);
     $panels=$store->adminInfoPanels('lite',$caps,'example.test');
+    verifyPackageTest('Declared local choice starts at signed default',$panels[0]['configured'][0]['value']==='Compact');
+    expectRefusal('Unknown setting value refused',fn()=> $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'unknown'],'lite',$caps));
+    expectRefusal('Undeclared setting refused',fn()=> $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'Detailed','extra'=>'x'],'lite',$caps));
+    $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
+    expectRefusal('Stale settings revision refused',fn()=> $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'Compact'],'lite',$caps));
+    $panels=(new PackageStore($root))->adminInfoPanels('lite',$caps,'example.test');
+    verifyPackageTest('Configured choice persists in fresh store',$panels[0]['configured'][0]['value']==='Detailed');
     verifyPackageTest('Signed enabled extension provides one bounded panel',count($panels)===1&&$panels[0]['title']==='Fixture <panel>');
     $panelHtml=$renderUpdate->invoke(null,'lite',[],null,null,null,$panels);
     verifyPackageTest('Extension panel displays escaped publisher text only',
@@ -292,6 +300,17 @@ try {
     $store->changeStatus('module','info-panel',false,'lite',$caps);
     $store->changeStatus('module','info-panel',true,'lite',$caps);
     verifyPackageTest('Reenable never resurrects prior panel grant',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $store->setAdminInfoGrant('info-panel','1.0.0',$infoDigest,true,'lite',$caps);
+    verifyPackageTest('Local choice retained after disable and reapproval',$store->adminInfoPanels('lite',$caps,'example.test')[0]['configured'][0]['value']==='Detailed');
+    $store->changeStatus('module','info-panel',false,'lite',$caps);
+    $infoNext=$infoManifest;$infoNext['version']='1.1.0';
+    $infoNextZip=$fixtureDir.'/info-next.zip';
+    packageFixture($infoNextZip,$infoNext,['extension.json'=>$infoRaw],$privateKey);
+    $store->applyUpdate($infoNextZip,'lite',$caps);
+    $store->changeStatus('module','info-panel',true,'lite',$caps);
+    $nextDigest=hash_file('sha256',$root.'/storage/packages/modules/info-panel/package.json');
+    $store->setAdminInfoGrant('info-panel','1.1.0',$nextDigest,true,'lite',$caps);
+    verifyPackageTest('Updated generation starts with signed defaults',$store->adminInfoPanels('lite',$caps,'example.test')[0]['configured'][0]['value']==='Compact');
     $store->changeStatus('module','info-panel',false,'lite',$caps);
     verifyPackageTest('Disabling removes administrative extension panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $paidSku='SOFTWARE-ADULT-CORE-MODULE-CHAT';

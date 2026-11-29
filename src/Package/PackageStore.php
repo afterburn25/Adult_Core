@@ -210,7 +210,7 @@ final class PackageStore
                         throw new RuntimeException('Package replacement interrupted; keep recovery files.');
                     }
                     $registry[$category][$id]['version']=$plan['proposed_version'];
-                    unset($registry[$category][$id]['admin_info_grant']);
+                    unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
                     $this->writeRegistry($registry);
                     if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
                     return $plan+['previous_version_retained'=>true,'enabled'=>false];
@@ -259,7 +259,7 @@ final class PackageStore
                 throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
             }
             $registry[$category][$id]['version']=$old['version'];
-            unset($registry[$category][$id]['admin_info_grant']);
+            unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
             $this->writeRegistry($registry);
             if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
             self::removeDirectory($retired);
@@ -357,7 +357,7 @@ final class PackageStore
                 }
                 $verify($current,'to');$verify($destination,'from');
                 $registry[$category][$id]['version']=$j['to'];
-                unset($registry[$category][$id]['admin_info_grant']);
+                unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
                 $this->writeRegistry($registry);
                 if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
                 // Preserve the retired rollback generation for operator review;
@@ -568,7 +568,13 @@ final class PackageStore
                         &&$state['publisher']===$manifest['publisher']&&AdminInfoExtension::declared($manifest)){
                         $infoDigest=$this->adminInfoDigest($id);
                     }
+                    $infoSettings=null;
+                    if($infoDigest!==null&&($state['admin_info_grant']??null)===$infoDigest
+                        &&$this->runtimeModuleReady($id,$registry,$edition,$capabilities)){
+                        $infoSettings=AdminInfoExtension::settingsState($manifest,$infoDigest,$state);
+                    }
                     $result[] = [
+                        'admin_info_settings'=>$infoSettings,
                         'admin_info_digest'=>$infoDigest,
                         'admin_info_allowed'=>$infoDigest!==null&&($state['admin_info_grant']??null)===$infoDigest,
                         'previous_version'=>$previousVersion,
@@ -615,6 +621,35 @@ final class PackageStore
         });
     }
 
+    /** Save an exact signed schema's complete set of local, nonsecret choices. */
+    public function saveAdminInfoSettings(string $id,string $version,string $digest,string $revision,array $values,
+        string $edition,array $capabilities):void
+    {
+        $this->locked(function()use($id,$version,$digest,$revision,$values,$edition,$capabilities):void{
+            self::validateId($id);
+            $registry=$this->readRegistry();
+            $entry=$registry['modules'][$id]??null;
+            if(!is_array($entry)||!$entry['enabled']||$entry['version']!==$version
+                ||!$this->runtimeModuleReady($id,$registry,$edition,$capabilities)){
+                throw new RuntimeException('Current compatible enabled extension required.');
+            }
+            $manifest=$this->installedManifest('module',$id);
+            $actual=$this->adminInfoDigest($id);
+            if(!AdminInfoExtension::declared($manifest)||!hash_equals($actual,$digest)
+                ||($entry['admin_info_grant']??null)!==$actual){
+                throw new RuntimeException('Current approved extension generation required.');
+            }
+            $state=AdminInfoExtension::settingsState($manifest,$actual,$entry);
+            if($state['schema']===[]||!hash_equals($state['revision'],$revision)){
+                throw new RuntimeException('Extension settings changed; reload the package manager.');
+            }
+            $normalized=AdminInfoExtension::settingsValues($state['schema'],$values);
+            $registry['modules'][$id]['admin_info_settings']=['manifest_sha256'=>$actual,
+                'values'=>$normalized,'revision'=>bin2hex(random_bytes(16))];
+            $this->writeRegistry($registry);
+        });
+    }
+
     private function adminInfoDigest(string $id):string
     {
         return \AdultCore\Release\SourceStageVerifier::inspectPrivateFile(
@@ -646,7 +681,10 @@ final class PackageStore
                             ||!$this->runtimeModuleReady($id,$registry,$edition,$capabilities)
                             ||($state['admin_info_grant']??null)!==$this->adminInfoDigest($id))continue;
                         $panel=AdminInfoExtension::read($this->directory.'/modules/'.$id,$manifest);
-                        $panels[]=['id'=>$id,'version'=>$manifest['version'],'publisher'=>$manifest['publisher']]+$panel;
+                        $settings=AdminInfoExtension::settingsState($manifest,$state['admin_info_grant'],$state);
+                        $configured=[];
+                        foreach($settings['schema'] as $key=>$field)$configured[]=['label'=>$field['label'],'value'=>$settings['values'][$key]];
+                        $panels[]=['id'=>$id,'version'=>$manifest['version'],'publisher'=>$manifest['publisher'],'configured'=>$configured]+$panel;
                     }catch(Throwable){continue;}
                 }
                 return $panels;
