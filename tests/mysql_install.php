@@ -423,8 +423,8 @@ try {
         ->execute([bin2hex(random_bytes(20)).'.png']);
     $pageAsset=(int)$pdo->lastInsertId();
     $pageWithImage=$secondLayout;
-    $pageWithImage['rows'][0]['background_asset_id']=$pageAsset;
     $pageWithImage['rows'][0]['background_hex']='#352238';
+    $pageWithImage['rows'][0]['background_asset_id']=$pageAsset;
     $pageWithImage['rows'][0]['background_fit']='cover';
     $pageWithImage['rows'][0]['background_opacity']=40;
     $missingBackground=$pageWithImage;
