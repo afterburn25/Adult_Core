@@ -103,7 +103,7 @@ final class DesignController
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
                 }
-                if (in_array(($_POST['design_action']??null),['template_save','template_apply','template_delete','template_export','template_import'],true)) {
+                if (in_array(($_POST['design_action']??null),['template_save','template_apply','template_delete','template_export','template_import','template_rename','template_duplicate'],true)) {
                     $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
                     $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
                     if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous template scope.');
@@ -127,6 +127,17 @@ final class DesignController
                         $json=$_POST['template_json']??null;
                         if (!is_string($name)||!is_string($json)) throw new RuntimeException('Invalid portable template.');
                         $templates->import($name,$json);
+                    } elseif (in_array($action,['template_rename','template_duplicate'],true)) {
+                        $name=$_POST['template_name']??null;
+                        if (!is_string($name)) throw new RuntimeException('Invalid template name.');
+                        $id=self::layoutPageId($_POST['template_id']??null);
+                        if ($action==='template_rename') {
+                            $expected=$_POST['template_expected_name']??null;
+                            if (!is_string($expected)) throw new RuntimeException('Invalid original template name.');
+                            $templates->rename($id,$expected,$name);
+                        } else {
+                            $templates->duplicate($id,$name);
+                        }
                     } elseif ($action==='template_delete') {
                         if (($_POST['confirm_template']??null)!=='1') throw new RuntimeException('Confirm deleting the template.');
                         $templates->delete(self::layoutPageId($_POST['template_id']??null));
@@ -694,7 +705,7 @@ final class DesignController
         $scope=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
         $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'.$scope;
         $revision='<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">';
-        $html='<section class="panel"><h2>Full-layout template library</h2><p>Save independent copies of entire layouts, including local image references. Applying a template replaces only the private saved draft.</p>';
+        $html='<section class="panel"><h2>Full-layout template library</h2><p>'.count($templates).' of '.VisualPageTemplates::MAX_TEMPLATES.' template slots used.</p><p>Save independent copies of entire layouts, including local image references. Applying a template replaces only the private saved draft.</p>';
         if (($_GET['result']??null)==='template-updated') $html.='<p role="status">Template action completed.</p>';
         if ($draft['layout']['rows']!==[]) {
             $html.=$start.$revision.'<input type="hidden" name="design_action" value="template_save">'
@@ -713,7 +724,20 @@ final class DesignController
                 .'<button type="submit" class="button-secondary">Export portable JSON</button></form>'
                 .$start.'<input type="hidden" name="design_action" value="template_delete">'.$options
                 .'<label><input type="checkbox" name="confirm_template" value="1" required> Remove this template only.</label>'
-                .'<button type="submit" class="button-secondary">Delete template</button></form>';
+                .'<button type="submit" class="button-secondary">Delete template</button></form>'
+                .$start.'<input type="hidden" name="design_action" value="template_duplicate">'.$options
+                .'<label>Name for independent copy <input name="template_name" maxlength="80" required></label>'
+                .'<button type="submit" class="button-secondary">Duplicate template</button></form>'
+                .'<details><summary>Rename saved templates</summary>';
+            foreach ($templates as $template) {
+                $name=self::e((string)$template['name']);
+                $html.=$start.'<input type="hidden" name="design_action" value="template_rename">'
+                    .'<input type="hidden" name="template_id" value="'.(int)$template['id'].'">'
+                    .'<input type="hidden" name="template_expected_name" value="'.$name.'">'
+                    .'<label>Rename '.$name.' <input name="template_name" value="'.$name.'" maxlength="80" required></label>'
+                    .'<button type="submit" class="button-secondary">Rename template</button></form>';
+            }
+            $html.='</details>';
         }
         $html.=$start.'<input type="hidden" name="design_action" value="template_import">'
             .'<label>Imported template name <input name="template_name" maxlength="80" required></label>'

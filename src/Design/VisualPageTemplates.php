@@ -109,6 +109,33 @@ final class VisualPageTemplates
         else (new PageVisualLayouts($this->pdo))->save($pageId,$json,$revision);
     }
 
+    public function rename(int $id,string $expectedName,string $name): void
+    {
+        $this->requireInstalled();
+        $name=VisualSectionLibrary::validateName($name);
+        $this->pdo->beginTransaction();
+        try {
+            $q=$this->pdo->prepare('SELECT name FROM ac_visual_page_templates WHERE id=? FOR UPDATE');
+            $q->execute([$id]);
+            $current=$q->fetchColumn();
+            if (!is_string($current)) throw new RuntimeException('Template not found.');
+            if ($current!==$expectedName) throw new RuntimeException('Template name changed. Reload before renaming.');
+            if ($current!==$name) {
+                $q=$this->pdo->prepare('UPDATE ac_visual_page_templates SET name=? WHERE id=?');
+                $q->execute([$name,$id]);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function duplicate(int $id,string $name): int
+    {
+        return $this->insert($name,$this->get($id)['layout']);
+    }
+
     public function delete(int $id): void
     {
         $this->requireInstalled();

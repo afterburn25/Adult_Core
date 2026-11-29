@@ -589,6 +589,9 @@ designCheck(!isset(\AdultCore\Design\VisualPageTemplates::portable($custom)['row
 designCheck(str_contains($source,'template_export')&&str_contains($source,'template_import')
     &&str_contains($source,'confirm_template')&&str_contains($source,'attachment; filename="layout-template-'),
     'Template management includes confirmed apply and private JSON attachment');
+designCheck(str_contains($source,'template_rename')&&str_contains($source,'template_expected_name')
+    &&str_contains($source,'template_duplicate')&&str_contains($source,'template slots used'),
+    'Template management exposes stale-safe rename, duplication and capacity');
 
 $frontPage=Layout::site('Edit About','Public body',[],'Local Studio',false,[],false,'about','<div data-visual-layout-editor>Private editor fixture</div>');
 designCheck(str_contains($frontPage,'frontend-edit-main')&&str_contains($frontPage,'Private editor fixture')

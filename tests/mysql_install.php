@@ -712,6 +712,16 @@ try {
     $templates=new \AdultCore\Design\VisualPageTemplates($pdo);
     $templateId=$templates->saveFromDraft(null,null,3,'Saved home');
     if ($templates->get($templateId)!==['name'=>'Saved home','layout'=>$withImage]) throw new RuntimeException('Local template lost image reference.');
+    $templates->rename($templateId,'Saved home','Renamed home');
+    $templates->rename($templateId,'Renamed home','Renamed home');
+    if ($templates->get($templateId)!==['name'=>'Renamed home','layout'=>$withImage]) throw new RuntimeException('Template rename modified layout.');
+    $refused=false;
+    try {$templates->rename($templateId,'Saved home','Stale name');} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'name changed');}
+    if (!$refused||$templates->get($templateId)['name']!=='Renamed home') throw new RuntimeException('Stale template rename accepted.');
+    $copyId=$templates->duplicate($templateId,'Independent copy');
+    if ($copyId===$templateId||$templates->get($copyId)!==['name'=>'Independent copy','layout'=>$withImage]) throw new RuntimeException('Template duplication failed.');
+    $templates->delete($copyId);
+    if ($templates->get($templateId)['name']!=='Renamed home'||$drafts->load()['revision']!==3) throw new RuntimeException('Independent template management changed original or draft.');
     $portable=\AdultCore\Design\VisualPageTemplates::portable($withImage);
     $portableId=$templates->import('Portable home',json_encode($portable,JSON_THROW_ON_ERROR));
     if ($templates->get($portableId)['layout']!==$portable||\AdultCore\Design\VisualLayoutPublication::imageIds($portable)!==[]) throw new RuntimeException('Portable template retained local assets.');
