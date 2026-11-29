@@ -3377,3 +3377,42 @@ body.visual-workspace-active{overflow:hidden}
 .visual-effect-controls{min-width:0;border:1px solid #7365ad;border-radius:6px;padding:6px}
 .visual-effect-controls summary{cursor:pointer;font-size:12px}
 .visual-effect-controls[open]{display:grid;gap:6px}
+
+/* Typography is presentation-only; editing preserves the original case. */
+.vl-leading-10{line-height:1}
+.vl-leading-11{line-height:1.1}
+.vl-leading-12{line-height:1.2}
+.vl-leading-13{line-height:1.3}
+.vl-leading-14{line-height:1.4}
+.vl-leading-15{line-height:1.5}
+.vl-leading-16{line-height:1.6}
+.vl-leading-17{line-height:1.7}
+.vl-leading-18{line-height:1.8}
+.vl-leading-19{line-height:1.9}
+.vl-leading-20{line-height:2}
+.vl-leading-21{line-height:2.1}
+.vl-leading-22{line-height:2.2}
+.vl-tracking-n2{letter-spacing:-2px}
+.vl-tracking-n1{letter-spacing:-1px}
+.vl-tracking-p0{letter-spacing:0px}
+.vl-tracking-p1{letter-spacing:1px}
+.vl-tracking-p2{letter-spacing:2px}
+.vl-tracking-p3{letter-spacing:3px}
+.vl-tracking-p4{letter-spacing:4px}
+.vl-tracking-p5{letter-spacing:5px}
+.vl-tracking-p6{letter-spacing:6px}
+.vl-tracking-p7{letter-spacing:7px}
+.vl-tracking-p8{letter-spacing:8px}
+.vl-font-style-normal{font-style:normal}
+.vl-font-style-italic{font-style:italic}
+.vl-text-transform-none{text-transform:none}
+.vl-text-transform-uppercase{text-transform:uppercase}
+.vl-text-transform-lowercase{text-transform:lowercase}
+.vl-text-transform-capitalize{text-transform:capitalize}
+.vl-decoration-none{text-decoration:none}
+.vl-decoration-underline{text-decoration:underline}
+.vl-decoration-line-through{text-decoration:line-through}
+.visual-text[contenteditable]:focus,.visual-preview-text[contenteditable]:focus{text-transform:none!important}
+.visual-typography-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;padding:8px;border:1px solid #7365ad;border-radius:6px}
+.visual-typography-controls>strong{flex-basis:100%}
+.visual-typography-controls select{max-width:100%}
