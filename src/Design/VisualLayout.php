@@ -243,6 +243,26 @@ final class VisualLayout
                 $height=self::integer($value['height'],160,640);
                 if ($height%20!==0) throw new RuntimeException('Carousel height must use 20 pixel increments.');
                 return ['type'=>'carousel','items'=>$items,'height'=>$height,'fit'=>self::choice($value['fit'],['contain','cover'])];
+            case 'member_links':
+                self::shape($value,['type','title','body','actions','background','align']);
+                self::items($value['actions'],1,5);
+                $actions=[];
+                foreach ($value['actions'] as $action) {
+                    $action=self::choice($action,['join','login','account','library','recover']);
+                    if (in_array($action,$actions,true)) throw new RuntimeException('Duplicate member action.');
+                    $actions[]=$action;
+                }
+                return ['type'=>'member_links','title'=>self::plainText($value['title'],120,true),
+                    'body'=>self::plainText($value['body'],2000,false),'actions'=>$actions,
+                    'background'=>self::choice($value['background'],self::BACKGROUNDS),
+                    'align'=>self::choice($value['align'],['left','center','right'])];
+            case 'benefits':
+                self::shape($value,['type','title','items','variant']);
+                self::items($value['items'],1,8);
+                $items=[];
+                foreach ($value['items'] as $item) $items[]=self::plainText($item,240,true);
+                return ['type'=>'benefits','title'=>self::plainText($value['title'],120,true),'items'=>$items,
+                    'variant'=>self::choice($value['variant'],['plain','check','outlined'])];
             case 'accordion':
                 self::shape($value,['type','items','variant']);
                 self::items($value['items'],1,8);
