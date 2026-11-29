@@ -49,16 +49,16 @@ final class SourceArchive
                 throw new RuntimeException('Release ZIP has an invalid number of files.');
             }
             $files = [];
-            $caseInsensitive = [];
+            $pathTree = [];
             $total = 0;
             for ($i = 0; $i < $zip->numFiles; ++$i) {
                 $entry = $zip->statIndex($i);
                 $name = is_array($entry) ? ($entry['name'] ?? null) : null;
                 if (!is_string($name) || !self::safePath($name)
-                    || isset($files[$name]) || isset($caseInsensitive[strtolower($name)])) {
+                    || isset($files[$name])) {
                     throw new RuntimeException('Release ZIP contains an unsafe or duplicate path.');
                 }
-                $caseInsensitive[strtolower($name)] = true;
+                self::registerPath($pathTree, $name);
                 $size = $entry['size'] ?? null;
                 if (!is_int($size) || $size < 0 || $size > self::MAX_ENTRY_BYTES
                     || $total > self::MAX_UNPACKED_BYTES - $size) {
@@ -174,6 +174,30 @@ final class SourceArchive
             }
         }
         return $actual;
+    }
+
+    /**
+     * Reject file/directory conflicts and inconsistent case in every path
+     * component, regardless of entry ordering or destination filesystem.
+     * @param array<string,array{path:string,file:bool}> $tree
+     */
+    public static function registerPath(array &$tree, string $path): void
+    {
+        if (!self::safePath($path)) throw new RuntimeException('Unsafe release path.');
+        $parts = explode('/', $path);
+        $prefix = '';
+        foreach ($parts as $i => $part) {
+            $prefix = $prefix === '' ? $part : $prefix . '/' . $part;
+            $key = strtolower($prefix);
+            $file = $i === count($parts) - 1;
+            if (isset($tree[$key])) {
+                if ($tree[$key]['path'] !== $prefix || $tree[$key]['file'] || $file) {
+                    throw new RuntimeException('Release contains conflicting file or directory paths.');
+                }
+            } else {
+                $tree[$key] = ['path' => $prefix, 'file' => $file];
+            }
+        }
     }
 
     private static function safePath(string $path): bool

@@ -28,6 +28,7 @@ final class SignedManifest
             throw new RuntimeException('Invalid release manifest.');
         }
         $seen=[];
+        $pathTree=[];
         foreach ($manifest['files'] as $record) {
             if (!is_array($record) || count($record)!==2
                 || !is_string($record['path']??null) || !preg_match('#^[A-Za-z0-9_./-]{1,200}$#D',$record['path'])
@@ -36,6 +37,7 @@ final class SignedManifest
                 || isset($seen[$record['path']])) {
                 throw new RuntimeException('Invalid release manifest file entry.');
             }
+            SourceArchive::registerPath($pathTree, $record['path']);
             $seen[$record['path']]=true;
         }
         return $manifest;
