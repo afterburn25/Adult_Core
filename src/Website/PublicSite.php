@@ -9,6 +9,7 @@ use AdultCore\UI\Layout;
 use AdultCore\Design\DesignRepository;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\PageVisualLayouts;
 use PDO;
 use Throwable;
 
@@ -61,6 +62,19 @@ final class PublicSite
                         foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
                             $record=$designRepo->asset($id);
                             if ($record!==null&&(int)$record['public_ok']===1) $design['visual_public_assets'][]=$id;
+                        }
+                    }
+                }
+                if ($slug!=='home') {
+                    $pageId=(int)$page['id'];
+                    $snapshot=(new PageVisualLayouts($pdo))->snapshot($pageId);
+                    if ($snapshot!==null) {
+                        $design['page_visual_layout']=$snapshot['layout'];
+                        $design['page_visual_id']=$pageId;
+                        $design['page_visual_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                            $record=$designRepo->asset($id);
+                            if ($record!==null&&(int)$record['public_ok']===1) $design['page_visual_assets'][]=$id;
                         }
                     }
                 }
