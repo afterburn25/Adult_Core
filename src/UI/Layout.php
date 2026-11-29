@@ -68,8 +68,22 @@ final class Layout
                 continue;
             }
             // Titles are not unique. Only the actual route slug may mark an active link.
-            $nav .= '<a href="/p/' . self::escape($slug) . '"' . (!$homepage && $currentSlug!==null && $currentSlug===$slug ? ' aria-current="page"' : '') . '>'
+            $link = '<a href="/p/' . self::escape($slug) . '"' . (!$homepage && $currentSlug!==null && $currentSlug===$slug ? ' aria-current="page"' : '') . '>'
                 . self::escape((string) ($page['title'] ?? 'Page')) . '</a>';
+            $children='';
+            $childActive=false;
+            foreach (is_array($page['children']??null)?$page['children']:[] as $child) {
+                $childSlug=(string)($child['slug']??'');
+                if ($childSlug==='home'||preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$childSlug)!==1) continue;
+                $active=!$homepage&&$currentSlug===$childSlug;
+                $childActive=$childActive||$active;
+                $children.='<a href="/p/'.self::escape($childSlug).'"'.($active?' aria-current="page"':'').'>'
+                    .self::escape((string)($child['title']??'Page')).'</a>';
+            }
+            $nav.=$children===''?$link:'<div class="site-nav-group">'.$link
+                .'<details class="site-nav-dropdown"'.($childActive?' open':'').'><summary aria-label="More pages under '
+                .self::escape((string)($page['title']??'Page')).'"><span aria-hidden="true">▾</span></summary>'
+                .'<div class="site-nav-children">'.$children.'</div></details></div>';
         }
         $intro = $homepage ? 'A space that feels entirely yours' : 'Discover more';
         $siteWords = preg_split('/\s+/u', $siteName) ?: ['Adult','Core'];
