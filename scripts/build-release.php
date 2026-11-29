@@ -18,17 +18,31 @@ $parent = realpath(dirname($dest));
 $source = realpath($root);
 if ($parent === false || $source === false || $dest[0] !== '/'
     || $parent === $source || str_starts_with($parent, $source.'/')
-    || is_link($dest) || (file_exists($dest) && !is_file($dest))) {
-    fwrite(STDERR, "Choose a regular ZIP destination outside the Adult_Core source and web root.\n");
+    || $dest !== $parent.'/'.basename($dest)
+    || file_exists($dest) || is_link($dest)
+    || file_exists($dest.'.sha256') || is_link($dest.'.sha256')) {
+    fwrite(STDERR, "Choose new ZIP and checksum destinations outside the Adult_Core source and web root.\n");
     exit(2);
 }
-$zip = new ZipArchive();
-if ($zip->open($dest, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-    fwrite(STDERR, "Could not open release archive destination.\n");
+// Construct the pair in a fresh private sibling directory. Publish via
+// exclusive hard links on the same filesystem; never truncate a prior build.
+$work = $parent.'/.ac-release-build-'.bin2hex(random_bytes(16));
+if (!@mkdir($work,0700)) {
+    fwrite(STDERR, "Could not create private release build directory.\n");
     exit(1);
 }
+$tempZip = $work.'/package.zip';
+$tempHash = $work.'/package.sha256';
+$zip = new ZipArchive();
+$zipOpen = false;
+$published = [];
 $files = [];
 try {
+    if (!chmod($work,0700)
+        || $zip->open($tempZip, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+        throw new RuntimeException('Could not open private release archive.');
+    }
+    $zipOpen = true;
     $directories = ['src', 'public', 'install', 'config/editions', 'modules', 'themes', 'docs', 'scripts', 'tests', '.github', 'examples'];
     foreach ($directories as $directory) {
         if (!is_dir($root.'/'.$directory) || is_link($root.'/'.$directory)) continue;
@@ -106,20 +120,38 @@ try {
             throw new RuntimeException('Required source file absent from release inventory: '.$required);
         }
     }
-    if (!$zip->close()) throw new RuntimeException('Could not finish the release archive.');
-    $hash = hash_file('sha256', $dest);
+    $closed = $zip->close();
+    $zipOpen = false;
+    if (!$closed) throw new RuntimeException('Could not finish the release archive.');
+    $hash = hash_file('sha256', $tempZip);
     if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)) {
         throw new RuntimeException('Could not hash the completed release.');
     }
-    if (file_put_contents($dest.'.sha256', $hash.'  '.basename($dest)."\n", LOCK_EX) === false) {
+    $checksum = $hash.'  '.basename($dest)."\n";
+    if (file_put_contents($tempHash, $checksum, LOCK_EX) !== strlen($checksum)) {
         throw new RuntimeException('Could not write release checksum.');
+    }
+    // Keep the complete pair private until both artifacts exist. A checksum
+    // may briefly be visible before the ZIP; neither replaces an old file.
+    foreach ([$dest.'.sha256'=>$tempHash,$dest=>$tempZip] as $output=>$input) {
+        if (!@link($input,$output)) throw new RuntimeException('Release destination already exists or cannot be published exclusively.');
+        $published[$output]=$input;
     }
     echo "Source release built: {$dest}\nSHA-256: {$hash}\n";
 } catch (Throwable $error) {
-    // No incomplete ZIP should be distributed as an apparently complete build.
-    $zip->close();
-    @unlink($dest);
-    @unlink($dest.'.sha256');
+    if ($zipOpen) $zip->close();
+    // Remove only links created by this invocation, never a replaced path.
+    foreach ($published as $output=>$input) {
+        clearstatcache(true,$output);
+        $named=@lstat($output);$ours=@lstat($input);
+        if (is_array($named)&&is_array($ours)
+            &&$named['dev']===$ours['dev']&&$named['ino']===$ours['ino']) @unlink($output);
+    }
     fwrite(STDERR, "Source release failed: ".$error->getMessage()."\n");
-    exit(1);
+    $failed=true;
+} finally {
+    @unlink($tempZip);
+    @unlink($tempHash);
+    @rmdir($work);
 }
+if (!empty($failed)) exit(1);

@@ -74,6 +74,36 @@ try {
     $check($zip->numFiles>50,'Source ZIP is not an empty/degenerated archive');
     $zip->close();
 
+    // Refuse overwriting either artifact, including a linked checksum.
+    $beforeHash=file_get_contents($dest.'.sha256');
+    $lines=[];$code=0;exec($command,$lines,$code);
+    $check($code!==0 && hash_file('sha256',$dest)===$hash
+        && file_get_contents($dest.'.sha256')===$beforeHash,'Existing release pair preserved');
+    $other=$dir.'/other.zip';
+    $target=$dir.'/protected.txt';
+    file_put_contents($target,'preserve');
+    try {
+        $otherCommand=escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/scripts/build-release.php').' '.escapeshellarg($other).' 2>&1';
+        file_put_contents($other.'.sha256','existing checksum');
+        $lines=[];$code=0;exec($otherCommand,$lines,$code);
+        $check($code!==0 && !file_exists($other) && file_get_contents($other.'.sha256')==='existing checksum',
+            'Existing checksum alone blocks publication');
+        unlink($other.'.sha256');
+        if(symlink($target,$other.'.sha256')){
+            $lines=[];$code=0;exec($otherCommand,$lines,$code);
+            $check($code!==0 && !file_exists($other) && is_link($other.'.sha256') && file_get_contents($target)==='preserve',
+                'Linked checksum cannot overwrite target');
+            unlink($other.'.sha256');
+        }
+        file_put_contents($other,'existing ZIP');
+        $lines=[];$code=0;exec($otherCommand,$lines,$code);
+        $check($code!==0 && file_get_contents($other)==='existing ZIP' && !file_exists($other.'.sha256'),
+            'Existing ZIP alone blocks publication');
+        $check((glob($dir.'/.ac-release-build-*')?:[])===[],'No private build directories left after completed and refused builds');
+    } finally {
+        @unlink($other.'.sha256');@unlink($other);@unlink($target);
+    }
+
     // The builder must never write a downloadable release under public/.
     $unsafe=$root.'/public/should-not-exist-release-test.zip';
     $lines=[];$code=0;
