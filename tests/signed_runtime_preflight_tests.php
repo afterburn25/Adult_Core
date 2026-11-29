@@ -202,9 +202,9 @@ try {
 
     // Actually execute the authenticated source change plan and every
     // inverse on a disposable private COPY, never on the installed fixture.
-    $rehearsal=static fn()=>SourceTransitionRehearsal::inspect(
+    $rehearsal=static fn(?int $stopAfter=null)=>SourceTransitionRehearsal::inspect(
         $installed,$previousStage,$stage,$baseline,$oldJson,$oldSig,
-        $candidate,$newJson,$newSig,$trusted
+        $candidate,$newJson,$newSig,$trusted,$stopAfter
     );
     $rehearsed=$rehearsal();
     $check($rehearsed['schema']==='adult-core-source-transition-rehearsal-v1'
@@ -221,6 +221,29 @@ try {
     $check(file_get_contents($installed.'/VERSION')===$oldVersion
         &&file_get_contents($installed.'/config/license.php')===$customerBefore,
         'Offline forward and inverse operations never touch the installed version or private license');
+
+    $totalPlanOperations=count($report['would_replace'])+count($report['would_add']);
+    $check($totalPlanOperations>=3, 'Synthetic transition provides early and late interrupted source states');
+    foreach ([1,$totalPlanOperations-1] as $stopAfter) {
+        $interrupted=$rehearsal($stopAfter);
+        $check($interrupted['interruption_simulated']===true
+            &&$interrupted['interrupted_after_operations']===$stopAfter
+            &&$interrupted['forward_operations']===$stopAfter
+            &&$interrupted['inverse_operations']===$stopAfter
+            &&$interrupted['interrupted_before_version_commit']===true
+            &&$interrupted['intermediate_source_verified']===true
+            &&$interrupted['candidate_source_verified']===false
+            &&$interrupted['baseline_source_restored']===true
+            &&$interrupted['ready_for_activation']===false,
+            'Partial source writes reverse cleanly without claiming candidate activation at step '.$stopAfter);
+        $check(file_get_contents($installed.'/VERSION')===$oldVersion
+            &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+            'Simulated source interruption cannot alter installed customer state');
+    }
+    foreach ([0,$totalPlanOperations,$totalPlanOperations+1,-1] as $invalidStop) {
+        $reject(static fn()=>$rehearsal($invalidStop),
+            'No simulated crash can commit VERSION or accept an invalid interruption point');
+    }
 
     $recovery=$rollbackCheck();
     $check($recovery['previous_source_stage_verified']===true
@@ -384,6 +407,17 @@ try {
         &&str_contains(implode("\n",$rehearsalLines),'"ready_for_activation": false')
         &&file_get_contents($installed.'/VERSION')===$oldVersion,
         'Offline rehearsal CLI verifies forward and exact source rollback without live-site writes');
+    $interruptCmd=str_replace(' 2>&1',' --simulate-interrupt-after=1 2>&1',$rehearsalCmd);
+    $interruptLines=[];exec($interruptCmd,$interruptLines,$interruptExit);
+    $check($interruptExit===0
+        &&str_contains(implode("\n",$interruptLines),'"interruption_simulated": true')
+        &&str_contains(implode("\n",$interruptLines),'"candidate_source_verified": false')
+        &&str_contains(implode("\n",$interruptLines),'"baseline_source_restored": true'),
+        'CLI simulates one interrupted signed operation and verifies offline inverse');
+    $invalidInterruptCmd=str_replace(' 2>&1',' --simulate-interrupt-after=0 2>&1',$rehearsalCmd);
+    $invalidLines=[];exec($invalidInterruptCmd,$invalidLines,$invalidExit);
+    $check($invalidExit===64,
+        'CLI refuses invalid interruption option before opening authenticated sources');
     $command=escapeshellarg(PHP_BINARY).' '
         .escapeshellarg($root.'/scripts/preflight-source-transition.php').' '
         .implode(' ',array_map('escapeshellarg',[
