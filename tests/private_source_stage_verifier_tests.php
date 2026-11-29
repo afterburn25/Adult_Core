@@ -82,6 +82,17 @@ try{
     chmod($php,0600);
     $receiptPath=$stage.'/.ac-stage-complete.json';
     $receipt=file_get_contents($receiptPath);
+    file_put_contents($receiptPath,str_repeat('x',4097));
+    $reject($audit,'Oversized stage receipt refused');
+    file_put_contents($receiptPath,$receipt);
+    if(link($php,$tmp.'/hardlinked-source.php')){
+        $reject($audit,'Signed stage source hard link refused');
+        unlink($tmp.'/hardlinked-source.php');
+    }
+    if(link($receiptPath,$tmp.'/hardlinked-receipt.json')){
+        $reject($audit,'Stage receipt hard link refused');
+        unlink($tmp.'/hardlinked-receipt.json');
+    }
     $wrong=json_decode($receipt,true);$wrong['version']='9.9.9-fake';
     file_put_contents($receiptPath,json_encode($wrong));
     $reject($audit,'Altered completion receipt refused');

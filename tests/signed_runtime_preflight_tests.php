@@ -402,6 +402,17 @@ try {
 
     $runtimeReceiptPath=$runtimeStage.'/.ac-runtime-stage-complete.json';
     $receiptOriginal=file_get_contents($runtimeReceiptPath);
+    file_put_contents($runtimeReceiptPath,str_repeat('x',4097));
+    $reject($verifyRuntime,'Oversized runtime stage receipt refused');
+    file_put_contents($runtimeReceiptPath,$receiptOriginal);
+    if(link($runtimePhp,$tmp.'/linked-runtime-source.php')){
+        $reject($verifyRuntime,'Runtime source hard link refused');
+        unlink($tmp.'/linked-runtime-source.php');
+    }
+    if(link($runtimeReceiptPath,$tmp.'/linked-runtime-receipt.json')){
+        $reject($verifyRuntime,'Runtime receipt hard link refused');
+        unlink($tmp.'/linked-runtime-receipt.json');
+    }
     $fake=json_decode($receiptOriginal,true);$fake['installer_excluded']=false;
     file_put_contents($runtimeReceiptPath,json_encode($fake));
     $reject($verifyRuntime,'Runtime receipt cannot falsely authorize installer restoration');
