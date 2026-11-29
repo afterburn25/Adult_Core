@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Http;
 
 use AdultCore\Database\Connection;
+use AdultCore\Installer\InstallInput;
 use AdultCore\Member\MemberSession;
 use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\PasswordRecovery;
@@ -24,8 +25,8 @@ final class PrivateMediaController
         if ($method !== 'GET') { header('Allow: GET'); http_response_code(405); return; }
         if (preg_match('#^/media/([1-9][0-9]{0,17})$#D', $path, $m) !== 1) { http_response_code(404);return; }
         $https=in_array(strtolower((string)($_SERVER['HTTPS'] ?? '')),['on','1'],true);
-        $loopback=in_array((string)($_SERVER['REMOTE_ADDR']??''),['127.0.0.1','::1'],true);
-        if (!$https && !$loopback) {http_response_code(403);return;}
+        // Public requests proxied from loopback still require verified TLS.
+        if (!InstallInput::secureRequest($_SERVER)) {http_response_code(403);return;}
         try {
             MemberSession::start($this->root,$https);
             $id=MemberSession::id();
