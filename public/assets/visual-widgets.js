@@ -1,5 +1,6 @@
 (() => {
     'use strict';
+    if(window.AdultCoreVisualWidgets)return;
     let nextId=0;
     function enhanceTabs(root){
         if(root.dataset.enhanced==='1')return;
