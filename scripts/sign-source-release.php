@@ -35,14 +35,41 @@ try {
             throw new RuntimeException('Detached signature outputs must be new files outside the source tree.');
         }
     }
-    $rawKey = file_get_contents($privatePath);
-    $private = is_string($rawKey) ? openssl_pkey_get_private($rawKey) : false;
+    // Bound the key read and verify the opened inode is the private file
+    // that was inspected. Never include PEM contents in diagnostics.
+    clearstatcache(true, $keyReal);
+    $before = @lstat($keyReal);
+    $safe = static fn($stat): bool => is_array($stat)
+        && ($stat['mode'] & 0170000) === 0100000 && ($stat['mode'] & 0077) === 0
+        && $stat['size'] > 0 && $stat['size'] <= 16384;
+    if (!$safe($before)) throw new RuntimeException('Signing key must be a bounded owner-only file (chmod 600).');
+    $input = @fopen($keyReal, 'rb');
+    if (!is_resource($input)) throw new RuntimeException('Signing key cannot be opened.');
+    try {
+        $opened = fstat($input);
+        if (!$safe($opened) || $opened['dev'] !== $before['dev']
+            || $opened['ino'] !== $before['ino']) throw new RuntimeException('Signing key changed before reading.');
+        $rawKey = stream_get_contents($input, 16385);
+        $after = fstat($input);
+        clearstatcache(true, $keyReal);
+        $named = @lstat($keyReal);
+        if (!$safe($after) || !$safe($named) || $named['dev'] !== $opened['dev']
+            || $named['ino'] !== $opened['ino'] || $after['size'] !== $opened['size']
+            || $after['mtime'] !== $opened['mtime'] || $after['ctime'] !== $opened['ctime']
+            || !is_string($rawKey) || strlen($rawKey) !== $opened['size']) {
+            throw new RuntimeException('Signing key changed while reading.');
+        }
+    } finally { fclose($input); }
+    $private = openssl_pkey_get_private($rawKey);
+    unset($rawKey);
     if ($private === false) {
         throw new RuntimeException('Signing key is unreadable or invalid.');
     }
     $details = openssl_pkey_get_details($private);
-    if (!is_array($details) || !is_string($details['key'] ?? null)) {
-        throw new RuntimeException('Signing key has no public verification key.');
+    if (!is_array($details) || !is_string($details['key'] ?? null)
+        || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_RSA
+        || ($details['bits'] ?? 0) < 2048) {
+        throw new RuntimeException('Release signing requires an RSA key of at least 2048 bits.');
     }
     $manifest = SourceArchive::manifestJson($archive);
     if (!openssl_sign($manifest, $signatureBytes, $private, OPENSSL_ALGO_SHA256)) {

@@ -17,7 +17,10 @@ final class SignedManifest
         }
         $signature=base64_decode($signatureBase64,true);
         $key=openssl_pkey_get_public($publicKeyPem);
-        if (!is_string($signature) || $key===false || openssl_verify($json,$signature,$key,OPENSSL_ALGO_SHA256)!==1) {
+        $details=$key===false?false:openssl_pkey_get_details($key);
+        if (!is_string($signature) || !is_array($details)
+            || ($details['type']??null)!==OPENSSL_KEYTYPE_RSA || ($details['bits']??0)<2048
+            || openssl_verify($json,$signature,$key,OPENSSL_ALGO_SHA256)!==1) {
             throw new RuntimeException('Untrusted release manifest.');
         }
         try { $manifest=json_decode($json,true,12,JSON_THROW_ON_ERROR); }

@@ -152,6 +152,7 @@ try {
     $publicPath = $dir . '/trusted-public.pem';
     openssl_pkey_export($keys, $privateText);
     file_put_contents($privatePath, $privateText);
+    chmod($privatePath,0600);
     file_put_contents($publicPath, $public);
     $manifestPath = $dir . '/source.manifest.json';
     $signaturePath = $dir . '/source.manifest.sig';
@@ -161,6 +162,30 @@ try {
         return $code;
     };
     $root = dirname(__DIR__);
+    $signer=$root.'/scripts/sign-source-release.php';
+    chmod($privatePath,0644);
+    $check($run([$signer,$zipPath,$privatePath,$manifestPath,$signaturePath])!==0
+        && !file_exists($manifestPath) && !file_exists($signaturePath),
+        'Nonprivate signing key refused before creating artifacts');
+    chmod($privatePath,0600);
+    $badKey=$dir.'/invalid-key.pem';
+    file_put_contents($badKey,str_repeat('x',16385));chmod($badKey,0600);
+    $check($run([$signer,$zipPath,$badKey,$manifestPath,$signaturePath])!==0
+        && !file_exists($manifestPath) && !file_exists($signaturePath),
+        'Oversized signing key refused');
+    $weak=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>1024]);
+    if($weak!==false){
+        openssl_pkey_export($weak,$weakText);
+        file_put_contents($badKey,$weakText);chmod($badKey,0600);
+        $check($run([$signer,$zipPath,$badKey,$manifestPath,$signaturePath])!==0
+            && !file_exists($manifestPath) && !file_exists($signaturePath),
+            'Weak RSA signing key refused');
+        if(openssl_sign($json,$weakSignature,$weak,OPENSSL_ALGO_SHA256)){
+            $weakPublic=openssl_pkey_get_details($weak)['key'];
+            $reject(static fn()=>SourceArchive::verify($zipPath,$json,base64_encode($weakSignature),$weakPublic),
+                'Verifier refuses valid signature from undersized RSA key');
+        }
+    }
     $check($run([$root . '/scripts/sign-source-release.php',
         $zipPath, $privatePath, $manifestPath, $signaturePath]) === 0,
         'Offline signer generates new detached manifest and signature');
