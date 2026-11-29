@@ -46,14 +46,21 @@ final class PublicRootSafety
                     $bad[] = 'public/' . $path;
                     continue;
                 }
-                if ($entry->isDir() && $iterator->getDepth() >= 16) {
-                    $bad[] = 'public/' . $path . ' (scan depth exceeded)';
+                if ($entry->isDir()) {
+                    // A plain file under public/assets/.git/ would otherwise
+                    // be accepted and could expose source control metadata.
+                    // Reserve the root .well-known/ directory for normal
+                    // hosting certificate challenge files.
+                    if ((str_starts_with(basename($path), '.') && $path !== '.well-known')
+                        || $iterator->getDepth() >= 16) {
+                        $bad[] = 'public/' . $path;
+                    }
                     continue;
                 }
                 if (!$entry->isFile()) continue;
                 $base = basename($path);
                 if ((str_starts_with($base, '.') && $path !== '.htaccess')
-                    || preg_match('/\.(?:php[0-9]?|phtml|phar|cgi|pl|sh|env|ini|sql|log|bak|pem|key)$/iD', $path) === 1
+                    || preg_match('/\.(?:php[0-9]*|phtml|phar|pht|phps|cgi|pl|sh|env|ini|sql|log|bak|pem|key)$/iD', $path) === 1
                     || preg_match('/^(?:composer\.(?:json|lock)|license(?:[._-].*)?|app-key(?:[._-].*)?|database(?:[._-].*)?)$/iD', $base) === 1) {
                     if (in_array($path, ['index.php', 'router.php', '.htaccess'], true)) continue;
                     $bad[] = 'public/' . $path;

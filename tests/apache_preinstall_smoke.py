@@ -57,6 +57,13 @@ def main():
                                                  encoding="utf-8")
         (asset_dir / "index.php").write_text("<?php echo 'NESTED-SCRIPT-EXECUTION';",
                                               encoding="utf-8")
+        (asset_dir / "execute.php83").write_text("<?php echo 'VERSIONED-PHP-EXECUTION';",
+                                                  encoding="utf-8")
+        (asset_dir / ".git").mkdir()
+        (asset_dir / ".git" / "config").write_text("PRIVATE-VCS-CONFIG", encoding="utf-8")
+        challenge = public / ".well-known" / "acme-challenge"
+        challenge.mkdir(parents=True)
+        (challenge / "test-token").write_text("PUBLIC-ACME-TOKEN", encoding="utf-8")
         name = "ac-apache-smoke-" + secrets.token_hex(6)
         container = None
         try:
@@ -101,6 +108,9 @@ exec apache2-foreground
             status, headers, body = request(port, "/assets/style.css")
             check("Allowlisted static CSS served directly", status == 200
                   and headers.get("content-type", "").startswith("text/css"))
+            status, _, body = request(port, "/.well-known/acme-challenge/test-token")
+            check("Certificate challenge path remains publicly served", status == 200
+                  and body == b"PUBLIC-ACME-TOKEN")
             for path, expected in (
                 ("/config/database.php", 403),
                 ("/scripts/build-release.php", 403),
@@ -116,6 +126,8 @@ exec apache2-foreground
             check("Apache never serves .htaccess", status in (403, 404))
             for path, marker in (("/assets/unwanted.php", b"UNEXPECTED-SCRIPT-EXECUTION"),
                                  ("/assets/index.php", b"NESTED-SCRIPT-EXECUTION"),
+                                 ("/assets/execute.php83", b"VERSIONED-PHP-EXECUTION"),
+                                 ("/assets/.git/config", b"PRIVATE-VCS-CONFIG"),
                                  ("/router.php", b"<?php")):
                 status, _, body = request(port, path)
                 check("Apache refuses misplaced executable " + path,
