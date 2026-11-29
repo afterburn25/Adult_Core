@@ -708,4 +708,19 @@ designCheck($refused,'Invalid global CSS rejected');
 $linked['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_text_style']='custom-css';
 $refused=false;try {$layoutClass::validate($linked);} catch (RuntimeException) {$refused=true;}
 designCheck($refused,'Unknown linked style rejected');
+
+$paletteLayout=$typographyLayout;
+$paletteLayout['rows'][0]['global_background']='surface';
+$paletteLayout['rows'][0]['columns'][0]['elements'][0]['elements'][0]['global_color']='accent';
+designCheck($layoutClass::decode(json_encode($paletteLayout,JSON_THROW_ON_ERROR))===$paletteLayout,'Global palette links round trip');
+$paletteMarkup=$renderer::render($paletteLayout,[99]);
+designCheck(str_contains($paletteMarkup,'vl-global-bg-surface')&&str_contains($paletteMarkup,'vl-global-color-accent'),'Global palette classes render');
+$palette=\AdultCore\Design\GlobalColors::defaults();$palette['accent']='#123456';
+designCheck(str_contains(\AdultCore\Design\GlobalColors::css($palette),'.structured-text.vl-global-color-accent{color:#123456}'),'Global palette CSS uses fixed selectors');
+$palette['accent']='red;display:none';$refused=false;
+try {\AdultCore\Design\GlobalColors::validate($palette);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Unsafe palette values refused');
+$paletteLayout['rows'][0]['global_background']='unknown';$refused=false;
+try {$layoutClass::validate($paletteLayout);} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Unknown palette role refused');
 echo "Passed $checks visual-design safety checks.\n";
