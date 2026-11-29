@@ -46,12 +46,14 @@ final class VisualLayout
                 self::items($column['elements'],0,20);
                 $elements=[];
                 foreach ($column['elements'] as $element) {
-                    if (++$total>200) throw new RuntimeException('Too many layout elements.');
                     $normalizedElement=self::element($element);
-                    $images+=match($normalizedElement['type']) {
-                        'image'=>1,'gallery'=>count($normalizedElement['items']),default=>0
-                    };
-                    if ($images>200) throw new RuntimeException('Too many layout images.');
+                    foreach (self::walkElements([$normalizedElement]) as $node) {
+                        if (++$total>200) throw new RuntimeException('Too many layout elements.');
+                        $images+=match($node['type']) {
+                            'image'=>1,'gallery'=>count($node['items']),default=>0
+                        };
+                        if ($images>200) throw new RuntimeException('Too many layout images.');
+                    }
                     $elements[]=$normalizedElement;
                 }
                 $columns[]=['width'=>$span,'elements'=>$elements];
@@ -74,7 +76,16 @@ final class VisualLayout
         return ['version'=>self::VERSION,'rows'=>$rows];
     }
 
-    private static function element(mixed $value): array
+    /** Traverse already validated elements, including container children. */
+    public static function walkElements(array $elements): iterable
+    {
+        foreach ($elements as $element) {
+            yield $element;
+            if ($element['type']==='container') yield from self::walkElements($element['elements']);
+        }
+    }
+
+    private static function element(mixed $value,bool $allowContainer=true): array
     {
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
@@ -136,6 +147,17 @@ final class VisualLayout
                 return ['type'=>'divider','width'=>self::integer($value['width'],10,100),
                     'weight'=>self::integer($value['weight'],1,8),
                     'color'=>self::choice($value['color'],self::COLORS)];
+            case 'container':
+                if (!$allowContainer) throw new RuntimeException('Containers cannot contain another container.');
+                self::shape($value,['type','elements','direction','gap','padding','background']);
+                self::items($value['elements'],0,12);
+                $children=[];
+                foreach ($value['elements'] as $child) $children[]=self::element($child,false);
+                return ['type'=>'container','elements'=>$children,
+                    'direction'=>self::choice($value['direction'],['stack','row']),
+                    'gap'=>self::integer($value['gap'],0,64),
+                    'padding'=>self::integer($value['padding'],0,64),
+                    'background'=>self::choice($value['background'],self::BACKGROUNDS)];
             case 'spacer':
                 self::shape($value,['type','height']);
                 return ['type'=>'spacer','height'=>self::integer($value['height'],4,160)];
