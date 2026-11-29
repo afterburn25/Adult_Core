@@ -52,7 +52,14 @@ final class VisualLayoutRenderer
         return $classes;
     }
 
-    private static function renderElement(array $element,array $publicAssetIds,string $assetPrefix): string
+    private static function visibilityClasses(array $node): string
+    {
+        $classes='';
+        foreach ($node['hidden_on']??[] as $device) $classes.=' vl-hide-'.$device;
+        return $classes;
+    }
+
+    private static function renderElement(array $element,array $publicAssetIds,string $assetPrefix,bool $wrapVisibility=true): string
     {
         $html='';
         switch ($element['type']) {
@@ -90,13 +97,16 @@ final class VisualLayoutRenderer
                 $html.='<div class="structured-container vl-container-'.$element['direction'].' vl-gap-'.$element['gap']
                     .' vl-pad-'.$element['padding'].' vl-bg-'.$element['background'].'">';
                 foreach ($element['elements'] as $child) {
-                    $html.='<div class="structured-container-item">'.self::renderElement($child,$publicAssetIds,$assetPrefix).'</div>';
+                    $html.='<div class="structured-container-item'.self::visibilityClasses($child).'">'.self::renderElement($child,$publicAssetIds,$assetPrefix,false).'</div>';
                 }
                 $html.='</div>';
                 break;
             case 'spacer':
                 $html.='<div class="structured-spacer vl-height-'.$element['height'].'" aria-hidden="true"></div>';
                 break;
+        }
+        if ($html!==''&&$wrapVisibility&&($element['hidden_on']??[])!==[]) {
+            $html='<div class="structured-widget'.self::visibilityClasses($element).'">'.$html.'</div>';
         }
         return $html;
     }
@@ -117,14 +127,15 @@ final class VisualLayoutRenderer
                 .' vl-pad-'.($row['padding']??0)
                 .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'')
                 .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
-                .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'').'">';
+                .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'')
+                .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).'">';
             if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$publicAssetIds,true)) {
                 $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
                     .' vl-opacity-'.($row['background_opacity']??100).'" src="'.$assetPrefix.$row['background_asset_id']
                     .'" alt="" aria-hidden="true" loading="lazy" decoding="async">';
             }
             foreach ($row['columns'] as $column) {
-                $html.='<div class="structured-column vl-col-'.$column['width'].'">';
+                $html.='<div class="structured-column vl-col-'.$column['width'].self::visibilityClasses($column).'">';
                 foreach ($column['elements'] as $element) $html.=self::renderElement($element,$publicAssetIds,$assetPrefix);
                 $html.='</div>';
             }
