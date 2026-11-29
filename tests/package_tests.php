@@ -173,7 +173,50 @@ try {
     verifyPackageTest('Interrupted update blocks package runtime and backup',
         !$store->isRunnable('module','base-module','lite',$caps)
         &&!(new \AdultCore\Installer\InstallationGate($root))->eligibleForBackup());
+    expectRefusal('Malformed legacy journal cannot authorize recovery',fn()=> $store->recoverInterruptedUpdate('lite',$caps));
+    verifyPackageTest('Invalid journal remains present',file_exists($pendingPackage));
     unlink($pendingPackage);
+    // Recreate the exact three interruption states from real independently
+    // signed old/new generations, without injecting arbitrary write callbacks.
+    $baseDirectory=$root.'/storage/packages/modules/base-module';
+    $registryPath=$root.'/storage/packages/registry.json';
+    $stagePath=$root.'/storage/packages/.staging-'.str_repeat('a',24);
+    $writeJournal=new ReflectionMethod(PackageStore::class,'writeUpdateJournal');
+    foreach(['before_first_rename','between_renames','after_second_rename','registry_committed'] as $phase){
+        $store->applyUpdate($updateZip,'lite',$caps);
+        $newRegistry=file_get_contents($registryPath);
+        rename($baseDirectory,$stagePath);
+        rename($rollbackPath,$baseDirectory);
+        file_put_contents($registryPath,$beforeUpdateRegistry);
+        $writeJournal->invoke($store,'apply','module','base-module',$baseDirectory,$stagePath,
+            basename($stagePath),'1.0.0','1.1.0');
+        if($phase!=='before_first_rename')rename($baseDirectory,$rollbackPath);
+        if(in_array($phase,['after_second_rename','registry_committed'],true))rename($stagePath,$baseDirectory);
+        if($phase==='registry_committed')file_put_contents($registryPath,$newRegistry);
+        $result=$store->recoverInterruptedUpdate('lite',$caps);
+        verifyPackageTest('Recovery completes '.$phase,
+            $result['version']==='1.1.0'&&!file_exists($pendingPackage)
+            &&file_get_contents($baseDirectory.'/payload/readme.txt')==='Signed newer version'
+            &&$verifier->verifyInstalled($rollbackPath)['version']==='1.0.0'
+            &&!$store->isRunnable('module','base-module','lite',$caps));
+        $store->rollbackUpdate('module','base-module','lite',$caps);
+    }
+    $store->applyUpdate($updateZip,'lite',$caps);
+    $retired=$root.'/storage/packages/.retired-'.str_repeat('b',24);
+    $writeJournal->invoke($store,'rollback','module','base-module',$baseDirectory,$rollbackPath,
+        basename($retired),'1.1.0','1.0.0');
+    rename($baseDirectory,$retired);
+    file_put_contents($rollbackPath.'/payload/readme.txt','tampered');
+    expectRefusal('Recovery refuses altered signed payload',fn()=> $store->recoverInterruptedUpdate('lite',$caps));
+    verifyPackageTest('Tampered recovery keeps journal and both generations',
+        file_exists($pendingPackage)&&is_dir($retired)&&is_dir($rollbackPath)&&!file_exists($baseDirectory));
+    file_put_contents($rollbackPath.'/payload/readme.txt',$beforeUpdatePayload);
+    $recovered=$store->recoverInterruptedUpdate('lite',$caps);
+    verifyPackageTest('Interrupted rollback restores original signed bytes and disabled registry',
+        $recovered['operation']==='rollback'&&$recovered['version']==='1.0.0'
+        &&file_get_contents($registryPath)===$beforeUpdateRegistry
+        &&file_get_contents($baseDirectory.'/payload/readme.txt')===$beforeUpdatePayload
+        &&!file_exists($pendingPackage)&&is_dir($retired));
     $store->changeStatus('module','base-module',true,'lite',$caps);
     verifyPackageTest('Signed update preview leaves original module executable state intact',
         $store->isRunnable('module','base-module','lite',$caps));
