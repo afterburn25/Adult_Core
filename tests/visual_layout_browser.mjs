@@ -15,7 +15,7 @@ try {
 <input type="hidden" name="layout_revision" value="1"><input type="hidden" name="layout_json" data-layout-json value='{"version":1,"rows":[]}'>
 <select data-layout-assets><option value="42">Image 42</option><option value="43">Image 43</option></select>
 <select data-section-choice><option value="1" data-section-row='{"columns":[{"width":12,"elements":[{"type":"text","text":"Reusable","size":24,"align":"left"}]}],"gap":16}'>Reusable</option></select>
-<button type="button" data-section-insert>Insert section</button>
+<select data-section-position><option value="end">End of layout</option></select><button type="button" data-section-insert>Insert section</button>
 <button type="button" data-add-columns="2">Add two</button>
 <button type="button" data-action="undo">Undo</button><button type="button" data-action="redo">Redo</button>
 <button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
@@ -60,6 +60,16 @@ try {
         check(layout().rows[0].columns[1].elements[0].text==='Changed text','move element');
         click('[data-section-insert]');
         check(layout().rows[1].columns[0].elements[0].text==='Reusable','insert reusable section');
+        const sectionPosition=q('[data-section-position]');
+        check(sectionPosition.options.length===3,'section insertion positions reflect row count');
+        sectionPosition.value='0';click('[data-section-insert]');
+        check(layout().rows.length===3&&layout().rows[0].columns[0].elements[0].text==='Reusable','insert section before first row');
+        click('[data-action="undo"]');
+        check(layout().rows.length===2&&layout().rows[1].columns[0].elements[0].text==='Reusable','undo positioned section insertion');
+        sectionPosition.value='1';click('[data-section-insert]');
+        check(layout().rows.length===3&&layout().rows[1].columns[0].elements[0].text==='Reusable','insert section between rows');
+        click('[data-action="undo"]');sectionPosition.value='end';
+        check(sectionPosition.options.length===3,'position options update on undo');
         const dataTransfer=new DataTransfer();
         q('[data-palette-type]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));
         q('.visual-column').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));

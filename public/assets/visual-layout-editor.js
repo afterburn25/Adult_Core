@@ -29,7 +29,14 @@
     function sync() {
         field.value=JSON.stringify(doc);
         save.disabled=autosaving||new TextEncoder().encode(field.value).length>131072;
-        root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert]').forEach(b=>{b.disabled=preview;});
+        root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert],[data-section-position]').forEach(b=>{b.disabled=preview;});
+        const position=root.querySelector('[data-section-position]');
+        if(position){
+            const previous=position.value;
+            position.replaceChildren(new Option('End of layout','end'));
+            for(let i=0;i<doc.rows.length;i++)position.add(new Option('Before row '+(i+1),String(i)));
+            position.value=Array.from(position.options).some(o=>o.value===previous)?previous:'end';
+        }
         root.querySelectorAll('[data-palette-type]').forEach(b=>{b.disabled=preview&&!inlinePreview;b.draggable=!preview||inlinePreview;});
         root.querySelector('[data-action="undo"]').disabled=!undo.length;
         root.querySelector('[data-action="redo"]').disabled=!redo.length;
@@ -419,11 +426,16 @@
             elementCount()+rowElementCount(row)>200||imageCount()+rowImageCount(row)>200){
             say('Layout limit reached.');return false;
         }
-        const proposed={version:doc.version,rows:[...doc.rows,row]};
+        const placement=root.querySelector('[data-section-position]')?.value??'end';
+        const index=placement==='end'?doc.rows.length:Number(placement);
+        if(!Number.isInteger(index)||index<0||index>doc.rows.length){say('Choose an insertion position.');return false;}
+        const rows=[...doc.rows];
+        rows.splice(index,0,row);
+        const proposed={version:doc.version,rows};
         if(new TextEncoder().encode(JSON.stringify(proposed)).length>131072){
             say('Layout would exceed the size limit.');return false;
         }
-        doc.rows.push(clone(row));
+        doc.rows.splice(index,0,clone(row));
     }
     function duplicateRow(index) {
         const row=doc.rows[index];

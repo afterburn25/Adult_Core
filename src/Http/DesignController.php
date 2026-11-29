@@ -819,7 +819,7 @@ final class DesignController
             foreach ($sections as $section) {
                 $html.='<option value="'.$section['id'].'" data-section-row="'.self::e(json_encode($section['row'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'">'.self::e($section['name']).'</option>';
             }
-            $html.='</select></label><button class="button-secondary" type="button" data-section-insert>Insert saved section</button></div>';
+            $html.='</select></label><label>Insert position <select data-section-position><option value="end">End of layout</option></select></label><button class="button-secondary" type="button" data-section-insert>Insert saved section</button></div>';
         }
         $html.='<div class="visual-toolbar visual-preview-controls" aria-label="Layout preview">'
             .'<button class="button-secondary" type="button" data-preview-size="desktop" aria-pressed="true">Desktop</button>'
