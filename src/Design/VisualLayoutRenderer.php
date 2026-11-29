@@ -86,7 +86,8 @@ final class VisualLayoutRenderer
                     .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
                     .' vl-weight-'.($element['weight']??'normal')
                     .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'')
-                    .self::responsiveClasses($element,'size').self::typographyClasses($element).'">'
+                    .self::responsiveClasses($element,'size').self::typographyClasses($element)
+                    .(isset($element['global_text_style'])?' vl-global-text-'.$element['global_text_style']:'').'">'
                     .Layout::escape($element['text']).'</'.$tag.'>';
                 break;
             case 'image':
