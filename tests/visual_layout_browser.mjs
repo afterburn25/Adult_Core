@@ -213,6 +213,15 @@ try {
         click('[data-preview-toggle]');
         gridSelect().value='0';gridSelect().dispatchEvent(new Event('change',{bubbles:true}));
         check(!q('[data-free-grid-stage]').style.backgroundImage,'grid can be disabled');
+        const rulerToggle=q('[data-free-ruler-toggle]');
+        rulerToggle.checked=true;rulerToggle.dispatchEvent(new Event('change',{bubbles:true}));
+        check(q('[data-free-ruler="x"]').hidden===false&&q('[data-free-ruler="y"]').querySelectorAll('span').length===5,'percentage rulers display both axes');
+        check(JSON.stringify(layout())===gridBaseline,'rulers do not change draft');
+        click('[data-preview-toggle]');
+        check(!q('[data-free-ruler]'),'rulers absent in clean preview');
+        click('[data-preview-toggle]');
+        check(q('[data-free-ruler-toggle]').checked&&!q('[data-free-ruler="x"]').hidden,'ruler preference persists while editing');
+        const rulerOff=q('[data-free-ruler-toggle]');rulerOff.checked=false;rulerOff.dispatchEvent(new Event('change',{bubbles:true}));
         const smart=q('[data-free-smart-snap]');
         smart.checked=true;smart.dispatchEvent(new Event('change',{bubbles:true}));
         const smartBaseline=JSON.stringify(layout());

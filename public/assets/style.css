@@ -2925,6 +2925,16 @@ body.visual-workspace-active{overflow:hidden}
 .visual-free-snap-guide[hidden]{display:none}
 .visual-free-snap-guide-x{top:0;bottom:0;width:1px}
 .visual-free-snap-guide-y{left:0;right:0;height:1px}
+[data-canvas-zoom-control][hidden],.visual-free-ruler[hidden]{display:none}
+.visual-free-ruler{position:absolute;pointer-events:none;z-index:9;color:#fff;font:10px/1.2 sans-serif;text-shadow:0 1px 2px #000}
+.visual-free-ruler-x{top:0;left:0;right:0;height:16px;background:#101421bb}
+.visual-free-ruler-y{top:0;bottom:0;left:0;width:26px;background:#101421bb}
+.visual-free-ruler span{position:absolute;white-space:nowrap}
+.visual-free-ruler-x span{transform:translateX(-50%);border-left:1px solid #aaa;padding-left:2px}
+.visual-free-ruler-y span{transform:translateY(-50%);border-top:1px solid #aaa;padding-top:1px}
+.visual-free-ruler-x span[data-ruler-tick="0"],.visual-free-ruler-y span[data-ruler-tick="0"]{transform:none}
+.visual-free-ruler-x span[data-ruler-tick="100"]{transform:translateX(-100%)}
+.visual-free-ruler-y span[data-ruler-tick="100"]{transform:translateY(-100%)}
 .visual-free-stage>.visual-free-widget-selected,.visual-inline-edit .vl-container-free>.visual-free-widget-selected{outline:3px solid #00d9d0;outline-offset:-2px}
 .visual-free-layer-tools [aria-pressed=true]{outline:2px solid currentColor}
 .visual-free-layer-tools>.visual-toolbar{justify-content:space-between}

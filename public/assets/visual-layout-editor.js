@@ -14,7 +14,7 @@
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop', selectedCanvasImage=null, copiedWidget=null, canvasZoom=100;
-    let gridStep=0,smartSnap=false,selectedLayerWidget=null;
+    let gridStep=0,smartSnap=false,showRulers=false,selectedLayerWidget=null;
     const pointerLocked=new WeakSet();
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
@@ -738,6 +738,26 @@
         label.append(select);
         return label;
     }
+    function rulerControls(){
+        const label=el('label','Show canvas rulers ');
+        const input=el('input',null);input.type='checkbox';input.checked=showRulers;input.dataset.freeRulerToggle='1';
+        input.addEventListener('change',()=>{
+            showRulers=input.checked;
+            for(const other of canvas.querySelectorAll('[data-free-ruler-toggle]'))other.checked=showRulers;
+            for(const ruler of canvas.querySelectorAll('[data-free-ruler]'))ruler.hidden=!showRulers;
+        });
+        label.append(input);return label;
+    }
+    function canvasRuler(axis){
+        const ruler=el('div',null,'visual-free-ruler visual-free-ruler-'+axis);
+        ruler.dataset.freeRuler=axis;ruler.hidden=!showRulers;ruler.setAttribute('aria-hidden','true');
+        for(const value of [0,25,50,75,100]){
+            const tick=el('span',value+'%');
+            tick.style[axis==='x'?'left':'top']=value+'%';
+            tick.dataset.rulerTick=String(value);ruler.append(tick);
+        }
+        return ruler;
+    }
     function showGrid(stage){
         if(gridStep){
             stage.style.backgroundImage='linear-gradient(to right, rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,.28) 1px, transparent 1px)';
@@ -917,7 +937,7 @@
         const stage=el('div',null,interactive?'visual-free-stage':'structured-container vl-container-free');
         stage.style.height=(group.canvas_height??360)+'px';
         const pointerEditing=interactive||(inlinePreview&&viewport!=='phone');
-        if(pointerEditing){stage.dataset.freeGridStage='1';showGrid(stage);}
+        if(pointerEditing){stage.dataset.freeGridStage='1';showGrid(stage);stage.append(canvasRuler('x'),canvasRuler('y'));}
         const guideX=el('div',null,'visual-free-snap-guide visual-free-snap-guide-x');
         const guideY=el('div',null,'visual-free-snap-guide visual-free-snap-guide-y');
         guideX.hidden=true;guideY.hidden=true;
@@ -1019,7 +1039,7 @@
             function next(event){
                 const dx=event.clientX-start.x,dy=event.clientY-start.y;
                 return resize?{width:clamp(start.width+dx*100/start.frameWidth,10,100)}:
-                    {x:clamp(start.ox+dx,-48,48),y:clamp(start.oy+dy,-48,48)};
+                    {x:clamp(start.ox+dx/start.scale,-48,48),y:clamp(start.oy+dy/start.scale,-48,48)};
             }
             function show(value){
                 if(resize)img.style.setProperty('width',value.width+'%','important');
@@ -1031,9 +1051,9 @@
             handle.addEventListener('pointerdown',event=>{
                 if(event.button!==0||start)return;
                 event.preventDefault();event.stopPropagation();
-                const frameWidth=frame.clientWidth;
-                if(!frameWidth)return;
-                start={id:event.pointerId,x:event.clientX,y:event.clientY,frameWidth,width:widthValue(),ox:item.offset_x??0,oy:item.offset_y??0};
+                const frameWidth=frame.getBoundingClientRect().width;
+                if(!frameWidth||!frame.clientWidth)return;
+                start={id:event.pointerId,x:event.clientX,y:event.clientY,frameWidth,scale:frameWidth/frame.clientWidth,width:widthValue(),ox:item.offset_x??0,oy:item.offset_y??0};
                 handle.setPointerCapture(event.pointerId);
             });
             handle.addEventListener('pointermove',event=>{if(start&&event.pointerId===start.id)show(next(event));});
@@ -1116,7 +1136,7 @@
                     const paste=button('Paste into free canvas',()=>change(()=>pasteWidget(item,item.elements.length)));
                     paste.dataset.freeCanvasPaste='1';
                     col.append(paste);
-                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),freeGroupTools(item,true,stage),freeLayerTools(item,stage,true));
+                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),rulerControls(),freeGroupTools(item,true,stage),freeLayerTools(item,stage,true));
                 }
                 return;
             }
@@ -1491,7 +1511,7 @@
                     const stage=canvasStage(item,true);
                     card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
                         el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
-                        gridControls(),smartSnapControls(),stage,freeGroupTools(item,false,stage),freeLayerTools(item,stage));
+                        gridControls(),smartSnapControls(),rulerControls(),stage,freeGroupTools(item,false,stage),freeLayerTools(item,stage));
                 }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){
