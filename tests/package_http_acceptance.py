@@ -37,7 +37,7 @@ def exercise_packages(root, port, opener, req, ensure):
         anchor.write_bytes(public)
         anchor.chmod(0o600)
 
-        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False):
+        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None):
             manifest = {
                 'id': package_id, 'name': 'HTTP package fixture',
                 'type': 'module', 'publisher': 'http-fixture-publisher',
@@ -49,6 +49,10 @@ def exercise_packages(root, port, opener, req, ensure):
             if panel:
                 manifest['extension_api'] = 'admin-info-v1'
                 manifest['files'][0]['path'] = 'extension.json'
+            if settings is not None:
+                manifest['admin_info_settings'] = settings
+            if migration is not None:
+                manifest['admin_info_migration'] = migration
             raw = json.dumps(manifest, separators=(',', ':')).encode()
             signature = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(key)],
                                        input=raw, capture_output=True, check=True, timeout=10).stdout
@@ -230,7 +234,8 @@ def exercise_packages(root, port, opener, req, ensure):
 
         descriptor = json.dumps({'schema': 'admin-info-v1', 'title': 'Fixture <info>',
                                  'items': [{'label': 'Example', 'value': '<script>fixture</script>'}]}).encode()
-        info = build('1.0.0', descriptor, package_id='http-info', panel=True)
+        settings = [{'key': 'display_mode', 'label': 'Display mode', 'choices': ['Compact', 'Detailed'], 'default': 'Compact'}]
+        info = build('1.0.0', descriptor, package_id='http-info', panel=True, settings=settings)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, info)
         ensure('Signed information extension installs', code == 303)
         code, _ = req('/admin/packages', dict(toggle, id='http-info'))
@@ -257,3 +262,35 @@ def exercise_packages(root, port, opener, req, ensure):
         code, page = req('/admin/packages')
         ensure('Revoked panel is hidden despite enabled module', code == 200 and 'Fixture &lt;info&gt;' not in page
                and json.loads(registry.read_bytes())['modules']['http-info']['enabled'])
+
+        code, _ = req('/admin/packages', grant)
+        ensure('Reapprove extension', code == 303)
+        code, page = req('/admin/packages')
+        revision = re.search(r'name="settings_revision" value="([a-f0-9]{32})"', page)
+        ensure('Settings form appears after approval', code == 200 and revision is not None)
+        config = dict(grant, action='admin_info_settings', settings_revision=revision.group(1))
+        config.pop('allow')
+        config['settings[display_mode]'] = 'Detailed'
+        code, _ = req('/admin/packages', dict(config, **{'settings[display_mode]': 'Invalid'}))
+        ensure('Unknown setting rejected over HTTP', code == 422)
+        code, _ = req('/admin/packages', config)
+        ensure('Settings saved over HTTP', code == 303)
+        code, _ = req('/admin/packages', config)
+        ensure('Stale settings revision rejected over HTTP', code == 422)
+        code, _ = req('/admin/packages', dict(toggle, id='http-info', action='disable'))
+        ensure('Extension disabled before migration', code == 303)
+        next_info = build('1.1.0', descriptor, package_id='http-info', panel=True, settings=settings,
+                          migration={'from_version': '1.0.0', 'preserve': ['display_mode']})
+        code, preview = upload({'csrf': csrf, 'action': 'preview_update'}, next_info)
+        ensure('Migration preview succeeds', code == 200)
+        expected = {}
+        for field in ['id', 'type', 'publisher', 'current_version', 'proposed_version', 'archive_sha256']:
+            match = re.search(r'name="' + field + r'" value="([^"]+)"', preview)
+            ensure('Migration preview binds ' + field, match is not None)
+            expected[field] = match.group(1)
+        code, _ = upload(dict(expected, csrf=csrf, action='apply_update', confirm_change='1'), next_info)
+        migrated = json.loads(registry.read_bytes())['modules']['http-info']
+        ensure('HTTP update preserves signed compatible settings but clears permission',
+               code == 303 and migrated['version'] == '1.1.0' and not migrated['enabled']
+               and 'admin_info_grant' not in migrated
+               and migrated['admin_info_settings']['values'] == {'display_mode': 'Detailed'})
