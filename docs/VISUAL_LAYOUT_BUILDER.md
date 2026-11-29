@@ -80,3 +80,11 @@ The custom menu stores stable page IDs, not external URLs. Renaming a page prese
 Add a **Container** from the element palette or column controls to group up to 12 widgets within a column. Choose a vertical stack or a horizontal row, and set its background, padding and spacing. Horizontal groups stack on phone screens. Use the existing controls to add, edit, duplicate, reorder or move widgets into and out of a container. **Ungroup container** preserves its children in the parent column if the column has enough room.
 
 Containers support one nested level; a container cannot contain another container. Child widgets count toward the existing 200-widget and 200-image document limits, including nested gallery images. Public image authorization and custom text color rendering traverse the nested widgets. Existing layouts need no data migration.
+
+### Device visibility and responsive row spacing
+
+Each row, column and widget (including a container's children) has **Show on desktop**, **Show on tablet**, and **Show on phone** controls. Uncheck a device to hide that content at its corresponding viewport size. The editing canvas always retains the controls; clean preview shows only the selected device's visible content. Desktop begins at 1025 CSS pixels, tablet spans 761–1024 pixels, and phone ends at 760 pixels.
+
+Rows also support separate tablet and phone gap and padding overrides (0–64 pixels). Phone inherits the tablet override if there is no phone override; otherwise the base row spacing is used. Reset a device override to restore inheritance. Hidden columns retain their stored grid widths, while visible columns share the available space.
+
+Visibility is presentation only. It is not an access-control mechanism: hidden text remains in published HTML and decorative image references still require public approval before publication. Do not use device visibility to conceal sensitive information.
