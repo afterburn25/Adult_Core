@@ -20,6 +20,15 @@ final class VisualLayoutRenderer
                 $hex=substr($row['background_hex'],1);
                 $rules['bg-'.$hex]='.structured-row.vl-custom-bg-'.$hex.'{background-color:#'.$hex.'}';
             }
+            if (isset($row['background_gradient'])) {
+                $g=$row['background_gradient'];
+                $key=self::gradientKey($g);
+                $rules['gradient-'.$key]='.structured-row.vl-gradient-'.$key.'{background-image:linear-gradient('.$g['angle'].'deg,'.$g['from'].','.$g['to'].')}';
+            }
+            if (isset($row['background_overlay'])) {
+                $hex=substr($row['background_overlay']['color'],1);
+                $rules['overlay-'.$hex]='.structured-row-overlay.vl-overlay-'.$hex.'{background-color:#'.$hex.'}';
+            }
             foreach ($row['columns'] as $column) foreach (VisualLayout::walkElements($column['elements']) as $element) {
                 if ($element['type']==='text'&&isset($element['color_hex'])) {
                     $hex=substr($element['color_hex'],1);
@@ -28,6 +37,17 @@ final class VisualLayoutRenderer
             }
         }
         return implode("\n",$rules);
+    }
+
+    private static function gradientKey(array $gradient): string
+    {
+        return substr($gradient['from'],1).'-'.substr($gradient['to'],1).'-'.$gradient['angle'];
+    }
+
+    private static function backgroundPositionClasses(array $row): string
+    {
+        $p=$row['background_position']??['x'=>50,'y'=>50];
+        return ' vl-bg-x-'.$p['x'].' vl-bg-y-'.$p['y'];
     }
 
     private static function typographyClasses(array $element): string
@@ -187,13 +207,19 @@ final class VisualLayoutRenderer
                 .' vl-pad-'.($row['padding']??0)
                 .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'')
                 .(isset($row['global_background'])?' vl-global-bg-'.$row['global_background']:'')
+                .(isset($row['background_gradient'])?' vl-gradient-'.self::gradientKey($row['background_gradient']):'')
                 .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
                 .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'')
                 .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).self::effectClasses($row).'">';
             if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$publicAssetIds,true)) {
                 $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
-                    .' vl-opacity-'.($row['background_opacity']??100).'" src="'.$assetPrefix.$row['background_asset_id']
+                    .' vl-opacity-'.($row['background_opacity']??100).self::backgroundPositionClasses($row).'" src="'.$assetPrefix.$row['background_asset_id']
                     .'" alt="" aria-hidden="true" loading="lazy" decoding="async">';
+            }
+            if (isset($row['background_overlay'])) {
+                $overlay=$row['background_overlay'];
+                $html.='<span class="structured-row-overlay vl-overlay-'.substr($overlay['color'],1)
+                    .' vl-overlay-opacity-'.$overlay['opacity'].'" aria-hidden="true"></span>';
             }
             foreach ($row['columns'] as $column) {
                 $html.='<div class="structured-column vl-col-'.$column['width'].self::visibilityClasses($column).'">';
