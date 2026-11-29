@@ -115,3 +115,7 @@ Optional `dependency_versions` is a list of objects with `id` (already declared 
 ### Explicit extension hook permission
 
 An enabled signed information module no longer renders until a manager separately allows its administrative information hook. Approval is local and bound to the exact signed manifest SHA-256; it is removed on disable, replacement, rollback or recovery. A manager can revoke the hook while leaving the package enabled. The action requires role, CSRF, recent manager authentication, explicit confirmation and current manifest identity. This is a single scoped permission and local setting, not a general extension settings database or executable sandbox. Real HTTP acceptance is included in the disposable SQL suite.
+
+### Local extension configuration
+
+A signed `admin-info-v1` module may declare up to four `admin_info_settings` fields (`key`, `label`, `choices`, `default`), each with two to eight bounded plain-text choices. The administrator selects only signed choices through the approved extension's settings form. The complete value set, exact manifest digest and optimistic revision are stored in the private package registry under its existing lock. No secret or free-form field, uploaded script, external API, database query or publisher-controlled command is supported. Choices are displayed separately as administrator-selected settings. Disable/revoke hides the panel, but preserves choices for the same generation; update, rollback, recovery and removal clear them. This intentionally does not implement arbitrary extension migrations.

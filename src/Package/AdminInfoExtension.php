@@ -17,12 +17,71 @@ final class AdminInfoExtension
 
     public static function declared(array $manifest): bool
     {
-        if(!array_key_exists('extension_api',$manifest))return false;
+        if(!array_key_exists('extension_api',$manifest)){
+            if(array_key_exists('admin_info_settings',$manifest))throw new RuntimeException('Settings require a signed extension API.');
+            return false;
+        }
         if($manifest['type']!=='module'||$manifest['extension_api']!==self::API){
             throw new RuntimeException('Unsupported signed extension API.');
         }
         self::digest($manifest);
+        self::settingsSchema($manifest);
         return true;
+    }
+
+    /** Optional signed enum-only settings, deliberately not a credential store. */
+    public static function settingsSchema(array $manifest): array
+    {
+        if(!array_key_exists('admin_info_settings',$manifest))return [];
+        $schema=$manifest['admin_info_settings'];
+        if(!is_array($schema)||!array_is_list($schema)||count($schema)<1||count($schema)>4){
+            throw new RuntimeException('Invalid extension settings schema.');
+        }
+        $fields=[];
+        foreach($schema as $field){
+            if(!is_array($field)||count($field)!==4||!is_string($field['key']??null)
+                ||!preg_match('/^[a-z][a-z0-9_]{1,31}$/D',$field['key'])||isset($fields[$field['key']])
+                ||!is_array($field['choices']??null)||!array_is_list($field['choices'])
+                ||count($field['choices'])<2||count($field['choices'])>8){
+                throw new RuntimeException('Invalid extension settings field.');
+            }
+            $label=self::text($field['label']??null,80);
+            $choices=[];
+            foreach($field['choices'] as $choice){
+                $choice=self::text($choice,80);
+                if(in_array($choice,$choices,true))throw new RuntimeException('Duplicate extension setting choice.');
+                $choices[]=$choice;
+            }
+            if(!in_array($field['default']??null,$choices,true))throw new RuntimeException('Invalid extension setting default.');
+            $fields[$field['key']]=['label'=>$label,'choices'=>$choices,'default'=>$field['default']];
+        }
+        return $fields;
+    }
+
+    public static function settingsValues(array $schema,array $values):array
+    {
+        if(count($schema)!==count($values))throw new RuntimeException('Submit all and only declared extension settings.');
+        $result=[];
+        foreach($schema as $key=>$field){
+            if(!in_array($values[$key]??null,$field['choices'],true))throw new RuntimeException('Invalid extension setting value.');
+            $result[$key]=$values[$key];
+        }
+        return $result;
+    }
+
+    public static function settingsState(array $manifest,string $digest,array $entry):array
+    {
+        $schema=self::settingsSchema($manifest);
+        $stored=$entry['admin_info_settings']??null;
+        $values=array_map(static fn(array $field):string=>$field['default'],$schema);
+        if($stored!==null){
+            if(!is_array($stored)||($stored['manifest_sha256']??null)!==$digest||!is_array($stored['values']??null)
+                ||!is_string($stored['revision']??null)||!preg_match('/^[a-f0-9]{32}$/D',$stored['revision'])){
+                throw new RuntimeException('Extension settings generation mismatch.');
+            }
+            $values=self::settingsValues($schema,$stored['values']);
+        }
+        return ['schema'=>$schema,'values'=>$values,'revision'=>$stored['revision']??str_repeat('0',32)];
     }
 
     private static function digest(array $manifest): string

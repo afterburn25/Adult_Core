@@ -512,7 +512,7 @@ final class AdminController
                 }
                 try {
                     $action = $_POST['action'] ?? null;
-                    if(in_array($action,['apply_update','rollback_update','retire_previous','remove_package','admin_info_grant'],true)){
+                    if(in_array($action,['apply_update','rollback_update','retire_previous','remove_package','admin_info_grant','admin_info_settings'],true)){
                         if(($_POST['confirm_change']??null)!=='1'){
                             throw new \RuntimeException('Confirm the package version change before continuing.');
                         }
@@ -546,6 +546,13 @@ final class AdminController
                                 . $plan['current_version'] . ' → ' . $plan['proposed_version']
                                 . '. Nothing was installed or changed.';
                         }
+                    } elseif($action==='admin_info_settings'){
+                        foreach(['id','current_version','manifest_sha256','settings_revision'] as $field){
+                            if(!is_string($_POST[$field]??null)||strlen($_POST[$field])>120)throw new \RuntimeException('Invalid extension configuration identity.');
+                        }
+                        if(!is_array($_POST['settings']??null)||count($_POST['settings'])>4)throw new \RuntimeException('Invalid extension configuration.');
+                        $store->saveAdminInfoSettings($_POST['id'],$_POST['current_version'],$_POST['manifest_sha256'],
+                            $_POST['settings_revision'],$_POST['settings'],$edition,$capabilities);
                     } elseif($action==='admin_info_grant'){
                         foreach(['id','current_version','manifest_sha256','allow'] as $field){
                             if(!is_string($_POST[$field]??null)||strlen($_POST[$field])>120)throw new \RuntimeException('Invalid extension permission.');
@@ -698,6 +705,25 @@ final class AdminController
                     .'<label><input type="checkbox" name="confirm_change" value="1" required> Confirm panel permission change</label>'
                     .'<button class="button-secondary" type="submit">'.($allowed?'Revoke panel permission':'Allow information panel').'</button></form>';
             }
+            $settings=$package['admin_info_settings']??null;
+            if(is_array($settings)&&$settings['schema']!==[]){
+                $out.='<form method="post" action="/admin/packages" class="package-action">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="admin_info_settings">';
+                foreach(['id'=>$package['id'],'current_version'=>$package['version'],'manifest_sha256'=>$package['admin_info_digest'],'settings_revision'=>$settings['revision']] as $field=>$value){
+                    $out.='<input type="hidden" name="'.$field.'" value="'.self::escape($value).'">';
+                }
+                $out.='<p>Local extension choices (not passwords or payment settings)</p>';
+                foreach($settings['schema'] as $key=>$field){
+                    $control='extension-setting-'.$package['id'].'-'.$key;
+                    $out.='<label for="'.self::escape($control).'">'.self::escape($field['label']).'</label>'
+                        .'<select id="'.self::escape($control).'" name="settings['.self::escape($key).']">';
+                    foreach($field['choices'] as $choice)$out.='<option value="'.self::escape($choice).'"'
+                        .($choice===$settings['values'][$key]?' selected':'').'>'.self::escape($choice).'</option>';
+                    $out.='</select>';
+                }
+                $out.='<label><input type="checkbox" name="confirm_change" value="1" required> Confirm local extension settings</label>'
+                    .'<button class="button-secondary" type="submit">Save extension settings</button></form>';
+            }
             // A paid module may remain marked enabled after a crash during
             // a two-file license activation. Its runtime is fail-closed, but
             // operators still need a CSRF-protected way to submit a newly
@@ -722,7 +748,13 @@ final class AdminController
                 .self::escape($panel['id']).' · v'.self::escape($panel['version']).' · '.self::escape($panel['publisher'])
                 .'</p><h2>'.self::escape($panel['title']).'</h2><dl>';
             foreach($panel['items'] as $item)$out.='<dt>'.self::escape($item['label']).'</dt><dd>'.self::escape($item['value']).'</dd>';
-            $out.='</dl></section>';
+            $out.='</dl>';
+            if(($panel['configured']??[])!==[]){
+                $out.='<h3>Administrator-selected settings</h3><dl>';
+                foreach($panel['configured'] as $item)$out.='<dt>'.self::escape($item['label']).'</dt><dd>'.self::escape($item['value']).'</dd>';
+                $out.='</dl>';
+            }
+            $out.='</section>';
         }
         return $out.'<section class="notice"><p>Signed administrative information panels are supported. No uploaded PHP or JavaScript is executed. '
             .'General executable extensions and theme rendering remain unavailable.</p></section>';
