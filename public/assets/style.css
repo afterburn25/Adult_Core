@@ -2623,3 +2623,8 @@ body.visual-workspace-active{overflow:hidden}
 .site-nav-children a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .visual-nav-child{margin-inline-start:24px;padding-inline-start:12px;border-inline-start:2px solid #8f82c9}
 @media(max-width:760px){.site-nav:has(.site-nav-group){overflow:visible;white-space:normal;flex-wrap:wrap;align-items:flex-start}.site-nav-group{flex-wrap:wrap}.site-nav-dropdown[open]{flex-basis:100%}.site-nav-children{position:static;box-shadow:none;min-width:140px;max-width:100%}}
+
+/* Match the light theme's existing header link contrast. */
+.public-site.theme-rose-ivory .site-nav-children{background:#f5ebdf;color:#35202a;border-color:#dbc6cd}
+.site-nav-dropdown[open] summary{background:rgba(145,130,180,.15)}
+.site-nav-group:last-child .site-nav-children{inset-inline-start:auto;inset-inline-end:0}
