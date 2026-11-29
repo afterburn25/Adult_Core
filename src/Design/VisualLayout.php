@@ -107,8 +107,17 @@ final class VisualLayout
     {
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         $base=$value;
-        unset($base['hidden_on']);
-        return self::visibility($value,self::elementBody($base,$allowContainer));
+        unset($base['hidden_on'],$base['placement']);
+        $normalized=self::elementBody($base,$allowContainer);
+        if (array_key_exists('placement',$value)) {
+            if ($normalized['type']==='container') throw new RuntimeException('Only leaf widgets have canvas placement.');
+            $p=$value['placement'];
+            self::shape($p,['x','y','width','layer']);
+            $width=self::integer($p['width'],10,100);
+            $normalized['placement']=['x'=>self::integer($p['x'],0,100-$width),
+                'y'=>self::integer($p['y'],0,90),'width'=>$width,'layer'=>self::integer($p['layer'],0,5)];
+        }
+        return self::visibility($value,$normalized);
     }
 
     private static function elementBody(array $value,bool $allowContainer): array
@@ -175,15 +184,21 @@ final class VisualLayout
                     'color'=>self::choice($value['color'],self::COLORS)];
             case 'container':
                 if (!$allowContainer) throw new RuntimeException('Containers cannot contain another container.');
-                self::shape($value,['type','elements','direction','gap','padding','background']);
+                self::shape($value,['type','elements','direction','gap','padding','background'],['canvas_height']);
                 self::items($value['elements'],0,12);
                 $children=[];
                 foreach ($value['elements'] as $child) $children[]=self::element($child,false);
-                return ['type'=>'container','elements'=>$children,
-                    'direction'=>self::choice($value['direction'],['stack','row']),
+                $container=['type'=>'container','elements'=>$children,
+                    'direction'=>self::choice($value['direction'],['stack','row','free']),
                     'gap'=>self::integer($value['gap'],0,64),
                     'padding'=>self::integer($value['padding'],0,64),
                     'background'=>self::choice($value['background'],self::BACKGROUNDS)];
+                if (array_key_exists('canvas_height',$value)) {
+                    $height=self::integer($value['canvas_height'],160,800);
+                    if ($height%20!==0) throw new RuntimeException('Canvas height must use 20 pixel increments.');
+                    $container['canvas_height']=$height;
+                }
+                return $container;
             case 'spacer':
                 self::shape($value,['type','height']);
                 return ['type'=>'spacer','height'=>self::integer($value['height'],4,160)];
