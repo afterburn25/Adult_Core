@@ -658,6 +658,8 @@ final class DesignController
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="spacer">Spacer</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="button">Button</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="gallery">Gallery</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="tabs">Tabs</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="carousel">Carousel</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="accordion">Accordion</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="callout">Callout</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="container">Container</button>'
@@ -668,7 +670,7 @@ final class DesignController
             .'<p data-autosave-notice hidden>Draft saved automatically. Reload the editor to refresh publication, saved-section and history controls.</p>'
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
-            .'<script defer src="/assets/visual-layout-editor.js"></script>';
+            .'<script defer src="/assets/visual-widgets.js"></script><script defer src="/assets/visual-layout-editor.js"></script>';
         if ($sectionReady) {
             $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
             $csrf=self::e(AdminSession::csrf());
