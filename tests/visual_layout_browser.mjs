@@ -21,7 +21,7 @@ try {
 <button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
-</form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
+</form></section><form data-site-bundle-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="bundle_json"></textarea><input type="checkbox" name="confirm_bundle"></form><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
 (async () => {
     const q=s=>document.querySelector(s);
@@ -423,6 +423,28 @@ try {
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===2&&!q('[data-layout-autosave]').checked,'failed autosave stops retries');
         check(layout().rows.length===3,'failed save retains local edits');
+        const picker=q('[data-bundle-file]'),bundleText=q('[name="bundle_json"]'),bundleConfirm=q('[name="confirm_bundle"]'),bundleStatus=q('[data-bundle-status]');
+        check(!q('[data-bundle-picker]').hidden,'local bundle picker enabled');
+        const chooseBundle=async file=>{
+            const transfer=new DataTransfer();transfer.items.add(file);picker.files=transfer.files;
+            picker.dispatchEvent(new Event('change',{bubbles:true}));
+            if(bundleStatus.textContent.startsWith('Reading')){
+                await new Promise(resolve=>{
+                    const observer=new MutationObserver(()=>{if(!bundleStatus.textContent.startsWith('Reading')){observer.disconnect();resolve();}});
+                    observer.observe(bundleStatus,{childList:true,characterData:true,subtree:true});
+                });
+            }
+        };
+        bundleText.value='previous';bundleConfirm.checked=true;
+        await chooseBundle(new File(['{"version":1}'],'design.json',{type:'application/json'}));
+        check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&bundleStatus.textContent.startsWith('File loaded'),'local JSON file loaded without confirmation');
+        bundleConfirm.checked=true;
+        await chooseBundle(new File(['invalid json'],'bad.json'));
+        check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&bundleStatus.textContent.startsWith('Cannot read'),'invalid file preserves existing text');
+        await chooseBundle(new File([new Uint8Array(1048577)],'oversized.json'));
+        check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.includes('at most 1 MB'),'oversized file refused');
+        bundleConfirm.checked=true;bundleText.dispatchEvent(new Event('input',{bubbles:true}));
+        check(!bundleConfirm.checked,'manual text changes require fresh confirmation');
         const navSelect=q('[data-nav-page]');
         const navItems=()=>JSON.parse(q('[name="navigation_json"]').value);
         click('[data-nav-add]');navSelect.value='99';click('[data-nav-add]');click('[data-nav-add]');

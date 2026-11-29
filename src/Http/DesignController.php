@@ -562,12 +562,13 @@ final class DesignController
             .'<p>Export up to 30 published visual layouts, shared header/footer and published colors and text styles. Local image references are removed. No private media, accounts, payment data or unpublished layouts are exported.</p>';
         if (($_GET['result']??null)==='bundle-imported') $html.='<p role="status">Bundle imported to private templates and style drafts. Live website unchanged.</p>';
         return $html.$start.'<input type="hidden" name="design_action" value="site_bundle_export"><button type="submit">Export published site design</button></form>'
-            .$start.'<input type="hidden" name="design_action" value="site_bundle_import">'
+             .str_replace('<form ','<form data-site-bundle-import ',$start).'<input type="hidden" name="design_action" value="site_bundle_import">'
             .'<input type="hidden" name="colors_revision" value="'.$colors['revision'].'"><input type="hidden" name="styles_revision" value="'.$styles['revision'].'">'
             .'<p>Import creates private templates and replaces the saved global style drafts. It does not create CMS pages or publish any content. Review imported text and links before applying.</p>'
+            .'<div data-bundle-picker hidden><label>Load exported JSON file<input type="file" accept=".json,application/json" data-bundle-file></label><p role="status" data-bundle-status></p></div>'
             .'<label>Bundle JSON (maximum 1 MB)<textarea name="bundle_json" rows="12" maxlength="1048576" required></textarea></label>'
             .'<label><input type="checkbox" name="confirm_bundle" value="1" required> Import templates and replace private style drafts.</label>'
-            .'<button type="submit">Import private site design</button></form></section>';
+            .'<button type="submit">Import private site design</button></form></section><script defer src="/assets/visual-layout-editor.js"></script>';
     }
 
     private function globalColorsEditor(PDO $pdo): string

@@ -1321,3 +1321,43 @@
     });
     sync();render();
 })();
+
+/* Portable design imports are read locally; the existing protected form
+ * remains the only server write and performs authoritative validation. */
+(() => {
+    'use strict';
+    const form=document.querySelector('[data-site-bundle-import]');
+    if(!form)return;
+    const picker=form.querySelector('[data-bundle-file]');
+    const wrapper=form.querySelector('[data-bundle-picker]');
+    const status=form.querySelector('[data-bundle-status]');
+    const json=form.querySelector('[name="bundle_json"]');
+    const confirm=form.querySelector('[name="confirm_bundle"]');
+    if(!picker||!wrapper||!status||!json||!confirm)return;
+    const maxBytes=1048576;
+    let generation=0;
+    wrapper.hidden=false;
+    json.addEventListener('input',()=>{generation++;picker.value='';confirm.checked=false;status.textContent='Review the JSON and confirm before importing.';});
+    picker.addEventListener('change',async()=>{
+        const current=++generation;
+        const file=picker.files?.[0];
+        confirm.checked=false;
+        if(!file){status.textContent='No file selected.';return;}
+        if(file.size===0||file.size>maxBytes){status.textContent='Choose a nonempty JSON file of at most 1 MB.';picker.value='';return;}
+        status.textContent='Reading the local file…';
+        try{
+            const bytes=await file.arrayBuffer();
+            if(current!==generation)return;
+            if(bytes.byteLength===0||bytes.byteLength>maxBytes)throw Error('Invalid file length');
+            const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+            JSON.parse(text);
+            json.value=text;
+            confirm.checked=false;
+            status.textContent='File loaded. Review the JSON and confirm before importing.';
+        }catch{
+            if(current!==generation)return;
+            picker.value='';
+            status.textContent='Cannot read valid UTF-8 JSON. Existing text was kept.';
+        }
+    });
+})();
