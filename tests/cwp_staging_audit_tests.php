@@ -122,6 +122,53 @@ try {
     $invalid=$reports[0];$invalid['checks']['unregistered_domain']='transient';$invalid['outcome']='inconclusive';
     $assert('Inconclusive report cannot pass', !CwpStagingAudit::summarizeReports([$invalid,...array_slice($reports,1)])['all_reported_checks_passed']);
 
+    // Exercise the shipped offline CLI, including exit codes and output
+    // redaction. Every file is generated locally; no issuer is contacted.
+    $reportPaths=[];
+    foreach ($reports as $index=>$fixtureReport) {
+        $path=$outside.'/report-'.$index.'.json';
+        file_put_contents($path,json_encode($fixtureReport,JSON_THROW_ON_ERROR));
+        chmod($path,0600);
+        $reportPaths[]=$path;
+    }
+    $badReport=$outside.'/bad-report.json';
+    $linkedReport=$outside.'/linked-report.json';
+    $review=static function(array $paths):array {
+        $command=escapeshellarg(PHP_BINARY).' '.escapeshellarg(dirname(__DIR__).'/scripts/review-cwp-staging-reports.php');
+        foreach($paths as $path)$command.=' '.escapeshellarg($path);
+        $lines=[];$exit=0;
+        exec($command.' 2>&1',$lines,$exit);
+        return [$exit,implode("\n",$lines)];
+    };
+    try {
+        [$exit,$output]=$review($reportPaths);
+        $assert('Complete CLI report review exits zero', $exit===0 && json_decode($output,true,8,JSON_THROW_ON_ERROR)===$summary);
+        [$exit,$output]=$review(array_slice($reportPaths,0,3));
+        $assert('Missing product exits one', $exit===1 && json_decode($output,true,8,JSON_THROW_ON_ERROR)['all_reported_checks_passed']===false);
+        [$exit,$output]=$review([]);
+        $assert('No reports returns all products missing', $exit===1 && count(array_filter(json_decode($output,true,8,JSON_THROW_ON_ERROR)['products'],static fn($v)=>$v==='missing'))===4);
+        [$exit,$output]=$review([$reportPaths[0],$reportPaths[0]]);
+        $assert('Duplicate report exits 64', $exit===64);
+        [$exit,$output]=$review([...$reportPaths,$reportPaths[0]]);
+        $assert('More than four report files refused', $exit===64);
+        file_put_contents($badReport,'invalid JSON '.$key);
+        [$exit,$output]=$review([$badReport]);
+        $assert('Malformed JSON refused without echoing input', $exit===64 && !str_contains($output,$key));
+        file_put_contents($badReport,str_repeat('x',16385));
+        [$exit,$output]=$review([$badReport]);
+        $assert('Oversize report refused', $exit===64);
+        file_put_contents($badReport,json_encode($invalid,JSON_THROW_ON_ERROR));
+        [$exit,$output]=$review([$badReport,...array_slice($reportPaths,1)]);
+        $assert('Inconclusive result exits one', $exit===1 && json_decode($output,true,8,JSON_THROW_ON_ERROR)['products'][$invalid['sku']]==='inconclusive');
+        symlink($reportPaths[0],$linkedReport);
+        [$exit,$output]=$review([$linkedReport]);
+        $assert('Linked report refused', $exit===64);
+        [$exit,$output]=$review([$outside.'/missing.json']);
+        $assert('Missing report file refused', $exit===64);
+    } finally {
+        foreach([...$reportPaths,$badReport,$linkedReport] as $path)if(is_file($path)||is_link($path))unlink($path);
+    }
+
     // If any *one* of the three competing SKUs is incorrectly authorized,
     // the audit must fail rather than misreport a valid single-product grant.
     foreach (array_keys(CajunWebClient::products()) as $expectedSku) {
