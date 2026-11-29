@@ -8,6 +8,7 @@ declare(strict_types=1);
  * The checksum is an integrity aid, NOT an authenticity signature.
  */
 $root = dirname(__DIR__);
+require_once $root . '/src/Support/Autoload.php';
 $dest = $argv[1] ?? null;
 if (PHP_SAPI !== 'cli' || count($argv) !== 2 || !is_string($dest)
     || !str_ends_with($dest, '.zip') || !class_exists(ZipArchive::class)) {
@@ -123,6 +124,13 @@ try {
     $closed = $zip->close();
     $zipOpen = false;
     if (!$closed) throw new RuntimeException('Could not finish the release archive.');
+    // Reopen the actual completed ZIP with the independent verifier BEFORE
+    // publishing either artifact. A signed manifest cannot make unsafe
+    // public files or hidden source directories safe to extract.
+    $verified = \AdultCore\Release\SourceArchive::inventory($tempZip);
+    if ($verified['version'] !== trim((string)file_get_contents($root.'/VERSION'))) {
+        throw new RuntimeException('Built source archive version does not match source tree.');
+    }
     $hash = hash_file('sha256', $tempZip);
     if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)) {
         throw new RuntimeException('Could not hash the completed release.');
