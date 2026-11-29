@@ -12,7 +12,7 @@ try {
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body>
 <section data-visual-layout-editor><form>
 <input type="hidden" name="layout_revision" value="1"><input type="hidden" name="layout_json" data-layout-json value='{"version":1,"rows":[]}'>
-<select data-layout-assets><option value="42">Image 42</option></select>
+<select data-layout-assets><option value="42">Image 42</option><option value="43">Image 43</option></select>
 <select data-section-choice><option value="1" data-section-row='{"columns":[{"width":12,"elements":[{"type":"text","text":"Reusable","size":24,"align":"left"}]}],"gap":16}'>Reusable</option></select>
 <button type="button" data-section-insert>Insert section</button>
 <button type="button" data-add-columns="2">Add two</button>
@@ -188,9 +188,37 @@ try {
         check(!JSON.stringify(layout()).includes('Canvas text edit'),'canvas text undo');
         click('[data-action="redo"]');
         check(JSON.stringify(layout()).includes('Canvas text edit'),'canvas text redo');
+        const firstCanvasImage=()=>layout().rows[0].columns[0].elements[1];
+        click('.visual-inline-image-frame img');
+        check(!q('.visual-inline-image-inspector').hidden&&q('[data-canvas-image-resize]')!==null,'select image in rendered canvas');
+        rangeSet('Canvas image width (%)',50);
+        check(firstCanvasImage().width===50,'canvas width control');
+        const imagePointer=(selector,dx,dy)=>{
+            const handle=q(selector);handle.setPointerCapture=()=>{};
+            const frame=handle.closest('.visual-inline-image-frame');
+            const fire=(type,x,y)=>handle.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:9,button:0,clientX:x,clientY:y}));
+            fire('pointerdown',0,0);fire('pointermove',dx(frame),dy);fire('pointerup',dx(frame),dy);
+        };
+        imagePointer('[data-canvas-image-resize]',frame=>frame.clientWidth*0.2,0);
+        check(firstCanvasImage().width===70,'direct image width drag');
+        imagePointer('[data-canvas-image-move]',()=>15,20);
+        check(firstCanvasImage().offset_x===15&&firstCanvasImage().offset_y===20,'direct image move');
+        rangeSet('Canvas image rotation',45);
+        check(firstCanvasImage().rotation===45,'direct image rotation');
+        click('[data-preview-size="phone"]');
+        rangeSet('Canvas image width (%)',60);
+        check(firstCanvasImage().width===70&&firstCanvasImage().phone_width===60,'direct phone width override preserves desktop width');
+        q('[data-layout-assets]').value='43';
+        Array.from(q('.visual-inline-image-inspector').querySelectorAll('button')).find(b=>b.textContent==='Replace with selected library image').click();
+        check(firstCanvasImage().asset_id===43&&q('.visual-inline-image-selected img').getAttribute('src')==='/admin/design/asset/43','replace image using private library');
+        click('[data-action="undo"]');
+        check(firstCanvasImage().asset_id===42&&q('.visual-inline-image-inspector').hidden,'undo replacement clears stale selection');
+        click('[data-preview-size="desktop"]');
+
         click('[data-inline-preview]');
         click('[data-preview-toggle]');
         check(q('.visual-preview-text[contenteditable]')===null,'clean preview remains read-only');
+        check(q('.visual-inline-image-frame')===null&&q('.visual-inline-image-inspector').hidden,'clean preview contains no image controls');
         click('[data-preview-toggle]');
         const revisionForm=q('#publish').closest('form');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
