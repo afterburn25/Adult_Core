@@ -110,6 +110,17 @@ final class Layout
                 .self::escape($card['body']).'</p></div>';
         }
         $secondary.='</section>';
+        $globalMarkup=['header'=>'','footer'=>''];
+        if (!$adminPreview) {
+            foreach (['header','footer'] as $region) {
+                $globalLayout=$design['global_'.$region.'_layout']??null;
+                $globalAssets=$design['global_'.$region.'_assets']??[];
+                if (is_array($globalLayout)&&is_array($globalAssets)) {
+                    $globalMarkup[$region]='<div class="global-visual-'.$region.'">'
+                        .\AdultCore\Design\VisualLayoutRenderer::render($globalLayout,$globalAssets,null,$region).'</div>';
+                }
+            }
+        }
         $structured=null;
         $layoutPageId=null;
         if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
@@ -127,7 +138,7 @@ final class Layout
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
-            . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div></header>'
+            . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
             . '<main id="main-content" class="site-main">'
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
                 . '<strong>ADMIN PREVIEW — SAVED PAGE</strong> · This is not the live website.'
@@ -136,7 +147,7 @@ final class Layout
                 ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
                     . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : ''))
-            . '</main><footer class="site-footer"><div class="site-container footer-inner"><span>© ' . date('Y')
+            . '</main><footer class="site-footer">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
