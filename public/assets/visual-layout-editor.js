@@ -544,6 +544,12 @@
                     control('Container gap',0,64,item.gap,v=>{item.gap=v;}),
                     control('Container padding',0,64,item.padding,v=>{item.padding=v;}),
                     choiceControl('Container background',['none','ink','slate','plum','burgundy','ivory'],item.background,v=>{item.background=v;}));
+                card.append(button('Ungroup container',()=>change(()=>{
+                    if(column.elements.length-1+item.elements.length>capacity(column)){
+                        say('Ungrouping would exceed the column limit. Move some widgets first.');return false;
+                    }
+                    column.elements.splice(ei,1,...item.elements);
+                })));
                 const nested=el('div',null,'visual-nested-container');
                 renderElements(nested,item,ri,ci);card.append(nested);
             } else if(item.type==='spacer') {
