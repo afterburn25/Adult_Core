@@ -658,6 +658,8 @@ final class DesignController
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="spacer">Spacer</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="button">Button</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="gallery">Gallery</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="accordion">Accordion</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="callout">Callout</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="container">Container</button>'
             .'<small>Drag into a column or use its add buttons.</small></div>'
             .'<div class="visual-preview-viewport"><div class="visual-canvas" data-layout-canvas></div></div>'
