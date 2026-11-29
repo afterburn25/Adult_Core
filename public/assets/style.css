@@ -3544,3 +3544,12 @@ body.visual-workspace-active{overflow:hidden}
 .vl-overlay-opacity-100{opacity:1}
 .visual-background-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid #7365ad;border-radius:6px;min-width:0}
 .visual-background-controls>strong{flex-basis:100%}
+
+.structured-member-links,.structured-benefits{padding:16px;border:1px solid #7365ad77;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.structured-member-links h3,.structured-benefits h3{margin:0 0 12px}
+.structured-member-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.structured-member-links.vl-align-center .structured-member-actions{justify-content:center}
+.structured-member-links.vl-align-right .structured-member-actions{justify-content:flex-end}
+.structured-benefits ul{padding-inline-start:1.5em;display:grid;gap:8px}
+.structured-benefits.vl-benefits-check li::marker{content:"✓  "}
+.structured-benefits.vl-benefits-outlined li{border:1px solid currentColor;border-radius:6px;padding:8px}
