@@ -30,6 +30,15 @@ final class VisualLayoutRenderer
         return implode("\n",$rules);
     }
 
+    private static function typographyClasses(array $element): string
+    {
+        if (!isset($element['typography'])) return '';
+        $t=$element['typography'];
+        $spacing=$t['letter_spacing'];
+        return ' vl-leading-'.$t['line_height'].' vl-tracking-'.($spacing<0?'n'.abs($spacing):'p'.$spacing)
+            .' vl-font-style-'.$t['style'].' vl-text-transform-'.$t['transform'].' vl-decoration-'.$t['decoration'];
+    }
+
     private static function responsiveClasses(array $element,string $suffix): string
     {
         $classes='';
@@ -77,7 +86,7 @@ final class VisualLayoutRenderer
                     .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
                     .' vl-weight-'.($element['weight']??'normal')
                     .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'')
-                    .self::responsiveClasses($element,'size').'">'
+                    .self::responsiveClasses($element,'size').self::typographyClasses($element).'">'
                     .Layout::escape($element['text']).'</'.$tag.'>';
                 break;
             case 'image':
