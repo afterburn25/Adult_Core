@@ -137,6 +137,17 @@ try{
     $pages->save(0,'backup-unlisted','Backup unlisted page',
         'Public direct URL with intentionally hidden navigation.','published',
         null,false,7);
+    \AdultCore\Design\PageVisualLayouts::migrate($pdo);
+    \AdultCore\Design\PageVisualLayouts::migratePublication($pdo);
+    $pageLayouts=new \AdultCore\Design\PageVisualLayouts($pdo);
+    $layoutPage=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='backup-unlisted'")->fetchColumn();
+    $pageLayouts->save($layoutPage,json_encode($layoutDocument,JSON_THROW_ON_ERROR),0);
+    $pageLayouts->publish($layoutPage,1);
+    $beforePageVisualPublication=$pageLayouts->snapshot($layoutPage);
+    $pageDraft=$layoutDocument;
+    $pageDraft['rows'][0]['columns'][0]['elements'][0]['text']='Different private page layout after publication';
+    $pageLayouts->save($layoutPage,json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
+    $beforePageVisualDraft=$pageLayouts->load($layoutPage);
     $beforePageRecovery=$pdo->query("SELECT id,slug,title,body,status,revision,show_in_menu,nav_position
         FROM ac_pages ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery(count($beforePageRecovery)===2
@@ -499,6 +510,11 @@ try{
     verifyRecovery(\AdultCore\Design\VisualLayoutPublication::installed($pdo)
         && (new \AdultCore\Design\VisualLayoutPublication($pdo))->snapshot()===$beforePublishedLayoutRecovery,
         'Encrypted recovery retains the published snapshot separately from the private draft');
+    $restoredPageLayouts=new \AdultCore\Design\PageVisualLayouts($pdo);
+    verifyRecovery(\AdultCore\Design\PageVisualLayouts::publicationInstalled($pdo)
+        && $restoredPageLayouts->snapshot($layoutPage)===$beforePageVisualPublication
+        && $restoredPageLayouts->load($layoutPage)===$beforePageVisualDraft,
+        'Individual page private draft and public snapshot survive encrypted recovery separately');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)
