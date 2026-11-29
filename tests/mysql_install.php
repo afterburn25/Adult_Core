@@ -482,7 +482,7 @@ try {
     if (!$refused||$drafts->load()['revision']!==4) throw new RuntimeException('Stale history restore succeeded.');
     // Keep existing later homepage publication fixture's expected revision,
     // testing history on isolated temporary data before resetting the fixture.
-    $pdo->exec('DELETE FROM ac_visual_layout_history WHERE page_scope=0');
+    $pdo->prepare('DELETE FROM ac_visual_layout_history WHERE page_scope=?')->execute([$homeId]);
     $pdo->prepare('UPDATE ac_visual_layout_drafts SET revision=2,layout_json=? WHERE id=1')->execute([$layoutJson]);
     \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
 
