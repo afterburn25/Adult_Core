@@ -572,6 +572,9 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
 .member-library-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:16px;align-items:start}
 .member-library-images img{width:100%;max-width:100%;height:auto;max-height:34rem;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
 .member-library-images img:hover{filter:none}
+.member-library-video{min-width:0;margin:0;display:grid;gap:9px}
+.member-library-video video{display:block;width:100%;max-width:100%;height:auto;min-height:180px;border-radius:12px;border:1px solid var(--line);background:#080b14}
+.member-library-video figcaption{font-size:.85rem;line-height:1.5;color:var(--muted)}
 
 /* Independent site owner's read-only operational work summary. */
 .owner-work-summary {margin:20px 0;padding:24px;min-width:0;}

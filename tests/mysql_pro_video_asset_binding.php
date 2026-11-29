@@ -133,6 +133,8 @@ try{
     $reject(static fn()=> $binding->register($id,'local',$download,strlen($mp4),str_repeat('0',64),$manifestBytes),
         'Wrong trusted download digest denied');
     $register();
+    $check(!$binding->hasApprovedBinding($id),
+        'Pending video registration is never listed as playable');
     $receipt=$root.'/storage/pro-video-bindings/'.$id.'.json';
     $check(is_file($receipt)&&(fileperms($receipt)&0077)===0,'Private immutable binding created');
     $prior=file_get_contents($receipt);
@@ -150,6 +152,8 @@ try{
         'Unapproved video cannot be emitted even with synthetic signed license and member eligibility');
     $check($emissions===[],'Pending video never passes bytes to trusted emitter');
     $pdo->exec("UPDATE ac_media SET review_status='approved' WHERE id=".$id);
+    $check($binding->hasApprovedBinding($id),
+        'Approved video with authenticated site-owned descriptor can appear in Pro gallery');
     $check($binding->readHls($id,'master.m3u8')===['bytes'=>$master,'mime_type'=>'application/vnd.apple.mpegurl'],
         'Approved test asset reads exact authenticated master bytes');
     $check($binding->readDownloadChunk($id,0)['bytes']===substr($mp4,0,VideoAssetBinding::CHUNK)
@@ -274,14 +278,19 @@ try{
     $hardlink=$root.'/storage/.linked-video-binding-test';
     if(!link($receipt,$hardlink))throw new RuntimeException('Cannot create video binding hardlink fixture.');
     try{
+        $check(!$binding->hasApprovedBinding($id),
+            'Hardlinked descriptor cannot appear as playable video');
         $reject(static fn()=>$binding->readHls($id,'master.m3u8'),
             'Hardlinked private video binding cannot authorize HLS delivery bytes');
         $reject(static fn()=>$binding->readDownloadChunk($id,0),
             'Hardlinked private video binding cannot authorize purchased download bytes');
     }finally{unlink($hardlink);}
-    $check($binding->readHls($id,'master.m3u8')['bytes']===$master,
-        'Removing private binding alias restores authenticated internal video reads');
+    $check($binding->hasApprovedBinding($id)
+        &&$binding->readHls($id,'master.m3u8')['bytes']===$master,
+        'Removing private binding alias restores playable descriptor and video reads');
     $pdo->exec("UPDATE ac_media SET review_status='rejected' WHERE id=".$id);
+    $check(!$binding->hasApprovedBinding($id),
+        'Revoked media approval removes video player readiness');
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Revoked media approval blocks subsequent reads');
     $denyDelivery('Revoked media approval blocks previously authorized video delivery');
     $check(glob($root.'/storage/.video-binding-*')===[],'No unfinished binding stage left behind');

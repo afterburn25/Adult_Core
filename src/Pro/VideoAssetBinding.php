@@ -100,6 +100,26 @@ final class VideoAssetBinding
     }
 
     /**
+     * Read-only browser gallery readiness indicator. Authenticates the bound
+     * descriptor and current approved media mapping without contacting a
+     * remote provider or exposing its key. Every actual HTTP segment still
+     * requires fresh member permission and byte-level verification.
+     */
+    public function hasApprovedBinding(int $assetId): bool
+    {
+        if ($assetId < 1) return false;
+        try {
+            $guard=ProWorkerExecutionGuard::enter($this->root);
+            try {
+                $this->approvedBinding($assetId);
+                return true;
+            } finally { fclose($guard); }
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Internal HLS read after the caller independently authorizes this member,
      * asset, current live license and current request. No HTTP route yet.
      * Returns exact verified bytes, never a provider URL.

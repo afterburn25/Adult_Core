@@ -28,6 +28,9 @@ use AdultCore\Member\MemberSession;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Membership\MemberLibrary;
+use AdultCore\Licensing\LicenseManager;
+use AdultCore\Pro\PrivateVideoAccess;
+use AdultCore\Pro\VideoAssetBinding;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\MemberSubscriptionSummary;
 use AdultCore\UI\Layout;
@@ -133,7 +136,23 @@ final class MemberController
                 }
                 $member=$this->member($accounts);
                 if ($member===null) { $this->redirect('/members/login'); return; }
-                $gallery=(new MemberLibrary($pdo))->detail((int)$member['id'],(int)$match[1]);
+                // Never advertise a video for Lite, an unsigned Pro
+                // installation, an unbound asset or an ineligible member.
+                // The HLS HTTP route performs fresh checks on EVERY segment.
+                $videoEligible=null;
+                $licensed=(new LicenseManager($this->root))->config();
+                if (($licensed['edition']??null)==='pro') {
+                    $generation=MemberSession::generation();
+                    if (is_int($generation)) {
+                        $memberId=(int)$member['id'];
+                        $videoAccess=new PrivateVideoAccess($pdo);
+                        $bindings=new VideoAssetBinding($this->root,$pdo);
+                        $videoEligible=static fn(int $assetId):bool =>
+                            $videoAccess->authorize($memberId,$generation,$assetId)!==null
+                            && $bindings->hasApprovedBinding($assetId);
+                    }
+                }
+                $gallery=(new MemberLibrary($pdo))->detail((int)$member['id'],(int)$match[1],$videoEligible);
                 if ($gallery===null) {
                     // An unauthorized, unapproved or missing item is the
                     // same external response: no gallery metadata disclosure.
