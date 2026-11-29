@@ -59,6 +59,14 @@ try {
     file_put_contents($keyPath, $key . "\n");
     chmod($keyPath, 0600);
     $assert('Private key read from outside source checkout', CwpStagingAudit::readKey($keyPath, dirname(__DIR__)) === $key);
+    chmod($outside, 0755);
+    clearstatcache(true, $outside);
+    $reject('Key in publicly traversable directory refused',
+        static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
+    chmod($outside, 0700);
+    clearstatcache(true, $outside);
+    $assert('Restored private vault allows key audit',
+        CwpStagingAudit::readKey($keyPath, dirname(__DIR__)) === $key);
     chmod($keyPath, 0644);
     $reject('World-readable license key refused', static fn() => CwpStagingAudit::readKey($keyPath, dirname(__DIR__)));
     chmod($keyPath, 0600);
