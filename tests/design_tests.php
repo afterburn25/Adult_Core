@@ -756,4 +756,21 @@ designCheck(!isset($portableBackground['rows'][0]['background_asset_id'],$portab
     &&$portableBackground['rows'][0]['background_gradient']===$backgroundLayout['rows'][0]['background_gradient']
     &&$portableBackground['rows'][0]['background_overlay']===$backgroundLayout['rows'][0]['background_overlay'],
     'Portable background retains decorative colors but omits installation-specific image settings');
+
+$memberWidgets=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'member_links','title'=>'Member <tag>','body'=>'Account & help','actions'=>['join','login','account','library','recover'],'background'=>'ink','align'=>'center'],
+    ['type'=>'benefits','title'=>'Information','items'=>['First <tag>','Second & more'],'variant'=>'check']
+]]],'gap'=>12]]];
+designCheck($layoutClass::decode(json_encode($memberWidgets,JSON_THROW_ON_ERROR))===$memberWidgets,'Membership widget round trip');
+$memberMarkup=$renderer::render($memberWidgets);
+designCheck(str_contains($memberMarkup,'href="/join"')&&str_contains($memberMarkup,'href="/members/login"')
+    &&str_contains($memberMarkup,'href="/members"')&&str_contains($memberMarkup,'href="/members/library"')
+    &&str_contains($memberMarkup,'href="/members/recover"')&&str_contains($memberMarkup,'Member &lt;tag&gt;')
+    &&str_contains($memberMarkup,'First &lt;tag&gt;')&&!str_contains($memberMarkup,'<form'),'Membership widgets expose only existing navigation and escaped text');
+foreach ([['join','join'],[],['logout'],['https://external.example']] as $actions) {
+    $bad=$memberWidgets;$bad['rows'][0]['columns'][0]['elements'][0]['actions']=$actions;$refused=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$refused=true;}
+    designCheck($refused,'Invalid membership action refused');
+}
+designCheck(\AdultCore\Design\VisualPageTemplates::portable($memberWidgets)===$memberWidgets,'Membership widgets are portable data');
 echo "Passed $checks visual-design safety checks.\n";
