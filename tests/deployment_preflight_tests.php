@@ -217,10 +217,46 @@ try {
         'driver'=>'mysql','database'=>'fake_test_db','username'=>'fake_user',
     ], true).';');
     file_put_contents($base . '/storage/install-state.json', InstallationState::encode('lite', $key));
+    file_put_contents($base . '/storage/license-cache.json', '{}');
+    $privateFiles=[
+        'config/database.php','config/app-key.php','config/license.php',
+        'storage/license-cache.json','storage/install-state.json',
+    ];
+    foreach ($privateFiles as $relative) chmod($base.'/'.$relative,0600);
     rmdir($base . '/install');
     $installed = $tool->inspect($base . '/public', 'lite', 'installed');
     ensure(row($installed,'installation_gate')['pass'], 'Signed, cleaned-up installation recognized');
     ensure(row($installed,'signed_edition_matches')['pass'], 'Locally sealed monthly Lite SKU recognized');
+    ensure(row($installed,'private_installation_file_permissions')['pass'],
+        'Installed fixture has all private generated files owner-only');
+    foreach ($privateFiles as $relative) {
+        $path=$base.'/'.$relative;
+        chmod($path,0644);
+        clearstatcache(true,$path);
+        $exposed=$tool->inspect($base.'/public','lite','installed');
+        ensure(!row($exposed,'private_installation_file_permissions')['pass']
+            && $exposed['result']==='blocked',
+            'Installed preflight rejects exposed private file '.$relative);
+        ensure(!str_contains(json_encode($exposed,JSON_THROW_ON_ERROR),'FAKE-TEST-KEY'),
+            'Private file permission failure does not expose license content');
+        chmod($path,0600);
+        clearstatcache(true,$path);
+    }
+    $cachePath=$base.'/storage/license-cache.json';
+    $cacheSaved=$base.'/storage/.license-cache-preserved.json';
+    rename($cachePath,$cacheSaved);
+    try {
+        if (!symlink($cacheSaved,$cachePath)) throw new RuntimeException('Cannot prepare linked cache fixture.');
+        ensure(!row($tool->inspect($base.'/public','lite','installed'),
+            'private_installation_file_permissions')['pass'],
+            'Installed preflight refuses symlinked private license cache');
+    } finally {
+        if (is_link($cachePath)) unlink($cachePath);
+        rename($cacheSaved,$cachePath);
+    }
+    ensure(row($tool->inspect($base.'/public','lite','installed'),
+        'private_installation_file_permissions')['pass'],
+        'Restoring private file permissions regains local preflight check');
     ensure(!str_contains(json_encode($installed, JSON_THROW_ON_ERROR),'FAKE-TEST-KEY'), 'License key never emitted in report');
     $mismatch = $tool->inspect($base . '/public', 'pro', 'installed');
     ensure(!row($mismatch,'signed_edition_matches')['pass'], 'Pro expected refuses signed Lite');
