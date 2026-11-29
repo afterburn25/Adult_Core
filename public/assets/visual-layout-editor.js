@@ -123,8 +123,17 @@
         return wrap;
     }
     const defaultEffects={entrance:'none',duration:400,delay:0,shadow:'none',hover:'none'};
+    const expandedEffects=new WeakSet();
     function effectControls(item,label){
         const panel=el('details',null,'visual-effect-controls');
+        panel.open=expandedEffects.has(item);
+        panel.addEventListener('toggle',()=>{
+            if(panel.open)expandedEffects.add(item);
+            else expandedEffects.delete(item);
+        });
+        panel.addEventListener('change',()=>{
+            if(panel.open)expandedEffects.add(item);
+        },true);
         panel.append(el('summary',label+' effects'));
         const current={...defaultEffects,...item.effects};
         const set=(key,value)=>{item.effects={...defaultEffects,...item.effects,[key]:value};};
