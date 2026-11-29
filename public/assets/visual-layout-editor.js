@@ -712,6 +712,26 @@
             control.dataset.freeAlign=key;
             tools.append(control);
         }
+        const nudge=button('Nudge with arrow keys',()=>say('Use arrow keys to move 1%; hold Shift to move 5%.'));
+        nudge.dataset.freeNudge='1';
+        nudge.title='Arrow keys move 1%; Shift + arrow keys move 5%';
+        nudge.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown');
+        nudge.addEventListener('keydown',event=>{
+            const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+            if(!direction||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
+            event.preventDefault();
+            const p=placement(item,index),step=event.shiftKey?5:1;
+            const x=Math.max(0,Math.min(100-p.width,p.x+direction[0]*step));
+            const y=Math.max(0,Math.min(90,p.y+direction[1]*step));
+            if(x===p.x&&y===p.y){say('Canvas boundary reached.');return;}
+            // Placement does not reorder widgets, so the same control retains
+            // its index after rendering. Restore keyboard focus after each nudge.
+            const controlIndex=Array.from(canvas.querySelectorAll('[data-free-nudge]')).indexOf(nudge);
+            change(()=>{item.placement={...p,x,y};});
+            canvas.querySelectorAll('[data-free-nudge]')[controlIndex]?.focus({preventScroll:true});
+            say('Widget position: X '+x+'%, Y '+y+'%.');
+        });
+        tools.append(nudge);
         return tools;
     }
     function applyPlacement(node,p){
