@@ -437,7 +437,7 @@ final class DesignController
         $nav=new VisualNavigation($pdo);
         $draft=$nav->load();
         $csrf=self::e(AdminSession::csrf());
-        $html='<section class="panel"><h2>Custom navigation</h2><p>Choose and reorder public pages, or customize their labels. Home, account and membership links remain available. Saving does not change the live menu.</p>'
+        $html='<section class="panel"><h2>Custom navigation</h2><p>Choose and reorder public pages, customize labels, and assign a top-level dropdown parent. Home, account and membership links remain available. Saving does not change the live menu.</p>'
             .'<p><a href="/admin/design">Return to Design Studio</a></p>'
             .'<p>'.($draft['published_revision']===null?'Default page menu active.':'Custom menu revision '.$draft['published_revision'].' active.').'</p>'
             .'<form method="post" action="/admin/design" data-visual-navigation>'
@@ -454,7 +454,7 @@ final class DesignController
             .'<div data-nav-items></div><p role="status" data-nav-status></p>'
             .'<button type="submit" class="install-button" data-nav-save disabled>Save private menu</button></form>'
             .'<script defer src="/assets/visual-navigation.js"></script></section>';
-        $html.='<section class="panel"><h2>Navigation publication</h2><p>Publishes the last saved menu. Hidden or unpublished pages are omitted automatically.</p>'
+        $html.='<section class="panel"><h2>Navigation publication</h2><p>Publishes the last saved menu. Hidden or unpublished pages and their dropdown children are omitted automatically.</p>'
             .'<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
             .'<input type="hidden" name="design_action" value="navigation_publish"><input type="hidden" name="navigation_revision" value="'.$draft['revision'].'">'
             .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Publish the saved menu across public pages (an empty menu shows Home only).</label>'
