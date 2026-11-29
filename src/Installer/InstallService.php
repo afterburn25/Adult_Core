@@ -27,12 +27,41 @@ final class InstallService
     {
         $edition = 'unverified';
         $storage = $this->root . '/storage';
-        $lock = fopen($storage . '/.installation.lock', 'c+');
-        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
-            if (is_resource($lock)) {
-                fclose($lock);
-            }
+        $lockPath = $storage . '/.installation.lock';
+        // The installer uses this filesystem lock before contacting the
+        // license issuer or opening MySQL. Do not follow a path that another
+        // account has redirected to an unrelated local file.
+        if (is_link($storage) || !is_dir($storage) || is_link($lockPath)) {
+            throw new RuntimeException('Unsafe installation lock file.');
+        }
+        $lock = @fopen($lockPath, 'c+');
+        if (!is_resource($lock)) {
             throw new RuntimeException('Installation already running or locking unavailable.');
+        }
+        $regular = static fn($info): bool => is_array($info)
+            && ($info['mode'] & 0170000) === 0100000
+            && $info['nlink'] === 1
+            && ($info['mode'] & 0002) === 0;
+        $opened = fstat($lock);
+        clearstatcache(true, $lockPath);
+        $named = @lstat($lockPath);
+        if (!$regular($opened) || !$regular($named)
+            || $opened['ino'] !== $named['ino']
+            || $opened['dev'] !== $named['dev']) {
+            fclose($lock);
+            throw new RuntimeException('Unsafe installation lock file.');
+        }
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
+            fclose($lock);
+            throw new RuntimeException('Installation already running or locking unavailable.');
+        }
+        clearstatcache(true, $lockPath);
+        $locked = @lstat($lockPath);
+        if (!$regular($locked) || $locked['ino'] !== $opened['ino']
+            || $locked['dev'] !== $opened['dev']) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            throw new RuntimeException('Unsafe installation lock file.');
         }
         $databaseLock = null;
         try {
