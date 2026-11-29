@@ -12,10 +12,10 @@
     try { doc=JSON.parse(field.value); } catch { status.textContent='Invalid saved layout. Reload before editing.'; return; }
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
-    let drag=null, preview=false, expanded=false;
+    let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop';
     let savedSnapshot=JSON.stringify(doc);
-    let submitting=false, autosaving=false, autosaveTimer=null;
+    let submitting=false, autosaving=false, autosaveTimer=null, externalFormsStale=false;
     const draftForm=root.querySelector('form');
     const autoToggle=root.querySelector('[data-layout-autosave]');
     const autoNotice=root.querySelector('[data-autosave-notice]');
@@ -53,6 +53,7 @@
             revisionField.value=String(result.revision);
             savedSnapshot=snapshot;
             if(autoNotice)autoNotice.hidden=false;
+            externalFormsStale=true;
             // External forms describe the previous server-rendered revision and
             // its row indices. Never silently rebind them to a newer draft.
             document.querySelectorAll('form').forEach(form=>{
@@ -138,6 +139,21 @@
         if(viewport==='phone')return item['phone_'+key]??item['tablet_'+key]??fallback;
         if(viewport==='tablet')return item['tablet_'+key]??fallback;
         return fallback;
+    }
+    function bindEditableText(node,item,label='Edit text'){
+        node.contentEditable='plaintext-only';node.setAttribute('role','textbox');
+        node.setAttribute('aria-label',label);node.setAttribute('aria-multiline','true');
+        let textSnapshot=null;
+        node.addEventListener('focus',()=>{textSnapshot=clone(doc);});
+        node.addEventListener('input',()=>{
+            const value=node.innerText;
+            if(new TextEncoder().encode(value).length>4000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)){
+                node.textContent=item.text;say('Invalid or oversized text.');return;
+            }
+            if(value===item.text)return;
+            if(textSnapshot){undo.push(textSnapshot);if(undo.length>40)undo.shift();textSnapshot=null;redo.length=0;}
+            item.text=value;sync();say('Draft changed. Save to keep changes.');scheduleAutosave();
+        });
     }
     function imageAppearance(node,item){
         for(const key of ['rotation','offset_x','offset_y','layer','radius']){
@@ -345,6 +361,7 @@
             const node=el(['h2','h3','h4'].includes(item.heading)?item.heading:'div',item.text,'visual-preview-text');
             node.style.fontSize=item.size+'px';node.style.textAlign=item.align;
             textAppearance(node,item);
+            if(inlinePreview&&!ignoreVisibility)bindEditableText(node,item,'Edit text on canvas');
             col.append(node);
         }else if(item.type==='image'){
             if(!Number.isSafeInteger(item.asset_id)||item.asset_id<1)return;
@@ -379,6 +396,7 @@
     function render() {
         canvas.replaceChildren();
         canvas.classList.toggle('visual-clean-preview',preview);
+        canvas.classList.toggle('visual-inline-edit',inlinePreview);
         canvas.dataset.viewport=viewport;
         if(preview){
             for(const row of doc.rows){
@@ -515,19 +533,8 @@
             }
             if(item.type==='text') {
                 const text=el('div',item.text,'visual-text');
-                text.contentEditable='plaintext-only';text.setAttribute('role','textbox');
-                text.setAttribute('aria-label','Edit text');text.style.fontSize=item.size+'px';text.style.textAlign=item.align;
-                textAppearance(text,item);
-                let textSnapshot=null;
-                text.addEventListener('focus',()=>{textSnapshot=clone(doc);});
-                text.addEventListener('input',()=>{
-                    const value=text.innerText;
-                    if(new TextEncoder().encode(value).length>4000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)){text.textContent=item.text;say('Text is too long.');return;}
-                    if(value!==item.text){
-                        if(textSnapshot){undo.push(textSnapshot);if(undo.length>40)undo.shift();textSnapshot=null;redo.length=0;}
-                        item.text=value;sync();say('Draft changed. Save to keep changes.');scheduleAutosave();
-                    }
-                });
+                text.style.fontSize=item.size+'px';text.style.textAlign=item.align;
+                textAppearance(text,item);bindEditableText(text,item);
                 const align=el('select',null);align.setAttribute('aria-label','Text alignment');
                 ['left','center','right'].forEach(v=>{const o=el('option',v);o.value=v;o.selected=item.align===v;align.append(o);});
                 align.addEventListener('change',()=>change(()=>{item.align=align.value;}));
@@ -711,11 +718,24 @@
         root.querySelectorAll('[data-preview-size]').forEach(option=>option.setAttribute('aria-pressed',String(option===b)));
         render();
     }));
-    if(previewToggle)previewToggle.addEventListener('click',()=>{
-        preview=!preview;drag=null;
-        previewToggle.setAttribute('aria-pressed',String(preview));
-        previewToggle.textContent=preview?'Return to editing':'Clean preview';
+    const inlineToggle=button('Edit text on canvas',()=>{
+        inlinePreview=!inlinePreview;
+        preview=inlinePreview;updatePreviewMode();
+    });
+    inlineToggle.dataset.inlinePreview='1';
+    inlineToggle.setAttribute('aria-pressed','false');
+    previewToggle?.after(inlineToggle);
+    function updatePreviewMode(){
+        drag=null;
+        previewToggle?.setAttribute('aria-pressed',String(preview&&!inlinePreview));
+        if(previewToggle)previewToggle.textContent=preview?'Return to editing':'Clean preview';
+        inlineToggle.setAttribute('aria-pressed',String(inlinePreview));
+        inlineToggle.textContent=inlinePreview?'Exit canvas text editing':'Edit text on canvas';
         sync();render();
+        if(inlinePreview)say('Click visible text on the canvas to edit. Save to keep changes.');
+    }
+    previewToggle?.addEventListener('click',()=>{
+        preview=!preview;inlinePreview=false;updatePreviewMode();
     });
     root.querySelector('[data-section-insert]')?.addEventListener('click',()=>change(insertSavedSection));
     root.querySelectorAll('[data-layout-template]').forEach(b=>b.addEventListener('click',()=>change(()=>insertTemplate(b.dataset.layoutTemplate))));
@@ -730,6 +750,17 @@
     root.querySelector('[data-action="redo"]').addEventListener('click',()=>{
         if(!redo.length)return;undo.push(clone(doc));doc=redo.pop();sync();render();say('Redone.');scheduleAutosave();
     });
+    // Never let a revision-bound external action navigate away during a
+    // pending draft save or apply a previous server-rendered revision.
+    document.addEventListener('submit',event=>{
+        const form=event.target;
+        if(form===draftForm||!(form instanceof HTMLFormElement)||!form.querySelector('[name="layout_revision"]'))return;
+        if(autosaving||externalFormsStale||field.value!==savedSnapshot){
+            event.preventDefault();
+            say(autosaving?'Autosave in progress.':externalFormsStale?'Reload to refresh revision controls.':'Save your private draft before using revision controls.');
+            status.scrollIntoView({block:'nearest'});
+        }
+    },true);
     draftForm.addEventListener('submit',event=>{
         sync();if(save.disabled){event.preventDefault();say(autosaving?'Autosave in progress.':'Draft exceeds the size limit.');return;}
         clearTimeout(autosaveTimer);submitting=true;
