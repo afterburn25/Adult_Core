@@ -129,6 +129,7 @@ final class CwpStagingAudit
         $before = @lstat($real);
         $safe = static fn($s): bool => is_array($s)
             && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
+            && $s['nlink'] === 1
             && $s['size'] >= 8 && $s['size'] <= 1024;
         if (!$safe($before)) {
             throw new InvalidArgumentException('The key file must be private (chmod 600) and contain only one key.');
@@ -137,12 +138,22 @@ final class CwpStagingAudit
         if (!is_resource($handle)) throw new InvalidArgumentException('The private key file could not be opened.');
         try {
             $opened = fstat($handle);
-            if (!$safe($opened) || $opened['dev'] !== $before['dev'] || $opened['ino'] !== $before['ino']) {
+            $same = static function (array $a, array $b): bool {
+                foreach (['dev', 'ino', 'mode', 'nlink', 'size', 'mtime', 'ctime'] as $field) {
+                    if ($a[$field] !== $b[$field]) return false;
+                }
+                return true;
+            };
+            if (!$safe($opened) || !$same($before, $opened)) {
                 throw new InvalidArgumentException('The private key file changed before opening.');
             }
             $raw = stream_get_contents($handle, 1025);
             $after = fstat($handle);
-            if (!$safe($after) || $after['size'] !== $opened['size'] || !is_string($raw) || strlen($raw) !== $opened['size']) {
+            clearstatcache(true, $real);
+            $current = @lstat($real);
+            if (!$safe($after) || !$safe($current)
+                || !$same($opened, $after) || !$same($opened, $current)
+                || !is_string($raw) || strlen($raw) !== $opened['size']) {
                 throw new InvalidArgumentException('The private key file changed while reading.');
             }
         } finally { fclose($handle); }

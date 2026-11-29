@@ -24,7 +24,7 @@ try {
         $before=@lstat($path);
         $safe=static fn($info):bool=>is_array($info)
             &&($info['mode']&0170000)===0100000&&($info['mode']&0077)===0
-            &&$info['size']>=2&&$info['size']<=16384;
+            &&$info['nlink']===1&&$info['size']>=2&&$info['size']<=16384;
         if (!$safe($before)) throw new InvalidArgumentException('Unsafe staging report file.');
         $handle=@fopen($path,'rb');
         if (!is_resource($handle)) throw new InvalidArgumentException('Invalid report file.');
@@ -42,7 +42,7 @@ try {
                 || !$safe($end) || !$safe($after)) {
                 throw new InvalidArgumentException('Report file changed during reading.');
             }
-            foreach (['dev','ino','mode','size','mtime','ctime'] as $field) {
+            foreach (['dev','ino','mode','nlink','size','mtime','ctime'] as $field) {
                 if ($opened[$field]!==$end[$field]||$opened[$field]!==$after[$field]) {
                     throw new InvalidArgumentException('Report file changed during reading.');
                 }
