@@ -20,7 +20,7 @@ final class VisualLayoutRenderer
                 $hex=substr($row['background_hex'],1);
                 $rules['bg-'.$hex]='.structured-row.vl-custom-bg-'.$hex.'{background-color:#'.$hex.'}';
             }
-            foreach ($row['columns'] as $column) foreach ($column['elements'] as $element) {
+            foreach ($row['columns'] as $column) foreach (VisualLayout::walkElements($column['elements']) as $element) {
                 if ($element['type']==='text'&&isset($element['color_hex'])) {
                     $hex=substr($element['color_hex'],1);
                     $rules['text-'.$hex]='.structured-text.vl-custom-text-'.$hex.'{color:#'.$hex.'}';
@@ -52,6 +52,55 @@ final class VisualLayoutRenderer
         return $classes;
     }
 
+    private static function renderElement(array $element,array $publicAssetIds,string $assetPrefix): string
+    {
+        $html='';
+        switch ($element['type']) {
+            case 'text':
+                $tag=($element['heading']??'body')==='body'?'div':$element['heading'];
+                $html.='<'.$tag.' class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
+                    .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
+                    .' vl-weight-'.($element['weight']??'normal')
+                    .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'')
+                    .self::responsiveClasses($element,'size').'">'
+                    .Layout::escape($element['text']).'</'.$tag.'>';
+                break;
+            case 'image':
+                if (!in_array($element['asset_id'],$publicAssetIds,true)) break;
+                $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').self::imageClasses($element).'" loading="lazy" decoding="async" src="'
+                    .$assetPrefix.$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
+                break;
+            case 'button':
+                $html.='<div class="vl-align-'.$element['align'].'"><a class="structured-button vl-button-'.$element['variant']
+                    .'" href="'.Layout::escape($element['target']).'">'.Layout::escape($element['label']).'</a></div>';
+                break;
+            case 'gallery':
+                $html.='<div class="structured-gallery vl-gallery-'.$element['columns'].' vl-gap-'.$element['gap'].'">';
+                foreach ($element['items'] as $image) {
+                    if (!in_array($image['asset_id'],$publicAssetIds,true)) continue;
+                    $html.='<img loading="lazy" decoding="async" src="'.$assetPrefix.$image['asset_id'].'" alt="'.Layout::escape($image['alt']).'">';
+                }
+                $html.='</div>';
+                break;
+            case 'divider':
+                $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
+                    .' vl-color-'.$element['color'].'">';
+                break;
+            case 'container':
+                $html.='<div class="structured-container vl-container-'.$element['direction'].' vl-gap-'.$element['gap']
+                    .' vl-pad-'.$element['padding'].' vl-bg-'.$element['background'].'">';
+                foreach ($element['elements'] as $child) {
+                    $html.='<div class="structured-container-item">'.self::renderElement($child,$publicAssetIds,$assetPrefix).'</div>';
+                }
+                $html.='</div>';
+                break;
+            case 'spacer':
+                $html.='<div class="structured-spacer vl-height-'.$element['height'].'" aria-hidden="true"></div>';
+                break;
+        }
+        return $html;
+    }
+
     /** @param list<int> $publicAssetIds */
     public static function render(array $document,array $publicAssetIds=[],?int $pageId=null,?string $region=null): string
     {
@@ -76,43 +125,7 @@ final class VisualLayoutRenderer
             }
             foreach ($row['columns'] as $column) {
                 $html.='<div class="structured-column vl-col-'.$column['width'].'">';
-                foreach ($column['elements'] as $element) {
-                    switch ($element['type']) {
-                        case 'text':
-                            $tag=($element['heading']??'body')==='body'?'div':$element['heading'];
-                            $html.='<'.$tag.' class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
-                                .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
-                                .' vl-weight-'.($element['weight']??'normal')
-                                .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'')
-                                .self::responsiveClasses($element,'size').'">'
-                                .Layout::escape($element['text']).'</'.$tag.'>';
-                            break;
-                        case 'image':
-                            if (!in_array($element['asset_id'],$publicAssetIds,true)) break;
-                            $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').self::imageClasses($element).'" loading="lazy" decoding="async" src="'
-                                .$assetPrefix.$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
-                            break;
-                        case 'button':
-                            $html.='<div class="vl-align-'.$element['align'].'"><a class="structured-button vl-button-'.$element['variant']
-                                .'" href="'.Layout::escape($element['target']).'">'.Layout::escape($element['label']).'</a></div>';
-                            break;
-                        case 'gallery':
-                            $html.='<div class="structured-gallery vl-gallery-'.$element['columns'].' vl-gap-'.$element['gap'].'">';
-                            foreach ($element['items'] as $image) {
-                                if (!in_array($image['asset_id'],$publicAssetIds,true)) continue;
-                                $html.='<img loading="lazy" decoding="async" src="'.$assetPrefix.$image['asset_id'].'" alt="'.Layout::escape($image['alt']).'">';
-                            }
-                            $html.='</div>';
-                            break;
-                        case 'divider':
-                            $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
-                                .' vl-color-'.$element['color'].'">';
-                            break;
-                        case 'spacer':
-                            $html.='<div class="structured-spacer vl-height-'.$element['height'].'" aria-hidden="true"></div>';
-                            break;
-                    }
-                }
+                foreach ($column['elements'] as $element) $html.=self::renderElement($element,$publicAssetIds,$assetPrefix);
                 $html.='</div>';
             }
             $html.='</div>';
