@@ -30,6 +30,28 @@ final class VisualLayoutRenderer
         return implode("\n",$rules);
     }
 
+    private static function responsiveClasses(array $element,string $suffix): string
+    {
+        $classes='';
+        foreach (['tablet','phone'] as $device) {
+            $key=$device.'_'.$suffix;
+            if (isset($element[$key])) $classes.=' vl-'.$key.'-'.$element[$key];
+        }
+        return $classes;
+    }
+
+    private static function imageClasses(array $element): string
+    {
+        $classes=self::responsiveClasses($element,'width');
+        foreach (['rotation','offset_x','offset_y','layer','radius'] as $key) {
+            if (isset($element[$key])) {
+                $n=$element[$key];
+                $classes.=' vl-'.$key.'-'.($n<0?'n'.abs($n):'p'.$n);
+            }
+        }
+        return $classes;
+    }
+
     /** @param list<int> $publicAssetIds */
     public static function render(array $document,array $publicAssetIds=[],?int $pageId=null): string
     {
@@ -40,7 +62,9 @@ final class VisualLayoutRenderer
         foreach ($layout['rows'] as $row) {
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
                 .' vl-pad-'.($row['padding']??0)
-                .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'').'">';
+                .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'')
+                .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
+                .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'').'">';
             if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$publicAssetIds,true)) {
                 $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
                     .' vl-opacity-'.($row['background_opacity']??100).'" src="'.$assetPrefix.$row['background_asset_id']
@@ -55,12 +79,13 @@ final class VisualLayoutRenderer
                             $html.='<'.$tag.' class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
                                 .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
                                 .' vl-weight-'.($element['weight']??'normal')
-                                .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'').'">'
+                                .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'')
+                                .self::responsiveClasses($element,'size').'">'
                                 .Layout::escape($element['text']).'</'.$tag.'>';
                             break;
                         case 'image':
                             if (!in_array($element['asset_id'],$publicAssetIds,true)) break;
-                            $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').'" loading="lazy" decoding="async" src="'
+                            $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').self::imageClasses($element).'" loading="lazy" decoding="async" src="'
                                 .$assetPrefix.$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
                             break;
                         case 'button':
