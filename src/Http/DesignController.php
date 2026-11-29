@@ -20,6 +20,7 @@ use AdultCore\Design\VisualSectionLibrary;
 use AdultCore\Design\VisualLayoutHistory;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\GlobalVisualLayoutHistory;
+use AdultCore\Design\VisualNavigation;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -95,6 +96,22 @@ final class DesignController
                     }
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['navigation_save','navigation_publish','navigation_reset'],true)) {
+                    $revision=$_POST['navigation_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid navigation revision.');
+                    $navigation=new VisualNavigation($pdo);
+                    if ($_POST['design_action']==='navigation_save') {
+                        $json=$_POST['navigation_json']??null;
+                        if (!is_string($json)) throw new RuntimeException('Invalid navigation draft.');
+                        $navigation->save($json,$revision);
+                    } else {
+                        if (($_POST['confirm_navigation']??null)!=='1') throw new RuntimeException('Confirm navigation publication first.');
+                        if ($_POST['design_action']==='navigation_publish') $navigation->publish($revision);
+                        else $navigation->reset($revision);
+                    }
+                    header('Location: /admin/design?navigation=1&result=navigation-updated',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['global_layout_draft','global_layout_publish','global_layout_unpublish'],true)) {
                     $region=GlobalVisualLayouts::region($_POST['layout_region']??null);
@@ -206,6 +223,10 @@ final class DesignController
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (($_GET['navigation']??null)==='1') {
+                $this->render(200,'Visual navigation',$this->navigationEditor($pdo));
+                return;
             }
             if (array_key_exists('layout_region',$_GET)) {
                 $region=GlobalVisualLayouts::region($_GET['layout_region']);
@@ -410,6 +431,43 @@ final class DesignController
         return $id;
     }
 
+    private function navigationEditor(PDO $pdo): string
+    {
+        if (!VisualNavigation::installed($pdo)) return '<p>Apply the navigation migration in <a href="/admin/setup">Site setup</a>.</p>';
+        $nav=new VisualNavigation($pdo);
+        $draft=$nav->load();
+        $csrf=self::e(AdminSession::csrf());
+        $html='<section class="panel"><h2>Custom navigation</h2><p>Choose and reorder public pages, or customize their labels. Home, account and membership links remain available. Saving does not change the live menu.</p>'
+            .'<p><a href="/admin/design">Return to Design Studio</a></p>'
+            .'<p>'.($draft['published_revision']===null?'Default page menu active.':'Custom menu revision '.$draft['published_revision'].' active.').'</p>'
+            .'<form method="post" action="/admin/design" data-visual-navigation>'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="design_action" value="navigation_save">'
+            .'<input type="hidden" name="navigation_revision" value="'.$draft['revision'].'">'
+            .'<input type="hidden" name="navigation_json" value="'.self::e(json_encode($draft['items'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'">'
+            .'<label>Choose a page <select data-nav-page><option value="">Select page</option>';
+        foreach ($nav->candidates() as $page) {
+            $id=(int)$page['id'];
+            if ($id>9007199254740991) continue;
+            $html.='<option value="'.$id.'">'.self::e((string)$page['title']).'</option>';
+        }
+        $html.='</select></label><button type="button" class="button-secondary" data-nav-add>Add link</button>'
+            .'<div data-nav-items></div><p role="status" data-nav-status></p>'
+            .'<button type="submit" class="install-button" data-nav-save disabled>Save private menu</button></form>'
+            .'<script defer src="/assets/visual-navigation.js"></script></section>';
+        $html.='<section class="panel"><h2>Navigation publication</h2><p>Publishes the last saved menu. Hidden or unpublished pages are omitted automatically.</p>'
+            .'<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
+            .'<input type="hidden" name="design_action" value="navigation_publish"><input type="hidden" name="navigation_revision" value="'.$draft['revision'].'">'
+            .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Publish the saved menu across public pages (an empty menu shows Home only).</label>'
+            .'<button type="submit" class="install-button">Publish saved menu</button></form>';
+        if ($draft['published_revision']!==null) {
+            $html.='<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="design_action" value="navigation_reset"><input type="hidden" name="navigation_revision" value="'.$draft['published_revision'].'">'
+                .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Restore default page menu without deleting custom draft.</label>'
+                .'<button type="submit" class="button-secondary">Restore default navigation</button></form>';
+        }
+        return $html.'</section>';
+    }
+
     private function layoutEditor(PDO $pdo, DesignRepository $repo, ?int $pageId=null, ?string $region=null): string
     {
         if (!VisualLayoutDrafts::installed($pdo)) {
@@ -432,7 +490,8 @@ final class DesignController
             .'<h2>Visual page builder'.($region!==null?' — Shared '.ucfirst($region):($page===null?' — Homepage':' — '.self::e((string)$page['title']))).'</h2>'
             .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
             .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a>'
-            .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'').'</p>'
+            .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'')
+            .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'').'</p>'
             .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
