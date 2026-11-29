@@ -51,7 +51,7 @@ final class VisualLayoutPublication
             if (isset($row['background_asset_id'])) $ids[$row['background_asset_id']]=$row['background_asset_id'];
             foreach ($row['columns'] as $column) foreach (VisualLayout::walkElements($column['elements']) as $element) {
                 if ($element['type']==='image') $ids[$element['asset_id']]=$element['asset_id'];
-                if ($element['type']==='gallery') foreach ($element['items'] as $item) $ids[$item['asset_id']]=$item['asset_id'];
+                if (in_array($element['type'],['gallery','carousel'],true)) foreach ($element['items'] as $item) $ids[$item['asset_id']]=$item['asset_id'];
             }
         }
         return array_values($ids);
