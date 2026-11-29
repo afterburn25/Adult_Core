@@ -91,3 +91,7 @@ The internal `PackageStore::applyUpdate()` and `rollbackUpdate()` operations now
 ### Administrator update confirmation
 
 After previewing a signed ZIP in `/admin/packages`, re-select the identical ZIP in the separate apply form and explicitly confirm replacement. The server compares the full preview identity (type, ID, publisher, current/proposed version and exact ZIP SHA-256) under the package lock. A disabled updated package can show its independently verified prior version and a separately confirmed restore form; stale version requests fail closed. Both actions require a recent password-authenticated manager session and existing role/CSRF checks. No uploaded code is executed. Interrupted update repair and retirement of retained versions are still unavailable.
+
+### Real HTTP acceptance fixture
+
+The disposable MySQL/MariaDB HTTP suite now exercises the actual multipart administrator upload, read-only preview, exact-archive confirmed update and version-bound rollback routes with ephemeral publisher keys and synthetic text payloads. It checks anonymous, moderator, CSRF, incompatible edition, missing confirmation, changed ZIP and stale/replayed requests; compares installed, retained and restored bytes and registry state. This uses the local PHP server and disposable SQL, not real-host or independent security certification. No executable extensions or crash repair are enabled.
