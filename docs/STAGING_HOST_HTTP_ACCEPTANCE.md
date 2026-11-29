@@ -53,3 +53,7 @@ python3 tests/staging_host_audit_tests.py
 ```
 
 Tests cover unsafe URL/DNS handling, mixed private/public DNS answers, redirect traps, private exposure, MIME/header correctness, transport failures and a real PHP development-server **preinstall** HTTP round trip. They use a synthetic transport and localhost solely in the test harness; CI never contacts a real staging host. For real HTTPS verification you must run the opt-in command against an operator-owned host with a valid certificate.
+
+### Host acceptance transport hardening
+
+Only global unicast addresses are eligible for DNS pinning; multicast, reserved and IPv4-mapped IPv6 answers are refused. The TLS context explicitly requires TLS 1.2 or newer and verifies the hostname. Duplicate Location, Content-Type and X-Content-Type-Options fields cannot be used to satisfy their controls; stylesheet checks require the exact CSS media type (parameters are allowed). These are offline-tested diagnostic safeguards, not actual hosting acceptance.
