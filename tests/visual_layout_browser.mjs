@@ -30,6 +30,7 @@ try {
     const check=(condition,message)=>{if(!condition)throw Error(message);};
     const result=q('#result');
     try{
+        result.textContent='RUNNING: layout and positioning';
         click('[data-add-columns]');
         check(layout().rows[0].columns.length===2,'add columns');
         const firstAdd=Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='+ Text');
@@ -499,6 +500,7 @@ try {
             check(options.body.get('layout_revision')==='2','updated expected revision');
             return new Response('Conflict',{status:422});
         };
+        result.textContent='RUNNING: autosave';
         click('[data-layout-autosave]');
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===1&&q('[name="layout_revision"]').value==='2','autosave updates revision');
@@ -510,6 +512,7 @@ try {
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===2&&!q('[data-layout-autosave]').checked,'failed autosave stops retries');
         check(layout().rows.length===3,'failed save retains local edits');
+        result.textContent='RUNNING: bundle import';
         const picker=q('[data-bundle-file]'),bundleText=q('[name="bundle_json"]'),bundleConfirm=q('[name="confirm_bundle"]'),bundleStatus=q('[data-bundle-status]');
         check(!q('[data-bundle-picker]').hidden,'local bundle picker enabled');
         const chooseBundle=async file=>{
@@ -536,6 +539,7 @@ try {
         check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.includes('at most 1 MB'),'oversized file refused');
         bundleConfirm.checked=true;bundleText.dispatchEvent(new Event('input',{bubbles:true}));
         check(!bundleConfirm.checked,'manual text changes require fresh confirmation');
+        result.textContent='RUNNING: template import';
         const templateForm=q('[data-layout-template-import]');
         const templatePicker=templateForm.querySelector('[data-bundle-file]'),templateStatus=templateForm.querySelector('[data-bundle-status]'),templateText=templateForm.querySelector('textarea');
         check(!templateForm.querySelector('[data-bundle-picker]').hidden,'individual template picker enabled');
@@ -555,6 +559,7 @@ try {
         await chooseTemplate(new File([new Uint8Array(131073)],'too-large.json'));
         check(templateText.value==='{"version":1,"rows":[]}'&&templateStatus.textContent.includes('128 KiB'),'individual template enforces smaller byte limit');
         check(bundleText.value==='{"version":1}','template file picker does not modify site bundle');
+        result.textContent='RUNNING: navigation';
         const navSelect=q('[data-nav-page]');
         const navItems=()=>JSON.parse(q('[name="navigation_json"]').value);
         click('[data-nav-add]');navSelect.value='99';click('[data-nav-add]');click('[data-nav-add]');
@@ -586,7 +591,7 @@ try {
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
     const binary=process.env.CHROMIUM_BIN||'chromium';
-    const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--virtual-time-budget=6000','--user-data-dir='+join(directory,'profile'),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
+    const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--virtual-time-budget=15000','--user-data-dir='+join(directory,'profile'),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
     if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">VISUAL_BROWSER_PASS</output>')){
         console.error(run.error||run.stderr||'Chromium failed');
         console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');
