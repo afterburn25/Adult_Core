@@ -494,6 +494,49 @@ try {
     $pdo->prepare('UPDATE ac_visual_layout_drafts SET revision=2,layout_json=? WHERE id=1')->execute([$layoutJson]);
     \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
 
+
+    \AdultCore\Design\GlobalVisualLayouts::migrate($pdo);
+    $global=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+    if ($global->snapshot('header')!==null||$global->snapshot('footer')!==null
+        ||$global->load('header')!==['revision'=>1,'layout'=>\AdultCore\Design\VisualLayout::empty()]) {
+        throw new RuntimeException('Global layout migration changed public site.');
+    }
+    $global->save('header',$layoutJson,1);
+    $global->publish('header',2);
+    $footerLayout=$newLayout;
+    $footerLayout['rows'][0]['columns'][0]['elements'][0]['text']='Footer fixture';
+    $global->save('footer',json_encode($footerLayout,JSON_THROW_ON_ERROR),1);
+    \AdultCore\Design\GlobalVisualLayouts::migrate($pdo);
+    if ($global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]||$global->snapshot('footer')!==null
+        ||$global->load('footer')!==['revision'=>2,'layout'=>$footerLayout]) {
+        throw new RuntimeException('Global region draft or publication was not isolated.');
+    }
+    $refused=false;
+    try {$global->save('header',$layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Stale global draft overwrite accepted.');
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $globalAsset=(int)$pdo->lastInsertId();
+    $footerLayout['rows'][0]['background_asset_id']=$globalAsset;
+    $global->save('footer',json_encode($footerLayout,JSON_THROW_ON_ERROR),2);
+    $refused=false;
+    try {$global->publish('footer',3);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'not approved');}
+    if (!$refused||$global->publicAsset('footer',$globalAsset)!==null) throw new RuntimeException('Private global image exposed.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$globalAsset]);
+    $global->publish('footer',3);
+    if ($global->publicAsset('footer',$globalAsset)===null||$global->publicAsset('header',$globalAsset)!==null) {
+        throw new RuntimeException('Global image authorization is not region scoped.');
+    }
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=0 WHERE id=?')->execute([$globalAsset]);
+    if ($global->publicAsset('footer',$globalAsset)!==null) throw new RuntimeException('Revoked global asset still exposed.');
+    $global->unpublish('footer',3);
+    if ($global->snapshot('footer')!==null||$global->load('footer')!==['revision'=>3,'layout'=>$footerLayout]
+        ||$global->snapshot('header')!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Global unpublish modified draft or another region.');
+    }
+    $global->unpublish('header',2);
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$globalAsset]);
+
     $testCards=HighlightSchema::defaults();
     $testCards[0]=['title'=>'Owner-made highlight','body'=>'Site-local title and text'];
     $cardsRepo=new DesignRepository($pdo);
