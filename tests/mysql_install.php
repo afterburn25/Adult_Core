@@ -411,6 +411,48 @@ try {
     if ($design->publicAsset($assetId)===null) throw new RuntimeException('Approved selected image inaccessible after publication.');
     $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
     if ($design->publicAsset($assetId)!==null) throw new RuntimeException('Draft unpublishing failed to revoke image.');
+
+    \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
+    $publication=new \AdultCore\Design\VisualLayoutPublication($pdo);
+    if ($publication->snapshot()!==null) throw new RuntimeException('Migration unexpectedly published private draft.');
+    $publication->publish(2);
+    if ($publication->snapshot()!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Saved layout snapshot missing.');
+    $pdo->prepare("INSERT INTO ac_design_assets (filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $layoutImage=(int)$pdo->lastInsertId();
+    $withImage=$newLayout;
+    $withImage['rows'][0]['columns'][0]['elements'][]=['type'=>'image','asset_id'=>$layoutImage,'width'=>80,'alt'=>'Decorative test image'];
+    $drafts->save(json_encode($withImage,JSON_THROW_ON_ERROR),2);
+    \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
+    if ($publication->snapshot()!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Draft save or repeat migration changed public snapshot.');
+    foreach ([2,3] as $revision) {
+        $refused=false;
+        try {$publication->publish($revision);} catch (RuntimeException $e) {
+            $refused=str_contains($e->getMessage(),$revision===2?'another session':'not approved');
+        }
+        if (!$refused) throw new RuntimeException('Stale or private-image publication accepted.');
+    }
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$layoutImage]);
+    $pdo->exec("UPDATE ac_pages SET status='published' WHERE slug='home'");
+    if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Private draft reference granted public delivery.');
+    $publication->publish(3);
+    if ($publication->snapshot()!==['revision'=>3,'layout'=>$withImage]||$design->publicAsset($layoutImage)===null) {
+        throw new RuntimeException('Published approved decorative asset inaccessible.');
+    }
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=0 WHERE id=?')->execute([$layoutImage]);
+    if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Publication bypassed revoked public flag.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$layoutImage]);
+    $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
+    if ($design->publicAsset($layoutImage)!==null) throw new RuntimeException('Unpublished homepage exposed layout image.');
+    $pdo->exec("UPDATE ac_pages SET status='published' WHERE slug='home'");
+    $publication->unpublish(3);
+    if ($publication->snapshot()!==null||$design->publicAsset($layoutImage)!==null||$drafts->load()!==['revision'=>3,'layout'=>$withImage]) {
+        throw new RuntimeException('Removing published snapshot failed to retain private draft or revoke public image.');
+    }
+    $drafts->save($layoutJson,3);
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$layoutImage]);
+    $pdo->exec("UPDATE ac_pages SET status='draft' WHERE slug='home'");
+
     MemberSchema::migrate($pdo);
     MemberSchema::migrate($pdo);
     StaffSchema::migrate($pdo);
