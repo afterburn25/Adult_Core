@@ -23,6 +23,8 @@ Only `VERSION`, `src/**`, `public/**`, and `config/editions/**` are included in 
 
 The check refuses same-version or older candidates, changes to current signed runtime files, path/symlink conflicts, unexpected unsigned runtime files (including JavaScript, nested server policy and edition declarations), and candidates that would remove a signed runtime file. It reauthenticates the candidate ZIP, reruns staged-tree verification, and reports exact prospective runtime additions and replacements. For customer privacy, it does not enumerate or inspect unrelated private storage files.
 
+The **installed baseline integrity scan** now hashes each installed runtime file through an open file handle after comparing its regular-file inode to a fresh `lstat()`. It refuses hard links even when their bytes match the signed release, bounds each read and total installed signed source bytes, and checks inode, mode, link count, size and timestamps after the read. Unlike a private staging area, ordinary installed `public/` files may legitimately be world-readable; this check does **not** demand `0600` on web assets. A point-in-time read does not stop concurrent PHP requests, deployments or database writers and does not authorize activation.
+
 ## Acceptance and limitations
 
 ```sh
