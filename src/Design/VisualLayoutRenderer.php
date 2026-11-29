@@ -93,6 +93,24 @@ final class VisualLayoutRenderer
                 $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
                     .' vl-color-'.$element['color'].'">';
                 break;
+            case 'tabs':
+                $html.='<div class="structured-tabs vl-tabs-'.$element['variant'].'" data-visual-tabs>';
+                foreach ($element['items'] as $item) {
+                    $html.='<section data-tab-panel><h3 data-tab-title>'.Layout::escape($item['title'])
+                        .'</h3><div class="structured-widget-body">'.Layout::escape($item['body']).'</div></section>';
+                }
+                $html.='</div>';
+                break;
+            case 'carousel':
+                $slides='';
+                foreach ($element['items'] as $image) {
+                    if (!in_array($image['asset_id'],$publicAssetIds,true)) continue;
+                    $slides.='<div class="structured-carousel-slide"><img loading="lazy" decoding="async" src="'
+                        .$assetPrefix.$image['asset_id'].'" alt="'.Layout::escape($image['alt']).'"></div>';
+                }
+                if ($slides!=='') $html.='<div class="structured-carousel vl-carousel-height-'.$element['height']
+                    .' vl-carousel-'.$element['fit'].'" data-visual-carousel><div class="structured-carousel-track" tabindex="0" aria-label="Image carousel, scroll to browse">'.$slides.'</div></div>';
+                break;
             case 'accordion':
                 $html.='<div class="structured-accordion vl-accordion-'.$element['variant'].'">';
                 foreach ($element['items'] as $item) {
