@@ -46,14 +46,8 @@ final class VisualLayoutDrafts
         if ($revision<1||$revision>=4294967295) throw new RuntimeException('Invalid draft revision.');
         $layout=VisualLayout::decode($json);
         $assets=new DesignRepository($this->pdo);
-        $seen=[];
-        foreach ($layout['rows'] as $row) foreach ($row['columns'] as $col) foreach ($col['elements'] as $element) {
-            if ($element['type']!=='image') continue;
-            $id=$element['asset_id'];
-            if (!isset($seen[$id])) {
-                if ($assets->asset($id)===null) throw new RuntimeException('Choose an existing local design image.');
-                $seen[$id]=true;
-            }
+        foreach (VisualLayoutPublication::imageIds($layout) as $id) {
+            if ($assets->asset($id)===null) throw new RuntimeException('Choose an existing local design image.');
         }
         $canonical=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($canonical)>VisualLayout::MAX_BYTES) throw new RuntimeException('Layout is too large.');
