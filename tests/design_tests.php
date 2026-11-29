@@ -429,4 +429,11 @@ designCheck($rejected,'Unknown shared layout region rejected');
 designCheck(str_contains($source,'global_layout_draft')&&str_contains($source,'global_layout_publish')
     &&str_contains($source,'layout_region=header')&&str_contains($source,'layout_region=footer'),
     'Shared region editor and explicit publication controls connected');
+
+designCheck(str_contains($source,'GlobalVisualLayoutHistory($pdo))->restore($region,$revision,$source)')
+    &&str_contains($source,'saveFromDraft($pageId,$revision,$row,$name,$region)')
+    &&str_contains($source,"'Ambiguous layout scope.'"),
+    'Shared region history and section actions explicitly preserve scope');
+designCheck(\AdultCore\Design\GlobalVisualLayoutHistory::RETAIN===30,
+    'Shared regions retain a bounded private revision history');
 echo "Passed $checks visual-design safety checks.\n";
