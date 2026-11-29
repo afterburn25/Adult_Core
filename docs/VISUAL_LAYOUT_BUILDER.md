@@ -11,6 +11,14 @@ This shared Lite/Pro feature provides a structured homepage and individual CMS p
 5. Use Desktop, Tablet or Phone and Clean preview to inspect the draft. The previews simulate content widths; they are not full browser emulation.
 6. Choose **Save private draft**. Changes are saved with a revision check, so a stale tab cannot silently overwrite another administrator's changes.
 
+## Reusable sections and workspace
+
+- Save the page draft before copying a row to the private section library. Choose the saved row and a name, then select **Save reusable section**.
+- Insert a saved section into any page from the builder toolbar. Each inserted section is an independent editable copy; removing the library entry does not delete inserted copies.
+- Use **Expand editor** for a larger editing workspace; Escape restores the normal view.
+- Drag the palette's text, image, spacer or divider into a column to insert it at that position. Column add buttons remain available for keyboard and touch users.
+- The library is limited to 50 named sections and 16 KiB per saved section. Its data is included in the encrypted database recovery tests.
+
 ## Publication
 
 The publication panel is separate from the editor. It publishes only the most recently saved draft, not changes that are still in the browser.
@@ -25,4 +33,4 @@ The publication panel is separate from the editor. It publishes only the most re
 
 The builder supports the homepage and existing CMS pages. Each non-home page is keyed by its stable page ID, so renaming its slug does not lose its draft. Removing that page deletes its layout. The shared site header/footer, title and navigation remain managed by existing controls. Non-home public images use page-scoped delivery URLs and cannot be authorized by another page's draft. The bounded data format supports 30 rows, six columns per row, 20 elements per column, 200 elements total and 128 KiB of JSON. No executable templates, arbitrary HTML/CSS or external image URLs are accepted. Previous version-one drafts remain compatible with optional appearance fields.
 
-Regression coverage includes layout validation, safe rendering, repeatable SQL migrations, stale writes, publication isolation, decorative asset revocation and encrypted backup/restore of draft and published revisions. Browser-level interaction testing and production deployment verification remain separate release gates.
+Regression coverage includes layout validation, safe rendering, repeatable SQL migrations, stale writes, publication isolation, decorative asset revocation and encrypted backup/restore of draft and published revisions. A separate Chromium smoke workflow exercises the editor using a synthetic local fixture. Run it from a checkout with Node.js and Chromium using `CHROMIUM_BIN=chromium node tests/visual_layout_browser.mjs`. This is not a replacement for full authenticated browser, touch-device and production deployment verification.
