@@ -423,7 +423,7 @@ try {
         ->execute([bin2hex(random_bytes(20)).'.png']);
     $pageAsset=(int)$pdo->lastInsertId();
     $pageWithImage=$secondLayout;
-    $pageWithImage['rows'][0]['columns'][0]['elements'][]=['type'=>'image','asset_id'=>$pageAsset,'width'=>80,'alt'=>'Page decoration'];
+    $pageWithImage['rows'][0]['columns'][0]['elements'][]=['type'=>'gallery','items'=>[['asset_id'=>$pageAsset,'alt'=>'Page decoration']],'columns'=>2,'gap'=>12];
     $pageLayouts->save($pageOne,json_encode($pageWithImage,JSON_THROW_ON_ERROR),2);
     $refused=false;
     try {$pageLayouts->publish($pageOne,3);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'not approved');}
@@ -531,7 +531,12 @@ try {
         ->execute([bin2hex(random_bytes(20)).'.png']);
     $layoutImage=(int)$pdo->lastInsertId();
     $withImage=$newLayout;
-    $withImage['rows'][0]['columns'][0]['elements'][]=['type'=>'image','asset_id'=>$layoutImage,'width'=>80,'alt'=>'Decorative test image'];
+    $withImage['rows'][0]['columns'][0]['elements'][]=['type'=>'gallery','items'=>[['asset_id'=>$layoutImage,'alt'=>'Decorative test image']],'columns'=>2,'gap'=>12];
+    $missingGallery=$withImage;
+    $missingGallery['rows'][0]['columns'][0]['elements'][1]['items'][]=['asset_id'=>9007199254740991,'alt'=>'Missing'];
+    $refused=false;
+    try {$drafts->save(json_encode($missingGallery,JSON_THROW_ON_ERROR),2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'existing local design image');}
+    if (!$refused||$drafts->load()['revision']!==2) throw new RuntimeException('Missing gallery image was accepted.');
     $drafts->save(json_encode($withImage,JSON_THROW_ON_ERROR),2);
     \AdultCore\Design\VisualLayoutPublication::migrate($pdo);
     if ($publication->snapshot()!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Draft save or repeat migration changed public snapshot.');
