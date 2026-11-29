@@ -236,6 +236,29 @@ rmdir($fixtureRoot . '/config');
 rmdir($fixtureRoot . '/storage');
 rmdir($fixtureRoot);
 
+// Production/real-domain installers must never trust proxy-forwarded TLS
+// metadata or a loopback proxy's REMOTE_ADDR to accept HTTP credentials.
+assertCheck('Trusted server HTTPS flag permits credential submission',
+    InstallInput::secureRequest([
+        'HTTPS'=>'on', 'REMOTE_ADDR'=>'203.0.113.9',
+        'SERVER_NAME'=>'staging.example.test','HTTP_HOST'=>'staging.example.test',
+    ]));
+assertCheck('Trusted server HTTPS=1 permits credential submission',
+    InstallInput::secureRequest(['HTTPS'=>'1','HTTP_HOST'=>'staging.example.test']));
+foreach ([
+    ['HTTPS'=>'off','REMOTE_ADDR'=>'127.0.0.1','SERVER_NAME'=>'127.0.0.1',
+        'HTTP_HOST'=>'staging.example.test','HTTP_X_FORWARDED_PROTO'=>'https'],
+    ['HTTPS'=>'off','REMOTE_ADDR'=>'203.0.113.9','SERVER_NAME'=>'staging.example.test',
+        'HTTP_HOST'=>'127.0.0.1'],
+    ['HTTPS'=>'off','REMOTE_ADDR'=>'127.0.0.1','SERVER_NAME'=>'0.0.0.0',
+        'HTTP_HOST'=>'127.0.0.1'],
+    ['HTTPS'=>'off','REMOTE_ADDR'=>'127.0.0.1','SERVER_NAME'=>'127.0.0.1',
+        'HTTP_HOST'=>'127.0.0.1'],
+] as $server) {
+    assertCheck('Non-HTTPS request never gains CLI or forwarded-header exemption',
+        !InstallInput::secureRequest($server));
+}
+
 $goodInput = [
     'license_key' => 'ABCD-EF12-3456-7890', 'license_domain' => 'example.test',
     'db_host' => 'localhost', 'db_port' => '3306', 'db_name' => 'test_db',

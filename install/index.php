@@ -39,9 +39,8 @@ foreach (glob($root . '/modules/*/module.json') ?: [] as $manifestPath) {
 }
 
 $remote = $_SERVER['REMOTE_ADDR'] ?? '';
-$localhost = in_array($remote, ['127.0.0.1', '::1'], true);
 $https = isset($_SERVER['HTTPS']) && in_array(strtolower((string) $_SERVER['HTTPS']), ['on', '1'], true);
-$secureRequest = $https || $localhost;
+$secureRequest = InstallInput::secureRequest($_SERVER);
 $errorMessage = null;
 $success = false;
 
@@ -142,7 +141,7 @@ if (!extension_loaded('session')) {
                     <?php foreach ($report['checks'] as $check): ?>
                         <div class="check"><span class="symbol <?= $check['pass'] ? 'good' : 'bad' ?>"><?= $check['pass'] ? '✓' : '×' ?></span><div><strong><?= html($check['name']) ?></strong><small><?= html($check['detail']) ?></small></div></div>
                     <?php endforeach; ?>
-                    <div class="check"><span class="symbol <?= $secureRequest ? 'good' : 'bad' ?>"><?= $secureRequest ? '✓' : '×' ?></span><div><strong>Secure installation connection</strong><small>HTTPS required for real domains (localhost allowed for testing).</small></div></div>
+                    <div class="check"><span class="symbol <?= $secureRequest ? 'good' : 'bad' ?>"><?= $secureRequest ? '✓' : '×' ?></span><div><strong>Secure installation connection</strong><small>HTTPS required for real domains (HTTP only on loopback PHP development server).</small></div></div>
                 </div>
             </section>
             <section class="panel">
