@@ -16,6 +16,7 @@ use AdultCore\Design\ThemeCatalog;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
+use AdultCore\Design\VisualSectionLibrary;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -91,6 +92,24 @@ final class DesignController
                     }
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['section_save','section_delete'],true)) {
+                    $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    if ($pageId!==null) (new PageVisualLayouts($pdo))->page($pageId);
+                    $library=new VisualSectionLibrary($pdo);
+                    if ($_POST['design_action']==='section_save') {
+                        $revision=$_POST['layout_revision']??null;
+                        $row=$_POST['section_row']??null;
+                        $name=$_POST['section_name']??null;
+                        $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                        $row=is_string($row)?filter_var($row,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>29]]):false;
+                        if (!is_int($revision)||!is_int($row)||!is_string($name)) throw new RuntimeException('Invalid section selection.');
+                        $library->saveFromDraft($pageId,$revision,$row,$name);
+                    } else {
+                        if (($_POST['confirm_delete']??null)!=='1') throw new RuntimeException('Confirm section removal first.');
+                        $library->delete(self::layoutPageId($_POST['section_id']??null));
+                    }
+                    header('Location: /admin/design?'.($pageId===null?'':'layout_page='.$pageId.'&').'result=section-updated#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['page_layout_publish','page_layout_unpublish'],true)) {
                     if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the saved layout action first.');
@@ -346,6 +365,8 @@ final class DesignController
         } else {
             $draft=(new VisualLayoutDrafts($pdo))->load();
         }
+        $sections=(new VisualSectionLibrary($pdo))->all();
+        $sectionReady=VisualSectionLibrary::installed($pdo);
         $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor>'
             .'<h2>Visual page builder'.($page===null?' — Homepage':' — '.self::e((string)$page['title'])).'</h2>'
@@ -373,7 +394,15 @@ final class DesignController
             if ($id>9007199254740991) continue;
             $html.='<option value="'.$id.'">Image #'.$id.((int)$asset['public_ok']===1?' — public-safe':' — private preview').'</option>';
         }
-        $html.='</select></label><div class="visual-toolbar visual-preview-controls" aria-label="Layout preview">'
+        $html.='</select></label>';
+        if ($sections!==[]) {
+            $html.='<div class="visual-toolbar"><label>Reusable section <select data-section-choice><option value="">Select a saved section</option>';
+            foreach ($sections as $section) {
+                $html.='<option value="'.$section['id'].'" data-section-row="'.self::e(json_encode($section['row'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'">'.self::e($section['name']).'</option>';
+            }
+            $html.='</select></label><button class="button-secondary" type="button" data-section-insert>Insert saved section</button></div>';
+        }
+        $html.='<div class="visual-toolbar visual-preview-controls" aria-label="Layout preview">'
             .'<button class="button-secondary" type="button" data-preview-size="desktop" aria-pressed="true">Desktop</button>'
             .'<button class="button-secondary" type="button" data-preview-size="tablet" aria-pressed="false">Tablet</button>'
             .'<button class="button-secondary" type="button" data-preview-size="phone" aria-pressed="false">Phone</button>'
@@ -383,6 +412,36 @@ final class DesignController
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
+        if ($sectionReady) {
+            $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
+            $csrf=self::e(AdminSession::csrf());
+            $html.='<section class="panel"><h2>Reusable section library</h2><p>Save a row from the last saved draft. Inserting a section creates an independent editable copy.</p>';
+            if (($_GET['result']??null)==='section-updated') $html.='<p role="status">Section library updated.</p>';
+            if ($draft['revision']>0 && $draft['layout']['rows']!==[]) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="design_action" value="section_save">'.$pageField
+                    .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+                    .'<label>Saved row <select name="section_row" required>';
+                foreach ($draft['layout']['rows'] as $index=>$row) {
+                    $html.='<option value="'.$index.'">Row '.($index+1).' ('.count($row['columns']).' columns)</option>';
+                }
+                $html.='</select></label><label>Section name <input name="section_name" maxlength="80" required></label>'
+                    .'<button class="button-secondary" type="submit">Save reusable section</button></form>';
+            }
+            if ($sections!==[]) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="design_action" value="section_delete">'.$pageField
+                    .'<label>Saved section <select name="section_id" required>';
+                foreach ($sections as $section) $html.='<option value="'.$section['id'].'">'.self::e($section['name']).'</option>';
+                $html.='</select></label><label><input type="checkbox" name="confirm_delete" value="1" required> Remove from library (existing inserted copies remain).</label>'
+                    .'<button class="button-secondary" type="submit">Remove saved section</button></form>';
+            }
+            $html.='</section>';
+        } else {
+            $html.='<p>Apply the reusable section library migration in Site setup to save sections.</p>';
+        }
         $publicationReady=$pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo);
         if ($publicationReady) {
             $snapshot=$pageId===null?(new VisualLayoutPublication($pdo))->snapshot():(new PageVisualLayouts($pdo))->snapshot($pageId,false);
