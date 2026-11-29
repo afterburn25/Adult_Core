@@ -99,6 +99,15 @@ try{
     PageNavigationSchema::migrate($pdo);
     PageHistorySchema::migrate($pdo);
     HighlightSchema::migrate($pdo);
+    \AdultCore\Design\VisualLayoutDrafts::migrate($pdo);
+    $layoutDrafts=new \AdultCore\Design\VisualLayoutDrafts($pdo);
+    $layoutDocument=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+        ['type'=>'text','text'=>'Private unsaved-to-public layout <draft>','size'=>28,'align'=>'center','font'=>'serif']
+    ]]],'gap'=>24,'background'=>'plum','padding'=>20]]];
+    $layoutDrafts->save(json_encode($layoutDocument,JSON_THROW_ON_ERROR),1);
+    $beforeLayoutRecovery=$layoutDrafts->load();
+    verifyRecovery($beforeLayoutRecovery===['revision'=>2,'layout'=>$layoutDocument],
+        'Private structured visual draft prepared for encrypted recovery');
     MemberEmailSchema::migrate($pdo);
     PasswordRecoverySchema::migrate($pdo);
     MemberSafetySchema::migrate($pdo);
@@ -474,6 +483,9 @@ try{
     verifyRecovery($afterHighlightRecovery===$beforeHighlightRecovery
         && HighlightSchema::installed($pdo),
         'Encrypted restore preserves customizable homepage card text and migration marker');
+    verifyRecovery(\AdultCore\Design\VisualLayoutDrafts::installed($pdo)
+        && (new \AdultCore\Design\VisualLayoutDrafts($pdo))->load()===$beforeLayoutRecovery,
+        'Encrypted recovery retains the exact private layout document and revision');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)
