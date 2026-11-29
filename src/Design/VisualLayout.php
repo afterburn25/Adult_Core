@@ -33,7 +33,7 @@ final class VisualLayout
         self::shape($value,['version','rows']);
         if ($value['version']!==self::VERSION) throw new RuntimeException('Unsupported layout version.');
         self::items($value['rows'],0,30);
-        $rows=[];$total=0;
+        $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
             self::shape($row,['columns','gap'],['background','padding']);
             self::items($row['columns'],1,6);
@@ -47,7 +47,12 @@ final class VisualLayout
                 $elements=[];
                 foreach ($column['elements'] as $element) {
                     if (++$total>200) throw new RuntimeException('Too many layout elements.');
-                    $elements[]=self::element($element);
+                    $normalizedElement=self::element($element);
+                    $images+=match($normalizedElement['type']) {
+                        'image'=>1,'gallery'=>count($normalizedElement['items']),default=>0
+                    };
+                    if ($images>200) throw new RuntimeException('Too many layout images.');
+                    $elements[]=$normalizedElement;
                 }
                 $columns[]=['width'=>$span,'elements'=>$elements];
             }
@@ -85,6 +90,30 @@ final class VisualLayout
                     'width'=>self::integer($value['width'],10,100),'alt'=>$value['alt']];
                 if (array_key_exists('align',$value)) $image['align']=self::choice($value['align'],['left','center','right']);
                 return $image;
+            case 'button':
+                self::shape($value,['type','label','target','variant','align']);
+                $label=$value['label'];
+                if (!is_string($label)||trim($label)===''||strlen($label)>120||preg_match('//u',$label)!==1
+                    ||preg_match('/[\x00-\x1f\x7f]/',$label)) throw new RuntimeException('Invalid button label.');
+                $target=$value['target'];
+                if (!is_string($target)||(!in_array($target,['/','/join','/members/login','/members','/members/library'],true)
+                    &&preg_match('#^/p/[a-z0-9][a-z0-9-]{0,79}$#D',$target)!==1)) {
+                    throw new RuntimeException('Choose a local page or membership destination.');
+                }
+                return ['type'=>'button','label'=>$label,'target'=>$target,
+                    'variant'=>self::choice($value['variant'],['solid','outline']),
+                    'align'=>self::choice($value['align'],['left','center','right'])];
+            case 'gallery':
+                self::shape($value,['type','items','columns','gap']);
+                self::items($value['items'],1,8);
+                $items=[];
+                foreach ($value['items'] as $item) {
+                    self::shape($item,['asset_id','alt']);
+                    $image=self::element(['type'=>'image','asset_id'=>$item['asset_id'],'alt'=>$item['alt'],'width'=>100]);
+                    $items[]=['asset_id'=>$image['asset_id'],'alt'=>$image['alt']];
+                }
+                return ['type'=>'gallery','items'=>$items,'columns'=>self::integer($value['columns'],1,4),
+                    'gap'=>self::integer($value['gap'],0,32)];
             case 'divider':
                 self::shape($value,['type','width','weight','color']);
                 return ['type'=>'divider','width'=>self::integer($value['width'],10,100),
