@@ -121,7 +121,7 @@ final class VisualPageTemplates
     {
         $result=[];
         foreach ($elements as $element) {
-            if (in_array($element['type'],['image','gallery'],true)) continue;
+            if (in_array($element['type'],['image','gallery','carousel'],true)) continue;
             if ($element['type']==='container') $element['elements']=self::portableElements($element['elements']);
             $result[]=$element;
         }
