@@ -98,6 +98,9 @@ try {
         && $calls[4]['domain'] === CwpStagingAudit::NEGATIVE_DOMAIN
         && $calls[4]['product_id'] === $sku);
     $assert('Report never includes the private key', !str_contains(json_encode($report, JSON_THROW_ON_ERROR), $key));
+    $assert('Report carries a bounded canonical UTC timestamp',
+        preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $report['checked_at'])===1
+        && abs((new DateTimeImmutable($report['checked_at']))->getTimestamp()-time())<=5);
 
     $reports=[];
     foreach (array_keys(CajunWebClient::products()) as $product) {
@@ -108,7 +111,27 @@ try {
         $reports[]=CwpStagingAudit::run($client,$key,$domain,$product);
     }
     $summary=CwpStagingAudit::summarizeReports($reports);
-    $assert('All four supplied report checks pass without certifying issuer or billing', $summary['all_reported_checks_passed'] && !$summary['issuer_evidence_authenticated'] && !$summary['billing_lifecycle_verified'] && !$summary['production_ready']);
+    $assert('All four supplied report checks pass without certifying issuer or billing',
+        $summary['all_reported_checks_passed'] && $summary['all_reports_recent']
+        && $summary['schema']==='cwp-staging-report-review-v2'
+        && !$summary['issuer_time_authenticated'] && !$summary['issuer_evidence_authenticated']
+        && !$summary['billing_lifecycle_verified'] && !$summary['production_ready']);
+    $noTimestamp=$reports[0];unset($noTimestamp['checked_at']);
+    $reject('Legacy report without UTC timestamp refused', static fn()=>CwpStagingAudit::summarizeReports([$noTimestamp]));
+    foreach ([
+        'two-day-old report'=>gmdate('Y-m-d\\TH:i:s\\Z',time()-172800),
+        'future timestamp'=>gmdate('Y-m-d\\TH:i:s\\Z',time()+3600),
+        'malformed calendar date'=>'2026-02-30T12:00:00Z',
+        'explicit timezone offset'=>gmdate('Y-m-d\\TH:i:s+00:00'),
+        'lowercase UTC marker'=>strtolower(gmdate('Y-m-d\\TH:i:s\\Z')),
+    ] as $label=>$stamp) {
+        $bad=$reports[0];$bad['checked_at']=$stamp;
+        $reject('Staging review refuses '.$label,
+            static fn()=>CwpStagingAudit::summarizeReports([$bad]));
+    }
+    $recent=$reports[0];$recent['checked_at']=gmdate('Y-m-d\\TH:i:s\\Z',time()-3600);
+    $assert('Previously issued report within one-day policy remains structurally reviewable',
+        CwpStagingAudit::summarizeReports([$recent])['products'][$recent['sku']]==='passed');
     $assert('Missing product report blocks completeness', !CwpStagingAudit::summarizeReports(array_slice($reports,0,3))['all_reported_checks_passed']);
     $reject('Duplicate report rejected', static fn()=>CwpStagingAudit::summarizeReports([$reports[0],$reports[0]]));
     $invalid=$reports[0];$invalid['edition']='invalid';
