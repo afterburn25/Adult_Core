@@ -33,6 +33,61 @@ final class CwpStagingAudit
         return 'https://' . $host . '/api/validate.php';
     }
 
+    /**
+     * Review exactly one report per product, offline. Supplied reports are
+     * untrusted records, not signed evidence of a real issuer interaction.
+     */
+    public static function summarizeReports(array $reports): array
+    {
+        if (count($reports)>4 || !array_is_list($reports)) throw new InvalidArgumentException('Supply up to four distinct audit reports.');
+        $products=CajunWebClient::products();
+        $bySku=[];
+        foreach ($reports as $report) {
+            if (!is_array($report) || count($report)!==6
+                || !is_string($report['sku']??null)
+                || !isset($products[$report['sku']])
+                || isset($bySku[$report['sku']])
+                || ($report['api_calls']??null)!==5) {
+                throw new InvalidArgumentException('Malformed or duplicate audit report.');
+            }
+            $sku=$report['sku'];
+            $identity=$products[$sku];
+            if (($report['edition']??null)!==$identity['edition'] || ($report['term']??null)!==$identity['term']
+                || !is_array($report['checks']??null) || count($report['checks'])!==3) {
+                throw new InvalidArgumentException('Invalid product identity or checks.');
+            }
+            $checks=$report['checks'];
+            $other=$checks['other_products']??null;
+            $expectedOther=array_diff_key($products,[$sku=>true]);
+            if (!is_array($other) || count($other)!==3 || array_diff_key($other,$expectedOther)!==[]
+                || array_diff_key($expectedOther,$other)!==[]) {
+                throw new InvalidArgumentException('Missing or invalid competing SKU controls.');
+            }
+            $positive=$checks['correct_product_domain']??null;
+            $negative=$checks['unregistered_domain']??null;
+            $answers=[$positive,$negative,...array_values($other)];
+            foreach ($answers as $answer) {
+                if (!in_array($answer,['valid','denied','transient'],true)) {
+                    throw new InvalidArgumentException('Invalid audit verdict.');
+                }
+            }
+            $failure=$positive==='denied'||$negative==='valid'||in_array('valid',$other,true);
+            $outcome=$failure?'failed':(in_array('transient',$answers,true)?'inconclusive':'passed');
+            if (($report['outcome']??null)!==$outcome) throw new InvalidArgumentException('Contradictory audit outcome.');
+            $bySku[$sku]=$outcome;
+        }
+        $outcomes=[];
+        foreach ($products as $sku=>$identity) $outcomes[$sku]=$bySku[$sku]??'missing';
+        return [
+            'schema'=>'cwp-staging-report-review-v1',
+            'products'=>$outcomes,
+            'all_reported_checks_passed'=>count($bySku)===4&&!in_array('failed',$outcomes,true)&&!in_array('inconclusive',$outcomes,true),
+            'issuer_evidence_authenticated'=>false,
+            'billing_lifecycle_verified'=>false,
+            'production_ready'=>false,
+        ];
+    }
+
     /** Keys are supplied via a private file outside the checkout, never argv or environment. */
     public static function readKey(string $file, string $sourceRoot): string
     {

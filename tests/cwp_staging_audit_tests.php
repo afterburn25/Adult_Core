@@ -99,6 +99,29 @@ try {
         && $calls[4]['product_id'] === $sku);
     $assert('Report never includes the private key', !str_contains(json_encode($report, JSON_THROW_ON_ERROR), $key));
 
+    $reports=[];
+    foreach (array_keys(CajunWebClient::products()) as $product) {
+        $client=new CajunWebClient(static function(string $request) use ($domain,$product): array {
+            $in=json_decode($request,true,8,JSON_THROW_ON_ERROR);
+            return ['status'=>200,'body'=>json_encode(['authorized'=>$in['product_id']===$product&&$in['domain']===$domain],JSON_THROW_ON_ERROR)];
+        });
+        $reports[]=CwpStagingAudit::run($client,$key,$domain,$product);
+    }
+    $summary=CwpStagingAudit::summarizeReports($reports);
+    $assert('All four supplied report checks pass without certifying issuer or billing', $summary['all_reported_checks_passed'] && !$summary['issuer_evidence_authenticated'] && !$summary['billing_lifecycle_verified'] && !$summary['production_ready']);
+    $assert('Missing product report blocks completeness', !CwpStagingAudit::summarizeReports(array_slice($reports,0,3))['all_reported_checks_passed']);
+    $reject('Duplicate report rejected', static fn()=>CwpStagingAudit::summarizeReports([$reports[0],$reports[0]]));
+    $invalid=$reports[0];$invalid['edition']='invalid';
+    $reject('Contradictory identity refused', static fn()=>CwpStagingAudit::summarizeReports([$invalid]));
+    $invalid=$reports[0];$invalid['checks']['unregistered_domain']='valid';
+    $reject('Contradictory outcome refused', static fn()=>CwpStagingAudit::summarizeReports([$invalid]));
+    $invalid['outcome']='failed';
+    $assert('Confirmed failure preserved in offline review', CwpStagingAudit::summarizeReports([$invalid])['products'][$invalid['sku']]==='failed');
+    $invalid=$reports[0];$invalid['checks']['other_products']=[];
+    $reject('Missing competing controls refused', static fn()=>CwpStagingAudit::summarizeReports([$invalid]));
+    $invalid=$reports[0];$invalid['checks']['unregistered_domain']='transient';$invalid['outcome']='inconclusive';
+    $assert('Inconclusive report cannot pass', !CwpStagingAudit::summarizeReports([$invalid,...array_slice($reports,1)])['all_reported_checks_passed']);
+
     // If any *one* of the three competing SKUs is incorrectly authorized,
     // the audit must fail rather than misreport a valid single-product grant.
     foreach (array_keys(CajunWebClient::products()) as $expectedSku) {
