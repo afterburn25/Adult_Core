@@ -462,6 +462,13 @@ def main():
                               '/admin/pages','/admin/site','/admin/health','/admin/members/find','/admin/members/manage?id=1','/admin/packages','/admin/page/preview?id=1'):
                 code, _=mod_req(forbidden)
                 ensure('Moderator cannot enter privileged admin area '+forbidden,code == 403)
+            code, denied_design=mod_req('/admin/design?frontend=1')
+            ensure('Moderator cannot access private front-end editing workspace',
+                   code==403 and 'data-visual-layout-editor' not in denied_design)
+            code, _=mod_req('/admin/design?frontend=1',{
+                'csrf':mod_csrf.group(1),'design_action':'layout_draft',
+                'layout_revision':'1','layout_json':'{"version":1,"rows":[]}'})
+            ensure('Moderator cannot mutate visual layout even with valid CSRF',code==403)
             code, mod_mfa=mod_req('/admin/security')
             ensure('Moderator may manage their own MFA',code == 200 and 'Two-factor authentication' in mod_mfa)
             subprocess.check_output(php_fixture + ['suspend-owner'],cwd=root)
@@ -922,6 +929,35 @@ def main():
                    and f'name="layout_page" value="{saved_draft_id}"' in private_page)
             status,_,_=anonymous('/p/secret-preview?edit=1')
             ensure('Public edit entry cannot discover unpublished page',status==404)
+            status,headers,_=anonymous('/p/safe-page?edit=1')
+            location=headers.get('Location','')
+            scope_match=re.fullmatch(r'/admin/design\?frontend=1&layout_page=(\d+)#visual-layout',location)
+            ensure('Published CMS edit entry resolves stable page ID',status==302 and scope_match is not None)
+            safe_page_id=scope_match.group(1)
+            page_edit='/admin/design?frontend=1&layout_page='+safe_page_id
+            code,page_editor=req(page_edit)
+            page_rev=re.search(r'name="layout_revision" value="(\d+)"',page_editor)
+            ensure('CMS front-end editor contains selected page revision',code==200 and page_rev is not None)
+            page_revision=int(page_rev.group(1))
+            doc['rows'][0]['columns'][0]['elements'][0]['text']='Page-specific visual fixture'
+            page_payload={'csrf':studio_csrf.group(1),'design_action':'page_layout_draft',
+                          'layout_page':safe_page_id,'layout_revision':str(page_revision),'layout_json':json.dumps(doc)}
+            code,_=req('/admin/design?frontend=1',page_payload)
+            ensure('CMS page visual draft saves through front-end workspace',code==303)
+            status,_,page_live=anonymous('/p/safe-page')
+            ensure('CMS page draft remains private',status==200 and 'Page-specific visual fixture' not in page_live)
+            page_pub={'csrf':studio_csrf.group(1),'design_action':'page_layout_publish',
+                      'layout_page':safe_page_id,'layout_revision':str(page_revision+1),'confirm_publication':'1'}
+            code,_=req('/admin/design?frontend=1',page_pub)
+            ensure('CMS page visual publication succeeds',code==303)
+            status,_,page_live=anonymous('/p/safe-page')
+            ensure('Published CMS visual layout uses correct page stylesheet',
+                   status==200 and 'Page-specific visual fixture' in page_live
+                   and f'/design.css?layout_page={safe_page_id}' in page_live)
+            status,_,other=anonymous('/')
+            ensure('CMS publication does not change homepage',status==200 and 'Page-specific visual fixture' not in other)
+            code,_=req('/admin/design?frontend=1',{**page_pub,'design_action':'page_layout_unpublish'})
+            ensure('CMS visual publication can be removed independently',code==303)
             code, stale_studio=req('/admin/design',{
                 'csrf':studio_csrf.group(1),'theme':'noir-gold','accent':'#d9ae75',
                 'image_side':'right','image_size':'large','hero_asset':'none',
