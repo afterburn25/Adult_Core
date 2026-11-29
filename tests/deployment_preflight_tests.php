@@ -87,6 +87,37 @@ try {
     ensure(!row($tool->inspect($base . '/public', 'lite', 'preinstall'),'no_public_symlinks_or_executables')['pass'], 'Copied application metadata rejected');
     unlink($base . '/public/assets/composer.json');
 
+    // Ordinary filenames inside a hidden VCS directory are sensitive even
+    // though they have no banned extension or leading dot themselves.
+    mkdir($base . '/public/assets/.git', 0700);
+    file_put_contents($base . '/public/assets/.git/config', "[core]\n");
+    $hidden = $tool->inspect($base . '/public', 'lite', 'preinstall');
+    ensure(!row($hidden, 'no_public_symlinks_or_executables')['pass'],
+        'Nested hidden source metadata directory refused');
+    ensure(str_contains(row($hidden, 'no_public_symlinks_or_executables')['detail'], 'assets/.git'),
+        'Hidden metadata directory reported without reading contents');
+    ensure(!in_array('public_docroot', (new HostInspector($base))->inspect($base . '/public')['capabilities'], true),
+        'Installer refuses hidden source metadata');
+    unlink($base . '/public/assets/.git/config');
+    rmdir($base . '/public/assets/.git');
+
+    file_put_contents($base . '/public/assets/execute.php83', '<?php echo 1;');
+    ensure(!row($tool->inspect($base . '/public', 'lite', 'preinstall'),
+        'no_public_symlinks_or_executables')['pass'],
+        'Versioned PHP handler suffix refused by layout scanner');
+    unlink($base . '/public/assets/execute.php83');
+
+    // Common control-panel TLS certificate challenges remain compatible.
+    mkdir($base . '/public/.well-known', 0700);
+    mkdir($base . '/public/.well-known/acme-challenge', 0700);
+    file_put_contents($base . '/public/.well-known/acme-challenge/challenge-token', 'fixture');
+    ensure(row($tool->inspect($base . '/public', 'lite', 'preinstall'),
+        'no_public_symlinks_or_executables')['pass'],
+        'Normal public certificate challenge files remain allowed');
+    unlink($base . '/public/.well-known/acme-challenge/challenge-token');
+    rmdir($base . '/public/.well-known/acme-challenge');
+    rmdir($base . '/public/.well-known');
+
     // Empty public storage targets previously passed writable-directory
     // checks and could receive installer secrets after setup began.
     $storageOriginal = $base . '/storage-original';
@@ -159,6 +190,20 @@ try {
     ensure(!in_array('public_docroot',(new HostInspector($base))->inspect($base . '/public')['capabilities'],true),
         'Browser installer refuses Apache policy missing executable-denial guard');
     file_put_contents($base . '/public/.htaccess',$apache);
+    $hiddenRule = 'RewriteRule (^|/)\\.(?!well-known/) - [F,L,NC]';
+    ensure(str_contains($apache, $hiddenRule),
+        'Shipped Apache policy denies hidden directories except certificate validation');
+    file_put_contents($base . '/public/.htaccess', str_replace($hiddenRule, '# removed hidden guard', $apache));
+    ensure(!row($tool->inspect($base . '/public','lite','preinstall'),
+        'apache_routing_file')['pass'],
+        'Deployment preflight refuses missing hidden path denial');
+    ensure(!in_array('public_docroot',(new HostInspector($base))->inspect($base . '/public')['capabilities'],true),
+        'Installer refuses Apache policy missing hidden path denial');
+    file_put_contents($base . '/public/.htaccess',str_replace('php[0-9]*','php[0-9]?', $apache));
+    ensure(!row($tool->inspect($base . '/public', 'lite', 'preinstall'),
+        'apache_routing_file')['pass'],
+        'Deployment preflight requires multi-digit versioned PHP handler denial');
+    file_put_contents($base . '/public/.htaccess', $apache);
     file_put_contents($base . '/config/license.php', '<?php return '. var_export([
         'license_key' => 'FAKE-TEST-KEY-0001', 'domain' => 'staging.example.test',
         'sku' => CajunWebClient::SKU_LITE_MONTH,
