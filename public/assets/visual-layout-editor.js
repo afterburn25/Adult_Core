@@ -802,20 +802,29 @@
         panel.append(el('small','Frontmost layers first. Equal layers follow reverse document order. Select a widget to outline it without changing its layout.'));
         return panel;
     }
-    function freeGroupTools(group,visibleOnly=false){
+    function freeGroupTools(group,visibleOnly=false,stage=null){
         const panel=el('details',null,'visual-free-group-tools');
         panel.dataset.freeGroupTools='1';
         panel.append(el('summary','Align or space multiple widgets'));
         const entries=group.elements.map((item,index)=>({item,index})).filter(e=>!visibleOnly||visibleOn(e.item,viewport));
+        function updateHighlights(){
+            if(!stage)return;
+            for(const choice of choices){
+                stage.querySelector(':scope > [data-free-widget-index="'+choice.entry.index+'"]')?.classList.toggle('visual-free-group-selected',choice.box.checked);
+            }
+            count.textContent=choices.filter(c=>c.box.checked).length+' selected';
+        }
         const choices=entries.map(entry=>{
             const box=el('input',null);box.type='checkbox';box.dataset.freeGroupSelect=String(entry.index);
+            box.addEventListener('change',updateHighlights);
             const label=el('label',null);label.append(box,document.createTextNode(' Widget '+(entry.index+1)+' ('+entry.item.type+')'));
             panel.append(label);
             return {entry,box};
         });
         const toolbar=el('div',null,'visual-toolbar');
-        toolbar.append(button('Select all',()=>choices.forEach(c=>{c.box.checked=true;})),
-            button('Clear selection',()=>choices.forEach(c=>{c.box.checked=false;})));
+        const count=el('output','0 selected');count.setAttribute('aria-live','polite');count.dataset.freeGroupCount='1';
+        toolbar.append(button('Select all',()=>{choices.forEach(c=>{c.box.checked=true;});updateHighlights();}),
+            button('Clear selection',()=>{choices.forEach(c=>{c.box.checked=false;});updateHighlights();}),count);
         const commands={left:'Align selected left',center:'Align selected center',right:'Align selected right',top:'Align selected top',horizontal:'Space horizontally',vertical:'Space vertical anchors',narrow:'Match smallest width',wide:'Match largest width',moveLeft:'Move group left 5%',moveRight:'Move group right 5%',moveUp:'Move group up 5%',moveDown:'Move group down 5%'};
         function apply(command){
             const selected=choices.filter(c=>c.box.checked).map(c=>({...c.entry,p:placement(c.entry.item,c.entry.index)}));
@@ -1107,7 +1116,7 @@
                     const paste=button('Paste into free canvas',()=>change(()=>pasteWidget(item,item.elements.length)));
                     paste.dataset.freeCanvasPaste='1';
                     col.append(paste);
-                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),freeGroupTools(item,true),freeLayerTools(item,stage,true));
+                    if(viewport!=='phone')col.append(gridControls(),smartSnapControls(),freeGroupTools(item,true,stage),freeLayerTools(item,stage,true));
                 }
                 return;
             }
@@ -1469,7 +1478,7 @@
                     const stage=canvasStage(item,true);
                     card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
                         el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
-                        gridControls(),smartSnapControls(),stage,freeGroupTools(item),freeLayerTools(item,stage));
+                        gridControls(),smartSnapControls(),stage,freeGroupTools(item,false,stage),freeLayerTools(item,stage));
                 }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){

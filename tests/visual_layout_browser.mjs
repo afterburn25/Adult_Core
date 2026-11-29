@@ -278,6 +278,13 @@ try {
         const selectGroup=()=>Array.from(groupTools().querySelectorAll('[data-free-group-select]')).slice(0,2).forEach(c=>{c.checked=true;});
         groupAction('left');
         check(JSON.stringify(layout())===alignBaseline,'group action requires selected widgets');
+        const groupCheck=groupTools().querySelector('[data-free-group-select="0"]');
+        groupCheck.checked=true;groupCheck.dispatchEvent(new Event('change',{bubbles:true}));
+        check(q('[data-free-widget-index="0"]').classList.contains('visual-free-group-selected')&&groupTools().querySelector('[data-free-group-count]').textContent==='1 selected','group checkbox outlines widget and updates count');
+        Array.from(groupTools().querySelectorAll('button')).find(b=>b.textContent==='Select all').click();
+        check(q('.visual-free-stage').querySelectorAll('.visual-free-group-selected').length===freeGroup().elements.length,'select all highlights all widgets');
+        Array.from(groupTools().querySelectorAll('button')).find(b=>b.textContent==='Clear selection').click();
+        check(!q('.visual-free-group-selected')&&groupTools().querySelector('[data-free-group-count]').textContent==='0 selected'&&JSON.stringify(layout())===alignBaseline,'clearing group selection does not edit draft');
         selectGroup();groupAction('horizontal');
         check(JSON.stringify(layout())===alignBaseline,'horizontal spacing refuses excessive combined widths');
         selectGroup();groupAction('right');

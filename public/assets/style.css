@@ -2929,6 +2929,8 @@ body.visual-workspace-active{overflow:hidden}
 .visual-free-layer-tools [aria-pressed=true]{outline:2px solid currentColor}
 .visual-free-layer-tools>.visual-toolbar{justify-content:space-between}
 .visual-free-widget-locked>.visual-free-move,.visual-free-widget-locked>.visual-free-resize{cursor:not-allowed;opacity:.45}
+.visual-free-stage>.visual-free-group-selected,.visual-inline-edit .vl-container-free>.visual-free-group-selected{box-shadow:inset 0 0 0 3px #e9b85b}
+.visual-free-group-tools [data-free-group-count]{font-variant-numeric:tabular-nums}
 .vl-canvas-x-0{left:0%}
 .vl-canvas-x-1{left:1%}
 .vl-canvas-x-2{left:2%}
