@@ -11,6 +11,7 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\GlobalVisualLayouts;
+use AdultCore\Design\VisualNavigation;
 use PDO;
 use Throwable;
 
@@ -40,7 +41,7 @@ final class PublicSite
             }
             $repo = new PageRepository($pdo);
             $page = $repo->published($slug);
-            $menu = $repo->publishedMenu();
+            $menu = (new VisualNavigation($pdo))->publishedMenu() ?? $repo->publishedMenu();
             if ($page === null) {
                 http_response_code($slug === 'home' ? 503 : 404);
                 $this->show($slug === 'home' ? 'Opening soon' : 'Page not found',
