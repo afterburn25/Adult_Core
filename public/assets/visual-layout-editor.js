@@ -13,7 +13,7 @@
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
-    let viewport='desktop', selectedCanvasImage=null;
+    let viewport='desktop', selectedCanvasImage=null, copiedWidget=null;
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
@@ -445,10 +445,27 @@
         if(imageCount()+rowImageCount(row)>200){say('Layout image limit reached.');return false;}
         doc.rows.splice(index+1,0,clone(row));
     }
+    function insertWidgetCopy(target,index,item) {
+        if(!item||!liveColumn(target)||!Number.isInteger(index)||index<0||index>target.elements.length){say('Choose a valid widget and destination.');return false;}
+        if(target.type==='container'&&item.type==='container'){say('Containers cannot be nested.');return false;}
+        if(elementCount()+subtreeCount(item)>200||target.elements.length>=capacity(target)){say('Element limit reached.');return false;}
+        if(imageCount()+elementImageCount(item)>200){say('Layout image limit reached.');return false;}
+        const copy=clone(item);
+        const bytes=new TextEncoder();
+        const size=bytes.encode(JSON.stringify(doc)).length+bytes.encode(JSON.stringify(copy)).length+(target.elements.length?1:0);
+        if(size>131072){say('Layout would exceed the size limit.');return false;}
+        target.elements.splice(index,0,copy);
+    }
     function duplicateElement(column,index) {
-        if(elementCount()+subtreeCount(column.elements[index])>200||column.elements.length>=capacity(column)){say('Element limit reached.');return false;}
-        if(imageCount()+elementImageCount(column.elements[index])>200){say('Layout image limit reached.');return false;}
-        column.elements.splice(index+1,0,clone(column.elements[index]));
+        return insertWidgetCopy(column,index+1,column.elements[index]);
+    }
+    function copyWidget(item){
+        copiedWidget=clone(item);
+        say('Widget copied in this editor. Paste it at a destination.');
+    }
+    function pasteWidget(target,index){
+        if(!copiedWidget){say('Copy a widget first.');return false;}
+        return insertWidgetCopy(target,index,copiedWidget);
     }
     const elementImageCount=e=>e.type==='image'?1:['gallery','carousel'].includes(e.type)?e.items.length:e.type==='container'?e.elements.reduce((n,child)=>n+elementImageCount(child),0):0;
     const rowImageCount=r=>(r.background_asset_id?1:0)+r.columns.reduce((n,c)=>n+c.elements.reduce((m,e)=>m+elementImageCount(e),0),0);
@@ -606,6 +623,9 @@
         const zone=el('div','Drop widget here','visual-canvas-drop-zone');
         zone.dataset.canvasDropIndex=String(index);
         canvasDrop(zone,target,index);
+        const paste=button('Paste widget',()=>change(()=>pasteWidget(target,index)));
+        paste.dataset.canvasPaste='1';
+        zone.append(paste);
         return zone;
     }
     function canvasWidgetTools(holder,source,index){
@@ -645,7 +665,10 @@
             const target=destinations.get(select.value);
             if(target)transfer(source,index,target,target.elements.length);
         });
-        tools.append(handle,up,down,select);holder.prepend(tools);
+        const duplicate=button('Duplicate widget',()=>change(()=>duplicateElement(source,index)));
+        duplicate.dataset.canvasDuplicate='1';
+        const copy=button('Copy widget',()=>copyWidget(item));copy.dataset.canvasCopy='1';
+        tools.append(handle,up,down,select,duplicate,copy);holder.prepend(tools);
     }
     function renderCanvasWidgets(host,source,nested=false){
         source.elements.forEach((item,index)=>{
@@ -951,6 +974,8 @@
             bar.append(handle,button('↑',()=>change(()=>move(column.elements,ei,-1))),
                 button('↓',()=>change(()=>move(column.elements,ei,1))),
                 button('Duplicate',()=>change(()=>duplicateElement(column,ei))),
+                button('Copy widget',()=>copyWidget(item)),
+                button('Paste after',()=>change(()=>pasteWidget(column,ei+1))),
                 button('Delete',()=>change(()=>{column.elements.splice(ei,1);})));
             const destination=el('select',null);
             destination.setAttribute('aria-label','Move element to another column');
@@ -1207,6 +1232,7 @@
         });
         const add=el('div',null,'visual-toolbar');
         [['Text','text'],['Image','image'],['Spacer','spacer'],['Divider','divider'],['Button','button'],['Gallery','gallery'],['Tabs','tabs'],['Carousel','carousel'],['Member links','member_links'],['Benefits','benefits'],['Accordion','accordion'],['Callout','callout'],['Container','container']].filter(([,type])=>type!=='container'||column.type!=='container').forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
+        add.append(button('Paste widget',()=>change(()=>pasteWidget(column,column.elements.length))));
         col.append(add);
         col.addEventListener('dragover',e=>{if(drag)e.preventDefault();});
         col.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();drop(ri,ci,column.elements.length,column);});

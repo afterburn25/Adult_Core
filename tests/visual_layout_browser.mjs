@@ -267,6 +267,26 @@ try {
         check(layout().rows[0].columns[0].elements[2].type==='divider','insert palette widget directly on canvas');
         click('[data-action="undo"]');
         check(layout().rows[0].columns[0].elements.length===2,'undo palette insertion');
+        const copyBaseline=JSON.stringify(layout());
+        rootWidget(1).querySelector('[data-canvas-duplicate]').click();
+        check(layout().rows[0].columns[0].elements.length===3&&JSON.stringify(layout().rows[0].columns[0].elements[1])===JSON.stringify(layout().rows[0].columns[0].elements[2]),'duplicate canvas widget preserves settings');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===copyBaseline,'undo canvas duplicate');
+        rootWidget(1).querySelector('[data-canvas-copy]').click();
+        check(JSON.stringify(layout())===copyBaseline,'copy does not alter document');
+        rootZone(0).querySelector('[data-canvas-paste]').click();
+        check(layout().rows[0].columns[0].elements[0].type==='image'&&layout().rows[0].columns[0].elements.length===3,'paste copied canvas image at chosen position');
+        click('[data-action="undo"]');
+        const otherColumn=canvasRow().querySelectorAll('.visual-preview-column')[1];
+        if(otherColumn){
+            otherColumn.querySelector('[data-canvas-paste]').click();
+            check(layout().rows[0].columns[1].elements[0].type==='image','paste copied widget in another column');
+            click('[data-action="undo"]');
+        }
+        rootWidget(0).querySelector(':scope > .visual-canvas-widget-tools [data-canvas-copy]').click();
+        const nestedPaste=rootWidget(0).querySelector('.vl-container-free [data-canvas-paste]');
+        if(nestedPaste){nestedPaste.click();check(JSON.stringify(layout())===copyBaseline,'clipboard refuses nested containers');}
+        check(JSON.stringify(layout())===copyBaseline,'clipboard regression restores baseline');
 
         click('[data-inline-preview]');
         click('[data-preview-toggle]');
