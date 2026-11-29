@@ -29,8 +29,52 @@ try {
     backupAssert($authenticated['records']===6
         &&$authenticated['sha256']===hash_file('sha256',$path),'Digest covers exactly the authenticated encrypted stream');
     backupAssert((fileperms($path)&0077)===0,'New archive is created owner-only');
+
+    $archiveAlias=$tmp.'/linked-original.acfull';
+    if (!link($path,$archiveAlias)) throw new RuntimeException('Cannot prepare linked archive fixture.');
+    try {
+        backupReject(static fn()=>StreamArchive::read($path,$key,static fn(array $r)=>null),
+            'Core encrypted archive reader refuses original hard-linked inode');
+        backupReject(static fn()=>StreamArchive::read($archiveAlias,$key,static fn(array $r)=>null),
+            'Core encrypted archive reader refuses hard-link alias');
+    } finally { unlink($archiveAlias); }
+    backupAssert(StreamArchive::readVerified($path,$key,static fn(array $r)=>null)['records']===6,
+        'Removing the hard-link restores private encrypted archive verification');
+
+    chmod($path,0644);clearstatcache(true,$path);
+    backupReject(static fn()=>StreamArchive::read($path,$key,static fn(array $r)=>null),
+        'Core reader rejects a world-readable archive before authentication');
+    chmod($path,0600);clearstatcache(true,$path);
+    chmod($tmp,0755);clearstatcache(true,$tmp);
+    backupReject(static fn()=>StreamArchive::read($path,$key,static fn(array $r)=>null),
+        'Core reader refuses archive under a publicly traversable directory');
+    backupReject(static fn()=>StreamArchive::write($tmp.'/public-output.acfull',$key,
+        static fn($emit)=>$emit(['type'=>'end'])),
+        'Core writer refuses archive publication under a publicly traversable directory');
+    backupAssert(!file_exists($tmp.'/public-output.acfull'),
+        'Refused unsafe writer did not publish an archive');
+    chmod($tmp,0700);clearstatcache(true,$tmp);
+    backupAssert(StreamArchive::readVerified($path,$key,static fn(array $r)=>null)['records']===6,
+        'Private directory restoration restores encrypted reader acceptance');
+
+    // Detect a new hard-link created while the reader is processing valid
+    // authenticated data, not just before opening the file.
+    $linkedDuringRead=false;
+    $lateAlias=$tmp.'/late-linked.acfull';
+    backupReject(static function()use($path,$lateAlias,$key,&$linkedDuringRead):void {
+        StreamArchive::readVerified($path,$key,static function(array $r) use($path,$lateAlias,&$linkedDuringRead):void {
+            if (!$linkedDuringRead) {
+                $linkedDuringRead=true;
+                if (!link($path,$lateAlias)) throw new RuntimeException('Cannot add late hardlink.');
+            }
+        });
+    },'Core reader refuses new hard-link created during authenticated read');
+    backupAssert($linkedDuringRead&&is_file($lateAlias),
+        'Late-link rejection exercised the authenticated record callback');
+    unlink($lateAlias);
+
     $swapped=$tmp.'/swapped.acfull';
-    copy($path,$swapped);
+    copy($path,$swapped);chmod($swapped,0600);
     $replacement=$tmp.'/replacement.acfull';
     StreamArchive::write($replacement,$key,static fn($emit)=>$emit(['type'=>'end']));
     $replacementHash=hash_file('sha256',$replacement);
@@ -59,7 +103,7 @@ try {
     backupAssert(file_get_contents($output)==='unrelated replacement',
         'Failed writer does not unlink a replacement file it did not create');
     $bytes=file_get_contents($path);$rows=explode("\n",trim($bytes));
-    file_put_contents($tmp.'/truncated.acfull',implode("\n",array_slice($rows,0,-1))."\n");
+    file_put_contents($tmp.'/truncated.acfull',implode("\n",array_slice($rows,0,-1))."\n");chmod($tmp.'/truncated.acfull',0600);
     backupReject(static fn()=>StreamArchive::read($tmp.'/truncated.acfull',$key,static fn(array $r)=>null),'Truncated archive denied');
     // Change an actual encrypted byte deterministically. Replacing one
     // randomly generated base64 character with '0' was flaky: it could
@@ -71,7 +115,7 @@ try {
     $ciphertext[0]=chr(ord($ciphertext[0]) ^ 1);
     $encrypted['ciphertext']=base64_encode($ciphertext);
     $broken[2]=json_encode($encrypted,JSON_THROW_ON_ERROR);
-    file_put_contents($tmp.'/modified.acfull',implode("\n",$broken)."\n");
+    file_put_contents($tmp.'/modified.acfull',implode("\n",$broken)."\n");chmod($tmp.'/modified.acfull',0600);
     backupReject(static fn()=>StreamArchive::read($tmp.'/modified.acfull',$key,static fn(array $r)=>null),'Tampered ciphertext denied');
     // A deterministic authentication-tag mutation must also be refused.
     $tagged=$rows;
@@ -81,12 +125,12 @@ try {
     $tag[0]=chr(ord($tag[0]) ^ 1);
     $authentication['tag']=base64_encode($tag);
     $tagged[2]=json_encode($authentication,JSON_THROW_ON_ERROR);
-    file_put_contents($tmp.'/tag-modified.acfull',implode("\n",$tagged)."\n");
+    file_put_contents($tmp.'/tag-modified.acfull',implode("\n",$tagged)."\n");chmod($tmp.'/tag-modified.acfull',0600);
     backupReject(static fn()=>StreamArchive::read($tmp.'/tag-modified.acfull',$key,static fn(array $r)=>null),'Tampered authentication tag denied');
     $replay=$rows;$replay[2]=$replay[1];
-    file_put_contents($tmp.'/replay.acfull',implode("\n",$replay)."\n");
+    file_put_contents($tmp.'/replay.acfull',implode("\n",$replay)."\n");chmod($tmp.'/replay.acfull',0600);
     backupReject(static fn()=>StreamArchive::read($tmp.'/replay.acfull',$key,static fn(array $r)=>null),'Replayed/reordered encrypted record denied');
-    file_put_contents($tmp.'/trailing.acfull',$bytes.'INJECTION');
+    file_put_contents($tmp.'/trailing.acfull',$bytes.'INJECTION');chmod($tmp.'/trailing.acfull',0600);
     backupReject(static fn()=>StreamArchive::read($tmp.'/trailing.acfull',$key,static fn(array $r)=>null),'Trailing unauthenticated bytes denied');
     foreach(['storage/private-media/photo.webp','storage/pro-video-work/authorized.mp4','storage/pro-video-work/thumbnail.jpg','storage/pro-video-work/completed.hls/master.m3u8','storage/pro-video-work/completed.hls/high/seg-00000.ts','storage/design-assets/figure.png','storage/packages/registry.json',
         'config/app-key.php','config/trusted-publishers/owner.pem','config/pro-agent-secret.php',
