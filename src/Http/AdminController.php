@@ -494,6 +494,7 @@ final class AdminController
         }
         $error = null;
         $success = (($_GET['result'] ?? '') === 'saved') ? 'Package action completed successfully.' : null;
+        $preview=null;
         try {
             $installedState = json_decode((string) file_get_contents($this->root . '/storage/install-state.json'), true, 8, JSON_THROW_ON_ERROR);
             $edition = $installedState['edition'] ?? null;
@@ -511,7 +512,15 @@ final class AdminController
                 }
                 try {
                     $action = $_POST['action'] ?? null;
-                    if ($action === 'install' || $action === 'preview_update') {
+                    if(in_array($action,['apply_update','rollback_update'],true)){
+                        if(($_POST['confirm_change']??null)!=='1'){
+                            throw new \RuntimeException('Confirm the package version change before continuing.');
+                        }
+                        if(!AdminSession::managerVerifiedRecently()){
+                            throw new \RuntimeException('Sign out and sign in again to confirm this package version change.');
+                        }
+                    }
+                    if ($action === 'install' || $action === 'preview_update' || $action === 'apply_update') {
                         $file = $_FILES['package'] ?? null;
                         if (!is_array($file) || ($file['error'] ?? null) !== UPLOAD_ERR_OK
                             || !is_string($file['tmp_name'] ?? null)
@@ -520,13 +529,31 @@ final class AdminController
                         }
                         if ($action === 'install') {
                             $store->install($file['tmp_name'], $edition, $capabilities);
+                        } elseif($action==='apply_update'){
+                            $expected=[];
+                            foreach(['id','type','publisher','current_version','proposed_version','archive_sha256'] as $field){
+                                if(!is_string($_POST[$field]??null)||strlen($_POST[$field])>120){
+                                    throw new \RuntimeException('Preview the signed update before applying.');
+                                }
+                                $expected[$field]=$_POST[$field];
+                            }
+                            $store->applyUpdate($file['tmp_name'],$edition,$capabilities,$expected);
                         } else {
-                            $plan = $store->previewUpdate($file['tmp_name'], $edition, $capabilities);
+                            $plan = $store->previewUploadedUpdate($file['tmp_name'], $edition, $capabilities);
+                            $preview=$plan;
                             $success = 'Signed update preflight only: '
                                 . $plan['type'] . ' ' . $plan['id'] . ' '
                                 . $plan['current_version'] . ' → ' . $plan['proposed_version']
                                 . '. Nothing was installed or changed.';
                         }
+                    } elseif($action==='rollback_update'){
+                        foreach(['type','id','current_version','previous_version'] as $field){
+                            if(!is_string($_POST[$field]??null)||strlen($_POST[$field])>120){
+                                throw new \RuntimeException('Invalid rollback identity.');
+                            }
+                        }
+                        $store->rollbackUpdate($_POST['type'],$_POST['id'],$edition,$capabilities,
+                            $_POST['current_version'],$_POST['previous_version']);
                     } elseif ($action === 'enable' || $action === 'disable') {
                         $type = $_POST['type'] ?? null;
                         $id = $_POST['id'] ?? null;
@@ -550,14 +577,14 @@ final class AdminController
                 }
             }
             $packages = $store->listPackages($edition, $capabilities);
-            $this->page('Add-ons and themes', self::packagesContent($edition, $packages, $error, $success));
+            $this->page('Add-ons and themes', self::packagesContent($edition, $packages, $error, $success, $preview));
         } catch (Throwable) {
             $this->error(503, 'Package manager unavailable', 'Could not access the private package store.');
         }
     }
 
     /** @param list<array{id:string,type:string,name:string,version:string,enabled:bool,publisher:string,blocked:list<string>}> $packages */
-    private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success): string
+    private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null): string
     {
         $csrf = self::escape(AdminSession::csrf());
         $notice = $error === null ? '' : '<div class="alert-error" role="alert">' . self::escape($error) . '</div>';
@@ -584,7 +611,20 @@ final class AdminController
             . '<label for="package-update-preview">Signed update ZIP (max 8 MiB)</label>'
             . '<input id="package-update-preview" type="file" name="package" accept=".zip,application/zip" required>'
             . '<button class="button-secondary" type="submit">Check compatibility without installing</button></form></section>'
-            . '<section class="panel packages-list"><h2>Installed packages</h2>';
+            ;
+        if($preview!==null){
+            $out.='<section class="panel"><h2>Apply verified data-only update</h2><p>Re-select the exact previewed ZIP. The previous signed version is retained. The package stays disabled.</p>'
+                .'<form method="post" action="/admin/packages" enctype="multipart/form-data" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="apply_update">';
+            foreach(['id','type','publisher','current_version','proposed_version','archive_sha256'] as $field){
+                $out.='<input type="hidden" name="'.$field.'" value="'.self::escape($preview[$field]).'">';
+            }
+            $out.='<label for="package-update-apply">Same signed update ZIP</label>'
+                .'<input id="package-update-apply" type="file" name="package" accept=".zip,application/zip" required>'
+                .'<label><input type="checkbox" name="confirm_change" value="1" required> Confirm verified version replacement</label>'
+                .'<button class="button-secondary" type="submit">Apply update</button></form></section>';
+        }
+        $out.='<section class="panel packages-list"><h2>Installed packages</h2>';
         if ($packages === []) {
             $out .= '<p>No packages installed yet. The example manifests in modules/ are demonstrations, not installed extensions.</p>';
         }
@@ -608,6 +648,15 @@ final class AdminController
                 . '<button class="button-secondary" type="submit"'
                 . (!$package['enabled'] && array_filter($package['blocked'], static fn(string $reason):bool => $reason !== 'Paid module license is not authorized.') !== [] ? ' disabled' : '') . '>'
                 . ($package['enabled'] ? 'Disable' : 'Enable') . '</button></form>';
+            if(!$package['enabled']&&is_string($package['previous_version']??null)){
+                $out.='<form method="post" action="/admin/packages" class="package-action">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="rollback_update">';
+                foreach(['type'=>$package['type'],'id'=>$package['id'],'current_version'=>$package['version'],'previous_version'=>$package['previous_version']] as $field=>$value){
+                    $out.='<input type="hidden" name="'.$field.'" value="'.self::escape($value).'">';
+                }
+                $out.='<label><input type="checkbox" name="confirm_change" value="1" required> Confirm restore of v'.self::escape($package['previous_version']).'</label>'
+                    .'<button class="button-secondary" type="submit">Restore previous signed version</button></form>';
+            }
             // A paid module may remain marked enabled after a crash during
             // a two-file license activation. Its runtime is fail-closed, but
             // operators still need a CSRF-protected way to submit a newly
