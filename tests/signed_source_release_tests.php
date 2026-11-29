@@ -108,6 +108,29 @@ try {
     $makeZip($required + ['PUBLIC/INDEX.PHP' => 'collision']);
     $reject(static fn() => SourceArchive::inventory($zipPath),
         'Case-insensitive duplicate entry rejected');
+    // Detect conflicts in directory components, not just complete names.
+    foreach ([
+        ['public/assets' => 'file', 'public/assets/site.css' => 'child'],
+        ['public/assets/site.css' => 'child', 'public/assets' => 'file'],
+        ['public/Assets/one.css' => 'one', 'public/assets/two.css' => 'two'],
+        ['PUBLIC/other.css' => 'case conflict'],
+        ['config/editions' => 'file conflicts with existing directory'],
+    ] as $conflicts) {
+        $makeZip($required + $conflicts);
+        $reject(static fn() => SourceArchive::inventory($zipPath),
+            'ZIP rejects conflicting parent components');
+        $manifest = json_decode($json, true, 12, JSON_THROW_ON_ERROR);
+        foreach ($conflicts as $path => $bytes) {
+            $manifest['files'][] = ['path'=>$path,'sha256'=>hash('sha256',$bytes)];
+        }
+        $conflictingJson = json_encode($manifest, JSON_THROW_ON_ERROR);
+        $reject(static fn() => \AdultCore\Release\SignedManifest::verify($conflictingJson,$sign($conflictingJson),$public),
+            'Detached signature alone cannot authorize conflicting manifest paths');
+    }
+    $makeZip($required + ['public/assets/one.css'=>'one','public/assets/two.css'=>'two']);
+    $good = SourceArchive::manifestJson($zipPath);
+    $check(SourceArchive::verify($zipPath,$good,$sign($good),$public)==='0.8.12-host-https-audit-dev',
+        'Ordinary shared directory prefixes remain valid');
     $makeZip($required);
     $zip = new ZipArchive();
     $zip->open($zipPath);
