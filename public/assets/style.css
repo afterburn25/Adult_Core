@@ -3283,3 +3283,17 @@ body.visual-workspace-active{overflow:hidden}
 .visual-inline-edit[data-viewport=phone] .vl-container-row>.visual-canvas-drop-zone{flex:0 0 auto;width:100%;font-size:11px}
 .visual-inline-edit[data-viewport=phone] .vl-container-row>.visual-canvas-drop-zone::before{content:none}
 .visual-inline-edit .vl-container-free>.structured-container-item>.visual-canvas-widget-tools{max-height:100px;overflow:auto}
+
+/* Native interactive disclosure and static information callouts. */
+.structured-accordion{display:grid;gap:8px;min-width:0}
+.structured-accordion details{border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.structured-accordion summary{cursor:pointer;min-height:44px;padding:12px;font-weight:600}
+.structured-accordion summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.structured-accordion.vl-accordion-outlined details{border:1px solid currentColor}
+.structured-accordion.vl-accordion-filled details{background:#7365ad22;border:1px solid #7365ad77}
+.structured-widget-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.structured-accordion .structured-widget-body{padding:0 12px 12px}
+.structured-callout{padding:16px;border:1px solid #7365ad77;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.structured-callout>strong{display:block;font-size:1.15em;margin-bottom:8px}
+.visual-accordion-entry{border:1px dashed #7365ad;padding:8px;border-radius:6px;display:grid;gap:8px}
+.visual-accordion-entry textarea,.visual-element textarea{width:100%;resize:vertical;box-sizing:border-box}
