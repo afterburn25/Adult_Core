@@ -249,6 +249,40 @@ try {
         'ABCD-EF12-3456-7890','example.test',$siteSecret,'valid',time(),time(),$coreSku));
     verifyPackageTest('Paid module fixture has a signed, valid core license',
         (new \AdultCore\Licensing\LicenseManager($root))->status('example.test') === 'valid');
+    $infoManifest=manifestFixture('info-panel');
+    $infoManifest['extension_api']='admin-info-v1';
+    $infoZip=$fixtureDir.'/info-panel.zip';
+    $infoRaw=json_encode(['schema'=>'admin-info-v1','title'=>'Fixture <panel>',
+        'items'=>[['label'=>'Example','value'=>'<script>alert(1)</script>']]],JSON_THROW_ON_ERROR);
+    packageFixture($infoZip,$infoManifest,['extension.json'=>$infoRaw],$privateKey);
+    $missingInfo=$fixtureDir.'/info-missing.zip';
+    packageFixture($missingInfo,$infoManifest,['readme.txt'=>'missing'], $privateKey);
+    expectRefusal('Declared extension requires signed descriptor',fn()=> $verifier->inspect($missingInfo));
+    $badInfo=$fixtureDir.'/info-bad.zip';
+    packageFixture($badInfo,$infoManifest,['extension.json'=>'{"schema":"admin-info-v1","title":"Bad","items":[{"label":"x","value":"y","url":"https://example.test"}]}'],$privateKey);
+    expectRefusal('Unrecognized extension action or field denied',fn()=> $verifier->inspect($badInfo));
+    $oversizeInfo=$fixtureDir.'/info-oversized.zip';
+    packageFixture($oversizeInfo,$infoManifest,['extension.json'=>$infoRaw.str_repeat(' ',4096)],$privateKey);
+    expectRefusal('Descriptor larger than private reader limit rejected at ZIP admission',fn()=> $verifier->inspect($oversizeInfo));
+    $store->install($infoZip,'lite',$caps);
+    verifyPackageTest('Disabled extension provides no panels',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $store->changeStatus('module','info-panel',true,'lite',$caps);
+    $panels=$store->adminInfoPanels('lite',$caps,'example.test');
+    verifyPackageTest('Signed enabled extension provides one bounded panel',count($panels)===1&&$panels[0]['title']==='Fixture <panel>');
+    $panelHtml=$renderUpdate->invoke(null,'lite',[],null,null,null,$panels);
+    verifyPackageTest('Extension panel displays escaped publisher text only',
+        str_contains($panelHtml,'Fixture &lt;panel&gt;')&&str_contains($panelHtml,'&lt;script&gt;alert(1)&lt;/script&gt;')
+        &&!str_contains($panelHtml,'<script>alert(1)</script>'));
+    verifyPackageTest('Extension rejects wrong edition/domain and missing capability',
+        $store->adminInfoPanels('pro',$caps,'example.test')===[]
+        &&$store->adminInfoPanels('lite',$caps,'other.test')===[]
+        &&$store->adminInfoPanels('lite',[],'example.test')===[]);
+    $infoPath=$root.'/storage/packages/modules/info-panel/payload/extension.json';
+    file_put_contents($infoPath,'tampered');
+    verifyPackageTest('Modified signed descriptor cannot contribute a panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    file_put_contents($infoPath,$infoRaw);
+    $store->changeStatus('module','info-panel',false,'lite',$caps);
+    verifyPackageTest('Disabling removes administrative extension panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $paidSku='SOFTWARE-ADULT-CORE-MODULE-CHAT';
     $paidZip=$fixtureDir.'/paid-chat.zip';
     $paidManifest=manifestFixture('paid-chat');
@@ -472,7 +506,20 @@ try {
     expectRefusal('Theme cannot include module-only license SKU',fn()=> $verifier->inspect($fakeZip));
 
     $dependentZip = $fixtureDir . '/dependent-module.zip';
-    packageFixture($dependentZip, manifestFixture('dependent-module', 'module', ['lite', 'pro'], ['base-module']), ['info.json' => '{}'], $privateKey);
+    $dependentManifest=manifestFixture('dependent-module','module',['lite','pro'],['base-module']);
+    $dependentManifest['dependency_versions']=[['id'=>'base-module','min'=>'1.0.0','max_exclusive'=>'1.1.0']];
+    $incompatibleManifest=$dependentManifest;
+    $incompatibleManifest['dependency_versions'][0]['min']='1.1.0';
+    $incompatibleManifest['dependency_versions'][0]['max_exclusive']='2.0.0';
+    $incompatibleZip=$fixtureDir.'/incompatible-dependent.zip';
+    packageFixture($incompatibleZip,$incompatibleManifest,['info.json'=>'{}'],$privateKey);
+    expectRefusal('Installed dependency below signed minimum prevents installation',fn()=> $store->install($incompatibleZip,'lite',$caps));
+    $invalidRange=$dependentManifest;
+    $invalidRange['dependency_versions'][0]['max_exclusive']='1.0.0';
+    $invalidRangeZip=$fixtureDir.'/invalid-range.zip';
+    packageFixture($invalidRangeZip,$invalidRange,['info.json'=>'{}'],$privateKey);
+    expectRefusal('Empty signed dependency range rejected',fn()=> $verifier->inspect($invalidRangeZip));
+    packageFixture($dependentZip,$dependentManifest,['info.json'=>'{}'],$privateKey);
     $store->install($dependentZip, 'lite', $caps);
     $store->changeStatus('module', 'dependent-module', true, 'lite', $caps);
     verifyPackageTest('Dependent is runnable when dependency is healthy', $store->isRunnable('module', 'dependent-module', 'lite', $caps));
@@ -489,12 +536,19 @@ try {
     verifyPackageTest('Disabling module works', !$store->isRunnable('module', 'base-module', 'lite', $caps));
 
     // Disabled dependents must be removed before their dependency.
+    expectRefusal('Disabled installed dependent blocks incompatible upgrade preview',fn()=> $store->previewUpdate($updateZip,'lite',$caps));
+    expectRefusal('Disabled installed dependent blocks incompatible apply',fn()=> $store->applyUpdate($updateZip,'lite',$caps));
     expectRefusal('Disabled dependency still protects installed dependent',fn()=> $store->removePackage('module','base-module','1.0.0'));
     $store->removePackage('module','dependent-module','1.0.0');
     verifyPackageTest('Removed dependent is absent from registry and private active path',
         !is_dir($root.'/storage/packages/modules/dependent-module')
         &&!isset(json_decode(file_get_contents($registryPath),true)['modules']['dependent-module']));
     $store->applyUpdate($updateZip,'lite',$caps);
+    $store->changeStatus('module','base-module',true,'lite',$caps);
+    $store->install($incompatibleZip,'lite',$caps);
+    $store->changeStatus('module','base-module',false,'lite',$caps);
+    expectRefusal('Installed dependent prevents rollback below its signed minimum',fn()=> $store->rollbackUpdate('module','base-module','lite',$caps));
+    $store->removePackage('module','dependent-module','1.0.0');
     expectRefusal('Cannot remove while prior version is retained',fn()=> $store->removePackage('module','base-module','1.1.0'));
     expectRefusal('Stale retirement denied',fn()=> $store->retirePrevious('module','base-module','1.1.0','0.9.0'));
     $store->retirePrevious('module','base-module','1.1.0','1.0.0');

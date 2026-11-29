@@ -587,14 +587,15 @@ final class AdminController
                 }
             }
             $packages = $store->listPackages($edition, $capabilities);
-            $this->page('Add-ons and themes', self::packagesContent($edition, $packages, $error, $success, $preview));
+            $this->page('Add-ons and themes', self::packagesContent($edition, $packages, $error, $success, $preview,
+                $store->adminInfoPanels($edition,$capabilities,(string)($_SERVER['HTTP_HOST']??''))));
         } catch (Throwable) {
             $this->error(503, 'Package manager unavailable', 'Could not access the private package store.');
         }
     }
 
     /** @param list<array{id:string,type:string,name:string,version:string,enabled:bool,publisher:string,blocked:list<string>}> $packages */
-    private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null): string
+    private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null,array $panels=[]): string
     {
         $csrf = self::escape(AdminSession::csrf());
         $notice = $error === null ? '' : '<div class="alert-error" role="alert">' . self::escape($error) . '</div>';
@@ -697,8 +698,16 @@ final class AdminController
             }
             $out .= '</div>';
         }
-        return $out . '</section><section class="notice"><p>Activation records are implemented; a runtime extension API and '
-            . 'theme renderer are not implemented yet. No uploaded PHP or JavaScript is executed.</p></section>';
+        $out.='</section>';
+        foreach($panels as $panel){
+            $out.='<section class="panel"><p class="muted">Publisher-supplied information · '
+                .self::escape($panel['id']).' · v'.self::escape($panel['version']).' · '.self::escape($panel['publisher'])
+                .'</p><h2>'.self::escape($panel['title']).'</h2><dl>';
+            foreach($panel['items'] as $item)$out.='<dt>'.self::escape($item['label']).'</dt><dd>'.self::escape($item['value']).'</dd>';
+            $out.='</dl></section>';
+        }
+        return $out.'<section class="notice"><p>Signed administrative information panels are supported. No uploaded PHP or JavaScript is executed. '
+            .'General executable extensions and theme rendering remain unavailable.</p></section>';
     }
 
     private function error(int $status, string $heading, string $message): void
