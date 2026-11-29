@@ -12,9 +12,11 @@ use AdultCore\UI\Layout;
 final class VisualLayoutRenderer
 {
     /** @param list<int> $publicAssetIds */
-    public static function render(array $document,array $publicAssetIds=[]): string
+    public static function render(array $document,array $publicAssetIds=[],?int $pageId=null): string
     {
         $layout=VisualLayout::validate($document);
+        if ($pageId!==null&&$pageId<1) throw new \InvalidArgumentException('Invalid visual page ID.');
+        $assetPrefix=$pageId===null?'/design/asset/':'/design/page-asset/'.$pageId.'/';
         $html='<section class="structured-layout site-container" aria-label="Page content">';
         foreach ($layout['rows'] as $row) {
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
@@ -32,8 +34,8 @@ final class VisualLayoutRenderer
                             break;
                         case 'image':
                             if (!in_array($element['asset_id'],$publicAssetIds,true)) break;
-                            $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').'" loading="lazy" decoding="async" src="/design/asset/'
-                                .$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
+                            $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').'" loading="lazy" decoding="async" src="'
+                                .$assetPrefix.$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
                             break;
                         case 'divider':
                             $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
