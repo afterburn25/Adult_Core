@@ -148,6 +148,11 @@ try{
     $pageDraft['rows'][0]['columns'][0]['elements'][0]['text']='Different private page layout after publication';
     $pageLayouts->save($layoutPage,json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
     $beforePageVisualDraft=$pageLayouts->load($layoutPage);
+    \AdultCore\Design\VisualSectionLibrary::migrate($pdo);
+    $sectionLibrary=new \AdultCore\Design\VisualSectionLibrary($pdo);
+    $sectionLibrary->saveFromDraft($layoutPage,2,0,'Saved private section');
+    $beforeSectionRecovery=$sectionLibrary->all();
+
     $beforePageRecovery=$pdo->query("SELECT id,slug,title,body,status,revision,show_in_menu,nav_position
         FROM ac_pages ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery(count($beforePageRecovery)===2
@@ -515,6 +520,9 @@ try{
         && $restoredPageLayouts->snapshot($layoutPage)===$beforePageVisualPublication
         && $restoredPageLayouts->load($layoutPage)===$beforePageVisualDraft,
         'Individual page private draft and public snapshot survive encrypted recovery separately');
+    verifyRecovery(\AdultCore\Design\VisualSectionLibrary::installed($pdo)
+        && (new \AdultCore\Design\VisualSectionLibrary($pdo))->all()===$beforeSectionRecovery,
+        'Reusable private visual section library survives encrypted recovery');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)
