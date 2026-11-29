@@ -289,8 +289,58 @@
             column.elements.splice(index,0,{type:'image',asset_id:image.asset_id,width:100,alt:''});
         }
     }
-    function previewElement(col,item){
-        if(!visibleOn(item,viewport))return;
+    function placement(item,index){
+        return item.placement??{x:0,y:Math.min(90,index*10),width:50,layer:0};
+    }
+    function applyPlacement(node,p){
+        node.style.left=p.x+'%';node.style.top=p.y+'%';node.style.width=p.width+'%';node.style.zIndex=String(p.layer+1);
+    }
+    function canvasStage(group,interactive=false){
+        const stage=el('div',null,interactive?'visual-free-stage':'structured-container vl-container-free');
+        stage.style.height=(group.canvas_height??360)+'px';
+        group.elements.forEach((child,index)=>{
+            if(!interactive&&!visibleOn(child,viewport))return;
+            const holder=el('div',null,'structured-container-item');
+            const initial=placement(child,index);
+            applyPlacement(holder,initial);
+            previewElement(holder,child,interactive);
+            if(interactive){
+                const moveHandle=button('↕ Move '+(index+1),()=>{});
+                const sizeHandle=button('↔ Resize '+(index+1),()=>{});
+                moveHandle.classList.add('visual-free-move');sizeHandle.classList.add('visual-free-resize');
+                const bind=(handle,resize)=>{
+                    let start=null;
+                    handle.addEventListener('pointerdown',event=>{
+                        if(event.button!==0)return;
+                        event.preventDefault();event.stopPropagation();
+                        const bounds=stage.getBoundingClientRect();
+                        if(!bounds.width||!bounds.height)return;
+                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height};
+                        handle.setPointerCapture(event.pointerId);
+                    });
+                    const next=event=>{
+                        const dx=Math.round((event.clientX-start.x)*100/start.w),dy=Math.round((event.clientY-start.y)*100/start.h);
+                        return resize?{...start.p,width:Math.max(10,Math.min(100-start.p.x,start.p.width+dx))}:
+                            {...start.p,x:Math.max(0,Math.min(100-start.p.width,start.p.x+dx)),y:Math.max(0,Math.min(90,start.p.y+dy))};
+                    };
+                    handle.addEventListener('pointermove',event=>{if(start&&event.pointerId===start.id)applyPlacement(holder,next(event));});
+                    handle.addEventListener('pointerup',event=>{
+                        if(!start||event.pointerId!==start.id)return;
+                        const p=next(event);start=null;
+                        change(()=>{child.placement=p;});
+                    });
+                    const cancel=()=>{if(start){applyPlacement(holder,start.p);start=null;}};
+                    handle.addEventListener('pointercancel',cancel);handle.addEventListener('lostpointercapture',cancel);
+                };
+                bind(moveHandle,false);bind(sizeHandle,true);
+                holder.append(moveHandle,sizeHandle);
+            }
+            stage.append(holder);
+        });
+        return stage;
+    }
+    function previewElement(col,item,ignoreVisibility=false){
+        if(!ignoreVisibility&&!visibleOn(item,viewport))return;
         if(item.type==='text'){
             const node=el(['h2','h3','h4'].includes(item.heading)?item.heading:'div',item.text,'visual-preview-text');
             node.style.fontSize=item.size+'px';node.style.textAlign=item.align;
@@ -309,6 +359,11 @@
             const line=el('hr',null,'structured-divider vl-width-'+item.width+' vl-rule-'+item.weight+' vl-color-'+item.color);
             col.append(line);
         }else if(item.type==='container'){
+            if(item.direction==='free'){
+                const stage=canvasStage(item);
+                stage.classList.add('vl-bg-'+item.background);
+                col.append(stage);return;
+            }
             const group=el('div',null,'structured-container vl-container-'+item.direction+' vl-gap-'+item.gap+' vl-pad-'+item.padding+' vl-bg-'+item.background);
             for(const child of item.elements){
                 if(!visibleOn(child,viewport))continue;
@@ -450,6 +505,14 @@
             });
             bar.append(destination);
             card.append(bar,visibilityControl(item,'Widget'));
+            if(column.type==='container'&&column.direction==='free'){
+                const p=placement(item,ei);
+                const set=(key,value)=>{item.placement={...placement(item,ei),[key]:value};};
+                card.append(control('Canvas X (%)',0,100-p.width,p.x,v=>set('x',v)),
+                    control('Canvas Y (%)',0,90,p.y,v=>set('y',v)),
+                    control('Canvas width (%)',10,100-p.x,p.width,v=>set('width',v)),
+                    control('Canvas layer',0,5,p.layer,v=>set('layer',v)));
+            }
             if(item.type==='text') {
                 const text=el('div',item.text,'visual-text');
                 text.contentEditable='plaintext-only';text.setAttribute('role','textbox');
@@ -571,10 +634,15 @@
                     choiceControl('Color',['inherit','white','ink','gold','rose','violet','muted'],item.color,v=>{item.color=v;}));
             } else if(item.type==='container') {
                 card.append(el('strong','Content container'),
-                    choiceControl('Container direction',['stack','row'],item.direction,v=>{item.direction=v;}),
+                    choiceControl('Container direction',['stack','row','free'],item.direction,v=>{item.direction=v;}),
                     control('Container gap',0,64,item.gap,v=>{item.gap=v;}),
                     control('Container padding',0,64,item.padding,v=>{item.padding=v;}),
                     choiceControl('Container background',['none','ink','slate','plum','burgundy','ivory'],item.background,v=>{item.background=v;}));
+                if(item.direction==='free'){
+                    card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
+                        el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
+                        canvasStage(item,true));
+                }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){
                         say('Ungrouping would exceed the column limit. Move some widgets first.');return false;
