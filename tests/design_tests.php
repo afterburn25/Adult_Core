@@ -414,4 +414,19 @@ designCheck(str_contains($studioCSS,'.vl-rotation-n180{--vl-rotation:-180deg}')
 designCheck(str_contains($builder,'function responsiveControls')&&str_contains($builder,"control('Rotation'")
     &&str_contains($builder,"control('Horizontal offset'")&&str_contains($builder,"choiceControl('Phone column order'"),
     'Responsive controls and placement editing connected');
+
+$globalDesign=['global_header_layout'=>$layout,'global_header_assets'=>[42],'global_footer_layout'=>$layout,'global_footer_assets'=>[]];
+$globalPage=Layout::site('About','Normal page',[],'Local Studio',false,$globalDesign,false,'about');
+designCheck(str_contains($globalPage,'class="global-visual-header"')&&str_contains($globalPage,'class="global-visual-footer"')
+    &&str_contains($globalPage,'src="/design/global-asset/header/42"')&&!str_contains($globalPage,'/design/global-asset/footer/42')
+    &&str_contains($globalPage,'Normal page')&&str_contains($globalPage,'href="/members/login"'),
+    'Shared regions preserve navigation and normal page content with scoped asset access');
+designCheck(!str_contains(Layout::site('About','Preview',[],'Local Studio',false,$globalDesign,true,'about'),'class="global-visual-header"'),
+    'Existing saved page preview does not expose shared publication');
+$rejected=false;
+try {$renderer::render($layout,[42],null,'admin');} catch (RuntimeException) {$rejected=true;}
+designCheck($rejected,'Unknown shared layout region rejected');
+designCheck(str_contains($source,'global_layout_draft')&&str_contains($source,'global_layout_publish')
+    &&str_contains($source,'layout_region=header')&&str_contains($source,'layout_region=footer'),
+    'Shared region editor and explicit publication controls connected');
 echo "Passed $checks visual-design safety checks.\n";
