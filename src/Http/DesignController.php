@@ -751,6 +751,8 @@ final class DesignController
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="gallery">Gallery</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="tabs">Tabs</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="carousel">Carousel</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="member_links">Member links</button>'
+            .'<button class="button-secondary" type="button" draggable="true" data-palette-type="benefits">Benefits</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="accordion">Accordion</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="callout">Callout</button>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="container">Container</button>'
