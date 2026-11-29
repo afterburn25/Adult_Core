@@ -773,4 +773,21 @@ foreach ([['join','join'],[],['logout'],['https://external.example']] as $action
     designCheck($refused,'Invalid membership action refused');
 }
 designCheck(\AdultCore\Design\VisualPageTemplates::portable($memberWidgets)===$memberWidgets,'Membership widgets are portable data');
+
+$bundleClass=\AdultCore\Design\SiteDesignBundle::class;
+$bundle=['version'=>1,'layouts'=>[['scope'=>'home','name'=>'Homepage','layout'=>$memberWidgets]],
+    'colors'=>\AdultCore\Design\GlobalColors::defaults(),'text_styles'=>\AdultCore\Design\GlobalTextStyles::defaults()];
+designCheck($bundleClass::decode($bundleClass::encode($bundle))===$bundle,'Portable site design bundle round trip');
+foreach ([
+    array_replace($bundle,['version'=>2]),
+    array_replace($bundle,['layouts'=>[$bundle['layouts'][0],$bundle['layouts'][0]]]),
+    array_replace($bundle,['layouts'=>[['scope'=>'page/../admin','name'=>'Bad','layout'=>$memberWidgets]]]),
+    array_replace($bundle,['layouts'=>[['scope'=>'home','name'=>'Bad','layout'=>$backgroundLayout]]]),
+    array_replace($bundle,['accounts'=>[]])
+] as $invalidBundle) {
+    $refused=false;try {$bundleClass::validate($invalidBundle);} catch (RuntimeException) {$refused=true;}
+    designCheck($refused,'Invalid or nonportable bundle rejected');
+}
+$refused=false;try {$bundleClass::decode(str_repeat(' ',1048577));} catch (RuntimeException) {$refused=true;}
+designCheck($refused,'Oversized site bundle refused');
 echo "Passed $checks visual-design safety checks.\n";
