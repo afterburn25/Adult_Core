@@ -159,6 +159,9 @@ final class SourceUpdatePreflight
             }
         }
 
+        $plan = self::transitionPlan($baseline['version'], $candidate['version'],
+            hash('sha256', $baselineManifest), hash('sha256', $candidateManifest),
+            $previous, $next, $added, $changed);
         return [
             'schema' => 'adult-core-signed-runtime-preflight-v1',
             'read_only' => true,
@@ -188,6 +191,51 @@ final class SourceUpdatePreflight
             'would_add' => $added,
             'would_replace' => $changed,
             'unchanged_count' => $unchanged,
+            'transition_plan' => $plan,
+            'transition_plan_sha256' => hash('sha256', json_encode(
+                $plan, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            )),
+        ];
+    }
+
+    /**
+     * Construct a deterministic reversible source-only plan exclusively from
+     * the two authenticated inventories and the already checked local diff.
+     * This is descriptive data, not permission to execute an operation.
+     */
+    private static function transitionPlan(
+        string $oldVersion, string $newVersion, string $oldManifestHash,
+        string $newManifestHash, array $old, array $new, array $added, array $changed
+    ): array {
+        $paths = array_merge($added, $changed);
+        sort($paths, SORT_STRING);
+        // VERSION is a final source commit marker, not a transaction lock.
+        $paths = array_values(array_filter($paths, static fn(string $path): bool => $path !== 'VERSION'));
+        if (!in_array('VERSION', $changed, true)) {
+            throw new RuntimeException('Signed transition must replace its version marker.');
+        }
+        $paths[] = 'VERSION';
+        $operations = [];
+        foreach ($paths as $path) {
+            $before = $old[$path] ?? null;
+            $operations[] = [
+                'path' => $path,
+                'operation' => $before === null ? 'add' : 'replace',
+                'before_sha256' => $before,
+                'after_sha256' => $new[$path],
+                'inverse' => $before === null ? 'remove_added_file' : 'restore_baseline_file',
+            ];
+        }
+        return [
+            'schema' => 'adult-core-source-transition-plan-v1',
+            'baseline_version' => $oldVersion,
+            'candidate_version' => $newVersion,
+            'baseline_manifest_sha256' => $oldManifestHash,
+            'candidate_manifest_sha256' => $newManifestHash,
+            'operations' => $operations,
+            'rollback_order' => array_reverse($paths),
+            'source_only' => true,
+            'execution_authorized' => false,
         ];
     }
 

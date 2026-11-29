@@ -172,7 +172,9 @@ final class SourceOperationLease
         // Never discard the coordination lease while a site HTTP
         // source-maintenance marker is still blocking application routes.
         if (file_exists($site . '/storage/.source-update-maintenance')
-            || is_link($site . '/storage/.source-update-maintenance')) {
+            || is_link($site . '/storage/.source-update-maintenance')
+            || file_exists($site . '/storage/.source-transition-journal')
+            || is_link($site . '/storage/.source-transition-journal')) {
             throw new RuntimeException('End source HTTP maintenance before releasing its lease.');
         }
         $entries = scandir($path);

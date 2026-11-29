@@ -183,6 +183,10 @@ final class SourceUpdateMaintenance
         if ((new InstallationGate($root))->status() !== InstallationGate::SOURCE_UPDATE_MAINTENANCE) {
             throw new RuntimeException('Another blocking site state requires recovery first.');
         }
+        if (file_exists($root . '/storage/.source-transition-journal')
+            || is_link($root . '/storage/.source-transition-journal')) {
+            throw new RuntimeException('Prepared source transaction journal requires verified cancellation before reopening.');
+        }
         if (!unlink($path)) {
             throw new RuntimeException('Could not safely remove private source maintenance marker.');
         }
