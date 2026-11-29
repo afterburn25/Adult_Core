@@ -345,6 +345,12 @@ try {
         click('[data-preview-toggle]');
         linkControl().value='local';linkControl().dispatchEvent(new Event('change',{bubbles:true}));
         check(!firstText().global_text_style,'unlink preserves local styles');
+        effectSelect('.visual-row > .visual-toolbar','Linked background color','surface');
+        effectSelect('.visual-column > .visual-element .visual-nested-container .visual-element','Linked text color','accent');
+        check(layout().rows[0].global_background==='surface'&&firstText().global_color==='accent','global palette links');
+        click('[data-preview-toggle]');
+        check(q('.visual-preview-row').style.backgroundColor==='rgb(23, 19, 27)'&&q('.visual-preview-text.vl-global-color-accent').style.color==='rgb(167, 139, 250)','palette preview uses published defaults');
+        click('[data-preview-toggle]');
         const revisionForm=q('#publish').closest('form');
         check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
         let requests=0;
