@@ -177,6 +177,23 @@ try {
         check(getComputedStyle(q('.vl-container-free')).flexDirection==='column'&&getComputedStyle(q('.vl-container-free > .structured-container-item')).position==='static','free canvas phone fallback');
         click('[data-preview-toggle]');
         check(!q('[data-layout-save]').disabled,'valid layout can be saved');
+
+        click('[data-preview-size="desktop"]');
+        click('[data-inline-preview]');
+        const inline=q('.visual-preview-text[contenteditable]');
+        check(inline!==null&&inline.getAttribute('contenteditable')==='plaintext-only','direct canvas text editable');
+        inline.focus();inline.textContent='Canvas text edit';inline.dispatchEvent(new Event('input',{bubbles:true}));
+        check(JSON.stringify(layout()).includes('Canvas text edit'),'direct canvas text updates model');
+        click('[data-action="undo"]');
+        check(!JSON.stringify(layout()).includes('Canvas text edit'),'canvas text undo');
+        click('[data-action="redo"]');
+        check(JSON.stringify(layout()).includes('Canvas text edit'),'canvas text redo');
+        click('[data-inline-preview]');
+        click('[data-preview-toggle]');
+        check(q('.visual-preview-text[contenteditable]')===null,'clean preview remains read-only');
+        click('[data-preview-toggle]');
+        const revisionForm=q('#publish').closest('form');
+        check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'unsaved edits guard revision-bound publication');
         let requests=0;
         window.fetch=async (_url,options)=>{
             requests++;
@@ -193,6 +210,7 @@ try {
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===1&&q('[name="layout_revision"]').value==='2','autosave updates revision');
         check(q('#publish').disabled&&!q('[data-autosave-notice]').hidden,'stale publication controls disabled');
+        check(!revisionForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'stale forms cannot submit after autosave');
         click('[data-add-columns]');
         await new Promise(resolve=>setTimeout(resolve,1700));
         check(requests===2&&!q('[data-layout-autosave]').checked,'failed autosave stops retries');
