@@ -532,6 +532,9 @@ final class DesignController
     private function render(int $code, string $title, string $content): void
     {
         http_response_code($code);
+        // Only this authenticated editor needs same-origin fetch for private autosaves.
+        header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        header('Cache-Control: no-store');
         echo Layout::admin($title,
             '<div class="admin-heading"><div><p class="eyebrow">THEME BUILDER</p><h1>' . self::e($title) . '</h1></div><span class="page-heading-tag">Adult Core / Design</span></div>' . $content,
             '/admin/design',AdminSession::csrf(), (new \AdultCore\Licensing\LicenseManager($this->root))->config()['edition'] ?? 'unknown');
