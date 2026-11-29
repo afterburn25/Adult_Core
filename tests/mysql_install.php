@@ -376,6 +376,41 @@ try {
     if (!$refused || $drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
         throw new RuntimeException('Rejected layout changed the saved draft.');
     }
+
+    \AdultCore\Design\PageVisualLayouts::migrate($pdo);
+    $pageLayouts=new \AdultCore\Design\PageVisualLayouts($pdo);
+    $homeId=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='home'")->fetchColumn();
+    $refused=false;
+    try {$pageLayouts->load($homeId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'non-home');}
+    if (!$refused) throw new RuntimeException('Non-home layout repository accepted homepage ID.');
+    $pdo->exec("INSERT INTO ac_pages(slug,title,body,status,updated_at,created_at)
+        VALUES ('layout-fixture-one','Layout fixture one','Text','draft',UTC_TIMESTAMP(),UTC_TIMESTAMP()),
+               ('layout-fixture-two','Layout fixture two','Text','draft',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pageOne=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='layout-fixture-one'")->fetchColumn();
+    $pageTwo=(int)$pdo->query("SELECT id FROM ac_pages WHERE slug='layout-fixture-two'")->fetchColumn();
+    if ($pageLayouts->load($pageOne)!==['revision'=>0,'layout'=>\AdultCore\Design\VisualLayout::empty()]) {
+        throw new RuntimeException('New page visual draft not empty.');
+    }
+    $pageLayouts->save($pageOne,$layoutJson,0);
+    $secondLayout=$newLayout;
+    $secondLayout['rows'][0]['columns'][0]['elements'][0]['text']='Second page only';
+    $pageLayouts->save($pageTwo,json_encode($secondLayout,JSON_THROW_ON_ERROR),0);
+    \AdultCore\Design\PageVisualLayouts::migrate($pdo);
+    if ($pageLayouts->load($pageOne)!==['revision'=>1,'layout'=>$newLayout]
+        || $pageLayouts->load($pageTwo)!==['revision'=>1,'layout'=>$secondLayout]
+        || $drafts->load()!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Page visual drafts were not isolated.');
+    }
+    $refused=false;
+    try {$pageLayouts->save($pageOne,$layoutJson,0);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused) throw new RuntimeException('Duplicate first page draft accepted.');
+    $pageLayouts->save($pageOne,$layoutJson,1);
+    $refused=false;
+    try {$pageLayouts->save($pageOne,$layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$pageLayouts->load($pageOne)['revision']!==2) throw new RuntimeException('Stale page layout overwrite accepted.');
+    $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
+    if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
+
     $testCards=HighlightSchema::defaults();
     $testCards[0]=['title'=>'Owner-made highlight','body'=>'Site-local title and text'];
     $cardsRepo=new DesignRepository($pdo);
