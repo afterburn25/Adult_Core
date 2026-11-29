@@ -21,7 +21,7 @@ final class SourceUpdateMaintenance
 
     /** @return array<string,mixed> */
     public static function begin(
-        string $installedRoot, string $privateCoordinationRoot, string $releaseToken
+        string $installedRoot, string $privateCoordinationRoot, #[\SensitiveParameter] string $releaseToken
     ): array {
         $root = self::site($installedRoot);
         if (!SourceOperationLease::matches($root, $privateCoordinationRoot, $releaseToken)) {
@@ -140,7 +140,7 @@ final class SourceUpdateMaintenance
      * This neither ends maintenance nor authorizes source activation.
      */
     public static function assertOwnedMarker(
-        string $installedRoot, string $privateCoordinationRoot, string $releaseToken
+        string $installedRoot, string $privateCoordinationRoot, #[\SensitiveParameter] string $releaseToken
     ): void {
         $root = self::site($installedRoot);
         if (!SourceOperationLease::matches($root, $privateCoordinationRoot, $releaseToken)) {
@@ -159,7 +159,7 @@ final class SourceUpdateMaintenance
     }
 
     public static function end(
-        string $installedRoot, string $privateCoordinationRoot, string $releaseToken
+        string $installedRoot, string $privateCoordinationRoot, #[\SensitiveParameter] string $releaseToken
     ): void {
         $root = self::site($installedRoot);
         if (!SourceOperationLease::matches($root, $privateCoordinationRoot, $releaseToken)) {
@@ -219,13 +219,28 @@ final class SourceUpdateMaintenance
     /** @return array<string,mixed>|null */
     private static function record(string $path, string $root): ?array
     {
-        if (is_link($path) || !is_file($path)) return null;
-        $permissions = fileperms($path);
-        $size = filesize($path);
-        if (!is_int($permissions) || ($permissions & 0077) !== 0
-            || !is_int($size) || $size < 1 || $size > self::LIMIT) return null;
-        $json = file_get_contents($path);
-        if (!is_string($json)) return null;
+        clearstatcache(true, $path);
+        $before = @lstat($path);
+        $safe = static fn($s): bool => is_array($s)
+            && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
+            && $s['size'] >= 1 && $s['size'] <= self::LIMIT;
+        if (!$safe($before)) return null;
+        $handle = @fopen($path, 'rb');
+        if (!is_resource($handle)) return null;
+        try {
+            $opened = fstat($handle);
+            if (!$safe($opened) || $opened['ino'] !== $before['ino']
+                || $opened['dev'] !== $before['dev']) return null;
+            $json = stream_get_contents($handle, self::LIMIT + 1);
+            clearstatcache(true, $path);
+            $named = @lstat($path);
+            $after = fstat($handle);
+            if (!$safe($named) || !$safe($after)
+                || $named['ino'] !== $opened['ino'] || $named['dev'] !== $opened['dev']
+                || $after['size'] !== $opened['size'] || $after['mtime'] !== $opened['mtime']
+                || $after['ctime'] !== $opened['ctime'] || !is_string($json)
+                || strlen($json) !== $opened['size']) return null;
+        } finally { fclose($handle); }
         try {
             $data = json_decode($json, true, 8, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {

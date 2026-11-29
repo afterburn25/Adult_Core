@@ -93,6 +93,21 @@ try {
     $assert(SourceOperationLease::status($site,$parent)['status']==='operator_coordination_only',
         'Restoring intact receipt restores read-only status without changing lock token');
 
+    chmod($receipt,0644);
+    $assert(!SourceOperationLease::matches($site,$parent,$token),'Nonprivate receipt cannot establish ownership');
+    chmod($receipt,0600);
+    file_put_contents($receipt,str_repeat('x',2049));
+    $assert(SourceOperationLease::status($site,$parent)['status']==='incomplete_manual_recovery_required','Oversized receipt remains blocking');
+    $reject(static fn()=>SourceOperationLease::release($site,$parent,$token),'Oversized receipt cannot release lease');
+    file_put_contents($receipt,$raw);
+    $linked=$lockDir.'/lease.json';
+    $saved=$tmp.'/saved-lease.json';
+    rename($linked,$saved);
+    if(symlink($saved,$linked)){
+        $assert(!SourceOperationLease::matches($site,$parent,$token),'Linked receipt cannot establish ownership');
+        unlink($linked);
+    }
+    rename($saved,$linked);
     $other=$tmp.'/other-site';mkdir($other,0700);
     mkdir($other.'/public',0700);mkdir($other.'/src',0700);
     mkdir($other.'/src/Support',0700);
@@ -120,6 +135,8 @@ try {
 
     // Unexpected private files prevent cleanup of tampered metadata.
     file_put_contents($lockDir.'/unlisted','unexpected');chmod($lockDir.'/unlisted',0600);
+    $assert(!SourceOperationLease::matches($site,$parent,$token),'Unexpected lease entries refuse ownership');
+    $assert(SourceOperationLease::status($site,$parent)['status']==='incomplete_manual_recovery_required','Unexpected lease entries require recovery');
     $reject(static fn()=>SourceOperationLease::release($site,$parent,$token),
         'Extra lease directory entries prevent unsafe deletion');
     unlink($lockDir.'/unlisted');
