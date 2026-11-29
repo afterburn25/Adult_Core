@@ -115,6 +115,10 @@ Choose **Edit on canvas** to edit visible text directly in the rendered layout, 
 
 Revision-bound publication, restore and template/section actions refuse to proceed while local edits are unsaved or an autosave is running. After successful autosave, reload the editor to refresh the server-rendered revision controls before using them. This avoids silently applying an earlier draft or interrupting a save.
 
+### Keyboard layout history
+
+While focus is inside the editing workspace, press **Ctrl/Cmd+Z** to undo a layout change, or **Ctrl/Cmd+Shift+Z** or **Ctrl/Cmd+Y** to redo it. The toolbar buttons remain available. Text fields, editable text, selection controls, clean preview and other admin forms retain their normal keyboard behavior. Shortcuts use the same private draft history and autosave rules as the toolbar; they do not publish changes.
+
 ### Rearranging widgets on the canvas
 
 In **Edit on canvas**, use the Move handle to drag a widget to a drop zone before another visible widget or to the end of a visible column or container. You can also use the arrow buttons to change the stored order or select another visible destination from the widget's Move to menu. Drag a widget from the palette to a drop zone to insert it without leaving canvas mode. Free-position containers accept drops at the end of their widget order; use their full controls to edit absolute canvas coordinates.

@@ -1272,11 +1272,34 @@
         if(doc.rows.length>=30||![1,2,3,4,5,6].includes(count)){say('Row limit reached.');return false;}
         doc.rows.push({columns:Array.from({length:count},(_,i)=>({width:Math.floor(12/count)+(i<12%count?1:0),elements:[]})),gap:16});
     })));
-    root.querySelector('[data-action="undo"]').addEventListener('click',()=>{
+    const undoButton=root.querySelector('[data-action="undo"]');
+    const redoButton=root.querySelector('[data-action="redo"]');
+    undoButton.title='Undo layout change (Ctrl/Cmd+Z)';
+    redoButton.title='Redo layout change (Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y)';
+    undoButton.setAttribute('aria-keyshortcuts','Control+Z Meta+Z');
+    redoButton.setAttribute('aria-keyshortcuts','Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y');
+    undoButton.addEventListener('click',()=>{
         if(!undo.length)return;redo.push(clone(doc));doc=undo.pop();sync();render();say('Undone.');scheduleAutosave();
     });
-    root.querySelector('[data-action="redo"]').addEventListener('click',()=>{
+    redoButton.addEventListener('click',()=>{
         if(!redo.length)return;undo.push(clone(doc));doc=redo.pop();sync();render();say('Redone.');scheduleAutosave();
+    });
+    root.addEventListener('keydown',event=>{
+        if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey===event.metaKey||submitting||(preview&&!inlinePreview))return;
+        const target=event.target;
+        // Text controls retain native undo/redo; never replace an active text selection.
+        if(!(target instanceof Element)||target.isContentEditable||target.closest('input,textarea,select,[role="textbox"]'))return;
+        const key=event.key.toLowerCase();
+        const action=key==='z'?(event.shiftKey?redoButton:undoButton):key==='y'&&!event.shiftKey?redoButton:null;
+        if(!action||action.disabled)return;
+        event.preventDefault();
+        const focused=document.activeElement;
+        action.click();
+        // Rendering replaces widget controls. Keep keyboard focus within the editor.
+        if(focused instanceof Element&&!focused.isConnected){
+            const fallback=action.disabled?(action===undoButton?redoButton:undoButton):action;
+            fallback.focus({preventScroll:true});
+        }
     });
     // Never let a revision-bound external action navigate away during a
     // pending draft save or apply a previous server-rendered revision.
