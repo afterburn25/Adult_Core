@@ -6,6 +6,10 @@ use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallationState;
 use AdultCore\Pro\PrivateHlsIntegrity;
 use AdultCore\Pro\VideoAssetBinding;
+use AdultCore\Pro\PrivateVideoDelivery;
+use AdultCore\Release\SourceHttpRequestLock;
+use AdultCore\Licensing\CajunWebClient;
+use AdultCore\Licensing\LicenseState;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
     throw new RuntimeException('Disposable database confirmation required.');
@@ -38,6 +42,26 @@ try{
     $pdo->exec("CREATE TABLE ac_media (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         content_id BIGINT UNSIGNED NOT NULL,private_storage_key VARCHAR(190) NOT NULL UNIQUE,
         mime_type VARCHAR(120) NOT NULL,review_status VARCHAR(24) NOT NULL DEFAULT 'pending') ENGINE=InnoDB");
+    // Minimal SQL-compatible member, moderation, age and consent fixture
+    // for the *real* default-deny Entitlements and PrivateVideoAccess policy.
+    $pdo->exec("CREATE TABLE ac_users (id BIGINT UNSIGNED PRIMARY KEY,
+        role VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,
+        status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,
+        tier_id BIGINT UNSIGNED NULL,review_status VARCHAR(20) NOT NULL,
+        requires_consent TINYINT NOT NULL,expected_performers INT NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content_reports (content_id BIGINT UNSIGNED NOT NULL,
+        status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_performer_records (content_id BIGINT UNSIGNED NOT NULL,
+        review_status VARCHAR(20) NOT NULL,
+        verified_at DATETIME NULL,consent_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_member_email_confirmations (
+        user_id BIGINT UNSIGNED NOT NULL,confirmed_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_age_verifications (
+        user_id BIGINT UNSIGNED NOT NULL,verified_at DATETIME NOT NULL,
+        expires_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_member_password_resets (
+        user_id BIGINT UNSIGNED NOT NULL,session_generation INT NOT NULL) ENGINE=InnoDB");
     $pdo->exec("INSERT INTO ac_installations VALUES (1,'pro',UTC_TIMESTAMP())");
     mkdir($root.'/storage',0700);mkdir($root.'/config',0700);
     $dir=$root.'/storage/pro-video-work';mkdir($dir,0700);
@@ -64,6 +88,22 @@ try{
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (42,?,'application/vnd.apple.mpegurl','pending')")->execute([$bundle]);
     $id=(int)$pdo->lastInsertId();
+    // Fixture identities are NOT real customers, verification-provider
+    // decisions or payment confirmations. They exercise the actual SQL
+    // authorization predicates under real MySQL/MariaDB.
+    $memberId=17;$generation=4;
+    $pdo->exec("INSERT INTO ac_users VALUES (17,'member','active')");
+    $pdo->exec("INSERT INTO ac_content VALUES
+        (42,'published','members',NULL,'approved',1,1)");
+    $pdo->exec("INSERT INTO ac_performer_records VALUES
+        (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_member_email_confirmations VALUES
+        (17,UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_age_verifications VALUES
+        (17,UTC_TIMESTAMP(),NULL)");
+    $pdo->exec("INSERT INTO ac_member_password_resets VALUES
+        (17,4)");
+
     $binding=new VideoAssetBinding($root,$pdo);
     $register=static fn()=> $binding->register($id,'local',$download,strlen($mp4),$digest,$manifestBytes);
     file_put_contents($state,InstallationState::encode('lite',$key));
@@ -72,6 +112,17 @@ try{
     $pdo->exec("UPDATE ac_installations SET edition='lite' WHERE id=1");
     $reject($register,'SQL edition mismatch denied');
     $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
+    // A signed, short-lived synthetic Pro cache verifies the real licensing
+    // gate without contacting Cajun Web Pro or exposing a production key.
+    $testDomain='stage.example.test';$testLicense='PRO-BINDING-FIXTURE';
+    $testSku=CajunWebClient::SKU_PRO_ONCE;
+    $_SERVER['HTTP_HOST']=$testDomain;
+    file_put_contents($root.'/config/license.php',"<?php return ".var_export([
+        'license_key'=>$testLicense,'domain'=>$testDomain,'sku'=>$testSku
+    ],true).";");
+    $validLicense=LicenseState::encode($testLicense,$testDomain,$key,'valid',time(),time(),$testSku);
+    $deniedLicense=LicenseState::encode($testLicense,$testDomain,$key,'denied',time(),time(),$testSku);
+    file_put_contents($root.'/storage/license-cache.json',$validLicense);
     $reject(static fn()=> $binding->register($id,'not-configured',$download,strlen($mp4),$digest,$manifestBytes),
         'Unknown storage profile denied');
     $reject(static fn()=> $binding->register($id,'local',$download,strlen($mp4),str_repeat('0',64),$manifestBytes),
@@ -85,12 +136,70 @@ try{
         'Registration preserves pending moderation state');
     $reject(static fn()=> $binding->readHls($id,'master.m3u8'),'Pending asset cannot deliver HLS bytes');
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Pending asset cannot deliver MP4 bytes');
+    $delivery=new PrivateVideoDelivery($root,$pdo);
+    $url='/video/'.$id.'/master.m3u8';
+    $emissions=[];$emit=static function(string $bytes,string $mime)use(&$emissions):void{
+        $emissions[]=[$bytes,$mime];
+    };
+    $reject(static fn()=> $delivery->deliverHls($url,$memberId,$generation,$emit),
+        'Unapproved video cannot be emitted even with synthetic signed license and member eligibility');
+    $check($emissions===[],'Pending video never passes bytes to trusted emitter');
     $pdo->exec("UPDATE ac_media SET review_status='approved' WHERE id=".$id);
     $check($binding->readHls($id,'master.m3u8')===['bytes'=>$master,'mime_type'=>'application/vnd.apple.mpegurl'],
         'Approved test asset reads exact authenticated master bytes');
     $check($binding->readDownloadChunk($id,0)['bytes']===substr($mp4,0,VideoAssetBinding::CHUNK)
         &&$binding->readDownloadChunk($id,1)===['bytes'=>'tail-bytes','offset'=>VideoAssetBinding::CHUNK,'total_bytes'=>strlen($mp4)],
         'Bounded verified MP4 chunks match immutable identity');
+    $lockDenied=false;
+    $delivery->deliverHls($url,$memberId,$generation,
+        static function(string $bytes,string $mime)use(&$emissions,$root,&$lockDenied):void{
+            $emissions[]=[$bytes,$mime];
+            try{
+                $guard=SourceHttpRequestLock::exclusive($root);
+                fclose($guard);
+                $lockDenied=false;
+            }catch(RuntimeException){$lockDenied=true;}
+        });
+    $check($emissions===[[$master,'application/vnd.apple.mpegurl']]
+        &&$lockDenied===true,
+        'Trusted server emitter sees authenticated master bytes under source-maintenance lifetime guard');
+    $delivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$emit);
+    $check(count($emissions)===2
+        &&$emissions[1]=== [str_repeat("\x47",188),'video/mp2t'],
+        'Verified segment delivery returns only registered bytes with fixed MIME');
+
+    $denyDelivery=static function(string $label,?string $path=null,?int $who=null,?int $epoch=null)
+        use($reject,$check,$delivery,$url,$memberId,$generation,$emit,&$emissions):void{
+        $before=count($emissions);
+        $reject(static fn()=>$delivery->deliverHls(
+            $path??$url,$who??$memberId,$epoch??$generation,$emit
+        ),$label);
+        $check(count($emissions)===$before,$label.' cannot emit any bytes');
+    };
+    $denyDelivery('Unauthorized member session generation denied',null,null,$generation+1);
+    $denyDelivery('Unknown member cannot receive HLS',null,999);
+    $denyDelivery('Unknown HLS path refused','/video/'.$id.'/secrets.json');
+    $denyDelivery('Path traversal never accesses private media','/video/'.$id.'/../master.m3u8');
+    $pdo->exec("DELETE FROM ac_age_verifications WHERE user_id=17");
+    $denyDelivery('Revoked age verification blocks video');
+    $pdo->exec("INSERT INTO ac_age_verifications VALUES (17,UTC_TIMESTAMP(),NULL)");
+    $pdo->exec("DELETE FROM ac_performer_records WHERE content_id=42");
+    $denyDelivery('Withdrawn performer consent blocks video');
+    $pdo->exec("INSERT INTO ac_performer_records VALUES (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_content_reports VALUES (42,'open')");
+    $denyDelivery('Open abuse report blocks video');
+    $pdo->exec("DELETE FROM ac_content_reports");
+    $pdo->exec("UPDATE ac_member_password_resets SET session_generation=5 WHERE user_id=17");
+    $denyDelivery('Rotated member password invalidates stale session');
+    $pdo->exec("UPDATE ac_member_password_resets SET session_generation=4 WHERE user_id=17");
+    file_put_contents($root.'/storage/license-cache.json',$deniedLicense);
+    $denyDelivery('Revoked Pro license blocks verified HLS');
+    file_put_contents($root.'/storage/license-cache.json',$validLicense);
+    $_SERVER['HTTP_HOST']='other.example.test';
+    $denyDelivery('Another hostname cannot reuse a signed Pro license');
+    $_SERVER['HTTP_HOST']=$testDomain;
+    $check(count($emissions)===2,'All negative authorization scenarios emitted zero additional bytes');
+
     $reject(static fn()=> $binding->readDownloadChunk($id,2),'Unregistered download chunk denied');
     $reject(static fn()=> $binding->readHls($id,'integrity.json'),'Manifest is not exposed as playback bytes');
     $write($stage.'/master.m3u8',str_replace('1000','9999',$master));
@@ -118,10 +227,20 @@ try{
         'Removing private binding alias restores authenticated internal video reads');
     $pdo->exec("UPDATE ac_media SET review_status='rejected' WHERE id=".$id);
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Revoked media approval blocks subsequent reads');
+    $denyDelivery('Revoked media approval blocks previously authorized video delivery');
     $check(glob($root.'/storage/.video-binding-*')===[],'No unfinished binding stage left behind');
     echo "Passed {$checks} Pro private asset binding SQL checks.\n";
 }finally{
-    $pdo->exec('DROP TABLE IF EXISTS ac_media');
-    $pdo->exec('DROP TABLE IF EXISTS ac_installations');
+    // The integration test owns ONLY its freshly created isolated tables.
+    // Drop all synthetic membership/age/consent tables before the next
+    // disposable MySQL/MariaDB acceptance job uses this connection.
+    foreach ([
+        'ac_member_password_resets','ac_age_verifications',
+        'ac_member_email_confirmations','ac_performer_records',
+        'ac_content_reports','ac_content','ac_users',
+        'ac_media','ac_installations',
+    ] as $table) {
+        $pdo->exec('DROP TABLE IF EXISTS '.$table);
+    }
     $remove($root);
 }
