@@ -161,6 +161,16 @@ try{
     $sectionLibrary=new \AdultCore\Design\VisualSectionLibrary($pdo);
     $sectionLibrary->saveFromDraft($layoutPage,4,0,'Saved private section');
     $beforeSectionRecovery=$sectionLibrary->all();
+    \AdultCore\Design\GlobalVisualLayouts::migrate($pdo);
+    $globalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+    $globalLayouts->save('header',json_encode($layoutDocument,JSON_THROW_ON_ERROR),1);
+    $globalLayouts->publish('header',2);
+    $globalLayouts->save('header',json_encode($pageDraft,JSON_THROW_ON_ERROR),2);
+    $globalLayouts->save('footer',json_encode($pageDraft,JSON_THROW_ON_ERROR),1);
+    $beforeGlobalDraft=$globalLayouts->load('header');
+    $beforeGlobalPublication=$globalLayouts->snapshot('header');
+    $beforeGlobalFooter=$globalLayouts->load('footer');
+
 
     $beforePageRecovery=$pdo->query("SELECT id,slug,title,body,status,revision,show_in_menu,nav_position
         FROM ac_pages ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
@@ -536,6 +546,13 @@ try{
         && (new \AdultCore\Design\VisualLayoutHistory($pdo))->all($layoutPage)===$beforeVisualHistory
         && array_map('intval',array_column($beforeVisualHistory,'revision'))===[4,3,2],
         'Private visual draft revision history survives encrypted recovery');
+    $restoredGlobalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
+    verifyRecovery(\AdultCore\Design\GlobalVisualLayouts::installed($pdo)
+        &&$restoredGlobalLayouts->load('header')===$beforeGlobalDraft
+        &&$restoredGlobalLayouts->snapshot('header')===$beforeGlobalPublication
+        &&$restoredGlobalLayouts->load('footer')===$beforeGlobalFooter
+        &&$restoredGlobalLayouts->snapshot('footer')===null,
+        'Shared header and footer draft and publication snapshots survive encrypted recovery');
     $restoredPages=new PageRepository($pdo);
     verifyRecovery($restoredPages->published('backup-unlisted')!==null
         && !in_array('backup-unlisted',array_column($restoredPages->publishedMenu(),'slug'),true)
