@@ -194,6 +194,20 @@
             if(Number.isInteger(value))node.classList.add('vl-'+device+'_width-'+value);
         }
     }
+    const globalStyleDefaults={
+        body:{font:'sans',weight:'normal',color:'inherit',line_height:16},
+        heading:{font:'serif',weight:'bold',color:'inherit',line_height:12},
+        caption:{font:'sans',weight:'medium',color:'inherit',line_height:14}
+    };
+    let globalTextStyles=globalStyleDefaults;
+    try{
+        const parsed=JSON.parse(root.dataset.globalTextStyles??'null');
+        if(parsed&&Object.keys(globalStyleDefaults).every(key=>{
+            const s=parsed[key];
+            return s&&['inherit','sans','serif','mono'].includes(s.font)&&['normal','medium','bold'].includes(s.weight)
+                &&(s.color==='inherit'||/^#[0-9a-f]{6}$/i.test(s.color))&&Number.isInteger(s.line_height)&&s.line_height>=10&&s.line_height<=22;
+        }))globalTextStyles=parsed;
+    }catch{}
     const defaultTypography={line_height:15,letter_spacing:0,style:'normal',transform:'none',decoration:'none'};
     const textPresets={
         editorial:{font:'serif',weight:'medium',typography:{line_height:12,letter_spacing:0,style:'normal',transform:'none',decoration:'none'}},
@@ -201,7 +215,7 @@
         body:{font:'sans',weight:'normal',typography:{line_height:16,letter_spacing:0,style:'normal',transform:'none',decoration:'none'}},
         caption:{font:'sans',weight:'medium',typography:{line_height:14,letter_spacing:2,style:'normal',transform:'uppercase',decoration:'none'}}
     };
-    const styleKeys=['size','align','font','color','weight','color_hex','tablet_size','phone_size','typography'];
+    const styleKeys=['size','align','font','color','weight','color_hex','tablet_size','phone_size','typography','global_text_style'];
     let copiedTextStyle=null;
     function extractTextStyle(item){
         return Object.fromEntries(styleKeys.filter(key=>Object.hasOwn(item,key)).map(key=>[key,clone(item[key])]));
@@ -231,7 +245,11 @@
             if(!Object.hasOwn(textPresets,preset.value))return;
             change(()=>Object.assign(item,clone(textPresets[preset.value])));
         });
-        panel.append(el('strong','Typography and reusable styles'),preset,
+        panel.append(el('strong','Typography and reusable styles'),
+            choiceControl('Linked global text style',['local','body','heading','caption'],item.global_text_style??'local',v=>{
+                if(v==='local')delete item.global_text_style;else item.global_text_style=v;
+            }),
+            el('small','Linked styles use published font, weight, color and line height; other settings stay local.'),preset,
             control('Line height (×0.1)',10,22,current.line_height,v=>set('line_height',v)),
             control('Letter spacing (px)',-2,8,current.letter_spacing,v=>set('letter_spacing',v)),
             choiceControl('Font style',['normal','italic'],current.style,v=>set('style',v)),
@@ -260,6 +278,14 @@
             const t=item.typography,n=t.letter_spacing;
             node.classList.add('vl-leading-'+t.line_height,'vl-tracking-'+(n<0?'n'+Math.abs(n):'p'+n),
                 'vl-font-style-'+t.style,'vl-text-transform-'+t.transform,'vl-decoration-'+t.decoration);
+        }
+        if(Object.hasOwn(globalStyleDefaults,item.global_text_style)){
+            const s=globalTextStyles[item.global_text_style];
+            const fonts={inherit:'inherit',sans:'system-ui,sans-serif',serif:'Georgia,serif',mono:'monospace'};
+            const weights={normal:400,medium:500,bold:700};
+            node.classList.add('vl-global-text-'+item.global_text_style);
+            node.style.fontFamily=fonts[s.font];node.style.fontWeight=String(weights[s.weight]);
+            node.style.color=s.color;node.style.lineHeight=String(s.line_height/10);
         }
         for(const device of ['tablet','phone']){
             const value=item[device+'_size'];
