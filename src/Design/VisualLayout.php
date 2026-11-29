@@ -35,7 +35,7 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity']);
+            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
@@ -67,6 +67,8 @@ final class VisualLayout
             }
             if (array_key_exists('background_fit',$row)) $normalized['background_fit']=self::choice($row['background_fit'],['cover','contain']);
             if (array_key_exists('background_opacity',$row)) $normalized['background_opacity']=self::integer($row['background_opacity'],0,100);
+            if (array_key_exists('vertical_align',$row)) $normalized['vertical_align']=self::choice($row['vertical_align'],['start','center','end','stretch']);
+            if (array_key_exists('phone_order',$row)) $normalized['phone_order']=self::choice($row['phone_order'],['normal','reverse']);
             $rows[]=$normalized;
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
@@ -77,7 +79,7 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex']);
+                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
@@ -88,15 +90,22 @@ final class VisualLayout
                     if (array_key_exists($key,$value)) $text[$key]=self::choice($value[$key],$choices);
                 }
                 if (array_key_exists('color_hex',$value)) $text['color_hex']=self::hex($value['color_hex']);
+                foreach (['tablet_size','phone_size'] as $key) {
+                    if (array_key_exists($key,$value)) $text[$key]=self::integer($value[$key],12,96);
+                }
                 return $text;
             case 'image':
-                self::shape($value,['type','asset_id','width','alt'],['align']);
+                self::shape($value,['type','asset_id','width','alt'],['align','tablet_width','phone_width','rotation','offset_x','offset_y','layer','radius']);
                 if (!is_string($value['alt'])||strlen($value['alt'])>240||preg_match('//u',$value['alt'])!==1
                     ||preg_match('/[\x00-\x1f\x7f]/',$value['alt']))
                     throw new RuntimeException('Invalid image description.');
                 $image=['type'=>'image','asset_id'=>self::integer($value['asset_id'],1,min(PHP_INT_MAX,9007199254740991)),
                     'width'=>self::integer($value['width'],10,100),'alt'=>$value['alt']];
                 if (array_key_exists('align',$value)) $image['align']=self::choice($value['align'],['left','center','right']);
+                foreach (['tablet_width'=>[10,100],'phone_width'=>[10,100],'rotation'=>[-180,180],
+                    'offset_x'=>[-48,48],'offset_y'=>[-48,48],'layer'=>[0,5],'radius'=>[0,48]] as $key=>[$min,$max]) {
+                    if (array_key_exists($key,$value)) $image[$key]=self::integer($value[$key],$min,$max);
+                }
                 return $image;
             case 'button':
                 self::shape($value,['type','label','target','variant','align']);
