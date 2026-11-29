@@ -132,3 +132,9 @@ Callouts display a title and body with a selectable background and alignment. Bo
 Use **Tabs** to organize one to eight titled plain-text panels. Choose a plain, outlined or filled style. Visitors can switch panels using the tab buttons, arrow keys, Home or End. Without JavaScript, all panels remain readable. Preview navigation does not alter the saved layout.
 
 Use **Carousel** to display one to eight local design images with manual previous/next controls and a keyboard-focusable horizontal scroll track. Choose contain or cover fitting and a height of 160–640 pixels in 20-pixel increments; phone rendering caps the slide height at 360 pixels. There is no autoplay. Every slide must meet existing public decorative image authorization; disallowed slides are omitted, and portable templates omit carousels to prevent foreign image-ID references. No additional database migration is needed.
+
+### Visual effects and motion
+
+Open **Row effects** or **Widget effects** in the full editing controls. Choose an entrance animation (none, fade, rise or zoom), duration of 200–800 milliseconds in 200 ms increments, delay of 0–300 milliseconds in 100 ms increments, shadow (none, soft, deep or glow), and hover effect (none, lift or grow). Reset removes the entire optional effect configuration. The clean preview and published layout use the same fixed style classes.
+
+Entrance effects run once on rendering, not on scroll. Hover motion is limited to fine pointers with hover support. Reduced-motion preferences disable entrance and hover animation. Inline editing intentionally suppresses effects to keep controls stable. Content remains readable without animation, and effects do not change permissions, image approvals or visibility rules. No schema migration is required.
