@@ -36,6 +36,19 @@ if ($report['workstreams'][0]['status']!=='external_acceptance_pending'
     || !str_contains($report['workstreams'][7]['implemented'],'integrated Lite/Pro visual website builder')) {
     throw new RuntimeException('Integrated development must not erase external licensing or design acceptance.');
 }
+// Current implementation reports must not hide merged CI evidence or
+// confuse local safety checks with external commercial signoff.
+if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU staging audit')
+    || !str_contains($report['workstreams'][1]['implemented'],'proxy-loopback refusal')
+    || !str_contains($report['workstreams'][5]['implemented'],'pinned receipt file audits')
+    || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')
+    || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
+    || !str_contains($report['workstreams'][8]['remaining'],'actual atomic live source activation')
+    || !str_contains($report['workstreams'][8]['remaining'],'independent writer/Pro worker quiescence')
+    || $report['workstreams'][8]['status']!=='external_acceptance_pending'
+    || $report['open_count']!==10) {
+    throw new RuntimeException('Release workstreams must distinguish merged local coverage from the open production acceptance gap.');
+}
 $blockers=ReleaseReadiness::blockers();
 if (count($blockers)!==10 || !str_contains($blockers[0], 'Cajun Web Pro')
     || !str_contains($blockers[9], 'Independent security')) {
