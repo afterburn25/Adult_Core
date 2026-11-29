@@ -723,4 +723,37 @@ designCheck($refused,'Unsafe palette values refused');
 $paletteLayout['rows'][0]['global_background']='unknown';$refused=false;
 try {$layoutClass::validate($paletteLayout);} catch (RuntimeException) {$refused=true;}
 designCheck($refused,'Unknown palette role refused');
+
+$backgroundLayout=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'text','text'=>'Background fixture','size'=>24,'align'=>'left']
+]]],'gap'=>12,'background_asset_id'=>42,'background_gradient'=>['from'=>'#123456','to'=>'#654321','angle'=>135],
+    'background_position'=>['x'=>25,'y'=>75],'background_overlay'=>['color'=>'#abcdef','opacity'=>40]]]];
+designCheck($layoutClass::decode(json_encode($backgroundLayout,JSON_THROW_ON_ERROR))===$backgroundLayout,'Advanced background settings round trip');
+$backgroundMarkup=$renderer::render($backgroundLayout,[42],37);
+designCheck(str_contains($backgroundMarkup,'vl-gradient-123456-654321-135')
+    &&str_contains($backgroundMarkup,'vl-bg-x-25 vl-bg-y-75')
+    &&str_contains($backgroundMarkup,'vl-overlay-abcdef vl-overlay-opacity-40')
+    &&str_contains($backgroundMarkup,'/design/page-asset/37/42')&&!str_contains($backgroundMarkup,'style='),'Advanced backgrounds use bounded classes and authorized images');
+designCheck(!str_contains($renderer::render($backgroundLayout,[],37),'/design/page-asset/37/42')
+    &&\AdultCore\Design\VisualLayoutPublication::imageIds($backgroundLayout)===[42],'Background authorization unaffected');
+$backgroundCss=$renderer::colorsCss($backgroundLayout);
+designCheck(str_contains($backgroundCss,'linear-gradient(135deg,#123456,#654321)')
+    &&str_contains($backgroundCss,'.structured-row-overlay.vl-overlay-abcdef{background-color:#abcdef}'),'Safe gradient and overlay CSS');
+foreach ([
+    ['background_gradient'=>['from'=>'url(evil)','to'=>'#654321','angle'=>135]],
+    ['background_gradient'=>['from'=>'#123456','to'=>'#654321','angle'=>1]],
+    ['background_position'=>['x'=>23,'y'=>75]],
+    ['background_position'=>['x'=>25,'y'=>105]],
+    ['background_overlay'=>['color'=>'#abcdef','opacity'=>101]],
+    ['background_overlay'=>['color'=>'red;display:none','opacity'=>40]]
+] as $invalidBackground) {
+    $bad=$backgroundLayout;$bad['rows'][0]=array_replace($bad['rows'][0],$invalidBackground);
+    $refused=false;try {$layoutClass::validate($bad);} catch (RuntimeException) {$refused=true;}
+    designCheck($refused,'Invalid background setting refused');
+}
+$portableBackground=\AdultCore\Design\VisualPageTemplates::portable($backgroundLayout);
+designCheck(!isset($portableBackground['rows'][0]['background_asset_id'],$portableBackground['rows'][0]['background_position'])
+    &&$portableBackground['rows'][0]['background_gradient']===$backgroundLayout['rows'][0]['background_gradient']
+    &&$portableBackground['rows'][0]['background_overlay']===$backgroundLayout['rows'][0]['background_overlay'],
+    'Portable background retains decorative colors but omits installation-specific image settings');
 echo "Passed $checks visual-design safety checks.\n";
