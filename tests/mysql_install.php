@@ -465,6 +465,27 @@ try {
     $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
 
+
+    \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
+    $history=new \AdultCore\Design\VisualLayoutHistory($pdo);
+    if (array_map('intval',array_column($history->all(null),'revision'))!==[2]) throw new RuntimeException('Visual history did not backfill current draft.');
+    $changedLayout=$newLayout;
+    $changedLayout['rows'][0]['columns'][0]['elements'][0]['text']='History test';
+    $drafts->save(json_encode($changedLayout,JSON_THROW_ON_ERROR),2);
+    $history->restore(null,3,2);
+    if ($drafts->load()!==['revision'=>4,'layout'=>$newLayout]||
+        array_map('intval',array_column($history->all(null),'revision'))!==[4,3,2]) {
+        throw new RuntimeException('Private revision restore did not create a new revision.');
+    }
+    $refused=false;
+    try {$history->restore(null,3,2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
+    if (!$refused||$drafts->load()['revision']!==4) throw new RuntimeException('Stale history restore succeeded.');
+    // Keep existing later homepage publication fixture's expected revision,
+    // testing history on isolated temporary data before resetting the fixture.
+    $pdo->exec('DELETE FROM ac_visual_layout_history WHERE page_scope=0');
+    $pdo->prepare('UPDATE ac_visual_layout_drafts SET revision=2,layout_json=? WHERE id=1')->execute([$layoutJson]);
+    \AdultCore\Design\VisualLayoutHistory::migrate($pdo);
+
     $testCards=HighlightSchema::defaults();
     $testCards[0]=['title'=>'Owner-made highlight','body'=>'Site-local title and text'];
     $cardsRepo=new DesignRepository($pdo);
