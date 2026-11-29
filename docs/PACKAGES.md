@@ -1,6 +1,6 @@
 # Signed add-ons and themes — Milestone 4
 
-**Development feature, not a general PHP plugin sandbox.** Adult_Core M4 accepts **data-only** signed ZIP packages, stores them outside the web root, and records activation/selection. A signed update ZIP can be **previewed but not applied**. It **does not execute uploaded code, load extensions into frontend routes, render selected themes, or update/uninstall installed extensions** yet. Do not describe these as working photo/video plugins or production themes.
+**Development feature, not a general PHP plugin sandbox.** Adult_Core M4 accepts **data-only** signed ZIP packages, stores them outside the web root, and records activation/selection. A signed update ZIP can be previewed in the administrator; internal data-only replacement and rollback are under development. It **does not execute uploaded code, load extensions into frontend routes, render selected themes, or uninstall installed extensions** yet. Do not describe these as working photo/video plugins or production themes.
 
 ## Why these limits exist
 
@@ -71,7 +71,7 @@ The shared-host core doesn't require the optional `ext-zip`. Package upload uses
 - An invalid/disabled dependency prevents other dependent modules from qualifying. Disabling a module with enabled dependents is refused. Pro-only modules cannot be installed/activated on Lite.
 - Nothing can be loaded directly from an uploaded ZIP. No untrusted CSS is served on the public site yet.
 - Signed update **compatibility preview** is now available in `/admin/packages` and through `PackageStore::previewUpdate()`. Upload a publisher-signed data-only ZIP with the **same installed identifier, type, publisher and paid-product SKU**, a **strictly newer** semantic version, and compatible edition/host/dependencies. The target package must first be disabled; the check reports current/proposed versions but **does not alter package files, registry entries, entitlements or activation**.
-- There is still **no package update, rollback, uninstall or executable plugin flow**. The preview is not a permission to copy new ZIP contents into an installed directory. A future updater must repeat every security check under its filesystem update lock and implement interruption recovery. Back up the installation before managing packages.
+- There is still **no browser package update, rollback, uninstall or executable plugin flow**. The preview is not a permission to copy new ZIP contents into an installed directory. A future updater must repeat every security check under its filesystem update lock and implement interruption recovery. Back up the installation before managing packages.
 - A valid publisher signature indicates origin only, **not** that a package is safe or compliant. Future runtime plugins need code audit, isolation, versioned API and a secure update process.
 
 ## Tests
@@ -83,3 +83,7 @@ python3 tests/http_smoke.py
 ```
 
 The lifecycle test uses a generated **temporary RSA test key**, disposable ZIPs and temporary storage; no permanent signing keys are included. It covers signed ZIP verification, invalid signatures, unsigned/altered files, path traversal, edition checks, dependency activation, runtime rechecks, theme switching and key revocation. Real MySQL/cPanel and administrator-facing upload integration tests still require a compatible host.
+
+## Data-only replacement and rollback (development acceptance)
+
+The internal `PackageStore::applyUpdate()` and `rollbackUpdate()` operations now replace a disabled data-only package under the registry lock, retain one independently signed prior version, and restore it after rechecking identity and compatibility. Updates retain the paid SKU and publisher; rollback remains disabled until explicit reactivation. Another update is refused while the previous version is retained. A private pending marker blocks registry operations and backup admission if either rename or registry commit is interrupted. No automated interrupted-state repair, administrator update/rollback UI, previous-version retirement, executable plugin execution or migration support is included yet. Preserve the entire package tree and seek console recovery rather than deleting a pending marker. Tests cover successful replacement and rollback, enabled-package refusal and interrupted marker denial.
