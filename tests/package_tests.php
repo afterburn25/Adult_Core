@@ -488,6 +488,35 @@ try {
     expectRefusal('Dependent activation requires active dependency', fn () => $store->changeStatus('module', 'dependent-module', true, 'lite', $caps));
     verifyPackageTest('Disabling module works', !$store->isRunnable('module', 'base-module', 'lite', $caps));
 
+    // Disabled dependents must be removed before their dependency.
+    expectRefusal('Disabled dependency still protects installed dependent',fn()=> $store->removePackage('module','base-module','1.0.0'));
+    $store->removePackage('module','dependent-module','1.0.0');
+    verifyPackageTest('Removed dependent is absent from registry and private active path',
+        !is_dir($root.'/storage/packages/modules/dependent-module')
+        &&!isset(json_decode(file_get_contents($registryPath),true)['modules']['dependent-module']));
+    $store->applyUpdate($updateZip,'lite',$caps);
+    expectRefusal('Cannot remove while prior version is retained',fn()=> $store->removePackage('module','base-module','1.1.0'));
+    expectRefusal('Stale retirement denied',fn()=> $store->retirePrevious('module','base-module','1.1.0','0.9.0'));
+    $store->retirePrevious('module','base-module','1.1.0','1.0.0');
+    verifyPackageTest('Retirement frees previous-version slot but preserves current package',
+        !file_exists($rollbackPath)&&$verifier->verifyInstalled($baseDirectory)['version']==='1.1.0');
+    $store->changeStatus('module','base-module',true,'lite',$caps);
+    expectRefusal('Enabled package cannot be removed',fn()=> $store->removePackage('module','base-module','1.1.0'));
+    $store->changeStatus('module','base-module',false,'lite',$caps);
+    $removeJournal=['schema'=>'package-removal-v1','type'=>'module','id'=>'base-module','version'=>'1.1.0',
+        'publisher'=>'example-author','sha256'=>hash_file('sha256',$baseDirectory.'/package.json'),
+        'slot'=>'.removed-'.str_repeat('c',24)];
+    file_put_contents($pendingPackage,json_encode($removeJournal)."\n");chmod($pendingPackage,0600);
+    $removedPath=$root.'/storage/packages/'.$removeJournal['slot'];
+    rename($baseDirectory,$removedPath);
+    $removal=$store->recoverInterruptedUpdate('lite',$caps);
+    verifyPackageTest('Interrupted removal recovered with signed bytes retained',
+        $removal['operation']==='remove'&&!file_exists($pendingPackage)&&!file_exists($baseDirectory)
+        &&$verifier->verifyInstalled($removedPath)['version']==='1.1.0'
+        &&!isset(json_decode(file_get_contents($registryPath),true)['modules']['base-module']));
+    $store->install($baseZip,'lite',$caps);
+    verifyPackageTest('Removed identifier can be installed again as disabled',!$store->isRunnable('module','base-module','lite',$caps));
+
     $themeZip = $fixtureDir . '/midnight-theme.zip';
     packageFixture($themeZip, manifestFixture('midnight-theme', 'theme'), ['assets/theme.css' => '.theme{color:white}'], $privateKey);
     $store->install($themeZip, 'lite', $caps);

@@ -287,6 +287,9 @@ final class PackageStore
                 $pending=$this->directory.'/.package-update-pending';
                 $bytes=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($pending,4096,true)['bytes'];
                 $j=json_decode($bytes,true,8,JSON_THROW_ON_ERROR);
+                if(is_array($j)&&($j['schema']??null)==='package-removal-v1'){
+                    return $this->finishRemoval($j);
+                }
                 if(!is_array($j)||array_keys($j)!==['schema','operation','type','id','from','to','slot','from_sha256','to_sha256']
                     ||count(array_filter($j,'is_string'))!==9||$j['schema']!=='package-transition-v2'
                     ||!in_array($j['operation'],['apply','rollback'],true)
@@ -357,6 +360,116 @@ final class PackageStore
                     'recovered_from'=>$phase,'enabled'=>false,'executed_code'=>false];
             });
         }finally{fclose($guard);}
+    }
+
+    /** Release the rollback slot without deleting the previous signed bytes. */
+    public function retirePrevious(string $type,string $id,string $currentVersion,string $previousVersion): void
+    {
+        $this->locked(function()use($type,$id,$currentVersion,$previousVersion):void{
+            $registry=$this->readRegistry();
+            $current=$this->disabledGeneration($registry,$type,$id,$currentVersion);
+            $category=self::category($type);
+            $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+            $old=$this->verifier->verifyInstalled($previous);
+            if($old['type']!==$type||$old['id']!==$id||$old['publisher']!==$current['publisher']
+                ||$old['version']!==$previousVersion||!version_compare($old['version'],$currentVersion,'<')
+                ||($old['license_sku']??null)!==($current['license_sku']??null)){
+                throw new RuntimeException('Previous package identity changed; reload package manager.');
+            }
+            $archive=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
+            if(file_exists($archive)||is_link($archive)||!rename($previous,$archive)){
+                throw new RuntimeException('Could not archive the previous signed package.');
+            }
+        });
+    }
+
+    /** Remove a disabled data-only package from the registry, retaining its bytes. */
+    public function removePackage(string $type,string $id,string $version): void
+    {
+        $this->locked(function()use($type,$id,$version):void{
+            $registry=$this->readRegistry();
+            $manifest=$this->disabledGeneration($registry,$type,$id,$version);
+            $category=self::category($type);
+            $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+            if(file_exists($previous)||is_link($previous))throw new RuntimeException('Retire or restore the previous version first.');
+            $this->assertNoDependents($registry,$type,$id);
+            $path=$this->directory.'/'.$category.'/'.$id;
+            $hash=hash_file('sha256',$path.'/package.json');
+            if(!is_string($hash))throw new RuntimeException('Cannot identify removal generation.');
+            $journal=['schema'=>'package-removal-v1','type'=>$type,'id'=>$id,'version'=>$version,
+                'publisher'=>$manifest['publisher'],'sha256'=>$hash,'slot'=>'.removed-'.bin2hex(random_bytes(12))];
+            self::writePrivate($this->directory.'/.package-update-pending',json_encode($journal,JSON_THROW_ON_ERROR)."\n");
+            $this->finishRemoval($journal);
+        });
+    }
+
+    private function disabledGeneration(array $registry,string $type,string $id,string $version): array
+    {
+        self::validateId($id);$category=self::category($type);
+        $entry=$registry[$category][$id]??null;
+        if(!is_array($entry)||$entry['enabled']||$entry['version']!==$version
+            ||($type==='theme'&&$registry['selected_theme']===$id)
+            ||is_link($this->directory.'/'.$category)){
+            throw new RuntimeException('Disable the package and confirm the current version.');
+        }
+        $manifest=$this->installedManifest($type,$id);
+        if($manifest['version']!==$version||$manifest['publisher']!==$entry['publisher']){
+            throw new RuntimeException('Registered package identity differs from signed bytes.');
+        }
+        return $manifest;
+    }
+
+    private function assertNoDependents(array $registry,string $type,string $id): void
+    {
+        if($type!=='module')return;
+        foreach(['module'=>'modules','theme'=>'themes'] as $otherType=>$category){
+            foreach($registry[$category] as $otherId=>$entry){
+                if($otherType===$type&&$otherId===$id)continue;
+                $manifest=$this->installedManifest($otherType,$otherId);
+                if($manifest['publisher']!==$entry['publisher']||$manifest['version']!==$entry['version']
+                    ||in_array($id,$manifest['dependencies'],true)){
+                    throw new RuntimeException('Remove dependent packages first or repair their signed identities.');
+                }
+            }
+        }
+    }
+
+    /** Finish only the recognized signed removal; never delete archived data or license receipts. */
+    private function finishRemoval(array $j): array
+    {
+        if(array_keys($j)!==['schema','type','id','version','publisher','sha256','slot']
+            ||count(array_filter($j,'is_string'))!==7||$j['schema']!=='package-removal-v1'
+            ||!preg_match('/^\.removed-[a-f0-9]{24}$/D',$j['slot'])
+            ||!preg_match('/^[a-f0-9]{64}$/D',$j['sha256'])){
+            throw new RuntimeException('Invalid removal journal.');
+        }
+        $type=$j['type'];$id=$j['id'];self::validateId($id);$category=self::category($type);
+        $parent=$this->directory.'/'.$category;
+        if(is_link($parent)||!is_dir($parent))throw new RuntimeException('Unsafe package category.');
+        $path=$parent.'/'.$id;$archive=$this->directory.'/'.$j['slot'];
+        $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+        if(file_exists($previous)||is_link($previous))throw new RuntimeException('Unexpected retained rollback slot.');
+        $registry=$this->readRegistry(true);
+        $entry=$registry[$category][$id]??null;
+        if(($entry!==null&&($entry['enabled']||$entry['version']!==$j['version']||$entry['publisher']!==$j['publisher']))
+            ||($type==='theme'&&$registry['selected_theme']===$id)){
+            throw new RuntimeException('Removal target registry changed.');
+        }
+        $this->assertNoDependents($registry,$type,$id);
+        $live=file_exists($path)||is_link($path);$saved=file_exists($archive)||is_link($archive);
+        if($live===$saved||($live&&$entry===null))throw new RuntimeException('Ambiguous removal state.');
+        $verifyPath=$live?$path:$archive;
+        $manifest=$this->verifier->verifyInstalled($verifyPath);
+        $hash=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($verifyPath.'/package.json',32768)['sha256'];
+        if($manifest['id']!==$id||$manifest['type']!==$type||$manifest['version']!==$j['version']
+            ||$manifest['publisher']!==$j['publisher']||!hash_equals($j['sha256'],$hash)){
+            throw new RuntimeException('Removal generation does not match signed identity.');
+        }
+        if($live&&!rename($path,$archive))throw new RuntimeException('Could not archive removed package.');
+        unset($registry[$category][$id]);
+        $this->writeRegistry($registry);
+        if(!unlink($this->directory.'/.package-update-pending'))throw new RuntimeException('Removal journal retained.');
+        return ['operation'=>'remove','id'=>$id,'version'=>$j['version'],'enabled'=>false,'executed_code'=>false];
     }
 
     /** @param list<string> $capabilities */
