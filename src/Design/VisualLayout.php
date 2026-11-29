@@ -182,6 +182,24 @@ final class VisualLayout
                 return ['type'=>'divider','width'=>self::integer($value['width'],10,100),
                     'weight'=>self::integer($value['weight'],1,8),
                     'color'=>self::choice($value['color'],self::COLORS)];
+            case 'accordion':
+                self::shape($value,['type','items','variant']);
+                self::items($value['items'],1,8);
+                $items=[];
+                foreach ($value['items'] as $item) {
+                    self::shape($item,['title','body','open']);
+                    if (!is_bool($item['open'])) throw new RuntimeException('Invalid accordion state.');
+                    $items[]=['title'=>self::plainText($item['title'],120,true),
+                        'body'=>self::plainText($item['body'],2000,false),'open'=>$item['open']];
+                }
+                return ['type'=>'accordion','items'=>$items,
+                    'variant'=>self::choice($value['variant'],['plain','outlined','filled'])];
+            case 'callout':
+                self::shape($value,['type','title','body','background','align']);
+                return ['type'=>'callout','title'=>self::plainText($value['title'],120,true),
+                    'body'=>self::plainText($value['body'],2000,false),
+                    'background'=>self::choice($value['background'],self::BACKGROUNDS),
+                    'align'=>self::choice($value['align'],['left','center','right'])];
             case 'container':
                 if (!$allowContainer) throw new RuntimeException('Containers cannot contain another container.');
                 self::shape($value,['type','elements','direction','gap','padding','background'],['canvas_height']);
@@ -205,6 +223,14 @@ final class VisualLayout
             default:
                 throw new RuntimeException('Unsupported layout element.');
         }
+    }
+
+    private static function plainText(mixed $value,int $max,bool $singleLine): string
+    {
+        if (!is_string($value)||strlen($value)>$max||preg_match('//u',$value)!==1
+            ||preg_match($singleLine?'/[\x00-\x1f\x7f]/':'/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value)
+            ||($singleLine&&trim($value)==='')) throw new RuntimeException('Invalid widget text.');
+        return $value;
     }
 
     private static function shape(mixed $value,array $keys,array $optional=[]): void
