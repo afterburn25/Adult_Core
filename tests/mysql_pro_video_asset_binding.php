@@ -1,0 +1,127 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Database\Schema;
+use AdultCore\Installer\InstallationState;
+use AdultCore\Pro\PrivateHlsIntegrity;
+use AdultCore\Pro\VideoAssetBinding;
+
+if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
+    throw new RuntimeException('Disposable database confirmation required.');
+$host=getenv('AC_TEST_DB_HOST')?:'127.0.0.1';$port=getenv('AC_TEST_DB_PORT')?:'3306';
+$name=getenv('AC_TEST_DB_NAME');$user=getenv('AC_TEST_DB_USER');$pass=getenv('AC_TEST_DB_PASSWORD');
+if(!is_string($name)||!is_string($user)||!is_string($pass)||$name===''||$user==='')
+    throw new RuntimeException('Disposable database credentials required.');
+$pdo=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,
+    [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+Schema::assertFresh($pdo);
+$checks=0;
+$check=static function(bool $ok,string $label)use(&$checks):void{
+    if(!$ok)throw new RuntimeException($label);
+    ++$checks;
+};
+$reject=static function(callable $fn,string $label)use($check):void{
+    try{$fn();}catch(RuntimeException){$check(true,$label);return;}
+    $check(false,$label);
+};
+$remove=static function(string $p)use(&$remove):void{
+    if(is_link($p)||is_file($p)){unlink($p);return;}
+    if(!is_dir($p))return;
+    foreach(new FilesystemIterator($p,FilesystemIterator::SKIP_DOTS) as $e)$remove($e->getPathname());
+    rmdir($p);
+};
+$root=sys_get_temp_dir().'/ac-video-binding-'.bin2hex(random_bytes(8));mkdir($root,0700);
+try{
+    // Real SQL, minimal isolated tables matching the existing production columns.
+    $pdo->exec("CREATE TABLE ac_installations (id TINYINT UNSIGNED PRIMARY KEY,edition VARCHAR(8) NOT NULL,installed_at DATETIME NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_media (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        content_id BIGINT UNSIGNED NOT NULL,private_storage_key VARCHAR(190) NOT NULL UNIQUE,
+        mime_type VARCHAR(120) NOT NULL,review_status VARCHAR(24) NOT NULL DEFAULT 'pending') ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO ac_installations VALUES (1,'pro',UTC_TIMESTAMP())");
+    mkdir($root.'/storage',0700);mkdir($root.'/config',0700);
+    $dir=$root.'/storage/pro-video-work';mkdir($dir,0700);
+    $key=bin2hex(random_bytes(32));$bundle=str_repeat('a',40);$download=str_repeat('b',40);
+    file_put_contents($root.'/config/app-key.php','<?php return '.var_export($key,true).';');
+    file_put_contents($root.'/config/database.php',"<?php return ['driver'=>'mysql','database'=>'fixture','username'=>'fixture'];");
+    $state=$root.'/storage/install-state.json';
+    $stage=$dir.'/'.$bundle.'.hls';mkdir($stage,0700);
+    // Synthetic integrity fixtures only: this test checks storage and SQL,
+    // not decoder behavior, consent evidence, or production media approval.
+    $master="#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2000\nhigh/index.m3u8\n";
+    $write=static function(string $path,string $bytes):void{file_put_contents($path,$bytes);chmod($path,0600);};
+    $write($stage.'/master.m3u8',$master);
+    foreach(['low','high'] as $variant){
+        mkdir($stage.'/'.$variant,0700);
+        $write($stage.'/'.$variant.'/index.m3u8',"#EXTM3U\n#EXTINF:1,\nseg-00000.ts\n#EXT-X-ENDLIST\n");
+        $write($stage.'/'.$variant.'/seg-00000.ts',str_repeat("\x47",188));
+    }
+    PrivateHlsIntegrity::seal($stage,$bundle,$key,1);
+    $manifest=$stage.'/integrity.json';$manifestBytes=filesize($manifest);
+    $mp4=pack('N',24).'ftyp'.str_repeat('x',VideoAssetBinding::CHUNK-8).'tail-bytes';
+    $write($dir.'/'.$download.'.mp4',$mp4);
+    $digest=hash('sha256',$mp4);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (42,?,'application/vnd.apple.mpegurl','pending')")->execute([$bundle]);
+    $id=(int)$pdo->lastInsertId();
+    $binding=new VideoAssetBinding($root,$pdo);
+    $register=static fn()=> $binding->register($id,'local',$download,strlen($mp4),$digest,$manifestBytes);
+    file_put_contents($state,InstallationState::encode('lite',$key));
+    $reject($register,'Signed Lite installation cannot bind Pro video');
+    file_put_contents($state,InstallationState::encode('pro',$key));
+    $pdo->exec("UPDATE ac_installations SET edition='lite' WHERE id=1");
+    $reject($register,'SQL edition mismatch denied');
+    $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
+    $reject(static fn()=> $binding->register($id,'not-configured',$download,strlen($mp4),$digest,$manifestBytes),
+        'Unknown storage profile denied');
+    $reject(static fn()=> $binding->register($id,'local',$download,strlen($mp4),str_repeat('0',64),$manifestBytes),
+        'Wrong trusted download digest denied');
+    $register();
+    $receipt=$root.'/storage/pro-video-bindings/'.$id.'.json';
+    $check(is_file($receipt)&&(fileperms($receipt)&0077)===0,'Private immutable binding created');
+    $prior=file_get_contents($receipt);
+    $reject($register,'Existing binding cannot be overwritten');
+    $check(file_get_contents($receipt)===$prior&&$pdo->query("SELECT review_status FROM ac_media WHERE id=".$id)->fetchColumn()==='pending',
+        'Registration preserves pending moderation state');
+    $reject(static fn()=> $binding->readHls($id,'master.m3u8'),'Pending asset cannot deliver HLS bytes');
+    $reject(static fn()=> $binding->readDownloadChunk($id,0),'Pending asset cannot deliver MP4 bytes');
+    $pdo->exec("UPDATE ac_media SET review_status='approved' WHERE id=".$id);
+    $check($binding->readHls($id,'master.m3u8')===['bytes'=>$master,'mime_type'=>'application/vnd.apple.mpegurl'],
+        'Approved test asset reads exact authenticated master bytes');
+    $check($binding->readDownloadChunk($id,0)['bytes']===substr($mp4,0,VideoAssetBinding::CHUNK)
+        &&$binding->readDownloadChunk($id,1)===['bytes'=>'tail-bytes','offset'=>VideoAssetBinding::CHUNK,'total_bytes'=>strlen($mp4)],
+        'Bounded verified MP4 chunks match immutable identity');
+    $reject(static fn()=> $binding->readDownloadChunk($id,2),'Unregistered download chunk denied');
+    $reject(static fn()=> $binding->readHls($id,'integrity.json'),'Manifest is not exposed as playback bytes');
+    $write($stage.'/master.m3u8',str_replace('1000','9999',$master));
+    $reject(static fn()=> $binding->readHls($id,'master.m3u8'),'Altered playlist denied');
+    $write($stage.'/master.m3u8',$master);
+    $write($dir.'/'.$download.'.mp4',substr($mp4,0,VideoAssetBinding::CHUNK).'evil-bytes');
+    $reject(static fn()=> $binding->readDownloadChunk($id,1),'Same-length altered download chunk denied');
+    $write($dir.'/'.$download.'.mp4',$mp4);
+    $pdo->exec("UPDATE ac_media SET content_id=43 WHERE id=".$id);
+    $reject(static fn()=> $binding->readHls($id,'master.m3u8'),'Remapped content cannot reuse binding');
+    $pdo->exec("UPDATE ac_media SET content_id=42 WHERE id=".$id);
+    $record=json_decode($prior,true,8,JSON_THROW_ON_ERROR);$record['provider']='foreign';
+    $write($receipt,json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+    $reject(static fn()=> $binding->readDownloadChunk($id,0),'Altered provider binding denied');
+    $write($receipt,$prior);
+    $hardlink=$root.'/storage/.linked-video-binding-test';
+    if(!link($receipt,$hardlink))throw new RuntimeException('Cannot create video binding hardlink fixture.');
+    try{
+        $reject(static fn()=>$binding->readHls($id,'master.m3u8'),
+            'Hardlinked private video binding cannot authorize HLS delivery bytes');
+        $reject(static fn()=>$binding->readDownloadChunk($id,0),
+            'Hardlinked private video binding cannot authorize purchased download bytes');
+    }finally{unlink($hardlink);}
+    $check($binding->readHls($id,'master.m3u8')['bytes']===$master,
+        'Removing private binding alias restores authenticated internal video reads');
+    $pdo->exec("UPDATE ac_media SET review_status='rejected' WHERE id=".$id);
+    $reject(static fn()=> $binding->readDownloadChunk($id,0),'Revoked media approval blocks subsequent reads');
+    $check(glob($root.'/storage/.video-binding-*')===[],'No unfinished binding stage left behind');
+    echo "Passed {$checks} Pro private asset binding SQL checks.\n";
+}finally{
+    $pdo->exec('DROP TABLE IF EXISTS ac_media');
+    $pdo->exec('DROP TABLE IF EXISTS ac_installations');
+    $remove($root);
+}
