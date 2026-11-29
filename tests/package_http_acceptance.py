@@ -37,13 +37,13 @@ def exercise_packages(root, port, opener, req, ensure):
         anchor.write_bytes(public)
         anchor.chmod(0o600)
 
-        def build(version, payload, editions=None):
+        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None):
             manifest = {
-                'id': 'http-acceptance', 'name': 'HTTP package fixture',
+                'id': package_id, 'name': 'HTTP package fixture',
                 'type': 'module', 'publisher': 'http-fixture-publisher',
                 'version': version, 'minimum_core_version': '0.1.0',
                 'editions': editions or ['lite', 'pro'],
-                'required_capabilities': ['fileinfo'], 'dependencies': [],
+                'required_capabilities': ['fileinfo'], 'dependencies': dependencies or [],
                 'files': [{'path': 'readme.txt', 'sha256': hashlib.sha256(payload).hexdigest()}],
             }
             raw = json.dumps(manifest, separators=(',', ':')).encode()
@@ -149,3 +149,78 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Replayed rollback cannot mutate package', code == 422 and registry.read_bytes() == original)
         code, _, = req('/storage/packages/modules/http-acceptance/payload/readme.txt')
         ensure('Private package payload never served by public router', code in (403, 404))
+
+        # A second update frees the previous-version slot by retirement,
+        # rather than rolling back. Exercise actual administrative POSTs.
+        code, _ = upload(apply, update)
+        ensure('Second verified update can be applied after rollback', code == 303 and prior.exists())
+        updated = registry.read_bytes()
+        code, page = req('/admin/packages')
+        ensure('Retirement form advertises loss of rollback availability',
+               code == 200 and 'name="action" value="retire_previous"' in page
+               and 'ends rollback availability' in page)
+        retire = dict(rollback, action='retire_previous')
+        code, _ = req('/admin/packages', dict(retire, confirm_change='0'))
+        ensure('Retirement requires explicit confirmation', code == 422 and prior.exists())
+        code, _ = req('/admin/packages', dict(retire, csrf='bad'))
+        ensure('Retirement requires valid CSRF', code == 403 and prior.exists())
+        code, _ = req('/admin/packages', dict(retire, previous_version='0.9.0'))
+        ensure('Stale retirement denied', code == 422 and prior.exists())
+        remove = {'csrf': csrf, 'action': 'remove_package', 'type': 'module',
+                  'id': 'http-acceptance', 'current_version': '1.1.0', 'confirm_change': '1'}
+        code, _ = req('/admin/packages', remove)
+        ensure('Removal blocked while previous version retained',
+               code == 422 and prior.exists() and registry.read_bytes() == updated)
+        existing_retired = set(store.glob('.retired-*'))
+        code, _ = req('/admin/packages', retire)
+        retired = set(store.glob('.retired-*')) - existing_retired
+        ensure('Retirement retains exact previous bytes and frees rollback slot',
+               code == 303 and not prior.exists() and len(retired) == 1
+               and next(iter(retired)).joinpath('payload/readme.txt').read_bytes() == b'original fixture'
+               and registry.read_bytes() == updated)
+        code, _ = req('/admin/packages', retire)
+        ensure('Replayed retirement cannot create another archive',
+               code == 422 and set(store.glob('.retired-*')) == existing_retired | retired)
+        code, page = req('/admin/packages')
+        ensure('Removal control appears after retirement', code == 200
+               and 'name="action" value="remove_package"' in page
+               and 'retain private archive' in page and 'does not cancel billing' in page)
+        toggle = {'csrf': csrf, 'type': 'module', 'id': 'http-acceptance', 'action': 'enable'}
+        code, _ = req('/admin/packages', toggle)
+        ensure('Updated data package can be enabled', code == 303)
+        code, _ = req('/admin/packages', remove)
+        ensure('Enabled package removal denied', code == 422 and installed.exists())
+        dependent = build('1.0.0', b'dependent fixture', package_id='http-dependent',
+                          dependencies=['http-acceptance'])
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, dependent)
+        ensure('Signed dependent installed disabled', code == 303
+               and not json.loads(registry.read_bytes())['modules']['http-dependent']['enabled'])
+        code, _ = req('/admin/packages', dict(toggle, action='disable'))
+        ensure('Current package can be disabled', code == 303)
+        before_removal = registry.read_bytes()
+        code, _ = req('/admin/packages', remove)
+        ensure('Even disabled installed dependent prevents removal',
+               code == 422 and registry.read_bytes() == before_removal and installed.exists())
+        code, _ = req('/admin/packages', dict(remove, id='http-dependent', current_version='1.0.0'))
+        ensure('Dependent can be removed first', code == 303
+               and 'http-dependent' not in json.loads(registry.read_bytes())['modules'])
+        before_removal = registry.read_bytes()
+        for changed, status in [({'confirm_change': '0'}, 422), ({'csrf': 'bad'}, 403),
+                                ({'current_version': '1.0.0'}, 422)]:
+            code, _ = req('/admin/packages', dict(remove, **changed))
+            ensure('Unsafe removal denied ' + next(iter(changed)),
+                   code == status and installed.exists() and registry.read_bytes() == before_removal)
+        existing_removed = set(store.glob('.removed-*'))
+        code, _ = req('/admin/packages', remove)
+        removed = set(store.glob('.removed-*')) - existing_removed
+        ensure('Confirmed removal archives exact signed bytes and drops registry entry',
+               code == 303 and not installed.exists() and len(removed) == 1
+               and next(iter(removed)).joinpath('payload/readme.txt').read_bytes() == b'replacement fixture'
+               and 'http-acceptance' not in json.loads(registry.read_bytes())['modules'])
+        code, _ = req('/admin/packages', remove)
+        ensure('Replayed removal cannot create another archive',
+               code == 422 and set(store.glob('.removed-*')) == existing_removed | removed)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, base)
+        ensure('Removed identifier can be reinstalled disabled using signed ZIP',
+               code == 303 and (installed / 'payload/readme.txt').read_bytes() == b'original fixture'
+               and not json.loads(registry.read_bytes())['modules']['http-acceptance']['enabled'])
