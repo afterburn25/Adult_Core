@@ -408,6 +408,40 @@ try {
     $refused=false;
     try {$pageLayouts->save($pageOne,$layoutJson,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'another session');}
     if (!$refused||$pageLayouts->load($pageOne)['revision']!==2) throw new RuntimeException('Stale page layout overwrite accepted.');
+
+    \AdultCore\Design\PageVisualLayouts::migratePublication($pdo);
+    if ($pageLayouts->snapshot($pageOne,false)!==null) throw new RuntimeException('Migration automatically published private page.');
+    $pageLayouts->publish($pageOne,2);
+    if ($pageLayouts->snapshot($pageOne)!==null||$pageLayouts->snapshot($pageOne,false)!==['revision'=>2,'layout'=>$newLayout]) {
+        throw new RuntimeException('Draft CMS page bypassed publication gate.');
+    }
+    $pdo->prepare("UPDATE ac_pages SET status='published' WHERE id=?")->execute([$pageOne]);
+    if ($pageLayouts->snapshot($pageOne)!==['revision'=>2,'layout'=>$newLayout]||$pageLayouts->snapshot($pageTwo)!==null) {
+        throw new RuntimeException('Per-page public snapshot was not isolated.');
+    }
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $pageAsset=(int)$pdo->lastInsertId();
+    $pageWithImage=$secondLayout;
+    $pageWithImage['rows'][0]['columns'][0]['elements'][]=['type'=>'image','asset_id'=>$pageAsset,'width'=>80,'alt'=>'Page decoration'];
+    $pageLayouts->save($pageOne,json_encode($pageWithImage,JSON_THROW_ON_ERROR),2);
+    $refused=false;
+    try {$pageLayouts->publish($pageOne,3);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'not approved');}
+    if (!$refused||$pageLayouts->snapshot($pageOne)!==['revision'=>2,'layout'=>$newLayout]) throw new RuntimeException('Unsafe page publication altered public snapshot.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$pageAsset]);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)!==null) throw new RuntimeException('Unpublished draft image exposed.');
+    $pageLayouts->publish($pageOne,3);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)===null||$pageLayouts->publicAsset($pageTwo,$pageAsset)!==null
+        || (new DesignRepository($pdo))->publicAsset($pageAsset)!==null) throw new RuntimeException('Page asset authorization not scoped.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=0 WHERE id=?')->execute([$pageAsset]);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)!==null) throw new RuntimeException('Revoked page asset still public.');
+    $pdo->prepare('UPDATE ac_design_assets SET public_ok=1 WHERE id=?')->execute([$pageAsset]);
+    $pdo->prepare("UPDATE ac_pages SET status='draft' WHERE id=?")->execute([$pageOne]);
+    if ($pageLayouts->publicAsset($pageOne,$pageAsset)!==null||$pageLayouts->snapshot($pageOne)!==null) throw new RuntimeException('Unpublished CMS page still public.');
+    $pageLayouts->unpublish($pageOne,3);
+    if ($pageLayouts->snapshot($pageOne,false)!==null||$pageLayouts->load($pageOne)!==['revision'=>3,'layout'=>$pageWithImage]) throw new RuntimeException('Unpublishing page layout altered saved draft.');
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$pageAsset]);
+
     $pdo->prepare('DELETE FROM ac_pages WHERE id IN (?,?)')->execute([$pageOne,$pageTwo]);
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_page_visual_layouts')->fetchColumn()!==0) throw new RuntimeException('Removed CMS page retained orphan layout.');
 
