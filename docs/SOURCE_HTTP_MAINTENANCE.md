@@ -1,5 +1,7 @@
 # Token-bound source-update HTTP maintenance (development only)
 
+> **Local mutex identity:** The shared dynamic-HTTP / signed Pro receipt / operator source-maintenance mutex and the Pro execution mutex must be ordinary owner-private files with **one filesystem link**. An unexpected hard link is treated as a deployment fault; both cooperative access and operator maintenance fail closed until the alias is investigated and removed. This only guards local cooperative processes and does not quiesce independent database writers, external Pro workers, static assets or remote nodes.
+
 This tool extends Adult Core's existing installation gate to return HTTP **503** for dynamic application, member and administrator routes while a protected source-update marker is present. It requires the current operator-only `SourceOperationLease`. It **does not** stop static assets served directly by Apache/nginx, external scripts, database writers, background Pro workers or concurrent remote server processes; it does not constitute safe production source activation.
 
 ## 1. Prepare protected operator coordination
