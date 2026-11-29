@@ -94,10 +94,17 @@ final class VisualLayoutRenderer
                     .' vl-color-'.$element['color'].'">';
                 break;
             case 'container':
+                $free=$element['direction']==='free';
                 $html.='<div class="structured-container vl-container-'.$element['direction'].' vl-gap-'.$element['gap']
-                    .' vl-pad-'.$element['padding'].' vl-bg-'.$element['background'].'">';
-                foreach ($element['elements'] as $child) {
-                    $html.='<div class="structured-container-item'.self::visibilityClasses($child).'">'.self::renderElement($child,$publicAssetIds,$assetPrefix,false).'</div>';
+                    .' vl-pad-'.$element['padding'].' vl-bg-'.$element['background']
+                    .($free?' vl-canvas-height-'.($element['canvas_height']??360):'').'">';
+                foreach ($element['elements'] as $index=>$child) {
+                    $classes='';
+                    if ($free) {
+                        $p=$child['placement']??['x'=>0,'y'=>min(90,$index*10),'width'=>50,'layer'=>0];
+                        $classes=' vl-canvas-x-'.$p['x'].' vl-canvas-y-'.$p['y'].' vl-canvas-width-'.$p['width'].' vl-canvas-layer-'.$p['layer'];
+                    }
+                    $html.='<div class="structured-container-item'.$classes.self::visibilityClasses($child).'">'.self::renderElement($child,$publicAssetIds,$assetPrefix,false).'</div>';
                 }
                 $html.='</div>';
                 break;
