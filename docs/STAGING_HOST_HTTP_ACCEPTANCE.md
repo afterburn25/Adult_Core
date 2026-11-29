@@ -15,7 +15,7 @@ python3 scripts/staging-host-audit.py --url=https://staging.your-domain.com --ph
 python3 scripts/staging-host-audit.py --url=https://staging.your-domain.com --phase=installed --confirm-staging-readonly --json
 ```
 
-The command has **no install/upgrade/payment side effects**, uses at most 16 ordinary GET requests, does not follow HTTP redirects, never reads/prints response bodies, pins a public DNS answer before connecting, and uses verified TLS 1.2+/system certificate trust/hostname verification. It refuses HTTP, nonstandard ports, URL credentials, paths, queries, fragments, IP literals, reserved domains and any DNS response that contains a non-public address. An operator cannot disable TLS verification or supply a direct target IP. A private probe may still appear in the target web server's normal access log.
+The command has **no install/upgrade/payment side effects**, uses at most 21 ordinary GET requests, does not follow HTTP redirects, never reads/prints response bodies, pins a public DNS answer before connecting, and uses verified TLS 1.2+/system certificate trust/hostname verification. It refuses HTTP, nonstandard ports, URL credentials, paths, queries, fragments, IP literals, reserved domains and any DNS response that contains a non-public address. An operator cannot disable TLS verification or supply a direct target IP. A private probe may still appear in the target web server's normal access log.
 
 ### Expected results and exit codes
 
@@ -32,9 +32,9 @@ The audit requires these conditions:
 
 - A new site redirects `/` and `/admin/login` to `/install/`, and `/install/` is accessible before completion. An installed site instead serves its public homepage and admin login, and denies `/install/` with 403/404.
 - The site serves `/assets/style.css` with a CSS content type, returns app-controlled behavior on a nonexistent route, and returns CSP plus `X-Content-Type-Options: nosniff` headers.
-- Private URL paths such as `/config/license.php`, `/config/database.php`, `/storage/license-cache.json`, `/src/Support/Autoload.php`, `/scripts/backup-site.php`, `/tests/run.php`, `/.env` and `/AGENTS.md` must never produce an HTTP 200 or unexpected redirect. Preinstall redirects to **only** `/install/` are acceptable. The tool never follows redirects.
+- Private URL paths such as `/config/license.php`, `/config/database.php`, `/storage/license-cache.json`, `/src/Support/Autoload.php`, `/scripts/backup-site.php`, `/tests/run.php`, `/.env` and `/AGENTS.md` must never produce an HTTP 200 or unexpected redirect. Additional probes check VCS metadata locations (`/.git/config`, `/.svn/entries`, nested `.git`/`.hg`) and a versioned PHP-handler path (`/assets/unsafe.php83`). Preinstall redirects to **only** `/install/` are acceptable. The tool never follows redirects.
 
-**Important:** a passed HEAD-only inspection of a URL would not prove GET is safe, so the audit uses GET but intentionally closes each response before reading any body. It cannot prove the full contents of every private directory are inaccessible. Always also inspect the actual server virtual-host document root, permissions, Apache rewrite and PHP-FPM settings. This is a **read-only diagnostic**, not a vulnerability scanner or penetration test.
+**Important:** a passed HEAD-only inspection of a URL would not prove GET is safe, so the audit uses GET but intentionally closes each response before reading any body. It cannot prove the full contents of every private directory are inaccessible. A 403 demonstrates an explicit denial, while a 404 can merely indicate that a particular probe file is absent; **neither certifies that an unexpected future file will be protected**. Always also inspect the actual server virtual-host document root, permissions, Apache rewrite and PHP-FPM settings. This is a **read-only diagnostic**, not a vulnerability scanner or penetration test.
 
 ## Real Lite/shared and Pro/VPS acceptance checklist
 
