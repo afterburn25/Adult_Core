@@ -40,7 +40,14 @@ if ($report['workstreams'][0]['status']!=='external_acceptance_pending'
 // confuse local safety checks with external commercial signoff.
 if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU staging audit')
     || !str_contains($report['workstreams'][1]['implemented'],'proxy-loopback refusal')
-    || !str_contains($report['workstreams'][5]['implemented'],'pinned receipt file audits')
+    || !str_contains($report['workstreams'][5]['implemented'],'signed receipt audit')
+    || !str_contains($report['workstreams'][5]['implemented'],'native authorized Pro member-gallery player')
+    || !str_contains($report['workstreams'][5]['remaining'],'individual purchased-video payment/refund entitlements')
+    || !str_contains($report['workstreams'][5]['remaining'],'real VPS streaming/load acceptance')
+    || !str_contains($report['workstreams'][7]['implemented'],'native Pro-only HLS gallery controls')
+    || !str_contains($report['workstreams'][7]['remaining'],'audited cross-browser HLS playback')
+    || $report['workstreams'][5]['status']!=='incomplete'
+    || $report['workstreams'][7]['status']!=='incomplete'
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
     || !str_contains($report['workstreams'][8]['remaining'],'Actual atomic live source activation')
