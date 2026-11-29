@@ -223,4 +223,27 @@ designCheck(str_contains($builder,'beforeunload')&&str_contains($builder,'savedS
 designCheck(str_contains($builder,'function insertTemplate')&&str_contains($builder,'doc.rows.push(row)')
     &&str_contains($source,'data-layout-template="intro"')&&str_contains($source,'data-layout-template="three-column"'),
     'Starter sections append editable content without replacing existing rows');
+
+$widgets=$layout;
+$widgets['rows'][0]['columns'][0]['elements'][0]['heading']='h2';
+$widgets['rows'][0]['columns'][1]['elements'][0]['align']='right';
+$widgets['rows'][0]['columns'][1]['elements'][]=['type'=>'divider','width'=>65,'weight'=>4,'color'=>'gold'];
+designCheck($layoutClass::decode(json_encode($widgets,JSON_THROW_ON_ERROR))===$widgets,'New widgets and alignment survive layout round trip');
+$markup=$renderer::render($widgets,[42]);
+designCheck(str_contains($markup,'<h2 class="structured-text')&&str_contains($markup,'</h2>'),'Semantic heading is rendered safely');
+designCheck(str_contains($markup,'vl-image-right')&&str_contains($markup,'<hr class="structured-divider vl-width-65 vl-rule-4 vl-color-gold">'),'Image alignment and divider appearance reach renderer');
+foreach ([
+    ['type'=>'divider','width'=>101,'weight'=>4,'color'=>'gold'],
+    ['type'=>'divider','width'=>65,'weight'=>0,'color'=>'gold'],
+    ['type'=>'divider','width'=>65,'weight'=>4,'color'=>'red;display:none'],
+    ['type'=>'text','text'=>'Heading','size'=>24,'align'=>'left','heading'=>'script'],
+    ['type'=>'image','asset_id'=>42,'width'=>80,'alt'=>'Image','align'=>'absolute']
+] as $badElement) {
+    $bad=$layout;$bad['rows'][0]['columns'][0]['elements']=[$badElement];
+    $rejected=false;
+    try{$layoutClass::validate($bad);}catch(RuntimeException){$rejected=true;}
+    designCheck($rejected,'Unsafe widget configuration refused');
+}
+designCheck(str_contains($builder,"choiceControl('Image alignment'")&&str_contains($builder,"choiceControl('Text role'")
+    &&str_contains($studioCSS,'.vl-rule-8{border-top-width:8px}'),'New widget controls and shared styles are available');
 echo "Passed $checks visual-design safety checks.\n";
