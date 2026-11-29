@@ -1141,3 +1141,11 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
 .vl-rule-7{border-top-width:7px}
 .vl-rule-8{border-top-width:8px}
 h2.structured-text,h3.structured-text,h4.structured-text,h2.visual-preview-text,h3.visual-preview-text,h4.visual-preview-text{margin:0}
+
+/* Expanded visual editing workspace stays within the authenticated document. */
+body.visual-workspace-active{overflow:hidden}
+.visual-layout-editor.visual-workspace-expanded{position:fixed;inset:0;z-index:1000;overflow:auto;overscroll-behavior:contain;margin:0;padding:clamp(12px,3vw,36px);background:#101421;border:0;border-radius:0}
+.visual-layout-editor.visual-workspace-expanded form{max-width:1700px;margin-inline:auto;width:100%}
+.visual-layout-editor [data-palette-type][draggable=true]{cursor:grab}
+.visual-layout-editor [data-palette-type][draggable=true]:active{cursor:grabbing}
+.visual-layout-editor [data-layout-palette]{padding:10px;border:1px solid #4d5976;border-radius:8px}
