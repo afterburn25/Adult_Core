@@ -661,4 +661,22 @@ foreach ([
     try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
     designCheck($rejected,'Invalid tab or carousel refused');
 }
+
+$effectLayout=$tabCarousel;
+$effectLayout['rows'][0]['effects']=['entrance'=>'fade','duration'=>400,'delay'=>100,'shadow'=>'soft','hover'=>'none'];
+$effectLayout['rows'][0]['columns'][0]['elements'][1]['effects']=['entrance'=>'rise','duration'=>600,'delay'=>200,'shadow'=>'glow','hover'=>'lift'];
+designCheck($layoutClass::decode(json_encode($effectLayout,JSON_THROW_ON_ERROR))===$effectLayout,'Visual effects round trip');
+$effectMarkup=$renderer::render($effectLayout,[42],37);
+designCheck(str_contains($effectMarkup,'vl-entrance-fade vl-duration-400 vl-delay-100 vl-shadow-soft vl-hover-none')
+    &&str_contains($effectMarkup,'structured-widget-effect vl-entrance-rise vl-duration-600 vl-delay-200 vl-shadow-glow vl-hover-lift')
+    &&str_contains($effectMarkup,'/design/page-asset/37/42')&&!str_contains($effectMarkup,'/design/page-asset/37/99')
+    &&!str_contains($effectMarkup,'style='),'Bounded visual effects preserve authorization and no-inline-style rendering');
+foreach (['entrance'=>'flash','duration'=>201,'delay'=>999,'shadow'=>'url(evil)','hover'=>'rotate(9deg)','css'=>'display:none'] as $key=>$value) {
+    $bad=$effectLayout;$bad['rows'][0]['effects'][$key]=$value;$rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid effect field rejected');
+}
+designCheck(str_contains($studioCSS,'prefers-reduced-motion:reduce')
+    &&str_contains($studioCSS,'animation-iteration-count:1')
+    &&str_contains($builder,'function effectControls'),'Motion preferences and effect controls supported');
 echo "Passed $checks visual-design safety checks.\n";
