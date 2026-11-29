@@ -41,6 +41,7 @@ use AdultCore\Design\GlobalVisualLayoutHistory;
 use AdultCore\Design\VisualNavigation;
 use AdultCore\Design\VisualPageTemplates;
 use AdultCore\Design\GlobalTextStyles;
+use AdultCore\Design\GlobalColors;
 use AdultCore\Design\CutoutPlacement;
 use PDO;
 use Throwable;
@@ -212,6 +213,7 @@ final class SiteAdminController
             VisualNavigation::migrate($pdo);
             VisualPageTemplates::migrate($pdo);
             GlobalTextStyles::migrate($pdo);
+            GlobalColors::migrate($pdo);
             MemberSchema::migrate($pdo);
             StaffSchema::migrate($pdo);
             MemberEmailSchema::migrate($pdo);
@@ -251,6 +253,7 @@ final class SiteAdminController
             'Custom visual navigation'=>VisualNavigation::VERSION,
             'Private page templates'=>VisualPageTemplates::VERSION,
             'Global text styles'=>GlobalTextStyles::VERSION,
+            'Global color palette'=>GlobalColors::VERSION,
             'Member accounts'=>MemberSchema::VERSION,
             'Restricted staff accounts'=>StaffSchema::VERSION,
             'Member email confirmation'=>MemberEmailSchema::VERSION,
