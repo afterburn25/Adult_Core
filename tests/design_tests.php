@@ -544,4 +544,39 @@ designCheck(str_contains($studioCSS,'.vl-hide-phone{display:none!important}')
     &&str_contains($studioCSS,'.structured-row.vl-phone_padding-4{padding:4px}')
     &&str_contains($builder,'function visibilityControl')&&str_contains($builder,'function deviceValue'),
     'Responsive visibility and spacing controls connected to public styles');
+
+$free=$nested;
+$free['rows'][0]['columns'][0]['elements'][0]['direction']='free';
+$free['rows'][0]['columns'][0]['elements'][0]['canvas_height']=420;
+$free['rows'][0]['columns'][0]['elements'][0]['elements'][0]['placement']=['x'=>20,'y'=>30,'width'=>60,'layer'=>4];
+designCheck($layoutClass::decode(json_encode($free,JSON_THROW_ON_ERROR))===$free,'Free canvas placement round trip');
+$markup=$renderer::render($free,[99],37);
+designCheck(str_contains($markup,'vl-container-free')&&str_contains($markup,'vl-canvas-height-420')
+    &&str_contains($markup,'vl-canvas-x-20 vl-canvas-y-30 vl-canvas-width-60 vl-canvas-layer-4')
+    &&str_contains($markup,'vl-canvas-x-0 vl-canvas-y-10 vl-canvas-width-50 vl-canvas-layer-0')
+    &&str_contains($markup,'/design/page-asset/37/99')&&!str_contains($markup,'style='),
+    'Free canvas renders bounded class coordinates with existing asset scope');
+foreach ([
+    ['x'=>50,'y'=>30,'width'=>60,'layer'=>4],
+    ['x'=>0,'y'=>91,'width'=>60,'layer'=>4],
+    ['x'=>0,'y'=>30,'width'=>9,'layer'=>4],
+    ['x'=>0,'y'=>30,'width'=>60,'layer'=>6],
+    ['x'=>'0','y'=>30,'width'=>60,'layer'=>4],
+    ['x'=>0,'y'=>30,'width'=>60,'layer'=>4,'css'=>'position:fixed']
+] as $invalidPlacement) {
+    $bad=$free;$bad['rows'][0]['columns'][0]['elements'][0]['elements'][0]['placement']=$invalidPlacement;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid free placement refused');
+}
+foreach ([159,801,321] as $invalidHeight) {
+    $bad=$free;$bad['rows'][0]['columns'][0]['elements'][0]['canvas_height']=$invalidHeight;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid free canvas height refused');
+}
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($free)===[99,100,42]
+    &&!str_contains($renderer::render($free,[],37),'/design/page-asset/37/99'),'Free placement cannot bypass image authorization');
+designCheck(str_contains($builder,'function canvasStage')&&str_contains($builder,'function applyPlacement')
+    &&str_contains($studioCSS,'.vl-canvas-height-420{height:420px}'),'Free canvas editor and public styling connected');
 echo "Passed $checks visual-design safety checks.\n";
