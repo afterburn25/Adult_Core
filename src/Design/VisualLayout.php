@@ -65,24 +65,31 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align'],['font','color','weight']);
+                self::shape($value,['type','text','size','align'],['font','color','weight','heading']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
                 if (!in_array($value['align'],['left','center','right'],true))
                     throw new RuntimeException('Invalid text alignment.');
                 $text=['type'=>'text','text'=>$value['text'],'size'=>self::integer($value['size'],12,96),'align'=>$value['align']];
-                foreach (['font'=>self::FONTS,'color'=>self::COLORS,'weight'=>self::WEIGHTS] as $key=>$choices) {
+                foreach (['font'=>self::FONTS,'color'=>self::COLORS,'weight'=>self::WEIGHTS,'heading'=>['body','h2','h3','h4']] as $key=>$choices) {
                     if (array_key_exists($key,$value)) $text[$key]=self::choice($value[$key],$choices);
                 }
                 return $text;
             case 'image':
-                self::shape($value,['type','asset_id','width','alt']);
+                self::shape($value,['type','asset_id','width','alt'],['align']);
                 if (!is_string($value['alt'])||strlen($value['alt'])>240||preg_match('//u',$value['alt'])!==1
                     ||preg_match('/[\x00-\x1f\x7f]/',$value['alt']))
                     throw new RuntimeException('Invalid image description.');
-                return ['type'=>'image','asset_id'=>self::integer($value['asset_id'],1,min(PHP_INT_MAX,9007199254740991)),
+                $image=['type'=>'image','asset_id'=>self::integer($value['asset_id'],1,min(PHP_INT_MAX,9007199254740991)),
                     'width'=>self::integer($value['width'],10,100),'alt'=>$value['alt']];
+                if (array_key_exists('align',$value)) $image['align']=self::choice($value['align'],['left','center','right']);
+                return $image;
+            case 'divider':
+                self::shape($value,['type','width','weight','color']);
+                return ['type'=>'divider','width'=>self::integer($value['width'],10,100),
+                    'weight'=>self::integer($value['weight'],1,8),
+                    'color'=>self::choice($value['color'],self::COLORS)];
             case 'spacer':
                 self::shape($value,['type','height']);
                 return ['type'=>'spacer','height'=>self::integer($value['height'],4,160)];
