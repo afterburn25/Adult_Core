@@ -19,6 +19,7 @@ use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\VisualSectionLibrary;
 use AdultCore\Design\VisualLayoutHistory;
 use AdultCore\Design\GlobalVisualLayouts;
+use AdultCore\Design\GlobalVisualLayoutHistory;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -120,16 +121,23 @@ final class DesignController
                 if (($_POST['design_action']??null)==='layout_restore') {
                     if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring this layout draft.');
                     $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                    if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous layout scope.');
+                    $scope=$region!==null?'layout_region='.$region.'&':($pageId===null?'':'layout_page='.$pageId.'&');
                     $revision=$_POST['layout_revision']??null;
                     $source=$_POST['source_revision']??null;
                     $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     $source=is_string($source)?filter_var($source,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     if (!is_int($revision)||!is_int($source)) throw new RuntimeException('Invalid layout revision.');
-                    (new VisualLayoutHistory($pdo))->restore($pageId,$revision,$source);
-                    header('Location: /admin/design?'.($pageId===null?'':'layout_page='.$pageId.'&').'result=layout-restored#visual-layout',true,303); return;
+                    if ($region!==null) (new GlobalVisualLayoutHistory($pdo))->restore($region,$revision,$source);
+                    else (new VisualLayoutHistory($pdo))->restore($pageId,$revision,$source);
+                    header('Location: /admin/design?'.$scope.'result=layout-restored#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['section_save','section_delete'],true)) {
                     $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                    if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous layout scope.');
+                    $scope=$region!==null?'layout_region='.$region.'&':($pageId===null?'':'layout_page='.$pageId.'&');
                     if ($pageId!==null) (new PageVisualLayouts($pdo))->page($pageId);
                     $library=new VisualSectionLibrary($pdo);
                     if ($_POST['design_action']==='section_save') {
@@ -139,12 +147,12 @@ final class DesignController
                         $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                         $row=is_string($row)?filter_var($row,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>29]]):false;
                         if (!is_int($revision)||!is_int($row)||!is_string($name)) throw new RuntimeException('Invalid section selection.');
-                        $library->saveFromDraft($pageId,$revision,$row,$name);
+                        $library->saveFromDraft($pageId,$revision,$row,$name,$region);
                     } else {
                         if (($_POST['confirm_delete']??null)!=='1') throw new RuntimeException('Confirm section removal first.');
                         $library->delete(self::layoutPageId($_POST['section_id']??null));
                     }
-                    header('Location: /admin/design?'.($pageId===null?'':'layout_page='.$pageId.'&').'result=section-updated#visual-layout',true,303); return;
+                    header('Location: /admin/design?'.$scope.'result=section-updated#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['page_layout_publish','page_layout_unpublish'],true)) {
                     if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the saved layout action first.');
@@ -477,8 +485,8 @@ final class DesignController
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
-        if ($sectionReady && $region===null) {
-            $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
+        if ($sectionReady) {
+            $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
             $csrf=self::e(AdminSession::csrf());
             $html.='<section class="panel"><h2>Reusable section library</h2><p>Save a row from the last saved draft. Inserting a section creates an independent editable copy.</p>';
             if (($_GET['result']??null)==='section-updated') $html.='<p role="status">Section library updated.</p>';
@@ -504,12 +512,12 @@ final class DesignController
                     .'<button class="button-secondary" type="submit">Remove saved section</button></form>';
             }
             $html.='</section>';
-        } elseif ($region===null) {
+        } else {
             $html.='<p>Apply the reusable section library migration in Site setup to save sections.</p>';
         }
-        if ($region===null && VisualLayoutHistory::installed($pdo)) {
-            $history=(new VisualLayoutHistory($pdo))->all($pageId);
-            $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
+        if ($region!==null?GlobalVisualLayoutHistory::installed($pdo):VisualLayoutHistory::installed($pdo)) {
+            $history=$region!==null?(new GlobalVisualLayoutHistory($pdo))->all($region):(new VisualLayoutHistory($pdo))->all($pageId);
+            $pageField=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
             $html.='<section class="panel"><h2>Private layout revision history</h2>'
                 .'<p>Up to 30 saved draft revisions are retained. Restoring makes a new private draft; it never changes the published page.</p>';
             if (($_GET['result']??null)==='layout-restored') $html.='<p role="status">Earlier layout restored as a private draft.</p>';
