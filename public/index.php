@@ -185,6 +185,7 @@ if ($path === '/design.css' || preg_match('#^/design/asset/([1-9][0-9]{0,18})$#D
                 if ($shared!==null) echo "\n".\AdultCore\Design\VisualLayoutRenderer::colorsCss($shared['layout']);
             }
             echo "\n".\AdultCore\Design\GlobalTextStyles::css((new \AdultCore\Design\GlobalTextStyles($pdo))->published());
+            echo "\n".\AdultCore\Design\GlobalColors::css((new \AdultCore\Design\GlobalColors($pdo))->published());
         } else {
             $asset = $repo->publicAsset((int)$designMatch[1]);
             if ($asset === null) { http_response_code(404); exit; }
