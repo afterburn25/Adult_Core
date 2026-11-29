@@ -8,6 +8,7 @@ use AdultCore\Database\Connection;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignRepository;
 use AdultCore\Design\DesignSchema;
+use AdultCore\Design\VisualLayoutPublication;
 use PDO;
 use Throwable;
 
@@ -52,6 +53,17 @@ final class PublicSite
             if ((int)$d->fetchColumn() > 0) {
                 $designRepo = new DesignRepository($pdo);
                 $design = $designRepo->current();
+                if ($slug==='home') {
+                    $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
+                    if ($snapshot!==null) {
+                        $design['visual_layout']=$snapshot['layout'];
+                        $design['visual_public_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                            $record=$designRepo->asset($id);
+                            if ($record!==null&&(int)$record['public_ok']===1) $design['visual_public_assets'][]=$id;
+                        }
+                    }
+                }
                 $assetId = (int)($design['hero_asset_id'] ?? 0);
                 if ($slug === 'home' && $assetId > 0 && $designRepo->publicAsset($assetId) !== null) {
                     $design['public_asset_id'] = $assetId;
