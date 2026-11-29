@@ -43,14 +43,24 @@ final class VisualNavigation
         if (!is_array($items)||!array_is_list($items)||count($items)>30) throw new RuntimeException('Choose up to 30 menu links.');
         $seen=[];$result=[];
         foreach ($items as $item) {
-            if (!is_array($item)||count($item)!==2||!isset($item['page_id'],$item['label'])
+            if (!is_array($item)||array_diff(array_keys($item),['page_id','label','parent_id'])!==[]||!isset($item['page_id'],$item['label'])
                 ||!is_int($item['page_id'])||$item['page_id']<1||$item['page_id']>9007199254740991
                 ||isset($seen[$item['page_id']])||!is_string($item['label'])||strlen($item['label'])>80
                 ||preg_match('//u',$item['label'])!==1||preg_match('/[\x00-\x1f\x7f]/',$item['label'])) {
                 throw new RuntimeException('Invalid or duplicate navigation link.');
             }
             $seen[$item['page_id']]=true;
-            $result[]=['page_id'=>$item['page_id'],'label'=>trim($item['label'])];
+            $entry=['page_id'=>$item['page_id'],'label'=>trim($item['label'])];
+            if (array_key_exists('parent_id',$item)) {
+                if (!is_int($item['parent_id'])||$item['parent_id']<1||$item['parent_id']===$item['page_id']) throw new RuntimeException('Invalid menu parent.');
+                $entry['parent_id']=$item['parent_id'];
+            }
+            $result[]=$entry;
+        }
+        $roots=[];
+        foreach ($result as $entry) if (!isset($entry['parent_id'])) $roots[$entry['page_id']]=true;
+        foreach ($result as $entry) if (isset($entry['parent_id'])&&!isset($roots[$entry['parent_id']])) {
+            throw new RuntimeException('Dropdown links require a top-level parent in the same menu.');
         }
         return $result;
     }
@@ -116,12 +126,27 @@ final class VisualNavigation
         if (!is_string($json)) return null;
         $items=self::decode($json);
         $q=$this->pdo->prepare("SELECT slug,title FROM ac_pages WHERE id=? AND slug<>'home' AND status='published' AND show_in_menu=1");
-        $menu=[];
+        $visible=[];
         foreach ($items as $item) {
             $q->execute([$item['page_id']]);
             $page=$q->fetch(PDO::FETCH_ASSOC);
             if (!is_array($page)) continue;
-            $menu[]=['slug'=>$page['slug'],'title'=>$item['label']===''?$page['title']:$item['label']];
+            $visible[$item['page_id']]=['slug'=>$page['slug'],'title'=>$item['label']===''?$page['title']:$item['label']];
+        }
+        $menu=[];$children=[];
+        foreach ($items as $item) {
+            if (!isset($visible[$item['page_id']])) continue;
+            if (isset($item['parent_id'])) {
+                // A hidden, deleted or draft parent hides its complete dropdown.
+                if (isset($visible[$item['parent_id']])) $children[$item['parent_id']][]=$visible[$item['page_id']];
+            }
+        }
+        foreach ($items as $item) {
+            $id=$item['page_id'];
+            if (isset($item['parent_id'])||!isset($visible[$id])) continue;
+            $entry=$visible[$id];
+            if (isset($children[$id])) $entry['children']=$children[$id];
+            $menu[]=$entry;
         }
         return $menu;
     }
