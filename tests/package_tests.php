@@ -249,6 +249,37 @@ try {
         'ABCD-EF12-3456-7890','example.test',$siteSecret,'valid',time(),time(),$coreSku));
     verifyPackageTest('Paid module fixture has a signed, valid core license',
         (new \AdultCore\Licensing\LicenseManager($root))->status('example.test') === 'valid');
+    $infoManifest=manifestFixture('info-panel');
+    $infoManifest['extension_api']='admin-info-v1';
+    $infoZip=$fixtureDir.'/info-panel.zip';
+    $infoRaw=json_encode(['schema'=>'admin-info-v1','title'=>'Fixture <panel>',
+        'items'=>[['label'=>'Example','value'=>'<script>alert(1)</script>']]],JSON_THROW_ON_ERROR);
+    packageFixture($infoZip,$infoManifest,['extension.json'=>$infoRaw],$privateKey);
+    $missingInfo=$fixtureDir.'/info-missing.zip';
+    packageFixture($missingInfo,$infoManifest,['readme.txt'=>'missing'], $privateKey);
+    expectRefusal('Declared extension requires signed descriptor',fn()=> $verifier->inspect($missingInfo));
+    $badInfo=$fixtureDir.'/info-bad.zip';
+    packageFixture($badInfo,$infoManifest,['extension.json'=>'{"schema":"admin-info-v1","title":"Bad","items":[{"label":"x","value":"y","url":"https://example.test"}]}'],$privateKey);
+    expectRefusal('Unrecognized extension action or field denied',fn()=> $verifier->inspect($badInfo));
+    $store->install($infoZip,'lite',$caps);
+    verifyPackageTest('Disabled extension provides no panels',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $store->changeStatus('module','info-panel',true,'lite',$caps);
+    $panels=$store->adminInfoPanels('lite',$caps,'example.test');
+    verifyPackageTest('Signed enabled extension provides one bounded panel',count($panels)===1&&$panels[0]['title']==='Fixture <panel>');
+    $panelHtml=$renderUpdate->invoke(null,'lite',[],null,null,null,$panels);
+    verifyPackageTest('Extension panel displays escaped publisher text only',
+        str_contains($panelHtml,'Fixture &lt;panel&gt;')&&str_contains($panelHtml,'&lt;script&gt;alert(1)&lt;/script&gt;')
+        &&!str_contains($panelHtml,'<script>alert(1)</script>'));
+    verifyPackageTest('Extension rejects wrong edition/domain and missing capability',
+        $store->adminInfoPanels('pro',$caps,'example.test')===[]
+        &&$store->adminInfoPanels('lite',$caps,'other.test')===[]
+        &&$store->adminInfoPanels('lite',[],'example.test')===[]);
+    $infoPath=$root.'/storage/packages/modules/info-panel/payload/extension.json';
+    file_put_contents($infoPath,'tampered');
+    verifyPackageTest('Modified signed descriptor cannot contribute a panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    file_put_contents($infoPath,$infoRaw);
+    $store->changeStatus('module','info-panel',false,'lite',$caps);
+    verifyPackageTest('Disabling removes administrative extension panel',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $paidSku='SOFTWARE-ADULT-CORE-MODULE-CHAT';
     $paidZip=$fixtureDir.'/paid-chat.zip';
     $paidManifest=manifestFixture('paid-chat');

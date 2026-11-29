@@ -82,6 +82,7 @@ final class PackageVerifier
         if (count($entries) !== count($expected) || array_diff(array_keys($entries), $expected) !== []) {
             throw new RuntimeException('Package contains unsigned or unexpected files.');
         }
+        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH]);
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
 
@@ -146,6 +147,7 @@ final class PackageVerifier
             }
             $paths[$file['path']] = true;
         }
+        AdminInfoExtension::declared($data);
         // No user-uploaded key can implicitly become trusted; administrators provision
         // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
         $keyFile = $this->trustedPublisherDir . '/' . $data['publisher'] . '.pem';
@@ -200,6 +202,7 @@ final class PackageVerifier
         if (count($seen) !== count($expected)) {
             throw new RuntimeException('Installed package files are missing.');
         }
+        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::read($directory,$manifest);
         return $manifest;
     }
 

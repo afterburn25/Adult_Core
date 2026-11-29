@@ -574,6 +574,38 @@ final class PackageStore
         return $result;
     }
 
+    /**
+     * Bounded administrative extension hook. The controller is responsible
+     * for role/session/CSRF policy; this method independently verifies core
+     * authorization, edition, dependencies, and exact signed descriptor bytes.
+     */
+    public function adminInfoPanels(string $edition,array $capabilities,string $host): array
+    {
+        if(!is_dir($this->directory)||is_link($this->directory))return [];
+        try{
+            return $this->locked(function()use($edition,$capabilities,$host):array{
+                if((new \AdultCore\Installer\InstallationGate($this->root))->status()!==\AdultCore\Installer\InstallationGate::READY)return [];
+                $license=new \AdultCore\Licensing\LicenseManager($this->root,$this->licenseClient);
+                if(($license->config()['edition']??null)!==$edition||$license->status($host)!=='valid')return [];
+                $registry=$this->readRegistry();
+                if(count($registry['modules'])>100)return [];
+                $panels=[];
+                foreach($registry['modules'] as $id=>$state){
+                    if(count($panels)>=20)break;
+                    if(!$state['enabled'])continue;
+                    try{
+                        $manifest=$this->installedManifest('module',$id);
+                        if($manifest['publisher']!==$state['publisher']||!AdminInfoExtension::declared($manifest)
+                            ||!$this->runtimeModuleReady($id,$registry,$edition,$capabilities))continue;
+                        $panel=AdminInfoExtension::read($this->directory.'/modules/'.$id,$manifest);
+                        $panels[]=['id'=>$id,'version'=>$manifest['version'],'publisher'=>$manifest['publisher']]+$panel;
+                    }catch(Throwable){continue;}
+                }
+                return $panels;
+            });
+        }catch(Throwable){return [];}
+    }
+
     /** Runtime must independently recheck signature, edition and capabilities before using any future extension. */
     public function isRunnable(string $type, string $id, string $edition, array $capabilities): bool
     {
@@ -687,7 +719,8 @@ final class PackageStore
         }
         try {
             $manifest = $this->installedManifest('module', $id);
-            if ($manifest['version'] !== $registry['modules'][$id]['version']) return false;
+            if ($manifest['version'] !== $registry['modules'][$id]['version']
+                || $manifest['publisher'] !== $registry['modules'][$id]['publisher']) return false;
             if (isset($manifest['license_sku']) && $this->moduleLicenses->status($id,$manifest['license_sku']) !== 'valid') return false;
             $trail[] = $id;
             foreach ($manifest['dependencies'] as $dependency) {
