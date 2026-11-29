@@ -24,15 +24,20 @@ final class VisualLayoutRenderer
                 foreach ($column['elements'] as $element) {
                     switch ($element['type']) {
                         case 'text':
-                            $html.='<div class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
+                            $tag=($element['heading']??'body')==='body'?'div':$element['heading'];
+                            $html.='<'.$tag.' class="structured-text vl-font-'.$element['size'].' vl-align-'.$element['align']
                                 .' vl-family-'.($element['font']??'inherit').' vl-color-'.($element['color']??'inherit')
                                 .' vl-weight-'.($element['weight']??'normal').'">'
-                                .Layout::escape($element['text']).'</div>';
+                                .Layout::escape($element['text']).'</'.$tag.'>';
                             break;
                         case 'image':
                             if (!in_array($element['asset_id'],$publicAssetIds,true)) break;
-                            $html.='<img class="structured-image vl-width-'.$element['width'].'" loading="lazy" decoding="async" src="/design/asset/'
+                            $html.='<img class="structured-image vl-width-'.$element['width'].' vl-image-'.($element['align']??'center').'" loading="lazy" decoding="async" src="/design/asset/'
                                 .$element['asset_id'].'" alt="'.Layout::escape($element['alt']).'">';
+                            break;
+                        case 'divider':
+                            $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
+                                .' vl-color-'.$element['color'].'">';
                             break;
                         case 'spacer':
                             $html.='<div class="structured-spacer vl-height-'.$element['height'].'" aria-hidden="true"></div>';
