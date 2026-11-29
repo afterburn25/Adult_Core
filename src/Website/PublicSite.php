@@ -48,6 +48,12 @@ final class PublicSite
                     $slug === 'home' ? 'The website is being prepared.' : 'This page has not been published.', $menu);
                 return;
             }
+            // Explicit edit request enters the existing administrator authentication gate.
+            // Ordinary public requests remain session-free and never read private drafts.
+            if ($method==='GET'&&($_GET['edit']??null)==='1') {
+                header('Location: /admin/design?frontend=1'.($slug==='home'?'':'&layout_page='.(int)$page['id']).'#visual-layout',true,302);
+                return;
+            }
             $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key = 'site_name'")->fetchColumn() ?: 'Adult Core');
             $design = [];
             // Design schema is optional until /admin/setup has been applied. Never expose private images.
