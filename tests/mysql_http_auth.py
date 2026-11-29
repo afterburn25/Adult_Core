@@ -843,6 +843,85 @@ def main():
                    'Owner &lt;welcome&gt;' in public_home
                    and 'A &amp; community note' in public_home
                    and 'Owner <welcome>' not in public_home)
+            # Real HTTP front-end design lifecycle: existing administrator session,
+            # CSRF, revision checks, draft isolation, publishing and reset.
+            anon=urllib.request.build_opener(NoRedirect)
+            def anonymous(path):
+                try:
+                    response=anon.open(f'http://127.0.0.1:{port}{path}',timeout=HTTP_TIMEOUT)
+                except urllib.error.HTTPError as err:
+                    response=err
+                with response:
+                    return response.status,response.headers,response.read().decode('utf-8',errors='replace')
+            status, headers, _=anonymous('/?edit=1')
+            ensure('Public edit entry redirects to protected workspace',
+                   status==302 and headers.get('Location')=='/admin/design?frontend=1#visual-layout')
+            status, headers, guest_edit=anonymous('/admin/design?frontend=1')
+            ensure('Anonymous front-end editor access requires login',
+                   status==302 and headers.get('Location')=='/admin/login'
+                   and 'data-visual-layout-editor' not in guest_edit)
+            code, themed=req('/admin/design?frontend=1')
+            ensure('Authenticated front-end workspace uses selected theme and site shell',
+                   code==200 and 'theme-rose-ivory' in themed and 'frontend-edit-main' in themed
+                   and 'data-visual-layout-editor' in themed and 'PRIVATE FRONT-END EDITOR' in themed
+                   and 'action="/admin/design?frontend=1"' in themed)
+            code, _, cache, _=req_binary('/admin/design?frontend=1')
+            ensure('Front-end workspace is private and not cacheable',code==200 and 'no-store' in cache)
+            layout_revision=re.search(r'name="layout_revision" value="(\d+)"',themed)
+            ensure('Themed editor includes saved revision',layout_revision is not None)
+            rev=int(layout_revision.group(1))
+            doc={'version':1,'rows':[{'columns':[{'width':12,'elements':[
+                {'type':'text','text':'Synthetic draft <private>','size':28,'align':'center','color_hex':'#aabbcc'}
+            ]}],'gap':12}]}
+            payload={'csrf':studio_csrf.group(1),'design_action':'layout_draft',
+                     'layout_revision':str(rev),'layout_json':json.dumps(doc)}
+            code,_=req('/admin/design?frontend=1',{**payload,'csrf':'invalid'})
+            ensure('Front-end draft save requires CSRF',code==403)
+            code,_=req('/admin/design?frontend=1',payload)
+            ensure('Authenticated front-end draft save succeeds',code==303)
+            code,stale=req('/admin/design?frontend=1',payload)
+            ensure('Front-end stale draft save refused',code==422 and 'another session' in stale)
+            code,saved=req('/admin/design?frontend=1')
+            ensure('Saved private draft remains accessible to administrator',
+                   code==200 and 'Synthetic draft &lt;private&gt;' in saved)
+            status,_,live=anonymous('/')
+            ensure('Anonymous public page does not show private draft or editor',
+                   status==200 and 'Synthetic draft' not in live and 'data-visual-layout-editor' not in live)
+            code,css=req('/design.css')
+            ensure('Private custom colors are not in public CSS',code==200 and 'vl-custom-text-aabbcc' not in css)
+            publish={'csrf':studio_csrf.group(1),'design_action':'layout_publish',
+                     'layout_revision':str(rev+1)}
+            code,_=req('/admin/design?frontend=1',publish)
+            ensure('Publishing requires explicit confirmation',code==422)
+            code,_=req('/admin/design?frontend=1',{**publish,'confirm_publication':'1'})
+            ensure('Explicit publication makes saved revision live',code==303)
+            status,_,live=anonymous('/')
+            ensure('Public layout contains escaped published content only',
+                   status==200 and 'Synthetic draft &lt;private&gt;' in live
+                   and 'Synthetic draft <private>' not in live and 'data-visual-layout-editor' not in live)
+            code,css=req('/design.css')
+            ensure('Published custom color appears in CSS',code==200 and 'vl-custom-text-aabbcc' in css)
+            doc['rows'][0]['columns'][0]['elements'][0]['text']='Newer private autosave'
+            code,result=req('/admin/design?frontend=1',{**payload,'layout_revision':str(rev+1),
+                            'layout_json':json.dumps(doc),'layout_autosave':'1'})
+            ensure('Real authenticated autosave returns next revision',
+                   code==200 and json.loads(result)=={'saved':True,'revision':rev+2})
+            status,_,live=anonymous('/')
+            ensure('Autosave cannot modify published snapshot',
+                   status==200 and 'Synthetic draft' in live and 'Newer private autosave' not in live)
+            code,_=req('/admin/design?frontend=1',{'csrf':studio_csrf.group(1),
+                'design_action':'layout_unpublish','layout_revision':str(rev+1),'confirm_publication':'1'})
+            ensure('Remove published layout restores original theme',code==303)
+            status,_,live=anonymous('/')
+            ensure('Original public homepage restored without draft exposure',
+                   status==200 and 'Owner &lt;welcome&gt;' in live
+                   and 'Synthetic draft' not in live and 'Newer private autosave' not in live)
+            code,private_page=req('/admin/design?frontend=1&layout_page='+saved_draft_id)
+            ensure('Authorized editor can open unpublished CMS page without making it public',
+                   code==200 and 'frontend-edit-main' in private_page
+                   and f'name="layout_page" value="{saved_draft_id}"' in private_page)
+            status,_,_=anonymous('/p/secret-preview?edit=1')
+            ensure('Public edit entry cannot discover unpublished page',status==404)
             code, stale_studio=req('/admin/design',{
                 'csrf':studio_csrf.group(1),'theme':'noir-gold','accent':'#d9ae75',
                 'image_side':'right','image_size':'large','hero_asset':'none',
