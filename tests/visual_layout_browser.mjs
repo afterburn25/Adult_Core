@@ -21,7 +21,7 @@ try {
 <button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
-</form></section><form data-site-bundle-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="bundle_json"></textarea><input type="checkbox" name="confirm_bundle"></form><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
+</form></section><form data-site-bundle-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="bundle_json"></textarea><input type="checkbox" name="confirm_bundle"></form><form data-layout-template-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="template_json"></textarea></form><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
 (async () => {
     const q=s=>document.querySelector(s);
@@ -449,6 +449,25 @@ try {
         check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.includes('at most 1 MB'),'oversized file refused');
         bundleConfirm.checked=true;bundleText.dispatchEvent(new Event('input',{bubbles:true}));
         check(!bundleConfirm.checked,'manual text changes require fresh confirmation');
+        const templateForm=q('[data-layout-template-import]');
+        const templatePicker=templateForm.querySelector('[data-bundle-file]'),templateStatus=templateForm.querySelector('[data-bundle-status]'),templateText=templateForm.querySelector('textarea');
+        check(!templateForm.querySelector('[data-bundle-picker]').hidden,'individual template picker enabled');
+        const chooseTemplate=async file=>{
+            const transfer=new DataTransfer();transfer.items.add(file);templatePicker.files=transfer.files;
+            templatePicker.dispatchEvent(new Event('change',{bubbles:true}));
+            if(templateStatus.textContent.startsWith('Reading')){
+                check(!templateForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'template submit blocked while reading');
+                await new Promise(resolve=>{
+                    const observer=new MutationObserver(()=>{if(!templateStatus.textContent.startsWith('Wait for')&&!templateStatus.textContent.startsWith('Reading')){observer.disconnect();resolve();}});
+                    observer.observe(templateStatus,{childList:true,characterData:true,subtree:true});
+                });
+            }
+        };
+        await chooseTemplate(new File(['{"version":1,"rows":[]}'],'template.json'));
+        check(templateText.value==='{"version":1,"rows":[]}'&&templateStatus.textContent.startsWith('File loaded'),'individual template JSON loaded');
+        await chooseTemplate(new File([new Uint8Array(131073)],'too-large.json'));
+        check(templateText.value==='{"version":1,"rows":[]}'&&templateStatus.textContent.includes('128 KiB'),'individual template enforces smaller byte limit');
+        check(bundleText.value==='{"version":1}','template file picker does not modify site bundle');
         const navSelect=q('[data-nav-page]');
         const navItems=()=>JSON.parse(q('[name="navigation_json"]').value);
         click('[data-nav-add]');navSelect.value='99';click('[data-nav-add]');click('[data-nav-add]');

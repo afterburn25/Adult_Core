@@ -739,10 +739,11 @@ final class DesignController
             }
             $html.='</details>';
         }
-        $html.=$start.'<input type="hidden" name="design_action" value="template_import">'
+        $html.=str_replace('<form ','<form data-layout-template-import ',$start).'<input type="hidden" name="design_action" value="template_import">'
             .'<label>Imported template name <input name="template_name" maxlength="80" required></label>'
+            .'<div data-bundle-picker hidden><label>Load exported template file<input type="file" accept=".json,application/json" data-bundle-file></label><p role="status" data-bundle-status></p></div>'
             .'<label>Portable layout JSON <textarea name="template_json" rows="6" maxlength="131072" required></textarea></label>'
-            .'<p>Paste exported JSON. Import creates a private library entry; it never publishes or replaces a draft.</p>'
+            .'<p>Choose an exported JSON file or paste its contents. Import creates a private library entry; it never publishes or replaces a draft.</p>'
             .'<button type="submit" class="button-secondary">Import portable template</button></form>';
         return $html.'</section>';
     }
