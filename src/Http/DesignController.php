@@ -17,6 +17,7 @@ use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\VisualSectionLibrary;
+use AdultCore\Design\VisualLayoutHistory;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -92,6 +93,17 @@ final class DesignController
                     }
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
+                }
+                if (($_POST['design_action']??null)==='layout_restore') {
+                    if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring this layout draft.');
+                    $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $revision=$_POST['layout_revision']??null;
+                    $source=$_POST['source_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    $source=is_string($source)?filter_var($source,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)||!is_int($source)) throw new RuntimeException('Invalid layout revision.');
+                    (new VisualLayoutHistory($pdo))->restore($pageId,$revision,$source);
+                    header('Location: /admin/design?'.($pageId===null?'':'layout_page='.$pageId.'&').'result=layout-restored#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['section_save','section_delete'],true)) {
                     $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
@@ -448,6 +460,29 @@ final class DesignController
             $html.='</section>';
         } else {
             $html.='<p>Apply the reusable section library migration in Site setup to save sections.</p>';
+        }
+        if (VisualLayoutHistory::installed($pdo)) {
+            $history=(new VisualLayoutHistory($pdo))->all($pageId);
+            $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
+            $html.='<section class="panel"><h2>Private layout revision history</h2>'
+                .'<p>Up to 30 saved draft revisions are retained. Restoring makes a new private draft; it never changes the published page.</p>';
+            if (($_GET['result']??null)==='layout-restored') $html.='<p role="status">Earlier layout restored as a private draft.</p>';
+            $older=array_filter($history,static fn(array $entry): bool => (int)$entry['revision']<$draft['revision']);
+            if ($older!==[]) {
+                $html.='<form method="post" action="/admin/design" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
+                    .'<input type="hidden" name="design_action" value="layout_restore">'.$pageField
+                    .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
+                    .'<label>Earlier saved draft <select name="source_revision" required>';
+                foreach ($older as $entry) {
+                    $html.='<option value="'.(int)$entry['revision'].'">Revision '.(int)$entry['revision'].' — '.self::e((string)$entry['saved_at']).' UTC</option>';
+                }
+                $html.='</select></label><label><input type="checkbox" name="confirm_restore" value="1" required> Replace the current draft with this earlier version.</label>'
+                    .'<button class="button-secondary" type="submit">Restore as private draft</button></form>';
+            } else {
+                $html.='<p>No earlier saved revisions yet.</p>';
+            }
+            $html.='</section>';
         }
         $publicationReady=$pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo);
         if ($publicationReady) {
