@@ -688,6 +688,46 @@
     function placement(item,index){
         return item.placement??{x:0,y:Math.min(90,index*10),width:50,layer:0};
     }
+    function freeGroupTools(group,visibleOnly=false){
+        const panel=el('details',null,'visual-free-group-tools');
+        panel.dataset.freeGroupTools='1';
+        panel.append(el('summary','Align or space multiple widgets'));
+        const entries=group.elements.map((item,index)=>({item,index})).filter(e=>!visibleOnly||visibleOn(e.item,viewport));
+        const choices=entries.map(entry=>{
+            const box=el('input',null);box.type='checkbox';box.dataset.freeGroupSelect=String(entry.index);
+            const label=el('label',null);label.append(box,document.createTextNode(' Widget '+(entry.index+1)+' ('+entry.item.type+')'));
+            panel.append(label);
+            return {entry,box};
+        });
+        const toolbar=el('div',null,'visual-toolbar');
+        toolbar.append(button('Select all',()=>choices.forEach(c=>{c.box.checked=true;})),
+            button('Clear selection',()=>choices.forEach(c=>{c.box.checked=false;})));
+        const commands={left:'Align selected left',center:'Align selected center',right:'Align selected right',top:'Align selected top',horizontal:'Space horizontally',vertical:'Space vertical anchors'};
+        function apply(command){
+            const selected=choices.filter(c=>c.box.checked).map(c=>({...c.entry,p:placement(c.entry.item,c.entry.index)}));
+            if(selected.length<2){say('Select at least two widgets.');return;}
+            let next;
+            if(command==='horizontal'){
+                const ordered=selected.slice().sort((a,b)=>a.p.x-b.p.x||a.index-b.index);
+                const total=ordered.reduce((n,e)=>n+e.p.width,0);
+                if(total>100){say('Selected widget widths exceed 100%; resize before spacing horizontally.');return;}
+                const gap=(100-total)/(ordered.length-1);
+                let cursor=0;
+                next=ordered.map(e=>{const p={...e.p,x:Math.min(100-e.p.width,Math.round(cursor))};cursor+=e.p.width+gap;return {...e,p};});
+            }else if(command==='vertical'){
+                next=selected.slice().sort((a,b)=>a.p.y-b.p.y||a.index-b.index).map((e,i)=>({...e,p:{...e.p,y:Math.round(i*90/(selected.length-1))}}));
+            }else{
+                next=selected.map(e=>({...e,p:command==='top'?{...e.p,y:0}:{...e.p,x:command==='left'?0:command==='right'?100-e.p.width:Math.round((100-e.p.width)/2)}}));
+            }
+            if(next.every(e=>JSON.stringify(e.p)===JSON.stringify(placement(e.item,e.index)))){say('Selected widgets are already positioned.');return;}
+            change(()=>{for(const e of next)e.item.placement=e.p;});
+        }
+        for(const command of Object.keys(commands)){
+            const control=button(commands[command],()=>apply(command));control.dataset.freeGroupAction=command;toolbar.append(control);
+        }
+        panel.append(toolbar,el('small','Horizontal spacing uses the full canvas width. Vertical spacing distributes top anchors, not widget heights. Check overlap in preview.'));
+        return panel;
+    }
     function freeAlignmentTools(item,index){
         const tools=el('div',null,'visual-toolbar');
         tools.setAttribute('role','group');
@@ -908,6 +948,7 @@
                     const paste=button('Paste into free canvas',()=>change(()=>pasteWidget(item,item.elements.length)));
                     paste.dataset.freeCanvasPaste='1';
                     col.append(paste);
+                    if(viewport!=='phone')col.append(freeGroupTools(item,true));
                 }
                 return;
             }
@@ -1268,7 +1309,7 @@
                 if(item.direction==='free'){
                     card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
                         el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
-                        canvasStage(item,true));
+                        canvasStage(item,true),freeGroupTools(item));
                 }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){
