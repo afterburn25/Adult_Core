@@ -556,27 +556,38 @@ try {
         result.textContent='RUNNING: bundle import';
         const picker=q('[data-bundle-file]'),bundleText=q('[name="bundle_json"]'),bundleConfirm=q('[name="confirm_bundle"]'),bundleStatus=q('[data-bundle-status]');
         check(!q('[data-bundle-picker]').hidden,'local bundle picker enabled');
-        const chooseBundle=async file=>{
-            const transfer=new DataTransfer();transfer.items.add(file);picker.files=transfer.files;
-            picker.dispatchEvent(new Event('change',{bubbles:true}));
+        // Chromium's virtual clock can expire while a real File read is
+        // pending on another thread. Keep FileList and size checks real, but
+        // control completion of the fixture's bytes deterministically.
+        const selectFixtureFile=(input,contents,name)=>{
+            const bytes=typeof contents==='string'?new TextEncoder().encode(contents):contents;
+            const transfer=new DataTransfer();transfer.items.add(new File([bytes],name));input.files=transfer.files;
+            let release,reads=0;
+            Object.defineProperty(input.files[0],'arrayBuffer',{value:()=>{reads++;return new Promise(resolve=>{release=()=>resolve(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));});}});
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+            return {finish:async()=>{if(release)release();await Promise.resolve();},reads:()=>reads};
+        };
+        const chooseBundle=async (contents,name)=>{
+            const fixture=selectFixtureFile(picker,contents,name);
             if(bundleStatus.textContent.startsWith('Reading')){
                 check(bundleConfirm.disabled,'confirmation disabled during file read');
                 check(!picker.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'form blocked during file read');
-                await new Promise(resolve=>{
-                    const observer=new MutationObserver(()=>{if(!bundleConfirm.disabled){observer.disconnect();resolve();}});
-                    observer.observe(bundleStatus,{childList:true,characterData:true,subtree:true});
-                });
+                check(fixture.reads()===1,'bundle requested fixture bytes');
+                await fixture.finish();
+                check(!bundleConfirm.disabled,'bundle read completed');
+            }else{
+                check(fixture.reads()===0,'invalid bundle size avoids file read');
             }
         };
         bundleText.value='previous';bundleConfirm.checked=true;
-        await chooseBundle(new File(['{"version":1}'],'design.json',{type:'application/json'}));
+        await chooseBundle('{"version":1}','design.json');
         check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&!bundleConfirm.disabled&&bundleStatus.textContent.startsWith('File loaded'),'local JSON file loaded without confirmation');
         bundleConfirm.checked=true;
-        await chooseBundle(new File(['invalid json'],'bad.json'));
+        await chooseBundle('invalid json','bad.json');
         check(bundleText.value==='{"version":1}'&&!bundleConfirm.checked&&bundleStatus.textContent.startsWith('Cannot read'),'invalid file preserves existing text');
-        await chooseBundle(new File([new Uint8Array([0xc3,0x28])],'invalid-utf8.json'));
+        await chooseBundle(new Uint8Array([0xc3,0x28]),'invalid-utf8.json');
         check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.startsWith('Cannot read'),'malformed UTF-8 refused');
-        await chooseBundle(new File([new Uint8Array(1048577)],'oversized.json'));
+        await chooseBundle(new Uint8Array(1048577),'oversized.json');
         check(bundleText.value==='{"version":1}'&&bundleStatus.textContent.includes('at most 1 MB'),'oversized file refused');
         bundleConfirm.checked=true;bundleText.dispatchEvent(new Event('input',{bubbles:true}));
         check(!bundleConfirm.checked,'manual text changes require fresh confirmation');
@@ -584,20 +595,20 @@ try {
         const templateForm=q('[data-layout-template-import]');
         const templatePicker=templateForm.querySelector('[data-bundle-file]'),templateStatus=templateForm.querySelector('[data-bundle-status]'),templateText=templateForm.querySelector('textarea');
         check(!templateForm.querySelector('[data-bundle-picker]').hidden,'individual template picker enabled');
-        const chooseTemplate=async file=>{
-            const transfer=new DataTransfer();transfer.items.add(file);templatePicker.files=transfer.files;
-            templatePicker.dispatchEvent(new Event('change',{bubbles:true}));
+        const chooseTemplate=async (contents,name)=>{
+            const fixture=selectFixtureFile(templatePicker,contents,name);
             if(templateStatus.textContent.startsWith('Reading')){
                 check(!templateForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),'template submit blocked while reading');
-                await new Promise(resolve=>{
-                    const observer=new MutationObserver(()=>{if(!templateStatus.textContent.startsWith('Wait for')&&!templateStatus.textContent.startsWith('Reading')){observer.disconnect();resolve();}});
-                    observer.observe(templateStatus,{childList:true,characterData:true,subtree:true});
-                });
+                check(fixture.reads()===1,'template requested fixture bytes');
+                await fixture.finish();
+                check(!templateStatus.textContent.startsWith('Reading')&&!templateStatus.textContent.startsWith('Wait for'),'template read completed');
+            }else{
+                check(fixture.reads()===0,'invalid template size avoids file read');
             }
         };
-        await chooseTemplate(new File(['{"version":1,"rows":[]}'],'template.json'));
+        await chooseTemplate('{"version":1,"rows":[]}','template.json');
         check(templateText.value==='{"version":1,"rows":[]}'&&templateStatus.textContent.startsWith('File loaded'),'individual template JSON loaded');
-        await chooseTemplate(new File([new Uint8Array(131073)],'too-large.json'));
+        await chooseTemplate(new Uint8Array(131073),'too-large.json');
         check(templateText.value==='{"version":1,"rows":[]}'&&templateStatus.textContent.includes('128 KiB'),'individual template enforces smaller byte limit');
         check(bundleText.value==='{"version":1}','template file picker does not modify site bundle');
         result.textContent='RUNNING: navigation';
