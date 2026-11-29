@@ -423,7 +423,15 @@ try {
         ->execute([bin2hex(random_bytes(20)).'.png']);
     $pageAsset=(int)$pdo->lastInsertId();
     $pageWithImage=$secondLayout;
-    $pageWithImage['rows'][0]['columns'][0]['elements'][]=['type'=>'gallery','items'=>[['asset_id'=>$pageAsset,'alt'=>'Page decoration']],'columns'=>2,'gap'=>12];
+    $pageWithImage['rows'][0]['background_asset_id']=$pageAsset;
+    $pageWithImage['rows'][0]['background_hex']='#352238';
+    $pageWithImage['rows'][0]['background_fit']='cover';
+    $pageWithImage['rows'][0]['background_opacity']=40;
+    $missingBackground=$pageWithImage;
+    $missingBackground['rows'][0]['background_asset_id']=9007199254740991;
+    $refused=false;
+    try {$pageLayouts->save($pageOne,json_encode($missingBackground,JSON_THROW_ON_ERROR),2);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'existing local design image');}
+    if (!$refused||$pageLayouts->load($pageOne)['revision']!==2) throw new RuntimeException('Missing background image accepted.');
     $pageLayouts->save($pageOne,json_encode($pageWithImage,JSON_THROW_ON_ERROR),2);
     $refused=false;
     try {$pageLayouts->publish($pageOne,3);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'not approved');}
