@@ -249,7 +249,8 @@ try {
         check(q('.visual-inline-image-frame')===null&&q('.visual-inline-image-inspector').hidden,'clean preview contains no image controls');
         check(q('.visual-canvas-widget-tools')===null&&q('.visual-canvas-drop-zone')===null,'clean preview contains no structural editing controls');
         click('[data-preview-toggle]');
-        addWidget('Accordion');
+        const addRootWidget=label=>Array.from(q('.visual-column').querySelectorAll(':scope > .visual-toolbar > button')).find(b=>b.textContent==='+ '+label).click();
+        addRootWidget('Accordion');
         const accordion=()=>layout().rows[0].columns[0].elements[2];
         check(accordion().type==='accordion'&&accordion().items.length===1,'create accordion widget');
         Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='Add accordion item').click();
@@ -260,7 +261,7 @@ try {
         answerField.value='Answer <literal>';answerField.dispatchEvent(new Event('change',{bubbles:true}));
         q('.visual-accordion-entry input[type=checkbox]').click();
         check(accordion().items[0].title==='Example question'&&accordion().items[0].body==='Answer <literal>'&&accordion().items[0].open,'edit accordion content and open state');
-        addWidget('Callout');
+        addRootWidget('Callout');
         const callout=()=>layout().rows[0].columns[0].elements[3];
         check(callout().type==='callout','create callout widget');
         const calloutBody=Array.from(q('.visual-column').querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Callout body').querySelector('textarea');
