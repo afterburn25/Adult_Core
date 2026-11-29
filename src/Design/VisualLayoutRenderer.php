@@ -53,11 +53,15 @@ final class VisualLayoutRenderer
     }
 
     /** @param list<int> $publicAssetIds */
-    public static function render(array $document,array $publicAssetIds=[],?int $pageId=null): string
+    public static function render(array $document,array $publicAssetIds=[],?int $pageId=null,?string $region=null): string
     {
         $layout=VisualLayout::validate($document);
         if ($pageId!==null&&$pageId<1) throw new \InvalidArgumentException('Invalid visual page ID.');
-        $assetPrefix=$pageId===null?'/design/asset/':'/design/page-asset/'.$pageId.'/';
+        if ($region!==null) {
+            GlobalVisualLayouts::region($region);
+            if ($pageId!==null) throw new \InvalidArgumentException('Ambiguous layout scope.');
+        }
+        $assetPrefix=$region!==null?'/design/global-asset/'.$region.'/':($pageId===null?'/design/asset/':'/design/page-asset/'.$pageId.'/');
         $html='<section class="structured-layout site-container" aria-label="Page content">';
         foreach ($layout['rows'] as $row) {
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
