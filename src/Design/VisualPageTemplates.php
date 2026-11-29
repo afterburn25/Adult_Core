@@ -132,7 +132,7 @@ final class VisualPageTemplates
     {
         $layout=VisualLayout::validate($document);
         foreach ($layout['rows'] as &$row) {
-            unset($row['background_asset_id'],$row['background_fit'],$row['background_opacity']);
+            unset($row['background_asset_id'],$row['background_fit'],$row['background_opacity'],$row['background_position']);
             foreach ($row['columns'] as &$column) $column['elements']=self::portableElements($column['elements']);
             unset($column);
         }
