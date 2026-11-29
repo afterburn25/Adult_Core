@@ -100,6 +100,25 @@ try{
         &&!str_contains(json_encode($report),$backupKey),
         'Redacted report never exposes backup key or private installation identity');
 
+    // Identical AES-GCM bytes at two filesystem names are NOT an independent
+    // offsite recovery copy. They can be invalidated through the other name.
+    $linkedVault=$vault.'/linked-backup.acfull';
+    if (!link($archive,$linkedVault)) throw new RuntimeException('Cannot create hard-linked vault fixture.');
+    try {
+        $reject($inspect,'Backup source refuses hardlink alias even when original path is private');
+        $reject(static fn()=>SourceBackupEvidence::inspect($site,$linkedVault,$backupKey),
+            'Alias of an authenticated archive also refuses independent-vault evidence');
+    } finally { unlink($linkedVault); }
+    $linkedSite=$site.'/storage/inside-hardlink.acfull';
+    if (!link($archive,$linkedSite)) throw new RuntimeException('Cannot create site-linked archive fixture.');
+    try {
+        $reject($inspect,'Separate vault path refuses backup linked into the installed site');
+        $check(file_get_contents($archive)!==false,
+            'Hard-link negative fixture never destroys authenticated ciphertext');
+    } finally { unlink($linkedSite); }
+    $check($inspect()['encrypted_archive_verified']===true,
+        'Removing backup hard links restores independent private archive evidence');
+
     $check($report['authenticated_backup_created_at']===null
         &&$report['backup_age_status']==='unknown','Legacy archive without timestamp remains readable');
     $reject(static fn()=>SourceBackupEvidence::inspect($site,$archive,$backupKey,3600),

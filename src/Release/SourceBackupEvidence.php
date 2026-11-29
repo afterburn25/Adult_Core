@@ -81,14 +81,32 @@ final class SourceBackupEvidence
             throw new RuntimeException('Encrypted recovery archive must reside in a separate private vault.');
         }
         $parentMode = fileperms($parent);
-        $fileMode = fileperms($archive);
+        clearstatcache(true, $archive);
+        $archiveBefore = @lstat($archive);
+        $safeArchive = static fn($info): bool => is_array($info)
+            && ($info['mode'] & 0170000) === 0100000
+            && ($info['mode'] & 0077) === 0
+            && $info['nlink'] === 1 && $info['size'] > 0;
         if (!is_int($parentMode) || ($parentMode & 0077) !== 0
-            || !is_int($fileMode) || ($fileMode & 0077) !== 0) {
-            throw new RuntimeException('Encrypted recovery archive and vault must be private.');
+            || !$safeArchive($archiveBefore)) {
+            throw new RuntimeException('Encrypted recovery archive and vault must be private, independently owned regular files.');
         }
+        // A second hard-link to the same bytes inside the installed site or
+        // an unrelated location defeats the evidence of an independent vault,
+        // even when the ciphertext itself authenticates successfully.
         // Full semantic verification authenticates every database record and
         // each private file, plus checks exact random installed app-key match.
         $verified = (new BackupVerifier())->verify($archive, $offlineBackupKey, $appKey);
+        clearstatcache(true, $archive);
+        $archiveAfter = @lstat($archive);
+        if (!$safeArchive($archiveAfter)) {
+            throw new RuntimeException('Encrypted recovery archive changed during verification.');
+        }
+        foreach (['mode', 'dev', 'ino', 'nlink', 'size', 'mtime', 'ctime'] as $attribute) {
+            if ($archiveBefore[$attribute] !== $archiveAfter[$attribute]) {
+                throw new RuntimeException('Encrypted recovery archive identity changed during verification.');
+            }
+        }
         if ($verified['source_version'] !== $version
             || $verified['edition'] !== $edition) {
             throw new RuntimeException('Recovery backup version or edition differs from installed source.');
