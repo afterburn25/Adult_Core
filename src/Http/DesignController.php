@@ -21,6 +21,7 @@ use AdultCore\Design\VisualLayoutHistory;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\GlobalVisualLayoutHistory;
 use AdultCore\Design\VisualNavigation;
+use AdultCore\Design\VisualPageTemplates;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -96,6 +97,45 @@ final class DesignController
                     }
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['template_save','template_apply','template_delete','template_export','template_import'],true)) {
+                    $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                    $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                    if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous template scope.');
+                    $scope=$region!==null?'layout_region='.$region.'&':($pageId===null?'':'layout_page='.$pageId.'&');
+                    $templates=new VisualPageTemplates($pdo);
+                    $action=$_POST['design_action'];
+                    if (in_array($action,['template_save','template_apply'],true)) {
+                        $revision=$_POST['layout_revision']??null;
+                        $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]):false;
+                        if (!is_int($revision)) throw new RuntimeException('Invalid template revision.');
+                        if ($action==='template_save') {
+                            $name=$_POST['template_name']??null;
+                            if (!is_string($name)) throw new RuntimeException('Invalid template name.');
+                            $templates->saveFromDraft($pageId,$region,$revision,$name);
+                        } else {
+                            if (($_POST['confirm_template']??null)!=='1') throw new RuntimeException('Confirm replacing the saved draft.');
+                            $templates->apply(self::layoutPageId($_POST['template_id']??null),$pageId,$region,$revision);
+                        }
+                    } elseif ($action==='template_import') {
+                        $name=$_POST['template_name']??null;
+                        $json=$_POST['template_json']??null;
+                        if (!is_string($name)||!is_string($json)) throw new RuntimeException('Invalid portable template.');
+                        $templates->import($name,$json);
+                    } elseif ($action==='template_delete') {
+                        if (($_POST['confirm_template']??null)!=='1') throw new RuntimeException('Confirm deleting the template.');
+                        $templates->delete(self::layoutPageId($_POST['template_id']??null));
+                    } else {
+                        $id=self::layoutPageId($_POST['template_id']??null);
+                        $layout=VisualPageTemplates::portable($templates->get($id)['layout']);
+                        $json=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+                        header('Content-Type: application/json; charset=UTF-8');
+                        header('Content-Disposition: attachment; filename="layout-template-'.$id.'.json"');
+                        header('Cache-Control: no-store');
+                        header('X-Content-Type-Options: nosniff');
+                        echo $json; return;
+                    }
+                    header('Location: /admin/design?'.$scope.'result=template-updated#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['navigation_save','navigation_publish','navigation_reset'],true)) {
                     $revision=$_POST['navigation_revision']??null;
@@ -468,6 +508,41 @@ final class DesignController
         return $html.'</section>';
     }
 
+    private function pageTemplates(PDO $pdo,array $draft,?int $pageId,?string $region): string
+    {
+        $templates=(new VisualPageTemplates($pdo))->all();
+        $scope=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">':($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'.$scope;
+        $revision='<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">';
+        $html='<section class="panel"><h2>Full-layout template library</h2><p>Save independent copies of entire layouts, including local image references. Applying a template replaces only the private saved draft.</p>';
+        if (($_GET['result']??null)==='template-updated') $html.='<p role="status">Template action completed.</p>';
+        if ($draft['layout']['rows']!==[]) {
+            $html.=$start.$revision.'<input type="hidden" name="design_action" value="template_save">'
+                .'<label>Template name <input name="template_name" maxlength="80" required></label>'
+                .'<button type="submit" class="button-secondary">Save entire layout as template</button></form>';
+        }
+        if ($templates!==[]) {
+            $options='<label>Choose template <select name="template_id" required><option value="">Select template</option>';
+            foreach ($templates as $template) $options.='<option value="'.(int)$template['id'].'">'.self::e((string)$template['name']).'</option>';
+            $options.='</select></label>';
+            $html.=$start.$revision.'<input type="hidden" name="design_action" value="template_apply">'.$options
+                .'<label><input type="checkbox" name="confirm_template" value="1" required> Replace the saved private draft.</label>'
+                .'<button type="submit" class="button-secondary">Apply template</button></form>'
+                .$start.'<input type="hidden" name="design_action" value="template_export">'.$options
+                .'<p>Portable JSON omits all local image and gallery widgets and background images. Text and local page links remain; review before sharing.</p>'
+                .'<button type="submit" class="button-secondary">Export portable JSON</button></form>'
+                .$start.'<input type="hidden" name="design_action" value="template_delete">'.$options
+                .'<label><input type="checkbox" name="confirm_template" value="1" required> Remove this template only.</label>'
+                .'<button type="submit" class="button-secondary">Delete template</button></form>';
+        }
+        $html.=$start.'<input type="hidden" name="design_action" value="template_import">'
+            .'<label>Imported template name <input name="template_name" maxlength="80" required></label>'
+            .'<label>Portable layout JSON <textarea name="template_json" rows="6" maxlength="131072" required></textarea></label>'
+            .'<p>Paste exported JSON. Import creates a private library entry; it never publishes or replaces a draft.</p>'
+            .'<button type="submit" class="button-secondary">Import portable template</button></form>';
+        return $html.'</section>';
+    }
+
     private function layoutEditor(PDO $pdo, DesignRepository $repo, ?int $pageId=null, ?string $region=null): string
     {
         if (!VisualLayoutDrafts::installed($pdo)) {
@@ -597,6 +672,9 @@ final class DesignController
                 $html.='<p>No earlier saved revisions yet.</p>';
             }
             $html.='</section>';
+        }
+        if (VisualPageTemplates::installed($pdo)) {
+            $html.=$this->pageTemplates($pdo,$draft,$pageId,$region);
         }
         $publicationReady=$region!==null?GlobalVisualLayouts::installed($pdo):($pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo));
         if ($publicationReady) {
