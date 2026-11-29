@@ -589,4 +589,22 @@ designCheck(!isset(\AdultCore\Design\VisualPageTemplates::portable($custom)['row
 designCheck(str_contains($source,'template_export')&&str_contains($source,'template_import')
     &&str_contains($source,'confirm_template')&&str_contains($source,'attachment; filename="layout-template-'),
     'Template management includes confirmed apply and private JSON attachment');
+
+$frontPage=Layout::site('Edit About','Public body',[],'Local Studio',false,[],false,'about','<div data-visual-layout-editor>Private editor fixture</div>');
+designCheck(str_contains($frontPage,'frontend-edit-main')&&str_contains($frontPage,'Private editor fixture')
+    &&str_contains($frontPage,'site-header')&&str_contains($frontPage,'site-footer')
+    &&!str_contains($frontPage,'Public body'),'Front-end editor occupies main content in the actual site shell');
+$ordinary=Layout::site('About','Public body',[],'Local Studio',false,[],false,'about');
+designCheck(!str_contains($ordinary,'frontend-edit-main')&&!str_contains($ordinary,'data-visual-layout-editor')
+    &&str_contains($ordinary,'Public body'),'Ordinary public layout has no private editor');
+$publicSource=(string)file_get_contents(dirname(__DIR__).'/src/Website/PublicSite.php');
+designCheck(str_contains($publicSource,"(\$_GET['edit']??null)==='1'")
+    &&str_contains($publicSource,'/admin/design?frontend=1')
+    &&!str_contains($publicSource,'VisualLayoutDrafts'),'Explicit public edit requests redirect to admin without reading private drafts');
+designCheck(str_contains($source,'function frontendEditor')
+    &&str_contains($source,'action="/admin/design?frontend=1"')
+    &&str_contains($source,'Cache-Control: private, no-store, max-age=0')
+    &&str_contains($source,'X-Robots-Tag: noindex, nofollow')
+    &&str_contains($source,'$frontendQuery.$scope'),
+    'Private front-end workspace uses protected scoped mutations and non-cacheable rendering');
 echo "Passed $checks visual-design safety checks.\n";
