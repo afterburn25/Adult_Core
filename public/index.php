@@ -112,6 +112,20 @@ if ($licenseStatus !== 'valid' && !in_array($path, ['/admin/login', '/admin/logo
     exit;
 }
 
+// Page-scoped decorative assets are available only while the exact page and layout are published.
+if (preg_match('#^/design/page-asset/([1-9][0-9]{0,17})/([1-9][0-9]{0,17})$#D', $path, $pageAssetMatch)===1) {
+    if (!in_array(($_SERVER['REQUEST_METHOD']??'GET'),['GET','HEAD'],true)) {
+        header('Allow: GET, HEAD'); http_response_code(405); exit;
+    }
+    try {
+        $pdo=\AdultCore\Database\Connection::open($root);
+        $asset=(new \AdultCore\Design\PageVisualLayouts($pdo))->publicAsset((int)$pageAssetMatch[1],(int)$pageAssetMatch[2]);
+        if ($asset===null) { http_response_code(404); exit; }
+        (new \AdultCore\Design\DesignImages($root,$pdo))->serve($asset);
+    } catch (Throwable) { http_response_code(503); }
+    exit;
+}
+
 // Built-in layout palette and explicitly public-safe decorative assets only.
 if ($path === '/design.css' || preg_match('#^/design/asset/([1-9][0-9]{0,18})$#D', $path, $designMatch) === 1) {
     if (!in_array(($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET','HEAD'], true)) {
