@@ -23,6 +23,7 @@ use AdultCore\Design\GlobalVisualLayoutHistory;
 use AdultCore\Design\VisualNavigation;
 use AdultCore\Design\VisualPageTemplates;
 use AdultCore\Design\GlobalTextStyles;
+use AdultCore\Design\GlobalColors;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PageRevisionSchema;
@@ -139,6 +140,21 @@ final class DesignController
                         echo $json; return;
                     }
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=template-updated#visual-layout',true,303); return;
+                }
+                if (in_array(($_POST['design_action']??null),['global_colors_save','global_colors_publish'],true)) {
+                    $palette=new GlobalColors($pdo);
+                    $revision=$_POST['colors_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid palette revision.');
+                    if ($_POST['design_action']==='global_colors_save') {
+                        $values=$_POST['colors']??null;
+                        if (!is_array($values)) throw new RuntimeException('Invalid palette form.');
+                        $palette->save($values,$revision);
+                    } else {
+                        if (($_POST['confirm_colors']??null)!=='1') throw new RuntimeException('Confirm site-wide palette publication.');
+                        $palette->publish($revision);
+                    }
+                    header('Location: /admin/design?global_colors=1&result=colors-updated',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['global_styles_save','global_styles_publish'],true)) {
                     $styles=new GlobalTextStyles($pdo);
@@ -286,6 +302,9 @@ final class DesignController
                 }
                 $this->save($pdo,$repo);
                 header('Location: /admin/design?result=saved',true,303); return;
+            }
+            if (($_GET['global_colors']??null)==='1') {
+                $this->render(200,'Global color palette',$this->globalColorsEditor($pdo));return;
             }
             if (($_GET['global_styles']??null)==='1') {
                 $this->render(200,'Global text styles',$this->globalStylesEditor($pdo));return;
@@ -505,6 +524,24 @@ final class DesignController
         return $id;
     }
 
+    private function globalColorsEditor(PDO $pdo): string
+    {
+        if (!GlobalColors::installed($pdo)) return '<p>Back up and apply the global color migration in <a href="/admin/setup">Site setup</a>.</p>';
+        $record=(new GlobalColors($pdo))->load();
+        $csrf=self::e(AdminSession::csrf());
+        $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="colors_revision" value="'.$record['revision'].'">';
+        $html='<section class="panel"><h2>Site-wide linked colors</h2><p>Only explicitly linked text and row backgrounds use these colors. Check contrast before publishing.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>';
+        if (($_GET['result']??null)==='colors-updated') $html.='<p role="status">Global palette action completed.</p>';
+        $html.='<p>Draft revision '.$record['revision'].' · Published '.($record['published_revision']===null?'built-in defaults':('revision '.$record['published_revision'])).'</p>';
+        $html.=$start.'<input type="hidden" name="design_action" value="global_colors_save">';
+        foreach ($record['styles'] as $key=>$color) {
+            $html.='<label>'.ucfirst($key).' <input type="color" name="colors['.$key.']" value="'.self::e($color).'" required></label>';
+        }
+        return $html.'<button type="submit">Save private palette</button></form>'.$start
+            .'<input type="hidden" name="design_action" value="global_colors_publish"><label><input type="checkbox" name="confirm_colors" value="1" required> Apply the saved palette to all linked published widgets and rows.</label>'
+            .'<button type="submit">Publish global colors</button></form></section>';
+    }
+
     private function globalStylesEditor(PDO $pdo): string
     {
         if (!GlobalTextStyles::installed($pdo)) return '<p>Back up and apply the global text style migration in <a href="/admin/setup">Site setup</a>.</p>';
@@ -658,14 +695,16 @@ final class DesignController
         $sectionReady=VisualSectionLibrary::installed($pdo);
         $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         $globalStyles=(new GlobalTextStyles($pdo))->published();
-        $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor data-global-text-styles="'.self::e(json_encode($globalStyles,JSON_THROW_ON_ERROR)).'">'
+        $globalColors=(new GlobalColors($pdo))->published();
+        $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor data-global-text-styles="'.self::e(json_encode($globalStyles,JSON_THROW_ON_ERROR)).'" data-global-colors="'.self::e(json_encode($globalColors,JSON_THROW_ON_ERROR)).'">'
             .'<h2>Visual page builder'.($region!==null?' — Shared '.ucfirst($region):($page===null?' — Homepage':' — '.self::e((string)$page['title']))).'</h2>'
             .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
             .'<p><a href="/admin/pages">Choose a page in Pages</a> · <a href="/admin/design">Homepage builder</a>'
             .($region===null?' · <a href="/admin/design?frontend=1'.($pageId===null?'':'&amp;layout_page='.$pageId).'#visual-layout">Edit in site theme</a>':'')
             .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'')
             .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'')
-            .(GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?global_styles=1">Global text styles</a>':'').'</p>'
+            .(GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?global_styles=1">Global text styles</a>':'')
+            .(GlobalColors::installed($pdo)?' · <a href="/admin/design?global_colors=1">Global colors</a>':'').'</p>'
             .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
