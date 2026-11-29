@@ -110,6 +110,12 @@ final class Layout
                 .self::escape($card['body']).'</p></div>';
         }
         $secondary.='</section>';
+        $structured=null;
+        if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
+            $ids=$design['visual_public_assets']??[];
+            if (!is_array($ids)) $ids=[];
+            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['visual_layout'],$ids);
+        }
         return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName)
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
@@ -119,8 +125,10 @@ final class Layout
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
                 . '<strong>ADMIN PREVIEW — SAVED PAGE</strong> · This is not the live website.'
                 . ' Draft pages remain unpublished. <a href="/admin/pages">Return to pages</a></div></div>' : '')
-            . '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
-            . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : '')
+            . ($structured!==null
+                ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured
+                : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
+                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : ''))
             . '</main><footer class="site-footer"><div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
