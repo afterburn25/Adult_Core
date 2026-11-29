@@ -59,6 +59,14 @@ final class VisualLayoutRenderer
         return $classes;
     }
 
+    private static function effectClasses(array $node): string
+    {
+        if (!isset($node['effects'])) return '';
+        $e=$node['effects'];
+        return ' vl-entrance-'.$e['entrance'].' vl-duration-'.$e['duration'].' vl-delay-'.$e['delay']
+            .' vl-shadow-'.$e['shadow'].' vl-hover-'.$e['hover'];
+    }
+
     private static function renderElement(array $element,array $publicAssetIds,string $assetPrefix,bool $wrapVisibility=true): string
     {
         $html='';
@@ -143,6 +151,9 @@ final class VisualLayoutRenderer
                 $html.='<div class="structured-spacer vl-height-'.$element['height'].'" aria-hidden="true"></div>';
                 break;
         }
+        if ($html!==''&&isset($element['effects'])) {
+            $html='<div class="structured-widget-effect'.self::effectClasses($element).'">'.$html.'</div>';
+        }
         if ($html!==''&&$wrapVisibility&&($element['hidden_on']??[])!==[]) {
             $html='<div class="structured-widget'.self::visibilityClasses($element).'">'.$html.'</div>';
         }
@@ -166,7 +177,7 @@ final class VisualLayoutRenderer
                 .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'')
                 .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
                 .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'')
-                .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).'">';
+                .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).self::effectClasses($row).'">';
             if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$publicAssetIds,true)) {
                 $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
                     .' vl-opacity-'.($row['background_opacity']??100).'" src="'.$assetPrefix.$row['background_asset_id']
