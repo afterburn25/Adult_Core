@@ -146,6 +146,7 @@ final class DesignController
                     $json=$_POST['layout_json']??null;
                     if (!is_int($revision)||!is_string($json)) throw new RuntimeException('Invalid page layout draft submission.');
                     (new PageVisualLayouts($pdo))->save($pageId,$json,$revision);
+                    if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
                     header('Location: /admin/design?layout_page='.$pageId.'&result=layout-saved#visual-layout',true,303); return;
                 }
                 if (($_POST['design_action'] ?? null)==='layout_draft') {
@@ -155,6 +156,7 @@ final class DesignController
                     $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     if (!is_string($json)||!is_int($revision)) throw new RuntimeException('Invalid layout draft submission.');
                     (new VisualLayoutDrafts($pdo))->save($json,$revision);
+                    if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
                     header('Location: /admin/design?result=layout-saved#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['layout_publish','layout_unpublish'],true)) {
@@ -357,6 +359,14 @@ final class DesignController
         $this->render(200,'Visual Design Studio',$html);
     }
 
+    private static function autosaveResponse(int $revision): void
+    {
+        http_response_code(200);
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['saved'=>true,'revision'=>$revision],JSON_THROW_ON_ERROR);
+    }
+
     private static function layoutPageId(mixed $value): int
     {
         $id=is_string($value)?filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
@@ -428,6 +438,8 @@ final class DesignController
             .'<small>Drag into a column or use its add buttons.</small></div>'
             .'<div class="visual-preview-viewport"><div class="visual-canvas" data-layout-canvas></div></div>'
             .'<p role="status" data-layout-status>'.(($_GET['result']??null)==='layout-saved'?'Private layout draft saved.':'Add a row to begin, or edit your saved draft.').'</p>'
+            .'<label><input type="checkbox" data-layout-autosave> Automatically save private drafts after editing</label>'
+            .'<p data-autosave-notice hidden>Draft saved automatically. Reload the editor to refresh publication, saved-section and history controls.</p>'
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
