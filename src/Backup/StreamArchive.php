@@ -17,6 +17,13 @@ final class StreamArchive
     public static function write(string $destination, string $hexKey, callable $produce): int
     {
         $secret = self::key($hexKey);
+        $parent=dirname($destination);
+        clearstatcache(true,$parent);
+        $parentBefore=@lstat($parent);
+        if (!is_array($parentBefore) || ($parentBefore['mode'] & 0170000)!==0040000
+            || ($parentBefore['mode'] & 0077)!==0) {
+            throw new RuntimeException('Archive output directory must be owner-private.');
+        }
         $oldMask = umask(0077);
         try { $fp = @fopen($destination, 'x+b'); }
         finally { umask($oldMask); }
@@ -49,8 +56,17 @@ final class StreamArchive
                 if($record['type']==='end')$finished=true;
             };
             $produce($emit);
+            clearstatcache(true,$parent);
+            $parentAfter=@lstat($parent);
             if(!$finished||!fflush($fp)||(function_exists('fsync')&&!fsync($fp))
-                ||!self::sameFile($destination,$opened))throw new RuntimeException('Archive did not finish safely.');
+                ||!self::sameFile($destination,$opened)
+                ||!is_array($parentAfter)
+                ||($parentAfter['mode'] & 0170000)!==0040000
+                ||($parentAfter['mode'] & 0077)!==0
+                ||$parentAfter['ino']!==$parentBefore['ino']
+                ||$parentAfter['dev']!==$parentBefore['dev']) {
+                throw new RuntimeException('Archive did not finish safely.');
+            }
             $success=true;
             return $seq;
         } finally {
