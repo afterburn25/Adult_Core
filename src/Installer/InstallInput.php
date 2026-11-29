@@ -10,6 +10,34 @@ use AdultCore\Licensing\CajunWebClient;
 final class InstallInput
 {
     /**
+     * Only the real web server's HTTPS flag can authorize submission of
+     * database/admin credentials on a public origin. Untrusted forwarded
+     * headers and REMOTE_ADDR=127.0.0.1 alone must never bypass TLS behind a
+     * reverse proxy. The sole HTTP exception is PHP's built-in development
+     * server bound to loopback and addressed by a literal loopback Host.
+     */
+    public static function secureRequest(array $server): bool
+    {
+        $https = $server['HTTPS'] ?? null;
+        if (is_string($https) && in_array(strtolower($https), ['on', '1'], true)) {
+            return true;
+        }
+        if (PHP_SAPI !== 'cli-server') {
+            return false;
+        }
+        $remote = $server['REMOTE_ADDR'] ?? null;
+        $listen = $server['SERVER_ADDR'] ?? null;
+        $host = $server['HTTP_HOST'] ?? null;
+        if (!is_string($remote) || !in_array($remote, ['127.0.0.1', '::1'], true)
+            || !is_string($listen) || !in_array($listen, ['127.0.0.1', '::1'], true)
+            || !is_string($host)
+            || preg_match('/^(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::([0-9]{1,5}))?$/iD', $host, $matches)!==1) {
+            return false;
+        }
+        return !isset($matches[1]) || ((int)$matches[1] >= 1 && (int)$matches[1] <= 65535);
+    }
+
+    /**
      * Reject a registered hostname that differs from the actual browser origin
      * before contacting the issuer or creating MySQL tables. Only the normal
      * www/apex equivalence is allowed; ports cannot select a different site.
