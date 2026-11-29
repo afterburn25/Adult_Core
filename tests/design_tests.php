@@ -295,4 +295,12 @@ designCheck(str_contains($builder,'drag.palette')&&str_contains($source,'data-pa
     &&str_contains($builder,'addElement(column,type,index)'),'Palette insertion is bounded and uses the selected drop position');
 designCheck(str_contains($builder,'visual-workspace-expanded')&&str_contains($builder,"event.key==='Escape'")
     &&str_contains($studioCSS,'.visual-workspace-active'),'Expanded workspace provides an Escape exit');
+
+designCheck(str_contains($source,'layout_restore')&&str_contains($source,'confirm_restore')
+    &&str_contains($source,'Restore as private draft'),'History restore uses an explicit confirmed private action');
+designCheck(str_contains($source,'layout_autosave')&&str_contains($source,'autosaveResponse($revision+1)')
+    &&str_contains($source,"connect-src 'self'"),'Authenticated editor supports revision-bound same-origin autosave');
+designCheck(str_contains($builder,'function scheduleAutosave')&&str_contains($builder,"redirect:'error'")
+    &&str_contains($builder,'autoToggle.checked=false')&&str_contains($builder,'savedSnapshot=snapshot'),
+    'Autosave is opt-in, debounced, conflict-aware and retains unsaved changes');
 echo "Passed $checks visual-design safety checks.\n";
