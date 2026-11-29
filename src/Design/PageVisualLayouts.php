@@ -144,18 +144,22 @@ final class PageVisualLayouts
         }
         $canonical=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($canonical)>VisualLayout::MAX_BYTES) throw new RuntimeException('Layout is too large.');
-        if ($expectedRevision===0) {
-            $q=$this->pdo->prepare("INSERT INTO ac_page_visual_layouts(page_id,revision,layout_json,updated_at)
-                SELECT id,1,?,UTC_TIMESTAMP() FROM ac_pages WHERE id=? AND slug<>'home'");
-            try { $q->execute([$canonical,$pageId]); }
-            catch (\PDOException $e) {
-                if (($e->errorInfo[1]??null)===1062) throw new RuntimeException('Page layout changed in another session. Reload before saving.');
-                throw $e;
+        $history=new VisualLayoutHistory($this->pdo);
+        $history->atomic(function () use ($pageId,$canonical,$expectedRevision,$history): void {
+            if ($expectedRevision===0) {
+                $q=$this->pdo->prepare("INSERT INTO ac_page_visual_layouts(page_id,revision,layout_json,updated_at)
+                    SELECT id,1,?,UTC_TIMESTAMP() FROM ac_pages WHERE id=? AND slug<>'home'");
+                try { $q->execute([$canonical,$pageId]); }
+                catch (\PDOException $e) {
+                    if (($e->errorInfo[1]??null)===1062) throw new RuntimeException('Page layout changed in another session. Reload before saving.');
+                    throw $e;
+                }
+            } else {
+                $q=$this->pdo->prepare('UPDATE ac_page_visual_layouts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE page_id=? AND revision=?');
+                $q->execute([$canonical,$pageId,$expectedRevision]);
             }
-        } else {
-            $q=$this->pdo->prepare('UPDATE ac_page_visual_layouts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE page_id=? AND revision=?');
-            $q->execute([$canonical,$pageId,$expectedRevision]);
-        }
-        if ($q->rowCount()!==1) throw new RuntimeException('Page layout changed in another session. Reload before saving.');
+            if ($q->rowCount()!==1) throw new RuntimeException('Page layout changed in another session. Reload before saving.');
+            $history->record($pageId,$expectedRevision+1,$canonical);
+        });
     }
 }
