@@ -98,6 +98,18 @@ try {
         'public/../index.php',
         'public/index.php/',
         'src/Support/private/file.php',
+        // A signed publisher ZIP must not ship an exposed VCS tree or
+        // unexpected executable handler into a future public document root.
+        'public/assets/.svn/entries',
+        'public/assets/.hg/hgrc',
+        'public/assets/run.php83',
+        'public/assets/run.pht',
+        'public/assets/run.phps',
+        'public/assets/.hidden/config',
+        'public/.well-known/acme-challenge/customer-token',
+        'public/config/credentials.json',
+        'public/assets/database.json',
+        'public/assets/composer.json',
     ] as $path) {
         $makeZip($required + [$path => 'bad']);
         $reject(static fn() => SourceArchive::inventory($zipPath), 'Dangerous ZIP entry rejected: ' . $path);
