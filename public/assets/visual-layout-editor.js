@@ -194,9 +194,73 @@
             if(Number.isInteger(value))node.classList.add('vl-'+device+'_width-'+value);
         }
     }
+    const defaultTypography={line_height:15,letter_spacing:0,style:'normal',transform:'none',decoration:'none'};
+    const textPresets={
+        editorial:{font:'serif',weight:'medium',typography:{line_height:12,letter_spacing:0,style:'normal',transform:'none',decoration:'none'}},
+        modern:{font:'sans',weight:'bold',typography:{line_height:12,letter_spacing:1,style:'normal',transform:'none',decoration:'none'}},
+        body:{font:'sans',weight:'normal',typography:{line_height:16,letter_spacing:0,style:'normal',transform:'none',decoration:'none'}},
+        caption:{font:'sans',weight:'medium',typography:{line_height:14,letter_spacing:2,style:'normal',transform:'uppercase',decoration:'none'}}
+    };
+    const styleKeys=['size','align','font','color','weight','color_hex','tablet_size','phone_size','typography'];
+    let copiedTextStyle=null;
+    function extractTextStyle(item){
+        return Object.fromEntries(styleKeys.filter(key=>Object.hasOwn(item,key)).map(key=>[key,clone(item[key])]));
+    }
+    function applyTextStyle(item,style){
+        for(const key of styleKeys)delete item[key];
+        Object.assign(item,clone(style));
+    }
+    function allTextWidgets(){
+        const result=[];
+        for(const row of doc.rows)for(const column of row.columns)for(const item of column.elements){
+            if(item.type==='text')result.push(item);
+            if(item.type==='container')for(const child of item.elements)if(child.type==='text')result.push(child);
+        }
+        return result;
+    }
+    function typographyControls(item){
+        const panel=el('div',null,'visual-typography-controls');
+        const current={...defaultTypography,...item.typography};
+        const set=(key,value)=>{item.typography={...defaultTypography,...item.typography,[key]:value};};
+        const preset=el('select',null);preset.setAttribute('aria-label','Text style preset');
+        const placeholder=el('option','Choose text style');placeholder.value='';preset.append(placeholder);
+        for(const [key,label] of [['editorial','Editorial'],['modern','Modern'],['body','Body text'],['caption','Caption']]){
+            const option=el('option',label);option.value=key;preset.append(option);
+        }
+        preset.addEventListener('change',()=>{
+            if(!Object.hasOwn(textPresets,preset.value))return;
+            change(()=>Object.assign(item,clone(textPresets[preset.value])));
+        });
+        panel.append(el('strong','Typography and reusable styles'),preset,
+            control('Line height (×0.1)',10,22,current.line_height,v=>set('line_height',v)),
+            control('Letter spacing (px)',-2,8,current.letter_spacing,v=>set('letter_spacing',v)),
+            choiceControl('Font style',['normal','italic'],current.style,v=>set('style',v)),
+            choiceControl('Text transform',['none','uppercase','lowercase','capitalize'],current.transform,v=>set('transform',v)),
+            choiceControl('Text decoration',['none','underline','line-through'],current.decoration,v=>set('decoration',v)),
+            button('Reset typography',()=>change(()=>{delete item.typography;})),
+            button('Copy text style',()=>{copiedTextStyle=extractTextStyle(item);render();say('Text style copied in this editor.');}),
+            button('Paste text style',()=>change(()=>{
+                if(!copiedTextStyle){say('Copy a text style first.');return false;}
+                applyTextStyle(item,copiedTextStyle);
+            })));
+        const apply=button('Apply style to all matching text roles',()=>change(()=>{
+            const style=extractTextStyle(item),role=item.heading??'body';
+            const targets=allTextWidgets().filter(other=>other!==item&&(other.heading??'body')===role);
+            if(!targets.length){say('No other text widgets with this role.');return false;}
+            if(!window.confirm('Apply this text style to '+targets.length+' matching widget(s) in this layout?'))return false;
+            for(const target of targets)applyTextStyle(target,style);
+        }));
+        panel.append(apply);
+        return panel;
+    }
     function textAppearance(node,item){
         node.classList.add('vl-family-'+(item.font??'inherit'),'vl-color-'+(item.color??'inherit'),'vl-weight-'+(item.weight??'normal'));
         if(/^#[0-9a-f]{6}$/i.test(item.color_hex??''))node.style.color=item.color_hex;
+        if(item.typography){
+            const t=item.typography,n=t.letter_spacing;
+            node.classList.add('vl-leading-'+t.line_height,'vl-tracking-'+(n<0?'n'+Math.abs(n):'p'+n),
+                'vl-font-style-'+t.style,'vl-text-transform-'+t.transform,'vl-decoration-'+t.decoration);
+        }
         for(const device of ['tablet','phone']){
             const value=item[device+'_size'];
             if(Number.isInteger(value))node.classList.add('vl-'+device+'_size-'+value);
@@ -812,7 +876,7 @@
                     colorControl('Custom text color',item.color_hex??'#ffffff',v=>{item.color_hex=v;},()=>{delete item.color_hex;}),
                     choiceControl('Weight',['normal','medium','bold'],item.weight??'normal',v=>{item.weight=v;}),
                     choiceControl('Text role',['body','h2','h3','h4'],item.heading??'body',v=>{item.heading=v;}),
-                    responsiveControls('text size','size',item,12,96,item.size));
+                    responsiveControls('text size','size',item,12,96,item.size),typographyControls(item));
             } else if(item.type==='image') {
                 const img=el('img',null,'visual-image');img.alt=item.alt;img.classList.add('vl-image-'+(item.align??'center'));
                 img.src='/admin/design/asset/'+item.asset_id;img.style.width=item.width+'%';imageAppearance(img,item);
