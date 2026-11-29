@@ -106,6 +106,16 @@ try{
     $write($receipt,json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Altered provider binding denied');
     $write($receipt,$prior);
+    $hardlink=$root.'/storage/.linked-video-binding-test';
+    if(!link($receipt,$hardlink))throw new RuntimeException('Cannot create video binding hardlink fixture.');
+    try{
+        $reject(static fn()=>$binding->readHls($id,'master.m3u8'),
+            'Hardlinked private video binding cannot authorize HLS delivery bytes');
+        $reject(static fn()=>$binding->readDownloadChunk($id,0),
+            'Hardlinked private video binding cannot authorize purchased download bytes');
+    }finally{unlink($hardlink);}
+    $check($binding->readHls($id,'master.m3u8')['bytes']===$master,
+        'Removing private binding alias restores authenticated internal video reads');
     $pdo->exec("UPDATE ac_media SET review_status='rejected' WHERE id=".$id);
     $reject(static fn()=> $binding->readDownloadChunk($id,0),'Revoked media approval blocks subsequent reads');
     $check(glob($root.'/storage/.video-binding-*')===[],'No unfinished binding stage left behind');
