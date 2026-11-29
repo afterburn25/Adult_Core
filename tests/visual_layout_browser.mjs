@@ -17,7 +17,7 @@ try {
 <button type="button" data-section-insert>Insert section</button>
 <button type="button" data-add-columns="2">Add two</button>
 <button type="button" data-action="undo">Undo</button><button type="button" data-action="redo">Redo</button>
-<button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
+<button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
 </form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
@@ -136,6 +136,22 @@ try {
         check(layout().rows[0].columns[0].elements[1].type==='image','drag nested widget out to column');
         click('[data-preview-toggle]');
         check(q('.structured-container').textContent.includes('Nested editable text')&&getComputedStyle(q('.structured-container')).flexDirection==='column','nested phone preview');
+        click('[data-preview-toggle]');
+
+        const rowControls=q('.visual-row > .visual-toolbar');
+        const gapInput=Array.from(rowControls.querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Phone row gap').querySelector('input');
+        gapInput.value='8';gapInput.dispatchEvent(new Event('change',{bubbles:true}));
+        const padInput=Array.from(q('.visual-row > .visual-toolbar').querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Phone row padding').querySelector('input');
+        padInput.value='4';padInput.dispatchEvent(new Event('change',{bubbles:true}));
+        const nestedPhone=Array.from(q('.visual-nested-container .visual-element .visual-device-options').querySelectorAll('label')).find(e=>e.firstChild?.textContent==='Show on phone').querySelector('input');
+        nestedPhone.click();
+        check(layout().rows[0].columns[0].elements[0].elements[0].hidden_on[0]==='phone','nested visibility model');
+        check(q('.visual-nested-container .visual-text').textContent==='Nested editable text','hidden widget remains editable');
+        click('[data-preview-toggle]');
+        check(!q('.structured-container').textContent.includes('Nested editable text'),'phone preview hides selected widget');
+        check(q('.visual-preview-row').style.gap==='8px'&&q('.visual-preview-row').style.padding==='4px','phone spacing overrides');
+        click('[data-preview-size="desktop"]');
+        check(q('.structured-container').textContent.includes('Nested editable text'),'desktop preview retains phone-hidden widget');
         click('[data-preview-toggle]');
         check(!q('[data-layout-save]').disabled,'valid layout can be saved');
         let requests=0;
