@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from package_http_acceptance import exercise_packages
 
 SOURCE = pathlib.Path(__file__).resolve().parents[1]
 # Disposable CI hosts can take several seconds to apply 20+ additive schema
@@ -126,6 +127,7 @@ def main():
             code, body = req('/admin')
             ensure('Dashboard loads authenticated', code == 200 and 'HTTP Fixture &lt;script&gt;alert(1)&lt;/script&gt;' in body and '<script>alert(1)</script>' not in body)
             ensure('Edition visible', 'LITE' in body)
+            exercise_packages(root, port, opener, req, ensure)
             code, license_page = req('/admin/license')
             code, _, license_cache, _=req_binary('/admin/license')
             ensure('Private license and edition administration is not cacheable',
@@ -462,6 +464,15 @@ def main():
                               '/admin/pages','/admin/site','/admin/health','/admin/members/find','/admin/members/manage?id=1','/admin/packages','/admin/page/preview?id=1'):
                 code, _=mod_req(forbidden)
                 ensure('Moderator cannot enter privileged admin area '+forbidden,code == 403)
+            package_registry = root / 'storage/packages/registry.json'
+            prior_package_registry = package_registry.read_bytes()
+            code, _ = mod_req('/admin/packages', {
+                'csrf': mod_csrf.group(1), 'action': 'rollback_update', 'type': 'module',
+                'id': 'http-acceptance', 'current_version': '1.1.0', 'previous_version': '1.0.0',
+                'confirm_change': '1'
+            })
+            ensure('Moderator cannot mutate package versions even with valid CSRF',
+                   code == 403 and package_registry.read_bytes() == prior_package_registry)
             code, denied_design=mod_req('/admin/design?frontend=1')
             ensure('Moderator cannot access private front-end editing workspace',
                    code==403 and 'data-visual-layout-editor' not in denied_design)
