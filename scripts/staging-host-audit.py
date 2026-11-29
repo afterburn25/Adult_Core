@@ -91,8 +91,11 @@ def resolve_public(host: str, resolver=None) -> str:
             value = ipaddress.ip_address(entry[4][0])
         except (IndexError, TypeError, ValueError) as exc:
             raise AuditNetworkError('Staging DNS answer was malformed.') from exc
-        if not value.is_global:
-            raise AuditInputError('Staging DNS includes a private, reserved or loopback address; refusing the probe.')
+        if (not value.is_global or value.is_multicast or value.is_reserved
+                or value.is_unspecified or value.is_loopback or value.is_link_local
+                or isinstance(value, ipaddress.IPv6Address) and
+                (value.ipv4_mapped is not None or value.scope_id is not None)):
+            raise AuditInputError('Staging DNS includes a non-public unicast address; refusing the probe.')
         candidates.append(value.compressed)
     if not candidates:
         raise AuditNetworkError('Staging DNS did not return an address.')
@@ -101,7 +104,9 @@ def resolve_public(host: str, resolver=None) -> str:
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
     def __init__(self, host: str, ip: str):
-        super().__init__(host, port=443, timeout=5, context=ssl.create_default_context())
+        context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        super().__init__(host, port=443, timeout=5, context=context)
         self._pinned_ip = ip
 
     def connect(self) -> None:
@@ -111,6 +116,25 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         except BaseException:
             raw.close()
             raise
+
+
+def normalize_headers(pairs: list[tuple[str, str]]) -> dict[str, str]:
+    # Repeated singleton fields must not let the last header conceal an
+    # unsafe redirect or a conflicting MIME/security policy.
+    headers = {}
+    duplicate_sensitive = set()
+    sensitive = {'location', 'content-type', 'x-content-type-options'}
+    for name, value in pairs:
+        name = name.lower()
+        if name in sensitive and name in headers:
+            duplicate_sensitive.add(name)
+        elif name == 'content-security-policy' and name in headers:
+            headers[name] += ', ' + value
+        else:
+            headers[name] = value
+    for name in duplicate_sensitive:
+        headers[name] = ''
+    return headers
 
 
 def fetch_headers(host: str, address: str, path: str) -> ProbeResponse:
@@ -124,7 +148,7 @@ def fetch_headers(host: str, address: str, path: str) -> ProbeResponse:
             'Connection': 'close',
         })
         response = connection.getresponse()
-        return ProbeResponse(response.status, {key.lower(): value for key, value in response.getheaders()})
+        return ProbeResponse(response.status, normalize_headers(response.getheaders()))
     except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
         raise AuditNetworkError('Staging TLS or HTTP request was inconclusive.') from exc
     finally:
@@ -176,7 +200,7 @@ def audit(url: str, phase: str, *, fetch=None, resolver=None) -> dict:
           lambda r: r.status in (403, 404) if phase == 'installed' else r.status == 200,
           'Installed site does not expose the installer; preinstall wizard is reachable.')
     check('static_stylesheet', '/assets/style.css',
-          lambda r: r.status == 200 and r.header('content-type').lower().startswith('text/css'),
+          lambda r: r.status == 200 and r.header('content-type').split(';', 1)[0].strip().lower() == 'text/css',
           'Public CSS asset is served with a stylesheet MIME type.')
     check('nonexistent_route', '/' + nonce,
           lambda r: r.status == 404 if phase == 'installed' else installer_redirect(r),

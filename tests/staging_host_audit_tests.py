@@ -86,11 +86,21 @@ def main():
         reject('Reject malformed/untrusted URL ' + bad[:40], lambda bad=bad: module.validate_url(bad))
     def different_dns(addresses):
         return lambda host, port, type: [(2, 1, 6, '', (ip, port)) for ip in addresses]
-    for bad in ('127.0.0.1','10.0.0.2','169.254.169.254','192.168.0.1','::1','0.0.0.0','2001:db8::4'):
+    for bad in ('127.0.0.1','10.0.0.2','169.254.169.254','192.168.0.1','::1','0.0.0.0','2001:db8::4','224.0.0.1','239.255.255.250','ff02::1','ff0e::1','::ffff:8.8.8.8'):
         reject('Reject nonpublic DNS ' + bad,
                lambda bad=bad: module.resolve_public('staging.example.org', different_dns([bad])))
     reject('Reject mixed DNS private/real', lambda: module.resolve_public('staging.example.org', different_dns(['8.8.8.8','10.10.10.10'])))
     check('Resolve pinned public address', module.resolve_public('staging.example.org', resolver) == '8.8.8.8')
+    check('Global IPv6 unicast supported', module.resolve_public('staging.example.org', different_dns(['2606:4700:4700::1111'])) == '2606:4700:4700::1111')
+    check('Explicit TLS minimum and verified hostname', module._PinnedHTTPSConnection('staging.example.org','8.8.8.8')._context.minimum_version >= module.ssl.TLSVersion.TLSv1_2 and module._PinnedHTTPSConnection('staging.example.org','8.8.8.8')._context.check_hostname)
+    for header, first, second in (
+        ('Location','https://unexpected.example.org','/install/'),
+        ('Content-Type','text/html','text/css'),
+        ('X-Content-Type-Options','invalid','nosniff'),
+    ):
+        normalized=module.normalize_headers([(header,first),(header.lower(),second)])
+        check('Duplicate singleton refused '+header, normalized[header.lower()]=='')
+    check('Multiple CSP fields retained', module.normalize_headers([('Content-Security-Policy',"default-src 'none'"),('Content-Security-Policy',"frame-ancestors 'none'")])['content-security-policy']=="default-src 'none', frame-ancestors 'none'")
     reject('DNS error treated as inconclusive',
            lambda: module.resolve_public('staging.example.org', lambda *args, **kw: (_ for _ in ()).throw(OSError('DNS failed'))),
            module.AuditNetworkError)
@@ -121,6 +131,12 @@ def main():
         check('Public exposure blocks despite outage ' + phase, report['outcome']=='blocked')
     get, _ = transport('installed', overrides={'/assets/style.css': response(200, **{'content-type':'text/html'})})
     check('Static content-type mismatch blocks', module.audit('https://staging.example.org','installed',fetch=get,resolver=resolver)['outcome']=='blocked')
+    get, _ = transport('installed', overrides={'/assets/style.css':response(200, **{'content-type':'text/css-malformed'})})
+    check('CSS MIME prefix is not sufficient', module.audit('https://staging.example.org','installed',fetch=get,resolver=resolver)['outcome']=='blocked')
+    get, _ = transport('installed', overrides={'/assets/style.css':response(200, **{'content-type':'text/css; charset=utf-8'})})
+    check('CSS MIME parameters accepted', module.audit('https://staging.example.org','installed',fetch=get,resolver=resolver)['outcome']=='passed')
+    get, _ = transport('preinstall', overrides={'/':module.ProbeResponse(302,module.normalize_headers([('Location','https://unexpected.example.org'),('Location','/install/'),('Content-Security-Policy',"default-src 'none'"),('X-Content-Type-Options','nosniff')]))})
+    check('Duplicate redirect location blocks preinstall audit', module.audit('https://staging.example.org','preinstall',fetch=get,resolver=resolver)['outcome']=='blocked')
     get, _ = transport('installed', overrides={'/install/':response(200)})
     check('Installer exposure after installation blocks', module.audit('https://staging.example.org','installed',fetch=get,resolver=resolver)['outcome']=='blocked')
     get, _ = transport('installed', overrides={'/':response(503)})
