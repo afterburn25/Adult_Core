@@ -3254,3 +3254,7 @@ body.visual-workspace-active{overflow:hidden}
 .frontend-edit-content .visual-clean-preview{background:var(--design-background,transparent)}
 .frontend-edit-content .visual-layout-editor a{color:#d2c4ff}
 .frontend-edit-content .visual-device-options{color:inherit}
+
+/* Inline draft editing is explicit; ordinary clean previews stay read-only. */
+.visual-inline-edit .visual-preview-text[contenteditable]{outline:1px dashed #b4a3ff;outline-offset:3px;cursor:text;min-height:1em}
+.visual-inline-edit .visual-preview-text[contenteditable]:focus{outline:2px solid #b4a3ff;outline-offset:3px}
