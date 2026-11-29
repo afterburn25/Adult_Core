@@ -177,6 +177,10 @@ try{
     $visualNav->save(json_encode([['page_id'=>$layoutPage,'label'=>'Unlisted fixture']],JSON_THROW_ON_ERROR),1);
     $visualNav->publish(2);
     $visualNav->save('[]',2);
+    \AdultCore\Design\VisualPageTemplates::migrate($pdo);
+    $pageTemplates=new \AdultCore\Design\VisualPageTemplates($pdo);
+    $savedTemplateId=$pageTemplates->saveFromDraft(null,'header',$globalLayouts->load('header')['revision'],'Backup template');
+    $beforeTemplate=$pageTemplates->get($savedTemplateId);
     $beforeNavigation=$visualNav->load();
     $beforeNavigationMenu=$visualNav->publishedMenu();
 
@@ -563,6 +567,9 @@ try{
         &&(new \AdultCore\Design\GlobalVisualLayoutHistory($pdo))->all('header')===$beforeGlobalHistory
         &&array_map('intval',array_column($beforeGlobalHistory,'revision'))===[5,4,3],
         'Private shared-region revision history survives encrypted recovery');
+    verifyRecovery(\AdultCore\Design\VisualPageTemplates::installed($pdo)
+        &&(new \AdultCore\Design\VisualPageTemplates($pdo))->get($savedTemplateId)===$beforeTemplate,
+        'Private full-layout template survives encrypted recovery');
     $restoredNavigation=new \AdultCore\Design\VisualNavigation($pdo);
     verifyRecovery(\AdultCore\Design\VisualNavigation::installed($pdo)
         &&$restoredNavigation->load()===$beforeNavigation
