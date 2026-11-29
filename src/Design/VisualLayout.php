@@ -142,7 +142,7 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size']);
+                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex','tablet_size','phone_size','typography']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
@@ -156,6 +156,7 @@ final class VisualLayout
                 foreach (['tablet_size','phone_size'] as $key) {
                     if (array_key_exists($key,$value)) $text[$key]=self::integer($value[$key],12,96);
                 }
+                if (array_key_exists('typography',$value)) $text['typography']=self::typography($value['typography']);
                 return $text;
             case 'image':
                 self::shape($value,['type','asset_id','width','alt'],['align','tablet_width','phone_width','rotation','offset_x','offset_y','layer','radius']);
@@ -261,6 +262,18 @@ final class VisualLayout
             default:
                 throw new RuntimeException('Unsupported layout element.');
         }
+    }
+
+    private static function typography(mixed $value): array
+    {
+        self::shape($value,['line_height','letter_spacing','style','transform','decoration']);
+        return [
+            'line_height'=>self::integer($value['line_height'],10,22),
+            'letter_spacing'=>self::integer($value['letter_spacing'],-2,8),
+            'style'=>self::choice($value['style'],['normal','italic']),
+            'transform'=>self::choice($value['transform'],['none','uppercase','lowercase','capitalize']),
+            'decoration'=>self::choice($value['decoration'],['none','underline','line-through'])
+        ];
     }
 
     private static function plainText(mixed $value,int $max,bool $singleLine): string
