@@ -508,4 +508,40 @@ try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
 designCheck($rejected,'Container descendants count toward the 200-widget document limit');
 designCheck(str_contains($source,'data-palette-type="container"')&&str_contains($builder,'renderElements(nested,item,ri,ci)')
     &&str_contains($studioCSS,'.visual-nested-container'),'Nested editing and palette are connected');
+
+$deviceLayout=$nested;
+$deviceLayout['rows'][0]['tablet_gap']=24;
+$deviceLayout['rows'][0]['phone_gap']=8;
+$deviceLayout['rows'][0]['tablet_padding']=20;
+$deviceLayout['rows'][0]['phone_padding']=4;
+$deviceLayout['rows'][0]['hidden_on']=['desktop'];
+$deviceLayout['rows'][0]['columns'][1]['hidden_on']=['phone'];
+$deviceLayout['rows'][0]['columns'][0]['elements'][0]['hidden_on']=['tablet'];
+$deviceLayout['rows'][0]['columns'][0]['elements'][0]['elements'][1]['hidden_on']=['phone'];
+designCheck($layoutClass::decode(json_encode($deviceLayout,JSON_THROW_ON_ERROR))===$deviceLayout,'Device visibility and spacing round trip');
+$markup=$renderer::render($deviceLayout,[99,42],37);
+designCheck(str_contains($markup,'vl-tablet_gap-24 vl-phone_gap-8 vl-tablet_padding-20 vl-phone_padding-4 vl-hide-desktop')
+    &&str_contains($markup,'structured-column vl-col-5 vl-hide-phone')
+    &&str_contains($markup,'structured-widget vl-hide-tablet')
+    &&str_contains($markup,'structured-container-item vl-hide-phone'),
+    'Responsive visibility classes apply to rows, columns, groups and nested widgets');
+designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($deviceLayout)===[99,100,42]
+    &&!str_contains($renderer::render($deviceLayout,[],37),'/design/page-asset/37/99'),
+    'Device hiding does not bypass image authorization');
+foreach ([['phone','phone'],['tv'],['desktop',false],['phone'=>true],'phone'] as $badVisibility) {
+    $bad=$deviceLayout;$bad['rows'][0]['hidden_on']=$badVisibility;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid device visibility refused');
+}
+foreach (['phone_gap'=>65,'tablet_padding'=>-1,'phone_padding'=>'12'] as $key=>$value) {
+    $bad=$deviceLayout;$bad['rows'][0][$key]=$value;
+    $rejected=false;
+    try {$layoutClass::validate($bad);} catch (RuntimeException) {$rejected=true;}
+    designCheck($rejected,'Invalid responsive spacing refused');
+}
+designCheck(str_contains($studioCSS,'.vl-hide-phone{display:none!important}')
+    &&str_contains($studioCSS,'.structured-row.vl-phone_padding-4{padding:4px}')
+    &&str_contains($builder,'function visibilityControl')&&str_contains($builder,'function deviceValue'),
+    'Responsive visibility and spacing controls connected to public styles');
 echo "Passed $checks visual-design safety checks.\n";
