@@ -10,6 +10,7 @@ use AdultCore\Design\DesignRepository;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
+use AdultCore\Design\GlobalVisualLayouts;
 use PDO;
 use Throwable;
 
@@ -76,6 +77,17 @@ final class PublicSite
                             $record=$designRepo->asset($id);
                             if ($record!==null&&(int)$record['public_ok']===1) $design['page_visual_assets'][]=$id;
                         }
+                    }
+                }
+                $global=new GlobalVisualLayouts($pdo);
+                foreach (GlobalVisualLayouts::REGIONS as $region) {
+                    $snapshot=$global->snapshot($region);
+                    if ($snapshot===null) continue;
+                    $design['global_'.$region.'_layout']=$snapshot['layout'];
+                    $design['global_'.$region.'_assets']=[];
+                    foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
+                        $record=$designRepo->asset($id);
+                        if ($record!==null&&(int)$record['public_ok']===1) $design['global_'.$region.'_assets'][]=$id;
                     }
                 }
                 $assetId = (int)($design['hero_asset_id'] ?? 0);
