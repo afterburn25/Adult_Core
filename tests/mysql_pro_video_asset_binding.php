@@ -88,6 +88,22 @@ try{
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (42,?,'application/vnd.apple.mpegurl','pending')")->execute([$bundle]);
     $id=(int)$pdo->lastInsertId();
+    // Fixture identities are NOT real customers, verification-provider
+    // decisions or payment confirmations. They exercise the actual SQL
+    // authorization predicates under real MySQL/MariaDB.
+    $memberId=17;$generation=4;
+    $pdo->exec("INSERT INTO ac_users VALUES (17,'member','active')");
+    $pdo->exec("INSERT INTO ac_content VALUES
+        (42,'published','members',NULL,'approved',1,1)");
+    $pdo->exec("INSERT INTO ac_performer_records VALUES
+        (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_member_email_confirmations VALUES
+        (17,UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_age_verifications VALUES
+        (17,UTC_TIMESTAMP(),NULL)");
+    $pdo->exec("INSERT INTO ac_member_password_resets VALUES
+        (17,4)");
+
     $binding=new VideoAssetBinding($root,$pdo);
     $register=static fn()=> $binding->register($id,'local',$download,strlen($mp4),$digest,$manifestBytes);
     file_put_contents($state,InstallationState::encode('lite',$key));
@@ -96,6 +112,17 @@ try{
     $pdo->exec("UPDATE ac_installations SET edition='lite' WHERE id=1");
     $reject($register,'SQL edition mismatch denied');
     $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
+    // A signed, short-lived synthetic Pro cache verifies the real licensing
+    // gate without contacting Cajun Web Pro or exposing a production key.
+    $testDomain='stage.example.test';$testLicense='PRO-BINDING-FIXTURE';
+    $testSku=CajunWebClient::SKU_PRO_ONCE;
+    $_SERVER['HTTP_HOST']=$testDomain;
+    file_put_contents($root.'/config/license.php',"<?php return ".var_export([
+        'license_key'=>$testLicense,'domain'=>$testDomain,'sku'=>$testSku
+    ],true).";");
+    $validLicense=LicenseState::encode($testLicense,$testDomain,$key,'valid',time(),time(),$testSku);
+    $deniedLicense=LicenseState::encode($testLicense,$testDomain,$key,'denied',time(),time(),$testSku);
+    file_put_contents($root.'/storage/license-cache.json',$validLicense);
     $reject(static fn()=> $binding->register($id,'not-configured',$download,strlen($mp4),$digest,$manifestBytes),
         'Unknown storage profile denied');
     $reject(static fn()=> $binding->register($id,'local',$download,strlen($mp4),str_repeat('0',64),$manifestBytes),
