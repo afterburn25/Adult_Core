@@ -14,7 +14,7 @@
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop', selectedCanvasImage=null, copiedWidget=null;
-    let gridStep=0;
+    let gridStep=0,smartSnap=false;
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
@@ -692,6 +692,33 @@
     function snapCoordinate(value,step,min,max){
         return Math.max(min,Math.min(max,step?Math.round(value/step)*step:Math.round(value)));
     }
+    function smartSnapControls(){
+        const label=el('label','Snap to nearby widgets ');
+        const input=el('input',null);input.type='checkbox';input.dataset.freeSmartSnap='1';input.checked=smartSnap;
+        input.addEventListener('change',()=>{
+            smartSnap=input.checked;
+            for(const other of canvas.querySelectorAll('[data-free-smart-snap]'))other.checked=smartSnap;
+            say(smartSnap?'Nearby widget snapping enabled.':'Nearby widget snapping disabled.');
+        });
+        label.append(input);return label;
+    }
+    function nearbyPlacement(p,peers){
+        let bestX=null,bestY=null;
+        const offsets=[0,p.width/2,p.width];
+        for(const peer of peers){
+            for(const edge of [peer.x,peer.x+peer.width/2,peer.x+peer.width]){
+                for(const offset of offsets){
+                    const x=Math.round(edge-offset),distance=Math.abs(x-p.x);
+                    if(x>=0&&x+p.width<=100&&distance<=2&&(!bestX||distance<bestX.distance)){
+                        bestX={value:x,guide:edge,distance};
+                    }
+                }
+            }
+            const distance=Math.abs(peer.y-p.y);
+            if(distance<=2&&(!bestY||distance<bestY.distance))bestY={value:peer.y,guide:peer.y,distance};
+        }
+        return {p:{...p,x:bestX?.value??p.x,y:bestY?.value??p.y},x:bestX?.guide,y:bestY?.guide};
+    }
     function gridControls(){
         const label=el('label','Snap pointer movement to grid','visual-range');
         const select=el('select',null);select.dataset.freeGridStep='1';
@@ -824,6 +851,15 @@
         const stage=el('div',null,interactive?'visual-free-stage':'structured-container vl-container-free');
         stage.style.height=(group.canvas_height??360)+'px';
         if(interactive){stage.dataset.freeGridStage='1';showGrid(stage);}
+        const guideX=el('div',null,'visual-free-snap-guide visual-free-snap-guide-x');
+        const guideY=el('div',null,'visual-free-snap-guide visual-free-snap-guide-y');
+        guideX.hidden=true;guideY.hidden=true;
+        if(interactive){guideX.setAttribute('aria-hidden','true');guideY.setAttribute('aria-hidden','true');stage.append(guideX,guideY);}
+        function guides(x,y){
+            guideX.hidden=x===undefined;guideY.hidden=y===undefined;
+            if(x!==undefined)guideX.style.left=x+'%';
+            if(y!==undefined)guideY.style.top=y+'%';
+        }
         group.elements.forEach((child,index)=>{
             if(!interactive&&!visibleOn(child,viewport))return;
             const holder=el('div',null,'structured-container-item');
@@ -841,25 +877,31 @@
                         event.preventDefault();event.stopPropagation();
                         const bounds=stage.getBoundingClientRect();
                         if(!bounds.width||!bounds.height)return;
-                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height,step:gridStep};
+                        start={id:event.pointerId,x:event.clientX,y:event.clientY,p:{...placement(child,index)},w:bounds.width,h:bounds.height,step:gridStep,smart:smartSnap,peers:group.elements.map((item,i)=>({item,p:placement(item,i)})).filter(e=>e.item!==child).map(e=>e.p)};
                         handle.setPointerCapture(event.pointerId);
                     });
                     const next=event=>{
                         const dx=Math.round((event.clientX-start.x)*100/start.w),dy=Math.round((event.clientY-start.y)*100/start.h);
                         const step=event.altKey?0:start.step;
-                        return resize?{...start.p,width:snapCoordinate(start.p.width+dx,step,10,100-start.p.x)}:
+                        const p=resize?{...start.p,width:snapCoordinate(start.p.width+dx,step,10,100-start.p.x)}:
                             {...start.p,x:snapCoordinate(start.p.x+dx,step,0,100-start.p.width),y:snapCoordinate(start.p.y+dy,step,0,90)};
+                        if(!resize&&start.smart&&!event.altKey){
+                            const snapped=nearbyPlacement(p,start.peers);
+                            guides(snapped.x,snapped.y);
+                            return snapped.p;
+                        }
+                        guides();return p;
                     };
                     handle.addEventListener('pointermove',event=>{if(start&&event.pointerId===start.id)applyPlacement(holder,next(event));});
                     handle.addEventListener('pointerup',event=>{
                         if(!start||event.pointerId!==start.id)return;
                         const old=start.p;
                         const moved=event.clientX!==start.x||event.clientY!==start.y;
-                        const p=next(event);start=null;
+                        const p=next(event);start=null;guides();
                         if(!moved||JSON.stringify(p)===JSON.stringify(old)){applyPlacement(holder,old);return;}
                         change(()=>{child.placement=p;});
                     });
-                    const cancel=()=>{if(start){applyPlacement(holder,start.p);start=null;}};
+                    const cancel=()=>{if(start){applyPlacement(holder,start.p);start=null;guides();}};
                     handle.addEventListener('pointercancel',cancel);handle.addEventListener('lostpointercapture',cancel);
                 };
                 bind(moveHandle,false);bind(sizeHandle,true);
@@ -1357,7 +1399,7 @@
                 if(item.direction==='free'){
                     card.append(choiceControl('Canvas height (px)',Array.from({length:33},(_,i)=>String(160+i*20)),String(item.canvas_height??360),v=>{item.canvas_height=Number(v);}),
                         el('small','Drag the handles to position and resize widgets; phone preview stacks content.'),
-                        gridControls(),canvasStage(item,true),freeGroupTools(item));
+                        gridControls(),smartSnapControls(),canvasStage(item,true),freeGroupTools(item));
                 }
                 card.append(button('Ungroup container',()=>change(()=>{
                     if(column.elements.length-1+item.elements.length>capacity(column)){

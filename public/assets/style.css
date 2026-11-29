@@ -2921,6 +2921,10 @@ body.visual-workspace-active{overflow:hidden}
 .visual-free-stage>.structured-container-item{outline:1px dashed #b4a3ff;background:#171e30cc}
 .visual-free-move,.visual-free-resize{touch-action:none;cursor:grab;position:relative;z-index:1;font-size:11px;padding:4px}
 .visual-free-resize{cursor:ew-resize}
+.visual-free-snap-guide{position:absolute;pointer-events:none;z-index:8;background:#00d9d0}
+.visual-free-snap-guide[hidden]{display:none}
+.visual-free-snap-guide-x{top:0;bottom:0;width:1px}
+.visual-free-snap-guide-y{left:0;right:0;height:1px}
 .vl-canvas-x-0{left:0%}
 .vl-canvas-x-1{left:1%}
 .vl-canvas-x-2{left:2%}

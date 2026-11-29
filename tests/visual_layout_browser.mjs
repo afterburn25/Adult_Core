@@ -213,6 +213,16 @@ try {
         click('[data-preview-toggle]');
         gridSelect().value='0';gridSelect().dispatchEvent(new Event('change',{bubbles:true}));
         check(!q('[data-free-grid-stage]').style.backgroundImage,'grid can be disabled');
+        const smart=q('[data-free-smart-snap]');
+        smart.checked=true;smart.dispatchEvent(new Event('change',{bubbles:true}));
+        const smartBaseline=JSON.stringify(layout());
+        const peer=freeGroup().elements[1].placement??{x:0,y:10,width:50,layer:0};
+        canvasPointer('.visual-free-move',(peer.x+1-20)/100,(peer.y+1-30)/100);
+        check(freeGroup().elements[0].placement.x===peer.x&&freeGroup().elements[0].placement.y===peer.y,'nearby widget snapping aligns anchors');
+        check(Array.from(document.querySelectorAll('.visual-free-snap-guide')).every(g=>g.hidden),'alignment guides clear after drag');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===smartBaseline,'undo nearby widget snap');
+        const smartAgain=q('[data-free-smart-snap]');smartAgain.checked=false;smartAgain.dispatchEvent(new Event('change',{bubbles:true}));
         const alignBaseline=JSON.stringify(layout());
         const freeAlign=key=>click('[data-free-alignment] [data-free-align="'+key+'"]');
         freeAlign('right');
