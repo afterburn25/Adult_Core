@@ -93,6 +93,19 @@ final class VisualLayoutRenderer
                 $html.='<hr class="structured-divider vl-width-'.$element['width'].' vl-rule-'.$element['weight']
                     .' vl-color-'.$element['color'].'">';
                 break;
+            case 'accordion':
+                $html.='<div class="structured-accordion vl-accordion-'.$element['variant'].'">';
+                foreach ($element['items'] as $item) {
+                    $html.='<details'.($item['open']?' open':'').'><summary>'.Layout::escape($item['title'])
+                        .'</summary><div class="structured-widget-body">'.Layout::escape($item['body']).'</div></details>';
+                }
+                $html.='</div>';
+                break;
+            case 'callout':
+                $html.='<aside class="structured-callout vl-bg-'.$element['background'].' vl-align-'.$element['align'].'">'
+                    .'<strong>'.Layout::escape($element['title']).'</strong>'
+                    .'<div class="structured-widget-body">'.Layout::escape($element['body']).'</div></aside>';
+                break;
             case 'container':
                 $free=$element['direction']==='free';
                 $html.='<div class="structured-container vl-container-'.$element['direction'].' vl-gap-'.$element['gap']
