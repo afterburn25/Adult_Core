@@ -35,7 +35,7 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap'],['background','padding']);
+            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
@@ -60,6 +60,13 @@ final class VisualLayout
             $normalized=['columns'=>$columns,'gap'=>$gap];
             if (array_key_exists('background',$row)) $normalized['background']=self::choice($row['background'],self::BACKGROUNDS);
             if (array_key_exists('padding',$row)) $normalized['padding']=self::integer($row['padding'],0,64);
+            if (array_key_exists('background_hex',$row)) $normalized['background_hex']=self::hex($row['background_hex']);
+            if (array_key_exists('background_asset_id',$row)) {
+                $normalized['background_asset_id']=self::integer($row['background_asset_id'],1,min(PHP_INT_MAX,9007199254740991));
+                if (++$images>200) throw new RuntimeException('Too many layout images.');
+            }
+            if (array_key_exists('background_fit',$row)) $normalized['background_fit']=self::choice($row['background_fit'],['cover','contain']);
+            if (array_key_exists('background_opacity',$row)) $normalized['background_opacity']=self::integer($row['background_opacity'],0,100);
             $rows[]=$normalized;
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
@@ -70,7 +77,7 @@ final class VisualLayout
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         switch ($value['type']??null) {
             case 'text':
-                self::shape($value,['type','text','size','align'],['font','color','weight','heading']);
+                self::shape($value,['type','text','size','align'],['font','color','weight','heading','color_hex']);
                 if (!is_string($value['text'])||strlen($value['text'])>4000
                     ||preg_match('//u',$value['text'])!==1||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['text']))
                     throw new RuntimeException('Invalid element text.');
@@ -80,6 +87,7 @@ final class VisualLayout
                 foreach (['font'=>self::FONTS,'color'=>self::COLORS,'weight'=>self::WEIGHTS,'heading'=>['body','h2','h3','h4']] as $key=>$choices) {
                     if (array_key_exists($key,$value)) $text[$key]=self::choice($value[$key],$choices);
                 }
+                if (array_key_exists('color_hex',$value)) $text['color_hex']=self::hex($value['color_hex']);
                 return $text;
             case 'image':
                 self::shape($value,['type','asset_id','width','alt'],['align']);
@@ -131,6 +139,12 @@ final class VisualLayout
     {
         if (!is_array($value)||array_diff($keys,array_keys($value))!==[]||array_diff(array_keys($value),array_merge($keys,$optional))!==[])
             throw new RuntimeException('Invalid layout fields.');
+    }
+
+    private static function hex(mixed $value): string
+    {
+        if (!is_string($value)||preg_match('/^#[0-9a-fA-F]{6}$/D',$value)!==1) throw new RuntimeException('Invalid custom color.');
+        return strtolower($value);
     }
 
     private static function choice(mixed $value,array $choices): string
