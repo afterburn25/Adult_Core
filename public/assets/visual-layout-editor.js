@@ -732,7 +732,7 @@
         const toolbar=el('div',null,'visual-toolbar');
         toolbar.append(button('Select all',()=>choices.forEach(c=>{c.box.checked=true;})),
             button('Clear selection',()=>choices.forEach(c=>{c.box.checked=false;})));
-        const commands={left:'Align selected left',center:'Align selected center',right:'Align selected right',top:'Align selected top',horizontal:'Space horizontally',vertical:'Space vertical anchors'};
+        const commands={left:'Align selected left',center:'Align selected center',right:'Align selected right',top:'Align selected top',horizontal:'Space horizontally',vertical:'Space vertical anchors',narrow:'Match smallest width',wide:'Match largest width'};
         function apply(command){
             const selected=choices.filter(c=>c.box.checked).map(c=>({...c.entry,p:placement(c.entry.item,c.entry.index)}));
             if(selected.length<2){say('Select at least two widgets.');return;}
@@ -746,6 +746,10 @@
                 next=ordered.map(e=>{const p={...e.p,x:Math.min(100-e.p.width,Math.round(cursor))};cursor+=e.p.width+gap;return {...e,p};});
             }else if(command==='vertical'){
                 next=selected.slice().sort((a,b)=>a.p.y-b.p.y||a.index-b.index).map((e,i)=>({...e,p:{...e.p,y:Math.round(i*90/(selected.length-1))}}));
+            }else if(command==='narrow'||command==='wide'){
+                const widths=selected.map(e=>e.p.width);
+                const width=command==='narrow'?Math.min(...widths):Math.max(...widths);
+                next=selected.map(e=>({...e,p:{...e.p,width,x:Math.min(e.p.x,100-width)}}));
             }else{
                 next=selected.map(e=>({...e,p:command==='top'?{...e.p,y:0}:{...e.p,x:command==='left'?0:command==='right'?100-e.p.width:Math.round((100-e.p.width)/2)}}));
             }

@@ -261,6 +261,15 @@ try {
         check(verticalAnchors[0]===0&&verticalAnchors[1]===90,'group vertical anchor spacing');
         click('[data-action="undo"]');
         check(JSON.stringify(layout())===alignBaseline,'group spacing undo is atomic');
+        const selectedWidths=freeGroup().elements.slice(0,2).map((e,i)=>e.placement?.width??50);
+        selectGroup();groupAction('narrow');
+        check(freeGroup().elements.slice(0,2).every(e=>e.placement.width===Math.min(...selectedWidths)),'group match smallest width');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===alignBaseline,'undo group narrowing');
+        selectGroup();groupAction('wide');
+        check(freeGroup().elements.slice(0,2).every(e=>e.placement.width===Math.max(...selectedWidths)&&e.placement.x+e.placement.width<=100),'group match largest width remains bounded');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===alignBaseline,'undo group widening');
         click('[data-preview-toggle]');
         check(q('.vl-container-free').style.height==='420px'&&q('.vl-container-free > .structured-container-item').style.left==='20%','desktop free canvas preview');
         click('[data-preview-size="phone"]');
