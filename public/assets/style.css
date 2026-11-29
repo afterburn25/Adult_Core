@@ -2606,3 +2606,8 @@ body.visual-workspace-active{overflow:hidden}
 .visual-clean-preview[data-viewport=phone] .visual-image.vl-phone_width-99{width:99%!important}
 .visual-clean-preview[data-viewport=phone] .visual-image.vl-phone_width-100{width:100%!important}
 .visual-canvas[data-viewport=phone] .visual-grid.vl-phone-order-reverse{display:flex;flex-direction:column-reverse}
+
+/* Shared visual regions supplement the built-in navigation and legal footer. */
+.global-visual-header,.global-visual-footer{width:100%;min-width:0}
+.global-visual-header .structured-layout,.global-visual-footer .structured-layout{padding-block:16px}
+.global-visual-header .structured-row,.global-visual-footer .structured-row{max-width:100%}
