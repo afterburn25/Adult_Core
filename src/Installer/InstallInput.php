@@ -26,7 +26,9 @@ final class InstallInput
             return false;
         }
         $remote = $server['REMOTE_ADDR'] ?? null;
-        $listen = $server['SERVER_ADDR'] ?? null;
+        // PHP's built-in server exposes the bound address as SERVER_NAME
+        // on versions that do not populate SERVER_ADDR.
+        $listen = $server['SERVER_ADDR'] ?? $server['SERVER_NAME'] ?? null;
         $host = $server['HTTP_HOST'] ?? null;
         if (!is_string($remote) || !in_array($remote, ['127.0.0.1', '::1'], true)
             || !is_string($listen) || !in_array($listen, ['127.0.0.1', '::1'], true)
