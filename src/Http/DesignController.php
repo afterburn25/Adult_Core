@@ -92,6 +92,22 @@ final class DesignController
                     (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
                     header('Location: /admin/design?result=uploaded',true,303); return;
                 }
+                if (in_array(($_POST['design_action']??null),['page_layout_publish','page_layout_unpublish'],true)) {
+                    if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm the saved layout action first.');
+                    $pageId=self::layoutPageId($_POST['layout_page']??null);
+                    $revision=$_POST['layout_revision']??null;
+                    $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($revision)) throw new RuntimeException('Invalid layout revision.');
+                    $layouts=new PageVisualLayouts($pdo);
+                    if ($_POST['design_action']==='page_layout_publish') {
+                        $layouts->publish($pageId,$revision);
+                        $result='layout-published';
+                    } else {
+                        $layouts->unpublish($pageId,$revision);
+                        $result='layout-unpublished';
+                    }
+                    header('Location: /admin/design?layout_page='.$pageId.'&result='.$result.'#visual-layout',true,303); return;
+                }
                 if (($_POST['design_action']??null)==='page_layout_draft') {
                     $pageId=self::layoutPageId($_POST['layout_page']??null);
                     $revision=$_POST['layout_revision']??null;
@@ -367,29 +383,28 @@ final class DesignController
             .'<button class="install-button" type="submit" data-layout-save disabled>Save private draft</button>'
             .'<noscript><p>JavaScript is required for visual editing.</p></noscript></form></section>'
             .'<script defer src="/assets/visual-layout-editor.js"></script>';
-        if ($pageId!==null) {
-            return $html.'<p>Individual page layouts are private drafts at this stage. The existing public page remains unchanged.</p>';
-        }
-        if (VisualLayoutPublication::installed($pdo)) {
-            $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
-            $html.='<section class="panel"><h2>Homepage layout publication</h2>'
+        $publicationReady=$pageId===null?VisualLayoutPublication::installed($pdo):PageVisualLayouts::publicationInstalled($pdo);
+        if ($publicationReady) {
+            $snapshot=$pageId===null?(new VisualLayoutPublication($pdo))->snapshot():(new PageVisualLayouts($pdo))->snapshot($pageId,false);
+            $pageField=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
+            $html.='<section class="panel"><h2>'.($pageId===null?'Homepage':'Page').' layout publication</h2>'
                 .'<p>Saved draft revision '.$draft['revision'].'. '
                 .($snapshot===null?'The existing theme is active.':'Published layout revision '.$snapshot['revision'].'.')
-                .' Publication uses only the last saved draft. The homepage must also be published in Pages.</p>';
+                .' Publication uses only the last saved draft. The underlying page must also be published in Pages.</p>';
             $result=$_GET['result']??null;
             if ($result==='layout-published') $html.='<p role="status">Saved layout published.</p>';
             if ($result==='layout-unpublished') $html.='<p role="status">Default theme restored.</p>';
             $csrf=self::e(AdminSession::csrf());
             $html.='<form method="post" action="/admin/design" class="install-form">'
                 .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-                .'<input type="hidden" name="design_action" value="layout_publish">'
+                .'<input type="hidden" name="design_action" value="'.($pageId===null?'layout_publish':'page_layout_publish').'">'.$pageField
                 .'<input type="hidden" name="layout_revision" value="'.$draft['revision'].'">'
                 .'<label><input type="checkbox" name="confirm_publication" value="1" required> I confirm all saved text and decorative images are suitable for the public website.</label>'
                 .'<button class="install-button" type="submit"'.($draft['layout']['rows']===[]?' disabled':'').'>Publish saved layout</button></form>';
             if ($snapshot!==null) {
                 $html.='<form method="post" action="/admin/design" class="install-form">'
                     .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-                    .'<input type="hidden" name="design_action" value="layout_unpublish">'
+                    .'<input type="hidden" name="design_action" value="'.($pageId===null?'layout_unpublish':'page_layout_unpublish').'">'.$pageField
                     .'<input type="hidden" name="layout_revision" value="'.$snapshot['revision'].'">'
                     .'<label><input type="checkbox" name="confirm_publication" value="1" required> Restore the existing theme without deleting the saved draft.</label>'
                     .'<button class="button-secondary" type="submit">Remove published layout</button></form>';
