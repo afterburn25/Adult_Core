@@ -20,8 +20,12 @@ final class SourceBackupEvidence
 {
     /** @return array<string,mixed> */
     public static function inspect(
-        string $installedRoot, string $encryptedArchive, string $offlineBackupKey
+        string $installedRoot, string $encryptedArchive, #[\SensitiveParameter] string $offlineBackupKey,
+        ?int $maxAgeSeconds = null
     ): array {
+        if ($maxAgeSeconds !== null && ($maxAgeSeconds < 60 || $maxAgeSeconds > 604800)) {
+            throw new RuntimeException('Backup age limit must be between 60 and 604800 seconds.');
+        }
         $root = realpath($installedRoot);
         if ($root === false || $root === '/' || !is_dir($root) || is_link($installedRoot)) {
             throw new RuntimeException('Signed installed source root is unsafe.');
@@ -89,6 +93,13 @@ final class SourceBackupEvidence
             || $verified['edition'] !== $edition) {
             throw new RuntimeException('Recovery backup version or edition differs from installed source.');
         }
+        $created = $verified['created_at'];
+        $age = $created === null ? null : time() - (new \DateTimeImmutable($created))->getTimestamp();
+        $ageStatus = $age === null ? 'unknown' : ($age < 0 ? 'future_timestamp'
+            : ($maxAgeSeconds === null ? 'not_evaluated' : ($age <= $maxAgeSeconds ? 'within_limit' : 'too_old')));
+        if ($maxAgeSeconds !== null && $ageStatus !== 'within_limit') {
+            throw new RuntimeException('Authenticated backup timestamp is missing, in the future or exceeds the requested age limit.');
+        }
         return [
             'schema' => 'adult-core-source-backup-evidence-v1',
             'read_only' => true,
@@ -100,6 +111,10 @@ final class SourceBackupEvidence
             'database_tables_verified' => $verified['tables'],
             'private_files_verified' => $verified['files'],
             'private_bytes_verified' => $verified['file_bytes'],
+            'authenticated_backup_created_at' => $created,
+            'backup_age_seconds' => $age,
+            'requested_max_age_seconds' => $maxAgeSeconds,
+            'backup_age_status' => $ageStatus,
             'backup_age_certified' => false,
             'restore_drill_completed' => false,
             'database_writers_quiesced' => false,
