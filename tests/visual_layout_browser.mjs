@@ -60,6 +60,11 @@ try {
         check(q('.structured-button').tagName==='SPAN','preview navigation inactive');
         check(q('.structured-gallery').querySelectorAll('img').length===2,'gallery preview renders image collection');
         click('[data-preview-toggle]');
+        const rowHandle=Array.from(q('.visual-row').querySelectorAll('button')).find(b=>b.textContent==='↕ Move row');
+        const rowTransfer=new DataTransfer();
+        rowHandle.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:rowTransfer}));
+        document.querySelectorAll('.visual-row')[1].querySelector('.visual-toolbar').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:rowTransfer}));
+        check(layout().rows[0].columns[0].elements[0].text==='Reusable','whole row drag reorders layout');
         click('[data-workspace-toggle]');
         check(q('.visual-workspace-expanded')!==null,'expand editor');
         document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
