@@ -76,6 +76,8 @@ final class DeploymentPreflight
                 && str_contains($apacheRules, 'RewriteEngine On')
                 && str_contains($apacheRules, 'Options -Indexes')
                 && str_contains($apacheRules, '[F,L,NC]')
+                && str_contains($apacheRules, 'RewriteRule (^|/)\\.(?!well-known/) - [F,L,NC]')
+                && str_contains($apacheRules, 'php[0-9]*')
                 && str_contains($apacheRules, '<FilesMatch "^(?!index\\.php$)'),
             'Bundled Apache routing and directory-listing guards must be present; actual mod_rewrite support must be checked on hosting.');
 
