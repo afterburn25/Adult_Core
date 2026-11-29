@@ -3278,5 +3278,8 @@ body.visual-workspace-active{overflow:hidden}
 .visual-canvas-widget-tools [data-canvas-widget-drag]{cursor:grab}
 .visual-canvas-drop-zone{box-sizing:border-box;border:1px dashed #8f82c9;border-radius:4px;min-height:24px;display:flex;align-items:center;justify-content:center;color:#ded7ff;font-size:11px;background:#171e30;flex-shrink:0}
 .visual-canvas-drop-active{outline:2px solid #b4a3ff!important;background:#4b3b70!important}
-.visual-inline-edit .vl-container-row>.visual-canvas-drop-zone{flex:0 0 100%;min-height:20px}
+.visual-inline-edit .vl-container-row>.visual-canvas-drop-zone{flex:0 0 16px;align-self:stretch;min-height:20px;font-size:0}
+.visual-inline-edit .vl-container-row>.visual-canvas-drop-zone::before{content:"+";font-size:14px}
+.visual-inline-edit[data-viewport=phone] .vl-container-row>.visual-canvas-drop-zone{flex:0 0 auto;width:100%;font-size:11px}
+.visual-inline-edit[data-viewport=phone] .vl-container-row>.visual-canvas-drop-zone::before{content:none}
 .visual-inline-edit .vl-container-free>.structured-container-item>.visual-canvas-widget-tools{max-height:100px;overflow:auto}
