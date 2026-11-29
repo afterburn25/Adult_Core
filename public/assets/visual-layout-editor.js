@@ -259,7 +259,7 @@
         if(imageCount()+elementImageCount(column.elements[index])>200){say('Layout image limit reached.');return false;}
         column.elements.splice(index+1,0,clone(column.elements[index]));
     }
-    const elementImageCount=e=>e.type==='image'?1:e.type==='gallery'?e.items.length:e.type==='container'?e.elements.reduce((n,child)=>n+elementImageCount(child),0):0;
+    const elementImageCount=e=>e.type==='image'?1:['gallery','carousel'].includes(e.type)?e.items.length:e.type==='container'?e.elements.reduce((n,child)=>n+elementImageCount(child),0):0;
     const rowImageCount=r=>(r.background_asset_id?1:0)+r.columns.reduce((n,c)=>n+c.elements.reduce((m,e)=>m+elementImageCount(e),0),0);
     const imageCount=()=>doc.rows.reduce((n,r)=>n+rowImageCount(r),0);
     function selectedImage(){
@@ -304,6 +304,29 @@
     function validWidgetTitle(value){
         return value.trim()!==''&&new TextEncoder().encode(value).length<=120&&!/[\x00-\x1f\x7f]/.test(value);
     }
+    function tabsPreview(item){
+        const node=el('div',null,'structured-tabs vl-tabs-'+item.variant);
+        node.dataset.visualTabs='1';
+        for(const entry of item.items){
+            const panel=el('section',null);panel.dataset.tabPanel='1';
+            const title=el('h3',entry.title);title.dataset.tabTitle='1';
+            panel.append(title,el('div',entry.body,'structured-widget-body'));node.append(panel);
+        }
+        const scope=el('div',null);scope.append(node);window.AdultCoreVisualWidgets?.enhance(scope);
+        return node;
+    }
+    function carouselPreview(item){
+        const node=el('div',null,'structured-carousel vl-carousel-height-'+item.height+' vl-carousel-'+item.fit);
+        node.dataset.visualCarousel='1';
+        const track=el('div',null,'structured-carousel-track');track.tabIndex=0;
+        track.setAttribute('aria-label','Image carousel, scroll to browse');
+        for(const entry of item.items){
+            const slide=el('div',null,'structured-carousel-slide'),img=el('img',null);
+            img.src='/admin/design/asset/'+entry.asset_id;img.alt=entry.alt;slide.append(img);track.append(slide);
+        }
+        node.append(track);const scope=el('div',null);scope.append(node);window.AdultCoreVisualWidgets?.enhance(scope);
+        return node;
+    }
     function accordionPreview(item){
         const group=el('div',null,'structured-accordion vl-accordion-'+item.variant);
         for(const entry of item.items){
@@ -325,6 +348,11 @@
         else if(type==='spacer')column.elements.splice(index,0,{type,height:24});
         else if(type==='divider')column.elements.splice(index,0,{type,width:100,weight:1,color:'inherit'});
         else if(type==='button')column.elements.splice(index,0,{type,label:'Get access',target:'/join',variant:'solid',align:'center'});
+        else if(type==='tabs')column.elements.splice(index,0,{type,items:[{title:'First tab',body:'Add your content here.'}],variant:'outlined'});
+        else if(type==='carousel'){
+            const image=selectedImage();if(!image)return false;
+            column.elements.splice(index,0,{type,items:[image],height:320,fit:'contain'});
+        }
         else if(type==='accordion')column.elements.splice(index,0,{type,items:[{title:'Frequently asked question',body:'Add your answer here.',open:false}],variant:'outlined'});
         else if(type==='callout')column.elements.splice(index,0,{type,title:'Important information',body:'Add a note for your visitors.',background:'plum',align:'left'});
         else if(type==='container')column.elements.splice(index,0,{type,elements:[],direction:'stack',gap:12,padding:16,background:'none'});
@@ -574,6 +602,10 @@
             col.append(buttonPreview(item));
         }else if(item.type==='gallery'){
             col.append(galleryPreview(item));
+        }else if(item.type==='tabs'){
+            col.append(tabsPreview(item));
+        }else if(item.type==='carousel'){
+            col.append(carouselPreview(item));
         }else if(item.type==='accordion'){
             col.append(accordionPreview(item));
         }else if(item.type==='callout'){
@@ -838,6 +870,38 @@
                     const image=selectedImage();if(!image)return false;
                     item.items.push(image);
                 })));
+            } else if(item.type==='tabs') {
+                card.append(tabsPreview(item),choiceControl('Tab style',['plain','outlined','filled'],item.variant,v=>{item.variant=v;}));
+                item.items.forEach((entry,i)=>{
+                    const group=el('div',null,'visual-accordion-entry');
+                    group.append(el('strong','Tab '+(i+1)),
+                        stringControl('Tab title',entry.title,120,validWidgetTitle,v=>{entry.title=v;}),
+                        widgetBodyControl('Tab body',entry.body,v=>{entry.body=v;}),
+                        button('↑',()=>change(()=>move(item.items,i,-1))),
+                        button('↓',()=>change(()=>move(item.items,i,1))));
+                    if(item.items.length>1)group.append(button('Remove tab',()=>change(()=>{item.items.splice(i,1);})));
+                    card.append(group);
+                });
+                card.append(button('Add tab',()=>change(()=>{
+                    if(item.items.length>=8){say('Tab limit is eight.');return false;}
+                    item.items.push({title:'New tab',body:'Add your content here.'});
+                })));
+            } else if(item.type==='carousel') {
+                card.append(carouselPreview(item),choiceControl('Carousel height',Array.from({length:25},(_,i)=>String(160+i*20)),String(item.height),v=>{item.height=Number(v);}),
+                    choiceControl('Carousel fit',['contain','cover'],item.fit,v=>{item.fit=v;}));
+                item.items.forEach((image,i)=>{
+                    const line=el('div',null,'visual-toolbar');
+                    line.append(el('strong','Slide '+(i+1)+' (#'+image.asset_id+')'),
+                        button('↑',()=>change(()=>move(item.items,i,-1))),
+                        button('↓',()=>change(()=>move(item.items,i,1))),
+                        stringControl('Slide alternative text',image.alt,240,v=>new TextEncoder().encode(v).length<=240&&!/[\x00-\x1f\x7f]/.test(v),v=>{image.alt=v;}));
+                    if(item.items.length>1)line.append(button('Remove slide',()=>change(()=>{item.items.splice(i,1);})));
+                    card.append(line);
+                });
+                card.append(button('Add carousel image',()=>change(()=>{
+                    if(item.items.length>=8){say('Carousel limit is eight images.');return false;}
+                    const image=selectedImage();if(!image)return false;item.items.push(image);
+                })));
             } else if(item.type==='accordion') {
                 card.append(accordionPreview(item),choiceControl('Accordion style',['plain','outlined','filled'],item.variant,v=>{item.variant=v;}));
                 item.items.forEach((entry,i)=>{
@@ -896,7 +960,7 @@
             col.append(card);
         });
         const add=el('div',null,'visual-toolbar');
-        [['Text','text'],['Image','image'],['Spacer','spacer'],['Divider','divider'],['Button','button'],['Gallery','gallery'],['Accordion','accordion'],['Callout','callout'],['Container','container']].filter(([,type])=>type!=='container'||column.type!=='container').forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
+        [['Text','text'],['Image','image'],['Spacer','spacer'],['Divider','divider'],['Button','button'],['Gallery','gallery'],['Tabs','tabs'],['Carousel','carousel'],['Accordion','accordion'],['Callout','callout'],['Container','container']].filter(([,type])=>type!=='container'||column.type!=='container').forEach(([label,type])=>add.append(button('+ '+label,()=>change(()=>addElement(column,type)))));
         col.append(add);
         col.addEventListener('dragover',e=>{if(drag)e.preventDefault();});
         col.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();drop(ri,ci,column.elements.length,column);});
@@ -914,7 +978,7 @@
         if(!drag||Number.isInteger(drag.rowIndex))return;
         if(drag.palette){
             const type=drag.palette;drag=null;
-            if(column&&['text','image','divider','spacer','button','gallery','accordion','callout','container'].includes(type))change(()=>addElement(column,type,index));
+            if(column&&['text','image','divider','spacer','button','gallery','tabs','carousel','accordion','callout','container'].includes(type))change(()=>addElement(column,type,index));
             return;
         }
         const source=drag.source;
