@@ -162,3 +162,9 @@ Use **Linked background color** on a row or **Linked text color** on a text widg
 Use the Advanced background controls to enable a two-color linear gradient and choose one of eight directions in 45-degree increments. A gradient is drawn above the solid or linked palette background and behind any authorized background image. Adjust the image's horizontal and vertical focal point from 0–100% in 5% increments, or reset to center. Enable an optional independent color overlay with 0–100% opacity to improve foreground contrast. The overlay is decorative and cannot intercept clicks.
 
 The same settings appear in clean preview and published layouts. The public stylesheet generates rules from validated published snapshots only; private draft gradients and overlays stay private. Image references still require public approval. Portable layouts preserve gradients and overlays but omit local image references and focal points. No database migration is needed.
+
+### Membership navigation and benefits
+
+Add **Member links** to display a title, descriptive text and selected account navigation actions: registration/access, sign-in, account, library and account recovery. Choose the background and alignment. The preview shows inert buttons; published links go only to existing local member routes. This widget does not authenticate visitors, activate memberships, change age verification, collect payments or expose private media.
+
+Add **Benefits** for one to eight editable plain-text informational items with plain, checkmark or outlined styles. Verify the published descriptions against the site's actual membership terms. These are editorial descriptions, not dynamically priced membership plans or entitlement assertions. Both widgets work with the existing layout controls, portable templates and publication workflow without another database migration.
