@@ -35,7 +35,7 @@ final class VisualLayout
         self::items($value['rows'],0,30);
         $rows=[];$total=0;$images=0;
         foreach ($value['rows'] as $row) {
-            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding']);
+            self::shape($row,['columns','gap'],['background','padding','background_hex','background_asset_id','background_fit','background_opacity','vertical_align','phone_order','hidden_on','tablet_gap','phone_gap','tablet_padding','phone_padding','effects']);
             self::items($row['columns'],1,6);
             $gap=self::integer($row['gap'],0,64);
             $columns=[];$width=0;
@@ -74,7 +74,7 @@ final class VisualLayout
             foreach (['tablet_gap','phone_gap','tablet_padding','phone_padding'] as $key) {
                 if (array_key_exists($key,$row)) $normalized[$key]=self::integer($row[$key],0,64);
             }
-            $rows[]=self::visibility($row,$normalized);
+            $rows[]=self::effects($row,self::visibility($row,$normalized));
         }
         return ['version'=>self::VERSION,'rows'=>$rows];
     }
@@ -103,11 +103,28 @@ final class VisualLayout
         return $normalized;
     }
 
+    private static function effects(array $source,array $normalized): array
+    {
+        if (!array_key_exists('effects',$source)) return $normalized;
+        $effect=$source['effects'];
+        self::shape($effect,['entrance','duration','delay','shadow','hover']);
+        $duration=self::integer($effect['duration'],200,800);
+        $delay=self::integer($effect['delay'],0,300);
+        if ($duration%200!==0||$delay%100!==0) throw new RuntimeException('Invalid effect timing.');
+        $normalized['effects']=[
+            'entrance'=>self::choice($effect['entrance'],['none','fade','rise','zoom']),
+            'duration'=>$duration,'delay'=>$delay,
+            'shadow'=>self::choice($effect['shadow'],['none','soft','deep','glow']),
+            'hover'=>self::choice($effect['hover'],['none','lift','grow'])
+        ];
+        return $normalized;
+    }
+
     private static function element(mixed $value,bool $allowContainer=true): array
     {
         if (!is_array($value)) throw new RuntimeException('Invalid element.');
         $base=$value;
-        unset($base['hidden_on'],$base['placement']);
+        unset($base['hidden_on'],$base['placement'],$base['effects']);
         $normalized=self::elementBody($base,$allowContainer);
         if (array_key_exists('placement',$value)) {
             if ($normalized['type']==='container') throw new RuntimeException('Only leaf widgets have canvas placement.');
@@ -117,7 +134,7 @@ final class VisualLayout
             $normalized['placement']=['x'=>self::integer($p['x'],0,100-$width),
                 'y'=>self::integer($p['y'],0,90),'width'=>$width,'layer'=>self::integer($p['layer'],0,5)];
         }
-        return self::visibility($value,$normalized);
+        return self::effects($value,self::visibility($value,$normalized));
     }
 
     private static function elementBody(array $value,bool $allowContainer): array
