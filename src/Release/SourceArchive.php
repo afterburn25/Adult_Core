@@ -212,6 +212,34 @@ final class SourceArchive
             || preg_match('/\.(?:pem|key|log|pyc|pyo)$/iD', $path) === 1) {
             return false;
         }
+        // The signed ZIP is itself a deployable source artifact. Do not
+        // permit a malicious public tree even when the ZIP manifest is
+        // correctly signed; extraction can precede installer host checks.
+        // Customer-owned .well-known challenges may exist on the host, but
+        // must never be shipped as publisher source.
+        if (strncasecmp($path, 'public/', 7) === 0) {
+            if (!str_starts_with($path, 'public/')) return false;
+            $relative = substr($path, 7);
+            $parts = explode('/', $relative);
+            foreach ($parts as $part) {
+                if (str_starts_with($part, '.') && $relative !== '.htaccess') {
+                    return false;
+                }
+            }
+            if (in_array(strtolower($parts[0]), [
+                'config', 'storage', 'install', 'src', 'scripts', 'tests',
+            ], true)) {
+                return false;
+            }
+            if (preg_match('/\\.(?:php[0-9]*|phtml|phar|pht|phps|cgi|pl|sh|env|ini|sql|log|bak|pem|key)$/iD', $relative) === 1
+                && !in_array($relative, ['index.php', 'router.php'], true)) {
+                return false;
+            }
+            $base = basename($relative);
+            if (preg_match('/^(?:composer\\.(?:json|lock)|license(?:[._-].*)?|app-key(?:[._-].*)?|database(?:[._-].*)?)$/iD', $base) === 1) {
+                return false;
+            }
+        }
         return true;
     }
 }
