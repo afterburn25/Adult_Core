@@ -3269,3 +3269,14 @@ body.visual-workspace-active{overflow:hidden}
 .visual-inline-image-handles{position:absolute;inset-block-start:0;inset-inline-end:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;z-index:6;max-width:100%}
 .visual-inline-image-handles button{touch-action:none;cursor:grab;font-size:11px;padding:4px 8px}
 .visual-inline-image-handles [data-canvas-image-resize]{cursor:ew-resize}
+
+/* Structural edit controls appear only in the private interactive canvas. */
+.visual-canvas-editable-widget{min-width:0;max-width:100%;outline:1px dashed #8f82c9;outline-offset:2px;border-radius:4px}
+.visual-canvas-widget-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;background:#171e30;color:#f6f5fc;border-radius:4px;position:relative;z-index:7}
+.visual-canvas-widget-tools button,.visual-canvas-widget-tools select{font-size:11px;min-height:28px;padding:4px 6px;max-width:100%}
+.visual-canvas-widget-tools select{flex:1 1 100px;min-width:0}
+.visual-canvas-widget-tools [data-canvas-widget-drag]{cursor:grab}
+.visual-canvas-drop-zone{box-sizing:border-box;border:1px dashed #8f82c9;border-radius:4px;min-height:24px;display:flex;align-items:center;justify-content:center;color:#ded7ff;font-size:11px;background:#171e30;flex-shrink:0}
+.visual-canvas-drop-active{outline:2px solid #b4a3ff!important;background:#4b3b70!important}
+.visual-inline-edit .vl-container-row>.visual-canvas-drop-zone{flex:0 0 100%;min-height:20px}
+.visual-inline-edit .vl-container-free>.structured-container-item>.visual-canvas-widget-tools{max-height:100px;overflow:auto}
