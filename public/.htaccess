@@ -3,9 +3,13 @@ Options -Indexes
 DirectoryIndex index.php
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Deny hidden metadata directories, including nested .git/.svn, even if
+    # their ordinary-text contents have no dangerous extension. Reserve only
+    # .well-known/ for certificate authority validation on real hosting.
+    RewriteRule (^|/)\.(?!well-known/) - [F,L,NC]
     # Never execute unexpected PHP/script files directly, even when a file exists.
     # Only root public/index.php is a web entrypoint.
-    RewriteRule ^(?!index\.php$).*\.(?:php[0-9]?|phtml|phar|cgi|pl|sh)$ - [F,L,NC]
+    RewriteRule ^(?!index\.php$).*\.(?:php[0-9]*|phtml|phar|pht|phps|cgi|pl|sh)$ - [F,L,NC]
     RewriteRule ^index\.php$ - [L]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
@@ -17,6 +21,6 @@ DirectoryIndex index.php
 
 # Defense in depth if mod_rewrite is unavailable. Only public/index.php
 # may execute directly; public/router.php is for PHP's local development server.
-<FilesMatch "^(?!index\.php$).*\.(?:php[0-9]?|phtml|phar|cgi|pl|sh)$">
+<FilesMatch "^(?!index\.php$).*\.(?:php[0-9]*|phtml|phar|pht|phps|cgi|pl|sh)$">
     Require all denied
 </FilesMatch>
