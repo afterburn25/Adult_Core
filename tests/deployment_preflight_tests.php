@@ -65,6 +65,53 @@ try {
     ensure(!row($tool->inspect($base . '/public', 'lite', 'preinstall'),'no_public_symlinks_or_executables')['pass'], 'Copied application metadata rejected');
     unlink($base . '/public/assets/composer.json');
 
+    // Empty public storage targets previously passed writable-directory
+    // checks and could receive installer secrets after setup began.
+    $storageOriginal = $base . '/storage-original';
+    $storageExposed = $base . '/public/assets/exposed-storage';
+    mkdir($storageExposed, 0700);
+    if (!rename($base . '/storage', $storageOriginal)) {
+        throw new RuntimeException('Cannot prepare redirected storage fixture.');
+    }
+    try {
+        if (!symlink($storageExposed, $base . '/storage')) {
+            throw new RuntimeException('Cannot create redirected storage fixture.');
+        }
+        $storageReport = $tool->inspect($base . '/public', 'lite', 'preinstall');
+        ensure(!row($storageReport, 'host_application_storage_writable')['pass'],
+            'Preflight refuses storage redirected into publicly served assets');
+        ensure(!in_array('storage_writable', (new HostInspector($base))->inspect($base . '/public')['capabilities'], true),
+            'Browser installer refuses symlinked storage before writing secrets');
+    } finally {
+        if (is_link($base . '/storage')) unlink($base . '/storage');
+        if (!rename($storageOriginal, $base . '/storage')) {
+            throw new RuntimeException('Cannot restore storage fixture.');
+        }
+        rmdir($storageExposed);
+    }
+
+    // Even a symlink to a currently private location is an unsafe mutable
+    // destination for a database-password or application-key write.
+    $configOriginal = $base . '/config-original';
+    if (!rename($base . '/config', $configOriginal)) {
+        throw new RuntimeException('Cannot prepare redirected config fixture.');
+    }
+    try {
+        if (!symlink($configOriginal, $base . '/config')) {
+            throw new RuntimeException('Cannot create redirected config fixture.');
+        }
+        $configReport = $tool->inspect($base . '/public', 'lite', 'preinstall');
+        ensure(!row($configReport, 'host_private_configuration_directory_writable')['pass'],
+            'Preflight refuses symlinked private configuration');
+        ensure(!in_array('config_writable', (new HostInspector($base))->inspect($base . '/public')['capabilities'], true),
+            'Browser installer refuses symlinked config before writing DB credentials');
+    } finally {
+        if (is_link($base . '/config')) unlink($base . '/config');
+        if (!rename($configOriginal, $base . '/config')) {
+            throw new RuntimeException('Cannot restore config fixture.');
+        }
+    }
+
     symlink($base . '/config', $base . '/public/config');
     $linked = $tool->inspect($base . '/public', 'lite', 'preinstall');
     ensure(!row($linked,'no_public_symlinks_or_executables')['pass'], 'Symlinked public tree rejected');
