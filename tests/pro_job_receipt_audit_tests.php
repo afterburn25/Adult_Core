@@ -248,6 +248,10 @@ try{
     } finally { unlink($receiptAlias); }
     $check($inspect()['pending_receipts']===1,
         'Restoring single-link worker and receipt files leaves original job pending');
+    $check($lifecycle->execute('verified-job-00004',$secret,
+        static fn(array $job):bool=>true)
+        &&$inspect()['pending_receipts']===0,
+        'Corrected single-link files allow explicit, verified pending job completion');
 
     // An interrupted receipt requires explicit operator reconciliation.
     // Source operation leases require the installed source identity files.
