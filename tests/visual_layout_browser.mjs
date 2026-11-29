@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 const directory=mkdtempSync(join(tmpdir(),'visual-layout-browser-'));
 try {
     copyFileSync(fileURLToPath(new URL('../public/assets/visual-layout-editor.js',import.meta.url)),join(directory,'editor.js'));
-    writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"></head><body>
+    copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
+    writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body>
 <section data-visual-layout-editor><form>
 <input type="hidden" name="layout_revision" value="1"><input type="hidden" name="layout_json" data-layout-json value='{"version":1,"rows":[]}'>
 <select data-layout-assets><option value="42">Image 42</option></select>
@@ -65,12 +66,32 @@ try {
         check(!!textColor,'text color picker');
         textColor.value='#ffcc99';textColor.dispatchEvent(new Event('change',{bubbles:true}));
         check(layout().rows[0].columns[1].elements[0].color_hex==='#ffcc99','custom text color saved');
+        addWidget('Image');
+        const rangeSet=(label,value)=>{
+            const input=Array.from(document.querySelectorAll('label')).find(e=>e.firstChild?.textContent===label)?.querySelector('input[type="range"]');
+            check(!!input,'range control '+label);
+            input.value=String(value);input.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        rangeSet('Rotation',-35);
+        rangeSet('Horizontal offset',-12);
+        rangeSet('Vertical offset',24);
+        rangeSet('Layer',3);
+        rangeSet('Corner radius',16);
+        rangeSet('Tablet image width (%)',75);
+        rangeSet('Phone image width (%)',90);
+        rangeSet('Phone text size',18);
+        const image=layout().rows[0].columns[0].elements[3];
+        check(image.rotation===-35&&image.offset_x===-12&&image.offset_y===24&&image.layer===3&&image.radius===16&&image.tablet_width===75&&image.phone_width===90,'image placement model');
+        check(layout().rows[0].columns[1].elements[0].phone_size===18,'responsive text model');
         click('[data-preview-size="phone"]');click('[data-preview-toggle]');
         check(q('[data-layout-canvas]').dataset.viewport==='phone'&&q('.visual-clean-preview')!==null,'phone clean preview');
         check(q('.visual-preview-text').textContent==='Changed text','preview reflects saved model');
         check(q('.structured-button').tagName==='SPAN','preview navigation inactive');
         check(q('.structured-gallery').querySelectorAll('img').length===2,'gallery preview renders image collection');
         check(q('.structured-row-background').getAttribute('src')==='/admin/design/asset/42','background preview uses private image route');
+        check(getComputedStyle(q('.visual-preview-text')).fontSize==='18px','phone preview font size CSS');
+        const imagePreview=q('.visual-clean-preview .visual-image');
+        check(imagePreview.classList.contains('vl-phone_width-90')&&getComputedStyle(imagePreview).getPropertyValue('--vl-rotation').trim()==='-35deg','responsive image transform CSS');
         click('[data-preview-toggle]');
         const rowHandle=Array.from(q('.visual-row').querySelectorAll('button')).find(b=>b.textContent==='↕ Move row');
         const rowTransfer=new DataTransfer();
