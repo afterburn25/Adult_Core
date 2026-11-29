@@ -1,3 +1,9 @@
+## Fail-closed commercial release authorization (development)
+
+`ReleaseReadiness::productionReady()` explicitly denies authorization until independent external signoff verification is implemented; an accidentally empty checklist cannot approve launch. `scripts/release-check.php` now requires CLI execution, rejects unexpected arguments, and reports an empty checklist as blocked. Regression coverage checks both CLI outputs, unsupported arguments and an isolated empty-checklist fixture. This is a release-control hardening change, not external acceptance or production authorization; all ten workstreams remain open.
+
+---
+
 ## Owner Site identity UI, local m20 setup and real browser coverage — 2026-11-21
 
 `/admin/site` now exposes an authenticated owner/admin-only branding editor with CSRF, strict single-line UTF-8 input and a revision token; no re-prompt for the administrator password is needed. Successful changes update the canonical installer's site name in local `ac_settings`, so existing safely escaped public header/title/footer renderers pick up the new value. The Setup screen tracks m20. The moderator role cannot access `/admin/site`, and both URL routing and UI permissions are enforced. Disposable real HTTP regressions verify valid saves, malicious control-byte denial, stale-tab rejection and XSS-safe public branding. This affects neither licensed Lite/Pro installation nor age/consent or payment workflows. Production release blockers remain open.

@@ -73,4 +73,36 @@ $lines=[];exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' 2>&1',$l
 if($exit!==1 || !str_contains(implode("\n",$lines),'PRODUCTION BLOCKED')){
     throw new RuntimeException('Human-readable launch status must remain blocked.');
 }
+
+$check = dirname(__DIR__).'/scripts/release-check.php';
+$lines=[];
+exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($check).' 2>&1', $lines, $exit);
+$expected = array_map(static fn(string $item): string => 'BLOCKED: '.$item, $blockers);
+if ($exit !== 1 || count($lines) !== 11
+    || !str_contains($lines[0], '10 production release gates remain OPEN')
+    || array_slice($lines, 1) !== $expected) {
+    throw new RuntimeException('Release-check CLI must list the canonical blockers and refuse release.');
+}
+$lines=[];
+exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($check).' --approve 2>&1', $lines, $exit);
+if ($exit !== 64 || !str_contains(implode("\n", $lines), 'Usage:')) {
+    throw new RuntimeException('Release-check CLI must reject unsupported arguments.');
+}
+$lines=[];
+exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' --approve 2>&1', $lines, $exit);
+if ($exit !== 64 || !str_contains(implode("\n", $lines), 'Usage:')) {
+    throw new RuntimeException('Release-matrix CLI must reject unsupported arguments.');
+}
+// A deliberately empty stand-in for the checklist must not imply external
+// approval. Test in a separate process to avoid replacing the real class.
+$readinessFile = dirname(__DIR__).'/src/Support/ReleaseReadiness.php';
+$fixture = 'namespace AdultCore\\Support; final class ReleaseMilestones { public static function all(): array { return []; } } '
+    .'require '.var_export($readinessFile, true).'; '
+    .'exit(ReleaseReadiness::blockers() === [] && ReleaseReadiness::productionReady() === false ? 0 : 1);';
+$lines=[];
+exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($fixture).' 2>&1', $lines, $exit);
+if ($exit !== 0) {
+    throw new RuntimeException('Empty release checklist must never become production approval.');
+}
+
 echo "Passed 10 workstream readiness checks and fail-closed JSON/CLI regression.\n";

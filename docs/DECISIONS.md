@@ -1,3 +1,9 @@
+## Fail-closed commercial release authorization (development)
+
+`ReleaseReadiness::productionReady()` explicitly denies authorization until independent external signoff verification is implemented; an accidentally empty checklist cannot approve launch. `scripts/release-check.php` now requires CLI execution, rejects unexpected arguments, and reports an empty checklist as blocked. Regression coverage checks both CLI outputs, unsupported arguments and an isolated empty-checklist fixture. This is a release-control hardening change, not external acceptance or production authorization; all ten workstreams remain open.
+
+---
+
 ## ADR — Explicit local creator grants; no creator applications or central platform (2026-11-21)
 
 Each customer independently installs Adult_Core. Only that installation's active owner/admin may enable a private, text-only creator workspace for an **existing local member with confirmed email**. This is a local permission record, not a centrally hosted creator identity or a vendor application. The member's existing login remains unchanged and no admin password is required per routine change. `CreatorSchema` adds only private owner-managed profile records, private planning drafts and numeric local audit events; its repository has no upload/publish/approve/billing/verification behavior. The former unsolicited creator-application workflow remains reverted. Email confirmation is **not** age/identity/consent verification. Nothing in this local feature closes commercial adult-content compliance or real-host launch gates.
