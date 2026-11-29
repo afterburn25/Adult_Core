@@ -87,7 +87,8 @@ final class VisualLayoutRenderer
                     .' vl-weight-'.($element['weight']??'normal')
                     .(isset($element['color_hex'])?' vl-custom-text-'.substr($element['color_hex'],1):'')
                     .self::responsiveClasses($element,'size').self::typographyClasses($element)
-                    .(isset($element['global_text_style'])?' vl-global-text-'.$element['global_text_style']:'').'">'
+                    .(isset($element['global_text_style'])?' vl-global-text-'.$element['global_text_style']:'')
+                    .(isset($element['global_color'])?' vl-global-color-'.$element['global_color']:'').'">'
                     .Layout::escape($element['text']).'</'.$tag.'>';
                 break;
             case 'image':
@@ -185,6 +186,7 @@ final class VisualLayoutRenderer
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
                 .' vl-pad-'.($row['padding']??0)
                 .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'')
+                .(isset($row['global_background'])?' vl-global-bg-'.$row['global_background']:'')
                 .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
                 .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'')
                 .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).self::effectClasses($row).'">';
