@@ -649,6 +649,7 @@ try{
     $swapSource=$base.'/swap-source.acfull';
     $swapReplacement=$base.'/swap-replacement.acfull';
     copy($archive,$swapSource);
+    chmod($swapSource,0600); // Ensure swap regression reaches authenticated re-read.
     StreamArchive::write($swapReplacement,$backupKey,
         static function(callable $emit)use($archive,$backupKey):void{
             StreamArchive::read($archive,$backupKey,$emit);
