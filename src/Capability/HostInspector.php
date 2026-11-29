@@ -32,15 +32,25 @@ final class HostInspector
         $check('sessions', 'PHP session extension', extension_loaded('session'), 'Required for the browser installer and user sessions.');
         $check('phar_zip', 'PHP Phar ZIP archive support', class_exists(\PharData::class) && extension_loaded('phar'), 'Optional for installing signed add-on/theme ZIPs; does not block the core installation.');
 
+        // Writable is not sufficient: a symlinked private directory can route
+        // installer-generated secrets into publicly served assets or an
+        // unexpected shared location. Fail closed before any license call.
+        $expectedDocroot = realpath($this->root . '/public');
+        $insidePublic = static fn(string $path): bool => $expectedDocroot !== false
+            && ($path === $expectedDocroot || str_starts_with($path, $expectedDocroot . '/'));
+
         $storage = realpath($this->root . '/storage');
-        $safeStorage = $storage !== false && is_dir($storage) && is_writable($storage);
-        $check('storage_writable', 'Application storage writable', $safeStorage, 'The storage directory must exist and be writable.');
+        $safeStorage = $storage !== false && !is_link($this->root . '/storage')
+            && is_dir($storage) && is_writable($storage) && !$insidePublic($storage);
+        $check('storage_writable', 'Application storage writable', $safeStorage,
+            'The storage/ directory must be real, private, writable and outside public/ (no symlinks).');
 
         $config = realpath($this->root . '/config');
-        $safeConfig = $config !== false && is_dir($config) && is_writable($config);
-        $check('config_writable', 'Private configuration directory writable', $safeConfig, 'The config/ directory must be writable by PHP to store database credentials and the private application key.');
+        $safeConfig = $config !== false && !is_link($this->root . '/config')
+            && is_dir($config) && is_writable($config) && !$insidePublic($config);
+        $check('config_writable', 'Private configuration directory writable', $safeConfig,
+            'The config/ directory must be real, private, writable and outside public/ (no symlinks).');
 
-        $expectedDocroot = realpath($this->root . '/public');
         $actualDocroot = $documentRoot === null ? false : realpath($documentRoot);
         $public = $this->root . '/public';
         $apache = $public . '/.htaccess';
