@@ -20,7 +20,7 @@ try {
 <button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
 <button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
-</form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><output id="result">NOT RUN</output><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
+</form></section><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
 (async () => {
     const q=s=>document.querySelector(s);
@@ -154,6 +154,12 @@ try {
         Array.from(q('.visual-nav-item').querySelectorAll('button')).find(b=>b.textContent==='Remove').click();
         check(navItems().length===1&&navItems()[0].page_id===99&&!('parent_id' in navItems()[0]),'removing parent promotes children');
 
+        const dropdown=q('.site-nav-dropdown');
+        check(!dropdown.open,'public dropdown initially closed');
+        dropdown.querySelector('summary').click();
+        check(dropdown.open&&getComputedStyle(dropdown.querySelector('.site-nav-children')).display!=='none','native dropdown opens on activation');
+        dropdown.querySelector('summary').click();
+        check(!dropdown.open,'native dropdown closes on second activation');
         result.textContent='VISUAL_BROWSER_PASS';
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
