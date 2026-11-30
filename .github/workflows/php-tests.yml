@@ -56,6 +56,8 @@ jobs:
         run: php tests/signed_source_update_preview_tests.php
       - name: Private signed source staging with no live-site writes
         run: php tests/private_source_stage_tests.php
+      - name: Exact predecessor source mutation and inverse tests
+        run: php tests/rehearsal_source_mutation_tests.php
       - name: Independently verify complete private source stage and reject tampering
         run: php tests/private_source_stage_verifier_tests.php
       - name: Signed runtime transition, rollback material and independent runtime stage integrity
