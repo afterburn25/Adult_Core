@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import {createHash,webcrypto} from 'node:crypto';
+if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});
 import '../public/assets/private-mp4-download.js';
 const {assemble}=globalThis.AdultCorePrivateDownload;
 const origin='https://fixture.test',path='/downloads/42/video.mp4';
 const source=new Uint8Array(4194304+19);
 for(let i=0;i<source.length;i++)source[i]=i%251;
+const digest=createHash('sha256').update(source).digest('hex');
 const calls=[];
 const fetcher=async(url,opts)=>{
     assert.equal(url,origin+path);
@@ -19,7 +22,7 @@ const fetcher=async(url,opts)=>{
     const bytes=source.slice(start,end+1);
     return {status:206,url,redirected:false,
         headers:new Headers({'content-type':'video/mp4','content-range':'bytes '+start+'-'+end+'/'+source.length,
-            'content-length':String(bytes.length)}),
+            'content-length':String(bytes.length),'x-ac-download-sha256':digest}),
         body:new ReadableStream({start(c){c.enqueue(bytes);c.close();}})};
 };
 const blob=await assemble(origin,path,{fetcher});
@@ -42,6 +45,8 @@ for(const alter of [
     r=>{r.headers.set('content-range','bytes 0-0/67108865');return r;},
     r=>{r.headers.set('content-length','2');return r;},
     r=>{r.headers.delete('content-range');return r;},
+    r=>{r.headers.delete('x-ac-download-sha256');return r;},
+    r=>{r.headers.set('x-ac-download-sha256','a'.repeat(63));return r;},
     r=>{r.body=new ReadableStream({start(c){c.close();}});return r;},
     r=>{r.body=new ReadableStream({start(c){c.enqueue(new Uint8Array(2));c.close();}});return r;}
 ]){
@@ -59,6 +64,20 @@ await assert.rejects(assemble(origin,path,{fetcher:async(u,o)=>{
     return r;
 }}));
 assert.equal(requests,2,'changed size stops assembly');
+requests=0;
+await assert.rejects(assemble(origin,path,{fetcher:async(u,o)=>{
+    const r=await fetcher(u,o);
+    if(++requests===2)r.headers.set('x-ac-download-sha256','0'.repeat(64));
+    return r;
+}}));
+assert.equal(requests,2,'Same-length replacement identity stops assembly');
+requests=0;
+await assert.rejects(assemble(origin,path,{fetcher:async(u,o)=>{
+    const r=await fetcher(u,o);
+    if(++requests===1)r.body=new ReadableStream({start(c){c.enqueue(new Uint8Array([255]));c.close();}});
+    return r;
+}}));
+assert.equal(requests,3,'Whole-object digest detects changed bytes despite matching headers');
 const abort=new AbortController();
 abort.abort();
 await assert.rejects(assemble(origin,path,{signal:abort.signal,fetcher:()=>{throw Error('must not fetch');}}));
