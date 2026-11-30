@@ -1891,6 +1891,22 @@ try {
         $event=static fn(string $id,string $type)=>$billing->applyVerifiedPeriod('sandbox',$id,'subscription.payment.'.$type,
             hash('sha256',$id),'fixture-subscription','fixture-invoice',$from,$until,999,'USD');
         $event('fixture-confirm','confirmed');
+        $history=new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo,true);
+        $disabledHistory=new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo);
+        $rows=$history->forMember($videoMember);
+        if(!is_array($rows)||count($rows)!==1||$rows[0]['payment_state']!=='paid'
+            ||array_key_exists('payment_ref',$rows[0])||array_key_exists('subscription_ref',$rows[0])
+            ||$disabledHistory->forMember($videoMember)!==null||$history->forMember(999999999)!==[])
+            throw new RuntimeException('Verified subscription history isolation failed.');
+        $historyHtml=\AdultCore\Membership\VerifiedSubscriptionSummary::render($rows,null,true);
+        if(!str_contains($historyHtml,'Within verified paid period')
+            ||str_contains($historyHtml,'fixture-invoice')||str_contains($historyHtml,'fixture-subscription')
+            ||\AdultCore\Membership\VerifiedSubscriptionSummary::render($rows)!=='')
+            throw new RuntimeException('Verified subscription summary rendering exposed provider identity or enabled default.');
+        $pdo->beginTransaction();
+        try{if($history->forMember($videoMember)!==null)throw new RuntimeException('Stale billing snapshot disclosed history.');}
+        finally{$pdo->rollBack();}
+
         if(!$strictPolicy->canView($videoMember,$contentId)||!$strictFilter($videoAsset)
             ||!$hasVideo($strictLibrary->detail($videoMember,$contentId,$strictFilter))
             ||!in_array($contentId,array_column($strictLibrary->visible($videoMember),'id'),true))
@@ -1903,6 +1919,10 @@ try {
             throw new RuntimeException('Verified payment bypassed revoked consent.');
         $pdo->prepare("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=?")->execute([$contentId]);
         $event('fixture-refund','refunded');
+        $refundHtml=\AdultCore\Membership\VerifiedSubscriptionSummary::render($history->forMember($videoMember),null,true);
+        if(!str_contains($refundHtml,'Refund recorded')||str_contains($refundHtml,'Within verified paid period'))
+            throw new RuntimeException('Refund status was not reflected in private billing history.');
+
         if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset)
             ||$strictLibrary->detail($videoMember,$contentId,$strictFilter)!==null
             ||in_array($contentId,array_column($strictLibrary->visible($videoMember),'id'),true))
