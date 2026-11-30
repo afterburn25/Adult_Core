@@ -37,8 +37,9 @@ final class MemberSubscriptionSummary
     }
 
     /** Always label locally stored states as records, never verified payments. */
-    public static function render(array $records): string
+    public static function render(array $records,?\DateTimeImmutable $now=null): string
     {
+        $now??=new \DateTimeImmutable('now',new \DateTimeZone('UTC'));
         $html='<section class="panel"><h2>Membership records</h2>'
             .'<p class="muted">These are locally recorded subscription states, not proof of a completed payment. '
             .'Content access also requires verified age, performer consent, moderation approval and any applicable '
@@ -46,21 +47,40 @@ final class MemberSubscriptionSummary
         if ($records===[]) {
             return $html.'<p>No membership records are linked to this account.</p></section>';
         }
-        $html.='<table class="page-table"><thead><tr>'
-            .'<th>Tier</th><th>Recorded state</th><th>Tier access setting</th><th>Period (UTC)</th>'
-            .'</tr></thead><tbody>';
-        foreach (array_slice($records,0,20) as $record) {
+        $records=array_slice($records,0,20);
+        $html.='<p>Showing up to 20 of your most recent membership records.</p>';
+        foreach ($records as $record) {
             if (!is_array($record)) continue;
             $name=self::e((string)($record['name']??''));
             $status=self::e((string)($record['status']??'unknown'));
-            $starts=self::e((string)($record['starts_at']??''));
-            $ends=self::e((string)($record['expires_at']??''));
+            $starts=(string)($record['starts_at']??'');
+            $ends=(string)($record['expires_at']??'');
             $tier=(int)($record['is_active']??0)===1
                 ? 'Enabled (other checks still apply)' : 'Disabled for access';
-            $html.='<tr><td>'.$name.'</td><td>'.$status.'</td><td>'.$tier.'</td>'
-                .'<td>'.$starts.' – '.$ends.'</td></tr>';
+            $period=self::period($starts,$ends,$now);
+            $html.='<article class="panel"><h3>'.$name.'</h3><dl>'
+                .'<dt>Recorded state</dt><dd>'.$status.'</dd>'
+                .'<dt>Tier access setting</dt><dd>'.$tier.'</dd>'
+                .'<dt>Recorded period</dt><dd>'.self::e($period).'</dd>'
+                .'<dt>Starts (UTC)</dt><dd>'.self::e($starts).'</dd>'
+                .'<dt>Ends (UTC)</dt><dd>'.self::e($ends).'</dd>'
+                .'</dl></article>';
         }
-        return $html.'</tbody></table></section>';
+        return $html.'</section>';
+    }
+
+    private static function period(string $starts,string $ends,\DateTimeImmutable $now):string
+    {
+        $parse=static function(string $value):?\DateTimeImmutable{
+            if(!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D',$value))return null;
+            $date=\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$value,new \DateTimeZone('UTC'));
+            return $date!==false&&$date->format('Y-m-d H:i:s')===$value?$date:null;
+        };
+        $start=$parse($starts);$end=$parse($ends);
+        if($start===null||$end===null||$end<=$start)return 'Invalid recorded period';
+        if($now<$start)return 'Recorded period has not started';
+        if($now>=$end)return 'Recorded period has ended';
+        return 'Within recorded period (not access approval)';
     }
 
     private static function e(string $value): string
