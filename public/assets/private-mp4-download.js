@@ -13,6 +13,7 @@
         if(typeof origin!=='string'||new URL(origin).origin!==origin
             ||!/^https?:\/\//.test(origin)
             ||(root.location&&root.location.origin!==origin)
+            ||!root.crypto?.subtle
             ||typeof path!=='string'||pathPattern.exec(path)?.[0]!==path)
             throw new Error('Invalid private download request');
         const url=origin+path;
@@ -21,7 +22,7 @@
         if(signal?.aborted)abort();
         signal?.addEventListener('abort',abort,{once:true});
         const parts=[];
-        let total=null;
+        let total=null,identity=null;
         async function read(start,end){
             if(controller.signal.aborted)throw new Error('Private download canceled');
             const timer=setTimeout(abort,30000);
@@ -41,6 +42,10 @@
                 if(size<12||size>MAX||end>=size||(total!==null&&size!==total)
                     ||response.headers.get('content-length')!==String(length))
                     throw new Error('Invalid private download length');
+                const digest=response.headers.get('x-ac-download-sha256')||'';
+                if(!/^[a-f0-9]{64}$/.test(digest)||digest.length!==64||(identity!==null&&digest!==identity))
+                    throw new Error('Private download identity changed');
+                identity=digest;
                 total=size;
                 const bytes=new Uint8Array(length);
                 const reader=response.body.getReader();
@@ -69,6 +74,9 @@
             if(controller.signal.aborted)throw new Error('Private download canceled');
             const blob=new Blob(parts,{type:'video/mp4'});
             if(blob.size!==total)throw new Error('Incomplete private download');
+            const digest=await root.crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+            const actual=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+            if(controller.signal.aborted||actual!==identity)throw new Error('Private download integrity failed');
             return blob;
         }catch(_){
             abort();
