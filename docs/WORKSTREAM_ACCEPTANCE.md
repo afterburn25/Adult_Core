@@ -1,3 +1,9 @@
+## Gate 8 — installed Firefox playback (development)
+
+The disposable Pro fixture also drives a real headless Firefox through its local W3C WebDriver before Chromium withdraws consent. It checks the actual authenticated PHP gallery, responsive player, initial absence of source, explicit preparation and focus, and decodes the generated H.264 test pattern with the pinned runtime. CI requires Firefox and geckodriver; no external browser service is used. This is a development acceptance candidate, not Safari, actual VPS or independent production certification.
+
+---
+
 ## Gate 8 — installed Pro synthetic playback (development)
 
 An isolated disposable Pro installation with the exact pinned runtime generates eight seconds of geometric H.264 test patterns via FFmpeg. A test-only CLI scoped to the fresh loopback CI installation binds the sealed private HLS inventory and normalized MP4 through the real binding API. Synthetic member/consent records are strictly fixtures, not provider evidence. Chromium opens the real authenticated gallery, explicitly prepares the player, checks focus and responsive geometry, then decodes frames from actual authorized PHP delivery. The Chromium fixture holds a subsequent real segment request at the browser network boundary until frames decode, withdraws synthetic consent through the isolated CLI while playback is active, then releases the original request unchanged. It requires actual PHP HTTP 404, paused playback, cleared source and terminal unavailable status. Subsequent gallery, playlist and segment denial is checked independently. This cannot recall bytes already delivered to the browser. Firefox/Safari on actual hosts, real provider and merchant acceptance remain open. CI verification is pending.
