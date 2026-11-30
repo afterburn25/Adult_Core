@@ -9,7 +9,7 @@
      * URLs, localStorage, persistent partial data, or automatic retries.
      * Caller must supply a user-initiated action and handle cancellation.
      */
-    async function assemble(origin,path,{signal,fetcher=root.fetch.bind(root)}={}){
+    async function assemble(origin,path,{signal,onProgress,fetcher=root.fetch.bind(root)}={}){
         if(typeof origin!=='string'||new URL(origin).origin!==origin
             ||!/^https?:\/\//.test(origin)
             ||(root.location&&root.location.origin!==origin)
@@ -68,8 +68,10 @@
             // The authorized one-byte probe reveals total size only after
             // server checks. All following requests are explicit bounded ranges.
             parts.push(await read(0,0));
+            if(typeof onProgress==='function')onProgress(1,total);
             for(let start=1;start<total;start+=CHUNK){
                 parts.push(await read(start,Math.min(total-1,start+CHUNK-1)));
+                if(typeof onProgress==='function')onProgress(Math.min(total,start+CHUNK),total);
             }
             if(controller.signal.aborted)throw new Error('Private download canceled');
             const blob=new Blob(parts,{type:'video/mp4'});
