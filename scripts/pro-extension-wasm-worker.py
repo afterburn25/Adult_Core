@@ -8,10 +8,14 @@ import os
 import re
 import sys
 import time
+import stat
+import fcntl
 
 MAX_MODULE = 32_768
 MAX_REQUEST = 46_000
 FUEL = 50_000
+MAX_RECEIPTS = 4096
+REPLAY_RETENTION = 300
 
 
 def unique_pairs(pairs):
@@ -40,6 +44,58 @@ def authenticate(request, key):
     if type(request["mac"]) is not str or not hmac.compare_digest(expected, request["mac"]):
         raise ValueError("invalid request authentication")
     return {k: request[k] for k in ("schema", "module", "args")}
+
+
+def reserve_request(request, key):
+    """Persist a consumed request ID before execution, across worker restarts.
+
+    The operator supplies an already provisioned private directory, outside
+    the application tree. Serialize admission and bounded expiry on its inode.
+    No failure (including a guest trap) releases a consumed request.
+    """
+    path = os.environ.pop("AC_PRO_GUEST_REPLAY_DIR", "")
+    if not os.path.isabs(path) or os.path.realpath(path) != path:
+        raise ValueError("private canonical replay directory required")
+    directory = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError("unsafe replay directory")
+        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        now = int(time.time())
+        # Check freshness again under the lock before any reservation.
+        if abs(now - request["issued_at"]) > 60:
+            raise ValueError("expired request")
+        scope = hmac.new(key, b"adult-core-pro-guest-replay-v1", hashlib.sha256).hexdigest()[:32]
+        name = scope + "-" + request["id"]
+        active = 0
+        scanned = 0
+        for entry in os.scandir(directory):
+            scanned += 1
+            if scanned > MAX_RECEIPTS * 2:
+                raise ValueError("replay directory exceeds scan limit")
+            if not re.fullmatch(r"[a-f0-9]{32}-[a-f0-9]{32}", entry.name):
+                raise ValueError("unexpected replay record")
+            info = entry.stat(follow_symlinks=False)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                    or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1
+                    or info.st_size != 0 or info.st_mtime > now + 60):
+                raise ValueError("unsafe replay record")
+            if info.st_mtime < now - REPLAY_RETENTION:
+                os.unlink(entry.name, dir_fd=directory)
+            else:
+                active += 1
+        if active >= MAX_RECEIPTS:
+            raise ValueError("replay capacity exhausted")
+        receipt = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                          0o600, dir_fd=directory)
+        try:
+            os.fsync(receipt)
+        finally:
+            os.close(receipt)
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def authenticate_result(request, response, key):
@@ -101,7 +157,9 @@ def main():
         if not re.fullmatch(r"[a-f0-9]{64}", key_hex):
             raise ValueError("worker key required")
         key = bytes.fromhex(key_hex)
-        response = execute(authenticate(request, key))
+        authenticated = authenticate(request, key)
+        reserve_request(request, key)
+        response = execute(authenticated)
         print(json.dumps(authenticate_result(request, response, key), separators=(",", ":")))
         return 0
     except Exception:

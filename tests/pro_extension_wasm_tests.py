@@ -6,6 +6,8 @@ import pathlib
 import secrets
 import subprocess
 import sys
+import tempfile
+import concurrent.futures
 
 import wasmtime
 
@@ -23,7 +25,9 @@ if($argv[2]==='request'){
     echo json_encode(\AdultCore\Package\ProGuestProtocol::verifyResult($data['request'],$data['result'],$key),JSON_THROW_ON_ERROR);
 }
 '''
-ENV = dict(os.environ, AC_PRO_GUEST_PROTOCOL_KEY=KEY)
+REPLAY = tempfile.TemporaryDirectory(prefix='ac-guest-replay-')
+ENV = dict(os.environ, AC_PRO_GUEST_PROTOCOL_KEY=KEY,
+           AC_PRO_GUEST_REPLAY_DIR=REPLAY.name)
 
 
 def php(mode, data):
@@ -89,4 +93,20 @@ changed = json.loads(response.stdout)
 changed["result"] = not changed["result"]
 assert php("verify", {"request": request, "result": json.dumps(changed)}).returncode != 0
 assert php("verify", {"request": request_for(valid), "result": response.stdout}).returncode != 0
-print("Passed authenticated PHP/Python guest protocol, ABI, import, resource and trap tests.")
+assert send(request).returncode != 0, "Replay after process restart accepted"
+race = request_for(valid)
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    outcomes = list(pool.map(send, [race, race]))
+assert sorted(x.returncode == 0 for x in outcomes) == [False, True]
+trap = request_for('(module ' + abi + 'unreachable))')
+assert send(trap).returncode != 0
+assert send(trap).returncode != 0
+assert len(list(pathlib.Path(REPLAY.name).glob("*-" + trap["id"]))) == 1
+unsafe = pathlib.Path(REPLAY.name) / "unsafe-link"
+unsafe.symlink_to("/dev/null")
+assert send(request_for(valid)).returncode != 0
+unsafe.unlink()
+assert send(request_for(valid), dict(ENV, AC_PRO_GUEST_REPLAY_DIR="/tmp")).returncode != 0
+assert send(request_for(valid)).returncode == 0
+REPLAY.cleanup()
+print("Passed authenticated guest execution, persistent replay denial, concurrent reservation and unsafe-directory tests.")
