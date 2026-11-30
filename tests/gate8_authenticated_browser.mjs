@@ -81,7 +81,71 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='editor'){
+    if(input.mode==='image-editor'){
+        if(!/^[1-9][0-9]{0,15}$/.test(input.assetId))throw Error('Missing disposable image ID');
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/design?frontend=1');
+        const initial=await evaluate(`(()=>{
+            const form=document.querySelector('[data-visual-layout-editor] form');
+            return {revision:Number(form.querySelector('[name=layout_revision]').value),
+                rows:JSON.parse(form.querySelector('[data-layout-json]').value).rows.length};
+        })()`);
+        check(await evaluate(`(()=>{
+            const assets=document.querySelector('[data-layout-assets]');
+            assets.value=${JSON.stringify(input.assetId)};
+            if(assets.value!==${JSON.stringify(input.assetId)})return false;
+            document.querySelector('[data-add-columns="1"]').click();
+            const row=[...document.querySelectorAll('.visual-row')].at(-1);
+            const add=[...row.querySelectorAll('.visual-column button')].find(b=>b.textContent==='+ Image');
+            if(!add)return false;
+            add.click();
+            const last=[...document.querySelectorAll('.visual-row')].at(-1);
+            const width=[...last.querySelectorAll('label')].find(l=>l.firstChild?.textContent==='Image width (%)')?.querySelector('input');
+            if(!width)return false;
+            width.value='60';width.dispatchEvent(new Event('change',{bubbles:true}));
+            return JSON.parse(document.querySelector('[data-layout-json]').value).rows.at(-1).columns[0].elements[0].width===60;
+        })()`),'Insert uploaded image and set initial width');
+        const item=()=>evaluate('JSON.parse(document.querySelector("[data-layout-json]").value).rows.at(-1).columns[0].elements[0]');
+        await until(async()=>await evaluate(`(()=>{
+            const image=[...document.querySelectorAll('.visual-row')].at(-1).querySelector('.visual-image');
+            return image?.complete&&image.naturalWidth===2;
+        })()`),'Private uploaded image did not decode');
+        async function drag(label,dx,dy){
+            const rect=await evaluate(`(()=>{
+                const row=[...document.querySelectorAll('.visual-row')].at(-1);
+                const handle=[...row.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)});
+                handle.scrollIntoView({block:'center',inline:'center'});
+                const box=handle.getBoundingClientRect();
+                return {x:box.left+box.width/2,y:box.top+box.height/2,stage:row.querySelector('.visual-image-placement-stage').clientWidth};
+            })()`);
+            const x=Math.round(rect.x),y=Math.round(rect.y),delta=Math.round(dx*rect.stage);
+            check(rect.stage>0&&x>0&&x+delta>0&&x+delta<1280&&y>0&&y+dy<900,'Drag points within browser viewport');
+            await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+            await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+            await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+delta,y:y+dy,button:'left',buttons:1});
+            await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:x+delta,y:y+dy,button:'left',buttons:0,clickCount:1});
+            return delta;
+        }
+        const delta=await drag('↔ Drag image position',0.025,12);
+        const moved=await item();
+        check(moved.offset_x===Math.min(48,delta)&&moved.offset_y===12,'Native pointer drag updates image placement');
+        await drag('↘ Resize image',0.15,0);
+        const resized=await item();
+        check(resized.width>=74&&resized.width<=76&&resized.asset_id===Number(input.assetId),'Native pointer resize updates image width');
+        await evaluate('document.querySelector("[data-layout-save]").click()');
+        await until(async()=>{
+            try{return await evaluate('new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}
+            catch{return false;}
+        },'Image draft did not save');
+        await visit('/admin/design?frontend=1');
+        const restored=await item();
+        check(restored.width===resized.width&&restored.offset_x===moved.offset_x&&restored.offset_y===12
+            &&restored.asset_id===Number(input.assetId),'Image dimensions and placement survive reload');
+        check(await evaluate('Number(document.querySelector("[data-visual-layout-editor] [name=layout_revision]").value)==='+String(initial.revision+1)),'Image draft advances revision');
+        await visit('/');
+        check(await evaluate(`![...document.images].some(img=>img.getAttribute('src')==='/design/asset/${input.assetId}'||img.getAttribute('src')==='/admin/design/asset/${input.assetId}') && !document.querySelector('[data-visual-layout-editor]')`),'Private image draft remains absent publicly');
+        console.log('Gate 8 disposable native image drag/resize: '+checks+' checks.');
+    }else if(input.mode==='editor'){
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
         await visit('/admin/design?frontend=1');
         await until(async()=>await evaluate('!!document.querySelector("[data-add-columns]") && !!document.querySelector("[data-layout-json]")'),'Editor unavailable');
