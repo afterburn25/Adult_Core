@@ -388,6 +388,53 @@ try {
     if(!link($guestFixture.'/payload/guest.wasm',$alias))throw new RuntimeException('Guest hardlink fixture failed.');
     try{expectRefusal('Linked installed guest refused',fn()=>$verifier->verifyInstalled($guestFixture));}
     finally{unlink($alias);}
+    // Synthetic capability and signed Pro state exercise the permission
+    // boundary without exposing a production worker or using real keys.
+    $guestCaps=array_merge($caps,['pro_guest_wasm']);
+    $savedCoreFiles=[];
+    foreach(['config/license.php','storage/install-state.json','storage/license-cache.json'] as $name){
+        $savedCoreFiles[$name]=file_get_contents($root.'/'.$name);
+    }
+    $guestKey=bin2hex(random_bytes(32));$dispatchCount=0;
+    $transport=static function(array $request)use($guestKey,&$dispatchCount):string{
+        ++$dispatchCount;
+        $mac=hash_hmac('sha256',"adult-core-pro-guest-result-v1\n".$request['id']."\n".$request['mac']."\n1",hex2bin($guestKey));
+        return json_encode(['schema'=>'adult-core-pro-extension-wasm-result-v1','id'=>$request['id'],
+            'request_mac'=>$request['mac'],'result'=>true,'mac'=>$mac],JSON_THROW_ON_ERROR);
+    };
+    try{
+        $store->install($guestZip,'pro',$guestCaps);
+        $store->changeStatus('module','wasm-fixture',true,'pro',$guestCaps);
+        $guestDigest=hash_file('sha256',$root.'/storage/packages/modules/wasm-fixture/package.json');
+        expectRefusal('Signed Lite site cannot approve Pro guest',fn()=>$store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test'));
+        $proSku=\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE;
+        file_put_contents($root.'/config/license.php','<?php return '.var_export([
+            'license_key'=>'ABCD-EF12-3456-7890','domain'=>'example.test','sku'=>$proSku,'edition'=>'pro','term'=>'once'
+        ],true).';');
+        file_put_contents($installedState,\AdultCore\Installer\InstallationState::encode('pro',$siteSecret));
+        file_put_contents($coreCache,\AdultCore\Licensing\LicenseState::encode(
+            'ABCD-EF12-3456-7890','example.test',$siteSecret,'valid',time(),time(),$proSku));
+        $evaluate=fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$guestCaps,'example.test',$guestKey,$transport);
+        expectRefusal('Enabled executable package alone cannot dispatch',$evaluate);
+        expectRefusal('Stale guest digest cannot be approved',fn()=>$store->setProGuestGrant('wasm-fixture','1.0.0',str_repeat('0',64),true,$guestCaps,'example.test'));
+        $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test');
+        verifyPackageTest('Approved current Pro guest dispatches authenticated request',$evaluate()===true&&$dispatchCount===1);
+        expectRefusal('Missing worker capability blocks dispatch',fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$caps,'example.test',$guestKey,$transport));
+        expectRefusal('Wrong license host blocks dispatch',fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$guestCaps,'other.test',$guestKey,$transport));
+        file_put_contents($root.'/storage/.source-update-maintenance','fixture');
+        try{expectRefusal('Maintenance blocks guest dispatch',$evaluate);}
+        finally{unlink($root.'/storage/.source-update-maintenance');}
+        $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,false,$guestCaps,'example.test');
+        expectRefusal('Revocation blocks guest dispatch',$evaluate);
+        $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test');
+        $store->changeStatus('module','wasm-fixture',false,'pro',$guestCaps);
+        $store->changeStatus('module','wasm-fixture',true,'pro',$guestCaps);
+        expectRefusal('Reenable does not revive old executable permission',$evaluate);
+        $store->changeStatus('module','wasm-fixture',false,'pro',$guestCaps);
+        verifyPackageTest('Denied requests never reached synthetic worker',$dispatchCount===1);
+    }finally{
+        foreach($savedCoreFiles as $name=>$bytes)file_put_contents($root.'/'.$name,$bytes);
+    }
     $badGuests=[];
     $undeclared=$guestManifest;unset($undeclared['pro_guest_api']);
     $badGuests[]=[$undeclared,['guest.wasm'=>$guestBytes]];
