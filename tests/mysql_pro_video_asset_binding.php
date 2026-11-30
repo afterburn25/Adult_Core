@@ -296,6 +296,42 @@ try{
     $segment=$httpRequest('/video/'.$id.'/low/seg-00000.ts');
     $check($segment===['code'=>200,'bytes'=>str_repeat("\x47",188)],
         'Authenticated HTTP controller emits exact private HLS segment bytes');
+    // Internal opt-in only: HTTP controller remains default-off even with a
+    // confirmed synthetic purchase and a fully registered approved asset.
+    $pdo->exec("UPDATE ac_content SET visibility='purchase' WHERE id=42");
+    $purchase->register('sandbox','video-order','video-payment',17,42,1499,'USD');
+    $purchasedDelivery=new PrivateVideoDelivery($root,$pdo,true);
+    $purchaseEmissions=[];
+    $purchaseEmit=static function(string $bytes,string $mime)use(&$purchaseEmissions):void{
+        $purchaseEmissions[]=[$bytes,$mime];
+    };
+    $deliverPurchase=static fn()=>$purchasedDelivery->deliverHls($url,$memberId,$generation,$purchaseEmit);
+    $reject($deliverPurchase,'Pending one-time purchase cannot emit a playlist');
+    $check($purchaseEmissions===[],'Pending purchase emitted no bytes');
+    $purchase->applyVerified('sandbox','video-confirm','payment.confirmed',hash('sha256','video-confirm'),
+        'video-order','video-payment',1499,'USD');
+    $deliverPurchase();
+    $check($purchaseEmissions===[[$master,'application/vnd.apple.mpegurl']],
+        'Opted-in purchased video emits exact registered playlist');
+    $check($httpRequest($url)===['code'=>404,'bytes'=>''],
+        'Public-facing HTTP controller remains default-off for purchases');
+    $purchasedDelivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$purchaseEmit);
+    $check($purchaseEmissions[1]===[str_repeat("\x47",188),'video/mp2t'],
+        'Opted-in purchased video emits verified segment bytes');
+    $reject(static fn()=>$purchasedDelivery->deliverHls($url,$memberId,$generation+1,$purchaseEmit),
+        'Paid purchase does not bypass session generation');
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=42");
+    $reject($deliverPurchase,'Paid purchase does not bypass withdrawn performer consent');
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=42");
+    $purchase->applyVerified('sandbox','video-chargeback','payment.chargeback',hash('sha256','video-chargeback'),
+        'video-order','video-payment',1499,'USD');
+    $reject($deliverPurchase,'Chargeback immediately denies purchased playlist');
+    $reject(static fn()=>$purchasedDelivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$purchaseEmit),
+        'Chargeback immediately denies purchased segment');
+    $check(count($purchaseEmissions)===2,'All negative purchased delivery cases emitted no additional bytes');
+    $pdo->exec("UPDATE ac_content SET visibility='members' WHERE id=42");
+    $check($httpRequest($url)===['code'=>200,'bytes'=>$master],
+        'Existing members-only HTTP video remains unchanged');
     $head=$httpRequest($url,'HEAD');
     $check($head===['code'=>405,'bytes'=>''],
         'HEAD never exposes a protected HLS response');
