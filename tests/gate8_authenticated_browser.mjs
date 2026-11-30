@@ -81,7 +81,36 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='image-editor'){
+    if(input.mode==='playback'){
+        if(!/^\/members\/library\/[1-9][0-9]{0,17}$/.test(input.gallery)||!Number.isSafeInteger(input.asset)||input.asset<1)
+            throw Error('Invalid synthetic gallery fixture');
+        await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        await visit(input.gallery);
+        const state=await evaluate(`(()=>{
+            const figure=document.querySelector('[data-private-hls]');
+            const video=figure?.querySelector('video'),button=figure?.querySelector('button');
+            return {path:figure?.dataset.privateHls,enabled:!!button&&!button.disabled,source:video?.hasAttribute('src'),
+                sourceChild:!!video?.querySelector('source'),overflow:document.documentElement.scrollWidth>innerWidth+1};
+        })()`);
+        check(state.path==='/video/'+input.asset+'/master.m3u8'&&state.enabled&&!state.source&&!state.sourceChild&&!state.overflow,
+            'Installed gallery renders responsive explicit preparation control without automatic source');
+        await evaluate(`(()=>{
+            const figure=document.querySelector('[data-private-hls]');
+            const video=figure.querySelector('video'),button=figure.querySelector('button');
+            video.muted=true;button.focus();button.click();
+        })()`);
+        await until(async()=>await evaluate(`document.querySelector('[data-private-hls] [role=status]').textContent.startsWith('Video ready')`),
+            'Installed authenticated HLS player did not become ready');
+        check(await evaluate('document.activeElement===document.querySelector("[data-private-hls] video")'),'Preparation moves focus to video');
+        check(await evaluate(`document.querySelector('[data-private-hls] video').play().then(()=>true,()=>false)`),'Installed video play accepted');
+        await until(async()=>await evaluate(`(()=>{
+            const video=document.querySelector('[data-private-hls] video');
+            return video.currentTime>0.5&&video.videoWidth===320;
+        })()`),'Installed authorized synthetic video did not decode');
+        checks++;
+        await evaluate('document.querySelector("[data-private-hls] video").pause()');
+        console.log('Gate 8 installed Pro Chromium HLS: '+checks+' checks.');
+    }else if(input.mode==='image-editor'){
         if(!/^[1-9][0-9]{0,15}$/.test(input.assetId))throw Error('Missing disposable image ID');
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
         await visit('/admin/design?frontend=1');
