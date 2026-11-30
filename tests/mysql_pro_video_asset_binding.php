@@ -323,15 +323,37 @@ try{
     $pdo->exec("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=42");
     $reject($deliverPurchase,'Paid purchase does not bypass withdrawn performer consent');
     $pdo->exec("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=42");
+    $rangeEmissions=[];
+    $rangeEmit=static function(string $bytes,int $offset,int $total)use(&$rangeEmissions):void{
+        $rangeEmissions[]=[$bytes,$offset,$total];
+    };
+    $start=VideoAssetBinding::CHUNK-4;$end=VideoAssetBinding::CHUNK+3;
+    $deliverRange=static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit);
+    $reject(static fn()=>$delivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit),
+        'Default-off delivery cannot expose purchased MP4 bytes');
+    $deliverRange();
+    $check($rangeEmissions===[[substr($mp4,$start,8),$start,strlen($mp4)]],
+        'Purchased cross-chunk range returns exact verified bytes and bounds');
+    $reject(static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,0,VideoAssetBinding::CHUNK,$rangeEmit),
+        'Oversized range refused');
+    $reject(static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,strlen($mp4),strlen($mp4),$rangeEmit),
+        'Out-of-object range refused');
+    $write($dir.'/'.$download.'.mp4',substr($mp4,0,-1).'Z');
+    $reject($deliverRange,'Corrupted intersecting chunk outside selected bytes still denies range');
+    $write($dir.'/'.$download.'.mp4',$mp4);
+    $check(count($rangeEmissions)===1,'Denied ranges never emit partial bytes or metadata');
     $purchase->applyVerified('sandbox','video-chargeback','payment.chargeback',hash('sha256','video-chargeback'),
         'video-order','video-payment',1499,'USD');
     $reject($deliverPurchase,'Chargeback immediately denies purchased playlist');
     $reject(static fn()=>$purchasedDelivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$purchaseEmit),
         'Chargeback immediately denies purchased segment');
     $check(count($purchaseEmissions)===2,'All negative purchased delivery cases emitted no additional bytes');
+    $reject($deliverRange,'Chargeback immediately denies MP4 range');
+    $check(count($rangeEmissions)===1,'Chargeback range emits nothing');
     $pdo->exec("UPDATE ac_content SET visibility='members' WHERE id=42");
     $check($httpRequest($url)===['code'=>200,'bytes'=>$master],
         'Existing members-only HTTP video remains unchanged');
+    $reject($deliverRange,'Member-only playback access does not authorize purchased downloads');
     $head=$httpRequest($url,'HEAD');
     $check($head===['code'=>405,'bytes'=>''],
         'HEAD never exposes a protected HLS response');
