@@ -212,6 +212,8 @@ try {
     }
 
     // A Pro key cannot silently install Lite just because the host lacks a Pro agent.
+    chmod($root.'/storage',0755);
+    clearstatcache(true,$root.'/storage');
     try {
         (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
             static function(string $body): array {
@@ -222,7 +224,8 @@ try {
         )))->install($inputs, 'lite');
         throw new RuntimeException('Pro license was allowed to downgrade to Lite.');
     } catch (RuntimeException $error) {
-        if (!str_contains($error->getMessage(), 'lacks required capabilities:')) throw $error;
+        if (!str_contains($error->getMessage(), 'lacks required capabilities:')
+            || !str_contains($error->getMessage(), 'pro_private_storage_permissions')) throw $error;
     }
     Schema::assertFresh($pdo); // A Pro license on Lite capabilities must leave no tables.
 
@@ -2721,6 +2724,27 @@ try {
         ->manifest('pro')['required_capabilities'];
     $capabilityProbe=static fn():array=>$capabilities;
     $normalUpgrade=new \AdultCore\Licensing\EditionUpgrade($root,$proClient,$capabilityProbe);
+    $priorUpgradeState=file_get_contents($root.'/storage/install-state.json');
+    chmod($root.'/storage',0755);
+    try {
+        if(!in_array('pro_private_storage_permissions',$normalUpgrade->prerequisites(),true))
+            throw new RuntimeException('Unsafe Pro upgrade storage prerequisite missing.');
+        try {
+            $normalUpgrade->upgrade($proKey,'127.0.0.1');
+            throw new RuntimeException('Unsafe storage allowed Pro upgrade.');
+        } catch (RuntimeException $error) {
+            if(!str_contains($error->getMessage(),'pro_private_storage_permissions'))throw $error;
+        }
+        if($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+            ||file_get_contents($root.'/storage/install-state.json')!==$priorUpgradeState
+            ||file_exists($root.'/storage/.edition-upgrade-pending')
+            ||file_exists($root.'/storage/.edition-upgrade-backup'))
+            throw new RuntimeException('Refused unsafe-storage upgrade altered installed state.');
+    } finally {
+        chmod($root.'/storage',0700);
+        clearstatcache(true,$root.'/storage');
+    }
+
     $beforeCount=(int)$pdo->query('SELECT COUNT(*) FROM ac_users')->fetchColumn();
     $beforeTitle=(string)$pdo->query("SELECT title FROM ac_pages WHERE slug='about'")->fetchColumn();
     $beforeTheme=(string)$pdo->query('SELECT theme_key FROM ac_design_settings WHERE id=1')->fetchColumn();
