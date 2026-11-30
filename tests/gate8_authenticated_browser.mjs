@@ -1,5 +1,5 @@
 // Chromium real HTTP acceptance, invoked only inside the disposable SQL fixture.
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -89,7 +89,30 @@ try {
         if(!/^\/members\/library\/[1-9][0-9]{0,17}$/.test(input.gallery)||!Number.isSafeInteger(input.asset)||input.asset<1)
             throw Error('Invalid synthetic gallery fixture');
         await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        // Hold subsequent real segment requests at the browser network boundary.
+        // Release them unchanged after the disposable SQL consent withdrawal.
+        // No fake HTTP responses or injected production endpoint.
+        const held=[],denials=[],segments=[];
+        let released=false,interceptionError=null;
+        const assetPrefix=input.origin+'/video/'+input.asset+'/';
+        ws.addEventListener('message',event=>{
+            const msg=JSON.parse(event.data);
+            if(msg.method==='Network.responseReceived'&&msg.params.response.url.startsWith(assetPrefix)
+                &&msg.params.response.status===404)denials.push(msg.params.response.url);
+            if(msg.method!=='Fetch.requestPaused')return;
+            const {requestId,request}=msg.params;
+            if(!request.url.startsWith(assetPrefix)||!request.url.endsWith('.ts')){
+                send('Fetch.continueRequest',{requestId}).catch(e=>{interceptionError=e;});return;
+            }
+            segments.push(request.url);
+            if(segments.length===1||released){
+                send('Fetch.continueRequest',{requestId}).catch(e=>{interceptionError=e;});
+            }else held.push(requestId);
+        });
+        await send('Network.setCacheDisabled',{cacheDisabled:true});
+        await send('Fetch.enable',{patterns:[{urlPattern:assetPrefix+'*.ts',requestStage:'Request'}]});
         await visit(input.gallery);
+        check(segments.length===0,'No segment requested before explicit preparation');
         const state=await evaluate(`(()=>{
             const figure=document.querySelector('[data-private-hls]');
             const video=figure?.querySelector('video'),button=figure?.querySelector('button');
@@ -112,8 +135,24 @@ try {
             return video.currentTime>0.5&&video.videoWidth===320;
         })()`),'Installed authorized synthetic video did not decode');
         checks++;
-        await evaluate('document.querySelector("[data-private-hls] video").pause()');
-        console.log('Gate 8 installed Pro Chromium HLS: '+checks+' checks.');
+        await until(()=>{if(interceptionError)throw interceptionError;return held.length>0;},'Subsequent segment was not requested');
+        check(await evaluate('!document.querySelector("[data-private-hls] video").paused'),'Playback active before consent withdrawal');
+        const revoke=spawnSync('php',['tests/gate8_pro_pattern_fixture.php','revoke'],{timeout:30000,encoding:'utf8'});
+        check(revoke.status===0,'Disposable CLI consent withdrawal committed');
+        released=true;
+        await Promise.all(held.splice(0).map(requestId=>send('Fetch.continueRequest',{requestId})));
+        await until(async()=>{
+            if(interceptionError)throw interceptionError;
+            return await evaluate(`(()=>{
+                const figure=document.querySelector('[data-private-hls]'),video=figure.querySelector('video');
+                return figure.querySelector('[role=status]').textContent.startsWith('Private video unavailable')
+                    &&video.paused&&!video.hasAttribute('src')&&!video.querySelector('source');
+            })()`);
+        },'Player did not stop and clear source after real authorization denial');
+        await until(()=>denials.some(url=>url.endsWith('.ts')),'Missing actual HTTP 404 segment denial');
+        checks+=2;
+        await send('Fetch.disable');
+        console.log('Gate 8 installed Pro Chromium HLS live consent revocation: '+checks+' checks.');
     }else if(input.mode==='image-editor'){
         if(!/^[1-9][0-9]{0,15}$/.test(input.assetId))throw Error('Missing disposable image ID');
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
