@@ -56,6 +56,12 @@ try{
         'Conflicting payload digest rejected');
     $check($inbox->recordVerified('other_provider',$event,'payment.confirmed',$different),
         'Independent provider event namespace');
+    // Existing schema may be case-insensitive. A distinct provider event
+    // identifier must never be acknowledged as an exact retry.
+    $refuse(static fn()=> $inbox->recordVerified('sandbox',strtoupper($event),'payment.confirmed',$hash),
+        'Case-colliding event ID fails closed');
+    $refuse(static fn()=> $inbox->recordVerified(str_repeat('p',41),$event,'payment.confirmed',$hash),
+        'Provider ID exceeding database column rejected before INSERT IGNORE');
     $check((int)$pdo->query('SELECT COUNT(*) FROM ac_billing_events')->fetchColumn() === 2,
         'Only distinct verified events persisted');
     $row=$pdo->query("SELECT event_type,payload_sha256 FROM ac_billing_events WHERE provider='sandbox'")
