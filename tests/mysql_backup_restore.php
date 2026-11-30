@@ -370,6 +370,40 @@ try{
         $src,$vaultCopy['archive'],$backupKey,null,$pdo
     );
     $matchingBackup=$compareRecovery();
+    mkdir($src.'/src/Support',0700,true);
+    file_put_contents($src.'/src/Support/Autoload.php',
+        '<?php require '.var_export(dirname(__DIR__).'/src/Support/Autoload.php',true).';');
+    $coord=$base.'/coordination';mkdir($coord,0700);
+    $lease=\AdultCore\Release\SourceOperationLease::acquire($src,$coord);
+    $token=$lease['release_token'];
+    $review=static fn(string $provided)=>\AdultCore\Release\SourceBackupEvidence::inspectDuringMaintenance(
+        $src,$coord,$provided,$vaultCopy['archive'],$backupKey,86400,$pdo
+    );
+    $refuse=static function(callable $call,string $label):void{
+        $denied=false;try{$call();}catch(RuntimeException){$denied=true;}
+        verifyRecovery($denied,$label);
+    };
+    try{
+        $refuse(static fn()=>$review($token),'Owned lease alone cannot authorize maintenance backup review');
+        \AdultCore\Release\SourceUpdateMaintenance::begin($src,$coord,$token);
+        try{
+            $refuse(static fn()=>$review(str_repeat('0',64)),'Wrong maintenance token refused');
+            $held=\AdultCore\Database\ProvisioningLock::acquire($pdo);
+            try{$refuse(static fn()=>$review($token),'Busy database mutex refuses coordinated backup scan');$held->assertHeld();}
+            finally{$held->release();}
+            $evidence=$review($token);
+            verifyRecovery($evidence['signed_source_maintenance_owner_verified']===true
+                &&$evidence['cooperating_database_lock_held_at_scan']===true
+                &&$evidence['archived_migration_ledger_matches_at_scan']===true
+                &&$evidence['production_ready']===false
+                &&$evidence['database_writers_quiesced']===false,
+                'Coordinated encrypted backup comparison proves limited maintenance evidence only');
+            $held=\AdultCore\Database\ProvisioningLock::acquire($pdo);$held->release();
+            verifyRecovery((new InstallationGate($src))->status()===InstallationGate::SOURCE_UPDATE_MAINTENANCE,
+                'Read-only review preserves the owned site maintenance marker');
+        }finally{\AdultCore\Release\SourceUpdateMaintenance::end($src,$coord,$token);}
+    }finally{\AdultCore\Release\SourceOperationLease::release($src,$coord,$token);}
+
     verifyRecovery($matchingBackup['archived_migration_ledger_matches_at_scan']===true
         &&$matchingBackup['archived_table_inventory_matches_at_scan']===true
         &&$matchingBackup['database_writers_quiesced']===false
@@ -397,10 +431,7 @@ try{
     // Execute the real scheduled CLI against this disposable installed root.
     // Only its autoloader is forwarded to the checked-out source tree.
     mkdir($src.'/scripts',0700);
-    mkdir($src.'/src/Support',0700,true);
     copy(dirname(__DIR__).'/scripts/backup-job.php',$src.'/scripts/backup-job.php');
-    file_put_contents($src.'/src/Support/Autoload.php',
-        '<?php require '.var_export(dirname(__DIR__).'/src/Support/Autoload.php',true).';');
     $scheduledStage=$base.'/scheduled-stage';
     $scheduledVault=$base.'/scheduled-vault';
     mkdir($scheduledStage,0700);mkdir($scheduledVault,0700);
