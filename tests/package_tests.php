@@ -284,6 +284,39 @@ try {
     verifyPackageTest('Revoked rule grant prevents any panel output',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $store->changeStatus('module','rule-panel',false,'lite',$caps);
 
+    // Pure migration tests exercise signed-schema validation and bounded
+    // same-key enum transformation without executing publisher code.
+    $migrationOld=manifestFixture('mapping-fixture');
+    $migrationOld['extension_api']='admin-info-v1';
+    $migrationOld['files']=[['path'=>'extension.json','sha256'=>str_repeat('a',64)]];
+    $migrationOld['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
+    $migrationNew=$migrationOld;
+    $migrationNew['version']='1.1.0';
+    $migrationNew['admin_info_settings'][0]['choices']=['Compact','Expanded'];
+    $migrationNew['admin_info_migration']=['from_version'=>'1.0.0','preserve'=>[],
+        'map_choices'=>[['key'=>'display_mode','label'=>'Display mode','from'=>'Detailed','to'=>'Expanded']]];
+    $oldDigest=str_repeat('a',64);$newDigest=str_repeat('b',64);
+    $migrationEntry=['admin_info_settings'=>['manifest_sha256'=>$oldDigest,
+        'values'=>['display_mode'=>'Detailed'],'revision'=>str_repeat('c',32)],
+        'admin_info_grant'=>$oldDigest];
+    $migratedChoice=\AdultCore\Package\AdminInfoExtension::migrateSettings(
+        $migrationOld,$migrationNew,$oldDigest,$newDigest,$migrationEntry);
+    verifyPackageTest('Bounded migration maps explicitly saved matching enum only',
+        $migratedChoice['values']===['display_mode'=>'Expanded']
+        &&$migratedChoice['manifest_sha256']===$newDigest
+        &&!isset($migratedChoice['admin_info_grant']));
+    $migrationEntry['admin_info_settings']['values']['display_mode']='Compact';
+    verifyPackageTest('Nonmatching enum migration retains candidate default',
+        \AdultCore\Package\AdminInfoExtension::migrateSettings($migrationOld,$migrationNew,$oldDigest,$newDigest,$migrationEntry)['values']===['display_mode'=>'Compact']);
+    $invalidMigration=$migrationNew;
+    $invalidMigration['admin_info_migration']['preserve']=['display_mode'];
+    expectRefusal('Overlapping migration target refused',fn()=>\AdultCore\Package\AdminInfoExtension::migrationSchema($invalidMigration));
+    $invalidMigration=$migrationNew;
+    $invalidMigration['admin_info_migration']['map_choices'][0]['to']='Undeclared';
+    expectRefusal('Undeclared mapped destination refused',fn()=>\AdultCore\Package\AdminInfoExtension::migrationSchema($invalidMigration));
+    $invalidMigration=$migrationNew;
+    $invalidMigration['admin_info_migration']['map_choices'][0]['command']='forbidden';
+    expectRefusal('Arbitrary migration operation refused',fn()=>\AdultCore\Package\AdminInfoExtension::migrationSchema($invalidMigration));
     $infoManifest=manifestFixture('info-panel');
     $infoManifest['extension_api']='admin-info-v1';
     $infoManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
