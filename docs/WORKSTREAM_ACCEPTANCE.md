@@ -1,3 +1,9 @@
+## Gate 8 — authenticated browser acceptance (development)
+
+The disposable MySQL HTTP integration optionally runs `AC_TEST_GATE8_BROWSER=1` using Node 22 and local Chromium. It navigates actual authenticated account, creator workspace and owner tier routes at 320, 390, 768 and 1280 pixels, checks real headings, form labels, member overflow, private draft filtering, anonymous refusal and keyboard activation of the shared skip link. Synthetic session cookies are passed privately over stdin to a fresh browser profile, never logged. All main landmarks are explicitly programmatically focusable. This covers real application rendering on a disposable loopback Lite installation, not real cPanel/VPS hosting, Pro purchase/playback, Firefox/Safari or a manual accessibility audit. Production Gate 8 remains open.
+
+---
+
 ## Fail-closed commercial release authorization (development)
 
 `ReleaseReadiness::productionReady()` explicitly denies authorization until independent external signoff verification is implemented; an accidentally empty checklist cannot approve launch. `scripts/release-check.php` now requires CLI execution, rejects unexpected arguments, and reports an empty checklist as blocked. Regression coverage checks both CLI outputs, unsupported arguments and an isolated empty-checklist fixture. This is a release-control hardening change, not external acceptance or production authorization; all ten workstreams remain open.
