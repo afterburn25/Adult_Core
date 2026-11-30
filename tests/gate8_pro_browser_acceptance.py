@@ -188,6 +188,82 @@ def main():
             ids=json.loads(subprocess.check_output(pattern+['stage',bundle,download],cwd=root,env=env,text=True,timeout=30))
             gallery='/members/library/'+str(ids['content'])
             master='/video/'+str(ids['asset'])+'/master.m3u8'
+            # Opt in ONLY in the disposable copied front controller. The
+            # repository's production route stays unregistered and unchanged.
+            # Exercise real HTTP headers and binary bytes from actual PHP
+            # delivery, signed binding, SQL, and authenticated member cookie.
+            download_path='/downloads/'+str(ids['asset'])+'/video.mp4'
+            original=(root/'public/index.php').read_text()
+            expected_bytes=mp4.read_bytes()
+            expected_hash=hashlib.sha256(expected_bytes).hexdigest()
+            def download_http(range_value='bytes=0-0',client=opener,extra=None,method='GET'):
+                headers=dict(extra or {})
+                if range_value is not None:
+                    headers['Range']=range_value
+                req=urllib.request.Request(origin+download_path,headers=headers,method=method)
+                try:
+                    response=client.open(req,timeout=12)
+                except urllib.error.HTTPError as err:
+                    response=err
+                with response:
+                    return response.status,response.headers,response.read(4194305)
+            assert download_http()[0]==404,'Production download route must remain unregistered'
+            anchor="// Authorized image delivery only; no direct public storage URLs."
+            assert original.count(anchor)==1
+            test_route=r"""
+// Disposable copied site only: no production download activation.
+if (str_starts_with($path, '/downloads/')) {
+    (new \AdultCore\Http\PrivateDownloadController($root,true))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
+"""
+            front=root/'public/index.php'
+            def purchase_transition(action):
+                subprocess.run(pattern+[action],cwd=root,env=env,timeout=30,check=True)
+            def download_denied(client=opener,range_value='bytes=0-0',extra=None,method='GET',expected=404):
+                status,headers,body=download_http(range_value,client,extra,method)
+                assert status==expected and body==b'',('Unexpected private download denial',status)
+                assert not headers.get('Content-Range') and not headers.get('X-AC-Download-SHA256')
+                assert not headers.get('Content-Disposition')
+                assert 'no-store' in headers.get('Cache-Control','')
+            def download_allowed(start,end):
+                status,headers,body=download_http(f'bytes={start}-{end}')
+                assert status==206 and body==expected_bytes[start:end+1]
+                assert headers['Content-Type']=='video/mp4'
+                assert headers['Content-Range']==f'bytes {start}-{end}/{len(expected_bytes)}'
+                assert headers['X-AC-Download-SHA256']==expected_hash
+                assert headers['Content-Disposition']=='attachment; filename="protected-video.mp4"'
+                assert headers['Accept-Ranges']=='bytes'
+                assert headers['Cross-Origin-Resource-Policy']=='same-origin'
+                assert int(headers['Content-Length'])==len(body)
+                assert 'no-store' in headers['Cache-Control']
+            try:
+                front.write_text(original.replace(anchor,test_route+'\n'+anchor))
+                purchase_transition('purchase-init')
+                download_denied()
+                purchase_transition('purchase-confirm')
+                download_allowed(0,0)
+                download_allowed(1,len(expected_bytes)-1)
+                download_denied(client=urllib.request.build_opener(NoRedirect))
+                download_denied(range_value=None)
+                download_denied(range_value='bytes=0-1,4-5')
+                download_denied(range_value=f'bytes={len(expected_bytes)}-{len(expected_bytes)}')
+                download_denied(extra={'If-Range':'"fixture"'})
+                download_denied(method='HEAD',expected=405)
+                purchase_transition('purchase-refund')
+                download_denied()
+                purchase_transition('purchase-confirm')  # exact retry cannot revive refund
+                download_denied()
+                purchase_transition('purchase-retry')
+                download_allowed(0,0)
+                purchase_transition('purchase-chargeback')
+                download_denied()
+                purchase_transition('purchase-reset')
+                download_denied()  # member-only access does not grant download
+            finally:
+                front.write_text(original)
+            assert download_http()[0]==404,'Copied site must restore default-off route'
+            print('PASS installed Pro disposable purchased MP4 HTTP exact bytes, headers, refund and chargeback.')
             # Exercise real authorization on the same session as membership
             # state changes. These SQL rows are deliberately synthetic;
             # no provider purchase, refund or settlement has been verified.
