@@ -47,6 +47,23 @@ try {
         'Browser installer host inspector accepts safe bundled public layout');
     ensure(count($fresh['external_verification_required']) >= 5, 'Manual checks persist even on local pass');
     ensure(!isset($fresh['license_key']), 'No key in report');
+    ensure(row($tool->inspect($base.'/public','pro','preinstall'),'pro_private_storage_permissions')['pass'],
+        'Pro preflight accepts owner-only private storage');
+    chmod($base.'/storage',0755);
+    clearstatcache(true,$base.'/storage');
+    try {
+        $proStorage=$tool->inspect($base.'/public','pro','preinstall');
+        ensure(!row($proStorage,'pro_private_storage_permissions')['pass']&&$proStorage['result']==='blocked',
+            'Pro preflight refuses readable storage before media binding');
+        $liteStorage=$tool->inspect($base.'/public','lite','preinstall');
+        ensure(row($liteStorage,'host_application_storage_writable')['pass']
+            &&!in_array('pro_private_storage_permissions',array_column($liteStorage['checks'],'id'),true),
+            'Pro-specific storage check does not change Lite preflight');
+    } finally {
+        chmod($base.'/storage',0700);
+        clearstatcache(true,$base.'/storage');
+    }
+
 
     foreach (['storage' => 'host_application_storage_writable',
               'config' => 'host_private_configuration_directory_writable'] as $directory => $checkId) {
