@@ -133,3 +133,8 @@ The journal CLI also accepts `inspect-interruption` with its existing signed bas
 ### Authenticated interruption rollback rehearsal
 
 Use the journal CLI action `rehearse-interruption` with the same signed inputs and lease. After authenticating the original receipt and observed prefix, the tool reconstructs that exact signed mixed runtime in a new private disposable directory, applies only its inverse operations, verifies the full baseline inventory, rechecks the real source and journal, and removes the temporary copy. No installed source or database writes occur. The result is rehearsal evidence, not automatic rollback or activation authorization.
+
+
+## Joined preflight under owned maintenance
+
+For an already signed, installed site with an active source-operation lease and source HTTP maintenance marker, append `--verify-maintenance-db /private/coordination < /private/lease-token` to the ordinary signed transition command (instead of `--verify-installed-db`). The private input contains exactly the 64 lowercase hexadecimal token characters, optionally followed by a newline. The preflight authenticates both releases, validates the candidate stage and installed runtime, and compares the installed edition, ledger and table inventory while holding the nonblocking exclusive local request guard and database provisioning mutex. Missing or wrong tokens, busy locks, and inconsistent evidence refuse the report. Both locks are released on return; maintenance remains active. This does not establish independent SQL writer or external worker shutdown, perform migrations or source changes, or authorize activation. Disposable MySQL/MariaDB tests cover successful CLI use, missing maintenance, wrong token and lock contention.
