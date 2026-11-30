@@ -16,13 +16,13 @@ final class ProJobReceiptAudit
     public const MAX_RECORD_BYTES = 20000;
 
     /** @return array<string,mixed> */
-    public static function inspect(string $siteRoot, string $hmacSecret): array
+    public static function inspect(string $siteRoot, #[\SensitiveParameter] string $hmacSecret): array
     {
         return self::scan($siteRoot,$hmacSecret);
     }
 
     /** Internal worker selection; do not expose job IDs on public routes. */
-    public static function oldestPending(string $siteRoot,string $hmacSecret): ?string
+    public static function oldestPending(string $siteRoot,#[\SensitiveParameter] string $hmacSecret): ?string
     {
         $selected=null;
         $report=self::scan($siteRoot,$hmacSecret,static function(array $record)use(&$selected):void{
@@ -37,7 +37,7 @@ final class ProJobReceiptAudit
         return $selected[1]??null;
     }
 
-    private static function scan(string $siteRoot,string $hmacSecret,?callable $visit=null):array
+    private static function scan(string $siteRoot,#[\SensitiveParameter] string $hmacSecret,?callable $visit=null):array
     {
         if (strlen($hmacSecret) < 32 || strlen($hmacSecret) > 4096) {
             throw new RuntimeException('Pro receipt audit needs a separately protected signing secret.');
@@ -115,13 +115,15 @@ final class ProJobReceiptAudit
                 || !hash_equals($expectedReceipt, $record['mac'])) {
                 throw new RuntimeException('Pro receipt is not signed by the trusted site secret.');
             }
-            ++$counts[$record['status']];
-            if($visit!==null){
-                if($record['received_at']>time()+300||!JobEnvelope::verify(
-                    ['data'=>$record['job'],'signature'=>$record['signature']],$hmacSecret,$record['received_at']))
-                    throw new RuntimeException('Pro receipt has invalid original admission time.');
-                $visit($record);
+            // A valid MAC is not enough: all audit consumers must enforce
+            // the same original admission contract as worker selection.
+            if ($record['received_at'] > time()+300 || !JobEnvelope::verify(
+                ['data'=>$record['job'],'signature'=>$record['signature']], $hmacSecret, $record['received_at']
+            )) {
+                throw new RuntimeException('Pro receipt has invalid original admission time or envelope bounds.');
             }
+            ++$counts[$record['status']];
+            if ($visit !== null) $visit($record);
         }
         return self::report(true, $counts);
     }
