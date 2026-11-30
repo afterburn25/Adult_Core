@@ -6,7 +6,7 @@ namespace AdultCore\Billing;
 use PDO;
 use PDOException;
 
-/** Internal owner-only operational overview. No mutations or provider calls. */
+/** Internal owner/administrator operational overview. No mutations or provider calls. */
 final class BillingOperationsSummary
 {
     public function __construct(private readonly PDO $pdo,private readonly bool $enabled=false){}
@@ -37,7 +37,7 @@ final class BillingOperationsSummary
         if(!$this->enabled||$ownerId<1||$this->pdo->inTransaction()
             ||$this->pdo->getAttribute(PDO::ATTR_ERRMODE)!==PDO::ERRMODE_EXCEPTION)return null;
         try{
-            $q=$this->pdo->prepare("SELECT 1 FROM ac_users WHERE id=? AND role='owner' AND status='active' LIMIT 1");
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_users WHERE id=? AND role IN ('owner','admin') AND status='active' LIMIT 1");
             $q->execute([$ownerId]);$owner=(bool)$q->fetchColumn();$q->closeCursor();
             if(!$owner)return null;
             $result=[];
@@ -55,8 +55,8 @@ final class BillingOperationsSummary
                     $result[$section]=$counts;
                 }catch(PDOException){$result[$section]=null;}
             }
-            // Recheck current owner status before returning financial metadata.
-            $q=$this->pdo->prepare("SELECT 1 FROM ac_users WHERE id=? AND role='owner' AND status='active' LIMIT 1");
+            // Recheck current privileged account status before returning financial metadata.
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_users WHERE id=? AND role IN ('owner','admin') AND status='active' LIMIT 1");
             $q->execute([$ownerId]);$owner=(bool)$q->fetchColumn();$q->closeCursor();
             return $owner?$result:null;
         }catch(PDOException){return null;}
