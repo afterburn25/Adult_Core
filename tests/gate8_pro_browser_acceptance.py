@@ -218,11 +218,29 @@ if (str_starts_with($path, '/downloads/')) {
 }
 """
             front=root/'public/index.php'
+            def restart_fixture_server():
+                nonlocal server
+                server.terminate()
+                server.wait(timeout=10)
+                server=subprocess.Popen(['php','-d','opcache.enable_cli=0','-S',f'127.0.0.1:{port}',
+                                         '-t','public','public/router.php'],cwd=root,env=env,
+                                        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                for _ in range(50):
+                    if server.poll() is not None:
+                        raise AssertionError('Disposable PHP server exited during restart')
+                    try:
+                        with socket.create_connection(('127.0.0.1',port),timeout=0.2):
+                            return
+                    except OSError:
+                        time.sleep(0.1)
+                raise AssertionError('Disposable PHP server restart timed out')
             def purchase_transition(action):
                 subprocess.run(pattern+[action],cwd=root,env=env,timeout=30,check=True)
             def download_denied(client=opener,range_value='bytes=0-0',extra=None,method='GET',expected=404):
                 status,headers,body=download_http(range_value,client,extra,method)
-                assert status==expected and body==b'',('Unexpected private download denial',status)
+                assert status==expected and body==b'',('Unexpected private download denial',status,len(body),
+                    headers.get('Content-Type'),headers.get('Cross-Origin-Resource-Policy'),
+                    'generic route' if b'This route is not available.' in body else 'other response')
                 assert not headers.get('Content-Range') and not headers.get('X-AC-Download-SHA256')
                 assert not headers.get('Content-Disposition')
                 assert 'no-store' in headers.get('Cache-Control','')
@@ -239,6 +257,7 @@ if (str_starts_with($path, '/downloads/')) {
                 assert 'no-store' in headers['Cache-Control']
             try:
                 front.write_text(original.replace(anchor,test_route+'\n'+anchor))
+                restart_fixture_server()
                 purchase_transition('purchase-init')
                 download_denied()
                 purchase_transition('purchase-confirm')
@@ -262,6 +281,7 @@ if (str_starts_with($path, '/downloads/')) {
                 download_denied()  # member-only access does not grant download
             finally:
                 front.write_text(original)
+                restart_fixture_server()
             assert download_http()[0]==404,'Copied site must restore default-off route'
             print('PASS installed Pro disposable purchased MP4 HTTP exact bytes, headers, refund and chargeback.')
             # Exercise real authorization on the same session as membership
