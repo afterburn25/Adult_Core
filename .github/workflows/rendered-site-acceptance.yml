@@ -8,6 +8,8 @@ on:
       - 'src/Design/**'
       - 'public/assets/**'
       - 'tests/rendered_site_acceptance.*'
+      - 'tests/private_mp4_browser_acceptance.mjs'
+      - 'src/Membership/PurchasedDownloadControls.php'
       - 'tests/private_hls_browser_acceptance.mjs'
       - 'tests/private_hls_fixture.js'
       - 'tests/rendered_hls_gallery.php'
@@ -38,6 +40,11 @@ jobs:
           test -n "$CHROMIUM_BIN"
           php -l tests/rendered_site_acceptance.php
           node tests/rendered_site_acceptance.mjs
+      - name: Synthetic purchased MP4 download in Chromium
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          node tests/private_mp4_browser_acceptance.mjs
       - name: Synthetic authenticated HLS playback in Chromium
         run: |
           export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
