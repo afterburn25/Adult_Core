@@ -9,6 +9,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Billing\WebhookInbox;
+use AdultCore\Billing\PurchaseLifecycle;
 use AdultCore\Database\Schema;
 
 if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
@@ -114,9 +115,49 @@ try{
         $pdo->rollBack();
     }
     $check($readEffects()===1&&$receiptCount()===$before+1,'Duplicate/conflicting/nested requests do not mutate state');
-    echo "Passed {$checks} disposable MySQL verified-event replay and atomic projection checks.\n";
+    PurchaseLifecycle::migrate($pdo);
+    $purchases=new PurchaseLifecycle($pdo);
+    $purchases->register('sandbox','order-1','payment-1',17,42,1299,'USD');
+    $purchases->register('sandbox','order-2','payment-2',18,43,1599,'USD');
+    $state=static function(string $order)use($pdo):string{
+        $q=$pdo->prepare('SELECT state FROM ac_purchase_intents WHERE provider=? AND order_ref=?');
+        $q->execute(['sandbox',$order]);return (string)$q->fetchColumn();
+    };
+    $check($state('order-1')==='pending','Registered purchase does not imply payment');
+    $refuse(static fn()=> $purchases->register('sandbox','order-other','payment-1',19,44,1299,'USD'),
+        'One provider payment cannot be bound to multiple purchase intents');
+    $n=$receiptCount();
+    foreach([
+        ['order-1','payment-2',1299,'USD'],
+        ['order-1','payment-1',1298,'USD'],
+        ['order-1','payment-1',1299,'EUR'],
+        ['ORDER-1','payment-1',1299,'USD'],
+    ] as [$order,$payment,$amount,$currency]){
+        $refuse(static fn()=> $purchases->applyVerified('sandbox','purchase-mismatch','payment.confirmed',$hash,
+            $order,$payment,$amount,$currency),'Purchase identity or amount mismatch denied');
+    }
+    $check($receiptCount()===$n&&$state('order-1')==='pending','Mismatched events roll back receipts and preserve state');
+    $check($purchases->applyVerified('sandbox','purchase-confirm','payment.confirmed',$hash,'order-1','payment-1',1299,'USD')
+        &&$state('order-1')==='paid','Matching verified confirmation recorded');
+    $check(!$purchases->applyVerified('sandbox','purchase-confirm','payment.confirmed',$hash,'order-1','payment-1',1299,'USD'),
+        'Exact confirmation retry is idempotent');
+    $check($purchases->applyVerified('sandbox','purchase-refund','payment.refunded',$hash,'order-1','payment-1',1299,'USD')
+        &&$state('order-1')==='refunded','Verified refund revokes purchase state');
+    $check($purchases->applyVerified('sandbox','purchase-late-confirm','payment.confirmed',$hash,'order-1','payment-1',1299,'USD')
+        &&$state('order-1')==='refunded','Late confirmation cannot reverse refund');
+    $check($purchases->applyVerified('sandbox','purchase-chargeback','payment.chargeback',$hash,'order-1','payment-1',1299,'USD')
+        &&$state('order-1')==='chargeback','Chargeback takes precedence over refund');
+    $check($purchases->applyVerified('sandbox','purchase-late-refund','payment.refunded',$hash,'order-1','payment-1',1299,'USD')
+        &&$state('order-1')==='chargeback','Late refund does not downgrade chargeback');
+    $check($state('order-2')==='pending','Other purchase unaffected');
+    $check($purchases->applyVerified('sandbox','purchase-failed','payment.failed',$hash,'order-2','payment-2',1599,'USD')
+        &&$state('order-2')==='failed','Failure blocks payment attempt');
+    $check($purchases->applyVerified('sandbox','purchase-failed-late','payment.confirmed',$hash,'order-2','payment-2',1599,'USD')
+        &&$state('order-2')==='failed','Failed attempt cannot be revived by delayed confirmation');
+    echo "Passed {$checks} disposable MySQL billing event and purchase lifecycle checks.\n";
 }finally{
     // Only disposable fixture tables are removed, never a real site.
+    $pdo->exec('DROP TABLE IF EXISTS ac_purchase_intents');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_test_effects');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
 }
