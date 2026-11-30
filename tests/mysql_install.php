@@ -1918,6 +1918,32 @@ try {
         if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset))
             throw new RuntimeException('Verified payment bypassed revoked consent.');
         $pdo->prepare("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=?")->execute([$contentId]);
+        \AdultCore\Billing\SubscriptionCancellationRequests::migrate($pdo);
+        $requests=new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true);
+        $requestRows=$requests->forMember($videoMember);
+        if(!is_array($requestRows)||count($requestRows)!==1)throw new RuntimeException('Missing cancellation contract.');
+        $contract=(int)$requestRows[0]['id'];
+        $csrf=str_repeat('a',64);
+        $form=\AdultCore\Billing\SubscriptionCancellationRequests::render($requestRows,$csrf,true);
+        if(!str_contains($form,'Request end-of-term cancellation')||!str_contains($form,$csrf)
+            ||\AdultCore\Billing\SubscriptionCancellationRequests::render($requestRows,$csrf)!=='')
+            throw new RuntimeException('Cancellation form boundary invalid.');
+        if($requests->request(999999999,0,$contract)||$requests->request($videoMember,$videoGeneration+1,$contract)
+            ||(new \AdultCore\Billing\SubscriptionCancellationRequests($pdo))->request($videoMember,$videoGeneration,$contract))
+            throw new RuntimeException('Unauthorized cancellation request accepted.');
+        if(!$requests->request($videoMember,$videoGeneration,$contract)||!$requests->request($videoMember,$videoGeneration,$contract)
+            ||(int)$pdo->query('SELECT COUNT(*) FROM ac_subscription_cancellation_requests')->fetchColumn()!==1)
+            throw new RuntimeException('Cancellation request not idempotent.');
+        if(!$strictPolicy->canView($videoMember,$contentId)||$requests->forMember(999999999)!==[])
+            throw new RuntimeException('Unconfirmed request changed access or leaked account records.');
+        $pendingForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
+        if(!str_contains($pendingForm,'awaiting provider confirmation')||str_contains($pendingForm,'<form'))
+            throw new RuntimeException('Pending cancellation displayed as confirmed or repeatable action.');
+        $billing->applyVerifiedEndOfTerm('sandbox','fixture-nonrenewing',hash('sha256','fixture-nonrenewing'),
+            'fixture-subscription','fixture-invoice',$from,$until);
+        $confirmedForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
+        if(!str_contains($confirmedForm,'Nonrenewal recorded')||!$strictPolicy->canView($videoMember,$contentId))
+            throw new RuntimeException('Provider confirmed nonrenewal did not preserve paid term.');
         $event('fixture-refund','refunded');
         $refundHtml=\AdultCore\Membership\VerifiedSubscriptionSummary::render($history->forMember($videoMember),null,true);
         if(!str_contains($refundHtml,'Refund recorded')||str_contains($refundHtml,'Within verified paid period'))
@@ -1929,6 +1955,7 @@ try {
             throw new RuntimeException('Refund failed to remove verified paid gallery access.');
         if($authorizeVideo()===null)throw new RuntimeException('Legacy local membership behavior changed.');
     }finally{
+        $pdo->exec('DROP TABLE IF EXISTS ac_subscription_cancellation_requests');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscription_periods');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscriptions');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
