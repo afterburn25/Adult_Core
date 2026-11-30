@@ -40,4 +40,10 @@ foreach(['/downloads/0/video.mp4','/downloads/042/video.mp4','/downloads/42/../v
 ensure(DownloadRangeRequest::parse($path,'HEAD','bytes=0-1')===null,'HEAD refused');
 ensure(DownloadRangeRequest::parse($path,'POST','bytes=0-1')===null,'POST refused');
 ensure(DownloadRangeRequest::parse($path,'GET','bytes=0-1',true)===null,'Conditional request refused');
+ensure(\AdultCore\Membership\PurchasedDownloadControls::render(42)==='','Purchase download controls default off');
+ensure(\AdultCore\Membership\PurchasedDownloadControls::render(0,true)==='','Invalid asset has no control');
+$controls=\AdultCore\Membership\PurchasedDownloadControls::render(42,true);
+ensure(str_contains($controls,'data-private-download="/downloads/42/video.mp4"')
+    &&str_contains($controls,'role="status"')&&str_contains($controls,'aria-live="polite"')
+    &&substr_count($controls,' disabled')===3,'Accessible controls initially disabled');
 echo "Passed $checks advanced foundation tests.\n";
