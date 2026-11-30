@@ -140,11 +140,31 @@ echo json_encode(\AdultCore\Package\ProGuestProtocol::verifyResult($request,$tra
                                 input=json.dumps(request), text=True, capture_output=True, timeout=10, env=ENV)
         pending.result(timeout=10)
     assert result.returncode == 0 and result.stdout == "true", result.stderr
+    probe_code = r'''
+require $argv[1].'/src/Support/Autoload.php';
+$transport=new \AdultCore\Package\ProGuestSocketTransport($argv[2]);
+echo json_encode(\AdultCore\Package\ProGuestCapabilityProbe::inspect(getenv('AC_PRO_GUEST_PROTOCOL_KEY'),$transport));
+'''
+    def serve_twice():
+        serve()
+        serve()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(serve_twice)
+        checked = subprocess.run(["php", "-r", probe_code, str(WORKER.parents[1]), socket_path],
+                                 text=True, capture_output=True, timeout=18, env=ENV)
+        pending.result(timeout=18)
+    report = json.loads(checked.stdout)
+    assert checked.returncode == 0 and report["authenticated_runtime_verified"] is True, checked
+    assert report["os_isolation_verified"] is False and report["production_ready"] is False
+    assert report["production_capability_advertised"] is False
     server.close()
     os.unlink(socket_path)
     pathlib.Path(socket_path).symlink_to("/dev/null")
     refused = subprocess.run(["php", "-r", code, str(WORKER.parents[1]), socket_path],
                              input=json.dumps(request_for(valid)), text=True, capture_output=True, timeout=5, env=ENV)
     assert refused.returncode != 0
+    missing = subprocess.run(["php", "-r", probe_code, str(WORKER.parents[1]), socket_path],
+                             text=True, capture_output=True, timeout=5, env=ENV)
+    assert json.loads(missing.stdout)["authenticated_runtime_verified"] is False
 REPLAY.cleanup()
 print("Passed authenticated guest execution, persistent replay denial, concurrent reservation and unsafe-directory tests.")
