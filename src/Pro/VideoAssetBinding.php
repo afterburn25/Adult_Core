@@ -169,7 +169,7 @@ final class VideoAssetBinding
      * Internal bounded inclusive MP4 byte range; never an authorization.
      * Authenticate every complete intersecting chunk against ONE signed
      * descriptor before returning any bytes, including cross-chunk ranges.
-     * @return array{bytes:string,offset:int,total_bytes:int}
+     * @return array{bytes:string,offset:int,total_bytes:int,sha256:string}
      */
     public function readDownloadRange(int $assetId,int $start,int $end):array
     {
@@ -195,7 +195,7 @@ final class VideoAssetBinding
             }
             if(strlen($bytes)!==$end-$start+1||$this->approvedBinding($assetId)!==$record)
                 throw new RuntimeException('Video download binding changed during range read.');
-            return ['bytes'=>$bytes,'offset'=>$start,'total_bytes'=>$record['download_bytes']];
+            return ['bytes'=>$bytes,'offset'=>$start,'total_bytes'=>$record['download_bytes'],'sha256'=>$record['download_sha256']];
         }finally{fclose($guard);}
     }
 
