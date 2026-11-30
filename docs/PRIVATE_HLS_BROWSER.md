@@ -13,3 +13,8 @@ HLS.js 1.7.4 supplies a zero/zero range sentinel for whole segments. The loader 
 
 
 Chromium decoded the synthetic video on the corrected whole-segment adapter in CI run 46346084965. That run failed during temporary browser profile deletion (ENOTEMPTY), before the revocation run. The fixture now shuts down its dedicated browser process group before retrying temporary profile cleanup. Firefox uses the same cookie-gated loopback fixture and separate headless profile; both normal playback and subsequent segment denial must pass. Browser results remain synthetic and do not certify actual production deployment.
+
+
+## Reusable player component
+
+The Chromium and Firefox normal/revocation acceptance step passed at commit ccd56b34 (run 46346315920). The new local `private-hls-player.js` component centralizes the exact-version MSE engine setup, per-asset denial handling, terminal error shutdown and pagehide cleanup. It removes media sources and destroys the engine on denial; no external or native fallback is attempted after a denial. It does not call play automatically. The existing synthetic browser fixture now tests this reusable component rather than duplicating player logic. Production pages do not load it yet; signed distribution provenance, a narrow gallery CSP and real-host acceptance still need verification.

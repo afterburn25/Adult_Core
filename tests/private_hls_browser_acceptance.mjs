@@ -25,7 +25,8 @@ try {
     const hls=readFileSync(process.env.AC_HLS_JS);
     const loader=readFileSync(join(root,'public/assets/private-hls-loader.js'));
     const fixture=readFileSync(join(root,'tests/private_hls_fixture.js'));
-    const html='<!doctype html><html><head><meta charset="utf-8"></head><body><video id="video" muted playsinline controls></video><output id="result">PENDING</output><script src="/hls.js"></script><script src="/loader.js"></script><script src="/fixture.js"></script></body></html>';
+    const player=readFileSync(join(root,'public/assets/private-hls-player.js'));
+    const html='<!doctype html><html><head><meta charset="utf-8"></head><body><video id="video" muted playsinline controls></video><output id="result">PENDING</output><script src="/hls.js"></script><script src="/loader.js"></script><script src="/player.js"></script><script src="/fixture.js"></script></body></html>';
     let finish;
     const result=new Promise(resolve=>{finish=resolve;});
     server=createServer((req,res)=>{
@@ -38,6 +39,7 @@ try {
         }
         if(path==='/hls.js')return send(200,'text/javascript',hls);
         if(path==='/loader.js')return send(200,'text/javascript',loader);
+        if(path==='/player.js')return send(200,'text/javascript',player);
         if(path==='/fixture.js')return send(200,'text/javascript',fixture);
         if(path==='/result'&&req.method==='POST'){
             let body='';req.on('data',c=>{body+=c;if(body.length>500)req.destroy();});
