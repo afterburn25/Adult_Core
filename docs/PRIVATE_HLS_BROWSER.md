@@ -28,3 +28,8 @@ The next browser acceptance build uses the HLS.js v1.7.4 GitHub release asset `r
 ## Optional member integration
 
 A Pro operator can opt into the staged local MSE player by independently reviewing the pinned runtime and provisioning the exact verified bytes as `storage/hls-runtime/hls.light.min.js` (directory 0700, file 0600, single link). Absence or integrity mismatch leaves the existing native HLS presentation unchanged. The PHP reader verifies the tested 388933-byte file and SHA-256 `482cccb3a224554f64d8c2cf0d335dba4a3819bdb726afbfddfe15de4c277d82` before returning bytes; only authenticated licensed Pro members can fetch the script through the front controller. The member HTML also pins SRI. Only an entitled gallery with a verified runtime gets the narrow MSE CSP and explicit prepare button. No source requests occur until member interaction. No change to server authorization of segments. This is an opt-in integration candidate, not a production deployment certificate; real host/browser acceptance remains outstanding.
+
+
+## Runtime custody acceptance
+
+CI now exercises the PHP reader with the actual pinned upstream bytes and tests wrong permissions, symlinks, hardlinks, same-length tampering, oversized files, exact restoration and SRI rendering. The real installed Lite HTTP fixture verifies an authenticated member cannot obtain runtime script bytes or use a POST activation action, and that ordinary member pages do not load it. The script endpoint explicitly rechecks the current core license independently of front-controller admission. These tests do not establish real Pro host acceptance; a fully installed Pro browser fixture and deployment checks remain required.

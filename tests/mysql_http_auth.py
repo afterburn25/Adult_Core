@@ -1380,6 +1380,25 @@ def main():
             ensure('Member portal has only this account subscription records',
                    'Membership records' in portal
                    and 'No membership records are linked to this account.' in portal)
+            # Lite never serves the optional browser runtime, even with a
+            # signed-in local member and a plausible-looking private file.
+            runtime_dir=root/'storage/hls-runtime'
+            runtime_dir.mkdir(mode=0o700)
+            runtime_file=runtime_dir/'hls.light.min.js'
+            runtime_file.write_bytes(b'x'*388933)
+            runtime_file.chmod(0o600)
+            try:
+                code,ctype,cache,body=req_binary('/members/hls-runtime.js')
+                ensure('Authenticated Lite runtime route returns no script bytes',
+                       code==404 and body==b'' and 'no-store' in cache)
+                code,_=req('/members/hls-runtime.js',{'action':'activate'})
+                ensure('Runtime route rejects POST',code==405)
+                code,portal=req('/members')
+                ensure('Lite member portal does not load optional runtime',
+                       code==200 and '/members/hls-runtime.js' not in portal)
+            finally:
+                runtime_file.unlink()
+                runtime_dir.rmdir()
             # Local owner controls creator tools on THIS installation.
             # No creator application, public approval or vendor signup exists.
             code, creator_admin = req('/admin/creators')

@@ -11,6 +11,10 @@ on:
       - 'tests/private_hls_browser_acceptance.mjs'
       - 'tests/private_hls_fixture.js'
       - 'scripts/verify-hls-runtime.py'
+      - 'src/Pro/HlsBrowserRuntime.php'
+      - 'src/Http/MemberController.php'
+      - 'src/Membership/MemberLibrary.php'
+      - 'tests/hls_runtime_custody_tests.php'
       - '.github/workflows/rendered-site-acceptance.yml'
 permissions:
   contents: read
@@ -46,6 +50,7 @@ jobs:
           install -d -m 700 /tmp/ac-hls-refused
           if python3 scripts/verify-hls-runtime.py /tmp/ac-hls-tampered.zip /tmp/ac-hls-refused; then exit 1; fi
           test ! -e /tmp/ac-hls-refused/hls.light.min.js
+          php tests/hls_runtime_custody_tests.php /tmp/ac-hls-verified/hls.light.min.js
           AC_HLS_JS=/tmp/ac-hls-verified/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
           AC_HLS_REVOKE=1 AC_HLS_JS=/tmp/ac-hls-verified/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
       - name: Synthetic authenticated HLS playback in Firefox

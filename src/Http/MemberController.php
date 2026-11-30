@@ -120,8 +120,10 @@ final class MemberController
             if ($path === '/members/hls-runtime.js') {
                 if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
                 $member=$this->member($accounts);
-                $license=(new LicenseManager($this->root))->config();
+                $manager=new LicenseManager($this->root);
+                $license=$manager->config();
                 $runtime=$member!==null&&($license['edition']??null)==='pro'
+                    &&$manager->status()==='valid'
                     ?\AdultCore\Pro\HlsBrowserRuntime::read($this->root):null;
                 if($runtime===null){http_response_code(404);return;}
                 header('Content-Type: application/javascript; charset=UTF-8');
