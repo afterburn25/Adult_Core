@@ -108,6 +108,9 @@ final class InstallService
             $license = $licensing->verifyForInstall((string) ($fields['license_key'] ?? ''), (string) ($fields['license_domain'] ?? ''));
             $edition = $license['edition']; // LICENSE chooses edition, NOT host auto-selection or a form field.
             $missing = (new EditionSelector($this->root . '/config/editions'))->missing($edition, $capabilities);
+            if ($edition === 'pro' && !HostInspector::privateProStorageReady($this->root)) {
+                $missing[] = 'pro_private_storage_permissions';
+            }
             if ($missing !== []) {
                 throw new RuntimeException('Your ' . strtoupper($edition) . ' license is valid, but this server lacks required capabilities: ' . implode(', ', $missing) . '. Installation was not started.');
             }
