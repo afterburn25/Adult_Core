@@ -1439,6 +1439,19 @@ def main():
                    and 'Private &lt;b&gt;clip&lt;/b&gt;' in creator_home
                    and '&lt;script&gt;alert(1)&lt;/script&gt;' in creator_home
                    and '<script>alert(1)</script>' not in creator_home)
+            ensure('Creator dashboard shows own draft counts and quota',
+                   'Workspace overview' in creator_home and '1 of 50 private plan slots used' in creator_home
+                   and 'Editable drafts (1)' in creator_home)
+            code, filtered=req('/members/creator?state=private')
+            ensure('Private draft filter retains own escaped plan',
+                   code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in filtered
+                   and 'href="/members/creator?state=private" aria-current="page"' in filtered)
+            code, empty_filter=req('/members/creator?state=archived')
+            ensure('Archive filter hides unrelated private plan',
+                   code == 200 and 'No private plans match this filter.' in empty_filter
+                   and 'Private &lt;b&gt;clip&lt;/b&gt;' not in empty_filter)
+            code, invalid_filter=req('/members/creator?state=unknown')
+            ensure('Unknown workspace filter fails closed', code == 422)
             creator_draft_id=private_id_match.group(1)
             code, stale=req('/members/creator',{
                 'csrf':creator_csrf.group(1),'action':'save_draft',
