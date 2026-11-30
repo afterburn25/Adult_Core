@@ -1,0 +1,5 @@
+# Experimental cross-browser private HLS loader
+
+The production member gallery retains its native HLS player and existing CSP. `public/assets/private-hls-loader.js` is an experimental, standalone HLS.js-compatible loader, not included in production HTML. It restricts every fetch to the exact existing authenticated video route and asset ID, prohibits query strings, URL normalization, redirects and ranges, uses same-origin credentials and no-store, bounds playlists to 16 KiB and segments to 8 MiB, and times out or aborts failed reads. Browser client checks complement, never replace, server authorization of every request. Node regression tests cover allowed and denied URLs, redirect refusal, size bounds and HTTP denial.
+
+Before enabling in member HTML, pin and independently review an exact locally hosted HLS.js distribution (no CDN scripts), exercise the real loader API with synthetic HLS in Chromium and Firefox, validate media source CSP narrowly on the member gallery, and confirm revocation during playback. No third-party runtime has been bundled or approved by this change. Native HLS behavior and current production routes are unchanged.

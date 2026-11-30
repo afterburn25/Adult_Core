@@ -61,14 +61,14 @@ final class ReleaseMilestones
             [
                 'id'=>7, 'name'=>'Executable add-on lifecycle and updates',
                 'status'=>'incomplete',
-                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80), plus explicit operator-confirmed detached archive inventory and purge.',
-                'remaining'=>'Arbitrary executable extension isolation/API, executable migration sandbox and independent trust review remain unsupported by design; production compatibility/security certification remains open; archive retention is explicit and indefinite unless operator-confirmed purge is requested. Data-only removal, dependency version contracts and extension settings migration already have CI acceptance.',
+                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80), plus explicit operator-confirmed detached archive inventory and purge, bounded signed predicate execution and settings mappings, a Pro-only WebAssembly guest ABI with authenticated replay-protected dispatch and per-generation CLI grants, local socket transport and isolated deployment templates (PRs #117–124).',
+                'remaining'=>'General native-code plugins remain unsupported. Pro executable guest OS confinement requires independently verified VPS deployment, worker capability activation and trust review; arbitrary executable migrations remain unsupported. Bounded declarative migration and guest runtime protocol have synthetic CI acceptance, not production approval.',
                 'needs_external'=>false,
             ],
             [
                 'id'=>8, 'name'=>'Design and member experience',
                 'status'=>'incomplete',
-                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104).',
+                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104), plus private creator workspace dashboard, plan-state counts and read-only filters.',
                 'remaining'=>'Creator dashboard and member tier UX, audited cross-browser HLS playback beyond native Safari, combined real-host mobile/accessibility tests, and production end-to-end playback/purchase review remain pending; optional canvas polish deferred until launch blockers are resolved.',
                 'needs_external'=>false,
             ],

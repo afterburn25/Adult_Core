@@ -687,7 +687,15 @@ final class PackageStore
                         &&$this->runtimeModuleReady($id,$registry,$edition,$capabilities)){
                         $infoSettings=AdminInfoExtension::settingsState($manifest,$infoDigest,$state);
                     }
+                    $guest=ProGuestPackage::declared($manifest);
+                    $guestDigest=$guest?$this->adminInfoDigest($id):null;
+                    $guestApproved=$guest&&$state['enabled']&&$state['version']===$manifest['version']
+                        &&$state['publisher']===$manifest['publisher']
+                        &&($state['pro_guest_grant']??null)===$guestDigest;
                     $result[] = [
+                        'pro_guest'=>$guest,
+                        'pro_guest_approved'=>$guestApproved,
+                        'pro_guest_available'=>false,
                         'admin_info_settings'=>$infoSettings,
                         'admin_info_digest'=>$infoDigest,
                         'admin_info_allowed'=>$infoDigest!==null&&($state['admin_info_grant']??null)===$infoDigest,
