@@ -2616,6 +2616,15 @@ def main():
                    code == 200 and content_type.startswith('image/png')
                    and 'no-store' in cache_control
                    and png_bytes.startswith(b'\x89PNG\r\n\x1a\n'))
+            lite_video_id=subprocess.check_output(php_fixture+['stage-lite-hls'],cwd=root,text=True).strip()
+            ensure('Disposable Lite HLS metadata staged',re.fullmatch(r'[1-9][0-9]*',lite_video_id) is not None)
+            code, lite_gallery=req('/members/library/'+gallery_id)
+            ensure('Active entitled Lite member sees image but no Pro video control',
+                   code==200 and f'src="/media/{media_id}"' in lite_gallery
+                   and 'data-private-hls' not in lite_gallery and '/video/'+lite_video_id+'/' not in lite_gallery)
+            for relative in ('master.m3u8','low/index.m3u8','low/seg-00000.ts'):
+                code, _, cache, body=req_binary('/video/'+lite_video_id+'/'+relative)
+                ensure('Lite HLS candidate refuses private delivery',code==404 and body==b'' and 'no-store' in cache)
             code, _, _, pending_image_bytes = req_binary('/media/'+pending_media_id)
             ensure('Even verified active members cannot retrieve unreviewed draft images',
                    code == 404 and not pending_image_bytes.startswith(b'\x89PNG'))
