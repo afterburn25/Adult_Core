@@ -82,7 +82,7 @@ final class PackageVerifier
         if (count($entries) !== count($expected) || array_diff(array_keys($entries), $expected) !== []) {
             throw new RuntimeException('Package contains unsigned or unexpected files.');
         }
-        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH]);
+        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH],$manifest);
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
 

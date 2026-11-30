@@ -796,6 +796,7 @@ final class PackageStore
                             ||($state['admin_info_grant']??null)!==$this->adminInfoDigest($id))continue;
                         $panel=AdminInfoExtension::read($this->directory.'/modules/'.$id,$manifest);
                         $settings=AdminInfoExtension::settingsState($manifest,$state['admin_info_grant'],$state);
+                        $panel=AdminInfoExtension::evaluate($panel,$manifest,$settings['values']);
                         $configured=[];
                         foreach($settings['schema'] as $key=>$field)$configured[]=['label'=>$field['label'],'value'=>$settings['values'][$key]];
                         $panels[]=['id'=>$id,'version'=>$manifest['version'],'publisher'=>$manifest['publisher'],'configured'=>$configured]+$panel;
