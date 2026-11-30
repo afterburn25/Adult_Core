@@ -15,12 +15,15 @@ const browser=spawn(process.env.CHROMIUM_BIN||'google-chrome',[
     '--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu',
     '--no-first-run','--no-default-browser-check','--remote-debugging-port=0',
     '--user-data-dir='+profile,'about:blank'
-],{stdio:'ignore'});
+],{stdio:['ignore','ignore','pipe'],detached:true});
+let startupError='',launchError=null;
+browser.stderr.on('data',chunk=>{startupError=(startupError+chunk.toString()).slice(-4096);});
+browser.on('error',error=>{launchError=error;});
 let ws,sequence=0,checks=0;
 const pending=new Map();
 function check(value,label){if(!value)throw Error(label);checks++;}
-async function until(fn,label){
-    for(let i=0;i<100;i++){
+async function until(fn,label,attempts=100){
+    for(let i=0;i<attempts;i++){
         const result=await fn();
         if(result)return result;
         await delay(100);
@@ -29,9 +32,10 @@ async function until(fn,label){
 }
 try {
     const port=await until(()=>{
+        if(launchError||browser.exitCode!==null||browser.signalCode!==null)throw Error('Browser launch exited: '+(launchError?.message||browser.exitCode||browser.signalCode)+' '+startupError);
         try{return Number(readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);}
         catch{return 0;}
-    },'Browser did not start');
+    },'Browser did not start',300);
     const endpoint='http://127.0.0.1:'+port;
     const target=await until(async()=>{
         try{return (await (await fetch(endpoint+'/json/list')).json()).find(t=>t.type==='page');}
@@ -233,9 +237,12 @@ try {
     }
 }finally{
     if(ws)ws.close();
-    browser.kill('SIGTERM');
+    const killGroup=signal=>{if(browser.pid){try{process.kill(-browser.pid,signal);}catch(error){if(error.code!=='ESRCH')throw error;}}};
+    killGroup('SIGTERM');
     for(let i=0;i<30&&browser.exitCode===null&&browser.signalCode===null;i++)await delay(100);
-    if(browser.exitCode===null&&browser.signalCode===null)browser.kill('SIGKILL');
+    killGroup('SIGKILL');
+    if(browser.pid&&browser.exitCode===null&&browser.signalCode===null)
+        await new Promise(resolve=>browser.once('exit',resolve));
     for(let i=0;i<5;i++){
         try{rmSync(profile,{recursive:true,force:true});break;}
         catch(error){if(i===4)throw error;await delay(200);}

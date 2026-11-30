@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Disposable Pro install and real authenticated editor browser acceptance."""
+import hashlib
 import http.cookiejar
 import json
 import os
@@ -113,6 +114,49 @@ def main():
             assert 'Gate8 browser private draft' in require('/admin/design?frontend=1')
             assert 'Gate8 browser private draft' not in require('/')
             print('PASS Pro license-selected disposable HTTP browser editor persistence; no real VPS acceptance.')
+            # Real installed controller custody and session authorization.
+            # The runtime is the exact independently pinned upstream fixture,
+            # not a bundled third-party script or real customer media.
+            expected='482cccb3a224554f64d8c2cf0d335dba4a3819bdb726afbfddfe15de4c277d82'
+            runtime_source=Path(os.environ['AC_HLS_JS'])
+            runtime=runtime_source.read_bytes()
+            assert len(runtime)==388933 and hashlib.sha256(runtime).hexdigest()==expected
+            runtime_dir=root/'storage/hls-runtime'
+            runtime_dir.mkdir(mode=0o700)
+            dest=runtime_dir/'hls.light.min.js'
+            dest.write_bytes(runtime)
+            dest.chmod(0o600)
+            endpoint='/members/hls-runtime.js'
+            require(endpoint,404)  # administrator session is not a member session
+            require(endpoint,405,{'unsafe':'1'})
+            join=require('/join')
+            credentials={'email':'member@test.example','password':'strong-example-member-password'}
+            pending=require('/join',200,{'csrf':field(join,'csrf','[a-f0-9]{64}'),**credentials})
+            assert 'pending review' in pending
+            login=require('/members/login')
+            require('/members/login',303,{'csrf':field(login,'csrf','[a-f0-9]{64}'),**credentials})
+            account=require('/members')
+            assert 'hls-runtime.js' not in account
+            assert 'No content is currently available' in require('/members/library')
+            with opener.open(origin+endpoint,timeout=12) as response:
+                payload=response.read(388934)
+                assert response.status==200 and len(payload)==388933 and payload==runtime
+                assert response.headers.get('Content-Type','').startswith('application/javascript')
+                assert response.headers.get('Cross-Origin-Resource-Policy')=='same-origin'
+                assert 'no-store' in response.headers.get('Cache-Control','')
+                assert int(response.headers['Content-Length'])==len(payload)
+            dest.write_bytes(bytes([runtime[0]^1])+runtime[1:])
+            require(endpoint,404)
+            dest.write_bytes(runtime)
+            dest.chmod(0o644)
+            require(endpoint,404)
+            dest.chmod(0o600)
+            with opener.open(origin+endpoint,timeout=12) as response:
+                assert response.read(388934)==runtime
+            require('/members/logout',303,{'csrf':field(account,'csrf','[a-f0-9]{64}')})
+            require(endpoint,404)
+            print('PASS installed Pro runtime exact bytes, tamper/mode refusal, logout and admin-only denial.')
+
         finally:
             for process in (server,agent):
                 if process is not None:

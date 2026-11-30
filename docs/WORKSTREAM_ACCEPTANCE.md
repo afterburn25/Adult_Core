@@ -1,3 +1,9 @@
+## Gate 8 — installed Pro runtime custody (development)
+
+The disposable license-selected Pro HTTP fixture now provisions the exact pinned HLS.js distribution outside public/, checks administrator-only and logged-out denial, authenticated exact-byte response and private/no-store/same-origin headers, rejects same-length tampering and nonprivate file modes, and checks that a pending member still receives an empty library. This tests actual installed application runtime delivery, not video entitlement or full browser playback. CI and real-host acceptance remain outstanding.
+
+---
+
 ## Gate 8 — Pro edition browser parity (development)
 
 The dedicated disposable Pro fixture installs from the same application through the universal installer using a synthetic Pro SKU and an authenticated loopback capability agent, despite a misleading Lite hint. It verifies the persisted edition and actual Pro administrator navigation, applies additive setup through HTTP, publishes a synthetic home page and reuses the real Chromium editor persistence test. No production issuer, external VPS, approved payment provider or live media certification is claimed. This is pending CI acceptance.
