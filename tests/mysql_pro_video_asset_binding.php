@@ -484,7 +484,7 @@ try{
     // Drop all synthetic membership/age/consent tables before the next
     // disposable MySQL/MariaDB acceptance job uses this connection.
     foreach ([
-        'ac_purchase_intents','ac_billing_events',
+        'ac_purchase_intents','ac_payment_identities','ac_billing_events',
         'ac_member_password_resets','ac_age_verifications',
         'ac_member_email_confirmations','ac_performer_records',
         'ac_content_reports','ac_content','ac_users',
