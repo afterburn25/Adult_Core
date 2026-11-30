@@ -65,6 +65,14 @@ final class DeploymentPreflight
             ? 'Required capabilities detected for the expected edition.'
             : 'Missing: ' . implode(', ', $missing) . '. A valid key cannot bypass host requirements.');
 
+        // Pro binding and local HLS custody require an owner-only storage root.
+        // A writable 0755 checkout otherwise passes base capability checks but
+        // fails later when binding media. Keep Lite host admission unchanged.
+        if ($expectedEdition === 'pro') {
+            $record('pro_private_storage_permissions', HostInspector::privateProStorageReady($root),
+                'Pro media custody requires a real owner-only writable storage/ directory (0700 on Unix). Confirm ownership before changing permissions.');
+        }
+
         $public = $root . '/public';
         $record('public_front_controller', is_file($public . '/index.php') && !is_link($public . '/index.php'),
             'The public/ front controller must be a real file.');
