@@ -1,0 +1,3 @@
+# Member membership record experience
+
+The private member account displays the latest 20 local subscription records as responsive, semantic cards rather than a wide table. Each card separates the recorded status, tier setting and UTC date interval. A strict date parser labels future, ended, current and invalid intervals without interpreting any of them as payment or access approval. The database query remains member-scoped. No checkout, cancellation, entitlement or provider integration is added. The unit suite covers date boundaries, invalid dates and bounded output; the real HTTP fixture checks the card labels and existing safety disclaimer.

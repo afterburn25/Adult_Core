@@ -39,3 +39,4 @@ jobs:
           if [ ! -x /usr/bin/ffmpeg ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           npm install --prefix /tmp/ac-hls-fixture --ignore-scripts --no-audit --no-fund hls.js@1.7.4
           AC_HLS_JS=/tmp/ac-hls-fixture/node_modules/hls.js/dist/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
+          AC_HLS_REVOKE=1 AC_HLS_JS=/tmp/ac-hls-fixture/node_modules/hls.js/dist/hls.light.min.js node tests/private_hls_browser_acceptance.mjs

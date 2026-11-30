@@ -10,6 +10,8 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const dir=mkdtempSync(join(tmpdir(),'ac-hls-browser-'));
 let server,browser;
 const requests=[];
+const revoke=process.env.AC_HLS_REVOKE==='1';
+let segmentCount=0;
 const token='ac_synthetic_session=fixture';
 try {
     mkdirSync(join(dir,'low'));
@@ -28,7 +30,7 @@ try {
     server=createServer((req,res)=>{
         const send=(code,type,body)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'private, no-store','Content-Length':Buffer.byteLength(body)});res.end(body);};
         const path=req.url;
-        if(path==='/'){
+        if(path==='/'||path==='/?mode=revoke'){
             res.setHeader('Set-Cookie',token+'; HttpOnly; SameSite=Strict; Path=/');
             res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'");
             return send(200,'text/html',html);
@@ -46,14 +48,17 @@ try {
         if(path==='/video/42/master.m3u8')return send(200,'application/vnd.apple.mpegurl','#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\nlow/index.m3u8\n');
         const match=/^\/video\/42\/low\/(index\.m3u8|seg-0000[0-3]\.ts)$/.exec(path);
         if(!match)return send(404,'text/plain','');
+        if(revoke&&match[1].endsWith('.ts')&&++segmentCount>1)return send(404,'text/plain','');
         return send(200,match[1].endsWith('.ts')?'video/mp2t':'application/vnd.apple.mpegurl',readFileSync(join(dir,'low',match[1])));
     });
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    browser=spawn(process.env.CHROMIUM_BIN||'chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--autoplay-policy=no-user-gesture-required','--user-data-dir='+join(dir,'profile'),'http://127.0.0.1:'+server.address().port+'/'],{stdio:'ignore'});
+    browser=spawn(process.env.CHROMIUM_BIN||'chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--autoplay-policy=no-user-gesture-required','--user-data-dir='+join(dir,'profile'),'http://127.0.0.1:'+server.address().port+(revoke?'/?mode=revoke':'/')],{stdio:'ignore'});
     browser.on('error',()=>finish('FAIL browser launch'));
     const timeout=setTimeout(()=>finish('FAIL browser deadline'),45000);
     const outcome=await result;clearTimeout(timeout);
-    assert.equal(outcome,'PASS decoded synthetic HLS');
+    console.log('Synthetic request paths:',requests.map(x=>x.path).join(', '));
+    assert.equal(outcome,revoke?'PASS revoked playback stopped':'PASS decoded synthetic HLS');
+    if(revoke)assert.ok(segmentCount>1);
     assert.ok(requests.some(x=>x.path.endsWith('/master.m3u8')));
     assert.ok(requests.some(x=>x.path.endsWith('/index.m3u8')));
     assert.ok(requests.some(x=>x.path.endsWith('.ts')));

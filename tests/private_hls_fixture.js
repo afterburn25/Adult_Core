@@ -14,12 +14,22 @@
         const path='/video/42/master.m3u8';
         hls=new Hls({loader:AdultCorePrivateHls.createLoader(location.origin,path),
             enableWorker:false,autoStartLoad:true,maxBufferLength:4,backBufferLength:0});
-        hls.on(Hls.Events.ERROR,(_,error)=>{if(error.fatal)finish('FAIL '+error.type+' '+error.details);});
+        let lastError='none',revoked=false;
+        const mode=new URLSearchParams(location.search).get('mode');
+        hls.on(Hls.Events.ERROR,(_,error)=>{lastError=error.type+' '+error.details;if(error.fatal&&!revoked)finish('FAIL '+lastError);});
+        window.addEventListener('adultcore-private-video-denied',event=>{
+            if(event.detail.assetId!=='42')return;
+            revoked=true;
+            video.pause();
+            hls.destroy();hls=null;
+            video.removeAttribute('src');video.load();
+            finish(mode==='revoke'?'PASS revoked playback stopped':'FAIL unexpected playback denial');
+        });
         video.addEventListener('error',()=>finish('FAIL media decode error'));
-        video.addEventListener('timeupdate',()=>{if(video.currentTime>0.5&&video.videoWidth===320)finish('PASS decoded synthetic HLS');});
+        video.addEventListener('timeupdate',()=>{if(mode!=='revoke'&&video.currentTime>0.5&&video.videoWidth===320)finish('PASS decoded synthetic HLS');});
         hls.on(Hls.Events.MANIFEST_PARSED,()=>video.play().catch(()=>finish('FAIL play refused')));
         hls.attachMedia(video);
         hls.loadSource(location.origin+path);
-        setTimeout(()=>finish('FAIL playback timeout'),30000);
+        setTimeout(()=>finish('FAIL playback timeout '+lastError+' ready='+video.readyState+' time='+video.currentTime+' width='+video.videoWidth),30000);
     }catch(e){finish('FAIL '+e.message);}
 })();

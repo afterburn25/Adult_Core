@@ -2532,7 +2532,10 @@ def main():
             ensure('Member can view their own synthetic subscription record without payment claim',
                    code == 200 and 'Staged fixture membership' in member_records
                    and 'Disabled for access' in member_records
-                   and 'not proof of a completed payment' in member_records)
+                   and 'not proof of a completed payment' in member_records
+                   and '<dt>Recorded period</dt>' in member_records
+                   and '<dt>Starts (UTC)</dt>' in member_records
+                   and '<dt>Ends (UTC)</dt>' in member_records)
             code, approved_catalog = req('/members/library')
             ensure('Authorized member sees only approved gallery title',
                    code == 200 and 'Approved local fixture album' in approved_catalog
