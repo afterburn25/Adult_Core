@@ -198,6 +198,60 @@ final class SourceUpdatePreflight
 
 
     /**
+     * Join signed source and installed ledger evidence within one owned
+     * maintenance boundary. Locks are released on return, not a cutover grant.
+     */
+    public static function inspectDuringMaintenance(
+        string $installedRoot, string $coordinationRoot,
+        #[\SensitiveParameter] string $leaseToken, string $stagedCandidate,
+        string $baselineZip, string $baselineManifest, string $baselineSignature,
+        string $candidateZip, string $candidateManifest, string $candidateSignature,
+        string $trustedPublicKeyPem, PDO $pdo
+    ): array {
+        $root = realpath($installedRoot);
+        if ($root === false || $root === '/' || !is_dir($root) || is_link($installedRoot)
+            || $pdo->inTransaction() || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            throw new RuntimeException('Maintenance preflight requires an idle installed MySQL connection.');
+        }
+        $local = SourceHttpRequestLock::exclusive($root);
+        $db = null;
+        try {
+            SourceUpdateMaintenance::assertOwnedMarker($root, $coordinationRoot, $leaseToken);
+            $db = \AdultCore\Database\ProvisioningLock::acquire($pdo);
+            $db->assertHeld();
+            $before = InstalledMigrationLedger::inspect($root, $pdo);
+            $report = self::inspect(
+                $root, $stagedCandidate, $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature, $trustedPublicKeyPem, $pdo
+            );
+            $db->assertHeld();
+            $after = InstalledMigrationLedger::inspect($root, $pdo);
+            if ($before !== $after
+                || !hash_equals($after['migration_ledger_sha256'], $report['installed_migration_ledger_sha256'])
+                || $report['installed_database_edition'] !== $after['installed_edition']) {
+                throw new RuntimeException('Installed database changed during maintenance preflight.');
+            }
+            SourceUpdateMaintenance::assertOwnedMarker($root, $coordinationRoot, $leaseToken);
+            $db->assertHeld();
+            return $report + [
+                'signed_source_maintenance_owner_verified' => true,
+                'cooperating_local_guard_exclusive_at_scan' => true,
+                'cooperating_database_lock_held_at_scan' => true,
+                'installed_table_inventory_sha256' => $after['innodb_table_inventory_sha256'],
+                'independent_database_writers_stopped' => false,
+                'external_pro_workers_quiesced' => false,
+                'production_ready' => false,
+            ];
+        } finally {
+            try {
+                if ($db !== null) $db->release();
+            } finally {
+                fclose($local);
+            }
+        }
+    }
+
+    /**
      * Classify observed runtime bytes against two authenticated inventories.
      * A prefix of the deterministic plan is recognizable, NOT evidence that
      * a deployment actually ran or that a database rollback is safe.

@@ -2558,6 +2558,54 @@ try {
             ||!str_contains(implode("\n",$combinedOutput),'"ready_for_activation": false')){
             throw new RuntimeException('Opt-in installed database CLI check failed.');
         }
+        $joinedCoord=$signedDbTmp.'/coordination';
+        if(!mkdir($joinedCoord,0700)||!chmod($root.'/storage',0700))
+            throw new RuntimeException('Cannot prepare joined maintenance fixture.');
+        $joinedLease=SourceOperationLease::acquire($root,$joinedCoord);
+        $joinedToken=$joinedLease['release_token'];
+        $maintenanceReview=static fn(string $token)=>SourceUpdatePreflight::inspectDuringMaintenance(
+            $root,$joinedCoord,$token,$stage,$oldZip,$runtimeOldManifest,$runtimeOldSig,
+            $newZip,$runtimeNewManifest,$runtimeNewSig,$publicKey,$pdo
+        );
+        $denyMaintenance=static function(callable $fn):void{
+            try{$fn();}catch(RuntimeException){return;}
+            throw new RuntimeException('Invalid joined maintenance preflight was accepted.');
+        };
+        try{
+            $denyMaintenance(static fn()=>$maintenanceReview($joinedToken));
+            SourceUpdateMaintenance::begin($root,$joinedCoord,$joinedToken);
+            try{
+                $denyMaintenance(static fn()=>$maintenanceReview(str_repeat('0',64)));
+                $other=Connection::open($root);
+                $busy=\AdultCore\Database\ProvisioningLock::acquire($other);
+                try{
+                    $denyMaintenance(static fn()=>$maintenanceReview($joinedToken));
+                    $busy->assertHeld();
+                }finally{$busy->release();}
+                $report=$maintenanceReview($joinedToken);
+                if($report['signed_source_maintenance_owner_verified']!==true
+                    ||$report['cooperating_local_guard_exclusive_at_scan']!==true
+                    ||$report['cooperating_database_lock_held_at_scan']!==true
+                    ||$report['transition_plan_sha256']!==$joined['transition_plan_sha256']
+                    ||$report['installed_migration_ledger_sha256']!==$migrationDigest
+                    ||$report['ready_for_activation']!==false
+                    ||$report['production_ready']!==false
+                    ||$report['database_writers_quiesced']!==false)
+                    throw new RuntimeException('Joined maintenance report is inconsistent.');
+                $tokenPath=$signedDbTmp.'/lease-token';
+                file_put_contents($tokenPath,$joinedToken."\n");
+                chmod($tokenPath,0600);
+                $combinedOutput=[];
+                exec($combinedCommand.' --verify-maintenance-db '.escapeshellarg($joinedCoord)
+                    .' < '.escapeshellarg($tokenPath).' 2>&1',$combinedOutput,$combinedExit);
+                unlink($tokenPath);
+                if($combinedExit!==0||!str_contains(implode("\n",$combinedOutput),
+                    '"cooperating_database_lock_held_at_scan": true'))
+                    throw new RuntimeException('Joined maintenance CLI failed.');
+                $available=\AdultCore\Database\ProvisioningLock::acquire($other);
+                $available->release();
+            }finally{SourceUpdateMaintenance::end($root,$joinedCoord,$joinedToken);}
+        }finally{SourceOperationLease::release($root,$joinedCoord,$joinedToken);}
         // A valid signed source cannot mask an inconsistent actual database.
         $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
         try{
