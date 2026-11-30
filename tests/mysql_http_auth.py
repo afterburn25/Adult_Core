@@ -1089,6 +1089,21 @@ def main():
             ensure('Approved selected image served', code == 200 and 'PNG' in public_image)
             code, old_image = req('/design/asset/'+private_id)
             ensure('Old private image stays inaccessible', code == 404)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                image_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': image_cookies,
+                                      'mode': 'image-editor', 'assetId': private_id}),
+                    text=True, cwd=root, timeout=120, check=True)
+                code, _=req('/design/asset/'+private_id)
+                ensure('Private design image remains inaccessible after browser draft save',code==404)
             # Authenticated moderation: new content remains draft/private.
             code, moderation = req('/admin/moderation')
             ensure('Admin moderation queue available', code == 200 and 'Create unpublished draft' in moderation)
