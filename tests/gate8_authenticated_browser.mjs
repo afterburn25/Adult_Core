@@ -81,6 +81,50 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
+    if(input.mode==='editor'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/design?frontend=1');
+        await until(async()=>await evaluate('!!document.querySelector("[data-add-columns]") && !!document.querySelector("[data-layout-json]")'),'Editor unavailable');
+        const marker='Gate8 browser private draft';
+        const before=await evaluate(`(()=>{
+            const form=document.querySelector('[data-visual-layout-editor] form');
+            return {revision:Number(form.querySelector('[name=layout_revision]').value),
+                rows:JSON.parse(form.querySelector('[data-layout-json]').value).rows.length};
+        })()`);
+        check(Number.isInteger(before.revision)&&before.revision>0,'Valid saved editor revision');
+        check(await evaluate(`(()=>{
+            document.querySelector('[data-add-columns="2"]').click();
+            const row=[...document.querySelectorAll('.visual-row')].at(-1);
+            const column=row.querySelector('.visual-column');
+            const add=[...column.querySelectorAll('button')].find(b=>b.textContent==='+ Text');
+            if(!add)return false;
+            add.click();
+            const text=[...document.querySelectorAll('.visual-row')].at(-1).querySelector('.visual-text');
+            text.focus();text.textContent=${JSON.stringify(marker)};
+            text.dispatchEvent(new Event('input',{bubbles:true}));
+            const model=JSON.parse(document.querySelector('[data-layout-json]').value);
+            return model.rows.length===${before.rows+1}&&model.rows.at(-1).columns.length===2
+                &&model.rows.at(-1).columns[0].elements[0].text===${JSON.stringify(marker)};
+        })()`),'Add row, columns and inline text through actual editor controls');
+        check(await evaluate('!document.querySelector("[data-layout-save]").disabled'),'Save is enabled for changed draft');
+        // Dispatch the real submit button; PHP must persist and redirect.
+        await evaluate('document.querySelector("[data-layout-save]").click()');
+        await until(async()=>{
+            try{return await evaluate('new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}
+            catch{return false;}
+        },'Private draft did not save through HTTP');
+        await visit('/admin/design?frontend=1');
+        check(await evaluate(`(()=>{
+            const form=document.querySelector('[data-visual-layout-editor] form');
+            const model=JSON.parse(form.querySelector('[data-layout-json]').value);
+            return Number(form.querySelector('[name=layout_revision]').value)===${before.revision+1}
+                &&model.rows.length===${before.rows+1}
+                &&model.rows.at(-1).columns[0].elements[0].text===${JSON.stringify(marker)};
+        })()`),'Reload recovers browser-edited text and incremented SQL revision');
+        await visit('/');
+        check(await evaluate('!document.body.innerText.includes('+JSON.stringify(marker)+') && !document.querySelector("[data-visual-layout-editor]")'),'Private draft absent from public rendering');
+        console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
+    }else{
     for(const width of [320,390,768,1280]){
         await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
         for(const [path,heading,member] of [
@@ -119,6 +163,7 @@ try {
         }
     }
     console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 12 route/viewport combinations.');
+    }
 }finally{
     if(ws)ws.close();
     browser.kill('SIGTERM');
