@@ -1971,6 +1971,17 @@ try {
             ||$reconciliation->unresolved('sandbox',0,101)!==null
             ||(new \AdultCore\Billing\CancellationReconciliation($pdo))->unresolved('sandbox')!==null)
             throw new RuntimeException('Cancellation reconciliation queue scope invalid.');
+        $operations=new \AdultCore\Billing\BillingOperationsSummary($pdo,true);
+        $overview=$operations->forOwner((int)$valid['id']);
+        if(!is_array($overview)||$overview['subscriptions']['open']!==1
+            ||$overview['periods']['paid']!==1||$overview['requests']['uncertain']!==1
+            ||$operations->forOwner($videoMember)!==null||$operations->forOwner($moderatorId)!==null
+            ||(new \AdultCore\Billing\BillingOperationsSummary($pdo))->forOwner((int)$valid['id'])!==null)
+            throw new RuntimeException('Billing operations counts or role scope invalid.');
+        $opsHtml=\AdultCore\Billing\BillingOperationsSummary::render($overview,true);
+        if(!str_contains($opsHtml,'Uncertain — reconciliation required')
+            ||str_contains($opsHtml,'fixture-subscription')||str_contains($opsHtml,$reservation['idempotency_key']))
+            throw new RuntimeException('Billing operations disclosed private provider identity.');
         $identity=$reconciliation->identity($contract,'sandbox');
         if(!is_array($identity)||$identity['subscription_ref']!=='fixture-subscription'
             ||$identity['dispatch_key']!==$reservation['idempotency_key']
@@ -1996,6 +2007,11 @@ try {
         if(!str_contains($confirmedForm,'Nonrenewal recorded')||!$strictPolicy->canView($videoMember,$contentId))
             throw new RuntimeException('Provider confirmed nonrenewal did not preserve paid term.');
         $event('fixture-refund','refunded');
+        $overview=$operations->forOwner((int)$valid['id']);
+        if($overview['subscriptions']['nonrenewing']!==1||$overview['periods']['refunded']!==1
+            ||$overview['requests']['uncertain']!==0)
+            throw new RuntimeException('Billing operations did not reflect verified reconciliation and refund.');
+
         $refundHtml=\AdultCore\Membership\VerifiedSubscriptionSummary::render($history->forMember($videoMember),null,true);
         if(!str_contains($refundHtml,'Refund recorded')||str_contains($refundHtml,'Within verified paid period'))
             throw new RuntimeException('Refund status was not reflected in private billing history.');
