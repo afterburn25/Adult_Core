@@ -144,8 +144,8 @@ final class AdminController
             if (!$this->enableBillingOperations) {
                 $this->error(404,'Not found','Page not found.');return;
             }
-            if ($admin['role']!=='owner') {
-                $this->error(403,'Access denied','Billing operations require the site owner.');return;
+            if (!in_array($admin['role'],['owner','admin'],true)) {
+                $this->error(403,'Access denied','Billing operations require a site administrator.');return;
             }
             if ($method!=='GET') {$this->methodNotAllowed('GET');return;}
             try{
