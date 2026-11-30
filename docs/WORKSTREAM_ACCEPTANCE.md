@@ -1,3 +1,9 @@
+## Gate 8 — seek and Lite edition denial (development)
+
+The installed Firefox fixture seeks to five seconds of the generated eight-second pattern and requires decoded media and advancing playback after resumption. A disposable Lite gallery with an approved HLS metadata candidate but no playable Pro binding checks that the eligible member still sees authorized images, no video control, and empty 404 responses for the candidate playlist and segment routes. This is metadata-only negative coverage, not proof of a bound asset migrated to Lite. CI, actual Safari, and real-host review remain outstanding.
+
+---
+
 ## Gate 8 — paid tier access lifecycle (development)
 
 The installed Pro synthetic pattern fixture now checks the same authenticated member session through missing membership, locally active membership, expiry, tier disablement, cancellation and renewed eligibility. Each denied state must hide the catalog entry and refuse the actual gallery, HLS master and segment. Each eligible state must restore the gallery and exact registered segment bytes. The browser checks run against the restored paid-tier fixture before consent withdrawal. This is deliberately local synthetic SQL acceptance: it does not implement or certify a payment processor, verified purchase, refund, chargeback or settlement. CI and independently witnessed provider acceptance remain pending.
