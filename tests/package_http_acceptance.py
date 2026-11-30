@@ -294,3 +294,40 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 303 and migrated['version'] == '1.1.0' and not migrated['enabled']
                and 'admin_info_grant' not in migrated
                and migrated['admin_info_settings']['values'] == {'display_mode': 'Detailed'})
+
+        # Exercise the new mapping through genuine upload/update routes.
+        code, _ = req('/admin/packages', dict(retire, id='http-info',
+                       current_version='1.1.0', previous_version='1.0.0'))
+        ensure('Retire prior generation before mapped settings update', code == 303)
+        mapped_settings = [{'key': 'display_mode', 'label': 'Display mode',
+                            'choices': ['Compact', 'Expanded'], 'default': 'Compact'}]
+        mapped = build('1.2.0', descriptor, package_id='http-info', panel=True,
+                       settings=mapped_settings, migration={'from_version': '1.1.0',
+                       'preserve': [], 'map_choices': [{'key': 'display_mode',
+                       'label': 'Display mode', 'from': 'Detailed', 'to': 'Expanded'}]})
+        code, preview = upload({'csrf': csrf, 'action': 'preview_update'}, mapped)
+        ensure('Mapped migration preview is nonmutating', code == 200
+               and json.loads(registry.read_bytes())['modules']['http-info'] == migrated)
+        expected = {}
+        for field in ['id', 'type', 'publisher', 'current_version', 'proposed_version', 'archive_sha256']:
+            match = re.search(r'name="' + field + r'" value="([^"]+)"', preview)
+            ensure('Mapped migration preview binds ' + field, match is not None)
+            expected[field] = match.group(1)
+        code, _ = upload(dict(expected, csrf=csrf, action='apply_update', confirm_change='1'), mapped)
+        updated = json.loads(registry.read_bytes())['modules']['http-info']
+        ensure('Confirmed mapped update transforms only explicit setting and clears permission',
+               code == 303 and updated['version'] == '1.2.0' and not updated['enabled']
+               and 'admin_info_grant' not in updated
+               and updated['admin_info_settings']['values'] == {'display_mode': 'Expanded'})
+        code, _ = req('/admin/packages', dict(toggle, id='http-info'))
+        ensure('Mapped generation enables', code == 303)
+        code, page = req('/admin/packages')
+        ensure('Mapped generation does not inherit extension permission',
+               code == 200 and 'Fixture &lt;info&gt;' not in page)
+        digest = hashlib.sha256((store / 'modules/http-info/package.json').read_bytes()).hexdigest()
+        code, _ = req('/admin/packages', dict(grant, current_version='1.2.0',
+                                             manifest_sha256=digest))
+        ensure('Mapped generation can be independently approved', code == 303)
+        code, page = req('/admin/packages')
+        ensure('Mapped choice is rendered after independent approval', code == 200
+               and 'Fixture &lt;info&gt;' in page and 'Expanded' in page)

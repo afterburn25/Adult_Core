@@ -135,3 +135,8 @@ Retired and removed signed generations are retained indefinitely by default. `ph
 ### Bounded signed choice migrations
 
 A candidate may add `map_choices` to `admin_info_migration` alongside `from_version` and `preserve`. Each of at most four rules is `{"key":"display_mode","label":"Display mode","from":"Detailed","to":"Expanded"}`. The candidate declares the destination choice and exact label; the verified old generation must declare the same key and label, and the explicitly saved value must match the old choice. The rule changes only that enum setting in the same package. Preserve and map targets cannot overlap; unknown keys, duplicate targets, malformed rules and undeclared destination choices are refused. Nonmatching rules leave the signed default. The existing update and recovery commit paths apply this pure transformation and never carry permissions, run SQL or execute uploaded scripts.
+
+
+### Capability-free predicate instruction API (admin-info-v3)
+
+V3 adds a bounded boolean stack machine for administrative information rows. A row may declare `predicate` containing at most 24 instructions; the stack is limited to eight values. `equals` compares a declared setting with a declared signed choice, and `not`, `and` and `or` consume boolean operands. The program must leave exactly one boolean; unknown operations, extra operands, jumps, function calls and undeclared settings fail admission and execution. Only validated local enum choices enter the machine. The normal license, edition, dependency and per-manifest grant checks apply. The engine has no I/O, native code loading or external state access. This is portable capability-free rule execution, not a general native-code sandbox.
