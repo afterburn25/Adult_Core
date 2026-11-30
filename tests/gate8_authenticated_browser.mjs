@@ -114,12 +114,15 @@ try {
             const rect=await evaluate(`(()=>{
                 const row=[...document.querySelectorAll('.visual-row')].at(-1);
                 const handle=[...row.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)});
-                handle.scrollIntoView({block:'center',inline:'center'});
+                handle.scrollIntoView({behavior:'instant',block:'center',inline:'center'});
                 const box=handle.getBoundingClientRect();
-                return {x:box.left+box.width/2,y:box.top+box.height/2,stage:row.querySelector('.visual-image-placement-stage').clientWidth};
+                const x=box.left+box.width/2,y=box.top+box.height/2;
+                return {x,y,stage:row.querySelector('.visual-image-placement-stage').clientWidth,
+                    hit:handle.contains(document.elementFromPoint(x,y)),viewportWidth:innerWidth,viewportHeight:innerHeight};
             })()`);
             const x=Math.round(rect.x),y=Math.round(rect.y),delta=Math.round(dx*rect.stage);
-            check(rect.stage>0&&x>0&&x+delta>0&&x+delta<1280&&y>0&&y+dy<900,'Drag points within browser viewport');
+            check(rect.hit&&rect.stage>0&&x>0&&x+delta>0&&x+delta<rect.viewportWidth&&y>0&&y+dy<rect.viewportHeight,
+                'Drag points within browser viewport: '+JSON.stringify(rect));
             await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
             await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
             await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+delta,y:y+dy,button:'left',buttons:1});
