@@ -417,9 +417,9 @@ final class PackageStore
         return $this->locked(function():array {
             $this->readRegistry();
             $items=[];
-            foreach (new \\FilesystemIterator($this->directory, \\FilesystemIterator::SKIP_DOTS) as $entry) {
+            foreach (new \FilesystemIterator($this->directory, \FilesystemIterator::SKIP_DOTS) as $entry) {
                 $slot=$entry->getFilename();
-                if (!preg_match('/^\\.(retired|removed|purging)-[a-f0-9]{24}$/D',$slot)) continue;
+                if (!preg_match('/^\.(retired|removed|purging)-[a-f0-9]{24}$/D',$slot)) continue;
                 if (count($items)>=500) throw new RuntimeException('Archive inventory exceeds bounded review limit.');
                 if (str_starts_with($slot,'.purging-')) {
                     $items[]=['slot'=>$slot,'status'=>'interrupted_purge_manual_review'];
@@ -441,11 +441,11 @@ final class PackageStore
     public function purgeArchivedGeneration(string $slot,string $manifestSha256): void
     {
         if (PHP_SAPI!=='cli') throw new RuntimeException('Archive purge is CLI-only.');
-        if (!preg_match('/^\\.(retired|removed)-[a-f0-9]{24}$/D',$slot)
+        if (!preg_match('/^\.(retired|removed)-[a-f0-9]{24}$/D',$slot)
             || !preg_match('/^[a-f0-9]{64}$/D',$manifestSha256)) {
             throw new RuntimeException('Invalid archive purge identity.');
         }
-        $guard=\\AdultCore\\Release\\SourceHttpRequestLock::exclusive($this->root);
+        $guard=\AdultCore\Release\SourceHttpRequestLock::exclusive($this->root);
         try {
             $this->locked(function()use($slot,$manifestSha256):void {
                 $this->readRegistry();
@@ -474,13 +474,13 @@ final class PackageStore
 
     private function archiveIdentity(string $slot,bool $isolated=false): array
     {
-        $pattern=$isolated?'/^\\.purging-[a-f0-9]{24}$/D':'/^\\.(retired|removed)-[a-f0-9]{24}$/D';
+        $pattern=$isolated?'/^\.purging-[a-f0-9]{24}$/D':'/^\.(retired|removed)-[a-f0-9]{24}$/D';
         if (!preg_match($pattern,$slot)) throw new RuntimeException('Not a detached archive.');
         $path=$this->directory.'/'.$slot;
         if (!is_dir($path)||is_link($path)) throw new RuntimeException('Unsafe detached archive.');
-        $iterator=new \\RecursiveIteratorIterator(
-            new \\RecursiveDirectoryIterator($path,\\FilesystemIterator::SKIP_DOTS),
-            \\RecursiveIteratorIterator::SELF_FIRST
+        $iterator=new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path,\FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
         );
         $entries=0;$bytes=0;
         foreach ($iterator as $entry) {
@@ -497,7 +497,7 @@ final class PackageStore
             if ($bytes>20*1024*1024) throw new RuntimeException('Archive exceeds retention review limit.');
         }
         $manifest=$this->verifier->verifyInstalled($path);
-        $digest=\\AdultCore\\Release\\SourceStageVerifier::inspectPrivateFile($path.'/package.json',32768)['sha256'];
+        $digest=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($path.'/package.json',32768)['sha256'];
         return ['slot'=>$slot,'id'=>$manifest['id'],'type'=>$manifest['type'],
             'version'=>$manifest['version'],'publisher'=>$manifest['publisher'],
             'manifest_sha256'=>$digest,'bytes'=>$bytes];

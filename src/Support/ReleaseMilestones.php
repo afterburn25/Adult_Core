@@ -61,8 +61,8 @@ final class ReleaseMilestones
             [
                 'id'=>7, 'name'=>'Executable add-on lifecycle and updates',
                 'status'=>'incomplete',
-                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80).',
-                'remaining'=>'Arbitrary executable extension isolation/API, executable migration sandbox and independent trust review remain unsupported by design; archived-generation retention policy and production compatibility/security certification remain open. Data-only removal, dependency version contracts and extension settings migration already have CI acceptance.',
+                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80), plus explicit operator-confirmed detached archive inventory and purge.',
+                'remaining'=>'Arbitrary executable extension isolation/API, executable migration sandbox and independent trust review remain unsupported by design; production compatibility/security certification remains open; archive retention is explicit and indefinite unless operator-confirmed purge is requested. Data-only removal, dependency version contracts and extension settings migration already have CI acceptance.',
                 'needs_external'=>false,
             ],
             [
