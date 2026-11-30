@@ -31,3 +31,8 @@ Append `--verify-installed-db` to compare the fully authenticated archived table
 
 
 The installed-ledger and candidate schema review now use the same bounded binary ordering as the archived version/timestamp fingerprint. This avoids a collation-dependent mismatch (for example, m10 and m1_ identifiers) without weakening the exact ledger-change refusal.
+
+
+## Coordinated maintenance backup evidence
+
+With an existing owned source-operation lease and active source maintenance marker, run `php scripts/check-maintenance-backup.php installed-root coordination-root recovery.acfull 86400 < /private/two-line-keys`. The input contains exactly the 64-hex lease token followed by the separate 64-hex offline backup key, each on its own line. The CLI holds the exclusive cooperating HTTP guard and database provisioning mutex throughout the archive authentication and repeated ledger scans. It rechecks lease ownership and database lock before reporting matching fingerprints; refuses contention or stale/mismatched evidence. The report does not hold locks after returning, clear maintenance, execute rollback, stop independent SQL writers or certify production. The MySQL/MariaDB disposable restore suite tests success, wrong token, missing marker and lock contention.

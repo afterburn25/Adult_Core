@@ -18,6 +18,49 @@ use RuntimeException;
  */
 final class SourceBackupEvidence
 {
+    /**
+     * Compare authenticated recovery bytes and the installed ledger under
+     * the same owned maintenance boundary. No locks survive the report.
+     * Independent database clients and external workers remain unverified.
+     */
+    public static function inspectDuringMaintenance(
+        string $installedRoot,string $coordinationRoot,
+        #[\SensitiveParameter] string $leaseToken,
+        string $encryptedArchive,#[\SensitiveParameter] string $offlineBackupKey,
+        int $maxAgeSeconds,\PDO $pdo
+    ):array {
+        $root=realpath($installedRoot);
+        if($root===false||$root==='/'||is_link($installedRoot)||$pdo->inTransaction()
+            ||$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME)!=='mysql')
+            throw new RuntimeException('Coordinated backup review requires an idle installed MySQL connection.');
+        $local=SourceHttpRequestLock::exclusive($root);
+        $db=null;
+        try{
+            SourceUpdateMaintenance::assertOwnedMarker($root,$coordinationRoot,$leaseToken);
+            $db=\AdultCore\Database\ProvisioningLock::acquire($pdo);
+            $db->assertHeld();
+            $before=InstalledMigrationLedger::inspect($root,$pdo);
+            $report=self::inspect($root,$encryptedArchive,$offlineBackupKey,$maxAgeSeconds,$pdo);
+            $db->assertHeld();
+            $after=InstalledMigrationLedger::inspect($root,$pdo);
+            if($before!==$after)throw new RuntimeException('Installed ledger changed during coordinated backup review.');
+            SourceUpdateMaintenance::assertOwnedMarker($root,$coordinationRoot,$leaseToken);
+            $db->assertHeld();
+            return $report+[
+                'signed_source_maintenance_owner_verified'=>true,
+                'local_http_guard_exclusive_at_scan'=>true,
+                'cooperating_database_lock_held_at_scan'=>true,
+                'installed_migration_ledger_sha256'=>$after['migration_ledger_sha256'],
+                'installed_table_inventory_sha256'=>$after['innodb_table_inventory_sha256'],
+                'independent_database_writers_stopped'=>false,
+                'external_pro_workers_quiesced'=>false,
+            ];
+        }finally{
+            try{if($db!==null)$db->release();}
+            finally{fclose($local);}
+        }
+    }
+
     /** @return array<string,mixed> */
     public static function inspect(
         string $installedRoot, string $encryptedArchive, #[\SensitiveParameter] string $offlineBackupKey,
