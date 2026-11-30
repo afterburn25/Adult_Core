@@ -109,6 +109,58 @@ try{
     $pdo->exec("INSERT INTO ac_member_password_resets VALUES
         (17,4)");
 
+    // Exercise one-time purchase authorization in the same real SQL safety
+    // fixture. The production HTTP controllers remain opted out.
+    $pdo->exec("UPDATE ac_content SET visibility='purchase' WHERE id=42");
+    $defaultPolicy=new \AdultCore\Membership\Entitlements($pdo);
+    $purchasePolicy=new \AdultCore\Membership\Entitlements($pdo,true);
+    $check(!$purchasePolicy->canView(17,42),'Unprovisioned purchase ledger denies access');
+    \AdultCore\Billing\WebhookInbox::migrate($pdo);
+    \AdultCore\Billing\PurchaseLifecycle::migrate($pdo);
+    $purchase=new \AdultCore\Billing\PurchaseLifecycle($pdo);
+    $purchase->register('sandbox','fixture-order','fixture-payment',17,42,1299,'USD');
+    $check(!$purchasePolicy->canView(17,42),'Pending purchase denies access');
+    $purchase->applyVerified('sandbox','fixture-confirm','payment.confirmed',hash('sha256','fixture-confirm'),
+        'fixture-order','fixture-payment',1299,'USD');
+    $check($purchasePolicy->canView(17,42)&&!$defaultPolicy->canView(17,42),
+        'Only explicitly opted-in internal policy recognizes confirmed purchase');
+    $check(!$purchase->hasPaidPurchase(18,42)&&!$purchase->hasPaidPurchase(17,43),
+        'Purchase cannot be transferred across member or content identity');
+    $pdo->beginTransaction();
+    try{
+        $check(!$purchasePolicy->canView(17,42),'Stale transaction snapshot cannot authorize purchase');
+    }finally{$pdo->rollBack();}
+    $pdo->exec("UPDATE ac_age_verifications SET expires_at=UTC_TIMESTAMP() WHERE user_id=17");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass expired age verification');
+    $pdo->exec("UPDATE ac_age_verifications SET expires_at=NULL WHERE user_id=17");
+    $pdo->exec("UPDATE ac_member_email_confirmations SET confirmed_at=NULL WHERE user_id=17");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass email verification');
+    $pdo->exec("UPDATE ac_member_email_confirmations SET confirmed_at=UTC_TIMESTAMP() WHERE user_id=17");
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=42");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass withdrawn performer consent');
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=42");
+    $pdo->exec("UPDATE ac_content SET requires_consent=0 WHERE id=42");
+    $check(!$purchasePolicy->canView(17,42),'Purchase policy requires explicit consent coverage');
+    $pdo->exec("UPDATE ac_content SET requires_consent=1 WHERE id=42");
+    $pdo->exec("INSERT INTO ac_content_reports VALUES (42,'open')");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass open safety report');
+    $pdo->exec("DELETE FROM ac_content_reports WHERE content_id=42");
+    $pdo->exec("UPDATE ac_content SET review_status='pending' WHERE id=42");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass pending moderation');
+    $pdo->exec("UPDATE ac_content SET review_status='approved' WHERE id=42");
+    $pdo->exec("UPDATE ac_content SET tier_id=5 WHERE id=42");
+    $check(!$purchasePolicy->canView(17,42),'Mixed purchase and membership tier configuration denies');
+    $pdo->exec("UPDATE ac_content SET tier_id=NULL WHERE id=42");
+    $check($purchasePolicy->canView(17,42),'All independent prerequisites restored');
+    $purchase->applyVerified('sandbox','fixture-refund','payment.refunded',hash('sha256','fixture-refund'),
+        'fixture-order','fixture-payment',1299,'USD');
+    $check(!$purchasePolicy->canView(17,42),'Refund removes purchase authorization immediately');
+    $purchase->applyVerified('sandbox','fixture-late-confirm','payment.confirmed',hash('sha256','fixture-late-confirm'),
+        'fixture-order','fixture-payment',1299,'USD');
+    $check(!$purchasePolicy->canView(17,42),'Late confirmation never restores refunded access');
+    $pdo->exec("UPDATE ac_content SET visibility='members' WHERE id=42");
+    $check($defaultPolicy->canView(17,42),'Existing member-only policy remains unchanged');
+
     $binding=new VideoAssetBinding($root,$pdo);
     $register=static fn()=> $binding->register($id,'local',$download,strlen($mp4),$digest,$manifestBytes);
     file_put_contents($state,InstallationState::encode('lite',$key));
@@ -300,6 +352,7 @@ try{
     // Drop all synthetic membership/age/consent tables before the next
     // disposable MySQL/MariaDB acceptance job uses this connection.
     foreach ([
+        'ac_purchase_intents','ac_billing_events',
         'ac_member_password_resets','ac_age_verifications',
         'ac_member_email_confirmations','ac_performer_records',
         'ac_content_reports','ac_content','ac_users',

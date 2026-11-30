@@ -82,6 +82,26 @@ final class PurchaseLifecycle
             });
     }
 
+    /**
+     * Read-only payment predicate, NOT media authorization. The caller must
+     * independently enforce membership identity, age, consent and moderation.
+     * Missing/unprovisioned tables, stale snapshots and uncertain reads deny.
+     */
+    public function hasPaidPurchase(int $memberId,int $contentId): bool
+    {
+        if ($memberId<1 || $contentId<1 || $this->pdo->inTransaction()) return false;
+        try {
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_purchase_intents
+                WHERE member_id=? AND content_id=? AND state='paid' LIMIT 1");
+            $q->execute([$memberId,$contentId]);
+            $paid=(bool)$q->fetchColumn();
+            $q->closeCursor();
+            return $paid;
+        } catch (\PDOException) {
+            return false;
+        }
+    }
+
     private static function nextState(string $state,string $type):string
     {
         if(!in_array($state,['pending','paid','failed','refunded','chargeback'],true))
