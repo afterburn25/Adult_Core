@@ -52,4 +52,26 @@ $ck(str_contains(MemberSubscriptionSummary::render([$invalid],$now),'Invalid rec
     'Empty interval is invalid');
 $ck(substr_count(MemberSubscriptionSummary::render(array_fill(0,21,$fixture),$now),'<article class="panel">')===20,
     'Member cards stay bounded');
+$verified=['name'=>'Verified <tier>','contract_state'=>'nonrenewing','payment_state'=>'paid',
+    'is_active'=>1,'starts_at'=>'2026-01-01 00:00:00','expires_at'=>'2027-01-01 00:00:00',
+    'cancel_at'=>'2027-01-01 00:00:00','amount_minor'=>'999','currency'=>'USD'];
+$render=static fn(?array $rows,?DateTimeImmutable $date=null)=>\AdultCore\Membership\VerifiedSubscriptionSummary::render($rows,$date??$now,true);
+$ck(\AdultCore\Membership\VerifiedSubscriptionSummary::render([$verified],$now)==='','Verified summary default off');
+$ck(str_contains($render(null),'temporarily unavailable')&&!str_contains($render(null),'No subscription billing records'),'Unavailable is not empty history');
+$ck(str_contains($render([]),'No subscription billing records'),'Empty account neutral');
+$valid=$render([$verified]);
+$ck(str_contains($valid,'Verified &lt;tier&gt;')&&str_contains($valid,'Within verified paid period')
+    &&str_contains($valid,'Final term ends (UTC)')&&str_contains($valid,'999 USD minor units'),'Escaped final paid period and exact contract amount');
+$ck(!str_contains($render([$verified],new DateTimeImmutable('2027-01-01T00:00:00Z')),'Within verified paid period'),'Exact final term expiry denied');
+$changed=$verified;$changed['expires_at']='2027-02-01 00:00:00';
+$ck(!str_contains($render([$changed]),'Within verified paid period'),'Period beyond final cutoff not current');
+foreach(['pending','failed','refunded','chargeback'] as $state){
+    $changed=$verified;$changed['payment_state']=$state;
+    $ck(!str_contains($render([$changed]),'Within verified paid period'),'Nonpaid period never current');
+}
+$changed=$verified;$changed['contract_state']='canceled';
+$ck(!str_contains($render([$changed]),'Within verified paid period'),'Canceled contract not current');
+$changed=$verified;$changed['starts_at']='2026-02-30 00:00:00';
+$ck(!str_contains($render([$changed]),'Within verified paid period'),'Invalid date fails closed');
+$ck(substr_count($render(array_fill(0,21,$verified)),'<article class="panel">')===20,'Verified billing history bounded');
 echo "Passed {$checks} subscription overview safety checks.\n";
