@@ -24,7 +24,7 @@ use Throwable;
 /** M3 secure login and read-only admin dashboard, routed only after InstallationGate::READY. */
 final class AdminController
 {
-    public function __construct(private readonly string $root)
+    public function __construct(private readonly string $root,private readonly bool $enableBillingOperations=false)
     {
     }
 
@@ -138,6 +138,21 @@ final class AdminController
         }
         if ($path === '/admin/staff') {
             (new StaffController($this->root))->handle($method,$admin);
+            return;
+        }
+        if ($path === '/admin/billing') {
+            if (!$this->enableBillingOperations) {
+                $this->error(404,'Not found','Page not found.');return;
+            }
+            if ($admin['role']!=='owner') {
+                $this->error(403,'Access denied','Billing operations require the site owner.');return;
+            }
+            if ($method!=='GET') {$this->methodNotAllowed('GET');return;}
+            try{
+                $summary=(new \AdultCore\Billing\BillingOperationsSummary(Connection::open($this->root),true))->forOwner((int)$admin['id']);
+                if($summary===null){$this->error(503,'Billing unavailable','Billing records are unavailable.');return;}
+                $this->page('Billing operations',\AdultCore\Billing\BillingOperationsSummary::render($summary,true));
+            }catch(Throwable){$this->error(503,'Billing unavailable','Billing records are unavailable.');}
             return;
         }
         if ($path === '/admin/tiers') {
