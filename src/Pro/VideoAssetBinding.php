@@ -165,6 +165,40 @@ final class VideoAssetBinding
         }finally{fclose($guard);}
     }
 
+    /**
+     * Internal bounded inclusive MP4 byte range; never an authorization.
+     * Authenticate every complete intersecting chunk against ONE signed
+     * descriptor before returning any bytes, including cross-chunk ranges.
+     * @return array{bytes:string,offset:int,total_bytes:int}
+     */
+    public function readDownloadRange(int $assetId,int $start,int $end):array
+    {
+        if($start<0||$end<$start||$end-$start>=self::CHUNK)
+            throw new RuntimeException('Invalid bounded video download range.');
+        $guard=ProWorkerExecutionGuard::enter($this->root);
+        try{
+            $record=$this->approvedBinding($assetId);
+            if($end >= $record['download_bytes'])
+                throw new RuntimeException('Download range outside registered object.');
+            $store=ProMediaStorage::fromPrivateConfig($this->root);
+            $bytes='';
+            $first=intdiv($start,self::CHUNK);$last=intdiv($end,self::CHUNK);
+            for($index=$first;$index<=$last;$index++){
+                $offset=$index*self::CHUNK;
+                $length=min(self::CHUNK,$record['download_bytes']-$offset);
+                $chunk=$store->read($record['provider'],$record['download_key'].'.mp4',$offset,$length);
+                if(strlen($chunk)!==$length||!hash_equals($record['chunks'][$index],hash('sha256',$chunk)))
+                    throw new RuntimeException('Video download integrity mismatch.');
+                $from=max($start,$offset)-$offset;
+                $through=min($end,$offset+$length-1)-$offset;
+                $bytes.=substr($chunk,$from,$through-$from+1);
+            }
+            if(strlen($bytes)!==$end-$start+1||$this->approvedBinding($assetId)!==$record)
+                throw new RuntimeException('Video download binding changed during range read.');
+            return ['bytes'=>$bytes,'offset'=>$start,'total_bytes'=>$record['download_bytes']];
+        }finally{fclose($guard);}
+    }
+
     private function approvedBinding(int $id):array
     {
         $this->assertDatabase();
