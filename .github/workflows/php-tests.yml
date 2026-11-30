@@ -210,6 +210,18 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
+      - name: Gate 8 Pro license-selected browser acceptance (disposable CI database)
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          python3 tests/gate8_pro_browser_acceptance.py
+        env:
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
+
       - name: Full encrypted backup and fresh-database restore (disposable CI database)
         run: php tests/mysql_backup_restore.php
         env:
