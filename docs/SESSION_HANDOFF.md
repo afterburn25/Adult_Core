@@ -1263,3 +1263,7 @@ Source commit [`bb06da70cfcfce2e18b012c139a0cf37f37980c0`](https://github.com/af
 ## Staging licensing evidence custody (development)
 
 The private key reader and offline report reviewer reject multiply linked files, including aliases in otherwise private directories. The key reader compares file identity, size, permissions and timestamps before and after reading and checks the path again. Synthetic CLI and unit regressions cover both original and hard-link aliases and acceptance after removal. This improves local custody only; it does not authenticate issuer evidence or complete the four-SKU live staging and billing acceptance. All ten launch gates remain open.
+
+## Prepared source journal custody and bounded detached inputs (development)
+
+The prepared source transition journal now reopens and verifies its exact private receipt after flush/fsync before reporting success. The journal CLI reads each detached manifest, signature and trusted key with its own byte limit and stable regular single-link file identity; linked or changed inputs are refused. Regression coverage exercises actual CLI inspection, oversized and hard-linked input refusal, and preservation of a multiply linked prepared receipt. These checks do not implement live activation or database rollback; all ten production workstreams remain open.

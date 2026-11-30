@@ -63,6 +63,12 @@ final class SourceTransitionJournal
                         throw new RuntimeException('Incomplete journal retained for manual recovery.');
                     }
                 } finally { fclose($handle); }
+                // Reopen the durable receipt using the same private-file
+                // rules as recovery before reporting a successful prepare.
+                $stored=SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes'];
+                if (!hash_equals($bytes,$stored)) {
+                    throw new RuntimeException('Prepared source journal changed; retained for manual recovery.');
+                }
             } else {
                 $stored=SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes'];
                 if (!hash_equals($bytes,$stored)) {

@@ -639,7 +639,41 @@ try {
     $reject(static fn()=>$journal('cancel',str_repeat('0',64)),'Wrong lease cannot cancel journal');
     $reject(static fn()=>\AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$token),'Prepared receipt blocks reopening');
     $check($journal('inspect',$token)['state']==='prepared_no_source_writes','Receipt reverified from signed stages');
+    // CLI must reauthenticate the exact same prepared receipt and refuse
+    // linked/oversized detached inputs without modifying it.
+    $tokenPath=$tmp.'/journal-test-token';
+    file_put_contents($tokenPath,$token);chmod($tokenPath,0600);
+    $journalCli=static function (string $keyInput) use ($root,$installed,$coord,$previousStage,$stage,$baseline,$oldManifestPath,$oldSigPath,$candidate,$newManifestPath,$newSigPath,$tokenPath): array {
+        $cmd=escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/scripts/source-transition-journal.php').' '
+            .implode(' ',array_map('escapeshellarg',[
+                'inspect',$installed,$coord,$previousStage,$stage,$baseline,$oldManifestPath,$oldSigPath,
+                $candidate,$newManifestPath,$newSigPath,$keyInput
+            ])).' < '.escapeshellarg($tokenPath).' 2>&1';
+        $lines=[];$exit=0;exec($cmd,$lines,$exit);
+        return [$exit,implode("\n",$lines)];
+    };
+    [$exit,$output]=$journalCli($pubPath);
+    $check($exit===0&&str_contains($output,'"ready_for_activation": false')&&!str_contains($output,$token),
+        'Journal CLI reauthenticates receipt without disclosing lease token');
+    $keyAlias=$tmp.'/journal-key-alias';
+    if (!link($pubPath,$keyAlias)) throw new RuntimeException('Cannot create journal hard-link fixture.');
+    try {
+        [$exit,$output]=$journalCli($keyAlias);
+        $check($exit===1&&!str_contains($output,$token),'Journal CLI refuses linked detached key');
+        [$exit,$output]=$journalCli($pubPath);
+        $check($exit===1,'Journal CLI refuses multiply linked original detached key');
+    } finally { unlink($keyAlias); }
+    file_put_contents($keyAlias,str_repeat('x',8193));
+    [$exit,$output]=$journalCli($keyAlias);
+    $check($exit===1&&!str_contains($output,$token),'Journal CLI refuses oversized detached key');
+    unlink($keyAlias);unlink($tokenPath);
     $original=file_get_contents($journalPath);
+    $journalAlias=$tmp.'/journal-hardlink';
+    if (!link($journalPath,$journalAlias)) throw new RuntimeException('Cannot create journal receipt hard-link fixture.');
+    try {
+        $reject(static fn()=>$journal('cancel',$token),'Multiply linked journal cannot be cancelled');
+        $check(file_get_contents($journalPath)===$original,'Rejected linked receipt remains unchanged');
+    } finally { unlink($journalAlias); }
     file_put_contents($journalPath,'broken');
     $reject(static fn()=>$journal('cancel',$token),'Corrupt journal stays blocking');
     file_put_contents($journalPath,$original);
