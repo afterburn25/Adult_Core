@@ -72,3 +72,7 @@ This is verified by disposable concurrent PHP integration tests, including an in
 Pro signed receipt intake now participates in the same shared advisory request lock; operator maintenance remains exclusive. This closes the local TOCTOU gap in the signed receipt **write** path, but not job execution, independent workers, raw database scripts or multi-host operations. Test concurrent operator lock contention before accepting any deployment workflow. See [PRO_JOB_MAINTENANCE.md](PRO_JOB_MAINTENANCE.md).
 
 Lease and maintenance receipt readers now require bounded, private regular files, compare the opened inode to the named file before and after reading, and refuse changed or oversized data. Extra entries in the lease directory make ownership invalid, not merely release unsafe. Raw release-token parameters are marked sensitive. A damaged marker remains blocking and needs operator recovery; these checks do not replace private directory ownership or certify update activation.
+
+## Source maintenance control file custody
+
+New source lease receipts and maintenance markers are created with a restrictive umask and verified by readback before success. Both readers require exactly one filesystem link; a hard-linked original or alias cannot authorize cleanup. Offline regressions verify refusal and recovery after removing synthetic aliases. No production activation or independent worker shutdown is certified.

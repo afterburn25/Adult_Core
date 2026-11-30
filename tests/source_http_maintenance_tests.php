@@ -155,6 +155,18 @@ try{
     } finally {
         fclose($leaseReleaseExclusive);
     }
+    $leaseReceipt=$coord.'/.adult-core-source-operation/lease.json';
+    $leaseAlias=$tmp.'/linked-source-lease';
+    if (!link($leaseReceipt,$leaseAlias)) throw new RuntimeException('Cannot create lease hard-link fixture.');
+    try {
+        $check(!SourceOperationLease::matches($site,$coord,$token),
+            'Hard-linked lease cannot establish ownership');
+        $reject(static fn()=>SourceOperationLease::release($site,$coord,$token),
+            'Hard-linked lease is retained instead of released');
+        $check(is_file($leaseReceipt),'Refused lease release retains original receipt');
+    } finally { unlink($leaseAlias); }
+    $check(SourceOperationLease::matches($site,$coord,$token),
+        'Restored single-link receipt authenticates');
     $check(!SourceOperationLease::matches($site,$coord,str_repeat('f',64)),
         'Wrong token never authenticates maintenance ownership');
     // Local execution workers must be Pro-edition and must retain the
@@ -319,6 +331,16 @@ try{
     $check(!str_contains($receipt,$token)
         && str_contains($receipt,hash('sha256',$token)),
         'Maintenance marker never stores raw operator lease token');
+    $markerAlias=$tmp.'/linked-source-marker';
+    if (!link($marker,$markerAlias)) throw new RuntimeException('Cannot create source marker hard-link fixture.');
+    try {
+        $check(SourceUpdateMaintenance::status($site,$coord)['status']==='incomplete_manual_recovery_required',
+            'Hard-linked maintenance marker reports manual recovery');
+        $reject(static fn()=>SourceUpdateMaintenance::end($site,$coord,$token),
+            'Hard-linked maintenance marker cannot reopen site');
+        $check($gate->status()===InstallationGate::SOURCE_UPDATE_MAINTENANCE,
+            'Refused marker removal preserves maintenance');
+    } finally { unlink($markerAlias); }
     $status=SourceUpdateMaintenance::status($site,$coord);
     $check($status['status']==='front_controller_maintenance'
         && !isset($status['lease_token_sha256'])
