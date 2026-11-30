@@ -28,9 +28,9 @@ final class PrivateVideoAccess
      *
      * @return array{content_id:int,bundle_key:string}|null
      */
-    public function authorize(int $memberId,int $generation,int $assetId):?array
+    public function authorize(int $memberId,int $generation,int $assetId,bool $requirePurchase = false):?array
     {
-        if($memberId<1||$generation<0||$assetId<1)return null;
+        if($memberId<1||$generation<0||$assetId<1||($requirePurchase&&!$this->allowVerifiedPurchases))return null;
         // Require an idle connection so that a caller's stale transaction
         // snapshot cannot preserve a revoked membership or session.
         if($this->pdo->inTransaction())throw new RuntimeException('Video authorization requires current database state.');
@@ -40,8 +40,8 @@ final class PrivateVideoAccess
             WHERE m.id=? AND m.mime_type=? AND m.review_status='approved'
               AND c.status='published' AND c.review_status='approved'
               AND (c.visibility IN ('members','paid') OR (c.visibility='purchase' AND ?=1))
-              AND c.requires_consent=1 LIMIT 1");
-        $q->execute([$assetId,self::MIME,$this->allowVerifiedPurchases ? 1 : 0]);
+              AND (?=0 OR c.visibility='purchase') AND c.requires_consent=1 LIMIT 1");
+        $q->execute([$assetId,self::MIME,$this->allowVerifiedPurchases ? 1 : 0,$requirePurchase ? 1 : 0]);
         $row=$q->fetch(PDO::FETCH_ASSOC);
         $q->closeCursor();
         if(!is_array($row)||!is_string($row['private_storage_key']??null)
@@ -51,7 +51,7 @@ final class PrivateVideoAccess
         if(!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId,$contentId))return null;
         // Recheck the same asset mapping and consent requirement, then
         // current session and entitlement before exposing private metadata.
-        $q->execute([$assetId,self::MIME,$this->allowVerifiedPurchases ? 1 : 0]);
+        $q->execute([$assetId,self::MIME,$this->allowVerifiedPurchases ? 1 : 0,$requirePurchase ? 1 : 0]);
         $current=$q->fetch(PDO::FETCH_ASSOC);
         $q->closeCursor();
         if($current!==$row||!$this->activeSession($memberId,$generation)
