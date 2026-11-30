@@ -331,6 +331,41 @@ try{
     $deliverRange=static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit);
     $reject(static fn()=>$delivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit),
         'Default-off delivery cannot expose purchased MP4 bytes');
+    // Direct controller acceptance; no actual production route is registered.
+    $downloadController=new \AdultCore\Http\PrivateDownloadController($root,true);
+    $disabledDownloadController=new \AdultCore\Http\PrivateDownloadController($root);
+    $downloadPath='/downloads/'.$id.'/video.mp4';
+    $httpDownload=static function(string $method='GET',?string $range=null,bool $enabled=true,bool $conditional=false)
+        use($downloadController,$disabledDownloadController,$downloadPath):array{
+        if($range!==null)$_SERVER['HTTP_RANGE']=$range;
+        else unset($_SERVER['HTTP_RANGE']);
+        if($conditional)$_SERVER['HTTP_IF_RANGE']='"fixture"';
+        else unset($_SERVER['HTTP_IF_RANGE']);
+        http_response_code(200);ob_start();
+        try{
+            ($enabled?$downloadController:$disabledDownloadController)->handle($downloadPath,$method);
+            return ['code'=>http_response_code(),'bytes'=>(string)ob_get_contents()];
+        }finally{
+            ob_end_clean();
+            if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
+            unset($_SERVER['HTTP_RANGE'],$_SERVER['HTTP_IF_RANGE']);
+        }
+    };
+    $header='bytes='.$start.'-'.$end;
+    $check($httpDownload('GET',$header)===['code'=>206,'bytes'=>substr($mp4,$start,8)],
+        'Opted-in controller returns verified purchased MP4 range');
+    $check($httpDownload('GET',$header,false)===['code'=>404,'bytes'=>''],
+        'Default-off controller denies paid purchase');
+    $check($httpDownload('GET',null)===['code'=>404,'bytes'=>''],
+        'No range cannot trigger a full-object response');
+    $check($httpDownload('GET',$header,true,true)===['code'=>404,'bytes'=>''],
+        'Conditional request emits no bytes');
+    $check($httpDownload('HEAD',$header)===['code'=>405,'bytes'=>''],
+        'HEAD cannot disclose purchased object size');
+    $check($httpDownload('GET','bytes=0-1,4-5')===['code'=>404,'bytes'=>''],
+        'Multiple ranges denied without bytes');
+    $check($httpDownload('GET','bytes='.strlen($mp4).'-'.strlen($mp4))===['code'=>404,'bytes'=>''],
+        'Out-of-object range does not disclose object size in a 416');
     $deliverRange();
     $check($rangeEmissions===[[substr($mp4,$start,8),$start,strlen($mp4)]],
         'Purchased cross-chunk range returns exact verified bytes and bounds');
@@ -349,6 +384,8 @@ try{
         'Chargeback immediately denies purchased segment');
     $check(count($purchaseEmissions)===2,'All negative purchased delivery cases emitted no additional bytes');
     $reject($deliverRange,'Chargeback immediately denies MP4 range');
+    $check($httpDownload('GET',$header)===['code'=>404,'bytes'=>''],
+        'Chargeback immediately denies purchased download controller');
     $check(count($rangeEmissions)===1,'Chargeback range emits nothing');
     $pdo->exec("UPDATE ac_content SET visibility='members' WHERE id=42");
     $check($httpRequest($url)===['code'=>200,'bytes'=>$master],
