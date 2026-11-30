@@ -129,3 +129,7 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Owned recovery journal inspection
 
 The journal CLI also accepts `inspect-interruption` with its existing signed baseline, candidate, stage and private lease inputs. Under the exclusive local guard, it authenticates the original prepared receipt against the observed transition plan and independently verifies the previous stage. An ordered partial state cannot cancel the journal. The inspection neither changes source nor journal, identifies who performed any writes, or authorizes rollback, migration, or activation.
+
+### Authenticated interruption rollback rehearsal
+
+Use the journal CLI action `rehearse-interruption` with the same signed inputs and lease. After authenticating the original receipt and observed prefix, the tool reconstructs that exact signed mixed runtime in a new private disposable directory, applies only its inverse operations, verifies the full baseline inventory, rechecks the real source and journal, and removes the temporary copy. No installed source or database writes occur. The result is rehearsal evidence, not automatic rollback or activation authorization.

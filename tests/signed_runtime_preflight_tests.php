@@ -728,6 +728,15 @@ try {
             &&$observed['rollback_implemented']===false
             &&file_get_contents($journalPath)===$original,
             'Owned recovery inspection identifies partial transition without modifying source or journal');
+        $rehearsed=$journal('rehearse-interruption',$token);
+        $check($rehearsed['disposable_recovery_rehearsal_passed']===true
+            &&$rehearsed['inverse_operations_rehearsed']===1
+            &&$rehearsed['baseline_files_verified_after_rehearsal']===$report['installed_runtime_files_checked']
+            &&$rehearsed['installed_source_rechecked']===true
+            &&$rehearsed['rollback_implemented']===false
+            &&hash_file('sha256',$firstTarget)===$byPath[$first]['after_sha256']
+            &&file_get_contents($journalPath)===$original,
+            'Authenticated recovery rehearsal reverses only disposable copy and verifies baseline');
         $reject(static fn()=>$journal('cancel',$token),'Partially changed source cannot cancel prepared journal');
         $reject(static fn()=>$journal('inspect-interruption',str_repeat('0',64)),'Wrong lease cannot inspect recovery');
         file_put_contents($journalPath,'broken');

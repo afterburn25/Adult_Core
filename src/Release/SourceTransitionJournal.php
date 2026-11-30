@@ -24,7 +24,7 @@ final class SourceTransitionJournal
         string $newZip, string $newManifest, string $newSignature,
         string $trustedKey
     ): array {
-        if (!in_array($action, ['prepare','inspect','cancel','inspect-interruption'], true)) {
+        if (!in_array($action, ['prepare','inspect','cancel','inspect-interruption','rehearse-interruption'], true)) {
             throw new RuntimeException('Unknown journal operation.');
         }
         $root = realpath($installedRoot);
@@ -39,7 +39,7 @@ final class SourceTransitionJournal
             if (($action === 'prepare') === $present) {
                 throw new RuntimeException('Journal already exists or is missing; no automatic recovery.');
             }
-            if ($action === 'inspect-interruption') {
+            if (in_array($action, ['inspect-interruption','rehearse-interruption'], true)) {
                 // A prepared receipt can bind a recognizable mixed runtime to
                 // its original plan, but does not prove which process wrote it.
                 $old = realpath($previousStage);
@@ -108,8 +108,19 @@ final class SourceTransitionJournal
                     throw new RuntimeException('Cannot cancel prepared source journal.');
                 }
             }
-            if ($action === 'inspect-interruption') {
+            if (in_array($action, ['inspect-interruption','rehearse-interruption'], true)) {
+                if ($action === 'rehearse-interruption') {
+                    $rehearsal = SourceTransitionRehearsal::rehearseObserved(
+                        $root,$previousStage,$candidateStage,$oldZip,$oldManifest,$oldSignature,
+                        $newZip,$newManifest,$newSignature,$trustedKey,$observed
+                    );
+                    $observed += $rehearsal;
+                }
                 SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
+                $rechecked=SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes'];
+                if (!hash_equals($bytes,$rechecked)) {
+                    throw new RuntimeException('Prepared recovery journal changed during inspection.');
+                }
                 $observed['journal_authenticated']=true;
                 $observed['previous_source_stage_verified']=true;
                 $observed['journal_state']='prepared_no_source_writes';
