@@ -365,6 +365,33 @@ try {
         count($store->adminInfoPanels('lite',$caps,'example.test')[0]['items'])===2);
     $store->changeStatus('module','predicate-panel',false,'lite',$caps);
 
+    // Inert signed guest envelope admission; a real worker is not advertised.
+    $guestManifest=manifestFixture('wasm-fixture','module',['pro']);
+    $guestManifest['pro_guest_api']='pro-wasm-boolean-v1';
+    $guestManifest['required_capabilities'][]='pro_guest_wasm';
+    $guestBytes="\0asm\x01\0\0\0";
+    $guestZip=$fixtureDir.'/wasm-fixture.zip';
+    packageFixture($guestZip,$guestManifest,['guest.wasm'=>$guestBytes],$privateKey);
+    verifyPackageTest('Signed Pro guest envelope is inspectable',$verifier->inspect($guestZip)['files']['guest.wasm']===$guestBytes);
+    expectRefusal('Lite refuses executable guest even with supplied worker capability',
+        fn()=>$store->install($guestZip,'lite',array_merge($caps,['pro_guest_wasm'])));
+    expectRefusal('Pro refuses guest without worker capability',fn()=>$store->install($guestZip,'pro',$caps));
+    $badGuests=[];
+    $undeclared=$guestManifest;unset($undeclared['pro_guest_api']);
+    $badGuests[]=[$undeclared,['guest.wasm'=>$guestBytes]];
+    $both=$guestManifest;$both['editions']=['lite','pro'];
+    $badGuests[]=[$both,['guest.wasm'=>$guestBytes]];
+    $noCap=$guestManifest;$noCap['required_capabilities']=$caps;
+    $badGuests[]=[$noCap,['guest.wasm'=>$guestBytes]];
+    $badGuests[]=[$guestManifest,['guest.wasm'=>'not-wasm']];
+    $badGuests[]=[$guestManifest,['guest.wasm'=>$guestBytes.str_repeat('x',32768)]];
+    $badGuests[]=[$guestManifest,['other.wasm'=>$guestBytes]];
+    foreach($badGuests as $guestIndex=>[$badGuest,$badFiles]){
+        $badGuestZip=$fixtureDir.'/invalid-guest-'.$guestIndex.'.zip';
+        packageFixture($badGuestZip,$badGuest,$badFiles,$privateKey);
+        expectRefusal('Invalid signed executable envelope refused',fn()=>$verifier->inspect($badGuestZip));
+    }
+
     $infoManifest=manifestFixture('info-panel');
     $infoManifest['extension_api']='admin-info-v1';
     $infoManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
