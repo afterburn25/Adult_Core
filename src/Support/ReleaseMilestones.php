@@ -68,7 +68,7 @@ final class ReleaseMilestones
             [
                 'id'=>8, 'name'=>'Design and member experience',
                 'status'=>'incomplete',
-                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104).',
+                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104), plus private creator workspace dashboard, plan-state counts and read-only filters.',
                 'remaining'=>'Creator dashboard and member tier UX, audited cross-browser HLS playback beyond native Safari, combined real-host mobile/accessibility tests, and production end-to-end playback/purchase review remain pending; optional canvas polish deferred until launch blockers are resolved.',
                 'needs_external'=>false,
             ],
