@@ -153,7 +153,13 @@ def main():
         if len(raw) > MAX_REQUEST:
             raise ValueError("request too large")
         request = json.loads(raw, object_pairs_hook=unique_pairs)
-        key_hex = os.environ.pop("AC_PRO_GUEST_PROTOCOL_KEY", "")
+        credentials = os.environ.get("CREDENTIALS_DIRECTORY")
+        if credentials:
+            # systemd credentials are outside the website and not in process argv.
+            with open(os.path.join(credentials, "guest-protocol"), "rb") as secret:
+                key_hex = secret.read(66).decode("ascii").strip()
+        else:
+            key_hex = os.environ.pop("AC_PRO_GUEST_PROTOCOL_KEY", "")
         if not re.fullmatch(r"[a-f0-9]{64}", key_hex):
             raise ValueError("worker key required")
         key = bytes.fromhex(key_hex)
