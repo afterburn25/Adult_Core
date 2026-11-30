@@ -26,7 +26,7 @@ The initial publisher declaration is:
 
 For a future version that **introduces schema migrations**, the maintainer must increase `revision` and append unique migration IDs in `declared_migrations` without deleting or rewriting earlier entries. The read-only reviewer rejects rollback of the declared revision, reordering/removing previous migration IDs, malformed IDs, unknown fields, forged signatures, tampered ZIP contents, and missing declarations. It returns only metadata, changed core PHP paths and safe migration IDs—never customer data.
 
-Any declaration change, changed schema-related PHP implementation, or changed application PHP code forces `manual_database_compatibility_review_required: true`. Even CSS-only candidates retain `candidate_schema_compatibility_verified: false`, `migrations_executed: false`, `source_activation_authorized: false`, and `production_ready: false`, because publisher declarations cannot prove there is no dynamic SQL or external worker drift.
+Any declaration change, changed schema-related PHP implementation, or changed application PHP code forces `manual_database_compatibility_review_required: true`. Application PHP includes additions, modifications and removals under `src/`, `public/` and `install/`, including the front controller, router and installer. Changes to `public/.htaccess` also require review because they may alter execution routing. Even CSS-only candidates retain `candidate_schema_compatibility_verified: false`, `migrations_executed: false`, `source_activation_authorized: false`, and `production_ready: false`, because publisher declarations cannot prove there is no dynamic SQL or external worker drift.
 
 ## Compare against the installed database
 
