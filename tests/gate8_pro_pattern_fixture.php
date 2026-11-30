@@ -15,7 +15,7 @@ if(PHP_SAPI!=='cli'||getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DA
     ||getenv('AC_TEST_DB_HOST')!=='127.0.0.1'||getenv('AC_TEST_DB_NAME')!=='adultcore_ci'
     ||dirname(dirname($root))!==realpath(sys_get_temp_dir())
     ||!str_starts_with(basename(dirname($root)),'ac-gate8-pro-')||basename($root)!=='site'
-    ||!in_array($argv[1]??'', ['stage','revoke'],true))
+    ||!in_array($argv[1]??'', ['stage','revoke','tier-init','tier-active','tier-expired','tier-disabled','tier-canceled','tier-renewed'],true))
     throw new RuntimeException('Only the isolated Pro CI fixture may run.');
 $pdo=Connection::open($root);
 $config=(new LicenseManager($root))->config();
@@ -27,6 +27,51 @@ $member=(int)$pdo->query("SELECT id FROM ac_users WHERE email='member@test.examp
 if($member<1||!(new EmailConfirmations($pdo))->verified($member))
     throw new RuntimeException('Fixture must confirm email first.');
 $title='CI geometric test pattern';
+if(str_starts_with($argv[1],'tier-')){
+    // Local synthetic membership rows only. No provider callback, payment
+    // confirmation or real customer subscription is represented here.
+    $q=$pdo->prepare("SELECT id,tier_id FROM ac_content WHERE title=? AND status='published' AND review_status='approved'");
+    $q->execute([$title]);$row=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$row||$q->fetch())throw new RuntimeException('Expected exactly one generated fixture gallery.');
+    $content=(int)$row['id'];$tier=(int)$row['tier_id'];
+    $pdo->beginTransaction();
+    try{
+        if($argv[1]==='tier-init'){
+            if($tier!==0)throw new RuntimeException('Fixture tier already exists.');
+            $pdo->exec("INSERT INTO ac_membership_tiers (name,is_active) VALUES ('CI synthetic paid access',1)");
+            $tier=(int)$pdo->lastInsertId();
+            $pdo->prepare("UPDATE ac_content SET visibility='paid',tier_id=? WHERE id=?")->execute([$tier,$content]);
+        }else{
+            $q=$pdo->prepare("SELECT id FROM ac_membership_tiers WHERE id=? AND name='CI synthetic paid access'");
+            $q->execute([$tier]);
+            if(!$q->fetchColumn())throw new RuntimeException('Fixture tier missing.');
+            if($argv[1]==='tier-active'){
+                $pdo->prepare("INSERT INTO ac_memberships (user_id,tier_id,status,starts_at,expires_at)
+                    VALUES (?,?,'active',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR))")
+                    ->execute([$member,$tier]);
+            }else{
+                $q=$pdo->prepare("SELECT id FROM ac_memberships WHERE user_id=? AND tier_id=?");
+                $q->execute([$member,$tier]);$id=(int)$q->fetchColumn();
+                if($id<1||$q->fetch())throw new RuntimeException('Expected exactly one fixture membership.');
+                if($argv[1]==='tier-expired'){
+                    $pdo->prepare("UPDATE ac_memberships SET starts_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 2 HOUR),expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE id=?")->execute([$id]);
+                }elseif($argv[1]==='tier-disabled'){
+                    $pdo->prepare("UPDATE ac_memberships SET status='active',starts_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR),expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE id=?")->execute([$id]);
+                    $pdo->prepare("UPDATE ac_membership_tiers SET is_active=0 WHERE id=?")->execute([$tier]);
+                }elseif($argv[1]==='tier-canceled'){
+                    $pdo->prepare("UPDATE ac_membership_tiers SET is_active=1 WHERE id=?")->execute([$tier]);
+                    $pdo->prepare("UPDATE ac_memberships SET status='canceled' WHERE id=?")->execute([$id]);
+                }elseif($argv[1]==='tier-renewed'){
+                    $pdo->prepare("UPDATE ac_membership_tiers SET is_active=1 WHERE id=?")->execute([$tier]);
+                    $pdo->prepare("UPDATE ac_memberships SET status='active',starts_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR),expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR) WHERE id=?")->execute([$id]);
+                }else throw new RuntimeException('Unknown synthetic tier transition.');
+            }
+        }
+        $pdo->commit();
+    }catch(Throwable $e){$pdo->rollBack();throw $e;}
+    exit;
+}
+
 if($argv[1]==='revoke'){
     $q=$pdo->prepare("UPDATE ac_performer_records SET consent_at=NULL,review_status='pending'
         WHERE content_id IN (SELECT id FROM ac_content WHERE title=?)");
