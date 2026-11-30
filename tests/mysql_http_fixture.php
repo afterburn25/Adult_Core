@@ -15,7 +15,7 @@ if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
     exit(2);
 }
 $action = $argv[1] ?? '';
-if (!in_array($action, ['setup', 'cleanup', 'issue-email', 'issue-recovery', 'stage-gallery', 'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator', 'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
+if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery', 'stage-gallery', 'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator', 'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -334,20 +334,29 @@ if ($action === 'cleanup') {
 }
 Schema::assertFresh($pdo);
 $root = dirname(__DIR__);
+$proFixture=$action==='setup-pro';
+if ($proFixture && ($host!=='127.0.0.1'||$name!=='adultcore_ci'
+    ||!in_array($port,[3306,3307],true))) {
+    throw new RuntimeException('Pro browser fixture requires local disposable CI database.');
+}
+$sku=$proFixture?\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE:\AdultCore\Licensing\CajunWebClient::SKU_LITE_ONCE;
 (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
-        static function (string $body): array {
+        static function (string $body) use ($sku): array {
             $payload = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
             if (!in_array(($payload['product_id'] ?? null), array_keys(\AdultCore\Licensing\CajunWebClient::products()), true)
                 || ($payload['license_key'] ?? null) !== 'ABCD-EF12-3456-7890'
                 || ($payload['domain'] ?? null) !== '127.0.0.1') throw new RuntimeException('Test license validation contract mismatch.');
-            return ['status' => 200, 'body' => (($payload['product_id'] ?? '') === \AdultCore\Licensing\CajunWebClient::SKU_LITE_ONCE ? '{"authorized":true}' : '{"authorized":false}')];
+            return ['status' => 200, 'body' => (($payload['product_id'] ?? '') === $sku ? '{"authorized":true}' : '{"authorized":false}')];
         }
     )))->install([
     'license_key' => 'ABCD-EF12-3456-7890', 'license_domain' => '127.0.0.1',
     'db_host' => $host, 'db_port' => $port, 'db_name' => $name,
     'db_user' => $user, 'db_password' => $pass, 'site_name' => 'HTTP Fixture <script>alert(1)</script>',
     'admin_email' => 'owner@example.test', 'admin_password' => 'strong-example-admin-password',
-], 'lite');
+], 'lite'); // Intentionally misleading legacy hint: the licensed SKU must select Pro.
+if ((string)$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!==($proFixture?'pro':'lite')) {
+    throw new RuntimeException('Fixture did not install the licensed edition.');
+}
 if (!is_dir($root . '/install') || !is_file($root . '/install/index.php')) {
     throw new RuntimeException('Installer fixture missing.');
 }
