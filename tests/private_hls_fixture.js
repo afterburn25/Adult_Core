@@ -23,11 +23,11 @@
             video.pause();
             hls.destroy();hls=null;
             video.removeAttribute('src');video.load();
-            finish(mode==='revoke'?'PASS revoked playback stopped':'FAIL unexpected playback denial');
+            finish(mode==='revoke'&&video.paused&&!video.hasAttribute('src')?'PASS revoked playback stopped':'FAIL unexpected playback denial');
         });
         video.addEventListener('error',()=>finish('FAIL media decode error'));
         video.addEventListener('timeupdate',()=>{if(mode!=='revoke'&&video.currentTime>0.5&&video.videoWidth===320)finish('PASS decoded synthetic HLS');});
-        hls.on(Hls.Events.MANIFEST_PARSED,()=>video.play().catch(()=>finish('FAIL play refused')));
+        hls.on(Hls.Events.MANIFEST_PARSED,()=>video.play().catch(()=>{if(!revoked)finish('FAIL play refused');}));
         hls.attachMedia(video);
         hls.loadSource(location.origin+path);
         setTimeout(()=>finish('FAIL playback timeout '+lastError+' ready='+video.readyState+' time='+video.currentTime+' width='+video.videoWidth),30000);

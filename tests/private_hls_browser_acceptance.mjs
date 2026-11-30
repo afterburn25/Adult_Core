@@ -1,4 +1,4 @@
-import {mkdtempSync,readFileSync,rmSync,mkdirSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
@@ -11,6 +11,7 @@ const dir=mkdtempSync(join(tmpdir(),'ac-hls-browser-'));
 let server,browser;
 const requests=[];
 const revoke=process.env.AC_HLS_REVOKE==='1';
+const firefox=process.env.AC_HLS_BROWSER==='firefox';
 let segmentCount=0;
 const token='ac_synthetic_session=fixture';
 try {
@@ -52,7 +53,15 @@ try {
         return send(200,match[1].endsWith('.ts')?'video/mp2t':'application/vnd.apple.mpegurl',readFileSync(join(dir,'low',match[1])));
     });
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    browser=spawn(process.env.CHROMIUM_BIN||'chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--autoplay-policy=no-user-gesture-required','--user-data-dir='+join(dir,'profile'),'http://127.0.0.1:'+server.address().port+(revoke?'/?mode=revoke':'/')],{stdio:'ignore'});
+    const address='http://127.0.0.1:'+server.address().port+(revoke?'/?mode=revoke':'/');
+    const profile=join(dir,'profile');
+    mkdirSync(profile);
+    if(firefox){
+        writeFileSync(join(profile,'user.js'),'user_pref("media.autoplay.default", 0);\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("browser.startup.page", 0);\nuser_pref("datareporting.healthreport.uploadEnabled", false);\n');
+    }
+    const args=firefox?['--headless','--no-remote','--profile',profile,address]
+        :['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--autoplay-policy=no-user-gesture-required','--user-data-dir='+profile,address];
+    browser=spawn(firefox?(process.env.FIREFOX_BIN||'firefox'):(process.env.CHROMIUM_BIN||'chromium'),args,{stdio:'ignore',detached:true});
     browser.on('error',()=>finish('FAIL browser launch'));
     const timeout=setTimeout(()=>finish('FAIL browser deadline'),45000);
     const outcome=await result;clearTimeout(timeout);
@@ -65,7 +74,13 @@ try {
     assert.ok(requests.every(x=>x.cookie===token&&x.method==='GET'&&!x.range&&x.path.startsWith('/video/42/')));
     console.log(outcome+'; authenticated same-origin playlist and segment requests verified.');
 }finally{
-    if(browser&&browser.pid){browser.kill('SIGKILL');await new Promise(resolve=>{if(browser.exitCode!==null||browser.signalCode!==null)resolve();else browser.once('exit',resolve);});}
+    if(browser&&browser.pid){
+        // Terminate only this fixture's dedicated process group, including children.
+        try{process.kill(-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}
+        await new Promise(resolve=>setTimeout(resolve,500));
+        try{process.kill(-browser.pid,'SIGKILL');}catch(error){if(error.code!=='ESRCH')throw error;}
+        await new Promise(resolve=>{if(browser.exitCode!==null||browser.signalCode!==null)resolve();else browser.once('exit',resolve);});
+    }
     if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
-    rmSync(dir,{recursive:true,force:true});
+    rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});
 }
