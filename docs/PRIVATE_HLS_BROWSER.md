@@ -33,3 +33,8 @@ A Pro operator can opt into the staged local MSE player by independently reviewi
 ## Runtime custody acceptance
 
 CI now exercises the PHP reader with the actual pinned upstream bytes and tests wrong permissions, symlinks, hardlinks, same-length tampering, oversized files, exact restoration and SRI rendering. The real installed Lite HTTP fixture verifies an authenticated member cannot obtain runtime script bytes or use a POST activation action, and that ordinary member pages do not load it. The script endpoint explicitly rechecks the current core license independently of front-controller admission. These tests do not establish real Pro host acceptance; a fully installed Pro browser fixture and deployment checks remain required.
+
+
+## Actual member gallery browser acceptance
+
+The browser fixture renders the real PHP member layout and authorized synthetic video card, including the exact runtime SRI, production bootstrap and stylesheet. Both browsers check responsive geometry, 44px preparation targets, accessible control/status relationships and keyboard focus. The loopback server refuses any video requests before an explicit preparation boundary. Normal decoding and subsequent segment denial still use synthetic media; the fixture does not represent a deployed Pro host or substitute for real entitlement acceptance.

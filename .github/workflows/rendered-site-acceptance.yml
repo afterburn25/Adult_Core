@@ -10,6 +10,7 @@ on:
       - 'tests/rendered_site_acceptance.*'
       - 'tests/private_hls_browser_acceptance.mjs'
       - 'tests/private_hls_fixture.js'
+      - 'tests/rendered_hls_gallery.php'
       - 'scripts/verify-hls-runtime.py'
       - 'src/Pro/HlsBrowserRuntime.php'
       - 'src/Http/MemberController.php'
