@@ -36,7 +36,7 @@ try{
             res.writeHead(status,{'Content-Type':type,'Content-Length':Buffer.byteLength(body),
                 'Cache-Control':'private, no-store',...headers});res.end(body);
         }
-        if(req.url==='/'){
+        if(req.url==='/'||req.url==='/?revoked=1'){
             return send(200,'text/html',html,{'Set-Cookie':token+'; HttpOnly; SameSite=Strict; Path=/',
                 'Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'"});
         }
@@ -106,10 +106,9 @@ try{
     const saved=join(downloads,'protected-video.mp4');
     await until(()=>{try{return readFileSync(saved).length===source.length;}catch{return false;}},'Browser did not save completed file');
     assert.deepEqual(readFileSync(saved),source);
-    await send('Page.navigate',{url:origin+'/?reset=1'}); // no previous Blob retained
     mode='revoked';requests=[];
-    await send('Page.navigate',{url:origin+'/'});
-    await until(()=>evaluate('!!'+prepare+'&&!'+prepare+'.disabled'),'Revocation fixture unavailable');
+    await send('Page.navigate',{url:origin+'/?revoked=1'}); // new document, no previous Blob retained
+    await until(()=>evaluate('location.search==="?revoked=1"&&!!'+prepare+'&&!'+prepare+'.disabled'),'Revocation fixture unavailable');
     await evaluate(prepare+'.click()');
     await until(()=>evaluate(status+'.includes("No file was saved")'),'Denied range did not stop download');
     assert.equal(requests.length,2);
