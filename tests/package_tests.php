@@ -376,6 +376,18 @@ try {
     expectRefusal('Lite refuses executable guest even with supplied worker capability',
         fn()=>$store->install($guestZip,'lite',array_merge($caps,['pro_guest_wasm'])));
     expectRefusal('Pro refuses guest without worker capability',fn()=>$store->install($guestZip,'pro',$caps));
+    $guestFixture=$fixtureDir.'/installed-wasm';mkdir($guestFixture,0700);mkdir($guestFixture.'/payload',0700);
+    $guestInspection=$verifier->inspect($guestZip);
+    foreach(['package.json'=>$guestInspection['raw_manifest'],'package.sig'=>$guestInspection['signature'],
+        'payload/guest.wasm'=>$guestBytes] as $file=>$bytes){
+        file_put_contents($guestFixture.'/'.$file,$bytes);chmod($guestFixture.'/'.$file,0600);
+    }
+    verifyPackageTest('Private installed guest verifies without enlarging generic capture limit',
+        $verifier->verifyInstalled($guestFixture)['id']==='wasm-fixture');
+    $alias=$fixtureDir.'/guest-alias';
+    if(!link($guestFixture.'/payload/guest.wasm',$alias))throw new RuntimeException('Guest hardlink fixture failed.');
+    try{expectRefusal('Linked installed guest refused',fn()=>$verifier->verifyInstalled($guestFixture));}
+    finally{unlink($alias);}
     $badGuests=[];
     $undeclared=$guestManifest;unset($undeclared['pro_guest_api']);
     $badGuests[]=[$undeclared,['guest.wasm'=>$guestBytes]];

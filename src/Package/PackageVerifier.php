@@ -206,13 +206,7 @@ final class PackageVerifier
             throw new RuntimeException('Installed package files are missing.');
         }
         if(AdminInfoExtension::declared($manifest))AdminInfoExtension::read($directory,$manifest);
-        if(ProGuestPackage::declared($manifest)){
-            $guest=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($directory.'/payload/'.ProGuestPackage::PATH,ProGuestPackage::MAX_BYTES,true);
-            ProGuestPackage::validateBytes($guest['bytes']);
-            foreach($manifest['files'] as $file){
-                if($file['path']===ProGuestPackage::PATH&&!hash_equals($file['sha256'],$guest['sha256']))throw new RuntimeException('Guest identity changed.');
-            }
-        }
+        if(ProGuestPackage::declared($manifest))ProGuestPackage::read($directory,$manifest);
         return $manifest;
     }
 
