@@ -41,7 +41,7 @@ use Throwable;
 /** Registration and private account shell. Content is NEVER unlocked based on signup alone. */
 final class MemberController
 {
-    public function __construct(private readonly string $root) {}
+    public function __construct(private readonly string $root,private readonly bool $enableVerifiedBilling=false) {}
 
     public function handle(string $path, string $method): void
     {
@@ -72,6 +72,21 @@ final class MemberController
                 $this->view(503,'Setup required','<p>Apply the latest member security migration from /admin/setup.</p>'); return;
             }
             $accounts = new MemberAccounts($pdo);
+            if ($path === '/members/subscriptions/cancel') {
+                if (!$this->enableVerifiedBilling) { $this->view(404,'Not found','<p>Page not found.</p>'); return; }
+                if ($method!=='POST') { $this->denyMethod('POST'); return; }
+                $member=$this->member($accounts);
+                if ($member===null) { $this->redirect('/members/login'); return; }
+                if (!MemberSession::csrfValid($_POST['csrf']??null)) {
+                    $this->view(403,'Invalid token','<p>Reload your account and retry.</p>'); return;
+                }
+                $contract=$_POST['contract']??null;$generation=MemberSession::generation();
+                if(!is_string($contract)||preg_match('/^[1-9][0-9]{0,17}$/D',$contract)!==1||$generation===null
+                    ||!(new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true))->request((int)$member['id'],$generation,(int)$contract)){
+                    $this->view(404,'Request unavailable','<p>Unable to submit this request.</p>');return;
+                }
+                $this->redirect('/members');return;
+            }
             if ($path === '/members/recover' || $path === '/members/recover/reset') {
                 $this->recovery($pdo, $path, $method);
                 return;
@@ -215,6 +230,12 @@ final class MemberController
                     . '<p>Email address: <strong>' . ($confirmed ? 'confirmed' : 'unconfirmed') . '</strong>. <a href="/members/email">Email settings</a></p>'
                     . '<p>Private content and paid access remain unavailable until independent age verification, content approval, and payment integrations have been completed.</p>'
                     . $subscriptionView
+                    . ($this->enableVerifiedBilling
+                        ? \AdultCore\Membership\VerifiedSubscriptionSummary::render(
+                            (new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo,true))->forMember((int)$member['id']),null,true)
+                            . \AdultCore\Billing\SubscriptionCancellationRequests::render(
+                                (new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true))->forMember((int)$member['id']),MemberSession::csrf(),true)
+                        : '')
                     . '<p><a href="/members/library">View your private library</a></p>'
                     . (MemberProfileSchema::installed($pdo)
                         ? '<p>Private display name: <strong>'.self::e(($profileText['display_name']??'')!=='' ? $profileText['display_name'] : 'Not set')
