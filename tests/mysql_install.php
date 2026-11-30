@@ -2026,6 +2026,7 @@ try {
         $pdo->exec('DROP TABLE IF EXISTS ac_subscription_cancellation_requests');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscription_periods');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscriptions');
+        $pdo->exec('DROP TABLE IF EXISTS ac_payment_identities');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
     }
     $pdo->prepare("UPDATE ac_memberships SET status='cancelled' WHERE id=?")->execute([$videoMembership]);
