@@ -447,3 +447,7 @@ The private key reader and offline report reviewer reject multiply linked files,
 ## Expanded external HTTPS staging controls (development)
 
 The bounded 27-request staging audit now checks direct access to the private installer PHP entrypoint, both edition configuration files, and three private source/backup maintenance state files. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
+
+## Prepared source journal custody and bounded detached inputs (development)
+
+The prepared source transition journal now reopens and verifies its exact private receipt after flush/fsync before reporting success. The journal CLI reads each detached manifest, signature and trusted key with its own byte limit and stable regular single-link file identity; linked or changed inputs are refused. Regression coverage exercises actual CLI inspection, oversized and hard-linked input refusal, and preservation of a multiply linked prepared receipt. These checks do not implement live activation or database rollback; all ten production workstreams remain open.

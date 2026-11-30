@@ -14,27 +14,45 @@ if (PHP_SAPI !== 'cli' || count($argv) !== 13) {
 [, $action, $root, $coord, $oldStage, $newStage, $oldZip, $oldManifestPath, $oldSigPath,
     $newZip, $newManifestPath, $newSigPath, $keyPath] = $argv;
 try {
-    foreach ([
-        $oldManifestPath => 262144, $oldSigPath => 8192,
-        $newManifestPath => 262144, $newSigPath => 8192, $keyPath => 8192,
-    ] as $path => $maxSize) {
-        if (is_link($path) || !is_file($path)) {
-            throw new RuntimeException('Signed rollback input is missing or unsafe.');
-        }
-        $size = filesize($path);
-        if (!is_int($size) || $size < 1 || $size > $maxSize) {
-            throw new RuntimeException('Signed rollback input has an invalid size.');
-        }
-    }
-    $oldJson = file_get_contents($oldManifestPath);
-    $oldSig = file_get_contents($oldSigPath);
-    $newJson = file_get_contents($newManifestPath);
-    $newSig = file_get_contents($newSigPath);
-    $key = file_get_contents($keyPath);
-    if (!is_string($oldJson) || !is_string($oldSig)
-        || !is_string($newJson) || !is_string($newSig) || !is_string($key)) {
-        throw new RuntimeException('Signed rollback verification input cannot be read.');
-    }
+    // Read each detached input with its own limit; repeated path names must
+    // not collapse distinct limits into an associative array entry.
+    $readBounded = static function (string $path, int $maxSize): string {
+        $safe = static fn($s): bool => is_array($s)
+            && ($s['mode'] & 0170000) === 0100000 && $s['nlink'] === 1
+            && $s['size'] >= 1 && $s['size'] <= $maxSize;
+        $same = static function (array $a, array $b): bool {
+            foreach (['dev','ino','mode','nlink','size','mtime','ctime'] as $field) {
+                if ($a[$field] !== $b[$field]) return false;
+            }
+            return true;
+        };
+        clearstatcache(true, $path);
+        $before = @lstat($path);
+        if (!$safe($before)) throw new RuntimeException('Signed journal input is missing, linked or oversized.');
+        $handle = @fopen($path, 'rb');
+        if (!is_resource($handle)) throw new RuntimeException('Cannot open signed journal input.');
+        try {
+            $opened = fstat($handle);
+            if (!$safe($opened) || !$same($before, $opened)) {
+                throw new RuntimeException('Signed journal input changed before reading.');
+            }
+            $bytes = stream_get_contents($handle, $maxSize + 1);
+            $after = fstat($handle);
+            clearstatcache(true, $path);
+            $named = @lstat($path);
+            if (!$safe($after) || !$safe($named) || !$same($opened, $after)
+                || !$same($opened, $named) || !is_string($bytes)
+                || strlen($bytes) !== $opened['size']) {
+                throw new RuntimeException('Signed journal input changed during reading.');
+            }
+            return $bytes;
+        } finally { fclose($handle); }
+    };
+    $oldJson = $readBounded($oldManifestPath, 262144);
+    $oldSig = $readBounded($oldSigPath, 8192);
+    $newJson = $readBounded($newManifestPath, 262144);
+    $newSig = $readBounded($newSigPath, 8192);
+    $key = $readBounded($keyPath, 8192);
     $token=trim((string)stream_get_contents(STDIN,80));
     if (preg_match('/^[a-f0-9]{64}$/D',$token)!==1) throw new RuntimeException('Lease token required via STDIN.');
     $report = SourceTransitionJournal::review(
