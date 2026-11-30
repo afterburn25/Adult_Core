@@ -32,7 +32,12 @@
             }else if(status.textContent.startsWith('Video ready')&&!started){
                 started=true;
                 if(document.activeElement!==video){finish('FAIL focus did not move to video');return;}
-                video.play().catch(()=>{if(!finished)finish('FAIL play refused');});
+                video.play().catch(()=>{
+                    // A deliberate denial can interrupt play() before the
+                    // MutationObserver sees the terminal status in Firefox.
+                    if(!finished&&!(mode==='revoke'&&status.textContent.startsWith('Private video unavailable')))
+                        finish('FAIL play refused');
+                });
             }
         }).observe(status,{childList:true,characterData:true,subtree:true});
         const response=await fetch('/prepare',{method:'POST',credentials:'same-origin'});
