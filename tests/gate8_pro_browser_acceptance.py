@@ -188,6 +188,34 @@ def main():
             ids=json.loads(subprocess.check_output(pattern+['stage',bundle,download],cwd=root,env=env,text=True,timeout=30))
             gallery='/members/library/'+str(ids['content'])
             master='/video/'+str(ids['asset'])+'/master.m3u8'
+            # Exercise real authorization on the same session as membership
+            # state changes. These SQL rows are deliberately synthetic;
+            # no provider purchase, refund or settlement has been verified.
+            segment='/video/'+str(ids['asset'])+'/low/seg-00000.ts'
+            def tier_transition(action):
+                subprocess.run(pattern+[action],cwd=root,env=env,timeout=30,check=True)
+            def denied():
+                assert 'CI geometric test pattern' not in require('/members/library')
+                require(gallery,404)
+                require(master,404)
+                require(segment,404)
+            def allowed():
+                assert 'CI geometric test pattern' in require('/members/library')
+                assert 'data-private-hls' in require(gallery)
+                require(master)
+                with opener.open(origin+segment,timeout=12) as response:
+                    assert response.status==200 and response.headers.get('Content-Type')=='video/mp2t'
+                    assert response.read(8388609)==(stage/'low/seg-00000.ts').read_bytes()
+            tier_transition('tier-init')
+            denied()
+            tier_transition('tier-active')
+            allowed()
+            for action in ('tier-expired','tier-disabled','tier-canceled'):
+                tier_transition(action)
+                denied()
+                tier_transition('tier-renewed')
+                allowed()
+            print('PASS installed Pro synthetic paid-tier access, expiry, disablement, cancellation and restoration.')
             html=require(gallery)
             assert 'data-private-hls' in html and master in html and 'hls-runtime.js' in html
             assert bundle not in html and download not in html

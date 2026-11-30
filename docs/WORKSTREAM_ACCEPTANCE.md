@@ -1,3 +1,9 @@
+## Gate 8 — paid tier access lifecycle (development)
+
+The installed Pro synthetic pattern fixture now checks the same authenticated member session through missing membership, locally active membership, expiry, tier disablement, cancellation and renewed eligibility. Each denied state must hide the catalog entry and refuse the actual gallery, HLS master and segment. Each eligible state must restore the gallery and exact registered segment bytes. The browser checks run against the restored paid-tier fixture before consent withdrawal. This is deliberately local synthetic SQL acceptance: it does not implement or certify a payment processor, verified purchase, refund, chargeback or settlement. CI and independently witnessed provider acceptance remain pending.
+
+---
+
 ## Gate 8 — installed Firefox playback (development)
 
 The disposable Pro fixture also drives a real headless Firefox through its local W3C WebDriver before Chromium withdraws consent. It checks the actual authenticated PHP gallery, responsive player, initial absence of source, explicit preparation and focus, and decodes the generated H.264 test pattern with the pinned runtime. CI requires Firefox and geckodriver; no external browser service is used. This is a development acceptance candidate, not Safari, actual VPS or independent production certification.
