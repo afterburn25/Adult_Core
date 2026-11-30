@@ -18,3 +18,23 @@ Chromium decoded the synthetic video on the corrected whole-segment adapter in C
 ## Reusable player component
 
 The Chromium and Firefox normal/revocation acceptance step passed at commit ccd56b34 (run 46346315920). The new local `private-hls-player.js` component centralizes the exact-version MSE engine setup, per-asset denial handling, terminal error shutdown and pagehide cleanup. It removes media sources and destroys the engine on denial; no external or native fallback is attempted after a denial. It does not call play automatically. The existing synthetic browser fixture now tests this reusable component rather than duplicating player logic. Production pages do not load it yet; signed distribution provenance, a narrow gallery CSP and real-host acceptance still need verification.
+
+
+## Upstream runtime custody
+
+The next browser acceptance build uses the HLS.js v1.7.4 GitHub release asset `release.zip` (7,767,145 bytes; SHA-256 `933978ce8ec55b80216c2447b22d5c22c388a086612b88ee8382b3f70bd80165`), as published by the upstream release API. The upstream build workflow archives `dist/`. `scripts/verify-hls-runtime.py` verifies the entire downloaded archive before reading only `dist/hls.light.min.js`, with bounded bytes and exclusive private output outside the application tree. CI tests tampered archive refusal, reports the exact derived runtime SHA-256, and runs both browsers using those verified bytes. The digest pins a reviewed upstream release asset identity; it is not an independent security audit or a signed publisher attestation. No runtime is deployed into public/ or fetched by customer browsers.
+
+
+## Optional member integration
+
+A Pro operator can opt into the staged local MSE player by independently reviewing the pinned runtime and provisioning the exact verified bytes as `storage/hls-runtime/hls.light.min.js` (directory 0700, file 0600, single link). Absence or integrity mismatch leaves the existing native HLS presentation unchanged. The PHP reader verifies the tested 388933-byte file and SHA-256 `482cccb3a224554f64d8c2cf0d335dba4a3819bdb726afbfddfe15de4c277d82` before returning bytes; only authenticated licensed Pro members can fetch the script through the front controller. The member HTML also pins SRI. Only an entitled gallery with a verified runtime gets the narrow MSE CSP and explicit prepare button. No source requests occur until member interaction. No change to server authorization of segments. This is an opt-in integration candidate, not a production deployment certificate; real host/browser acceptance remains outstanding.
+
+
+## Runtime custody acceptance
+
+CI now exercises the PHP reader with the actual pinned upstream bytes and tests wrong permissions, symlinks, hardlinks, same-length tampering, oversized files, exact restoration and SRI rendering. The real installed Lite HTTP fixture verifies an authenticated member cannot obtain runtime script bytes or use a POST activation action, and that ordinary member pages do not load it. The script endpoint explicitly rechecks the current core license independently of front-controller admission. These tests do not establish real Pro host acceptance; a fully installed Pro browser fixture and deployment checks remain required.
+
+
+## Actual member gallery browser acceptance
+
+The browser fixture renders the real PHP member layout and authorized synthetic video card, including the exact runtime SRI, production bootstrap and stylesheet. Both browsers check responsive geometry, 44px preparation targets, accessible control/status relationships and keyboard focus. The loopback server refuses any video requests before an explicit preparation boundary. Normal decoding and subsequent segment denial still use synthetic media; the fixture does not represent a deployed Pro host or substitute for real entitlement acceptance.

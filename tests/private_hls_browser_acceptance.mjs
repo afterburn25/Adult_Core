@@ -26,7 +26,12 @@ try {
     const loader=readFileSync(join(root,'public/assets/private-hls-loader.js'));
     const fixture=readFileSync(join(root,'tests/private_hls_fixture.js'));
     const player=readFileSync(join(root,'public/assets/private-hls-player.js'));
-    const html='<!doctype html><html><head><meta charset="utf-8"></head><body><video id="video" muted playsinline controls></video><output id="result">PENDING</output><script src="/hls.js"></script><script src="/loader.js"></script><script src="/player.js"></script><script src="/fixture.js"></script></body></html>';
+    const bootstrap=readFileSync(join(root,'public/assets/private-hls-member.js'));
+    const css=readFileSync(join(root,'public/assets/style.css'));
+    const render=spawnSync('php',[join(root,'tests/rendered_hls_gallery.php')],{encoding:'utf8'});
+    assert.equal(render.status,0,render.stderr);
+    const html=render.stdout.replace('</body>','<output id="result">PENDING</output><script defer src="/fixture.js"></script></body>');
+    let prepared=false;
     let finish;
     const result=new Promise(resolve=>{finish=resolve;});
     server=createServer((req,res)=>{
@@ -34,12 +39,19 @@ try {
         const path=req.url;
         if(path==='/'||path==='/?mode=revoke'){
             res.setHeader('Set-Cookie',token+'; HttpOnly; SameSite=Strict; Path=/');
-            res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'");
+            res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'");
             return send(200,'text/html',html);
         }
-        if(path==='/hls.js')return send(200,'text/javascript',hls);
-        if(path==='/loader.js')return send(200,'text/javascript',loader);
-        if(path==='/player.js')return send(200,'text/javascript',player);
+        if(path==='/members/hls-runtime.js'&&req.headers.cookie===token)return send(200,'text/javascript',hls);
+        if(path==='/assets/private-hls-loader.js')return send(200,'text/javascript',loader);
+        if(path==='/assets/private-hls-player.js')return send(200,'text/javascript',player);
+        if(path==='/assets/private-hls-member.js')return send(200,'text/javascript',bootstrap);
+        if(path==='/assets/style.css')return send(200,'text/css',css);
+        if(path==='/theme.css')return send(200,'text/css','');
+        if(path==='/prepare'&&req.method==='POST'&&req.headers.cookie===token){
+            if(requests.length!==0){finish('FAIL video requested before preparation');return send(409,'text/plain','');}
+            prepared=true;return send(200,'text/plain','ok');
+        }
         if(path==='/fixture.js')return send(200,'text/javascript',fixture);
         if(path==='/result'&&req.method==='POST'){
             let body='';req.on('data',c=>{body+=c;if(body.length>500)req.destroy();});
@@ -47,6 +59,7 @@ try {
         }
         if(path==='/favicon.ico')return send(404,'text/plain','');
         requests.push({path,method:req.method,cookie:req.headers.cookie,range:req.headers.range});
+        if(!prepared){finish('FAIL media requested before explicit preparation');return send(404,'text/plain','');}
         if(req.method!=='GET'||req.headers.cookie!==token||req.headers.range)return send(404,'text/plain','');
         if(path==='/video/42/master.m3u8')return send(200,'application/vnd.apple.mpegurl','#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\nlow/index.m3u8\n');
         const match=/^\/video\/42\/low\/(index\.m3u8|seg-0000[0-3]\.ts)$/.exec(path);
@@ -61,8 +74,8 @@ try {
     if(firefox){
         writeFileSync(join(profile,'user.js'),'user_pref("media.autoplay.default", 0);\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("browser.startup.page", 0);\nuser_pref("datareporting.healthreport.uploadEnabled", false);\n');
     }
-    const args=firefox?['--headless','--no-remote','--profile',profile,address]
-        :['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--autoplay-policy=no-user-gesture-required','--user-data-dir='+profile,address];
+    const args=firefox?['--headless','--no-remote','--width','390','--height','844','--profile',profile,address]
+        :['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--window-size=390,844','--autoplay-policy=no-user-gesture-required','--user-data-dir='+profile,address];
     browser=spawn(firefox?(process.env.FIREFOX_BIN||'firefox'):(process.env.CHROMIUM_BIN||'chromium'),args,{stdio:'ignore',detached:true});
     browser.on('error',()=>finish('FAIL browser launch'));
     const timeout=setTimeout(()=>finish('FAIL browser deadline'),45000);
@@ -70,6 +83,7 @@ try {
     console.log('Synthetic request paths:',requests.map(x=>x.path).join(', '));
     assert.equal(outcome,revoke?'PASS revoked playback stopped':'PASS decoded synthetic HLS');
     if(revoke)assert.ok(segmentCount>1);
+    assert.ok(prepared);
     assert.ok(requests.some(x=>x.path.endsWith('/master.m3u8')));
     assert.ok(requests.some(x=>x.path.endsWith('/index.m3u8')));
     assert.ok(requests.some(x=>x.path.endsWith('.ts')));

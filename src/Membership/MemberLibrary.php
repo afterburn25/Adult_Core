@@ -110,7 +110,7 @@ final class MemberLibrary
     }
 
     /** Pure output renderer: callers must first obtain detail() authorization. */
-    public static function renderDetail(array $detail): string
+    public static function renderDetail(array $detail,bool $localPlayer=false): string
     {
         $title=$detail['title'] ?? null;
         $id=$detail['id'] ?? null;
@@ -137,6 +137,14 @@ final class MemberLibrary
                     // Safari); no third-party scripts, auto-play, provider
                     // URLs or raw storage keys enter the member HTML.
                     // Every playlist and segment is reauthorized server-side.
+                    if($localPlayer){
+                        $html.='<figure class="member-library-video" data-private-hls="/video/'.$mediaId.'/master.m3u8">'
+                            .'<video id="private-video-'.$mediaId.'" controls playsinline preload="none" width="480" tabindex="0"'
+                            .' aria-label="Protected gallery video" aria-describedby="private-video-status-'.$mediaId.'"></video>'
+                            .'<figcaption><button class="button-secondary" type="button" aria-controls="private-video-'.$mediaId.'" disabled>Prepare private video</button>'
+                            .'<p id="private-video-status-'.$mediaId.'" role="status" aria-live="polite" aria-atomic="true">Local player requires JavaScript.</p></figcaption></figure>';
+                        continue;
+                    }
                     $html.='<figure class="member-library-video">'
                         .'<video controls playsinline preload="none" width="480"'
                         .' aria-label="Protected gallery video">'

@@ -3576,3 +3576,9 @@ body.visual-workspace-active{overflow:hidden}
 .structured-benefits ul{padding-inline-start:1.5em;display:grid;gap:8px}
 .structured-benefits.vl-benefits-check li::marker{content:"✓  "}
 .structured-benefits.vl-benefits-outlined li{border:1px solid currentColor;border-radius:6px;padding:8px}
+
+/* Local member video preparation controls remain usable on narrow screens. */
+.member-library-video[data-private-hls] video{aspect-ratio:16/9;min-height:0;object-fit:contain}
+.member-library-video[data-private-hls] button{display:block;width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.member-library-video[data-private-hls] [role=status]{min-height:2.8em;overflow-wrap:anywhere}
+.member-library-video[data-private-hls] button:focus-visible,.member-library-video[data-private-hls] video:focus-visible{outline:3px solid #c6b5ff;outline-offset:3px}
