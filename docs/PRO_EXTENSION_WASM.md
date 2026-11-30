@@ -1,0 +1,7 @@
+# Experimental Pro WebAssembly extension worker
+
+The existing Lite/Pro signed package rule engine remains the supported in-app extension API. This separate experimental worker is the next step toward a Pro executable guest capability; it is NOT an installed package admission path or a production service. No uploaded PHP is executed.
+
+The worker accepts bounded JSON on stdin with schema adult-core-pro-extension-wasm-v1, a base64 raw WebAssembly v1 binary (32 KiB maximum), and four integer enum indexes (0–7). Exactly one export, evaluate(i32,i32,i32,i32)->i32, returns 0 or 1. All imports, WASI, guest memories, tables and threads are prohibited; no linker or host callbacks are provided. Fuel bounds execution, including start functions; Linux process CPU limits also cover compilation. Errors are generic and never echo guest data. Synthetic CI uses Wasmtime 51.0.0.
+
+This CLI is a disposable execution fixture, not an authorization boundary. Do not expose it to HTTP or send customer secrets, credentials or personal data. Before any integration, deploy a dedicated unprivileged Pro worker with independently enforced process memory, wall-clock and network limits and no access to the site tree; pin and audit the runtime distribution. Add signed manifest/guest identity binding, edition, entitlement and operator-grant checks and an authenticated job protocol; verify deny-by-default behavior and deployment on a real VPS. Keep arbitrary native code and PHP extensions unsupported. Gate 7 remains open.
