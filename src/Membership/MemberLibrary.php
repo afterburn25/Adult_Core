@@ -15,7 +15,7 @@ use RuntimeException;
  */
 final class MemberLibrary
 {
-    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false) {}
+    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false, private readonly bool $requireVerifiedSubscriptions = false) {}
 
     /** @return list<array{id:int,title:string,visibility:string}> */
     public function visible(int $memberId, int $limit = 24): array
@@ -23,9 +23,9 @@ final class MemberLibrary
         if ($memberId < 1 || $limit < 1 || $limit > 50) {
             throw new RuntimeException('Invalid private library request.');
         }
-        if ($this->allowVerifiedPurchases && $this->pdo->inTransaction()) return [];
+        if (($this->allowVerifiedPurchases || $this->requireVerifiedSubscriptions) && $this->pdo->inTransaction()) return [];
         $allowed=$this->allowedVisibilities();
-        $gate = new Entitlements($this->pdo,$this->allowVerifiedPurchases);
+        $gate = new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions);
         // Keyset scan ensures a member's older entitled gallery is not
         // hidden by 250 newer rows they cannot view. Keep a strict per-request
         // scan budget; never reveal unentitled titles, IDs or candidate counts.
@@ -72,8 +72,8 @@ final class MemberLibrary
      */
     public function detail(int $memberId, int $contentId, ?callable $videoEligible = null): ?array
     {
-        if ($memberId < 1 || $contentId < 1 || ($this->allowVerifiedPurchases && $this->pdo->inTransaction())) return null;
-        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId, $contentId)) return null;
+        if ($memberId < 1 || $contentId < 1 || (($this->allowVerifiedPurchases || $this->requireVerifiedSubscriptions) && $this->pdo->inTransaction())) return null;
+        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions))->canView($memberId, $contentId)) return null;
         $stmt = $this->pdo->prepare("SELECT id,title,visibility FROM ac_content
             WHERE id=? AND status='published' AND review_status='approved'
                 AND visibility IN ('members','paid'".($this->allowVerifiedPurchases?",'purchase'":"").") LIMIT 1");
@@ -90,7 +90,8 @@ final class MemberLibrary
             $mime=$asset['mime_type'] ?? null;
             $id=(int)($asset['id'] ?? 0);
             if ($id < 1 || !is_string($mime)) continue;
-            if (PrivateMedia::validMime($mime) && $record['visibility']!=='purchase') {
+            if (PrivateMedia::validMime($mime) && $record['visibility']!=='purchase'
+                && !($this->requireVerifiedSubscriptions && $record['visibility']==='paid')) {
                 $media[]=['id'=>$id,'mime_type'=>$mime];
             } elseif ($mime === 'application/vnd.apple.mpegurl' && $videoEligible !== null
                 && $videoEligible($id) === true) {
@@ -105,7 +106,7 @@ final class MemberLibrary
         // Pro binding callback as existing membership videos.
         // A report or revoked entitlement may have arrived while composing
         // the view. Recheck before exposing any private content metadata.
-        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId, $contentId)) return null;
+        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions))->canView($memberId, $contentId)) return null;
         return [
             'id'=>(int)$record['id'],
             'title'=>$record['title'],
