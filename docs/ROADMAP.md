@@ -461,3 +461,7 @@ The prepared source transition journal now reopens and verifies its exact privat
 ## Database-scoped cooperative source maintenance exclusion (development)
 
 Token-owned source maintenance database evidence now shares the existing nonblocking MySQL/MariaDB provisioning advisory mutex with installation, restoration, backup and edition transitions, verifying ownership across both ledger scans and releasing the mutex and local guard on success or failure. Disposable database tests exercise independent-session contention, retained ownership, cleanup after failure and CLI evidence. Independent SQL writers and external Pro workers remain unverified; no live source activation or release authorization. All ten launch gates remain open.
+
+## Original Pro receipt admission validation (development)
+
+All signed receipt audits, including token-owned source maintenance snapshots, now enforce the original signed envelope admission window and size bounds rather than checking those only when selecting pending jobs. Correctly MACed but impossible future/stale-at-admission terminal receipts refuse maintenance evidence; historically valid completed receipts remain auditable. The maintenance owner marker is reverified after the scan, and receipt/lease secrets are marked sensitive. Synthetic regression coverage verifies both audit and queue refusal and maintenance snapshot recovery. No independent worker shutdown or live source activation is certified; all ten release gates remain open.
