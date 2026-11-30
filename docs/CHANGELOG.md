@@ -532,3 +532,7 @@ The bounded 27-request staging audit now checks direct access to the private ins
 ## Prepared source journal custody and bounded detached inputs (development)
 
 The prepared source transition journal now reopens and verifies its exact private receipt after flush/fsync before reporting success. The journal CLI reads each detached manifest, signature and trusted key with its own byte limit and stable regular single-link file identity; linked or changed inputs are refused. Regression coverage exercises actual CLI inspection, oversized and hard-linked input refusal, and preservation of a multiply linked prepared receipt. These checks do not implement live activation or database rollback; all ten production workstreams remain open.
+
+## Database-scoped cooperative source maintenance exclusion (development)
+
+Token-owned source maintenance database evidence now shares the existing nonblocking MySQL/MariaDB provisioning advisory mutex with installation, restoration, backup and edition transitions, verifying ownership across both ledger scans and releasing the mutex and local guard on success or failure. Disposable database tests exercise independent-session contention, retained ownership, cleanup after failure and CLI evidence. Independent SQL writers and external Pro workers remain unverified; no live source activation or release authorization. All ten launch gates remain open.
