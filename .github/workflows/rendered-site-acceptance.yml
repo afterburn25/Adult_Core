@@ -8,13 +8,15 @@ on:
       - 'src/Design/**'
       - 'public/assets/**'
       - 'tests/rendered_site_acceptance.*'
+      - 'tests/private_hls_browser_acceptance.mjs'
+      - 'tests/private_hls_fixture.js'
       - '.github/workflows/rendered-site-acceptance.yml'
 permissions:
   contents: read
 jobs:
   responsive:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -30,3 +32,17 @@ jobs:
           test -n "$CHROMIUM_BIN"
           php -l tests/rendered_site_acceptance.php
           node tests/rendered_site_acceptance.mjs
+      - name: Synthetic authenticated HLS playback in Chromium
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          if [ ! -x /usr/bin/ffmpeg ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          npm install --prefix /tmp/ac-hls-fixture --ignore-scripts --no-audit --no-fund hls.js@1.7.4
+          AC_HLS_JS=/tmp/ac-hls-fixture/node_modules/hls.js/dist/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
+          AC_HLS_REVOKE=1 AC_HLS_JS=/tmp/ac-hls-fixture/node_modules/hls.js/dist/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
+      - name: Synthetic authenticated HLS playback in Firefox
+        run: |
+          export FIREFOX_BIN="$(command -v firefox)"
+          test -n "$FIREFOX_BIN"
+          AC_HLS_BROWSER=firefox AC_HLS_JS=/tmp/ac-hls-fixture/node_modules/hls.js/dist/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
+          AC_HLS_BROWSER=firefox AC_HLS_REVOKE=1 AC_HLS_JS=/tmp/ac-hls-fixture/node_modules/hls.js/dist/hls.light.min.js node tests/private_hls_browser_acceptance.mjs
