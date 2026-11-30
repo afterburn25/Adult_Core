@@ -12,6 +12,7 @@ final class AdminInfoExtension
 {
     public const API='admin-info-v1';
     public const RULE_API='admin-info-v2';
+    public const PREDICATE_API='admin-info-v3';
     public const PATH='extension.json';
     // Match the shared bounded capture reader; never expand its security limit.
     public const MAX_BYTES=4096;
@@ -22,7 +23,7 @@ final class AdminInfoExtension
             if(array_key_exists('admin_info_settings',$manifest)||array_key_exists('admin_info_migration',$manifest))throw new RuntimeException('Settings require a signed extension API.');
             return false;
         }
-        if($manifest['type']!=='module'||!in_array($manifest['extension_api'],[self::API,self::RULE_API],true)){
+        if($manifest['type']!=='module'||!in_array($manifest['extension_api'],[self::API,self::RULE_API,self::PREDICATE_API],true)){
             throw new RuntimeException('Unsupported signed extension API.');
         }
         self::digest($manifest);
@@ -142,7 +143,7 @@ final class AdminInfoExtension
         catch(\JsonException){throw new RuntimeException('Invalid extension descriptor JSON.');}
         $api=$manifest['extension_api']??self::API;
         if(!is_array($data)||count($data)!==3||($data['schema']??null)!==$api
-            ||!in_array($api,[self::API,self::RULE_API],true)
+            ||!in_array($api,[self::API,self::RULE_API,self::PREDICATE_API],true)
             ||!is_array($data['items']??null)||!array_is_list($data['items'])
             ||count($data['items'])<1||count($data['items'])>6){
             throw new RuntimeException('Invalid extension descriptor schema.');
@@ -151,10 +152,12 @@ final class AdminInfoExtension
         $items=[];
         $settings=self::settingsSchema($manifest);
         foreach($data['items'] as $item){
-            if(!is_array($item)||!in_array(count($item),$api===self::RULE_API?[2,3]:[2],true))
+            if(!is_array($item)||!in_array(count($item),$api===self::API?[2]:[2,3],true))
                 throw new RuntimeException('Invalid extension information row.');
             $row=['label'=>self::text($item['label']??null,80),'value'=>self::text($item['value']??null,400)];
-            if(count($item)===3){
+            if(count($item)===3&&$api===self::PREDICATE_API){
+                $row['predicate']=ExtensionPredicate::validate($item['predicate']??null,$settings);
+            }elseif(count($item)===3){
                 $condition=$item['when']??null;
                 if(!is_array($condition)||count($condition)!==2
                     ||!is_string($condition['setting']??null)
@@ -176,9 +179,11 @@ final class AdminInfoExtension
      */
     public static function evaluate(array $panel,array $manifest,array $values):array
     {
-        $values=self::settingsValues(self::settingsSchema($manifest),$values);
+        $schema=self::settingsSchema($manifest);
+        $values=self::settingsValues($schema,$values);
         $items=[];
         foreach($panel['items'] as $item){
+            if(isset($item['predicate'])&&!ExtensionPredicate::run($item['predicate'],$schema,$values))continue;
             $condition=$item['when']??null;
             if($condition!==null&&($values[$condition['setting']]??null)!==$condition['equals'])continue;
             $items[]=['label'=>$item['label'],'value'=>$item['value']];

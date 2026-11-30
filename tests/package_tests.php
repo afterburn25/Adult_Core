@@ -284,6 +284,54 @@ try {
     verifyPackageTest('Revoked rule grant prevents any panel output',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
     $store->changeStatus('module','rule-panel',false,'lite',$caps);
 
+    // v3 executes only bounded boolean bytecode on approved enum settings.
+    $predicateManifest=manifestFixture('predicate-panel');
+    $predicateManifest['extension_api']='admin-info-v3';
+    $predicateManifest['admin_info_settings']=[
+        ['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact'],
+        ['key'=>'show_help','label'=>'Show help','choices'=>['Off','On'],'default'=>'Off']
+    ];
+    $predicateProgram=[
+        ['op'=>'equals','setting'=>'display_mode','value'=>'Detailed'],
+        ['op'=>'equals','setting'=>'show_help','value'=>'On'],
+        ['op'=>'not'],['op'=>'and']
+    ];
+    $predicateDescriptor=['schema'=>'admin-info-v3','title'=>'Predicate fixture','items'=>[
+        ['label'=>'Always','value'=>'Default'],
+        ['label'=>'Computed','value'=>'Conditional output','predicate'=>$predicateProgram]
+    ]];
+    $decodedPredicate=\AdultCore\Package\AdminInfoExtension::decode(json_encode($predicateDescriptor,JSON_THROW_ON_ERROR),$predicateManifest);
+    verifyPackageTest('Default predicate false',
+        count(\AdultCore\Package\AdminInfoExtension::evaluate($decodedPredicate,$predicateManifest,['display_mode'=>'Compact','show_help'=>'Off'])['items'])===1);
+    verifyPackageTest('Typed boolean program supports conjunction and negation',
+        count(\AdultCore\Package\AdminInfoExtension::evaluate($decodedPredicate,$predicateManifest,['display_mode'=>'Detailed','show_help'=>'Off'])['items'])===2);
+    verifyPackageTest('Second condition can deny output',
+        count(\AdultCore\Package\AdminInfoExtension::evaluate($decodedPredicate,$predicateManifest,['display_mode'=>'Detailed','show_help'=>'On'])['items'])===1);
+    $schema=\AdultCore\Package\AdminInfoExtension::settingsSchema($predicateManifest);
+    foreach([
+        [['op'=>'exec','command'=>'forbidden']],
+        [['op'=>'jump','target'=>0]],
+        [['op'=>'and']],
+        [['op'=>'equals','setting'=>'private_key','value'=>'x']],
+        array_fill(0,25,$predicateProgram[0]),
+        array_fill(0,9,$predicateProgram[0]),
+        [$predicateProgram[0],$predicateProgram[1]],
+    ] as $invalidProgram){
+        expectRefusal('Invalid or unbounded predicate program refused',fn()=>\AdultCore\Package\ExtensionPredicate::validate($invalidProgram,$schema));
+    }
+    $predicateZip=$fixtureDir.'/predicate-panel.zip';
+    packageFixture($predicateZip,$predicateManifest,['extension.json'=>json_encode($predicateDescriptor,JSON_THROW_ON_ERROR)],$privateKey);
+    $store->install($predicateZip,'lite',$caps);
+    $store->changeStatus('module','predicate-panel',true,'lite',$caps);
+    verifyPackageTest('Predicate hook requires approval',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $predicateDigest=hash_file('sha256',$root.'/storage/packages/modules/predicate-panel/package.json');
+    $store->setAdminInfoGrant('predicate-panel','1.0.0',$predicateDigest,true,'lite',$caps);
+    $store->saveAdminInfoSettings('predicate-panel','1.0.0',$predicateDigest,str_repeat('0',32),
+        ['display_mode'=>'Detailed','show_help'=>'Off'],'lite',$caps);
+    verifyPackageTest('Signed approved predicate executes through real package store',
+        count($store->adminInfoPanels('lite',$caps,'example.test')[0]['items'])===2);
+    $store->changeStatus('module','predicate-panel',false,'lite',$caps);
+
     $infoManifest=manifestFixture('info-panel');
     $infoManifest['extension_api']='admin-info-v1';
     $infoManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
