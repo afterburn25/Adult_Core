@@ -19,7 +19,7 @@ final class PrivateVideoAccess
 {
     public const MIME='application/vnd.apple.mpegurl';
 
-    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false) {}
+    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false, private readonly bool $requireVerifiedSubscriptions = false) {}
 
     /**
      * Resolve only an explicitly approved HLS asset attached to a currently
@@ -48,14 +48,14 @@ final class PrivateVideoAccess
             ||preg_match('/^[a-f0-9]{40}$/D',$row['private_storage_key'])!==1
             ||(int)$row['content_id']<1)return null;
         $contentId=(int)$row['content_id'];
-        if(!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId,$contentId))return null;
+        if(!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions))->canView($memberId,$contentId))return null;
         // Recheck the same asset mapping and consent requirement, then
         // current session and entitlement before exposing private metadata.
         $q->execute([$assetId,self::MIME,$this->allowVerifiedPurchases ? 1 : 0,$requirePurchase ? 1 : 0]);
         $current=$q->fetch(PDO::FETCH_ASSOC);
         $q->closeCursor();
         if($current!==$row||!$this->activeSession($memberId,$generation)
-            ||!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId,$contentId))return null;
+            ||!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions))->canView($memberId,$contentId))return null;
         return ['content_id'=>$contentId,'bundle_key'=>$row['private_storage_key']];
     }
 
