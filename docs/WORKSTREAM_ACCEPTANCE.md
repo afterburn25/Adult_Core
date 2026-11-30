@@ -1,3 +1,9 @@
+## Gate 8 — Pro edition browser parity (development)
+
+The dedicated disposable Pro fixture installs from the same application through the universal installer using a synthetic Pro SKU and an authenticated loopback capability agent, despite a misleading Lite hint. It verifies the persisted edition and actual Pro administrator navigation, applies additive setup through HTTP, publishes a synthetic home page and reuses the real Chromium editor persistence test. No production issuer, external VPS, approved payment provider or live media certification is claimed. This is pending CI acceptance.
+
+---
+
 ## Gate 8 — browser editor persistence (development)
 
 The disposable authenticated Chromium test now adds text and columns through the actual front-end editor and saves through its PHP form. A separate scenario uploads a synthetic private PNG through the existing HTTP fixture, then inserts it through the actual image library, exercises browser mouse-driven pointer capture for placement and resizing, saves and reloads the SQL-backed draft, and checks that the private image remains inaccessible publicly. These tests are CI candidates, not a real-host Lite/Pro acceptance or production certification.
