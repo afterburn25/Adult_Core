@@ -37,7 +37,7 @@ def exercise_packages(root, port, opener, req, ensure):
         anchor.write_bytes(public)
         anchor.chmod(0o600)
 
-        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None):
+        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None, guest=False):
             manifest = {
                 'id': package_id, 'name': 'HTTP package fixture',
                 'type': 'module', 'publisher': 'http-fixture-publisher',
@@ -46,6 +46,10 @@ def exercise_packages(root, port, opener, req, ensure):
                 'required_capabilities': ['fileinfo'], 'dependencies': dependencies or [],
                 'files': [{'path': 'readme.txt', 'sha256': hashlib.sha256(payload).hexdigest()}],
             }
+            if guest:
+                manifest['pro_guest_api'] = 'pro-wasm-boolean-v1'
+                manifest['required_capabilities'].append('pro_guest_wasm')
+                manifest['files'][0]['path'] = 'guest.wasm'
             if panel:
                 manifest['extension_api'] = 'admin-info-v1'
                 manifest['files'][0]['path'] = 'extension.json'
@@ -60,7 +64,7 @@ def exercise_packages(root, port, opener, req, ensure):
             with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr('package.json', raw)
                 archive.writestr('package.sig', base64.b64encode(signature))
-                archive.writestr('payload/' + ('extension.json' if panel else 'readme.txt'), payload)
+                archive.writestr('payload/' + manifest['files'][0]['path'], payload)
             return path.read_bytes()
 
         base = build('1.0.0', b'original fixture')
@@ -91,6 +95,17 @@ def exercise_packages(root, port, opener, req, ensure):
         token = re.search(r'name="csrf" value="([a-f0-9]{64})"', page)
         ensure('Authenticated package manager has CSRF', code == 200 and token is not None)
         csrf = token.group(1)
+        ensure('Executable extensions remain visible but blocked in package manager',
+               'Pro Version Only' in page and 'Executable worker unavailable' in page
+               and 'name="action" value="pro_guest_grant"' not in page)
+        guest = build('1.0.0', bytes.fromhex('0061736d01000000'), ['pro'],
+                      package_id='http-wasm', guest=True)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, guest)
+        ensure('Real browser signed executable upload remains unavailable',
+               code == 422 and not (store / 'modules/http-wasm').exists())
+        code, _ = req('/admin/packages', {'csrf': csrf, 'action': 'pro_guest_grant',
+                       'id': 'http-wasm', 'confirm_change': '1'})
+        ensure('Forged browser executable approval action refused', code == 422)
         # No cookie jar and no redirect following for an anonymous upload.
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, request, fp, code, msg, headers, new_url):
@@ -294,3 +309,40 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 303 and migrated['version'] == '1.1.0' and not migrated['enabled']
                and 'admin_info_grant' not in migrated
                and migrated['admin_info_settings']['values'] == {'display_mode': 'Detailed'})
+
+        # Exercise the new mapping through genuine upload/update routes.
+        code, _ = req('/admin/packages', dict(retire, id='http-info',
+                       current_version='1.1.0', previous_version='1.0.0'))
+        ensure('Retire prior generation before mapped settings update', code == 303)
+        mapped_settings = [{'key': 'display_mode', 'label': 'Display mode',
+                            'choices': ['Compact', 'Expanded'], 'default': 'Compact'}]
+        mapped = build('1.2.0', descriptor, package_id='http-info', panel=True,
+                       settings=mapped_settings, migration={'from_version': '1.1.0',
+                       'preserve': [], 'map_choices': [{'key': 'display_mode',
+                       'label': 'Display mode', 'from': 'Detailed', 'to': 'Expanded'}]})
+        code, preview = upload({'csrf': csrf, 'action': 'preview_update'}, mapped)
+        ensure('Mapped migration preview is nonmutating', code == 200
+               and json.loads(registry.read_bytes())['modules']['http-info'] == migrated)
+        expected = {}
+        for field in ['id', 'type', 'publisher', 'current_version', 'proposed_version', 'archive_sha256']:
+            match = re.search(r'name="' + field + r'" value="([^"]+)"', preview)
+            ensure('Mapped migration preview binds ' + field, match is not None)
+            expected[field] = match.group(1)
+        code, _ = upload(dict(expected, csrf=csrf, action='apply_update', confirm_change='1'), mapped)
+        updated = json.loads(registry.read_bytes())['modules']['http-info']
+        ensure('Confirmed mapped update transforms only explicit setting and clears permission',
+               code == 303 and updated['version'] == '1.2.0' and not updated['enabled']
+               and 'admin_info_grant' not in updated
+               and updated['admin_info_settings']['values'] == {'display_mode': 'Expanded'})
+        code, _ = req('/admin/packages', dict(toggle, id='http-info'))
+        ensure('Mapped generation enables', code == 303)
+        code, page = req('/admin/packages')
+        ensure('Mapped generation does not inherit extension permission',
+               code == 200 and 'Fixture &lt;info&gt;' not in page)
+        digest = hashlib.sha256((store / 'modules/http-info/package.json').read_bytes()).hexdigest()
+        code, _ = req('/admin/packages', dict(grant, current_version='1.2.0',
+                                             manifest_sha256=digest))
+        ensure('Mapped generation can be independently approved', code == 303)
+        code, page = req('/admin/packages')
+        ensure('Mapped choice is rendered after independent approval', code == 200
+               and 'Fixture &lt;info&gt;' in page and 'Expanded' in page)

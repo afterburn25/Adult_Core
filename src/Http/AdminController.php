@@ -620,8 +620,11 @@ final class AdminController
             $notice .= '<div class="panel">' . self::escape($success) . '</div>';
         }
         $out = '<div class="admin-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Add-ons and themes</h1>'
-            . '<p class="muted">' . self::escape(strtoupper($edition)) . ' edition · Publisher-signed data packages only</p></div>'
+            . '<p class="muted">' . self::escape(strtoupper($edition)) . ' edition · Publisher-signed packages</p></div>'
             . '<a class="button-secondary" href="/admin">Dashboard</a></div>' . $notice
+            . '<section class="panel"><h2>Executable extensions</h2><p class="muted">Pro Version Only · '.($edition==='lite'?'Upgrade required.':'Experimental worker; production isolation verification required.').'</p>'
+            . '<p>Executable modules are not available for browser activation. Existing bounded information extensions remain supported.</p>'
+            . '<button class="button-secondary" type="button" disabled>Executable worker unavailable</button></section>'
             . '<section class="panel"><h2>Install signed ZIP</h2><p>Before uploading, configure a trusted publisher public key '
             . 'in the private config/trusted-publishers directory. Uploaded packages are not executed automatically.</p>'
             . '<form method="post" action="/admin/packages" enctype="multipart/form-data" class="install-form">'
@@ -662,6 +665,9 @@ final class AdminController
                 . '<span class="pill ' . ($package['enabled'] ? 'pill-yes' : 'pill-no') . '">' . $status . '</span></div>'
                 . '<small>' . self::escape($package['type']) . ' · ' . self::escape($package['id'])
                 . ' · v' . self::escape($package['version']) . ' · ' . self::escape($package['publisher']) . '</small>';
+            if(($package['pro_guest']??false)===true){
+                $out.='<p class="muted">Pro executable guest · '.(($package['pro_guest_approved']??false)?'Exact generation approved by operator':'No current execution approval').'. Production execution unavailable.</p>';
+            }
             foreach ($package['blocked'] as $reason) {
                 $out .= '<p class="muted">Unavailable: ' . self::escape($reason) . '</p>';
             }

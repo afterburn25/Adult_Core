@@ -551,6 +551,31 @@ final class MemberController
             $html.='<p role="status">Your private draft archive state was saved. '
                 .'Plans and numeric audit history are retained.</p>';
         }
+        $filter=$_GET['state']??'all';
+        $labels=['all'=>'All plans','private'=>'Editable drafts','submitted'=>'Awaiting review',
+            'changes'=>'Changes requested','rejected'=>'Rejected plans','archived'=>'Archived plans'];
+        if(!is_string($filter)||!array_key_exists($filter,$labels)){
+            $this->view(422,'Invalid workspace filter','<p><a href="/members/creator">Return to all private plans</a></p>');
+            return;
+        }
+        // Derive counts and filters from the same bounded member-scoped read.
+        $drafts=$creators->ownDrafts((int)$member['id']);
+        $counts=array_fill_keys(array_keys($labels),0);
+        foreach($drafts as $draft){
+            if(isset($counts[$draft['status']])&&$draft['status']!=='all'){
+                ++$counts[$draft['status']];
+                ++$counts['all'];
+            }
+        }
+        $html.='<section class="panel"><h2>Workspace overview</h2>'
+            .'<p>'.(int)$counts['all'].' of 50 private plan slots used. Archived plans retain their slots.</p>'
+            .'<nav aria-label="Filter private plans">';
+        foreach($labels as $state=>$label){
+            $href=$state==='all'?'/members/creator':'/members/creator?state='.$state;
+            $html.='<p><a href="'.$href.'"'.($filter===$state?' aria-current="page"':'').'>'
+                .self::e($label).' ('.$counts[$state].')</a></p>';
+        }
+        $html.='</nav></section>';
         $html.='<section class="panel"><h2>'.self::e((string)$profile['display_name'])
             .' — private draft planning</h2>'
             .'<form method="post" action="/members/creator" class="install-form">'
@@ -563,9 +588,11 @@ final class MemberController
             .'<textarea name="summary" minlength="10" maxlength="1200" rows="4" required></textarea></label>'
             .'<button class="install-button">Save private draft</button></form></section>'
             .'<section class="panel"><h2>Your saved private drafts</h2>';
-        $drafts=$creators->ownDrafts((int)$member['id']);
+        if($filter!=='all'){
+            $drafts=array_values(array_filter($drafts,static fn(array $draft):bool=>$draft['status']===$filter));
+        }
         if ($drafts===[]) {
-            $html.='<p>No private planning drafts yet.</p>';
+            $html.=$filter==='all'?'<p>No private planning drafts yet.</p>':'<p>No private plans match this filter.</p>';
         }
         foreach ($drafts as $draft) {
             $status=(string)$draft['status'];

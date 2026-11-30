@@ -180,6 +180,47 @@ try {
         &&!str_contains(json_encode($plan),'customer-license-should-remain'),
         'Plan excludes customer secrets and removed installer');
 
+    // Observe each exact signed operation prefix on the disposable installed
+    // fixture, then reverse it. No actual customer or production writes.
+    $interruption=static fn()=>SourceUpdatePreflight::inspectInterrupted(
+        $installed,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted
+    );
+    $check($interruption()['observed_source_state']==='baseline',
+        'Recovery inspection recognizes unchanged baseline');
+    $prefix=[];
+    try {
+        foreach ($ops as $op) {
+            $relative=$op['path'];
+            $target=$installed.'/'.$relative;
+            if (!is_dir(dirname($target))) mkdir(dirname($target),0700,true);
+            if (!copy($stage.'/'.$relative,$target)) throw new RuntimeException('Cannot apply disposable recovery fixture.');
+            $prefix[]=$relative;
+            $observed=$interruption();
+            $check($observed['applied_operations_observed']===count($prefix)
+                &&$observed['inverse_review_order']===array_reverse($prefix)
+                &&$observed['transition_plan_sha256']===$report['transition_plan_sha256']
+                &&$observed['observed_source_state']===(count($prefix)===count($ops)?'candidate':'ordered_partial')
+                &&$observed['journal_authenticated']===false
+                &&$observed['ready_for_activation']===false,
+                'Recovery classifier identifies exact signed prefix without authorizing writes');
+        }
+    } finally {
+        foreach (array_reverse($prefix) as $relative) {
+            if ($byPath[$relative]['operation']==='add') unlink($installed.'/'.$relative);
+            else copy($previousStage.'/'.$relative,$installed.'/'.$relative);
+        }
+    }
+    copy($stage.'/VERSION',$installed.'/VERSION');
+    try { $reject($interruption,'Candidate version cannot precede earlier signed operations'); }
+    finally { copy($previousStage.'/VERSION',$installed.'/VERSION'); }
+    $unexpected=$installed.'/public/assets/preflight-new.css';
+    file_put_contents($unexpected,'unknown bytes');
+    try { $reject($interruption,'Unrecognized candidate addition bytes refused'); }
+    finally { unlink($unexpected); }
+    $check($interruption()['observed_source_state']==='baseline'
+        && file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Recovery inspection preserves restored baseline and private customer config');
+
     // A separately signed older baseline that predates the DB contract
     // must FAIL CLOSED in the integrated transition preflight, not quietly
     // return an incomplete migration risk report.
@@ -668,6 +709,43 @@ try {
     $check($exit===1&&!str_contains($output,$token),'Journal CLI refuses oversized detached key');
     unlink($keyAlias);unlink($tokenPath);
     $original=file_get_contents($journalPath);
+    $recovery=$journal('inspect-interruption',$token);
+    $check($recovery['observed_source_state']==='baseline'
+        &&$recovery['journal_authenticated']===true
+        &&$recovery['previous_source_stage_verified']===true
+        &&$recovery['ready_for_activation']===false,
+        'Recovery inspection binds baseline to exact owned prepared journal');
+    $first=$ops[0]['path'];
+    $firstTarget=$installed.'/'.$first;
+    if (!copy($stage.'/'.$first,$firstTarget)) throw new RuntimeException('Cannot prepare interrupted fixture.');
+    try {
+        $observed=$journal('inspect-interruption',$token);
+        $check($observed['observed_source_state']==='ordered_partial'
+            &&$observed['applied_operations_observed']===1
+            &&$observed['inverse_review_order']===[$first]
+            &&$observed['journal_authenticated']===true
+            &&$observed['journal_modified']===false
+            &&$observed['rollback_implemented']===false
+            &&file_get_contents($journalPath)===$original,
+            'Owned recovery inspection identifies partial transition without modifying source or journal');
+        $rehearsed=$journal('rehearse-interruption',$token);
+        $check($rehearsed['disposable_recovery_rehearsal_passed']===true
+            &&$rehearsed['inverse_operations_rehearsed']===1
+            &&$rehearsed['baseline_files_verified_after_rehearsal']===$report['installed_runtime_files_checked']
+            &&$rehearsed['installed_source_rechecked']===true
+            &&$rehearsed['rollback_implemented']===false
+            &&hash_file('sha256',$firstTarget)===$byPath[$first]['after_sha256']
+            &&file_get_contents($journalPath)===$original,
+            'Authenticated recovery rehearsal reverses only disposable copy and verifies baseline');
+        $reject(static fn()=>$journal('cancel',$token),'Partially changed source cannot cancel prepared journal');
+        $reject(static fn()=>$journal('inspect-interruption',str_repeat('0',64)),'Wrong lease cannot inspect recovery');
+        file_put_contents($journalPath,'broken');
+        try { $reject(static fn()=>$journal('inspect-interruption',$token),'Corrupt journal refuses interruption report'); }
+        finally { file_put_contents($journalPath,$original); }
+    } finally {
+        if ($byPath[$first]['operation']==='add') unlink($firstTarget);
+        else copy($previousStage.'/'.$first,$firstTarget);
+    }
     $journalAlias=$tmp.'/journal-hardlink';
     if (!link($journalPath,$journalAlias)) throw new RuntimeException('Cannot create journal receipt hard-link fixture.');
     try {

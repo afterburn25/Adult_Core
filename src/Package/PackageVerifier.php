@@ -82,7 +82,8 @@ final class PackageVerifier
         if (count($entries) !== count($expected) || array_diff(array_keys($entries), $expected) !== []) {
             throw new RuntimeException('Package contains unsigned or unexpected files.');
         }
-        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH]);
+        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH],$manifest);
+        if(ProGuestPackage::declared($manifest))ProGuestPackage::validateBytes($files[ProGuestPackage::PATH]);
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
 
@@ -149,6 +150,7 @@ final class PackageVerifier
         }
         DependencyVersions::requirements($data);
         AdminInfoExtension::declared($data);
+        ProGuestPackage::declared($data);
         // No user-uploaded key can implicitly become trusted; administrators provision
         // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
         $keyFile = $this->trustedPublisherDir . '/' . $data['publisher'] . '.pem';
@@ -204,6 +206,7 @@ final class PackageVerifier
             throw new RuntimeException('Installed package files are missing.');
         }
         if(AdminInfoExtension::declared($manifest))AdminInfoExtension::read($directory,$manifest);
+        if(ProGuestPackage::declared($manifest))ProGuestPackage::read($directory,$manifest);
         return $manifest;
     }
 
@@ -229,7 +232,7 @@ final class PackageVerifier
             || str_starts_with($path, '/') || str_contains($path, '//')
             || preg_match('#(^|/)\.\.?(/|$)#', $path)
             || !preg_match('#^[A-Za-z0-9_./-]+$#D', $path)
-            || !preg_match('/\.(?:css|json|txt|md|png|jpe?g|webp)$/iD', $path)) {
+            || ($path!==ProGuestPackage::PATH&&!preg_match('/\.(?:css|json|txt|md|png|jpe?g|webp)$/iD', $path))) {
             throw new RuntimeException('Unsafe or unsupported package payload path.');
         }
     }

@@ -1,0 +1,37 @@
+[Unit]
+Description=Experimental isolated Adult Core Pro guest worker
+
+[Service]
+Type=exec
+User=acguest
+Group=acguest
+RootDirectory=/var/lib/adult-core-guest-root
+WorkingDirectory=/
+ExecStart=/opt/acguest/venv/bin/python -I /opt/acguest/pro-extension-wasm-worker.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+LoadCredential=guest-protocol:/etc/adult-core-guest/protocol-secret
+Environment=AC_PRO_GUEST_REPLAY_DIR=/var/lib/acguest/replay
+BindPaths=/var/lib/adult-core-guest-replay:/var/lib/acguest/replay
+UMask=0077
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/acguest/replay
+MemoryMax=256M
+TasksMax=32
+CPUQuota=100%
+RuntimeMaxSec=7
+TimeoutStopSec=1
+LimitCPU=3
+LimitNOFILE=64

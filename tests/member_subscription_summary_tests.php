@@ -35,4 +35,21 @@ $ck(str_contains($html,'Disabled for access')
 $ck(str_contains($html,'No purchases or cancellations can be made here.')
     && !str_contains($html,'license_key'),
     'Page does not expose payment actions or licensing secrets');
+$now=new DateTimeImmutable('2026-06-01T00:00:00Z');
+$fixture=['name'=>'Local tier','status'=>'active','is_active'=>1,
+    'starts_at'=>'2026-01-01 00:00:00','expires_at'=>'2027-01-01 00:00:00'];
+$ck(str_contains(MemberSubscriptionSummary::render([$fixture],$now),'Within recorded period (not access approval)'),
+    'Current dates never imply entitlement');
+$ck(str_contains(MemberSubscriptionSummary::render([$fixture],new DateTimeImmutable('2027-01-01T00:00:00Z')),'Recorded period has ended'),
+    'Exact expiry is ended');
+$ck(str_contains(MemberSubscriptionSummary::render([$fixture],new DateTimeImmutable('2025-12-31T23:59:59Z')),'Recorded period has not started'),
+    'Future record remains future');
+$invalid=$fixture;$invalid['starts_at']='2026-02-30 00:00:00';
+$ck(str_contains(MemberSubscriptionSummary::render([$invalid],$now),'Invalid recorded period'),
+    'Impossible dates are not silently normalized');
+$invalid=$fixture;$invalid['expires_at']=$invalid['starts_at'];
+$ck(str_contains(MemberSubscriptionSummary::render([$invalid],$now),'Invalid recorded period'),
+    'Empty interval is invalid');
+$ck(substr_count(MemberSubscriptionSummary::render(array_fill(0,21,$fixture),$now),'<article class="panel">')===20,
+    'Member cards stay bounded');
 echo "Passed {$checks} subscription overview safety checks.\n";

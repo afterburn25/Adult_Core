@@ -8,7 +8,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 use AdultCore\Release\SourceTransitionJournal;
 
 if (PHP_SAPI !== 'cli' || count($argv) !== 13) {
-    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
+    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
     exit(64);
 }
 [, $action, $root, $coord, $oldStage, $newStage, $oldZip, $oldManifestPath, $oldSigPath,

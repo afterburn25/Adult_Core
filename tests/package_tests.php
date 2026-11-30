@@ -249,6 +249,212 @@ try {
         'ABCD-EF12-3456-7890','example.test',$siteSecret,'valid',time(),time(),$coreSku));
     verifyPackageTest('Paid module fixture has a signed, valid core license',
         (new \AdultCore\Licensing\LicenseManager($root))->status('example.test') === 'valid');
+    // Version 2 executes a fixed equality rule over owner-selected enum data.
+    $ruleManifest=manifestFixture('rule-panel');
+    $ruleManifest['extension_api']='admin-info-v2';
+    $ruleManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
+    $ruleDescriptor=['schema'=>'admin-info-v2','title'=>'Conditional information','items'=>[
+        ['label'=>'Always','value'=>'Public fixture'],
+        ['label'=>'Detail','value'=>'Detailed fixture','when'=>['setting'=>'display_mode','equals'=>'Detailed']]
+    ]];
+    $ruleZip=$fixtureDir.'/rule-panel.zip';
+    packageFixture($ruleZip,$ruleManifest,['extension.json'=>json_encode($ruleDescriptor,JSON_THROW_ON_ERROR)],$privateKey);
+    foreach ([
+        ['setting'=>'missing','equals'=>'Detailed'],
+        ['setting'=>'display_mode','equals'=>'Unknown'],
+        ['setting'=>'display_mode','equals'=>'Detailed','command'=>'echo unsafe'],
+    ] as $ruleIndex=>$badRule) {
+        $invalid=$ruleDescriptor;$invalid['items'][1]['when']=$badRule;
+        $badRuleZip=$fixtureDir.'/invalid-rule-'.$ruleIndex.'.zip';
+        packageFixture($badRuleZip,$ruleManifest,['extension.json'=>json_encode($invalid,JSON_THROW_ON_ERROR)],$privateKey);
+        expectRefusal('Invalid signed rule refused',fn()=>$verifier->inspect($badRuleZip));
+    }
+    $store->install($ruleZip,'lite',$caps);
+    $store->changeStatus('module','rule-panel',true,'lite',$caps);
+    verifyPackageTest('Rule execution requires separate grant',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $ruleDigest=hash_file('sha256',$root.'/storage/packages/modules/rule-panel/package.json');
+    $store->setAdminInfoGrant('rule-panel','1.0.0',$ruleDigest,true,'lite',$caps);
+    $rulePanel=$store->adminInfoPanels('lite',$caps,'example.test')[0];
+    verifyPackageTest('Default choice hides conditional row',count($rulePanel['items'])===1&&$rulePanel['items'][0]['label']==='Always');
+    $store->saveAdminInfoSettings('rule-panel','1.0.0',$ruleDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
+    $rulePanel=$store->adminInfoPanels('lite',$caps,'example.test')[0];
+    verifyPackageTest('Explicit owner choice executes signed equality rule',count($rulePanel['items'])===2
+        &&$rulePanel['items'][1]===['label'=>'Detail','value'=>'Detailed fixture']);
+    $store->setAdminInfoGrant('rule-panel','1.0.0',$ruleDigest,false,'lite',$caps);
+    verifyPackageTest('Revoked rule grant prevents any panel output',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $store->changeStatus('module','rule-panel',false,'lite',$caps);
+
+    // Pure migration tests exercise signed-schema validation and bounded
+    // same-key enum transformation without executing publisher code.
+    $migrationOld=manifestFixture('mapping-fixture');
+    $migrationOld['extension_api']='admin-info-v1';
+    $migrationOld['files']=[['path'=>'extension.json','sha256'=>str_repeat('a',64)]];
+    $migrationOld['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
+    $migrationNew=$migrationOld;
+    $migrationNew['version']='1.1.0';
+    $migrationNew['admin_info_settings'][0]['choices']=['Compact','Expanded'];
+    $migrationNew['admin_info_migration']=['from_version'=>'1.0.0','preserve'=>[],
+        'map_choices'=>[['key'=>'display_mode','label'=>'Display mode','from'=>'Detailed','to'=>'Expanded']]];
+    $oldDigest=str_repeat('a',64);$newDigest=str_repeat('b',64);
+    $migrationEntry=['admin_info_settings'=>['manifest_sha256'=>$oldDigest,
+        'values'=>['display_mode'=>'Detailed'],'revision'=>str_repeat('c',32)],
+        'admin_info_grant'=>$oldDigest];
+    $migratedChoice=\AdultCore\Package\AdminInfoExtension::migrateSettings(
+        $migrationOld,$migrationNew,$oldDigest,$newDigest,$migrationEntry);
+    verifyPackageTest('Bounded migration maps explicitly saved matching enum only',
+        $migratedChoice['values']===['display_mode'=>'Expanded']
+        &&$migratedChoice['manifest_sha256']===$newDigest
+        &&!isset($migratedChoice['admin_info_grant']));
+    $migrationEntry['admin_info_settings']['values']['display_mode']='Compact';
+    verifyPackageTest('Nonmatching enum migration retains candidate default',
+        \AdultCore\Package\AdminInfoExtension::migrateSettings($migrationOld,$migrationNew,$oldDigest,$newDigest,$migrationEntry)['values']===['display_mode'=>'Compact']);
+    $invalidMigration=$migrationNew;
+    $invalidMigration['admin_info_migration']['preserve']=['display_mode'];
+    expectRefusal('Overlapping migration target refused',fn()=>\AdultCore\Package\AdminInfoExtension::migrationSchema($invalidMigration));
+    $invalidMigration=$migrationNew;
+    $invalidMigration['admin_info_migration']['map_choices'][0]['to']='Undeclared';
+    expectRefusal('Undeclared mapped destination refused',fn()=>\AdultCore\Package\AdminInfoExtension::migrationSchema($invalidMigration));
+    $invalidMigration=$migrationNew;
+    $invalidMigration['admin_info_migration']['map_choices'][0]['command']='forbidden';
+    expectRefusal('Arbitrary migration operation refused',fn()=>\AdultCore\Package\AdminInfoExtension::migrationSchema($invalidMigration));
+    // v3 executes only bounded boolean bytecode on approved enum settings.
+    $predicateManifest=manifestFixture('predicate-panel');
+    $predicateManifest['extension_api']='admin-info-v3';
+    $predicateManifest['admin_info_settings']=[
+        ['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact'],
+        ['key'=>'show_help','label'=>'Show help','choices'=>['Off','On'],'default'=>'Off']
+    ];
+    $predicateProgram=[
+        ['op'=>'equals','setting'=>'display_mode','value'=>'Detailed'],
+        ['op'=>'equals','setting'=>'show_help','value'=>'On'],
+        ['op'=>'not'],['op'=>'and']
+    ];
+    $predicateDescriptor=['schema'=>'admin-info-v3','title'=>'Predicate fixture','items'=>[
+        ['label'=>'Always','value'=>'Default'],
+        ['label'=>'Computed','value'=>'Conditional output','predicate'=>$predicateProgram]
+    ]];
+    $decodedPredicate=\AdultCore\Package\AdminInfoExtension::decode(json_encode($predicateDescriptor,JSON_THROW_ON_ERROR),$predicateManifest);
+    verifyPackageTest('Default predicate false',
+        count(\AdultCore\Package\AdminInfoExtension::evaluate($decodedPredicate,$predicateManifest,['display_mode'=>'Compact','show_help'=>'Off'])['items'])===1);
+    verifyPackageTest('Typed boolean program supports conjunction and negation',
+        count(\AdultCore\Package\AdminInfoExtension::evaluate($decodedPredicate,$predicateManifest,['display_mode'=>'Detailed','show_help'=>'Off'])['items'])===2);
+    verifyPackageTest('Second condition can deny output',
+        count(\AdultCore\Package\AdminInfoExtension::evaluate($decodedPredicate,$predicateManifest,['display_mode'=>'Detailed','show_help'=>'On'])['items'])===1);
+    $schema=\AdultCore\Package\AdminInfoExtension::settingsSchema($predicateManifest);
+    foreach([
+        [['op'=>'exec','command'=>'forbidden']],
+        [['op'=>'jump','target'=>0]],
+        [['op'=>'and']],
+        [['op'=>'equals','setting'=>'private_key','value'=>'x']],
+        array_fill(0,25,$predicateProgram[0]),
+        array_fill(0,9,$predicateProgram[0]),
+        [$predicateProgram[0],$predicateProgram[1]],
+    ] as $invalidProgram){
+        expectRefusal('Invalid or unbounded predicate program refused',fn()=>\AdultCore\Package\ExtensionPredicate::validate($invalidProgram,$schema));
+    }
+    $predicateZip=$fixtureDir.'/predicate-panel.zip';
+    packageFixture($predicateZip,$predicateManifest,['extension.json'=>json_encode($predicateDescriptor,JSON_THROW_ON_ERROR)],$privateKey);
+    $store->install($predicateZip,'lite',$caps);
+    $store->changeStatus('module','predicate-panel',true,'lite',$caps);
+    verifyPackageTest('Predicate hook requires approval',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $predicateDigest=hash_file('sha256',$root.'/storage/packages/modules/predicate-panel/package.json');
+    $store->setAdminInfoGrant('predicate-panel','1.0.0',$predicateDigest,true,'lite',$caps);
+    $store->saveAdminInfoSettings('predicate-panel','1.0.0',$predicateDigest,str_repeat('0',32),
+        ['display_mode'=>'Detailed','show_help'=>'Off'],'lite',$caps);
+    verifyPackageTest('Signed approved predicate executes through real package store',
+        count($store->adminInfoPanels('lite',$caps,'example.test')[0]['items'])===2);
+    $store->changeStatus('module','predicate-panel',false,'lite',$caps);
+
+    // Inert signed guest envelope admission; a real worker is not advertised.
+    $guestManifest=manifestFixture('wasm-fixture','module',['pro']);
+    $guestManifest['pro_guest_api']='pro-wasm-boolean-v1';
+    $guestManifest['required_capabilities'][]='pro_guest_wasm';
+    $guestBytes="\0asm\x01\0\0\0";
+    $guestZip=$fixtureDir.'/wasm-fixture.zip';
+    packageFixture($guestZip,$guestManifest,['guest.wasm'=>$guestBytes],$privateKey);
+    verifyPackageTest('Signed Pro guest envelope is inspectable',$verifier->inspect($guestZip)['files']['guest.wasm']===$guestBytes);
+    expectRefusal('Lite refuses executable guest even with supplied worker capability',
+        fn()=>$store->install($guestZip,'lite',array_merge($caps,['pro_guest_wasm'])));
+    expectRefusal('Pro refuses guest without worker capability',fn()=>$store->install($guestZip,'pro',$caps));
+    $guestFixture=$fixtureDir.'/installed-wasm';mkdir($guestFixture,0700);mkdir($guestFixture.'/payload',0700);
+    $guestInspection=$verifier->inspect($guestZip);
+    foreach(['package.json'=>$guestInspection['raw_manifest'],'package.sig'=>$guestInspection['signature'],
+        'payload/guest.wasm'=>$guestBytes] as $file=>$bytes){
+        file_put_contents($guestFixture.'/'.$file,$bytes);chmod($guestFixture.'/'.$file,0600);
+    }
+    verifyPackageTest('Private installed guest verifies without enlarging generic capture limit',
+        $verifier->verifyInstalled($guestFixture)['id']==='wasm-fixture');
+    $alias=$fixtureDir.'/guest-alias';
+    if(!link($guestFixture.'/payload/guest.wasm',$alias))throw new RuntimeException('Guest hardlink fixture failed.');
+    try{expectRefusal('Linked installed guest refused',fn()=>$verifier->verifyInstalled($guestFixture));}
+    finally{unlink($alias);}
+    // Synthetic capability and signed Pro state exercise the permission
+    // boundary without exposing a production worker or using real keys.
+    $guestCaps=array_merge($caps,['pro_guest_wasm']);
+    $savedCoreFiles=[];
+    foreach(['config/license.php','storage/install-state.json','storage/license-cache.json'] as $name){
+        $savedCoreFiles[$name]=file_get_contents($root.'/'.$name);
+    }
+    $guestKey=bin2hex(random_bytes(32));$dispatchCount=0;
+    $transport=static function(array $request)use($guestKey,&$dispatchCount):string{
+        ++$dispatchCount;
+        $mac=hash_hmac('sha256',"adult-core-pro-guest-result-v1\n".$request['id']."\n".$request['mac']."\n1",hex2bin($guestKey));
+        return json_encode(['schema'=>'adult-core-pro-extension-wasm-result-v1','id'=>$request['id'],
+            'request_mac'=>$request['mac'],'result'=>true,'mac'=>$mac],JSON_THROW_ON_ERROR);
+    };
+    try{
+        $store->install($guestZip,'pro',$guestCaps);
+        $store->changeStatus('module','wasm-fixture',true,'pro',$guestCaps);
+        $guestDigest=hash_file('sha256',$root.'/storage/packages/modules/wasm-fixture/package.json');
+        expectRefusal('Signed Lite site cannot approve Pro guest',fn()=>$store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test'));
+        $proSku=\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE;
+        file_put_contents($root.'/config/license.php','<?php return '.var_export([
+            'license_key'=>'ABCD-EF12-3456-7890','domain'=>'example.test','sku'=>$proSku,'edition'=>'pro','term'=>'once'
+        ],true).';');
+        file_put_contents($installedState,\AdultCore\Installer\InstallationState::encode('pro',$siteSecret));
+        file_put_contents($coreCache,\AdultCore\Licensing\LicenseState::encode(
+            'ABCD-EF12-3456-7890','example.test',$siteSecret,'valid',time(),time(),$proSku));
+        $evaluate=fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$guestCaps,'example.test',$guestKey,$transport);
+        expectRefusal('Enabled executable package alone cannot dispatch',$evaluate);
+        expectRefusal('Stale guest digest cannot be approved',fn()=>$store->setProGuestGrant('wasm-fixture','1.0.0',str_repeat('0',64),true,$guestCaps,'example.test'));
+        $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test');
+        verifyPackageTest('Approved current Pro guest dispatches authenticated request',$evaluate()===true&&$dispatchCount===1);
+        $guestList=array_values(array_filter($store->listPackages('pro',$guestCaps),static fn($p)=>$p['id']==='wasm-fixture'));
+        verifyPackageTest('Package manager distinguishes local guest grant from production availability',
+            count($guestList)===1&&$guestList[0]['pro_guest']===true
+            &&$guestList[0]['pro_guest_approved']===true&&$guestList[0]['pro_guest_available']===false);
+        expectRefusal('Missing worker capability blocks dispatch',fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$caps,'example.test',$guestKey,$transport));
+        expectRefusal('Wrong license host blocks dispatch',fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$guestCaps,'other.test',$guestKey,$transport));
+        file_put_contents($root.'/storage/.source-update-maintenance','fixture');
+        try{expectRefusal('Maintenance blocks guest dispatch',$evaluate);}
+        finally{unlink($root.'/storage/.source-update-maintenance');}
+        $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,false,$guestCaps,'example.test');
+        expectRefusal('Revocation blocks guest dispatch',$evaluate);
+        $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test');
+        $store->changeStatus('module','wasm-fixture',false,'pro',$guestCaps);
+        $store->changeStatus('module','wasm-fixture',true,'pro',$guestCaps);
+        expectRefusal('Reenable does not revive old executable permission',$evaluate);
+        $store->changeStatus('module','wasm-fixture',false,'pro',$guestCaps);
+        verifyPackageTest('Denied requests never reached synthetic worker',$dispatchCount===1);
+    }finally{
+        foreach($savedCoreFiles as $name=>$bytes)file_put_contents($root.'/'.$name,$bytes);
+    }
+    $badGuests=[];
+    $undeclared=$guestManifest;unset($undeclared['pro_guest_api']);
+    $badGuests[]=[$undeclared,['guest.wasm'=>$guestBytes]];
+    $both=$guestManifest;$both['editions']=['lite','pro'];
+    $badGuests[]=[$both,['guest.wasm'=>$guestBytes]];
+    $noCap=$guestManifest;$noCap['required_capabilities']=$caps;
+    $badGuests[]=[$noCap,['guest.wasm'=>$guestBytes]];
+    $badGuests[]=[$guestManifest,['guest.wasm'=>'not-wasm']];
+    $badGuests[]=[$guestManifest,['guest.wasm'=>$guestBytes.str_repeat('x',32768)]];
+    $badGuests[]=[$guestManifest,['other.wasm'=>$guestBytes]];
+    foreach($badGuests as $guestIndex=>[$badGuest,$badFiles]){
+        $badGuestZip=$fixtureDir.'/invalid-guest-'.$guestIndex.'.zip';
+        packageFixture($badGuestZip,$badGuest,$badFiles,$privateKey);
+        expectRefusal('Invalid signed executable envelope refused',fn()=>$verifier->inspect($badGuestZip));
+    }
+
     $infoManifest=manifestFixture('info-panel');
     $infoManifest['extension_api']='admin-info-v1';
     $infoManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
@@ -314,6 +520,24 @@ try {
     $store->saveAdminInfoSettings('info-panel','1.1.0',$nextDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
     $store->changeStatus('module','info-panel',false,'lite',$caps);
     $store->retirePrevious('module','info-panel','1.1.0','1.0.0');
+    $archiveRows=array_values(array_filter($store->archivedGenerations(),
+        static fn(array $row):bool=>($row['id']??null)==='info-panel'&&($row['version']??null)==='1.0.0'));
+    verifyPackageTest('Retired generation listed with exact signed digest',count($archiveRows)===1
+        &&$archiveRows[0]['status']==='verified');
+    $archiveRow=$archiveRows[0];
+    $archiveRoot=$root.'/storage/packages/'.$archiveRow['slot'];
+    $beforeArchiveRegistry=file_get_contents($registryPath);
+    expectRefusal('Wrong digest refuses archive purge',fn()=>$store->purgeArchivedGeneration($archiveRow['slot'],str_repeat('0',64)));
+    expectRefusal('Live package cannot be purged',fn()=>$store->purgeArchivedGeneration('modules/info-panel',$archiveRow['manifest_sha256']));
+    $alias=$fixtureDir.'/linked-retired-manifest';
+    if (!link($archiveRoot.'/package.json',$alias)) throw new RuntimeException('Cannot create archive alias fixture.');
+    try {
+        expectRefusal('Linked archive refused',fn()=>$store->purgeArchivedGeneration($archiveRow['slot'],$archiveRow['manifest_sha256']));
+    } finally { unlink($alias); }
+    $store->purgeArchivedGeneration($archiveRow['slot'],$archiveRow['manifest_sha256']);
+    verifyPackageTest('Explicit retention purge removes only detached archive',
+        !file_exists($archiveRoot)&&file_get_contents($registryPath)===$beforeArchiveRegistry
+        &&is_file($root.'/storage/packages/modules/info-panel/package.json'));
     $infoThird=$infoNext;$infoThird['version']='1.2.0';
     $infoThird['admin_info_migration']=['from_version'=>'1.1.0','preserve'=>['display_mode']];
     $infoThird['admin_info_settings'][]=['key'=>'new_option','label'=>'New option','choices'=>['Off','On'],'default'=>'Off'];

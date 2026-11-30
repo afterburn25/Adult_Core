@@ -24,7 +24,7 @@ final class SourceTransitionJournal
         string $newZip, string $newManifest, string $newSignature,
         string $trustedKey
     ): array {
-        if (!in_array($action, ['prepare','inspect','cancel'], true)) {
+        if (!in_array($action, ['prepare','inspect','cancel','inspect-interruption','rehearse-interruption'], true)) {
             throw new RuntimeException('Unknown journal operation.');
         }
         $root = realpath($installedRoot);
@@ -39,8 +39,38 @@ final class SourceTransitionJournal
             if (($action === 'prepare') === $present) {
                 throw new RuntimeException('Journal already exists or is missing; no automatic recovery.');
             }
-            $report = SourceRollbackReadiness::inspect($root,$previousStage,$candidateStage,
-                $oldZip,$oldManifest,$oldSignature,$newZip,$newManifest,$newSignature,$trustedKey);
+            if (in_array($action, ['inspect-interruption','rehearse-interruption'], true)) {
+                // A prepared receipt can bind a recognizable mixed runtime to
+                // its original plan, but does not prove which process wrote it.
+                $old = realpath($previousStage);
+                $new = realpath($candidateStage);
+                if ($old === false || $new === false || is_link($previousStage)
+                    || is_link($candidateStage) || $old === $root || $new === $root
+                    || $old === $new || str_starts_with($old,$root.'/')
+                    || str_starts_with($root,$old.'/') || str_starts_with($new,$old.'/')
+                    || str_starts_with($old,$new.'/')) {
+                    throw new RuntimeException('Recovery stages must be separate from installed source and each other.');
+                }
+                $prior = SourceStageVerifier::verify(
+                    $previousStage,$oldZip,$oldManifest,$oldSignature,$trustedKey
+                );
+                $observed = SourceUpdatePreflight::inspectInterrupted(
+                    $root,$candidateStage,$oldZip,$oldManifest,$oldSignature,
+                    $newZip,$newManifest,$newSignature,$trustedKey
+                );
+                if ($prior['stage_verified'] !== true || $prior['ready_for_install'] !== false) {
+                    throw new RuntimeException('Previous signed recovery stage could not be verified.');
+                }
+                $candidate = SourceArchive::verifiedInventory($newZip,$newManifest,$newSignature,$trustedKey);
+                $report = [
+                    'previous_version'=>$prior['version'],
+                    'candidate_version'=>$candidate['version'],
+                    'transition_plan_sha256'=>$observed['transition_plan_sha256'],
+                ];
+            } else {
+                $report = SourceRollbackReadiness::inspect($root,$previousStage,$candidateStage,
+                    $oldZip,$oldManifest,$oldSignature,$newZip,$newManifest,$newSignature,$trustedKey);
+            }
             $record = [
                 'schema'=>'adult-core-source-transition-journal-v1',
                 'state'=>'prepared_no_source_writes',
@@ -77,6 +107,26 @@ final class SourceTransitionJournal
                 if ($action==='cancel' && !unlink($path)) {
                     throw new RuntimeException('Cannot cancel prepared source journal.');
                 }
+            }
+            if (in_array($action, ['inspect-interruption','rehearse-interruption'], true)) {
+                if ($action === 'rehearse-interruption') {
+                    $rehearsal = SourceTransitionRehearsal::rehearseObserved(
+                        $root,$previousStage,$candidateStage,$oldZip,$oldManifest,$oldSignature,
+                        $newZip,$newManifest,$newSignature,$trustedKey,$observed
+                    );
+                    $observed += $rehearsal;
+                }
+                SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
+                $rechecked=SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes'];
+                if (!hash_equals($bytes,$rechecked)) {
+                    throw new RuntimeException('Prepared recovery journal changed during inspection.');
+                }
+                $observed['journal_authenticated']=true;
+                $observed['previous_source_stage_verified']=true;
+                $observed['journal_state']='prepared_no_source_writes';
+                $observed['journal_modified']=false;
+                $observed['source_files_changed_by_inspection']=false;
+                return $observed;
             }
             unset($record['owner_mac']);
             $record['state']=$action==='cancel'?'cancelled_without_source_writes':'prepared_no_source_writes';

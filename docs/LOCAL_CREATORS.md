@@ -77,3 +77,8 @@ The owner listing is paginated in descending local creator ID order, 50 per page
 ## Updating a creator's display name
 
 The owner/admin can rename a local creator display label from the same `/admin/creators` listing. The change requires the current local manager role, CSRF token and matching profile revision; concurrent stale edits fail closed. It does not change the member's sign-in email, password, role, age/consent state or any saved private planning draft. There is no password prompt for each routine name change while the administrator's normal secure session remains active.
+
+
+## Creator workspace dashboard
+
+The member's private workspace shows a five-state plan summary, used slots out of 50, and accessible links for editable, awaiting-review, changes-requested, rejected and archived plans. Filtering uses only the same bounded member-scoped read; no owner or other member data is exposed. Unknown states return 422. All existing revision/CSRF and local assignment safeguards remain. The review feedback history remains available regardless of the plan filter. No publishing, payments or approval capabilities are added.

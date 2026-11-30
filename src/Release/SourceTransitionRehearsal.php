@@ -205,6 +205,89 @@ final class SourceTransitionRehearsal
         }
     }
 
+
+    /**
+     * Reconstruct an authenticated observed transition prefix in an isolated
+     * copy and reverse it. No installed runtime or signed stage is modified.
+     * The caller (journal) owns the source maintenance lock throughout.
+     */
+    public static function rehearseObserved(
+        string $installedRoot, string $previousStage, string $candidateStage,
+        string $oldZip, string $oldManifest, string $oldSignature,
+        string $newZip, string $newManifest, string $newSignature,
+        string $trustedKey, array $expectedObservation
+    ): array {
+        $observe = static fn() => SourceUpdatePreflight::inspectInterrupted(
+            $installedRoot,$candidateStage,$oldZip,$oldManifest,$oldSignature,
+            $newZip,$newManifest,$newSignature,$trustedKey
+        );
+        $observed = $observe();
+        if ($observed !== $expectedObservation) {
+            throw new RuntimeException('Observed source changed before recovery rehearsal.');
+        }
+        $old = realpath($previousStage);
+        $new = realpath($candidateStage);
+        $site = realpath($installedRoot);
+        if ($old === false || $new === false || $site === false
+            || is_link($previousStage) || is_link($candidateStage)
+            || $old === $new || $old === $site || $new === $site
+            || str_starts_with($old,$site.'/') || str_starts_with($site,$old.'/')
+            || str_starts_with($old,$new.'/') || str_starts_with($new,$old.'/')) {
+            throw new RuntimeException('Recovery rehearsal requires independent private stages.');
+        }
+        $verified = SourceStageVerifier::verify(
+            $previousStage,$oldZip,$oldManifest,$oldSignature,$trustedKey
+        );
+        if ($verified['stage_verified'] !== true || $verified['ready_for_install'] !== false) {
+            throw new RuntimeException('Recovery baseline stage not verified.');
+        }
+        $prior = self::runtimeMap(SourceArchive::verifiedInventory(
+            $oldZip,$oldManifest,$oldSignature,$trustedKey)['files']);
+        $next = self::runtimeMap(SourceArchive::verifiedInventory(
+            $newZip,$newManifest,$newSignature,$trustedKey)['files']);
+        $inverse = $observed['inverse_review_order'];
+        $mixed = $prior;
+        foreach ($inverse as $path) {
+            if (!isset($next[$path])) throw new RuntimeException('Unknown recovery operation.');
+            $mixed[$path] = $next[$path];
+        }
+        $parent = realpath(sys_get_temp_dir());
+        if ($parent === false || $parent === '/' || $parent === $site
+            || str_starts_with($parent,$site.'/') || $parent === $old || $parent === $new
+            || str_starts_with($parent,$old.'/') || str_starts_with($parent,$new.'/')) {
+            throw new RuntimeException('Recovery rehearsal temporary parent is unsafe.');
+        }
+        $scratch = $parent.'/ac-source-recovery-'.bin2hex(random_bytes(16));
+        if (!@mkdir($scratch,0700)) throw new RuntimeException('Cannot allocate recovery rehearsal.');
+        try {
+            if (!chmod($scratch,0700)) throw new RuntimeException('Cannot secure recovery rehearsal.');
+            foreach ($mixed as $path=>$sha) {
+                $stage = in_array($path,$inverse,true) ? $new : $old;
+                self::copySigned($stage.'/'.$path,$scratch,$path,$sha,false);
+            }
+            self::verifyInventory($scratch,$mixed);
+            foreach ($inverse as $path) {
+                self::verifyFile($scratch.'/'.$path,$next[$path]);
+                if (isset($prior[$path])) {
+                    self::copySigned($old.'/'.$path,$scratch,$path,$prior[$path],true);
+                } else {
+                    if (!unlink($scratch.'/'.$path)) throw new RuntimeException('Cannot reverse disposable addition.');
+                    self::pruneEmptyDirectories($scratch,dirname($scratch.'/'.$path));
+                }
+            }
+            self::verifyInventory($scratch,$prior);
+            if ($observe() !== $observed) {
+                throw new RuntimeException('Observed source changed during recovery rehearsal.');
+            }
+            return [
+                'disposable_recovery_rehearsal_passed'=>true,
+                'inverse_operations_rehearsed'=>count($inverse),
+                'baseline_files_verified_after_rehearsal'=>count($prior),
+                'installed_source_rechecked'=>true,
+            ];
+        } finally { self::deleteDisposable($scratch); }
+    }
+
     /** @param list<array{path:string,sha256:string}> $records
      * @return array<string,string> */
     private static function runtimeMap(array $records): array

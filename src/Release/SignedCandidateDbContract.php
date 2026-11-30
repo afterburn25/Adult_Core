@@ -142,7 +142,7 @@ final class SignedCandidateDbContract
         // count. An overlapping writer could otherwise edit an applied_at
         // timestamp or replace one ID while the read-only checks are running.
         $records = $pdo->query(
-            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY version'
+            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY BINARY version LIMIT 501'
         )->fetchAll(PDO::FETCH_ASSOC);
         if (!is_array($records) || count($records) !== $ledger['migration_records_verified']) {
             throw new RuntimeException('Installed migration ledger changed during review.');

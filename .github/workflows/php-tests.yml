@@ -41,6 +41,11 @@ jobs:
         run: php tests/run.php
       - name: Signed module and theme package tests
         run: php tests/package_tests.php
+      - name: Synthetic Pro WebAssembly worker isolation tests
+        run: |
+          python3 -m venv /tmp/ac-wasm-test-venv
+          /tmp/ac-wasm-test-venv/bin/python -m pip install --only-binary=:all: wasmtime==51.0.0
+          /tmp/ac-wasm-test-venv/bin/python tests/pro_extension_wasm_tests.py
       - name: Advanced foundations (themes, billing inbox, Pro jobs)
         run: php tests/advanced_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
@@ -81,6 +86,8 @@ jobs:
         run: php tests/pro_video_transcode_tests.php
       - name: Real FFmpeg private adaptive HLS preparation
         run: php tests/pro_video_hls_tests.php
+      - name: Private HLS browser loader boundary tests
+        run: node tests/private_hls_loader_tests.mjs
       - name: Pro-only local and S3 private media storage boundaries
         run: php tests/pro_media_storage_tests.php
       - name: Lite shared-host / Pro VPS deployment preflight safety tests
