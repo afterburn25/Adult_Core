@@ -47,6 +47,7 @@ try{
     $pdo->exec("CREATE TABLE ac_users (id BIGINT UNSIGNED PRIMARY KEY,
         role VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,
+        title VARCHAR(190) NOT NULL,
         status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,
         tier_id BIGINT UNSIGNED NULL,review_status VARCHAR(20) NOT NULL,
         requires_consent TINYINT NOT NULL,expected_performers INT NOT NULL) ENGINE=InnoDB");
@@ -99,7 +100,7 @@ try{
     $memberId=17;$generation=4;
     $pdo->exec("INSERT INTO ac_users VALUES (17,'member','active')");
     $pdo->exec("INSERT INTO ac_content VALUES
-        (42,'published','members',NULL,'approved',1,1)");
+        (42,'Fixture <video>','published','members',NULL,'approved',1,1)");
     $pdo->exec("INSERT INTO ac_performer_records VALUES
         (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
     $pdo->exec("INSERT INTO ac_member_email_confirmations VALUES
@@ -306,10 +307,44 @@ try{
         $purchaseEmissions[]=[$bytes,$mime];
     };
     $deliverPurchase=static fn()=>$purchasedDelivery->deliverHls($url,$memberId,$generation,$purchaseEmit);
+    $defaultLibrary=new \AdultCore\Membership\MemberLibrary($pdo);
+    $purchaseLibrary=new \AdultCore\Membership\MemberLibrary($pdo,true);
+    $videoPolicy=new \AdultCore\Pro\PrivateVideoAccess($pdo,true);
+    $eligible=static fn(int $asset):bool=>$videoPolicy->authorize($memberId,$generation,$asset,true)!==null
+        &&$binding->hasApprovedBinding($asset);
+    $check($purchaseLibrary->visible(17)===[]&&$purchaseLibrary->detail(17,42,$eligible)===null,
+        'Pending purchase exposes no library metadata');
     $reject($deliverPurchase,'Pending one-time purchase cannot emit a playlist');
     $check($purchaseEmissions===[],'Pending purchase emitted no bytes');
     $purchase->applyVerified('sandbox','video-confirm','payment.confirmed',hash('sha256','video-confirm'),
         'video-order','video-payment',1499,'USD');
+    $owned=$purchaseLibrary->visible(17);
+    $check($owned===[['id'=>42,'title'=>'Fixture <video>','visibility'=>'purchase']],
+        'Opted-in library lists only authorized purchase metadata');
+    $check($defaultLibrary->visible(17)===[]&&$defaultLibrary->detail(17,42,$eligible)===null,
+        'Existing member HTTP library remains default-off');
+    $check($purchaseLibrary->visible(18)===[]&&$purchaseLibrary->detail(18,42,$eligible)===null,
+        'Unrelated member cannot discover purchase metadata');
+    $pdo->exec("INSERT INTO ac_users VALUES (19,'admin','active')");
+    $check($purchaseLibrary->visible(19)===[]&&$purchaseLibrary->detail(19,42,$eligible)===null,
+        'Administrator role is not a purchase entitlement');
+    $pdo->exec("DELETE FROM ac_users WHERE id=19");
+    $detail=$purchaseLibrary->detail(17,42,$eligible);
+    $check(is_array($detail)&&$detail['media']===[['id'=>$id,'mime_type'=>'application/vnd.apple.mpegurl']],
+        'Purchased detail includes only approved Pro binding metadata');
+    $withoutBinding=$purchaseLibrary->detail(17,42);
+    $check(is_array($withoutBinding)&&$withoutBinding['media']===[],
+        'No trusted Pro callback means no purchased playable media');
+    $html=\AdultCore\Membership\MemberLibrary::renderDetail($detail,true,true);
+    $listHtml=\AdultCore\Membership\MemberLibrary::render($owned,true);
+    $check(str_contains($html,'Fixture &lt;video&gt;')&&str_contains($html,'data-private-hls="/video/'.$id.'/master.m3u8"')
+        &&!str_contains($html,$bundle)&&!str_contains($html,$download)&&!str_contains($html,'/downloads/')
+        &&str_contains($listHtml,'One-time purchase')&&!str_contains($listHtml,'Fixture <video>'),
+        'Purchased gallery escapes titles and exposes no storage keys or premature download links');
+    $check(!str_contains(\AdultCore\Membership\MemberLibrary::render($owned),'Fixture'),
+        'Default renderer does not disclose purchased titles');
+    $reject(static fn()=>\AdultCore\Membership\MemberLibrary::renderDetail($detail,true),
+        'Default detail renderer refuses purchase metadata');
     $deliverPurchase();
     $check($purchaseEmissions===[[$master,'application/vnd.apple.mpegurl']],
         'Opted-in purchased video emits exact registered playlist');
@@ -383,6 +418,8 @@ try{
     $reject(static fn()=>$purchasedDelivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$purchaseEmit),
         'Chargeback immediately denies purchased segment');
     $check(count($purchaseEmissions)===2,'All negative purchased delivery cases emitted no additional bytes');
+    $check($purchaseLibrary->visible(17)===[]&&$purchaseLibrary->detail(17,42,$eligible)===null,
+        'Chargeback removes purchased gallery title and detail immediately');
     $reject($deliverRange,'Chargeback immediately denies MP4 range');
     $check($httpDownload('GET',$header)===['code'=>404,'bytes'=>''],
         'Chargeback immediately denies purchased download controller');

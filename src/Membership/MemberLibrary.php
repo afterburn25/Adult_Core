@@ -15,7 +15,7 @@ use RuntimeException;
  */
 final class MemberLibrary
 {
-    public function __construct(private readonly PDO $pdo) {}
+    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false) {}
 
     /** @return list<array{id:int,title:string,visibility:string}> */
     public function visible(int $memberId, int $limit = 24): array
@@ -23,7 +23,9 @@ final class MemberLibrary
         if ($memberId < 1 || $limit < 1 || $limit > 50) {
             throw new RuntimeException('Invalid private library request.');
         }
-        $gate = new Entitlements($this->pdo);
+        if ($this->allowVerifiedPurchases && $this->pdo->inTransaction()) return [];
+        $allowed=$this->allowedVisibilities();
+        $gate = new Entitlements($this->pdo,$this->allowVerifiedPurchases);
         // Keyset scan ensures a member's older entitled gallery is not
         // hidden by 250 newer rows they cannot view. Keep a strict per-request
         // scan budget; never reveal unentitled titles, IDs or candidate counts.
@@ -34,7 +36,7 @@ final class MemberLibrary
             $batch = min(250, 5000 - $scanned);
             $sql = "SELECT id,title,visibility FROM ac_content
                 WHERE status='published' AND review_status='approved'
-                  AND visibility IN ('members','paid')";
+                  AND visibility IN ('members','paid'".($this->allowVerifiedPurchases?",'purchase'":"").")";
             if ($cursor !== null) $sql .= " AND id < ?";
             $sql .= " ORDER BY id DESC LIMIT " . $batch;
             $stmt = $this->pdo->prepare($sql);
@@ -48,7 +50,7 @@ final class MemberLibrary
                 $cursor = $id;
                 $title = $row['title'] ?? null;
                 $visibility = $row['visibility'] ?? null;
-                if (!is_string($title) || !in_array($visibility, ['members','paid'], true)
+                if (!is_string($title) || !in_array($visibility, $allowed, true)
                     || !$gate->canView($memberId, $id)) {
                     continue;
                 }
@@ -70,15 +72,15 @@ final class MemberLibrary
      */
     public function detail(int $memberId, int $contentId, ?callable $videoEligible = null): ?array
     {
-        if ($memberId < 1 || $contentId < 1) return null;
-        if (!(new Entitlements($this->pdo))->canView($memberId, $contentId)) return null;
+        if ($memberId < 1 || $contentId < 1 || ($this->allowVerifiedPurchases && $this->pdo->inTransaction())) return null;
+        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId, $contentId)) return null;
         $stmt = $this->pdo->prepare("SELECT id,title,visibility FROM ac_content
             WHERE id=? AND status='published' AND review_status='approved'
-                AND visibility IN ('members','paid') LIMIT 1");
+                AND visibility IN ('members','paid'".($this->allowVerifiedPurchases?",'purchase'":"").") LIMIT 1");
         $stmt->execute([$contentId]);
         $record = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!is_array($record) || !is_string($record['title'] ?? null)
-            || !in_array($record['visibility'] ?? null, ['members','paid'], true)) return null;
+            || !in_array($record['visibility'] ?? null, $this->allowedVisibilities(), true)) return null;
 
         $assets = $this->pdo->prepare("SELECT id,mime_type FROM ac_media
             WHERE content_id=? AND review_status='approved' ORDER BY id ASC LIMIT 24");
@@ -88,7 +90,7 @@ final class MemberLibrary
             $mime=$asset['mime_type'] ?? null;
             $id=(int)($asset['id'] ?? 0);
             if ($id < 1 || !is_string($mime)) continue;
-            if (PrivateMedia::validMime($mime)) {
+            if (PrivateMedia::validMime($mime) && $record['visibility']!=='purchase') {
                 $media[]=['id'=>$id,'mime_type'=>$mime];
             } elseif ($mime === 'application/vnd.apple.mpegurl' && $videoEligible !== null
                 && $videoEligible($id) === true) {
@@ -98,9 +100,12 @@ final class MemberLibrary
                 $media[]=['id'=>$id,'mime_type'=>$mime];
             }
         }
+        // Purchase images are deliberately not listed: their HTTP policy is
+        // not yet purchase-aware. Purchased videos require the same trusted
+        // Pro binding callback as existing membership videos.
         // A report or revoked entitlement may have arrived while composing
         // the view. Recheck before exposing any private content metadata.
-        if (!(new Entitlements($this->pdo))->canView($memberId, $contentId)) return null;
+        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases))->canView($memberId, $contentId)) return null;
         return [
             'id'=>(int)$record['id'],
             'title'=>$record['title'],
@@ -109,8 +114,14 @@ final class MemberLibrary
         ];
     }
 
+    /** @return list<string> */
+    private function allowedVisibilities():array
+    {
+        return $this->allowVerifiedPurchases ? ['members','paid','purchase'] : ['members','paid'];
+    }
+
     /** Pure output renderer: callers must first obtain detail() authorization. */
-    public static function renderDetail(array $detail,bool $localPlayer=false): string
+    public static function renderDetail(array $detail,bool $localPlayer=false,bool $allowVerifiedPurchases=false): string
     {
         $title=$detail['title'] ?? null;
         $id=$detail['id'] ?? null;
@@ -118,8 +129,11 @@ final class MemberLibrary
         if (!is_string($title) || !is_int($id) || $id < 1 || !is_array($assets)) {
             throw new RuntimeException('Invalid authorized gallery data.');
         }
+        $purchased=($detail['visibility']??null)==='purchase';
+        if ($purchased && !$allowVerifiedPurchases) throw new RuntimeException('Purchase rendering disabled.');
         $safeTitle=htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
         $html='<section class="panel"><h2>'.$safeTitle.'</h2>';
+        if ($purchased) $html.='<p>One-time purchase · Access remains subject to payment and safety verification.</p>';
         if ($assets===[]) {
             $html.='<p>There are no approved images or playable videos available in this gallery.</p>';
         } else {
@@ -128,7 +142,7 @@ final class MemberLibrary
                 $mediaId=$asset['id'] ?? null;
                 $mime=$asset['mime_type'] ?? null;
                 if (!is_int($mediaId) || $mediaId < 1 || !is_string($mime)) continue;
-                if (PrivateMedia::validMime($mime)) {
+                if (PrivateMedia::validMime($mime) && !$purchased) {
                     // The image route rechecks all entitlements before bytes.
                     $html.='<img src="/media/'.$mediaId.'" alt="Protected gallery image"'
                         .' loading="lazy" decoding="async" width="480">';
@@ -162,7 +176,7 @@ final class MemberLibrary
     }
 
     /** Safe text-only HTML; no unreviewed preview images or raw user markup. */
-    public static function render(array $visible): string
+    public static function render(array $visible,bool $allowVerifiedPurchases=false): string
     {
         $out = '<section class="panel"><h2>Your approved library</h2>';
         if ($visible === []) {
@@ -176,11 +190,11 @@ final class MemberLibrary
             $title = $item['title'] ?? null;
             $visibility = $item['visibility'] ?? null;
             if (!is_int($id) || $id < 1 || !is_string($title)
-                || !in_array($visibility, ['members','paid'], true)) continue;
+                || !in_array($visibility, $allowVerifiedPurchases ? ['members','paid','purchase'] : ['members','paid'], true)) continue;
             $name = htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             // Only entitlement-filtered IDs can enter the guarded detail route.
             $out .= '<li><a href="/members/library/'.$id.'"><strong>'.$name.'</strong></a> <small>'
-                . ($visibility === 'paid' ? 'Paid membership' : 'Members')
+                . ($visibility === 'purchase' ? 'One-time purchase' : ($visibility === 'paid' ? 'Paid membership' : 'Members'))
                 . '</small></li>';
         }
         return $out.'</ul></section>';

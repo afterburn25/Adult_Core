@@ -42,6 +42,8 @@ final class Entitlements
             $coverage=$q->fetch(PDO::FETCH_ASSOC);
             if (!is_array($coverage) || (int)$coverage['total'] !== $expected || (int)$coverage['approved'] !== $expected) return false;
         }
+        // Purchase fulfillment is strictly member-scoped, even for staff.
+        if ($record['visibility']==='purchase' && $record['role']!=='member') return false;
         if (in_array($record['role'], ['owner', 'admin'], true)) return true;
         if ($record['role'] !== 'member') return false;
         // Email ownership is an additional independent prerequisite, not age verification.
