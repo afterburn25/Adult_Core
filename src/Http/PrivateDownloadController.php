@@ -62,10 +62,10 @@ final class PrivateDownloadController
             $delivery=new PrivateVideoDelivery($this->root,Connection::open($this->root),true);
             $delivery->deliverPurchasedRange($request['asset_id'],$member,$generation,
                 $request['start'],$request['end'],
-                static function(string $bytes,int $offset,int $total)use($request):void{
+                static function(string $bytes,int $offset,int $total,string $digest)use($request):void{
                     $length=strlen($bytes);
                     if($offset!==$request['start']||$length!==$request['end']-$offset+1
-                        ||$total<=$request['end'])throw new \RuntimeException('Invalid verified range response.');
+                        ||$total<=$request['end']||preg_match('/^[a-f0-9]{64}$/D',$digest)!==1)throw new \RuntimeException('Invalid verified range response.');
                     // Metadata and bytes are disclosed only after the complete
                     // range and current member authorization have been verified.
                     http_response_code(206);
@@ -74,6 +74,7 @@ final class PrivateDownloadController
                     header('Accept-Ranges: bytes');
                     header('Content-Range: bytes '.$offset.'-'.$request['end'].'/'.$total);
                     header('Content-Length: '.$length);
+                    header('X-AC-Download-SHA256: '.$digest);
                     echo $bytes;
                 });
         }catch(Throwable){
