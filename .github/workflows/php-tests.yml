@@ -222,6 +222,9 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 8000000 --output "$runtime_tmp/release.zip" https://github.com/video-dev/hls.js/releases/download/v1.7.4/release.zip
           python3 scripts/verify-hls-runtime.py "$runtime_tmp/release.zip" "$runtime_tmp/verified"
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          export FIREFOX_BIN="$(command -v firefox)"
+          export GECKODRIVER_BIN="$(command -v geckodriver)"
+          test -x "$FIREFOX_BIN" && test -x "$GECKODRIVER_BIN"
           AC_HLS_JS="$runtime_tmp/verified/hls.light.min.js" python3 tests/gate8_pro_browser_acceptance.py
         env:
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE

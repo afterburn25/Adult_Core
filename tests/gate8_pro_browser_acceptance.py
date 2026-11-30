@@ -194,6 +194,9 @@ def main():
             assert require(master)=='#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=320x180\nhigh/index.m3u8\n'
             cookies=[{'name':c.name,'value':c.value,'path':c.path} for c in jar
                      if c.domain in ('127.0.0.1','127.0.0.1.local')]
+            # Firefox checks the same installed gallery before Chromium revokes consent.
+            from gate8_pro_firefox import verify_firefox
+            verify_firefox(origin,gallery,ids['asset'],cookies)
             subprocess.run(['node',str(root/'tests/gate8_authenticated_browser.mjs')],
                            input=json.dumps({'origin':origin,'cookies':cookies,'mode':'playback',
                                              'gallery':gallery,'asset':ids['asset']}),
