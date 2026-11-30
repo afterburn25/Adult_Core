@@ -370,6 +370,9 @@ try{
         $src,$vaultCopy['archive'],$backupKey,null,$pdo
     );
     $matchingBackup=$compareRecovery();
+    mkdir($src.'/src/Support',0700,true);
+    file_put_contents($src.'/src/Support/Autoload.php',
+        '<?php require '.var_export(dirname(__DIR__).'/src/Support/Autoload.php',true).';');
     $coord=$base.'/coordination';mkdir($coord,0700);
     $lease=\AdultCore\Release\SourceOperationLease::acquire($src,$coord);
     $token=$lease['release_token'];
@@ -428,10 +431,7 @@ try{
     // Execute the real scheduled CLI against this disposable installed root.
     // Only its autoloader is forwarded to the checked-out source tree.
     mkdir($src.'/scripts',0700);
-    mkdir($src.'/src/Support',0700,true);
     copy(dirname(__DIR__).'/scripts/backup-job.php',$src.'/scripts/backup-job.php');
-    file_put_contents($src.'/src/Support/Autoload.php',
-        '<?php require '.var_export(dirname(__DIR__).'/src/Support/Autoload.php',true).';');
     $scheduledStage=$base.'/scheduled-stage';
     $scheduledVault=$base.'/scheduled-vault';
     mkdir($scheduledStage,0700);mkdir($scheduledVault,0700);
