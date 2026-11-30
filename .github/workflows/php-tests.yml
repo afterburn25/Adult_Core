@@ -41,6 +41,11 @@ jobs:
         run: php tests/run.php
       - name: Signed module and theme package tests
         run: php tests/package_tests.php
+      - name: Synthetic Pro WebAssembly worker isolation tests
+        run: |
+          python3 -m venv /tmp/ac-wasm-test-venv
+          /tmp/ac-wasm-test-venv/bin/python -m pip install --only-binary=:all: wasmtime==51.0.0
+          /tmp/ac-wasm-test-venv/bin/python tests/pro_extension_wasm_tests.py
       - name: Advanced foundations (themes, billing inbox, Pro jobs)
         run: php tests/advanced_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
