@@ -180,6 +180,47 @@ try {
         &&!str_contains(json_encode($plan),'customer-license-should-remain'),
         'Plan excludes customer secrets and removed installer');
 
+    // Observe each exact signed operation prefix on the disposable installed
+    // fixture, then reverse it. No actual customer or production writes.
+    $interruption=static fn()=>SourceUpdatePreflight::inspectInterrupted(
+        $installed,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted
+    );
+    $check($interruption()['observed_source_state']==='baseline',
+        'Recovery inspection recognizes unchanged baseline');
+    $prefix=[];
+    try {
+        foreach ($ops as $op) {
+            $relative=$op['path'];
+            $target=$installed.'/'.$relative;
+            if (!is_dir(dirname($target))) mkdir(dirname($target),0700,true);
+            if (!copy($stage.'/'.$relative,$target)) throw new RuntimeException('Cannot apply disposable recovery fixture.');
+            $prefix[]=$relative;
+            $observed=$interruption();
+            $check($observed['applied_operations_observed']===count($prefix)
+                &&$observed['inverse_review_order']===array_reverse($prefix)
+                &&$observed['transition_plan_sha256']===$report['transition_plan_sha256']
+                &&$observed['observed_source_state']===(count($prefix)===count($ops)?'candidate':'ordered_partial')
+                &&$observed['journal_authenticated']===false
+                &&$observed['ready_for_activation']===false,
+                'Recovery classifier identifies exact signed prefix without authorizing writes');
+        }
+    } finally {
+        foreach (array_reverse($prefix) as $relative) {
+            if ($byPath[$relative]['operation']==='add') unlink($installed.'/'.$relative);
+            else copy($previousStage.'/'.$relative,$installed.'/'.$relative);
+        }
+    }
+    copy($stage.'/VERSION',$installed.'/VERSION');
+    try { $reject($interruption,'Candidate version cannot precede earlier signed operations'); }
+    finally { copy($previousStage.'/VERSION',$installed.'/VERSION'); }
+    $unexpected=$installed.'/public/assets/preflight-new.css';
+    file_put_contents($unexpected,'unknown bytes');
+    try { $reject($interruption,'Unrecognized candidate addition bytes refused'); }
+    finally { unlink($unexpected); }
+    $check($interruption()['observed_source_state']==='baseline'
+        && file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Recovery inspection preserves restored baseline and private customer config');
+
     // A separately signed older baseline that predates the DB contract
     // must FAIL CLOSED in the integrated transition preflight, not quietly
     // return an incomplete migration risk report.
