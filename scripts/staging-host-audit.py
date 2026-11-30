@@ -29,8 +29,13 @@ PRIVATE_PATHS = (
     # Apache denial rule. A 404 is absence, not proof of future safety.
     '/.git/config', '/.svn/entries', '/assets/.git/config',
     '/assets/.hg/hgrc', '/assets/unsafe.php83',
+    # The wizard is routed through /install/, not the private PHP entrypoint.
+    # Edition contracts and private operation state also stay outside public/.
+    '/install/index.php', '/config/editions/lite.json', '/config/editions/pro.json',
+    '/storage/.source-http-requests.lock', '/storage/.source-update-maintenance',
+    '/storage/.backup-maintenance',
 )
-MAX_REQUESTS = 21
+MAX_REQUESTS = 27
 
 
 class AuditInputError(ValueError):
@@ -180,8 +185,10 @@ def audit(url: str, phase: str, *, fetch=None, resolver=None) -> dict:
             r = fetch(host, address, path)
             if not isinstance(r, ProbeResponse) or not isinstance(r.status, int):
                 raise AuditNetworkError('Staging response was malformed.')
-            verdict = bool(classifier(r))
-            checks.append({'id': check_id, 'status': 'pass' if verdict else 'block',
+            # Rate limiting is neither a verified denial nor evidence of
+            # exposure. Preserve the HTTP status but require a later retest.
+            verdict = 'inconclusive' if r.status == 429 else ('pass' if classifier(r) else 'block')
+            checks.append({'id': check_id, 'status': verdict,
                            'http_status': r.status, 'requirement': requirement})
         except AuditNetworkError:
             checks.append({'id': check_id, 'status': 'inconclusive', 'http_status': None,

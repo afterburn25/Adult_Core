@@ -111,11 +111,15 @@ def main():
         check('Pass ' + phase, result['outcome']=='passed')
         check('All mandatory controls passed ' + phase, result['blockers']==0 and result['inconclusive']==0)
         check('Pinned IP on each request ' + phase, all(call[:2] == ('staging.example.org','8.8.8.8') for call in calls))
-        check('No extra requests ' + phase, len(calls) == result['requests'] == 21)
+        check('No extra requests ' + phase, len(calls) == result['requests'] == 27)
         check('All private paths included ' + phase, set(module.PRIVATE_PATHS).issubset({row[2] for row in calls}))
         check('Hidden metadata and versioned PHP probes included ' + phase,
               {'/.git/config', '/.svn/entries', '/assets/.git/config',
                '/assets/.hg/hgrc', '/assets/unsafe.php83'}.issubset({row[2] for row in calls}))
+        check('Direct installer, edition and maintenance state probes included ' + phase,
+              {'/install/index.php', '/config/editions/lite.json', '/config/editions/pro.json',
+               '/storage/.source-http-requests.lock', '/storage/.source-update-maintenance',
+               '/storage/.backup-maintenance'}.issubset({row[2] for row in calls}))
         check('No keys or private response bodies ' + phase, 'license_key' not in json.dumps(result))
         check('SSL/TLS external still required ' + phase, bool(result['limitations']))
         for exposed in module.PRIVATE_PATHS:
@@ -126,6 +130,16 @@ def main():
         get, _ = transport(phase, overrides={'/': response(302, location='https://evil.test')})
         check('Cross-origin redirect blocked ' + phase,
               module.audit('https://staging.example.org', phase, fetch=get, resolver=resolver)['outcome']=='blocked')
+        get, _ = transport(phase, overrides={'/config/database.php': response(429)})
+        report = module.audit('https://staging.example.org', phase, fetch=get, resolver=resolver)
+        check('Rate limiting is inconclusive, never a pass or a confirmed exposure ' + phase,
+              report['outcome']=='inconclusive' and report['blockers']==0
+              and report['inconclusive']==1
+              and any(row['http_status']==429 and row['status']=='inconclusive' for row in report['checks']))
+        get, _ = transport(phase, overrides={'/config/database.php':response(429), '/install/index.php':response(200)})
+        report = module.audit('https://staging.example.org', phase, fetch=get, resolver=resolver)
+        check('Direct installer exposure blocks despite unrelated rate limit ' + phase,
+              report['outcome']=='blocked' and report['blockers']==1 and report['inconclusive']==1)
         get, _ = transport(phase, broken={'/config/database.php'})
         report = module.audit('https://staging.example.org', phase, fetch=get, resolver=resolver)
         check('Transport failure inconclusive ' + phase, report['outcome']=='inconclusive')
@@ -176,7 +190,7 @@ def main():
             result = module.audit('https://staging.example.org','preinstall',
                                   fetch=local_fixture_http,resolver=resolver)
             check('Real PHP development server preinstall route contract', result['outcome']=='passed')
-            check('Real PHP development server all private probes pass', result['requests']==21)
+            check('Real PHP development server all private probes pass', result['requests']==27)
         finally:
             server.terminate()
             try:
