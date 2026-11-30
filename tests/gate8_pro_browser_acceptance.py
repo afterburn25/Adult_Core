@@ -31,6 +31,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='ac-gate8-pro-') as tmp:
         root=Path(tmp)/'site'
         shutil.copytree(ROOT,root)
+        # Match the packaged installer fixture: owner-only private storage.
+        # Checkout permissions (0755) are not suitable for Pro media custody.
+        (root/'storage').chmod(0o700)
         token=secrets.token_urlsafe(42)
         env=dict(os.environ,AFTERBURN_PRO_AGENT_TOKEN=token)
         agent=subprocess.Popen([sys.executable,str(root/'scripts/pro-agent-demo.py')],
