@@ -117,6 +117,18 @@ final class MemberController
                 $this->revokeDevices($pdo,$method,$accounts);
                 return;
             }
+            if ($path === '/members/hls-runtime.js') {
+                if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
+                $member=$this->member($accounts);
+                $license=(new LicenseManager($this->root))->config();
+                $runtime=$member!==null&&($license['edition']??null)==='pro'
+                    ?\AdultCore\Pro\HlsBrowserRuntime::read($this->root):null;
+                if($runtime===null){http_response_code(404);return;}
+                header('Content-Type: application/javascript; charset=UTF-8');
+                header('Cross-Origin-Resource-Policy: same-origin');
+                header('Content-Length: '.strlen($runtime));
+                echo $runtime;return;
+            }
             if ($path === '/members/profile') {
                 $this->profile($pdo,$method,$accounts);
                 return;
@@ -158,7 +170,17 @@ final class MemberController
                     // same external response: no gallery metadata disclosure.
                     $this->view(404,'Not found','<p>Gallery unavailable.</p>'); return;
                 }
-                $this->view(200, 'Private gallery', MemberLibrary::renderDetail($gallery));
+                $hasVideo=false;
+                foreach($gallery['media'] as $asset)if($asset['mime_type']==='application/vnd.apple.mpegurl')$hasVideo=true;
+                $localPlayer=$hasVideo&&($licensed['edition']??null)==='pro'
+                    &&\AdultCore\Pro\HlsBrowserRuntime::read($this->root)!==null;
+                if($localPlayer){
+                    // Only this authorized gallery needs local MSE and same-origin fetch.
+                    header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+                    echo Layout::member('Private gallery',MemberLibrary::renderDetail($gallery,true),true);
+                }else{
+                    $this->view(200,'Private gallery',MemberLibrary::renderDetail($gallery));
+                }
                 return;
             }
             if ($path === '/members/library') {

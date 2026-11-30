@@ -167,7 +167,7 @@ final class Layout
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
-    public static function member(string $title, string $content): string
+    public static function member(string $title, string $content,bool $localPlayer=false): string
     {
         return self::head($title, 'member-site')
             . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
@@ -175,7 +175,12 @@ final class Layout
             . '<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
             . '<h1>' . self::escape($title) . '</h1>' . $content
             . '</div><p class="auth-aside">A private space, handled with care.</p></main>'
-            . '<footer class="auth-footer">Adult Core · Self-hosted membership</footer></div></body></html>';
+            . '<footer class="auth-footer">Adult Core · Self-hosted membership</footer></div>'
+            . ($localPlayer?'<script defer src="/members/hls-runtime.js" integrity="'.\AdultCore\Pro\HlsBrowserRuntime::integrity().'"></script>'
+                .'<script defer src="/assets/private-hls-loader.js"></script>'
+                .'<script defer src="/assets/private-hls-player.js"></script>'
+                .'<script defer src="/assets/private-hls-member.js"></script>':'')
+            . '</body></html>';
     }
 
     public static function guest(string $title, string $content): string

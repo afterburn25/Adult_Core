@@ -85,7 +85,7 @@ try {
         'src/Capability/PublicRootSafety.php', 'src/Membership/MemberLibrary.php',
         'src/Membership/TierCatalog.php', 'src/Http/TierController.php',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Http/StaffController.php',
-        'public/assets/page-editor.js', 'public/assets/private-hls-loader.js', 'public/assets/private-hls-player.js',
+        'public/assets/page-editor.js', 'public/assets/private-hls-loader.js', 'public/assets/private-hls-player.js', 'public/assets/private-hls-member.js', 'src/Pro/HlsBrowserRuntime.php',
         'src/Member/MemberDirectory.php',
         'src/Member/MemberSafetySchema.php','src/Member/LocalMemberSafety.php',
         'src/Member/MemberPasswordChange.php','src/Member/MemberSessionRevocation.php',

@@ -240,3 +240,10 @@ MemberSession::logout();claim(session_status()===PHP_SESSION_NONE,'Session destr
 foreach (glob($root.'/storage/member-sessions/*') ?: [] as $f) unlink($f);
 rmdir($root.'/storage/member-sessions');rmdir($root.'/storage');rmdir($root);
 echo "Passed $checks site/member foundation checks.\n";
+
+$localGallery=MemberLibrary::renderDetail(['id'=>23,'title'=>'Synthetic video','media'=>[['id'=>42,'mime_type'=>'application/vnd.apple.mpegurl']]],true);
+claim(str_contains($localGallery,'data-private-hls="/video/42/master.m3u8"')
+    &&str_contains($localGallery,'Prepare private video')&&!str_contains($localGallery,'<source'),
+    'Optional verified player does not fetch a source until member interaction');
+claim(\AdultCore\Pro\HlsBrowserRuntime::read('/nonexistent-fixture')===null,
+    'Missing optional local browser runtime fails closed');
