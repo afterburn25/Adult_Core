@@ -1871,6 +1871,48 @@ try {
         ->execute([$videoMember,$videoTier]);
     $videoMembership=(int)$pdo->lastInsertId();
     if($authorizeVideo()===null)throw new RuntimeException('Authorized synthetic paid video fixture denied.');
+    // Verified billing is an explicit replacement policy, never a fallback
+    // to the old local membership row. Use only synthetic invoice receipts.
+    $strictPolicy=new Entitlements($pdo,false,true);
+    $strictLibrary=new MemberLibrary($pdo,false,true);
+    $strictVideo=new \AdultCore\Pro\PrivateVideoAccess($pdo,false,true);
+    $strictFilter=static fn(int $asset):bool=>$strictVideo->authorize($videoMember,$videoGeneration,$asset)!==null;
+    if($strictPolicy->canView($videoMember,$contentId)||$strictLibrary->detail($videoMember,$contentId,$strictFilter)!==null
+        ||$strictFilter($videoAsset))throw new RuntimeException('Unprovisioned verified billing fell back to a local membership.');
+    \AdultCore\Billing\WebhookInbox::migrate($pdo);
+    \AdultCore\Billing\SubscriptionLifecycle::migrate($pdo);
+    try{
+        $billing=new \AdultCore\Billing\SubscriptionLifecycle($pdo);
+        $billing->register('sandbox','fixture-subscription',$videoMember,$videoTier,999,'USD');
+        $from=gmdate('Y-m-d H:i:s',time()-3600);$until=gmdate('Y-m-d H:i:s',time()+3600);
+        $billing->registerPeriod('sandbox','fixture-subscription','fixture-invoice',$from,$until);
+        if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset))
+            throw new RuntimeException('Pending verified period unlocked paid content.');
+        $event=static fn(string $id,string $type)=>$billing->applyVerifiedPeriod('sandbox',$id,'subscription.payment.'.$type,
+            hash('sha256',$id),'fixture-subscription','fixture-invoice',$from,$until,999,'USD');
+        $event('fixture-confirm','confirmed');
+        if(!$strictPolicy->canView($videoMember,$contentId)||!$strictFilter($videoAsset)
+            ||!$hasVideo($strictLibrary->detail($videoMember,$contentId,$strictFilter))
+            ||!in_array($contentId,array_column($strictLibrary->visible($videoMember),'id'),true))
+            throw new RuntimeException('Verified paid period did not authorize current gallery and video.');
+        $pdo->prepare("UPDATE ac_membership_tiers SET is_active=0 WHERE id=?")->execute([$videoTier]);
+        if($strictFilter($videoAsset))throw new RuntimeException('Disabled tier retained verified video access.');
+        $pdo->prepare("UPDATE ac_membership_tiers SET is_active=1 WHERE id=?")->execute([$videoTier]);
+        $pdo->prepare("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=?")->execute([$contentId]);
+        if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset))
+            throw new RuntimeException('Verified payment bypassed revoked consent.');
+        $pdo->prepare("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=?")->execute([$contentId]);
+        $event('fixture-refund','refunded');
+        if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset)
+            ||$strictLibrary->detail($videoMember,$contentId,$strictFilter)!==null
+            ||in_array($contentId,array_column($strictLibrary->visible($videoMember),'id'),true))
+            throw new RuntimeException('Refund failed to remove verified paid gallery access.');
+        if($authorizeVideo()===null)throw new RuntimeException('Legacy local membership behavior changed.');
+    }finally{
+        $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscription_periods');
+        $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscriptions');
+        $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
+    }
     $pdo->prepare("UPDATE ac_memberships SET status='cancelled' WHERE id=?")->execute([$videoMembership]);
     if($authorizeVideo()!==null)throw new RuntimeException('Cancelled membership retained video authorization.');
     $pdo->prepare("UPDATE ac_content SET visibility='members',tier_id=NULL WHERE id=?")->execute([$contentId]);
