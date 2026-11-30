@@ -21,7 +21,7 @@ final class SourceBackupEvidence
     /** @return array<string,mixed> */
     public static function inspect(
         string $installedRoot, string $encryptedArchive, #[\SensitiveParameter] string $offlineBackupKey,
-        ?int $maxAgeSeconds = null
+        ?int $maxAgeSeconds = null, ?\PDO $installedPdo = null
     ): array {
         if ($maxAgeSeconds !== null && ($maxAgeSeconds < 60 || $maxAgeSeconds > 604800)) {
             throw new RuntimeException('Backup age limit must be between 60 and 604800 seconds.');
@@ -96,6 +96,7 @@ final class SourceBackupEvidence
         // even when the ciphertext itself authenticates successfully.
         // Full semantic verification authenticates every database record and
         // each private file, plus checks exact random installed app-key match.
+        $beforeLedger = $installedPdo === null ? null : InstalledMigrationLedger::inspect($root, $installedPdo);
         $verified = (new BackupVerifier())->verify($archive, $offlineBackupKey, $appKey);
         clearstatcache(true, $archive);
         $archiveAfter = @lstat($archive);
@@ -110,6 +111,15 @@ final class SourceBackupEvidence
         if ($verified['source_version'] !== $version
             || $verified['edition'] !== $edition) {
             throw new RuntimeException('Recovery backup version or edition differs from installed source.');
+        }
+        if ($installedPdo !== null) {
+            $afterLedger = InstalledMigrationLedger::inspect($root, $installedPdo);
+            if ($beforeLedger !== $afterLedger
+                || $verified['migration_ledger_sha256'] === null
+                || !hash_equals($afterLedger['migration_ledger_sha256'], $verified['migration_ledger_sha256'])
+                || !hash_equals($afterLedger['innodb_table_inventory_sha256'], $verified['table_inventory_sha256'])) {
+                throw new RuntimeException('Archived table inventory or migration ledger differs from installed database.');
+            }
         }
         $created = $verified['created_at'];
         $age = $created === null ? null : time() - (new \DateTimeImmutable($created))->getTimestamp();
@@ -133,6 +143,9 @@ final class SourceBackupEvidence
             'backup_age_seconds' => $age,
             'requested_max_age_seconds' => $maxAgeSeconds,
             'backup_age_status' => $ageStatus,
+            'installed_database_ledger_compared' => $installedPdo !== null,
+            'archived_migration_ledger_matches_at_scan' => $installedPdo !== null,
+            'archived_table_inventory_matches_at_scan' => $installedPdo !== null,
             'backup_age_certified' => false,
             'restore_drill_completed' => false,
             'database_writers_quiesced' => false,

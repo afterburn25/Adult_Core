@@ -366,6 +366,27 @@ try{
     $vaultCopy=(new BackupVault($src))->ship($archive,$vaultDir,$backupKey,2);
     verifyRecovery(is_file($vaultCopy['archive'])&&$vaultCopy['sha256']===$originalArchiveHash,'Vault contains an identical authenticated encrypted backup');
     verifyRecovery((new BackupVerifier())->verify($vaultCopy['archive'],$backupKey)['file_bytes']===$stats['file_bytes'],'Transferred media blocks reverify with the offline key');
+    $compareRecovery=static fn()=>\AdultCore\Release\SourceBackupEvidence::inspect(
+        $src,$vaultCopy['archive'],$backupKey,null,$pdo
+    );
+    $matchingBackup=$compareRecovery();
+    verifyRecovery($matchingBackup['archived_migration_ledger_matches_at_scan']===true
+        &&$matchingBackup['archived_table_inventory_matches_at_scan']===true
+        &&$matchingBackup['database_writers_quiesced']===false
+        &&$matchingBackup['source_activation_authorized']===false,
+        'Real encrypted vault backup matches current migration and table inventories without authorizing updates');
+    $pdo->exec("INSERT INTO ac_schema_migrations(version,applied_at) VALUES ('m999_disposable_recovery_test',UTC_TIMESTAMP())");
+    try {
+        $refused=false;
+        try { $compareRecovery(); } catch (RuntimeException $e) {
+            $refused=str_contains($e->getMessage(),'differs from installed database');
+        }
+        verifyRecovery($refused,'Archive predating a migration ledger change is refused');
+    } finally {
+        $pdo->exec("DELETE FROM ac_schema_migrations WHERE version='m999_disposable_recovery_test'");
+    }
+    verifyRecovery($compareRecovery()['archived_migration_ledger_matches_at_scan']===true,
+        'Restoring disposable migration ledger restores backup evidence');
     try{(new SiteBackup($src))->create(Connection::open($src),$archive,$backupKey);throw new RuntimeException('Archive overwrite accepted');}
     catch(RuntimeException $e){if($e->getMessage()==='Archive overwrite accepted')throw $e;}
     verifyRecovery(is_file($archive)&&hash_file('sha256',$archive)===$originalArchiveHash,'Refused overwrite must preserve original backup byte-for-byte');

@@ -18,7 +18,7 @@ final class BackupVerifier
     private const MAX_ROWS = 3000000;
     private const MAX_CHUNK = 65536;
 
-    /** @return array{source_version:string,edition:string,created_at:?string,tables:int,rows:int,files:int,file_bytes:int,sha256:string} */
+    /** @return array{source_version:string,edition:string,created_at:?string,tables:int,rows:int,files:int,file_bytes:int,sha256:string,table_inventory_sha256:string,migration_ledger_sha256:?string} */
     public function verify(string $archive, string $key, ?string $expectedInstalledAppKey = null): array
     {
         return $this->inspect($archive, $key, $expectedInstalledAppKey, false);
@@ -49,6 +49,7 @@ final class BackupVerifier
         $phase = 0;
         $meta = null;
         $tables = [];
+        $migrationRows = [];
         $paths = [];
         $stats = ['tables' => 0, 'rows' => 0, 'files' => 0, 'file_bytes' => 0];
         $current = null;
@@ -60,7 +61,7 @@ final class BackupVerifier
         $capture = ['config/app-key.php' => 4096, 'storage/install-state.json' => 4096];
 
         $authenticated = StreamArchive::readVerified($archive, $key, static function (array $r) use (
-            &$phase, &$meta, &$tables, &$paths, &$stats, &$current, &$planned, &$count,
+            &$phase, &$meta, &$tables, &$migrationRows, &$paths, &$stats, &$current, &$planned, &$count,
             &$hash, &$sensitive, &$finished, $capture
         ): void {
             $type = $r['type'];
@@ -106,6 +107,20 @@ final class BackupVerifier
                     if (!self::identifier($column) || ($field !== null && (!is_string($field) || base64_decode($field, true) === false))) {
                         throw new RuntimeException('Invalid backup database column.');
                     }
+                }
+                if ($r['table'] === 'ac_schema_migrations') {
+                    $version = is_string($r['fields']['version'] ?? null)
+                        ? base64_decode($r['fields']['version'], true) : false;
+                    $stamp = is_string($r['fields']['applied_at'] ?? null)
+                        ? base64_decode($r['fields']['applied_at'], true) : false;
+                    if (!is_string($version)
+                        || preg_match('/^[0-9A-Za-z][0-9A-Za-z._:-]{0,79}$/D', $version) !== 1
+                        || !is_string($stamp)
+                        || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $stamp) !== 1
+                        || count($migrationRows) >= 500 || isset($migrationRows[$version])) {
+                        throw new RuntimeException('Invalid archived migration ledger.');
+                    }
+                    $migrationRows[$version] = [$version,$stamp];
                 }
                 $phase = 2;
                 if (++$stats['rows'] > self::MAX_ROWS) throw new RuntimeException('Backup row limit exceeded.');
@@ -189,6 +204,12 @@ final class BackupVerifier
         $report = ['source_version' => $meta['source_version'], 'edition' => $meta['edition'],
             'created_at' => $meta['created_at'] ?? null]
             + $stats + ['sha256' => $digest];
+        $tableNames = array_keys($tables);
+        sort($tableNames, SORT_STRING);
+        $report['table_inventory_sha256'] = hash('sha256', json_encode($tableNames, JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
+        ksort($migrationRows, SORT_STRING);
+        $report['migration_ledger_sha256'] = isset($tables['ac_schema_migrations'])
+            ? hash('sha256', json_encode(array_values($migrationRows), JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)) : null;
         if ($vaultBinding) {
             // Scoped to this encryption key, so different installations
             // sharing a backup key still have different retention identities.

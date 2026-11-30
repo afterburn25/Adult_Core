@@ -24,3 +24,10 @@ Run `php tests/source_backup_evidence_tests.php` for a disposable suite of AES-G
 ## Optional authenticated timestamp age check
 
 New backups include an encrypted, authenticated UTC creation timestamp. The evidence report exposes that timestamp, the calculated age using the operator machine's clock, and the age-check status. Legacy archives without a timestamp remain readable by default. For a bounded explicit policy, append `--max-age-seconds=86400` before the STDIN redirection; accepted bounds are 60–604800 seconds. Missing, future or too-old timestamps refuse that opt-in check. Malformed authenticated timestamps are rejected. This is a timestamp comparison, not proof of clock accuracy, database consistency, offsite availability or restoration; `backup_age_certified` and activation flags remain false.
+
+## Optional installed database ledger comparison
+
+Append `--verify-installed-db` to compare the fully authenticated archived table-name inventory and migration version/timestamp fingerprint with two SELECT-only scans of the currently configured database. A missing archived ledger, changed scan, or mismatch refuses the report. The comparison is not a full schema or row-content digest, transaction freeze, proof of database consistency, or restore drill. Independent SQL writers may still change data. The normal archive-only mode remains available. Disposable MySQL/MariaDB restore tests cover a real backup and a changed migration ledger.
+
+
+The installed-ledger and candidate schema review now use the same bounded binary ordering as the archived version/timestamp fingerprint. This avoids a collation-dependent mismatch (for example, m10 and m1_ identifiers) without weakening the exact ledger-change refusal.
