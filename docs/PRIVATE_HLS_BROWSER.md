@@ -18,3 +18,8 @@ Chromium decoded the synthetic video on the corrected whole-segment adapter in C
 ## Reusable player component
 
 The Chromium and Firefox normal/revocation acceptance step passed at commit ccd56b34 (run 46346315920). The new local `private-hls-player.js` component centralizes the exact-version MSE engine setup, per-asset denial handling, terminal error shutdown and pagehide cleanup. It removes media sources and destroys the engine on denial; no external or native fallback is attempted after a denial. It does not call play automatically. The existing synthetic browser fixture now tests this reusable component rather than duplicating player logic. Production pages do not load it yet; signed distribution provenance, a narrow gallery CSP and real-host acceptance still need verification.
+
+
+## Upstream runtime custody
+
+The next browser acceptance build uses the HLS.js v1.7.4 GitHub release asset `release.zip` (7,767,145 bytes; SHA-256 `933978ce8ec55b80216c2447b22d5c22c388a086612b88ee8382b3f70bd80165`), as published by the upstream release API. The upstream build workflow archives `dist/`. `scripts/verify-hls-runtime.py` verifies the entire downloaded archive before reading only `dist/hls.light.min.js`, with bounded bytes and exclusive private output outside the application tree. CI tests tampered archive refusal, reports the exact derived runtime SHA-256, and runs both browsers using those verified bytes. The digest pins a reviewed upstream release asset identity; it is not an independent security audit or a signed publisher attestation. No runtime is deployed into public/ or fetched by customer browsers.
