@@ -21,7 +21,7 @@ final class WebhookInbox
     /** Caller must verify the provider's official signature, timestamp and event semantics first. */
     public function recordVerified(string $provider, string $eventId, string $eventType, string $payloadHash): bool
     {
-        if (!preg_match('/^[a-z][a-z0-9_-]{1,40}$/D', $provider)
+        if (!preg_match('/^[a-z][a-z0-9_-]{1,39}$/D', $provider)
             || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,189}$/D', $eventId)
             || !preg_match('/^[a-zA-Z][a-zA-Z0-9._:-]{0,119}$/D', $eventType)
             || !preg_match('/^[a-f0-9]{64}$/D', $payloadHash)) {
@@ -34,10 +34,17 @@ final class WebhookInbox
         // A retry is idempotent ONLY if it is byte-for-byte the same
         // verified event. Reusing the same provider event ID for different
         // semantics or content is an integrity conflict, never a duplicate.
-        $q = $this->pdo->prepare('SELECT event_type,payload_sha256 FROM ac_billing_events WHERE provider=? AND event_id=? LIMIT 1');
+        // MySQL's default collation can also equate distinct case-sensitive
+        // provider IDs. Reject those collisions rather than acknowledging a
+        // different event as a successfully processed retry.
+        $q = $this->pdo->prepare('SELECT provider,event_id,event_type,payload_sha256 FROM ac_billing_events WHERE provider=? AND event_id=? LIMIT 1');
         $q->execute([$provider,$eventId]);
         $prior = $q->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($prior) || !is_string($prior['event_type'] ?? null)
+        if (!is_array($prior) || !is_string($prior['provider'] ?? null)
+            || !is_string($prior['event_id'] ?? null)
+            || !hash_equals($prior['provider'], $provider)
+            || !hash_equals($prior['event_id'], $eventId)
+            || !is_string($prior['event_type'] ?? null)
             || !is_string($prior['payload_sha256'] ?? null)
             || !hash_equals($prior['event_type'], $eventType)
             || !hash_equals($prior['payload_sha256'], $payloadHash)) {
