@@ -405,6 +405,104 @@ final class PackageStore
         });
     }
 
+
+    /**
+     * List only retired/removed generations; never include live packages,
+     * retained rollback slots, staging trees, or paid license records.
+     * An archive is retained indefinitely unless the operator explicitly
+     * confirms its exact slot and signed manifest digest.
+     */
+    public function archivedGenerations(): array
+    {
+        return $this->locked(function():array {
+            $this->readRegistry();
+            $items=[];
+            foreach (new \FilesystemIterator($this->directory, \FilesystemIterator::SKIP_DOTS) as $entry) {
+                $slot=$entry->getFilename();
+                if (!preg_match('/^\.(retired|removed|purging)-[a-f0-9]{24}$/D',$slot)) continue;
+                if (count($items)>=500) throw new RuntimeException('Archive inventory exceeds bounded review limit.');
+                if (str_starts_with($slot,'.purging-')) {
+                    $items[]=['slot'=>$slot,'status'=>'interrupted_purge_manual_review'];
+                    continue;
+                }
+                try { $items[]=$this->archiveIdentity($slot)+['status'=>'verified']; }
+                catch (RuntimeException) { $items[]=['slot'=>$slot,'status'=>'unverified_retain']; }
+            }
+            usort($items,static fn(array $a,array $b):int=>strcmp($a['slot'],$b['slot']));
+            return $items;
+        });
+    }
+
+    /**
+     * Explicit operator retention action. Only a detached verified generation
+     * may be deleted; no active registry or entitlement is changed.
+     * If cleanup is interrupted, a .purging directory remains for review.
+     */
+    public function purgeArchivedGeneration(string $slot,string $manifestSha256): void
+    {
+        if (PHP_SAPI!=='cli') throw new RuntimeException('Archive purge is CLI-only.');
+        if (!preg_match('/^\.(retired|removed)-[a-f0-9]{24}$/D',$slot)
+            || !preg_match('/^[a-f0-9]{64}$/D',$manifestSha256)) {
+            throw new RuntimeException('Invalid archive purge identity.');
+        }
+        $guard=\AdultCore\Release\SourceHttpRequestLock::exclusive($this->root);
+        try {
+            $this->locked(function()use($slot,$manifestSha256):void {
+                $this->readRegistry();
+                $identity=$this->archiveIdentity($slot);
+                if (!hash_equals($identity['manifest_sha256'],$manifestSha256)) {
+                    throw new RuntimeException('Archive identity changed; review retention inventory again.');
+                }
+                $path=$this->directory.'/'.$slot;
+                $isolated=$this->directory.'/.purging-'.bin2hex(random_bytes(12));
+                if (file_exists($isolated)||is_link($isolated)||!rename($path,$isolated)) {
+                    throw new RuntimeException('Cannot isolate detached archive for purge.');
+                }
+                // Check the exact signed generation again before deleting.
+                $verified=$this->archiveIdentity(basename($isolated),true);
+                if (!hash_equals($manifestSha256,$verified['manifest_sha256'])) {
+                    throw new RuntimeException('Isolated archive changed; retained for manual review.');
+                }
+                self::removeDirectory($isolated);
+                clearstatcache(true,$isolated);
+                if (file_exists($isolated)||is_link($isolated)) {
+                    throw new RuntimeException('Archive purge incomplete; inspect isolated directory.');
+                }
+            });
+        } finally { fclose($guard); }
+    }
+
+    private function archiveIdentity(string $slot,bool $isolated=false): array
+    {
+        $pattern=$isolated?'/^\.purging-[a-f0-9]{24}$/D':'/^\.(retired|removed)-[a-f0-9]{24}$/D';
+        if (!preg_match($pattern,$slot)) throw new RuntimeException('Not a detached archive.');
+        $path=$this->directory.'/'.$slot;
+        if (!is_dir($path)||is_link($path)) throw new RuntimeException('Unsafe detached archive.');
+        $iterator=new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path,\FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        $entries=0;$bytes=0;
+        foreach ($iterator as $entry) {
+            if (++$entries>2000||$entry->isLink()) throw new RuntimeException('Unsafe archive inventory.');
+            if ($entry->isDir()) continue;
+            if (!$entry->isFile()||$entry->getSize()>PackageVerifier::MAX_ENTRY_BYTES) {
+                throw new RuntimeException('Unsafe archive file.');
+            }
+            $stat=lstat($entry->getPathname());
+            if (!is_array($stat)||$stat['nlink']!==1||($stat['mode']&0077)!==0) {
+                throw new RuntimeException('Archive files must be private and independently linked.');
+            }
+            $bytes+=$entry->getSize();
+            if ($bytes>20*1024*1024) throw new RuntimeException('Archive exceeds retention review limit.');
+        }
+        $manifest=$this->verifier->verifyInstalled($path);
+        $digest=\AdultCore\Release\SourceStageVerifier::inspectPrivateFile($path.'/package.json',32768)['sha256'];
+        return ['slot'=>$slot,'id'=>$manifest['id'],'type'=>$manifest['type'],
+            'version'=>$manifest['version'],'publisher'=>$manifest['publisher'],
+            'manifest_sha256'=>$digest,'bytes'=>$bytes];
+    }
+
     /** Remove a disabled data-only package from the registry, retaining its bytes. */
     public function removePackage(string $type,string $id,string $version): void
     {
