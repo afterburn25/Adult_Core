@@ -419,6 +419,10 @@ try {
         expectRefusal('Stale guest digest cannot be approved',fn()=>$store->setProGuestGrant('wasm-fixture','1.0.0',str_repeat('0',64),true,$guestCaps,'example.test'));
         $store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test');
         verifyPackageTest('Approved current Pro guest dispatches authenticated request',$evaluate()===true&&$dispatchCount===1);
+        $guestList=array_values(array_filter($store->listPackages('pro',$guestCaps),static fn($p)=>$p['id']==='wasm-fixture'));
+        verifyPackageTest('Package manager distinguishes local guest grant from production availability',
+            count($guestList)===1&&$guestList[0]['pro_guest']===true
+            &&$guestList[0]['pro_guest_approved']===true&&$guestList[0]['pro_guest_available']===false);
         expectRefusal('Missing worker capability blocks dispatch',fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$caps,'example.test',$guestKey,$transport));
         expectRefusal('Wrong license host blocks dispatch',fn()=>$store->evaluateProGuest('wasm-fixture',[1,0,0,0],$guestCaps,'other.test',$guestKey,$transport));
         file_put_contents($root.'/storage/.source-update-maintenance','fixture');
