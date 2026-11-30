@@ -11,6 +11,12 @@ Status: OPEN. This is the first targeted closure workstream, not a production la
 | pro_authenticated_cross_browser_playback.json | Actual licensed Pro host, supported Chromium/Firefox/Safari browser matrix, play/seek, authorization rechecks, expiry/revocation, and Lite denial. |
 | provider_purchase_refund_access_lifecycle.json | Approved provider staging checkout and verified subscription/purchase, payment failure, renewal, cancellation, refund and chargeback; correct access and revocation. Depends on gates 3, 4 and 6 where applicable. |
 
+## Current development evidence and external handoff
+
+Merged PRs #142–150 provide the signed receipt verifier, authenticated Lite/Pro editor persistence, native image drag/resize, creator/member responsive tests, pinned Pro runtime delivery, installed Chromium and Firefox generated-pattern playback, active Chromium consent withdrawal, and synthetic paid-tier lifecycle. These are CI development results, not an independently witnessed acceptance receipt for a release candidate.
+
+Before signing, the owner must supply two isolated licensed HTTPS staging sites (Lite Apache/cPanel and Pro VPS with authenticated supervised agent), a Safari test device, a reviewer authorized independently of the implementation, and approved provider staging access. No secrets belong in issues or evidence artifacts. Test the exact candidate SHA; record sanitized environment, case outcomes and reviewer findings for each of the six filenames above. Stop on any failed/unavailable case. Do not mark local synthetic subscription records as verified provider payments. Gate 8 cannot close without these prerequisites.
+
 ## Evidence receipt
 
 A separately authorized reviewer must sign a JSON document with these fields in this order: schema (adult-core-gate8-acceptance-v1), gate (8), commit (full 40-character candidate Git SHA), reviewed_at_utc (UTC YYYY-MM-DDTHH:MM:SSZ), checks (object with the six criterion IDs above, in table order, without .json). Each check has result (pass) and sha256 (lowercase hash of its private evidence file), in that order. Each evidence file must describe the exact tested build, environment, cases, outcomes and reviewer findings; omit customer data and secrets. Failed or untested criteria cannot be signed as passing.

@@ -46,6 +46,11 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU sta
     || !str_contains($report['workstreams'][5]['remaining'],'real VPS streaming/load acceptance')
     || !str_contains($report['workstreams'][7]['implemented'],'native Pro-only HLS gallery controls')
     || !str_contains($report['workstreams'][7]['remaining'],'audited cross-browser HLS playback')
+    || !str_contains($report['workstreams'][7]['implemented'],'installed Chromium/Firefox HLS playback')
+    || !str_contains($report['workstreams'][7]['implemented'],'synthetic paid-tier access lifecycle')
+    || !str_contains($report['workstreams'][7]['remaining'],'provider-authenticated purchase/refund/chargeback')
+    || $report['workstreams'][7]['needs_external']!==true
+    || !str_contains($report['workstreams'][3]['implemented'],'synthetic memberships')
     || $report['workstreams'][5]['status']!=='incomplete'
     || $report['workstreams'][7]['status']!=='incomplete'
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')

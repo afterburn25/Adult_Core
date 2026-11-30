@@ -26,7 +26,7 @@ final class ReleaseMilestones
             [
                 'id'=>2, 'name'=>'Lite shared hosting and Pro VPS',
                 'status'=>'external_acceptance_pending',
-                'implemented'=>'Host capability inspection, strict HTTPS installer credentials (including proxy-loopback refusal), Apache hidden-metadata/script denials, private installed-secret permission checks, staging-host HTTPS audit and single-ZIP Lite/Pro installs on disposable MySQL/MariaDB (PRs #69, #83, #85, #87, #88, #94).',
+                'implemented'=>'Host capability inspection, strict HTTPS installer credentials (including proxy-loopback refusal), Apache hidden-metadata/script denials, private installed-secret permission checks, staging-host HTTPS audit and single-ZIP Lite/Pro installs on disposable MySQL/MariaDB (PRs #69, #83, #85, #87, #88, #94). Pro storage admission now blocks unsafe permissions during deployment preflight, installation and Lite-to-Pro upgrade (PR #151).',
                 'remaining'=>'Real Apache/cPanel Lite installation and real configured Pro VPS/agent acceptance with TLS and deployment evidence.',
                 'needs_external'=>true,
             ],
@@ -40,7 +40,7 @@ final class ReleaseMilestones
             [
                 'id'=>4, 'name'=>'Member payments and subscription access',
                 'status'=>'incomplete',
-                'implemented'=>'Provider-neutral verified-event inbox with conflicting-replay rejection, payment-required entitlement predicates.',
+                'implemented'=>'Provider-neutral verified-event inbox with conflicting-replay rejection, payment-required entitlement predicates and installed Pro HTTP paid-tier tests for absent/active/expired/disabled/canceled/restored synthetic memberships (PR #150).',
                 'remaining'=>'Approved adult-friendly processor, signed provider adapter, checkout, refunds/chargebacks, settlement and billing lifecycle.',
                 'needs_external'=>true,
             ],
@@ -54,8 +54,8 @@ final class ReleaseMilestones
             [
                 'id'=>6, 'name'=>'Production Pro video and streaming',
                 'status'=>'incomplete',
-                'implemented'=>'Signed Pro job envelopes, replay-resistant signed receipt audit, local execution locks, real FFmpeg thumbnail/MP4/HLS synthetic CI, authenticated private HLS manifest and chunk reads, CLI-bound video assets, signed Pro license plus session/age/performer-consent/entitlement rechecks on every HLS HTTP request, and native authorized Pro member-gallery player (PRs #97–104).',
-                'remaining'=>'Production VPS external worker lifecycle and quiescence, independent provider/FFmpeg security certification, monitored live media hosting, universal browser HLS compatibility, individual purchased-video payment/refund entitlements, protected MP4 range downloads and real VPS streaming/load acceptance remain open.',
+                'implemented'=>'Signed Pro job envelopes, replay-resistant signed receipt audit, local execution locks, real FFmpeg thumbnail/MP4/HLS synthetic CI, authenticated private HLS manifest and chunk reads, CLI-bound video assets, signed Pro license plus session/age/performer-consent/entitlement rechecks on every HLS HTTP request, and native authorized Pro member-gallery player (PRs #97–104), pinned private runtime delivery and installed Chromium/Firefox generated-video decoding with real HTTP segment denial and active Chromium consent revocation (PRs #146–148).',
+                'remaining'=>'Production VPS external worker lifecycle and quiescence, independent provider/FFmpeg security certification, monitored live media hosting, actual Safari and real-host cross-browser HLS compatibility, individual purchased-video payment/refund entitlements, protected MP4 range downloads and real VPS streaming/load acceptance remain open.',
                 'needs_external'=>true,
             ],
             [
@@ -68,9 +68,9 @@ final class ReleaseMilestones
             [
                 'id'=>8, 'name'=>'Design and member experience',
                 'status'=>'incomplete',
-                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104), plus private creator workspace dashboard, plan-state counts and read-only filters.',
-                'remaining'=>'Creator dashboard and member tier UX, audited cross-browser HLS playback beyond native Safari, combined real-host mobile/accessibility tests, and production end-to-end playback/purchase review remain pending; optional canvas polish deferred until launch blockers are resolved.',
-                'needs_external'=>false,
+                'implemented'=>'Responsive admin and integrated Lite/Pro visual website builder with draft history, publication, reusable templates and navigation, member accounts and authorized private library, plus native Pro-only HLS gallery controls without remote player scripts; rendered Chromium site shell and mobile viewport tests (PRs #70, #103–104), plus private creator workspace dashboard, plan-state counts and read-only filters; signed Gate 8 evidence verifier, authenticated browser editor persistence and native image drag/resize, license-selected Pro editor, installed Chromium/Firefox HLS playback and synthetic paid-tier access lifecycle (PRs #142–150).',
+                'remaining'=>'Complete same-candidate independently witnessed Lite/Pro visual editor, creator and account acceptance; audited cross-browser HLS playback on actual Pro hosting including Safari, seek and Lite denial; real-host mobile/keyboard/contrast/screen-reader review, provider-authenticated purchase/refund/chargeback lifecycle, and signed acceptance custody. Synthetic coverage is not commercial signoff.',
+                'needs_external'=>true,
             ],
             [
                 'id'=>9, 'name'=>'Maintenance, backups and deployment',
