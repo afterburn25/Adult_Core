@@ -29,9 +29,16 @@ final class SubscriptionLifecycle
             member_id BIGINT UNSIGNED NOT NULL, tier_id BIGINT UNSIGNED NOT NULL,
             amount_minor BIGINT UNSIGNED NOT NULL, currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             state VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'open',
+            cancel_at DATETIME NULL DEFAULT NULL,
             UNIQUE KEY subscription_identity(provider,subscription_ref),
             INDEX subscription_member(member_id,tier_id,state)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Additive compatibility with the earlier internal ledger; operator
+        // must run migrations with application writers quiesced.
+        $q=$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME='ac_billing_subscriptions' AND COLUMN_NAME='cancel_at'");
+        $exists=(int)$q->fetchColumn();$q->closeCursor();
+        if($exists===0)$pdo->exec("ALTER TABLE ac_billing_subscriptions ADD COLUMN cancel_at DATETIME NULL DEFAULT NULL");
         $pdo->exec("CREATE TABLE IF NOT EXISTS ac_billing_subscription_periods (
             id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             subscription_id BIGINT UNSIGNED NOT NULL, provider VARBINARY(40) NOT NULL,
@@ -124,9 +131,41 @@ final class SubscriptionLifecycle
             static function(PDO $db)use($provider,$subscription):void{
                 $contract=self::lockedContract($db,$provider,$subscription);
                 if($contract['state']==='canceled')return;
-                $q=$db->prepare("UPDATE ac_billing_subscriptions SET state='canceled' WHERE id=? AND state='open'");
+                $q=$db->prepare("UPDATE ac_billing_subscriptions SET state='canceled' WHERE id=? AND state IN ('open','nonrenewing')");
                 $q->execute([$contract['id']]);
                 if($q->rowCount()!==1)throw new RuntimeException('Subscription cancellation failed.');
+            });
+    }
+
+    /**
+     * Verified end-of-term cancellation, bound to an already paid invoice.
+     * Adapter must establish the provider's actual effective cancellation
+     * timestamp and the final paid period. No new grants after this event;
+     * a later refund or immediate cancellation can still revoke access.
+     */
+    public function applyVerifiedEndOfTerm(string $provider,string $event,string $hash,
+        string $subscription,string $payment,string $starts,string $expires):bool
+    {
+        self::identity($provider,$subscription);self::identity($provider,$payment);
+        self::period($starts,$expires);
+        return (new WebhookInbox($this->pdo))->recordAndApplyVerified($provider,$event,'subscription.nonrenewing',$hash,
+            static function(PDO $db)use($provider,$subscription,$payment,$starts,$expires):void{
+                $contract=self::lockedContract($db,$provider,$subscription);
+                if($contract['state']==='canceled')return;
+                if($contract['state']==='nonrenewing'){
+                    if($contract['cancel_at']!==$expires)
+                        throw new RuntimeException('Conflicting final subscription period.');
+                    return;
+                }
+                $q=$db->prepare("SELECT 1 FROM ac_billing_subscription_periods
+                    WHERE subscription_id=? AND provider=? AND payment_ref=? AND starts_at=? AND expires_at=?
+                    AND state='paid' LIMIT 1 FOR UPDATE");
+                $q->execute([$contract['id'],$provider,$payment,$starts,$expires]);$paid=$q->fetchColumn();$q->closeCursor();
+                if(!$paid)throw new RuntimeException('Final subscription period must already be paid.');
+                $q=$db->prepare("UPDATE ac_billing_subscriptions SET state='nonrenewing',cancel_at=?
+                    WHERE id=? AND state='open' AND cancel_at IS NULL");
+                $q->execute([$expires,$contract['id']]);
+                if($q->rowCount()!==1)throw new RuntimeException('End-of-term cancellation failed.');
             });
     }
 
@@ -139,19 +178,23 @@ final class SubscriptionLifecycle
         try{
             $q=$this->pdo->prepare("SELECT 1 FROM ac_billing_subscriptions s
                 JOIN ac_billing_subscription_periods p ON p.subscription_id=s.id
-                WHERE s.member_id=? AND s.tier_id=? AND s.state='open' AND p.state='paid'
+                WHERE s.member_id=? AND s.tier_id=? AND p.state='paid'
+                AND ((s.state='open' AND s.cancel_at IS NULL)
+                  OR (s.state='nonrenewing' AND p.expires_at<=s.cancel_at AND s.cancel_at>?))
                 AND p.starts_at<=? AND p.expires_at>? LIMIT 1");
-            $q->execute([$member,$tier,$when,$when]);$paid=(bool)$q->fetchColumn();$q->closeCursor();
+            $q->execute([$member,$tier,$when,$when,$when]);$paid=(bool)$q->fetchColumn();$q->closeCursor();
             return $paid;
         }catch(\PDOException){return false;}
     }
 
     private static function lockedContract(PDO $db,string $provider,string $subscription):array
     {
-        $q=$db->prepare('SELECT id,amount_minor,currency,state FROM ac_billing_subscriptions
+        $q=$db->prepare('SELECT id,amount_minor,currency,state,cancel_at FROM ac_billing_subscriptions
             WHERE provider=? AND subscription_ref=? FOR UPDATE');
         $q->execute([$provider,$subscription]);$row=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
-        if(!is_array($row)||!in_array($row['state'],['open','canceled'],true))
+        if(!is_array($row)||!in_array($row['state'],['open','nonrenewing','canceled'],true)
+            ||($row['state']==='open'&&$row['cancel_at']!==null)
+            ||($row['state']==='nonrenewing'&&!is_string($row['cancel_at'])))
             throw new RuntimeException('Subscription contract missing or invalid.');
         return $row;
     }
