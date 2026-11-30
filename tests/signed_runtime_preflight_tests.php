@@ -738,6 +738,7 @@ try {
             &&file_get_contents($journalPath)===$original,
             'Authenticated recovery rehearsal reverses only disposable copy and verifies baseline');
         $reject(static fn()=>\AdultCore\Release\SourceTransitionJournal::review('rollback-static-step',$installed,$coord,$token,$previousStage,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted,true),'Executable transition cannot use static rollback');
+        $reject(static fn()=>\AdultCore\Release\SourceTransitionJournal::review('forward-static-step',$installed,$coord,$token,$previousStage,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted,true),'Executable transition cannot use static forward step');
         $reject(static fn()=>$journal('cancel',$token),'Partially changed source cannot cancel prepared journal');
         $reject(static fn()=>$journal('inspect-interruption',str_repeat('0',64)),'Wrong lease cannot inspect recovery');
         file_put_contents($journalPath,'broken');
@@ -790,9 +791,19 @@ try {
     );
     $staticJournal('prepare');
     $staticReceipt=file_get_contents($journalPath);
-    foreach(['public/assets/preflight-new.css','public/assets/style.css','VERSION'] as $changed){
-        copy($staticStage.'/'.$changed,$installed.'/'.$changed);chmod($installed.'/'.$changed,0644);
+    $reject(static fn()=>$staticJournal('forward-static-step'),'No forward step without explicit static-serving stop acknowledgment');
+    foreach(['public/assets/preflight-new.css','public/assets/style.css','VERSION'] as $index=>$expected){
+        $step=$staticJournal('forward-static-step',true);
+        $check($step['applied_path']===$expected&&$step['applied_operations_observed']===$index+1
+            &&$step['journal_authenticated']===true&&$step['read_only']===false
+            &&$step['ready_for_activation']===false&&$step['maintenance_retained']===true
+            &&hash_file('sha256',$installed.'/'.$expected)===hash_file('sha256',$staticStage.'/'.$expected)
+            &&file_get_contents($journalPath)===$staticReceipt,
+            'One exact forward operation per invocation with VERSION last');
     }
+    $reject(static fn()=>$staticJournal('forward-static-step',true),'Completed candidate cannot apply another step');
+    $reject(static fn()=>$staticJournal('cancel'),'Candidate cannot cancel prepared receipt');
+    $reject(static fn()=>\AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$staticToken),'Fully applied candidate remains blocked until separately verified recovery');
     $reject(static fn()=>$staticJournal('rollback-static-step'),'No rollback without explicit static-serving stop acknowledgment');
     $check($staticJournal('inspect-interruption')['observed_source_state']==='candidate','Fully applied signed static transition recognized');
     foreach(['VERSION','public/assets/style.css','public/assets/preflight-new.css'] as $index=>$expected){
