@@ -709,6 +709,34 @@ try {
     $check($exit===1&&!str_contains($output,$token),'Journal CLI refuses oversized detached key');
     unlink($keyAlias);unlink($tokenPath);
     $original=file_get_contents($journalPath);
+    $recovery=$journal('inspect-interruption',$token);
+    $check($recovery['observed_source_state']==='baseline'
+        &&$recovery['journal_authenticated']===true
+        &&$recovery['previous_source_stage_verified']===true
+        &&$recovery['ready_for_activation']===false,
+        'Recovery inspection binds baseline to exact owned prepared journal');
+    $first=$ops[0]['path'];
+    $firstTarget=$installed.'/'.$first;
+    if (!copy($stage.'/'.$first,$firstTarget)) throw new RuntimeException('Cannot prepare interrupted fixture.');
+    try {
+        $observed=$journal('inspect-interruption',$token);
+        $check($observed['observed_source_state']==='ordered_partial'
+            &&$observed['applied_operations_observed']===1
+            &&$observed['inverse_review_order']===[$first]
+            &&$observed['journal_authenticated']===true
+            &&$observed['journal_modified']===false
+            &&$observed['rollback_implemented']===false
+            &&file_get_contents($journalPath)===$original,
+            'Owned recovery inspection identifies partial transition without modifying source or journal');
+        $reject(static fn()=>$journal('cancel',$token),'Partially changed source cannot cancel prepared journal');
+        $reject(static fn()=>$journal('inspect-interruption',str_repeat('0',64)),'Wrong lease cannot inspect recovery');
+        file_put_contents($journalPath,'broken');
+        try { $reject(static fn()=>$journal('inspect-interruption',$token),'Corrupt journal refuses interruption report'); }
+        finally { file_put_contents($journalPath,$original); }
+    } finally {
+        if ($byPath[$first]['operation']==='add') unlink($firstTarget);
+        else copy($previousStage.'/'.$first,$firstTarget);
+    }
     $journalAlias=$tmp.'/journal-hardlink';
     if (!link($journalPath,$journalAlias)) throw new RuntimeException('Cannot create journal receipt hard-link fixture.');
     try {

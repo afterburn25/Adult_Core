@@ -125,3 +125,7 @@ Under an owned source-maintenance lease, `scripts/source-transition-journal.php 
 ## Read-only interrupted source transition classification (development)
 
 The trusted offline preflight CLI accepts `--inspect-interruption` instead of `--verify-installed-db`. It authenticates both source archives and the private candidate stage, reconstructs the deterministic VERSION-last plan, and recognizes only an unchanged baseline, a strictly ordered partial prefix, or the full candidate inventory. Missing baseline files, unknown bytes, unsigned paths and out-of-order operations are refused. The inverse review order is descriptive only; the report explicitly denies journal authentication, external writer quiescence, database rollback and activation. Disposable signed integration tests exercise every prefix and negative cases. Run from a trusted separate checkout, not the interrupted site. All ten launch gates remain open.
+
+### Owned recovery journal inspection
+
+The journal CLI also accepts `inspect-interruption` with its existing signed baseline, candidate, stage and private lease inputs. Under the exclusive local guard, it authenticates the original prepared receipt against the observed transition plan and independently verifies the previous stage. An ordered partial state cannot cancel the journal. The inspection neither changes source nor journal, identifies who performed any writes, or authorizes rollback, migration, or activation.
