@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import concurrent.futures
+import socket
+import threading
 
 import wasmtime
 
@@ -108,5 +110,41 @@ assert send(request_for(valid)).returncode != 0
 unsafe.unlink()
 assert send(request_for(valid), dict(ENV, AC_PRO_GUEST_REPLAY_DIR="/tmp")).returncode != 0
 assert send(request_for(valid)).returncode == 0
+# Exercise PHP's real Unix socket transport with a separate worker subprocess.
+# The fixture is not a systemd/UID isolation test.
+with tempfile.TemporaryDirectory(prefix="ac-guest-socket-") as directory:
+    socket_path = str(pathlib.Path(directory) / "worker.sock")
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(socket_path)
+    os.chmod(socket_path, 0o660)
+    server.listen(1)
+    server.settimeout(5)
+    def serve():
+        conn, _ = server.accept()
+        with conn:
+            conn.settimeout(5)
+            proc = subprocess.run([sys.executable, "-I", str(WORKER)],
+                                  stdin=conn, stdout=conn, stderr=subprocess.PIPE,
+                                  timeout=8, env=ENV)
+            assert proc.returncode == 0, proc.stderr
+    request = request_for(valid)
+    code = r'''
+require $argv[1].'/src/Support/Autoload.php';
+$request=json_decode(stream_get_contents(STDIN),true,8,JSON_THROW_ON_ERROR);
+$transport=new \AdultCore\Package\ProGuestSocketTransport($argv[2]);
+echo json_encode(\AdultCore\Package\ProGuestProtocol::verifyResult($request,$transport($request),getenv('AC_PRO_GUEST_PROTOCOL_KEY')));
+'''
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(serve)
+        result = subprocess.run(["php", "-r", code, str(WORKER.parents[1]), socket_path],
+                                input=json.dumps(request), text=True, capture_output=True, timeout=10, env=ENV)
+        pending.result(timeout=10)
+    assert result.returncode == 0 and result.stdout == "true", result.stderr
+    server.close()
+    os.unlink(socket_path)
+    pathlib.Path(socket_path).symlink_to("/dev/null")
+    refused = subprocess.run(["php", "-r", code, str(WORKER.parents[1]), socket_path],
+                             input=json.dumps(request_for(valid)), text=True, capture_output=True, timeout=5, env=ENV)
+    assert refused.returncode != 0
 REPLAY.cleanup()
 print("Passed authenticated guest execution, persistent replay denial, concurrent reservation and unsafe-directory tests.")
