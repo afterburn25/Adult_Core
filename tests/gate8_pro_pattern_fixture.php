@@ -15,7 +15,7 @@ if(PHP_SAPI!=='cli'||getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DA
     ||getenv('AC_TEST_DB_HOST')!=='127.0.0.1'||getenv('AC_TEST_DB_NAME')!=='adultcore_ci'
     ||dirname(dirname($root))!==realpath(sys_get_temp_dir())
     ||!str_starts_with(basename(dirname($root)),'ac-gate8-pro-')||basename($root)!=='site'
-    ||!in_array($argv[1]??'', ['stage','revoke','tier-init','tier-active','tier-expired','tier-disabled','tier-canceled','tier-renewed'],true))
+    ||!in_array($argv[1]??'', ['stage','revoke','tier-init','tier-active','tier-expired','tier-disabled','tier-canceled','tier-renewed','purchase-init','purchase-confirm','purchase-refund','purchase-retry','purchase-chargeback','purchase-reset'],true))
     throw new RuntimeException('Only the isolated Pro CI fixture may run.');
 $pdo=Connection::open($root);
 $config=(new LicenseManager($root))->config();
@@ -27,6 +27,39 @@ $member=(int)$pdo->query("SELECT id FROM ac_users WHERE email='member@test.examp
 if($member<1||!(new EmailConfirmations($pdo))->verified($member))
     throw new RuntimeException('Fixture must confirm email first.');
 $title='CI geometric test pattern';
+// Only the guarded, disposable installed-site fixture can provision these
+// synthetic purchases. No production API or verified processor is simulated
+// as trusted commercial evidence.
+if(str_starts_with($argv[1],'purchase-')){
+    $q=$pdo->prepare("SELECT id FROM ac_content WHERE title=? AND status='published' AND review_status='approved'");
+    $q->execute([$title]);$content=(int)$q->fetchColumn();
+    if($content<1||$q->fetch())throw new RuntimeException('Expected one generated fixture gallery.');
+    $purchases=new \AdultCore\Billing\PurchaseLifecycle($pdo);
+    $action=$argv[1];
+    if($action==='purchase-init'){
+        \AdultCore\Billing\WebhookInbox::migrate($pdo);
+        \AdultCore\Billing\PurchaseLifecycle::migrate($pdo);
+        $pdo->prepare("UPDATE ac_content SET visibility='purchase',tier_id=NULL WHERE id=?")->execute([$content]);
+        $purchases->register('sandbox','ci-order-1','ci-payment-1',$member,$content,1299,'USD');
+    }elseif($action==='purchase-reset'){
+        $pdo->prepare("UPDATE ac_content SET visibility='members',tier_id=NULL WHERE id=?")->execute([$content]);
+    }elseif($action==='purchase-retry'){
+        $purchases->register('sandbox','ci-order-2','ci-payment-2',$member,$content,1299,'USD');
+        $purchases->applyVerified('sandbox','ci-confirm-2','payment.confirmed',hash('sha256','ci-confirm-2'),
+            'ci-order-2','ci-payment-2',1299,'USD');
+    }else{
+        [$event,$type,$attempt]=match($action){
+            'purchase-confirm'=>['ci-confirm-1','payment.confirmed',1],
+            'purchase-refund'=>['ci-refund-1','payment.refunded',1],
+            'purchase-chargeback'=>['ci-chargeback-2','payment.chargeback',2],
+            default=>throw new RuntimeException('Invalid fixture purchase action.'),
+        };
+        $purchases->applyVerified('sandbox',$event,$type,hash('sha256',$event),
+            'ci-order-'.$attempt,'ci-payment-'.$attempt,1299,'USD');
+    }
+    exit;
+}
+
 if(str_starts_with($argv[1],'tier-')){
     // Local synthetic membership rows only. No provider callback, payment
     // confirmation or real customer subscription is represented here.
