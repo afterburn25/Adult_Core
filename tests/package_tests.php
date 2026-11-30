@@ -314,6 +314,24 @@ try {
     $store->saveAdminInfoSettings('info-panel','1.1.0',$nextDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
     $store->changeStatus('module','info-panel',false,'lite',$caps);
     $store->retirePrevious('module','info-panel','1.1.0','1.0.0');
+    $archiveRows=array_values(array_filter($store->archivedGenerations(),
+        static fn(array $row):bool=>($row['id']??null)==='info-panel'&&($row['version']??null)==='1.0.0'));
+    verifyPackageTest('Retired generation listed with exact signed digest',count($archiveRows)===1
+        &&$archiveRows[0]['status']==='verified');
+    $archiveRow=$archiveRows[0];
+    $archiveRoot=$root.'/storage/packages/'.$archiveRow['slot'];
+    $beforeArchiveRegistry=file_get_contents($registryPath);
+    expectRefusal('Wrong digest refuses archive purge',fn()=>$store->purgeArchivedGeneration($archiveRow['slot'],str_repeat('0',64)));
+    expectRefusal('Live package cannot be purged',fn()=>$store->purgeArchivedGeneration('modules/info-panel',$archiveRow['manifest_sha256']));
+    $alias=$fixtureDir.'/linked-retired-manifest';
+    if (!link($archiveRoot.'/package.json',$alias)) throw new RuntimeException('Cannot create archive alias fixture.');
+    try {
+        expectRefusal('Linked archive refused',fn()=>$store->purgeArchivedGeneration($archiveRow['slot'],$archiveRow['manifest_sha256']));
+    } finally { unlink($alias); }
+    $store->purgeArchivedGeneration($archiveRow['slot'],$archiveRow['manifest_sha256']);
+    verifyPackageTest('Explicit retention purge removes only detached archive',
+        !file_exists($archiveRoot)&&file_get_contents($registryPath)===$beforeArchiveRegistry
+        &&is_file($root.'/storage/packages/modules/info-panel/package.json'));
     $infoThird=$infoNext;$infoThird['version']='1.2.0';
     $infoThird['admin_info_migration']=['from_version'=>'1.1.0','preserve'=>['display_mode']];
     $infoThird['admin_info_settings'][]=['key'=>'new_option','label'=>'New option','choices'=>['Off','On'],'default'=>'Off'];
