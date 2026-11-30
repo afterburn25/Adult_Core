@@ -6,7 +6,7 @@
 verified controls **in one read-only inspection**: an operator's private source lease
 and intact source HTTP maintenance marker, a nonblocking exclusive local
 `SourceHttpRequestLock`, and a signed installed Lite/Pro MySQL/MariaDB edition
-and schema-migration ledger. It reads the actual migration ledger twice and
+and schema-migration ledger. It also acquires the existing nonblocking MySQL/MariaDB database-scoped provisioning mutex on the same PDO session, verifies ownership before, between and after scans, and releases both guards on exit. It reads the actual migration ledger twice and
 rejects changed edition, record count, SHA-256 ledger fingerprint, inventory fingerprint, or number
 of private `ac_` InnoDB tables. No SQL records, user data or credentials are
 included in its output.
@@ -42,8 +42,7 @@ cooperating file lock**, not persistent exclusion once the command returns.
 
 - It does **not** block independent MySQL clients, cron jobs, database
   transactions, replicated nodes or any writer that bypasses the local lock
-- It does **not** run inside a persistent database read transaction or hold an
-  SQL lock; the database can change between and immediately after its SELECTs
+- It does **not** run inside a persistent database read transaction or hold SQL table/row locks; the advisory database maintenance mutex only excludes cooperating operations, and unrelated writers can change the database between and immediately after its SELECTs
 - It does **not** prove candidate migration safety, external Pro worker drain,
   FFmpeg shutdown, protected media readiness, backup consistency, atomic
   cutover, rollback or production hosting acceptance
@@ -62,3 +61,5 @@ ledger fingerprint, and recovery to the original installed fixture. Never
 run that test against a real customer database.
 
 All ten production release workstreams remain OPEN.
+
+The field `cooperating_database_maintenance_lock_held_at_scan` refers only to the connection-scoped advisory mutex during inspection. Contention with another cooperating provisioning connection refuses the audit. It does not certify external SQL writer shutdown or keep the mutex held after the report returns.

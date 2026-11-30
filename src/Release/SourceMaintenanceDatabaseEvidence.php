@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdultCore\Release;
 
+use AdultCore\Database\ProvisioningLock;
 use PDO;
 use RuntimeException;
 
@@ -33,14 +34,23 @@ final class SourceMaintenanceDatabaseEvidence
             throw new RuntimeException('Maintenance database evidence needs an idle MySQL connection.');
         }
         $localLock = SourceHttpRequestLock::exclusive($root);
+        $databaseLock = null;
         try {
             // Verify both the private token lease AND the authenticated site
             // marker while cooperating local writers cannot enter.
             SourceUpdateMaintenance::assertOwnedMarker(
                 $root, $privateCoordinationRoot, $releaseToken
             );
+            // Share the existing database-scoped advisory mutex with
+            // cooperating installs, restores, backups and edition transitions.
+            // Acquisition is nonblocking; no independent SQL writer is drained.
+            $databaseLock = ProvisioningLock::acquire($pdo);
+            $databaseLock->assertHeld();
             $first = InstalledMigrationLedger::inspect($root, $pdo);
+            $databaseLock->assertHeld();
             $second = InstalledMigrationLedger::inspect($root, $pdo);
+            $databaseLock->assertHeld();
+            SourceUpdateMaintenance::assertOwnedMarker($root, $privateCoordinationRoot, $releaseToken);
             foreach ([
                 'installed_edition',
                 'migration_records_verified',
@@ -58,6 +68,7 @@ final class SourceMaintenanceDatabaseEvidence
                 'read_only' => true,
                 'signed_source_maintenance_owner_verified' => true,
                 'cooperating_local_guard_exclusive_at_scan' => true,
+                'cooperating_database_maintenance_lock_held_at_scan' => true,
                 'signed_installed_edition_matches_database' => true,
                 'installed_edition' => $second['installed_edition'],
                 'migration_records_verified' => $second['migration_records_verified'],
@@ -73,7 +84,11 @@ final class SourceMaintenanceDatabaseEvidence
                 'production_ready' => false,
             ];
         } finally {
-            fclose($localLock);
+            try {
+                if ($databaseLock !== null) $databaseLock->release();
+            } finally {
+                fclose($localLock);
+            }
         }
     }
 }

@@ -2274,7 +2274,25 @@ try {
         }
         SourceUpdateMaintenance::begin($root,$maintenanceCoord,$releaseToken);
         $maintenanceActive=true;
+        // Different SQL connection, same selected database. Source audit
+        // must refuse while another cooperating provisioning operation holds
+        // the database-wide mutex and recover without leaking its local guard.
+        $otherMaintPdo=Connection::open($root);
+        $otherMaintLock=\AdultCore\Database\ProvisioningLock::acquire($otherMaintPdo);
+        try {
+            try {
+                $inspectMaint();
+                throw new RuntimeException('Concurrent DB maintenance unexpectedly authorized source evidence.');
+            } catch (RuntimeException $error) {
+                if (!str_contains($error->getMessage(),'Another database provisioning operation')) throw $error;
+            }
+            $otherMaintLock->assertHeld();
+            $checkLocalLock=SourceHttpRequestLock::exclusive($root);
+            fclose($checkLocalLock);
+        } finally { $otherMaintLock->release(); }
         $maintenanceEvidence=$inspectMaint();
+        $afterAuditLock=\AdultCore\Database\ProvisioningLock::acquire($otherMaintPdo);
+        $afterAuditLock->release();
         if($maintenanceEvidence['signed_source_maintenance_owner_verified']!==true
             ||$maintenanceEvidence['signed_installed_edition_matches_database']!==true
             ||$maintenanceEvidence['installed_edition']!=='lite'
@@ -2282,6 +2300,7 @@ try {
             ||$maintenanceEvidence['innodb_table_inventory_sha256']!==$tableDigest
             ||$maintenanceEvidence['two_ledger_reads_identical_at_scan']!==true
             ||$maintenanceEvidence['cooperating_local_guard_exclusive_at_scan']!==true
+            ||$maintenanceEvidence['cooperating_database_maintenance_lock_held_at_scan']!==true
             ||$maintenanceEvidence['independent_database_writers_stopped']!==false
             ||$maintenanceEvidence['database_writers_quiesced']!==false
             ||$maintenanceEvidence['external_pro_workers_quiesced']!==false
@@ -2315,6 +2334,10 @@ try {
         }finally{
             $pdo->exec("UPDATE ac_installations SET edition='lite' WHERE id=1");
         }
+        // A failed audit must also release its acquired SQL maintenance lock.
+        $afterFailureLock=\AdultCore\Database\ProvisioningLock::acquire($otherMaintPdo);
+        $afterFailureLock->release();
+        $otherMaintPdo=null;
         // CLI uses the customer's installed private DB config, but receives
         // only the operator lease token over STDIN; it prints no credentials.
         $dbCli=escapeshellarg(PHP_BINARY).' '
@@ -2335,6 +2358,7 @@ try {
         if($cliResult!==0 || !is_array($cliEvidence)
             ||($cliEvidence['migration_ledger_sha256']??null)!==$migrationDigest
             ||($cliEvidence['innodb_table_inventory_sha256']??null)!==$tableDigest
+            ||($cliEvidence['cooperating_database_maintenance_lock_held_at_scan']??null)!==true
             ||($cliEvidence['ready_for_activation']??null)!==false
             ||str_contains($cliJson,$releaseToken)
             ||($pass!=='' && str_contains($cliJson,$pass))){
