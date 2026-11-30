@@ -7,7 +7,7 @@ verified controls **in one read-only inspection**: an operator's private source 
 and intact source HTTP maintenance marker, a nonblocking exclusive local
 `SourceHttpRequestLock`, and a signed installed Lite/Pro MySQL/MariaDB edition
 and schema-migration ledger. It reads the actual migration ledger twice and
-rejects changed edition, record count, SHA-256 ledger fingerprint, or number
+rejects changed edition, record count, SHA-256 ledger fingerprint, inventory fingerprint, or number
 of private `ac_` InnoDB tables. No SQL records, user data or credentials are
 included in its output.
 
@@ -33,7 +33,7 @@ edition, malformed migration rows, an existing PDO transaction, unsafe schema
 or a currently held *cooperating local* HTTP/Pro/worker shared lock.
 
 On a valid result, the output includes the installed edition, local `ac_` table
-count, ledger size, and redacted deterministic ledger hash. The report's
+count, ledger size, and redacted deterministic ledger and table-name inventory hashes. The report's
 `two_ledger_reads_identical_at_scan` is an observation only, and
 `cooperating_local_guard_exclusive_at_scan` guarantees only **one host's
 cooperating file lock**, not persistent exclusion once the command returns.

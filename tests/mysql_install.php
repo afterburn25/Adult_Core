@@ -2216,6 +2216,26 @@ try {
         || InstalledMigrationLedger::inspect($root,$pdo)['migration_ledger_sha256']!==$migrationDigest) {
         throw new RuntimeException('Identical database migration ledgers should hash deterministically.');
     }
+    $tableDigest=$migrationReport['innodb_table_inventory_sha256'];
+    if (!is_string($tableDigest) || strlen($tableDigest)!==64
+        || InstalledMigrationLedger::inspect($root,$pdo)['innodb_table_inventory_sha256']!==$tableDigest) {
+        throw new RuntimeException('Identical table inventories should hash deterministically.');
+    }
+    // An equal table count alone cannot distinguish different inventories.
+    $pdo->exec('CREATE TABLE ac_ledger_fixture_a (id INT PRIMARY KEY) ENGINE=InnoDB');
+    try {
+        $firstInventory=InstalledMigrationLedger::inspect($root,$pdo);
+        $pdo->exec('RENAME TABLE ac_ledger_fixture_a TO ac_ledger_fixture_b');
+        $secondInventory=InstalledMigrationLedger::inspect($root,$pdo);
+        if ($firstInventory['innodb_adult_core_tables']!==$secondInventory['innodb_adult_core_tables']
+            || $firstInventory['innodb_table_inventory_sha256']===$secondInventory['innodb_table_inventory_sha256']
+            || $secondInventory['migration_ledger_sha256']!==$migrationDigest) {
+            throw new RuntimeException('Same-count table substitution was not distinguished.');
+        }
+    } finally { $pdo->exec('DROP TABLE IF EXISTS ac_ledger_fixture_a, ac_ledger_fixture_b'); }
+    if (InstalledMigrationLedger::inspect($root,$pdo)['innodb_table_inventory_sha256']!==$tableDigest) {
+        throw new RuntimeException('Disposable table inventory was not restored.');
+    }
     // Verify the same actual installed SQL ledger under a real token-owned
     // source-maintenance marker and nonblocking exclusive local request lock.
     // This is a disposable MySQL/MariaDB fixture, NOT a customer operation.
@@ -2259,6 +2279,7 @@ try {
             ||$maintenanceEvidence['signed_installed_edition_matches_database']!==true
             ||$maintenanceEvidence['installed_edition']!=='lite'
             ||$maintenanceEvidence['migration_ledger_sha256']!==$migrationDigest
+            ||$maintenanceEvidence['innodb_table_inventory_sha256']!==$tableDigest
             ||$maintenanceEvidence['two_ledger_reads_identical_at_scan']!==true
             ||$maintenanceEvidence['cooperating_local_guard_exclusive_at_scan']!==true
             ||$maintenanceEvidence['independent_database_writers_stopped']!==false
@@ -2313,6 +2334,7 @@ try {
         $cliEvidence=json_decode($cliJson,true,8);
         if($cliResult!==0 || !is_array($cliEvidence)
             ||($cliEvidence['migration_ledger_sha256']??null)!==$migrationDigest
+            ||($cliEvidence['innodb_table_inventory_sha256']??null)!==$tableDigest
             ||($cliEvidence['ready_for_activation']??null)!==false
             ||str_contains($cliJson,$releaseToken)
             ||($pass!=='' && str_contains($cliJson,$pass))){
