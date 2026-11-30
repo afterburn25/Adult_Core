@@ -65,7 +65,10 @@ try {
         const expected=new URL(expectedPath,input.origin).href;
         const response=await send('Page.navigate',{url:new URL(path,input.origin).href});
         if(response.errorText)throw Error('Page navigation failed');
-        await until(async()=>await evaluate('location.href==='+JSON.stringify(expected)+' && document.readyState==="complete"'), 'Unexpected route '+expectedPath);
+        await until(async()=>{
+            try{return await evaluate('location.href==='+JSON.stringify(expected)+' && document.readyState==="complete"');}
+            catch{return false;}
+        }, 'Unexpected route '+expectedPath);
     }
     await send('Page.enable');
     await send('Network.enable');
@@ -78,7 +81,7 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    for(const width of [320,390,1280]){
+    for(const width of [320,390,768,1280]){
         await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
         for(const [path,heading,member] of [
             ['/members','Member account',true],
@@ -115,7 +118,7 @@ try {
             checks++;
         }
     }
-    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 9 route/viewport combinations.');
+    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 12 route/viewport combinations.');
 }finally{
     if(ws)ws.close();
     browser.kill('SIGTERM');
