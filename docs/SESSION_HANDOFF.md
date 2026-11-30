@@ -1269,3 +1269,7 @@ Source commit [`bb06da70cfcfce2e18b012c139a0cf37f37980c0`](https://github.com/af
 ## Staging licensing evidence custody (development)
 
 The private key reader and offline report reviewer reject multiply linked files, including aliases in otherwise private directories. The key reader compares file identity, size, permissions and timestamps before and after reading and checks the path again. Synthetic CLI and unit regressions cover both original and hard-link aliases and acceptance after removal. This improves local custody only; it does not authenticate issuer evidence or complete the four-SKU live staging and billing acceptance. All ten launch gates remain open.
+
+## Expanded external HTTPS staging controls (development)
+
+The bounded 27-request staging audit now checks direct access to the private installer PHP entrypoint, both edition configuration files, and three private source/backup maintenance state files. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
