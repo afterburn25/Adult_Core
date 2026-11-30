@@ -249,6 +249,41 @@ try {
         'ABCD-EF12-3456-7890','example.test',$siteSecret,'valid',time(),time(),$coreSku));
     verifyPackageTest('Paid module fixture has a signed, valid core license',
         (new \AdultCore\Licensing\LicenseManager($root))->status('example.test') === 'valid');
+    // Version 2 executes a fixed equality rule over owner-selected enum data.
+    $ruleManifest=manifestFixture('rule-panel');
+    $ruleManifest['extension_api']='admin-info-v2';
+    $ruleManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
+    $ruleDescriptor=['schema'=>'admin-info-v2','title'=>'Conditional information','items'=>[
+        ['label'=>'Always','value'=>'Public fixture'],
+        ['label'=>'Detail','value'=>'Detailed fixture','when'=>['setting'=>'display_mode','equals'=>'Detailed']]
+    ]];
+    $ruleZip=$fixtureDir.'/rule-panel.zip';
+    packageFixture($ruleZip,$ruleManifest,['extension.json'=>json_encode($ruleDescriptor,JSON_THROW_ON_ERROR)],$privateKey);
+    foreach ([
+        ['setting'=>'missing','equals'=>'Detailed'],
+        ['setting'=>'display_mode','equals'=>'Unknown'],
+        ['setting'=>'display_mode','equals'=>'Detailed','command'=>'echo unsafe'],
+    ] as $ruleIndex=>$badRule) {
+        $invalid=$ruleDescriptor;$invalid['items'][1]['when']=$badRule;
+        $badRuleZip=$fixtureDir.'/invalid-rule-'.$ruleIndex.'.zip';
+        packageFixture($badRuleZip,$ruleManifest,['extension.json'=>json_encode($invalid,JSON_THROW_ON_ERROR)],$privateKey);
+        expectRefusal('Invalid signed rule refused',fn()=>$verifier->inspect($badRuleZip));
+    }
+    $store->install($ruleZip,'lite',$caps);
+    $store->changeStatus('module','rule-panel',true,'lite',$caps);
+    verifyPackageTest('Rule execution requires separate grant',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $ruleDigest=hash_file('sha256',$root.'/storage/packages/modules/rule-panel/package.json');
+    $store->setAdminInfoGrant('rule-panel','1.0.0',$ruleDigest,true,'lite',$caps);
+    $rulePanel=$store->adminInfoPanels('lite',$caps,'example.test')[0];
+    verifyPackageTest('Default choice hides conditional row',count($rulePanel['items'])===1&&$rulePanel['items'][0]['label']==='Always');
+    $store->saveAdminInfoSettings('rule-panel','1.0.0',$ruleDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
+    $rulePanel=$store->adminInfoPanels('lite',$caps,'example.test')[0];
+    verifyPackageTest('Explicit owner choice executes signed equality rule',count($rulePanel['items'])===2
+        &&$rulePanel['items'][1]===['label'=>'Detail','value'=>'Detailed fixture']);
+    $store->setAdminInfoGrant('rule-panel','1.0.0',$ruleDigest,false,'lite',$caps);
+    verifyPackageTest('Revoked rule grant prevents any panel output',$store->adminInfoPanels('lite',$caps,'example.test')===[]);
+    $store->changeStatus('module','rule-panel',false,'lite',$caps);
+
     $infoManifest=manifestFixture('info-panel');
     $infoManifest['extension_api']='admin-info-v1';
     $infoManifest['admin_info_settings']=[['key'=>'display_mode','label'=>'Display mode','choices'=>['Compact','Detailed'],'default'=>'Compact']];
