@@ -15,7 +15,7 @@ if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
     exit(2);
 }
 $action = $argv[1] ?? '';
-if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery', 'stage-gallery', 'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator', 'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
+if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery', 'stage-gallery', 'stage-lite-hls', 'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator', 'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -306,6 +306,19 @@ if ($action === 'stage-gallery') {
         VALUES (?,?,'active',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY),
                     DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))")->execute([$member,$fixtureTier]);
     echo $contentId.':'.$mediaId;
+    exit;
+}
+if ($action === 'stage-lite-hls') {
+    // Metadata-only negative fixture, not a playable/bound asset.
+    if ($host!=='127.0.0.1'||$name!=='adultcore_ci'
+        ||$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite')
+        throw new RuntimeException('Disposable Lite SQL required.');
+    $q=$pdo->query("SELECT id FROM ac_content WHERE title='Approved local fixture album' AND status='published'");
+    $id=(int)$q->fetchColumn();
+    if($id<1||$q->fetch())throw new RuntimeException('Expected one fixture gallery.');
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'application/vnd.apple.mpegurl','approved')")->execute([$id,bin2hex(random_bytes(20))]);
+    echo $pdo->lastInsertId();
     exit;
 }
 if ($action === 'revoke-gallery') {
