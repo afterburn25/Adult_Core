@@ -26,7 +26,8 @@
         }
         reset('Prepare the purchased video to download.');
         prepare.addEventListener('click',async()=>{
-            if(job||blob||active!==null)return;
+            if(job||blob)return;
+            if(active!==null){status.textContent='Finish or cancel the other download first.';return;}
             active=panel;
             const current=new AbortController();
             job=current;prepare.disabled=true;cancel.disabled=false;
@@ -65,6 +66,9 @@
                 status.textContent='Verified file sent to your browser for saving.';
                 expiry=setTimeout(()=>reset('Prepare the purchased video to download again.'),30000);
             }catch(_){reset('Unable to save verified video. Prepare again.');}
+        });
+        root.addEventListener('adultcore-private-video-denied',event=>{
+            if(String(event.detail?.assetId)===path.split('/')[2])reset('Private video unavailable.');
         });
         root.addEventListener('pagehide',()=>reset('Prepare the purchased video to download.'),{passive:true});
     }
