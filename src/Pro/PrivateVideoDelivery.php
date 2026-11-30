@@ -28,7 +28,7 @@ final class PrivateVideoDelivery
     /**
      * Internal purchase-only range delivery. No HTTP route or header parser.
      * A trusted caller supplies an inclusive range and authenticated session.
-     * @param callable(string,int,int):void $emit bytes, offset, total bytes
+     * @param callable(string,int,int,string):void $emit bytes, offset, total bytes, signed object SHA-256
      */
     public function deliverPurchasedRange(int $assetId,int $memberId,int $sessionGeneration,
         int $start,int $end,callable $emit):void
@@ -47,7 +47,7 @@ final class PrivateVideoDelivery
             if($policy->authorize($memberId,$sessionGeneration,$assetId,true)!==$first
                 ||(new LicenseManager($this->root))->status()!=='valid')
                 throw new RuntimeException('Purchased download authorization changed.');
-            $emit($file['bytes'],$file['offset'],$file['total_bytes']);
+            $emit($file['bytes'],$file['offset'],$file['total_bytes'],$file['sha256']);
         } finally { fclose($guard); }
     }
 

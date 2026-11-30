@@ -359,8 +359,8 @@ try{
     $reject($deliverPurchase,'Paid purchase does not bypass withdrawn performer consent');
     $pdo->exec("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=42");
     $rangeEmissions=[];
-    $rangeEmit=static function(string $bytes,int $offset,int $total)use(&$rangeEmissions):void{
-        $rangeEmissions[]=[$bytes,$offset,$total];
+    $rangeEmit=static function(string $bytes,int $offset,int $total,string $sha256)use(&$rangeEmissions):void{
+        $rangeEmissions[]=[$bytes,$offset,$total,$sha256];
     };
     $start=VideoAssetBinding::CHUNK-4;$end=VideoAssetBinding::CHUNK+3;
     $deliverRange=static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit);
@@ -402,7 +402,7 @@ try{
     $check($httpDownload('GET','bytes='.strlen($mp4).'-'.strlen($mp4))===['code'=>404,'bytes'=>''],
         'Out-of-object range does not disclose object size in a 416');
     $deliverRange();
-    $check($rangeEmissions===[[substr($mp4,$start,8),$start,strlen($mp4)]],
+    $check($rangeEmissions===[[substr($mp4,$start,8),$start,strlen($mp4),$digest]],
         'Purchased cross-chunk range returns exact verified bytes and bounds');
     $reject(static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,0,VideoAssetBinding::CHUNK,$rangeEmit),
         'Oversized range refused');
