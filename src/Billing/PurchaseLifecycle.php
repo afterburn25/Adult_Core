@@ -36,6 +36,7 @@ final class PurchaseLifecycle
             UNIQUE KEY purchase_order (provider,order_ref),
             UNIQUE KEY purchase_payment (provider,payment_ref)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        PaymentIdentity::migrate($pdo);
     }
 
     /** Trusted checkout code must establish these immutable identities independently. */
@@ -46,11 +47,19 @@ final class PurchaseLifecycle
         if ($member<1||$content<1||$this->pdo->inTransaction()
             ||$this->pdo->getAttribute(PDO::ATTR_ERRMODE)!==PDO::ERRMODE_EXCEPTION)
             throw new RuntimeException('Invalid purchase intent registration.');
-        $q=$this->pdo->prepare("INSERT INTO ac_purchase_intents
-            (provider,order_ref,payment_ref,member_id,content_id,amount_minor,currency,state,created_at,updated_at)
-            VALUES (?,?,?,?,?,?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
-        $q->execute([$provider,$order,$payment,$member,$content,$amount,$currency]);
-        if($q->rowCount()!==1)throw new RuntimeException('Purchase intent was not registered.');
+        $this->pdo->beginTransaction();
+        try {
+            PaymentIdentity::claim($this->pdo,$provider,$payment,'purchase',$order);
+            $q=$this->pdo->prepare("INSERT INTO ac_purchase_intents
+                (provider,order_ref,payment_ref,member_id,content_id,amount_minor,currency,state,created_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+            $q->execute([$provider,$order,$payment,$member,$content,$amount,$currency]);
+            if($q->rowCount()!==1)throw new RuntimeException('Purchase intent was not registered.');
+            $this->pdo->commit();
+        } catch (\Throwable $error) {
+            if($this->pdo->inTransaction())$this->pdo->rollBack();
+            throw $error;
+        }
     }
 
     /**
@@ -74,6 +83,7 @@ final class PurchaseLifecycle
                 if(!is_array($row)||$row['payment_ref']!==$payment
                     ||(string)$row['amount_minor']!==(string)$amount||$row['currency']!==$currency)
                     throw new RuntimeException('Verified purchase event does not match registered intent.');
+                PaymentIdentity::assertClaim($db,$provider,$payment,'purchase',$order);
                 $next=self::nextState($row['state'],$type);
                 if($next===$row['state'])return;
                 $change=$db->prepare('UPDATE ac_purchase_intents SET state=?,updated_at=UTC_TIMESTAMP() WHERE id=? AND state=?');
@@ -91,8 +101,9 @@ final class PurchaseLifecycle
     {
         if ($memberId<1 || $contentId<1 || $this->pdo->inTransaction()) return false;
         try {
-            $q=$this->pdo->prepare("SELECT 1 FROM ac_purchase_intents
-                WHERE member_id=? AND content_id=? AND state='paid' LIMIT 1");
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_purchase_intents p JOIN ac_payment_identities i
+                ON i.provider=p.provider AND i.payment_ref=p.payment_ref AND i.kind='purchase' AND i.target_ref=p.order_ref
+                WHERE p.member_id=? AND p.content_id=? AND p.state='paid' LIMIT 1");
             $q->execute([$memberId,$contentId]);
             $paid=(bool)$q->fetchColumn();
             $q->closeCursor();
