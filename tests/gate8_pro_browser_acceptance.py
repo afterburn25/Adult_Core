@@ -195,11 +195,11 @@ def main():
                            input=json.dumps({'origin':origin,'cookies':cookies,'mode':'playback',
                                              'gallery':gallery,'asset':ids['asset']}),
                            text=True,cwd=root,env=env,timeout=120,check=True)
-            subprocess.run(pattern+['revoke'],cwd=root,env=env,timeout=30,check=True)
+            # The browser fixture already committed consent withdrawal during playback.
             require(master,404)
             require('/video/'+str(ids['asset'])+'/low/seg-00000.ts',404)
             require(gallery,404)
-            print('PASS actual installed Pro generated HLS playback and consent revocation denial.')
+            print('PASS actual installed Pro generated HLS live consent revocation and subsequent HTTP denial.')
             account=require('/members')
             require('/members/logout',303,{'csrf':field(account,'csrf','[a-f0-9]{64}')})
             require(endpoint,404)
