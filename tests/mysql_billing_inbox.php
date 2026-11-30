@@ -193,6 +193,44 @@ try{
     $pdo->beginTransaction();
     try{$check(!$subscriptions->hasPaidPeriod(18,2,$now),'Stale transaction denies subscription predicate');}
     finally{$pdo->rollBack();}
+    // End-of-term cancellation preserves only the final verified paid
+    // period; neither pre-registered nor already paid future periods extend it.
+    $subscriptions->register('sandbox','sub-term',19,3,999,'USD');
+    $subscriptions->registerPeriod('sandbox','sub-term','term-invoice-1',$start,$end);
+    $subscriptions->registerPeriod('sandbox','sub-term','term-invoice-2',$end,$renew);
+    $subscriptions->registerPeriod('sandbox','sub-term','term-invoice-3',$renew,'2026-04-01 00:00:00');
+    $term=static fn(string $event,string $type,string $payment,string $from,string $until)=>
+        $subscriptions->applyVerifiedPeriod('sandbox',$event,'subscription.payment.'.$type,$hash,
+            'sub-term',$payment,$from,$until,999,'USD');
+    $schedule=static fn(string $event,string $payment,string $from,string $until)=>
+        $subscriptions->applyVerifiedEndOfTerm('sandbox',$event,$hash,'sub-term',$payment,$from,$until);
+    $before=$receiptCount();
+    $refuse(static fn()=> $schedule('term-pending','term-invoice-1',$start,$end),'Unpaid period cannot establish final paid term');
+    $check($receiptCount()===$before,'Rejected end-of-term event rolled back receipt');
+    $term('term-paid-1','confirmed','term-invoice-1',$start,$end);
+    $term('term-paid-2','confirmed','term-invoice-2',$end,$renew);
+    $refuse(static fn()=> $schedule('term-wrong','term-invoice-1',$start,$renew),'Wrong final invoice expiry rejected');
+    $check($schedule('term-cancel','term-invoice-1',$start,$end),'Verified end-of-term cancellation accepted');
+    $check(!$schedule('term-cancel','term-invoice-1',$start,$end),'Exact cancellation retry idempotent');
+    $check($subscriptions->hasPaidPeriod(19,3,$now),'Already paid final term retained');
+    $check(!$subscriptions->hasPaidPeriod(19,3,new DateTimeImmutable('2026-02-01T00:00:00Z'))
+        &&!$subscriptions->hasPaidPeriod(19,3,$next),'Cutoff excludes even previously confirmed future period');
+    $refuse(static fn()=> $schedule('term-extend','term-invoice-2',$end,$renew),'Conflicting cancellation cutoff cannot extend access');
+    $refuse(static fn()=> $subscriptions->registerPeriod('sandbox','sub-term','term-invoice-4','2026-04-01 00:00:00','2026-05-01 00:00:00'),'Nonrenewing contract refuses new invoice');
+    $term('term-late-confirm','confirmed','term-invoice-3',$renew,'2026-04-01 00:00:00');
+    $check(!$subscriptions->hasPaidPeriod(19,3,new DateTimeImmutable('2026-03-15T00:00:00Z')),'Delayed confirmation cannot extend canceled term');
+    $term('term-refund','refunded','term-invoice-1',$start,$end);
+    $check(!$subscriptions->hasPaidPeriod(19,3,$now),'Refund still revokes final paid term');
+    $subscriptions->register('sandbox','sub-immediate',20,3,999,'USD');
+    $subscriptions->registerPeriod('sandbox','sub-immediate','immediate-invoice',$start,$end);
+    $subscriptions->applyVerifiedPeriod('sandbox','immediate-paid','subscription.payment.confirmed',$hash,
+        'sub-immediate','immediate-invoice',$start,$end,999,'USD');
+    $subscriptions->applyVerifiedEndOfTerm('sandbox','immediate-scheduled',$hash,'sub-immediate','immediate-invoice',$start,$end);
+    $check($subscriptions->hasPaidPeriod(20,3,$now),'Scheduled contract active before immediate cancellation');
+    $subscriptions->applyVerifiedCancellation('sandbox','immediate-canceled',$hash,'sub-immediate');
+    $check(!$subscriptions->hasPaidPeriod(20,3,$now),'Immediate cancellation overrides final term');
+    \AdultCore\Billing\SubscriptionLifecycle::migrate($pdo);
+    $check(!$subscriptions->hasPaidPeriod(20,3,$now)&&$subscriptions->hasPaidPeriod(18,2,$now),'Idempotent migration preserves independent contract state');
     echo "Passed {$checks} disposable MySQL billing, purchase and subscription lifecycle checks.\n";
 
 }finally{
