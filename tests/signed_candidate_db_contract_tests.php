@@ -118,6 +118,47 @@ try{
         &&$report['changed_php_application_files_count']===1,
         'Any new PHP application code requires manual SQL compatibility review');
 
+    // Public and installer PHP can execute SQL without a src/ change.
+    foreach (['public/index.php', 'public/router.php', 'install/index.php'] as $entry) {
+        $modified=$newFiles;
+        $modified[$entry]='<?php // changed entry point';
+        $writeZip($newZip,$modified);
+        $signed=SourceArchive::manifestJson($newZip);
+        $report=SignedCandidateDbContract::compare(
+            $oldZip,$oldManifest,$oldSignature,
+            $newZip,$signed,$sign($signed),$pub);
+        $check($report['manual_database_compatibility_review_required']===true
+            &&$report['changed_php_application_files_count']===1
+            &&$report['source_activation_authorized']===false,
+            'Changed or added entry point requires manual review: '.$entry);
+    }
+
+    $oldWithRouter=$baseFiles;
+    $oldWithRouter['public/router.php']='<?php // old router';
+    $writeZip($oldZip,$oldWithRouter);
+    $oldRouterManifest=SourceArchive::manifestJson($oldZip);
+    $writeZip($newZip,$newFiles);
+    $signed=SourceArchive::manifestJson($newZip);
+    $report=SignedCandidateDbContract::compare(
+        $oldZip,$oldRouterManifest,$sign($oldRouterManifest),
+        $newZip,$signed,$sign($signed),$pub);
+    $check($report['manual_database_compatibility_review_required']===true
+        &&$report['changed_php_application_files_count']===1,
+        'Removing a public PHP router requires manual review');
+    $writeZip($oldZip,$baseFiles);
+
+    $modified=$newFiles;
+    $modified['public/.htaccess']="Options -Indexes\nRewriteEngine On";
+    $writeZip($newZip,$modified);
+    $signed=SourceArchive::manifestJson($newZip);
+    $report=SignedCandidateDbContract::compare(
+        $oldZip,$oldManifest,$oldSignature,
+        $newZip,$signed,$sign($signed),$pub);
+    $check($report['manual_database_compatibility_review_required']===true
+        &&in_array('public/.htaccess',$report['db_sensitive_source_changes'],true)
+        &&$report['changed_php_application_files_count']===0,
+        'Changed public routing configuration requires manual review');
+
     $modified=$newFiles;
     $modified['src/Website/PageSchema.php']='<?php // schema DDL may change';
     $writeZip($newZip,$modified);
