@@ -20,7 +20,7 @@ final class ProSourceMaintenanceReceiptSnapshot
     /** @return array<string,mixed> */
     public static function inspect(
         string $installedRoot, string $privateCoordinationRoot,
-        string $releaseToken, string $receiptHmacSecret
+        #[\SensitiveParameter] string $releaseToken, #[\SensitiveParameter] string $receiptHmacSecret
     ): array {
         $root = realpath($installedRoot);
         if ($root === false || $root === '/' || !is_dir($root) || is_link($installedRoot)) {
@@ -60,6 +60,8 @@ final class ProSourceMaintenanceReceiptSnapshot
                     'Unfinished signed local Pro receipts block this maintenance snapshot.'
                 );
             }
+
+            SourceUpdateMaintenance::assertOwnedMarker($root, $privateCoordinationRoot, $releaseToken);
 
             return [
                 'schema' => 'adult-core-pro-source-maintenance-receipt-snapshot-v1',

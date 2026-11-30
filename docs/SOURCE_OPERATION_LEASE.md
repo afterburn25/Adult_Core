@@ -64,3 +64,7 @@ Regression: `php tests/source_operation_lease_tests.php` tests exclusive claims,
 ## Application HTTP maintenance integration
 
 The private source-operation lease can now authorize a **separate** HTTP front-controller maintenance marker using `scripts/source-http-maintenance.php`. Begin/end requires the current one-time lease token on stdin; release of the lease is denied while HTTP maintenance remains active. See [SOURCE_HTTP_MAINTENANCE.md](SOURCE_HTTP_MAINTENANCE.md). The lease remains voluntary operator coordination, while the maintenance marker blocks Adult Core's dynamic HTTP front controller only. Neither one pauses worker/DB activity, executes updates, or closes a production gate.
+
+## Source maintenance control file custody
+
+New source lease receipts and maintenance markers are created with a restrictive umask and verified by readback before success. Both readers require exactly one filesystem link; a hard-linked original or alias cannot authorize cleanup. Offline regressions verify refusal and recovery after removing synthetic aliases. No production activation or independent worker shutdown is certified.

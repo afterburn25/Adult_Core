@@ -99,6 +99,34 @@ try{
     $reject($inspect,'Unsealed timestamp change rejected');
     file_put_contents($path,$original);
 
+    // Even a correctly signed record must satisfy original admission time.
+    // Historical receipts remain valid relative to their original receive time.
+    $sealFixture=static function(array $record)use($secret):string{
+        $record['signature']=hash_hmac('sha256',
+            json_encode($record['job'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),$secret);
+        $record['mac']=hash_hmac('sha256',"adult-core-pro-receipt-v1\n".
+            json_encode(array_slice($record,0,4,true),JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),$secret);
+        return json_encode($record,JSON_THROW_ON_ERROR);
+    };
+    foreach ([
+        ['received_at'=>time()+3600,'created_at'=>time()+3600],
+        ['received_at'=>time(),'created_at'=>time()-3600],
+    ] as $badTime) {
+        $invalid=$done;
+        $invalid['received_at']=$badTime['received_at'];
+        $invalid['job']['created_at']=$badTime['created_at'];
+        file_put_contents($path,$sealFixture($invalid));
+        $reject($inspect,'Correctly sealed terminal receipt with invalid original time refused');
+        $reject(static fn()=>ProJobReceiptAudit::oldestPending($site,$secret),
+            'Queue selection also refuses invalid terminal receipt time');
+    }
+    $historical=$done;
+    $historical['received_at']=time()-86400;
+    $historical['job']['created_at']=$historical['received_at']-1;
+    file_put_contents($path,$sealFixture($historical));
+    $check($inspect()['done_receipts']===1,'Historical valid terminal receipt remains auditable');
+    file_put_contents($path,$original);
+
     file_put_contents($path,'{"unfinished":');
     $reject($inspect,'Truncated invalid JSON rejected');
     file_put_contents($path,$original);
@@ -302,6 +330,16 @@ try{
     $check($inspect()['failed_receipts']===2&&$inspect()['processing_receipts']===0
         &&$snapshot()['no_unfinished_signed_local_receipts_at_scan']===true,
         'Resolved receipt authenticates and permits local receipt snapshot');
+    $terminalBytes=file_get_contents($interrupted);
+    $terminalRecord=json_decode($terminalBytes,true,12,JSON_THROW_ON_ERROR);
+    $terminalRecord['received_at']=time()+3600;
+    $terminalRecord['job']['created_at']=$terminalRecord['received_at'];
+    file_put_contents($interrupted,$sealFixture($terminalRecord));
+    try {
+        $reject($snapshot,'Correctly sealed but future-dated terminal receipt blocks maintenance evidence');
+    } finally { file_put_contents($interrupted,$terminalBytes); }
+    $check($snapshot()['no_unfinished_signed_local_receipts_at_scan']===true,
+        'Restored valid receipts permit local snapshot without authorizing activation');
     $reject(static fn()=>$resolve($token,true),'Resolved receipt cannot be resolved a second time');
     $check((new \AdultCore\Installer\InstallationGate($site))->status()===
         \AdultCore\Installer\InstallationGate::SOURCE_UPDATE_MAINTENANCE,

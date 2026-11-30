@@ -46,7 +46,9 @@ final class SourceOperationLease
             'ready_for_activation' => false,
         ];
         $receipt = $path . '/' . self::RECORD;
-        $handle = @fopen($receipt, 'x+b');
+        $oldMask = umask(0077);
+        try { $handle = @fopen($receipt, 'x+b'); }
+        finally { umask($oldMask); }
         if (!is_resource($handle)) {
             throw new RuntimeException('Incomplete source lease requires manual recovery.');
         }
@@ -60,6 +62,9 @@ final class SourceOperationLease
             }
         } finally {
             fclose($handle);
+        }
+        if (self::record($path, $site) !== $record) {
+            throw new RuntimeException('Source lease failed readback; retained for manual recovery.');
         }
         // Never persist the raw release token in the lease directory.
         return [
@@ -267,7 +272,7 @@ final class SourceOperationLease
         $before = @lstat($receipt);
         $safe = static fn($s): bool => is_array($s)
             && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
-            && $s['size'] >= 1 && $s['size'] <= self::LIMIT;
+            && $s['nlink'] === 1 && $s['size'] >= 1 && $s['size'] <= self::LIMIT;
         if (!$safe($before)) return null;
         $handle = @fopen($receipt, 'rb');
         if (!is_resource($handle)) return null;
