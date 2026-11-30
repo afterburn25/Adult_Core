@@ -16,3 +16,8 @@ The tool first validates the detached SHA-256 signature with a separately truste
 **This is not a production updater or complete update plan.** It does not assess deletions, compatibility, required migrations, rollback, backups, real license authorization, downgrade policy, active PHP workers, live hosting or compliance. Never treat a green preview as permission to deploy. All ten production release workstreams remain open.
 
 Regression: `php tests/signed_source_update_preview_tests.php` runs with a real generated unified ZIP, synthetic signing keys and disposable source fixtures. Requires PHP 8.3+, OpenSSL and ext-zip.
+
+
+### Exact-byte rehearsal mutation boundary
+
+Forward and inverse rehearsal operations now use one private-root-only mutation primitive. It requires the exact signed predecessor digest for replacements and removals, verifies bounded signed source bytes and fsynced exclusive temporary files before publication, uses exclusive links for additions and atomic rename for replacements, and refuses private config, traversal, aliases and installed-like roots. Disposable tests exercise refusal without source mutation, forward/reverse byte equality and cleanup. This is a prerequisite for a future maintenance-owned live rollback executor, not authorization to modify an installed website. Independent path writers, crash durability and live-host permissions still need dedicated verification.
