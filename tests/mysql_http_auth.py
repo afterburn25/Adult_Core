@@ -1461,6 +1461,20 @@ def main():
             ensure('Creator dashboard shows own draft counts and quota',
                    'Workspace overview' in creator_home and '1 of 50 private plan slots used' in creator_home
                    and 'Editable drafts (1)' in creator_home)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                # Transfer only disposable loopback session cookies to a fresh
+                # Chromium profile over stdin; never print the values.
+                fixture_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': fixture_cookies}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, filtered=req('/members/creator?state=private')
             ensure('Private draft filter retains own escaped plan',
                    code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in filtered
