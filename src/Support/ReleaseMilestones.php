@@ -26,7 +26,7 @@ final class ReleaseMilestones
             [
                 'id'=>2, 'name'=>'Lite shared hosting and Pro VPS',
                 'status'=>'external_acceptance_pending',
-                'implemented'=>'Host capability inspection, strict HTTPS installer credentials (including proxy-loopback refusal), Apache hidden-metadata/script denials, private installed-secret permission checks, staging-host HTTPS audit and single-ZIP Lite/Pro installs on disposable MySQL/MariaDB (PRs #69, #83, #85, #87, #88, #94).',
+                'implemented'=>'Host capability inspection, strict HTTPS installer credentials (including proxy-loopback refusal), Apache hidden-metadata/script denials, private installed-secret permission checks, staging-host HTTPS audit and single-ZIP Lite/Pro installs on disposable MySQL/MariaDB (PRs #69, #83, #85, #87, #88, #94). Pro storage admission now blocks unsafe permissions during deployment preflight, installation and Lite-to-Pro upgrade (PR #151).',
                 'remaining'=>'Real Apache/cPanel Lite installation and real configured Pro VPS/agent acceptance with TLS and deployment evidence.',
                 'needs_external'=>true,
             ],
