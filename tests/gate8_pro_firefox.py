@@ -94,8 +94,23 @@ def verify_firefox(origin, gallery, asset, cookies):
             execute("document.querySelector('[data-private-hls] video').play().catch(()=>{});")
             wait(lambda:execute("const v=document.querySelector('[data-private-hls] video');return v.currentTime>0.5&&v.videoWidth===320;"),
                  'Firefox installed Pro did not decode synthetic frames',25)
+            # Seek beyond the initial buffer, then observe actual playback
+            # advancing from the target instead of accepting currentTime alone.
+            execute("""
+                const v=document.querySelector('[data-private-hls] video');
+                v.pause();v.currentTime=5.0;
+            """)
+            wait(lambda:execute("""
+                const v=document.querySelector('[data-private-hls] video');
+                return !v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-5.0)<0.25;
+            """),'Firefox could not decode the authorized seek position',25)
+            execute("document.querySelector('[data-private-hls] video').play().catch(()=>{});")
+            wait(lambda:execute("""
+                const v=document.querySelector('[data-private-hls] video');
+                return !v.seeking&&!v.paused&&v.currentTime>5.35&&v.videoWidth===320;
+            """),'Firefox playback did not advance after seeking',15)
             execute("document.querySelector('[data-private-hls] video').pause();")
-            print('PASS installed Pro authenticated Firefox HLS decoded frames and focus')
+            print('PASS installed Pro authenticated Firefox HLS decoded frames, focus and seek/resume')
         finally:
             if session and re.fullmatch(r'[a-fA-F0-9-]{36}',session):
                 try:
