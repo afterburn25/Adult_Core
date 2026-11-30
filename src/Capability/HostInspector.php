@@ -10,6 +10,21 @@ final class HostInspector
     {
     }
 
+    /** Pro media custody requires a real, owner-only, writable storage root. */
+    public static function privateProStorageReady(string $root): bool
+    {
+        $storage = $root.'/storage';
+        clearstatcache(true, $storage);
+        $info = @lstat($storage);
+        $canonical = realpath($storage);
+        $public = realpath($root.'/public');
+        return is_array($info) && ($info['mode'] & 0170000) === 0040000
+            && ($info['mode'] & 0077) === 0 && ($info['mode'] & 0700) === 0700
+            && $canonical !== false && $public !== false
+            && $canonical !== $public && !str_starts_with($canonical,$public.'/')
+            && is_writable($storage);
+    }
+
     /**
      * @return array{capabilities: list<string>, checks: list<array{name: string, pass: bool, detail: string}>}
      */
