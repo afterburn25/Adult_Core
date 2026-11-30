@@ -17,6 +17,7 @@ final class ProJobAdmission
 {
     private const BLOCKING_MARKERS = [
         '.source-update-maintenance',
+        '.source-transition-journal',
         '.backup-maintenance',
         '.backup-restore-pending',
         '.edition-upgrade-pending',
@@ -31,6 +32,7 @@ final class ProJobAdmission
         }
         foreach (self::BLOCKING_MARKERS as $name) {
             $path = $storage . '/' . $name;
+            clearstatcache(true, $path);
             // A directory, incomplete marker or symlink is still blocking.
             // Never read or trust the marker contents in an admission check.
             if (file_exists($path) || is_link($path)) {
