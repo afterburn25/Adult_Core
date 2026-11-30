@@ -35,7 +35,7 @@ The signature uses the unique app key in private `config/app-key.php`. The compl
 
 ## Pro media storage permissions
 
-Before installing or upgrading to Pro, confirm that the application's storage/ directory belongs to the intended service account and is owner-only writable (0700 on Unix). Do not make private directories publicly accessible to work around a permission failure. The operator deployment preflight now reports a blocker when Pro storage does not meet the media binding requirement; the existing Lite capability checks are unchanged. The browser installer does not yet independently enforce this stricter Pro-only requirement.
+Before installing or upgrading to Pro, confirm that the application's storage/ directory belongs to the intended service account and is owner-only writable (0700 on Unix). Do not make private directories publicly accessible to work around a permission failure. The operator deployment preflight now reports a blocker when Pro storage does not meet the media binding requirement; the existing Lite capability checks are unchanged. The installation service refuses a Pro license on unsafe storage before creating database tables. The Lite-to-Pro upgrade also refuses unsafe storage before issuer validation or changing the installed edition. These checks do not silently downgrade a Pro license or change filesystem permissions.
 
 ## Browser sequence
 
