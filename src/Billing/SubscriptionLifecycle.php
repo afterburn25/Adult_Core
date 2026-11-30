@@ -49,6 +49,7 @@ final class SubscriptionLifecycle
             INDEX subscription_period(subscription_id,starts_at,expires_at,state),
             FOREIGN KEY(subscription_id) REFERENCES ac_billing_subscriptions(id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        PaymentIdentity::migrate($pdo);
     }
 
     public function register(string $provider,string $subscription,int $member,int $tier,
@@ -79,6 +80,7 @@ final class SubscriptionLifecycle
                 WHERE subscription_id=? AND starts_at<? AND expires_at>? LIMIT 1 FOR UPDATE');
             $q->execute([$contract['id'],$expires,$starts]);$overlap=$q->fetchColumn();$q->closeCursor();
             if($overlap)throw new RuntimeException('Overlapping subscription period.');
+            PaymentIdentity::claim($this->pdo,$provider,$payment,'subscription',$subscription);
             $q=$this->pdo->prepare("INSERT INTO ac_billing_subscription_periods
                 (subscription_id,provider,payment_ref,starts_at,expires_at,state) VALUES (?,?,?,?,?,'pending')");
             $q->execute([$contract['id'],$provider,$payment,$starts,$expires]);
@@ -106,6 +108,7 @@ final class SubscriptionLifecycle
                 $q->execute([$contract['id'],$provider,$payment]);$row=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
                 if(!is_array($row)||$row['starts_at']!==$starts||$row['expires_at']!==$expires)
                     throw new RuntimeException('Subscription payment period mismatch.');
+                PaymentIdentity::assertClaim($db,$provider,$payment,'subscription',$subscription);
                 $state=$row['state'];
                 if(!in_array($state,['pending','paid','failed','refunded','chargeback'],true))
                     throw new RuntimeException('Unknown subscription period state.');
@@ -162,6 +165,7 @@ final class SubscriptionLifecycle
                     AND state='paid' LIMIT 1 FOR UPDATE");
                 $q->execute([$contract['id'],$provider,$payment,$starts,$expires]);$paid=$q->fetchColumn();$q->closeCursor();
                 if(!$paid)throw new RuntimeException('Final subscription period must already be paid.');
+                PaymentIdentity::assertClaim($db,$provider,$payment,'subscription',$subscription);
                 $q=$db->prepare("UPDATE ac_billing_subscriptions SET state='nonrenewing',cancel_at=?
                     WHERE id=? AND state='open' AND cancel_at IS NULL");
                 $q->execute([$expires,$contract['id']]);
@@ -177,7 +181,9 @@ final class SubscriptionLifecycle
         $when=($now??new DateTimeImmutable('now'))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
         try{
             $q=$this->pdo->prepare("SELECT 1 FROM ac_billing_subscriptions s
-                JOIN ac_billing_subscription_periods p ON p.subscription_id=s.id
+                JOIN ac_billing_subscription_periods p ON p.subscription_id=s.id AND p.provider=s.provider
+                JOIN ac_payment_identities i ON i.provider=p.provider AND i.payment_ref=p.payment_ref
+                    AND i.kind='subscription' AND i.target_ref=s.subscription_ref
                 WHERE s.member_id=? AND s.tier_id=? AND p.state='paid'
                 AND ((s.state='open' AND s.cancel_at IS NULL)
                   OR (s.state='nonrenewing' AND p.expires_at<=s.cancel_at AND s.cancel_at>?))
