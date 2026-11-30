@@ -19,7 +19,7 @@ final class SourceMaintenanceDatabaseEvidence
     /** @return array<string,mixed> */
     public static function inspect(
         string $installedRoot, string $privateCoordinationRoot,
-        string $releaseToken, PDO $pdo
+        #[\SensitiveParameter] string $releaseToken, PDO $pdo
     ): array {
         $root = realpath($installedRoot);
         if ($root === false || $root === '/' || !is_dir($root) || is_link($installedRoot)) {
@@ -46,6 +46,7 @@ final class SourceMaintenanceDatabaseEvidence
                 'migration_records_verified',
                 'migration_ledger_sha256',
                 'innodb_adult_core_tables',
+                'innodb_table_inventory_sha256',
             ] as $field) {
                 if ($first[$field] !== $second[$field]) {
                     throw new RuntimeException('Installed database ledger changed during maintenance review.');
@@ -62,6 +63,7 @@ final class SourceMaintenanceDatabaseEvidence
                 'migration_records_verified' => $second['migration_records_verified'],
                 'migration_ledger_sha256' => $second['migration_ledger_sha256'],
                 'innodb_adult_core_tables' => $second['innodb_adult_core_tables'],
+                'innodb_table_inventory_sha256' => $second['innodb_table_inventory_sha256'],
                 'two_ledger_reads_identical_at_scan' => true,
                 'independent_database_writers_stopped' => false,
                 'database_writers_quiesced' => false,

@@ -64,7 +64,8 @@ final class InstalledMigrationLedger
         }
 
         $tables = $pdo->query(
-            'SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
+            'SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() '
+            ."AND BINARY LEFT(TABLE_NAME, 3) = 'ac_' ORDER BY TABLE_NAME LIMIT ".(self::MAX_TABLES + 1)
         )->fetchAll(PDO::FETCH_ASSOC);
         $adultTables = [];
         foreach ($tables as $entry) {
@@ -84,7 +85,7 @@ final class InstalledMigrationLedger
         }
 
         $records = $pdo->query(
-            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY version'
+            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY version LIMIT '.(self::MAX_MIGRATIONS + 1)
         )->fetchAll(PDO::FETCH_ASSOC);
         if (count($records) > self::MAX_MIGRATIONS) {
             throw new RuntimeException('Installed migration ledger exceeds safe audit bounds.');
@@ -111,6 +112,9 @@ final class InstalledMigrationLedger
                 $canonical, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
             )),
             'innodb_adult_core_tables' => count($adultTables),
+            'innodb_table_inventory_sha256' => hash('sha256', json_encode(
+                $adultTables, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            )),
             'candidate_schema_compatibility_verified' => false,
             'database_writers_quiesced' => false,
             'migration_rollback_implemented' => false,
