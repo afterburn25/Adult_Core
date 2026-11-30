@@ -346,7 +346,7 @@ final class SourceUpdatePreflight
      * Installed web assets may be world-readable, unlike private stage files.
      * This is read-only integrity evidence, not a live update or writer lock.
      */
-    private static function verifyInstalledFile(string $path, string $expectedSha256): int
+    public static function verifyInstalledFile(string $path, string $expectedSha256): int
     {
         $observed = self::readInstalledFile($path);
         if (!hash_equals($expectedSha256, $observed['sha256'])) {

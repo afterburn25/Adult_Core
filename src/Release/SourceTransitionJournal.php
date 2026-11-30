@@ -22,11 +22,13 @@ final class SourceTransitionJournal
         string $previousStage, string $candidateStage,
         string $oldZip, string $oldManifest, string $oldSignature,
         string $newZip, string $newManifest, string $newSignature,
-        string $trustedKey
+        string $trustedKey, bool $staticServingStopped = false
     ): array {
-        if (!in_array($action, ['prepare','inspect','cancel','inspect-interruption','rehearse-interruption'], true)) {
+        if (!in_array($action, ['prepare','inspect','cancel','inspect-interruption','rehearse-interruption','rollback-static-step'], true)) {
             throw new RuntimeException('Unknown journal operation.');
         }
+        if($action==='rollback-static-step'&&(PHP_SAPI!=='cli'||!$staticServingStopped))
+            throw new RuntimeException('Explicit stopped static-serving acknowledgment required.');
         $root = realpath($installedRoot);
         if ($root === false || $root === '/' || is_link($installedRoot)) {
             throw new RuntimeException('Unsafe journal site root.');
@@ -39,7 +41,7 @@ final class SourceTransitionJournal
             if (($action === 'prepare') === $present) {
                 throw new RuntimeException('Journal already exists or is missing; no automatic recovery.');
             }
-            if (in_array($action, ['inspect-interruption','rehearse-interruption'], true)) {
+            if (in_array($action, ['inspect-interruption','rehearse-interruption','rollback-static-step'], true)) {
                 // A prepared receipt can bind a recognizable mixed runtime to
                 // its original plan, but does not prove which process wrote it.
                 $old = realpath($previousStage);
@@ -108,7 +110,31 @@ final class SourceTransitionJournal
                     throw new RuntimeException('Cannot cancel prepared source journal.');
                 }
             }
-            if (in_array($action, ['inspect-interruption','rehearse-interruption'], true)) {
+            if (in_array($action, ['inspect-interruption','rehearse-interruption','rollback-static-step'], true)) {
+                if ($action==='rollback-static-step') {
+                    $oldInventory=SourceArchive::verifiedInventory($oldZip,$oldManifest,$oldSignature,$trustedKey);
+                    $newInventory=SourceArchive::verifiedInventory($newZip,$newManifest,$newSignature,$trustedKey);
+                    $dbReview=SignedCandidateDbContract::compare($oldZip,$oldManifest,$oldSignature,$newZip,$newManifest,$newSignature,$trustedKey);
+                    if($dbReview['manual_database_compatibility_review_required']!==false)
+                        throw new RuntimeException('Static rollback requires unchanged application and database contract.');
+                    $count=$observed['applied_operations_observed'];
+                    $reversed=StaticSourceRollback::reverseOne($root,$old,$oldInventory['files'],$newInventory['files'],$observed);
+                    $after=SourceUpdatePreflight::inspectInterrupted($root,$candidateStage,$oldZip,$oldManifest,$oldSignature,
+                        $newZip,$newManifest,$newSignature,$trustedKey);
+                    if($after['transition_plan_sha256']!==$observed['transition_plan_sha256']
+                        ||$after['applied_operations_observed']!==$count-1
+                        ||$after['inverse_review_order']!==array_slice($observed['inverse_review_order'],1))
+                        throw new RuntimeException('Rollback prefix changed unexpectedly; retain maintenance.');
+                    SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
+                    if(!hash_equals($bytes,SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes']))
+                        throw new RuntimeException('Prepared receipt changed during rollback; retain maintenance.');
+                    return $after+[
+                        'rollback_static_step_executed'=>true,'reversed_path'=>$reversed,
+                        'prepared_receipt_retained'=>true,'maintenance_retained'=>true,
+                        'static_serving_stop_operator_acknowledged'=>true,
+                        'external_static_serving_stop_verified'=>false,'production_ready'=>false,
+                    ];
+                }
                 if ($action === 'rehearse-interruption') {
                     $rehearsal = SourceTransitionRehearsal::rehearseObserved(
                         $root,$previousStage,$candidateStage,$oldZip,$oldManifest,$oldSignature,

@@ -7,8 +7,10 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Release\SourceTransitionJournal;
 
-if (PHP_SAPI !== 'cli' || count($argv) !== 13) {
-    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
+$rollback=($argv[1]??null)==='rollback-static-step';
+$confirmed=$rollback&&count($argv)===14&&$argv[13]==='--confirm-static-serving-stopped';
+if (PHP_SAPI !== 'cli' || ($rollback?!$confirmed:count($argv)!==13)) {
+    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption|rollback-static-step installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem [--confirm-static-serving-stopped] < /private/lease-token\n");
     exit(64);
 }
 [, $action, $root, $coord, $oldStage, $newStage, $oldZip, $oldManifestPath, $oldSigPath,
@@ -58,10 +60,10 @@ try {
     $report = SourceTransitionJournal::review(
         $action, $root, $coord, $token, $oldStage, $newStage,
         $oldZip, $oldJson, $oldSig,
-        $newZip, $newJson, $newSig, $key
+        $newZip, $newJson, $newSig, $key, $confirmed
     );
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
-    fwrite(STDERR, "Prepared journal operation only; no source execution or rollback performed.\n");
+    fwrite(STDERR, $rollback?"One static source inverse executed; maintenance and prepared receipt retained.\n":"Prepared journal operation only; no source execution or rollback performed.\n");
 } catch (Throwable $error) {
     fwrite(STDERR, "Source transaction journal REFUSED: " . $error->getMessage() . "\n");
     exit(1);
