@@ -94,6 +94,8 @@ jobs:
         run: node tests/private_hls_loader_tests.mjs
       - name: Bounded purchased MP4 client assembly and revocation
         run: node tests/private_mp4_download_tests.mjs
+      - name: Purchased MP4 control lifecycle and cancellation
+        run: node tests/private_mp4_controls_tests.mjs
       - name: Pro-only local and S3 private media storage boundaries
         run: php tests/pro_media_storage_tests.php
       - name: Lite shared-host / Pro VPS deployment preflight safety tests
