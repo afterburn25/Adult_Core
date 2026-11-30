@@ -193,9 +193,17 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
-      - name: Real HTTP administrator login/logout integration test (disposable CI database)
-        run: python3 tests/mysql_http_auth.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real HTTP administrator/member and Gate 8 Chromium integration (disposable CI database)
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          node --check tests/gate8_authenticated_browser.mjs
+          python3 tests/mysql_http_auth.py
         env:
+          AC_TEST_GATE8_BROWSER: '1'
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
           AC_TEST_DB_HOST: 127.0.0.1
           AC_TEST_DB_NAME: adultcore_ci
