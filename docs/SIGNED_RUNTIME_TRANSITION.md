@@ -121,3 +121,15 @@ For an adversarial partial-update exercise, append `--simulate-interrupt-after=N
 ### Prepared transaction journal
 
 Under an owned source-maintenance lease, `scripts/source-transition-journal.php prepare|inspect|cancel installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token` creates, re-verifies or cancels a private prepared receipt. It reauthenticates both releases and rollback material under the exclusive local request guard. The receipt binds the exact plan to the lease via HMAC, blocks reopening and lease release even if the ordinary marker is absent, and cannot be cancelled after baseline drift or corrupted metadata. Cancellation requires a verified unchanged baseline, not an executed rollback. No source files are written. Corrupt/incomplete receipts require manual recovery. External workers, migrations and real deployment remain out of scope.
+
+## Read-only interrupted source transition classification (development)
+
+The trusted offline preflight CLI accepts `--inspect-interruption` instead of `--verify-installed-db`. It authenticates both source archives and the private candidate stage, reconstructs the deterministic VERSION-last plan, and recognizes only an unchanged baseline, a strictly ordered partial prefix, or the full candidate inventory. Missing baseline files, unknown bytes, unsigned paths and out-of-order operations are refused. The inverse review order is descriptive only; the report explicitly denies journal authentication, external writer quiescence, database rollback and activation. Disposable signed integration tests exercise every prefix and negative cases. Run from a trusted separate checkout, not the interrupted site. All ten launch gates remain open.
+
+### Owned recovery journal inspection
+
+The journal CLI also accepts `inspect-interruption` with its existing signed baseline, candidate, stage and private lease inputs. Under the exclusive local guard, it authenticates the original prepared receipt against the observed transition plan and independently verifies the previous stage. An ordered partial state cannot cancel the journal. The inspection neither changes source nor journal, identifies who performed any writes, or authorizes rollback, migration, or activation.
+
+### Authenticated interruption rollback rehearsal
+
+Use the journal CLI action `rehearse-interruption` with the same signed inputs and lease. After authenticating the original receipt and observed prefix, the tool reconstructs that exact signed mixed runtime in a new private disposable directory, applies only its inverse operations, verifies the full baseline inventory, rechecks the real source and journal, and removes the temporary copy. No installed source or database writes occur. The result is rehearsal evidence, not automatic rollback or activation authorization.

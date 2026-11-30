@@ -13,8 +13,8 @@ use AdultCore\Database\Connection;
 use AdultCore\Installer\InstallationGate;
 
 if (PHP_SAPI !== 'cli' || !in_array(count($argv), [10, 11], true)
-    || (count($argv) === 11 && $argv[10] !== '--verify-installed-db')) {
-    fwrite(STDERR, "Usage: php scripts/preflight-source-transition.php installed-root staged-candidate old.zip old.manifest.json old.manifest.sig new.zip new.manifest.json new.manifest.sig trusted-public.pem [--verify-installed-db]\n");
+    || (count($argv) === 11 && !in_array($argv[10], ['--verify-installed-db','--inspect-interruption'], true))) {
+    fwrite(STDERR, "Usage: php scripts/preflight-source-transition.php installed-root staged-candidate old.zip old.manifest.json old.manifest.sig new.zip new.manifest.json new.manifest.sig trusted-public.pem [--verify-installed-db|--inspect-interruption]\n");
     exit(64);
 }
 
@@ -47,7 +47,7 @@ try {
     // The opt-in live ledger audit requires a complete, signed installation
     // before loading private installed DB config. No credentials are printed.
     $pdo = null;
-    if (count($argv) === 11) {
+    if (($argv[10] ?? null) === '--verify-installed-db') {
         $status = (new InstallationGate($root))->status();
         if (!in_array($status, [
             InstallationGate::READY, InstallationGate::SOURCE_UPDATE_MAINTENANCE,
@@ -56,10 +56,15 @@ try {
         }
         $pdo = Connection::open($root);
     }
-    $report = SourceUpdatePreflight::inspect(
-        $root, $stage, $oldZip, $oldJson, $oldSignature,
-        $newZip, $newJson, $newSignature, $key, $pdo
-    );
+    $report = ($argv[10] ?? null) === '--inspect-interruption'
+        ? SourceUpdatePreflight::inspectInterrupted(
+            $root, $stage, $oldZip, $oldJson, $oldSignature,
+            $newZip, $newJson, $newSignature, $key
+        )
+        : SourceUpdatePreflight::inspect(
+            $root, $stage, $oldZip, $oldJson, $oldSignature,
+            $newZip, $newJson, $newSignature, $key, $pdo
+        );
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
     fwrite(STDERR, "Signed source preflight completed. NO activation, rollback, migration or production authorization.\n");
 } catch (Throwable $error) {
