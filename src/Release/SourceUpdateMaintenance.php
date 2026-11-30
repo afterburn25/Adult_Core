@@ -58,7 +58,9 @@ final class SourceUpdateMaintenance
         ];
         // Exclusive create is required; an interrupted marker is never
         // overwritten or auto-cleared, so dynamic HTTP stays fail-closed.
-        $handle = @fopen($marker, 'x+b');
+        $oldMask = umask(0077);
+        try { $handle = @fopen($marker, 'x+b'); }
+        finally { umask($oldMask); }
         if (!is_resource($handle)) {
             throw new RuntimeException('Could not exclusively create protected HTTP maintenance marker.');
         }
@@ -74,6 +76,10 @@ final class SourceUpdateMaintenance
             }
         } finally {
             fclose($handle);
+        }
+        $verified = self::record($marker, $root);
+        if ($verified !== $record) {
+            throw new RuntimeException('Source maintenance marker failed readback; retained for manual recovery.');
         }
         if ((new InstallationGate($root))->status() !== InstallationGate::SOURCE_UPDATE_MAINTENANCE) {
             throw new RuntimeException('Another site gate is active; maintenance marker retained for review.');
@@ -227,7 +233,7 @@ final class SourceUpdateMaintenance
         $before = @lstat($path);
         $safe = static fn($s): bool => is_array($s)
             && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 0077) === 0
-            && $s['size'] >= 1 && $s['size'] <= self::LIMIT;
+            && $s['nlink'] === 1 && $s['size'] >= 1 && $s['size'] <= self::LIMIT;
         if (!$safe($before)) return null;
         $handle = @fopen($path, 'rb');
         if (!is_resource($handle)) return null;
