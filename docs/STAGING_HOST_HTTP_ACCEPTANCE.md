@@ -15,7 +15,7 @@ python3 scripts/staging-host-audit.py --url=https://staging.your-domain.com --ph
 python3 scripts/staging-host-audit.py --url=https://staging.your-domain.com --phase=installed --confirm-staging-readonly --json
 ```
 
-The command has **no install/upgrade/payment side effects**, uses at most 21 ordinary GET requests, does not follow HTTP redirects, never reads/prints response bodies, pins a public DNS answer before connecting, and uses verified TLS 1.2+/system certificate trust/hostname verification. It refuses HTTP, nonstandard ports, URL credentials, paths, queries, fragments, IP literals, reserved domains and any DNS response that contains a non-public address. An operator cannot disable TLS verification or supply a direct target IP. A private probe may still appear in the target web server's normal access log.
+The command has **no install/upgrade/payment side effects**, uses at most 27 ordinary GET requests, does not follow HTTP redirects, never reads/prints response bodies, pins a public DNS answer before connecting, and uses verified TLS 1.2+/system certificate trust/hostname verification. It refuses HTTP, nonstandard ports, URL credentials, paths, queries, fragments, IP literals, reserved domains and any DNS response that contains a non-public address. An operator cannot disable TLS verification or supply a direct target IP. A private probe may still appear in the target web server's normal access log.
 
 ### Expected results and exit codes
 
@@ -57,3 +57,7 @@ Tests cover unsafe URL/DNS handling, mixed private/public DNS answers, redirect 
 ### Host acceptance transport hardening
 
 Only global unicast addresses are eligible for DNS pinning; multicast, reserved and IPv4-mapped IPv6 answers are refused. The TLS context explicitly requires TLS 1.2 or newer and verifies the hostname. Duplicate Location, Content-Type and X-Content-Type-Options fields cannot be used to satisfy their controls; stylesheet checks require the exact CSS media type (parameters are allowed). These are offline-tested diagnostic safeguards, not actual hosting acceptance.
+
+## Expanded external HTTPS staging controls (development)
+
+The bounded 27-request staging audit now checks direct access to the private installer PHP entrypoint, both edition configuration files, and three private source/backup maintenance state files. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
