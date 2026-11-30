@@ -48,6 +48,7 @@ try {
     $count=0;
     foreach ([
         '.source-update-maintenance',
+        '.source-transition-journal',
         '.backup-maintenance',
         '.backup-restore-pending',
         '.edition-upgrade-pending',
@@ -172,6 +173,26 @@ try {
             'Symlink marker remains an active denial condition');
         unlink($sourceMarker);
     }
+    $journalMarker=$storage.'/.source-transition-journal';
+    // A retained journal alone must prevent intake even if its maintenance
+    // marker disappeared. A dangling symlink also represents unsafe state.
+    if (symlink($tmp.'/missing-journal-target',$journalMarker)) {
+        try {
+            $reject(static fn()=> $inbox->accept($baseline,$secret),
+                'Dangling transition journal blocks duplicate signed receipts');
+            $check(ProJobAdmission::status($root)['job_receipt_admission_open']===false,
+                'Dangling transition journal alone keeps admission closed');
+        } finally { unlink($journalMarker); }
+    } else { throw new RuntimeException('Cannot create transition journal symlink fixture.'); }
+    mkdir($journalMarker,0700);
+    try {
+        $reject(static fn()=> $inbox->accept($baseline,$secret),
+            'Directory at transition journal path blocks replay');
+        $check(ProJobAdmission::status($root)['job_receipt_admission_open']===false,
+            'Directory journal alone keeps admission closed');
+    } finally { rmdir($journalMarker); }
+    $check(ProJobAdmission::status($root)['job_receipt_admission_open']===true,
+        'Removing synthetic journal restores admission');
     mkdir($sourceMarker,0700);
     $dirBlocked=JobEnvelope::create('directory-blocked-job','video.thumbnail',['asset_id'=>10],$secret);
     $reject(static fn()=> $inbox->accept($dirBlocked,$secret),

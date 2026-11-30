@@ -7,12 +7,13 @@ Adult Core Pro currently provides a signed, replay-resistant **job receipt inbox
 The `ProJobAdmission` policy checks local private `storage/` and these block markers without reading untrusted marker contents:
 
 - `.source-update-maintenance`
+- `.source-transition-journal` (even if the source maintenance marker is absent)
 - `.backup-maintenance`
 - `.backup-restore-pending`
 - `.edition-upgrade-pending`
 - `.license-update-pending`
 
-Each marker blocks if it exists, even if it is an incomplete file, symlink or directory. A symbolic link at the storage root also blocks. `JobInbox::accept()` checks admission after verifying the signed envelope and again just before attempting a receipt file. While blocked, neither first-time acceptance nor idempotent replay is permitted. Existing stored receipt files are left untouched.
+Each marker blocks if it exists, even if it is an incomplete file, dangling symlink or directory. A retained source transition journal alone closes signed receipt intake and replay, matching the HTTP installation gate. Regression coverage exercises a standalone journal file, directory and dangling symlink. No external worker shutdown is certified. A symbolic link at the storage root also blocks. `JobInbox::accept()` checks admission after verifying the signed envelope and again just before attempting a receipt file. While blocked, neither first-time acceptance nor idempotent replay is permitted. Existing stored receipt files are left untouched.
 
 ## Important security and deployment limitations
 
