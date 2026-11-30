@@ -77,8 +77,46 @@ try{
         $refuse(static fn()=> $inbox->recordVerified($provider,$eventId,$type,$digest),
             'Unsafe metadata rejected');
     }
-    echo "Passed {$checks} disposable MySQL verified-event replay checks.\n";
+    // A synthetic projection table is isolated from real membership and
+    // payment records. Prove atomic rollback and retry before using any adapter.
+    $pdo->exec("CREATE TABLE ac_billing_test_effects (id INT PRIMARY KEY, applied INT NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO ac_billing_test_effects VALUES (1,0)");
+    $readEffects=static fn():int=>(int)$pdo->query('SELECT applied FROM ac_billing_test_effects WHERE id=1')->fetchColumn();
+    $effect=static function(PDO $db):void {
+        $db->exec('UPDATE ac_billing_test_effects SET applied=applied+1 WHERE id=1');
+    };
+    $atomicEvent='sandbox_atomic_evt_123456';
+    $receiptCount=static fn():int=>(int)$pdo->query('SELECT COUNT(*) FROM ac_billing_events')->fetchColumn();
+    $before=$receiptCount();
+    $refuse(static fn()=> $inbox->recordAndApplyVerified('sandbox',$atomicEvent,'payment.confirmed',$hash,
+        static function(PDO $db)use($effect):void {
+            $effect($db);
+            throw new RuntimeException('Synthetic failure before projection completion.');
+        }), 'Failed projection refused');
+    $check(!$pdo->inTransaction()&&$readEffects()===0&&$receiptCount()===$before,
+        'Failed projection rolls back both event and local effects');
+    $check($inbox->recordAndApplyVerified('sandbox',$atomicEvent,'payment.confirmed',$hash,$effect),
+        'Retry succeeds after rollback');
+    $check(!$pdo->inTransaction()&&$readEffects()===1&&$receiptCount()===$before+1,
+        'New verified event commits receipt and effect together');
+    $check(!$inbox->recordAndApplyVerified('sandbox',$atomicEvent,'payment.confirmed',$hash,$effect),
+        'Exact retry does not repeat projection');
+    $refuse(static fn()=> $inbox->recordAndApplyVerified('sandbox',$atomicEvent,'payment.refunded',$hash,$effect),
+        'Conflicting replay does not apply projection');
+    $check(!$inbox->recordAndApplyVerified('sandbox',$event,'payment.confirmed',$hash,$effect),
+        'Existing receipt-only events are not re-applied');
+    $pdo->beginTransaction();
+    try {
+        $refuse(static fn()=> $inbox->recordAndApplyVerified('sandbox','nested_evt','payment.confirmed',$hash,$effect),
+            'Nested caller transaction refused');
+        $check($pdo->inTransaction(),'Refusal preserves caller-owned transaction');
+    } finally {
+        $pdo->rollBack();
+    }
+    $check($readEffects()===1&&$receiptCount()===$before+1,'Duplicate/conflicting/nested requests do not mutate state');
+    echo "Passed {$checks} disposable MySQL verified-event replay and atomic projection checks.\n";
 }finally{
-    // This script creates exactly one empty-test table, never a real site.
+    // Only disposable fixture tables are removed, never a real site.
+    $pdo->exec('DROP TABLE IF EXISTS ac_billing_test_effects');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
 }

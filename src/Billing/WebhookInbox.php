@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AdultCore\Billing;
 
 use PDO;
+use PDOException;
 use RuntimeException;
+use Throwable;
 
 /** Provider-neutral incoming event storage. Never grants entitlements on an unverified callback. */
 final class WebhookInbox
@@ -27,9 +29,17 @@ final class WebhookInbox
             || !preg_match('/^[a-f0-9]{64}$/D', $payloadHash)) {
             throw new RuntimeException('Invalid verified event metadata.');
         }
-        $s=$this->pdo->prepare('INSERT IGNORE INTO ac_billing_events (provider, event_id, event_type, payload_sha256, received_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())');
-        $s->execute([$provider,$eventId,$eventType,$payloadHash]);
-        if ($s->rowCount() === 1) return true;
+        $s=$this->pdo->prepare('INSERT INTO ac_billing_events (provider, event_id, event_type, payload_sha256, received_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())');
+        try {
+            $s->execute([$provider,$eventId,$eventType,$payloadHash]);
+            if ($s->rowCount() !== 1) throw new RuntimeException('Verified billing event was not persisted.');
+            return true;
+        } catch (PDOException $error) {
+            // Only a MySQL/MariaDB duplicate-key error can be a replay.
+            // Do not silently suppress truncation, constraint or other failures.
+            if (($error->errorInfo[0] ?? null) !== '23000'
+                || (int)($error->errorInfo[1] ?? 0) !== 1062) throw $error;
+        }
 
         // A retry is idempotent ONLY if it is byte-for-byte the same
         // verified event. Reusing the same provider event ID for different
@@ -37,9 +47,10 @@ final class WebhookInbox
         // MySQL's default collation can also equate distinct case-sensitive
         // provider IDs. Reject those collisions rather than acknowledging a
         // different event as a successfully processed retry.
-        $q = $this->pdo->prepare('SELECT provider,event_id,event_type,payload_sha256 FROM ac_billing_events WHERE provider=? AND event_id=? LIMIT 1');
+        $q = $this->pdo->prepare('SELECT provider,event_id,event_type,payload_sha256 FROM ac_billing_events WHERE provider=? AND event_id=? LIMIT 1 FOR UPDATE');
         $q->execute([$provider,$eventId]);
         $prior = $q->fetch(PDO::FETCH_ASSOC);
+        $q->closeCursor();
         if (!is_array($prior) || !is_string($prior['provider'] ?? null)
             || !is_string($prior['event_id'] ?? null)
             || !hash_equals($prior['provider'], $provider)
@@ -51,6 +62,41 @@ final class WebhookInbox
             throw new RuntimeException('Conflicting verified billing event replay.');
         }
         return false;
+    }
+
+    /**
+     * Trusted internal adapter boundary for NEW verified events only.
+     * The caller must independently validate the provider signature, freshness,
+     * product/customer identity, amount/currency and lifecycle semantics.
+     * The projection is application-owned transactional DML on this same PDO;
+     * never pass request callbacks, run DDL, control transactions or call a
+     * payment provider from it. Existing receipt-only rows are not backfilled.
+     *
+     * False means an exact existing receipt, not a new entitlement grant.
+     * No payment processing or provider verification is performed here.
+     * @param callable(PDO):void $apply
+     */
+    public function recordAndApplyVerified(string $provider, string $eventId, string $eventType,
+        string $payloadHash, callable $apply): bool
+    {
+        if ($this->pdo->inTransaction() || $this->pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION) {
+            throw new RuntimeException('Verified billing projection requires an idle exception-mode connection.');
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $created=$this->recordVerified($provider,$eventId,$eventType,$payloadHash);
+            if ($created) {
+                $apply($this->pdo);
+                if (!$this->pdo->inTransaction()) {
+                    throw new RuntimeException('Trusted billing projection violated transaction ownership.');
+                }
+            }
+            $this->pdo->commit();
+            return $created;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
     }
 
     public static function migrate(PDO $pdo): void
