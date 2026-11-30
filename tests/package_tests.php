@@ -409,7 +409,7 @@ try {
         expectRefusal('Signed Lite site cannot approve Pro guest',fn()=>$store->setProGuestGrant('wasm-fixture','1.0.0',$guestDigest,true,$guestCaps,'example.test'));
         $proSku=\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE;
         file_put_contents($root.'/config/license.php','<?php return '.var_export([
-            'key'=>'ABCD-EF12-3456-7890','domain'=>'example.test','sku'=>$proSku,'edition'=>'pro','term'=>'once'
+            'license_key'=>'ABCD-EF12-3456-7890','domain'=>'example.test','sku'=>$proSku,'edition'=>'pro','term'=>'once'
         ],true).';');
         file_put_contents($installedState,\AdultCore\Installer\InstallationState::encode('pro',$siteSecret));
         file_put_contents($coreCache,\AdultCore\Licensing\LicenseState::encode(
