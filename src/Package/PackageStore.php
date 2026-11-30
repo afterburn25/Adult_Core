@@ -213,7 +213,7 @@ final class PackageStore
                         throw new RuntimeException('Package replacement interrupted; keep recovery files.');
                     }
                     $registry[$category][$id]['version']=$plan['proposed_version'];
-                    unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
+                    unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
                     if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
                     $this->writeRegistry($registry);
                     if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
@@ -263,7 +263,7 @@ final class PackageStore
                 throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
             }
             $registry[$category][$id]['version']=$old['version'];
-            unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
+            unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
             $this->writeRegistry($registry);
             if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
             self::removeDirectory($retired);
@@ -372,7 +372,7 @@ final class PackageStore
                 }
                 $verify($current,'to');$verify($destination,'from');
                 $registry[$category][$id]['version']=$j['to'];
-                unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings']);
+                unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
                 if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
                 $this->writeRegistry($registry);
                 if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
@@ -634,7 +634,7 @@ final class PackageStore
                     }
                 }
                 $registry[$category][$id]['enabled'] = false;
-                unset($registry[$category][$id]['admin_info_grant']);
+                unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['pro_guest_grant']);
                 if ($type === 'theme' && $registry['selected_theme'] === $id) {
                     $registry['selected_theme'] = null;
                 }
@@ -733,6 +733,90 @@ final class PackageStore
             }
             $this->writeRegistry($registry);
         });
+    }
+
+    /** CLI operator approval binds one exact signed guest generation. */
+    public function setProGuestGrant(string $id,string $version,string $digest,bool $allow,array $capabilities,string $host):void
+    {
+        if(PHP_SAPI!=='cli')throw new RuntimeException('Guest approval is console-only.');
+        $guard=\AdultCore\Release\SourceHttpRequestLock::enter($this->root);
+        if(!is_resource($guard))throw new RuntimeException('Installed site required.');
+        try {
+            $this->locked(function()use($id,$version,$digest,$allow,$capabilities,$host):void{
+                self::validateId($id);
+                $registry=$this->readRegistry();
+                $entry=$registry['modules'][$id]??null;
+                $manifest=$this->installedManifest('module',$id);
+                $actual=$this->adminInfoDigest($id);
+                if(!is_array($entry)||$entry['version']!==$version||$manifest['version']!==$version
+                    ||$entry['publisher']!==$manifest['publisher']||!ProGuestPackage::declared($manifest)
+                    ||!hash_equals($actual,$digest)){
+                    throw new RuntimeException('Guest generation changed; review package identity.');
+                }
+                if($allow){
+                    $this->assertProGuestSite($host);
+                    if(!$this->runtimeModuleReady($id,$registry,'pro',$capabilities))
+                        throw new RuntimeException('Current compatible enabled Pro guest required.');
+                    $registry['modules'][$id]['pro_guest_grant']=$actual;
+                }else{
+                    unset($registry['modules'][$id]['pro_guest_grant']);
+                }
+                $this->writeRegistry($registry);
+            });
+        }finally{fclose($guard);}
+    }
+
+    /**
+     * Experimental dispatch boundary. Only a trusted core caller may supply
+     * the transport and independently detected capabilities; never expose
+     * these parameters to HTTP. No production transport is registered yet.
+     * Hold the package and local maintenance locks through result verification
+     * so a cooperating disable/update cannot overlap the dispatch.
+     */
+    public function evaluateProGuest(string $id,array $args,array $capabilities,string $host,
+        #[\SensitiveParameter] string $key,callable $transport):bool
+    {
+        if(PHP_SAPI!=='cli')throw new RuntimeException('Experimental guest dispatch is console-only.');
+        $guard=\AdultCore\Release\SourceHttpRequestLock::enter($this->root);
+        if(!is_resource($guard))throw new RuntimeException('Installed site required.');
+        try {
+            return $this->locked(function()use($id,$args,$capabilities,$host,$key,$transport):bool{
+                self::validateId($id);
+                $this->assertProGuestSite($host);
+                $registry=$this->readRegistry();
+                if(!$this->runtimeModuleReady($id,$registry,'pro',$capabilities))
+                    throw new RuntimeException('Guest is not enabled or compatible.');
+                $manifest=$this->installedManifest('module',$id);
+                $actual=$this->adminInfoDigest($id);
+                if(!ProGuestPackage::declared($manifest)
+                    ||($registry['modules'][$id]['pro_guest_grant']??null)!==$actual){
+                    throw new RuntimeException('Current signed guest execution approval required.');
+                }
+                $guest=ProGuestPackage::read($this->directory.'/modules/'.$id,$manifest);
+                $request=ProGuestProtocol::request($guest,$args,$key);
+                $response=$transport($request);
+                if(!is_string($response))throw new RuntimeException('Invalid worker response.');
+                $result=ProGuestProtocol::verifyResult($request,$response,$key);
+                $this->assertProGuestSite($host);
+                if(!$this->runtimeModuleReady($id,$registry,'pro',$capabilities)
+                    ||!hash_equals($actual,$this->adminInfoDigest($id))){
+                    throw new RuntimeException('Guest authorization changed during dispatch.');
+                }
+                return $result;
+            });
+        }finally{fclose($guard);}
+    }
+
+    private function assertProGuestSite(string $host):void
+    {
+        if((new \AdultCore\Installer\InstallationGate($this->root))->status()!==\AdultCore\Installer\InstallationGate::READY)
+            throw new RuntimeException('Guest execution requires a ready site.');
+        $state=json_decode((string)file_get_contents($this->root.'/storage/install-state.json'),true,8,JSON_THROW_ON_ERROR);
+        $license=new \AdultCore\Licensing\LicenseManager($this->root,$this->licenseClient);
+        if(($state['edition']??null)!=='pro'||($license->config()['edition']??null)!=='pro'
+            ||$license->status($host)!=='valid'){
+            throw new RuntimeException('Guest execution requires a valid installed Pro license.');
+        }
     }
 
     /** Save an exact signed schema's complete set of local, nonsecret choices. */
