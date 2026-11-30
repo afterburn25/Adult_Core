@@ -90,11 +90,12 @@ final class AdminInfoExtension
     {
         if(!array_key_exists('admin_info_migration',$manifest))return [];
         $m=$manifest['admin_info_migration'];$schema=self::settingsSchema($manifest);
-        if(!is_array($m)||count($m)!==2||!is_string($m['from_version']??null)
+        if(!is_array($m)||!in_array(count($m),[2,3],true)||!is_string($m['from_version']??null)
             ||!preg_match('/^\d+\.\d+\.\d+$/D',$m['from_version'])
             ||!version_compare($m['from_version'],$manifest['version'],'<')
             ||!is_array($m['preserve']??null)||!array_is_list($m['preserve'])
-            ||count($m['preserve'])<1||count($m['preserve'])>4){
+            ||count($m['preserve'])>4
+            ||(count($m)===2&&count($m['preserve'])<1)){
             throw new RuntimeException('Invalid signed settings migration.');
         }
         $keys=[];
@@ -103,7 +104,29 @@ final class AdminInfoExtension
                 throw new RuntimeException('Invalid settings migration key.');
             $keys[]=$key;
         }
-        return ['from_version'=>$m['from_version'],'preserve'=>$keys];
+        $maps=[];
+        if(count($m)===3){
+            if(!is_array($m['map_choices']??null)||!array_is_list($m['map_choices'])
+                ||count($m['map_choices'])<1||count($m['map_choices'])>4){
+                throw new RuntimeException('Invalid bounded choice migration.');
+            }
+            foreach($m['map_choices'] as $rule){
+                if(!is_array($rule)||count($rule)!==4||!is_string($rule['key']??null)
+                    ||!isset($schema[$rule['key']])||isset($maps[$rule['key']])
+                    ||in_array($rule['key'],$keys,true)){
+                    throw new RuntimeException('Invalid or overlapping choice migration target.');
+                }
+                $from=self::text($rule['from']??null,80);
+                $to=self::text($rule['to']??null,80);
+                $oldLabel=self::text($rule['label']??null,80);
+                if($from===$to||$oldLabel!==$schema[$rule['key']]['label']
+                    ||!in_array($to,$schema[$rule['key']]['choices'],true)){
+                    throw new RuntimeException('Choice migration must match a declared label and destination.');
+                }
+                $maps[$rule['key']]=['from'=>$from,'to'=>$to,'label'=>$oldLabel];
+            }
+        }
+        return ['from_version'=>$m['from_version'],'preserve'=>$keys,'map_choices'=>$maps];
     }
 
     /** Pure bounded migration; no permission, script, SQL or secret is copied. */
@@ -120,6 +143,17 @@ final class AdminInfoExtension
             if(isset($prior['schema'][$key])&&$prior['schema'][$key]['label']===$schema[$key]['label']
                 &&in_array($prior['values'][$key],$schema[$key]['choices'],true)){
                 $values[$key]=$prior['values'][$key];
+            }
+        }
+        // A fixed enum mapping is the only additional executable migration
+        // operation. It can read one old value and set that same local key,
+        // never permissions, other modules, SQL, files or external state.
+        foreach($migration['map_choices'] as $key=>$rule){
+            if(isset($prior['schema'][$key])
+                &&$prior['schema'][$key]['label']===$rule['label']
+                &&in_array($rule['from'],$prior['schema'][$key]['choices'],true)
+                &&$prior['values'][$key]===$rule['from']){
+                $values[$key]=$rule['to'];
             }
         }
         return ['manifest_sha256'=>$newDigest,'values'=>self::settingsValues($schema,$values),
