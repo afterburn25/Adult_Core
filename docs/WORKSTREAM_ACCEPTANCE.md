@@ -1,3 +1,9 @@
+## Gate 8 — browser editor persistence (development)
+
+The disposable authenticated Chromium test now adds text and columns through the actual front-end editor and saves through its PHP form. A separate scenario uploads a synthetic private PNG through the existing HTTP fixture, then inserts it through the actual image library, exercises browser mouse-driven pointer capture for placement and resizing, saves and reloads the SQL-backed draft, and checks that the private image remains inaccessible publicly. These tests are CI candidates, not a real-host Lite/Pro acceptance or production certification.
+
+---
+
 ## Gate 8 — authenticated browser acceptance (development)
 
 The disposable MySQL HTTP integration optionally runs `AC_TEST_GATE8_BROWSER=1` using Node 22 and local Chromium. It navigates actual authenticated account, creator workspace and owner tier routes at 320, 390, 768 and 1280 pixels, checks real headings, form labels, member overflow, private draft filtering, anonymous refusal and keyboard activation of the shared skip link. Synthetic session cookies are passed privately over stdin to a fresh browser profile, never logged. All main landmarks are explicitly programmatically focusable. This covers real application rendering on a disposable loopback Lite installation, not real cPanel/VPS hosting, Pro purchase/playback, Firefox/Safari or a manual accessibility audit. Production Gate 8 remains open.
