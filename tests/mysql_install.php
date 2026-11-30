@@ -1939,6 +1939,26 @@ try {
         $pendingForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
         if(!str_contains($pendingForm,'awaiting provider confirmation')||str_contains($pendingForm,'<form'))
             throw new RuntimeException('Pending cancellation displayed as confirmed or repeatable action.');
+        \AdultCore\Billing\CancellationDispatch::migrate($pdo);
+        $dispatch=new \AdultCore\Billing\CancellationDispatch($pdo,true);
+        if((new \AdultCore\Billing\CancellationDispatch($pdo))->reserve($contract,'sandbox')!==null
+            ||$dispatch->reserve($contract,'wrong_provider')!==null
+            ||$dispatch->reserve(999999999,'sandbox')!==null)
+            throw new RuntimeException('Unauthorized cancellation dispatch reserved.');
+        $reservation=$dispatch->reserve($contract,'sandbox');
+        if(!is_array($reservation)||$reservation['subscription_ref']!=='fixture-subscription'
+            ||preg_match('/^[a-f0-9]{64}$/D',$reservation['idempotency_key'])!==1
+            ||$dispatch->reserve($contract,'sandbox')!==null)
+            throw new RuntimeException('Cancellation dispatch reservation not durable and unique.');
+        if($dispatch->complete($contract,str_repeat('0',64),true)
+            ||!$dispatch->complete($contract,$reservation['idempotency_key'],false)
+            ||$dispatch->complete($contract,$reservation['idempotency_key'],true)
+            ||$dispatch->reserve($contract,'sandbox')!==null)
+            throw new RuntimeException('Uncertain cancellation dispatch incorrectly retried or rewritten.');
+        if(!$strictPolicy->canView($videoMember,$contentId)
+            ||!str_contains(\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true),
+                'awaiting provider confirmation'))
+            throw new RuntimeException('Transport outcome changed access or confirmed cancellation.');
         $billing->applyVerifiedEndOfTerm('sandbox','fixture-nonrenewing',hash('sha256','fixture-nonrenewing'),
             'fixture-subscription','fixture-invoice',$from,$until);
         $confirmedForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
@@ -1955,6 +1975,7 @@ try {
             throw new RuntimeException('Refund failed to remove verified paid gallery access.');
         if($authorizeVideo()===null)throw new RuntimeException('Legacy local membership behavior changed.');
     }finally{
+        $pdo->exec('DROP TABLE IF EXISTS ac_cancellation_dispatch');
         $pdo->exec('DROP TABLE IF EXISTS ac_subscription_cancellation_requests');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscription_periods');
         $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscriptions');
