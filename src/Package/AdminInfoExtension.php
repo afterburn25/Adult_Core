@@ -11,6 +11,7 @@ use RuntimeException;
 final class AdminInfoExtension
 {
     public const API='admin-info-v1';
+    public const RULE_API='admin-info-v2';
     public const PATH='extension.json';
     // Match the shared bounded capture reader; never expand its security limit.
     public const MAX_BYTES=4096;
@@ -21,7 +22,7 @@ final class AdminInfoExtension
             if(array_key_exists('admin_info_settings',$manifest)||array_key_exists('admin_info_migration',$manifest))throw new RuntimeException('Settings require a signed extension API.');
             return false;
         }
-        if($manifest['type']!=='module'||$manifest['extension_api']!==self::API){
+        if($manifest['type']!=='module'||!in_array($manifest['extension_api'],[self::API,self::RULE_API],true)){
             throw new RuntimeException('Unsupported signed extension API.');
         }
         self::digest($manifest);
@@ -134,23 +135,55 @@ final class AdminInfoExtension
         throw new RuntimeException('Signed extension descriptor is missing.');
     }
 
-    public static function decode(string $raw): array
+    public static function decode(string $raw,array $manifest=[]): array
     {
         if(strlen($raw)>self::MAX_BYTES)throw new RuntimeException('Extension descriptor too large.');
         try{$data=json_decode($raw,true,8,JSON_THROW_ON_ERROR);}
         catch(\JsonException){throw new RuntimeException('Invalid extension descriptor JSON.');}
-        if(!is_array($data)||count($data)!==3||($data['schema']??null)!==self::API
+        $api=$manifest['extension_api']??self::API;
+        if(!is_array($data)||count($data)!==3||($data['schema']??null)!==$api
+            ||!in_array($api,[self::API,self::RULE_API],true)
             ||!is_array($data['items']??null)||!array_is_list($data['items'])
             ||count($data['items'])<1||count($data['items'])>6){
             throw new RuntimeException('Invalid extension descriptor schema.');
         }
         $title=self::text($data['title']??null,120);
         $items=[];
+        $settings=self::settingsSchema($manifest);
         foreach($data['items'] as $item){
-            if(!is_array($item)||count($item)!==2)throw new RuntimeException('Invalid extension information row.');
-            $items[]=['label'=>self::text($item['label']??null,80),'value'=>self::text($item['value']??null,400)];
+            if(!is_array($item)||!in_array(count($item),$api===self::RULE_API?[2,3]:[2],true))
+                throw new RuntimeException('Invalid extension information row.');
+            $row=['label'=>self::text($item['label']??null,80),'value'=>self::text($item['value']??null,400)];
+            if(count($item)===3){
+                $condition=$item['when']??null;
+                if(!is_array($condition)||count($condition)!==2
+                    ||!is_string($condition['setting']??null)
+                    ||!isset($settings[$condition['setting']])
+                    ||!in_array($condition['equals']??null,$settings[$condition['setting']]['choices'],true)){
+                    throw new RuntimeException('Unsupported extension rule; use a declared setting and exact signed choice.');
+                }
+                $row['when']=['setting'=>$condition['setting'],'equals'=>$condition['equals']];
+            }
+            $items[]=$row;
         }
         return ['title'=>$title,'items'=>$items];
+    }
+
+    /**
+     * Execute only fixed equality tests over validated, owner-selected enums.
+     * No expression interpreter, loops supplied by a package, arbitrary input,
+     * system calls, database access, or side effects. Conditions are not output.
+     */
+    public static function evaluate(array $panel,array $manifest,array $values):array
+    {
+        $values=self::settingsValues(self::settingsSchema($manifest),$values);
+        $items=[];
+        foreach($panel['items'] as $item){
+            $condition=$item['when']??null;
+            if($condition!==null&&($values[$condition['setting']]??null)!==$condition['equals'])continue;
+            $items[]=['label'=>$item['label'],'value'=>$item['value']];
+        }
+        return ['title'=>$panel['title'],'items'=>$items];
     }
 
     private static function text(mixed $value,int $max): string
@@ -167,6 +200,6 @@ final class AdminInfoExtension
         if(!self::declared($manifest)||is_link($directory.'/payload'))throw new RuntimeException('Extension descriptor unavailable.');
         $file=SourceStageVerifier::inspectPrivateFile($directory.'/payload/'.self::PATH,self::MAX_BYTES,true);
         if(!hash_equals(self::digest($manifest),$file['sha256']))throw new RuntimeException('Extension descriptor changed.');
-        return self::decode($file['bytes']);
+        return self::decode($file['bytes'],$manifest);
     }
 }
