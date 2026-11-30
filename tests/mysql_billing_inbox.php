@@ -154,9 +154,51 @@ try{
         &&$state('order-2')==='failed','Failure blocks payment attempt');
     $check($purchases->applyVerified('sandbox','purchase-failed-late','payment.confirmed',$hash,'order-2','payment-2',1599,'USD')
         &&$state('order-2')==='failed','Failed attempt cannot be revived by delayed confirmation');
-    echo "Passed {$checks} disposable MySQL billing event and purchase lifecycle checks.\n";
+    \AdultCore\Billing\SubscriptionLifecycle::migrate($pdo);
+    $subscriptions=new \AdultCore\Billing\SubscriptionLifecycle($pdo);
+    $subscriptions->register('sandbox','sub-1',17,2,999,'USD');
+    $subscriptions->register('sandbox','sub-2',18,2,999,'USD');
+    $start='2026-01-01 00:00:00';$end='2026-02-01 00:00:00';$renew='2026-03-01 00:00:00';
+    $now=new DateTimeImmutable('2026-01-15T00:00:00Z');
+    $next=new DateTimeImmutable('2026-02-15T00:00:00Z');
+    $subscriptions->registerPeriod('sandbox','sub-1','invoice-1',$start,$end);
+    $check(!$subscriptions->hasPaidPeriod(17,2,$now),'Pending subscription denies access');
+    $refuse(static fn()=> $subscriptions->registerPeriod('sandbox','sub-1','overlap',$start,$renew),'Overlapping period refused');
+    $refuse(static fn()=> $subscriptions->registerPeriod('sandbox','sub-2','invoice-1',$start,$end),'Duplicate payment across contracts refused');
+    $refuse(static fn()=> $subscriptions->registerPeriod('sandbox','sub-1','bad-date','2026-02-30 00:00:00',$renew),'Invalid UTC date refused');
+    $n=$receiptCount();
+    $refuse(static fn()=> $subscriptions->applyVerifiedPeriod('sandbox','sub-mismatch','subscription.payment.confirmed',$hash,'sub-1','invoice-1',$start,$end,998,'USD'),'Mismatched amount refused');
+    $check($receiptCount()===$n&&!$subscriptions->hasPaidPeriod(17,2,$now),'Mismatch leaves neither receipt nor access');
+    $apply=static fn(string $event,string $type,string $payment,string $from,string $until)=>
+        $subscriptions->applyVerifiedPeriod('sandbox',$event,'subscription.payment.'.$type,$hash,'sub-1',$payment,$from,$until,999,'USD');
+    $check($apply('sub-confirm','confirmed','invoice-1',$start,$end)&&$subscriptions->hasPaidPeriod(17,2,$now),'Confirmed period grants payment predicate');
+    $check(!$apply('sub-confirm','confirmed','invoice-1',$start,$end),'Exact event retry idempotent');
+    $check(!$subscriptions->hasPaidPeriod(18,2,$now)&&!$subscriptions->hasPaidPeriod(17,3,$now),'Member and tier isolation');
+    $check(!$subscriptions->hasPaidPeriod(17,2,new DateTimeImmutable('2026-02-01T00:00:00Z')),'Expiry boundary exclusive');
+    $subscriptions->registerPeriod('sandbox','sub-1','invoice-2',$end,$renew);
+    $check(!$subscriptions->hasPaidPeriod(17,2,$next),'Unpaid renewal denied');
+    $check($apply('sub-renew','confirmed','invoice-2',$end,$renew)&&$subscriptions->hasPaidPeriod(17,2,$next),'Confirmed renewal grants only its paid period');
+    $check($apply('sub-refund','refunded','invoice-1',$start,$end)&&!$subscriptions->hasPaidPeriod(17,2,$now)
+        &&$subscriptions->hasPaidPeriod(17,2,$next),'Refund affects its own period only');
+    $check($apply('sub-late','confirmed','invoice-1',$start,$end)&&!$subscriptions->hasPaidPeriod(17,2,$now),'Late confirmation cannot revive refund');
+    $check($apply('sub-chargeback','chargeback','invoice-2',$end,$renew)&&!$subscriptions->hasPaidPeriod(17,2,$next),'Chargeback denies renewal');
+    $subscriptions->registerPeriod('sandbox','sub-1','invoice-3',$renew,'2026-04-01 00:00:00');
+    $check($subscriptions->applyVerifiedCancellation('sandbox','sub-cancel',$hash,'sub-1'),'Verified immediate cancellation');
+    $check($apply('sub-post-cancel','confirmed','invoice-3',$renew,'2026-04-01 00:00:00')
+        &&!$subscriptions->hasPaidPeriod(17,2,new DateTimeImmutable('2026-03-15T00:00:00Z')),'Cancellation cannot be revived');
+    $refuse(static fn()=> $subscriptions->registerPeriod('sandbox','sub-1','invoice-4','2026-04-01 00:00:00','2026-05-01 00:00:00'),'Canceled contract rejects additional periods');
+    $subscriptions->registerPeriod('sandbox','sub-2','invoice-other',$start,$end);
+    $check($subscriptions->applyVerifiedPeriod('sandbox','sub-other','subscription.payment.confirmed',$hash,'sub-2','invoice-other',$start,$end,999,'USD')
+        &&$subscriptions->hasPaidPeriod(18,2,$now),'Unrelated contract remains independent');
+    $pdo->beginTransaction();
+    try{$check(!$subscriptions->hasPaidPeriod(18,2,$now),'Stale transaction denies subscription predicate');}
+    finally{$pdo->rollBack();}
+    echo "Passed {$checks} disposable MySQL billing, purchase and subscription lifecycle checks.\n";
+
 }finally{
     // Only disposable fixture tables are removed, never a real site.
+    $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscription_periods');
+    $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscriptions');
     $pdo->exec('DROP TABLE IF EXISTS ac_purchase_intents');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_test_effects');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
