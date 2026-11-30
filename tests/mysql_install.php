@@ -1959,8 +1959,39 @@ try {
             ||!str_contains(\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true),
                 'awaiting provider confirmation'))
             throw new RuntimeException('Transport outcome changed access or confirmed cancellation.');
-        $billing->applyVerifiedEndOfTerm('sandbox','fixture-nonrenewing',hash('sha256','fixture-nonrenewing'),
-            'fixture-subscription','fixture-invoice',$from,$until);
+        $reconciliation=new \AdultCore\Billing\CancellationReconciliation($pdo,true);
+        $queue=$reconciliation->unresolved('sandbox');
+        if(!is_array($queue)||count($queue['items'])!==1||$queue['next']!==null
+            ||$queue['items'][0]['contract_id']!==$contract
+            ||$queue['items'][0]['status']!=='uncertain_needs_reconciliation'
+            ||array_key_exists('dispatch_key',$queue['items'][0])
+            ||array_key_exists('subscription_ref',$queue['items'][0])
+            ||$reconciliation->unresolved('wrong_provider')['items']!==[]
+            ||$reconciliation->unresolved('sandbox',$contract)['items']!==[]
+            ||$reconciliation->unresolved('sandbox',0,101)!==null
+            ||(new \AdultCore\Billing\CancellationReconciliation($pdo))->unresolved('sandbox')!==null)
+            throw new RuntimeException('Cancellation reconciliation queue scope invalid.');
+        $identity=$reconciliation->identity($contract,'sandbox');
+        if(!is_array($identity)||$identity['subscription_ref']!=='fixture-subscription'
+            ||$identity['dispatch_key']!==$reservation['idempotency_key']
+            ||$reconciliation->identity($contract,'wrong_provider')!==null)
+            throw new RuntimeException('Private reconciliation identity mismatch.');
+        $confirm=static fn(string $key,string $subscription)=>$reconciliation->confirmEndOfTerm(
+            $contract,'sandbox',$key,$subscription,'fixture-nonrenewing',hash('sha256','fixture-nonrenewing'),
+            'fixture-invoice',$from,$until);
+        foreach([[str_repeat('0',64),'fixture-subscription'],[$identity['dispatch_key'],'other-subscription']] as [$badKey,$badSubscription]){
+            $refused=false;
+            try{$confirm($badKey,$badSubscription);}catch(RuntimeException){$refused=true;}
+            if(!$refused)throw new RuntimeException('Wrong reconciliation identity accepted.');
+        }
+        if(!$strictPolicy->canView($videoMember,$contentId)||count($reconciliation->unresolved('sandbox')['items'])!==1)
+            throw new RuntimeException('Invalid reconciliation changed contract state.');
+        if(!$confirm($identity['dispatch_key'],$identity['subscription_ref'])
+            ||!$confirm($identity['dispatch_key'],$identity['subscription_ref'])
+            ||$reconciliation->unresolved('sandbox')['items']!==[]
+            ||$dispatch->reserve($contract,'sandbox')!==null)
+            throw new RuntimeException('Verified reconciliation did not resolve durable request idempotently.');
+
         $confirmedForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
         if(!str_contains($confirmedForm,'Nonrenewal recorded')||!$strictPolicy->canView($videoMember,$contentId))
             throw new RuntimeException('Provider confirmed nonrenewal did not preserve paid term.');
