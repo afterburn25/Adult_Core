@@ -31,6 +31,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='ac-gate8-pro-') as tmp:
         root=Path(tmp)/'site'
         shutil.copytree(ROOT,root)
+        # Match the packaged installer fixture: owner-only private storage.
+        # Checkout permissions (0755) are not suitable for Pro media custody.
+        (root/'storage').chmod(0o700)
         token=secrets.token_urlsafe(42)
         env=dict(os.environ,AFTERBURN_PRO_AGENT_TOKEN=token)
         agent=subprocess.Popen([sys.executable,str(root/'scripts/pro-agent-demo.py')],
@@ -153,6 +156,54 @@ def main():
             dest.chmod(0o600)
             with opener.open(origin+endpoint,timeout=12) as response:
                 assert response.read(388934)==runtime
+            # Confirm the disposable member through the actual one-time HTTP flow.
+            email_token=subprocess.check_output(fixture+['issue-email'],cwd=root,env=env,text=True).strip()
+            assert re.fullmatch('[a-f0-9]{64}',email_token)
+            confirmation=require('/members/email/confirm?token='+email_token)
+            require('/members/email/confirm',200,{'csrf':field(confirmation,'csrf','[a-f0-9]{64}'),'token':email_token})
+            bundle,download=secrets.token_hex(20),secrets.token_hex(20)
+            work=root/'storage/pro-video-work'
+            work.mkdir(mode=0o700,exist_ok=True)
+            stage=work/(bundle+'.hls')
+            stage.mkdir(mode=0o700)
+            for variant in ('low','high'):
+                (stage/variant).mkdir(mode=0o700)
+            ffmpeg=['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi',
+                    '-i','testsrc2=size=320x180:rate=30','-t','8','-c:v','libx264',
+                    '-pix_fmt','yuv420p','-threads','1','-g','60','-keyint_min','60','-sc_threshold','0','-an']
+            subprocess.run(ffmpeg+['-f','hls','-hls_time','2','-hls_playlist_type','vod','-hls_flags','independent_segments',
+                            '-hls_segment_filename',str(stage/'low/seg-%05d.ts'),str(stage/'low/index.m3u8')],
+                           timeout=30,check=True)
+            for file in (stage/'low').iterdir():
+                shutil.copyfile(file,stage/'high'/file.name)
+            assert len(list((stage/'low').glob('*.ts')))==4
+            (stage/'master.m3u8').write_text('#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=320x180\nhigh/index.m3u8\n')
+            mp4=work/(download+'.mp4')
+            subprocess.run(ffmpeg+['-movflags','+faststart',str(mp4)],timeout=30,check=True)
+            for file in stage.rglob('*'):
+                if file.is_file():
+                    file.chmod(0o600)
+            mp4.chmod(0o600)
+            pattern=['php','tests/gate8_pro_pattern_fixture.php']
+            ids=json.loads(subprocess.check_output(pattern+['stage',bundle,download],cwd=root,env=env,text=True,timeout=30))
+            gallery='/members/library/'+str(ids['content'])
+            master='/video/'+str(ids['asset'])+'/master.m3u8'
+            html=require(gallery)
+            assert 'data-private-hls' in html and master in html and 'hls-runtime.js' in html
+            assert bundle not in html and download not in html
+            assert require(master)=='#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x180\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=320x180\nhigh/index.m3u8\n'
+            cookies=[{'name':c.name,'value':c.value,'path':c.path} for c in jar
+                     if c.domain in ('127.0.0.1','127.0.0.1.local')]
+            subprocess.run(['node',str(root/'tests/gate8_authenticated_browser.mjs')],
+                           input=json.dumps({'origin':origin,'cookies':cookies,'mode':'playback',
+                                             'gallery':gallery,'asset':ids['asset']}),
+                           text=True,cwd=root,env=env,timeout=120,check=True)
+            # The browser fixture already committed consent withdrawal during playback.
+            require(master,404)
+            require('/video/'+str(ids['asset'])+'/low/seg-00000.ts',404)
+            require(gallery,404)
+            print('PASS actual installed Pro generated HLS live consent revocation and subsequent HTTP denial.')
+            account=require('/members')
             require('/members/logout',303,{'csrf':field(account,'csrf','[a-f0-9]{64}')})
             require(endpoint,404)
             print('PASS installed Pro runtime exact bytes, tamper/mode refusal, logout and admin-only denial.')

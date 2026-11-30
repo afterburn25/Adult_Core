@@ -1,3 +1,9 @@
+## Gate 8 — installed Pro synthetic playback (development)
+
+An isolated disposable Pro installation with the exact pinned runtime generates eight seconds of geometric H.264 test patterns via FFmpeg. A test-only CLI scoped to the fresh loopback CI installation binds the sealed private HLS inventory and normalized MP4 through the real binding API. Synthetic member/consent records are strictly fixtures, not provider evidence. Chromium opens the real authenticated gallery, explicitly prepares the player, checks focus and responsive geometry, then decodes frames from actual authorized PHP delivery. The Chromium fixture holds a subsequent real segment request at the browser network boundary until frames decode, withdraws synthetic consent through the isolated CLI while playback is active, then releases the original request unchanged. It requires actual PHP HTTP 404, paused playback, cleared source and terminal unavailable status. Subsequent gallery, playlist and segment denial is checked independently. This cannot recall bytes already delivered to the browser. Firefox/Safari on actual hosts, real provider and merchant acceptance remain open. CI verification is pending.
+
+---
+
 ## Gate 8 — installed Pro runtime custody (development)
 
 The disposable license-selected Pro HTTP fixture now provisions the exact pinned HLS.js distribution outside public/, checks administrator-only and logged-out denial, authenticated exact-byte response and private/no-store/same-origin headers, rejects same-length tampering and nonprivate file modes, and checks that a pending member still receives an empty library. This tests actual installed application runtime delivery, not video entitlement or full browser playback. CI and real-host acceptance remain outstanding.
