@@ -26,6 +26,32 @@ final class PrivateVideoDelivery
     ) {}
 
     /**
+     * Internal purchase-only range delivery. No HTTP route or header parser.
+     * A trusted caller supplies an inclusive range and authenticated session.
+     * @param callable(string,int,int):void $emit bytes, offset, total bytes
+     */
+    public function deliverPurchasedRange(int $assetId,int $memberId,int $sessionGeneration,
+        int $start,int $end,callable $emit):void
+    {
+        if(!$this->allowVerifiedPurchases||$assetId<1||$memberId<1||$sessionGeneration<0
+            ||$start<0||$end<$start||$end-$start>=VideoAssetBinding::CHUNK)
+            throw new RuntimeException('Invalid or disabled purchased download request.');
+        $guard=ProWorkerExecutionGuard::enter($this->root);
+        try {
+            if((new LicenseManager($this->root))->status()!=='valid')
+                throw new RuntimeException('Current Pro license required for download.');
+            $policy=new PrivateVideoAccess($this->pdo,true);
+            $first=$policy->authorize($memberId,$sessionGeneration,$assetId,true);
+            if($first===null)throw new RuntimeException('Purchased download not authorized.');
+            $file=(new VideoAssetBinding($this->root,$this->pdo))->readDownloadRange($assetId,$start,$end);
+            if($policy->authorize($memberId,$sessionGeneration,$assetId,true)!==$first
+                ||(new LicenseManager($this->root))->status()!=='valid')
+                throw new RuntimeException('Purchased download authorization changed.');
+            $emit($file['bytes'],$file['offset'],$file['total_bytes']);
+        } finally { fclose($guard); }
+    }
+
+    /**
      * @param callable(string,string):void $emit Trusted, server-owned emitter
      */
     public function deliverHls(
