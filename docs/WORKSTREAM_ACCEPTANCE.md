@@ -1,3 +1,9 @@
+## Gate 5 — quarantined publication restoration (development evidence)
+
+Only an earlier `members`/`paid` publication in `quarantined / pending` may enter restoration. Owner/admin must renew human approval for pending images against current exact-byte clean receipts and for changed performer assertions. The final locked decision rechecks all media, roster evidence, reports, creator submission, open/retained creator takedowns, tier, title, visibility and current role, then audits restoration. Moderators, private drafts, rejected content, stale scans and retained creator takedowns are refused. Disposable MySQL/MariaDB exercises scanner-error and performer-revocation cycles. This is internal state-machine evidence, not an approved scanner/provider, lawful appeal/retention operation, real-host acceptance or independent signoff. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — signed exact-byte scanning and controlled first publication (development evidence)
 
 Additive m25 accepts a narrowly validated HMAC scanner assertion only over verified HTTPS and only when its SHA-256 matches the current private file. The immutable ledger rejects replay conflicts and stale decisions; callbacks cannot set an approved state. Owner/admin-only image and performer review are separate audited actions. First publication re-locks the draft and rechecks the exact file bytes, safe image policy, latest clean result, complete human-reviewed performer assertions, creator submission, reports, takedowns, tier and actor permission. Disposable MySQL/MariaDB covers tampering, role denial, publication, audit and immediate quarantine after a later infected decision. No approved scanner or real provider adapter is bundled, and restoration, videos, legal operations and hosted acceptance remain incomplete. Gate 5 remains OPEN; all ten gates remain OPEN.

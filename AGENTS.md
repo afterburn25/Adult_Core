@@ -1,3 +1,9 @@
+## Quarantined publication restoration remains a separate guarded decision — 2026-12-01
+
+`ModerationRepository` may restore only a previously published `members`/`paid` record from `quarantined / pending`. Keep renewed exact-byte clean image approval, changed performer-evidence approval and final restoration separate. Only active owner/admin actors hold `content.publish`; callbacks, moderators, report closure and takedown dispositions never restore. The final transaction must recheck all scans/media, the complete performer roster, reports, creator submission, open/retained creator takedowns, tier, title and visibility. Retained creator takedowns, rejected content and private drafts have no restoration path. Keep focused and disposable MySQL/MariaDB tests current and never treat this as external scanner/provider, legal, host or commercial acceptance. All ten gates remain OPEN.
+
+---
+
 ## Cooperative backup marker entry/exit locks source HTTP and signed Pro receipt writers — 2026-11-22
 
 New `src/Release/BackupMaintenanceAdmission.php` holds exclusive nonblocking `SourceHttpRequestLock` around ready-site backup marker creation and verified removal. It refuses if active dynamic PHP request or signed Pro receipt writer holds a shared lock; creates owner-only `storage/.backup-maintenance` marker with flush/fsync; retains damaged/replaced markers for manual recovery; does not claim Pro worker/DB writer quiescence. `scripts/backup-job.php` now calls `begin()`/`finish()`, still requires operator pause confirmations. Extended `tests/source_http_maintenance_tests.php` covers in-flight denial, Pro receipt intake while marker active, damaged marker and safe finish. ZIP release required inventory now includes the guard. Docs `docs/BACKUP_OPERATIONS.md`. All ten production workstreams remain OPEN.

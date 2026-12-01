@@ -266,6 +266,90 @@ final class ModerationRepository
         }
     }
 
+    /** Re-review one exact image while a previously published gallery is quarantined. */
+    public function approveQuarantinedImage(
+        int $mediaId,
+        int $actorId,
+        string $note,
+        PrivateMedia $storage,
+    ): void {
+        if ($mediaId<1) throw new RuntimeException('Invalid record ID.');
+        $note=self::validateNote($note);
+        $this->pdo->beginTransaction();
+        try {
+            $this->requirePublisher($actorId);
+            $lookup=$this->pdo->prepare('SELECT content_id FROM ac_media WHERE id=?');
+            $lookup->execute([$mediaId]);
+            $contentId=(int)$lookup->fetchColumn();
+            if ($contentId<1) throw new RuntimeException('Pending quarantined image not found.');
+            $this->lockRestorationOwner($contentId);
+            $q=$this->pdo->prepare('SELECT status,visibility,review_status FROM ac_content WHERE id=? FOR UPDATE');
+            $q->execute([$contentId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            $q=$this->pdo->prepare('SELECT private_storage_key,mime_type,review_status
+                FROM ac_media WHERE id=? AND content_id=? FOR UPDATE');
+            $q->execute([$mediaId,$contentId]);
+            $media=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || !is_array($media)
+                || $content['status']!=='quarantined'
+                || !in_array($content['visibility'],['members','paid'],true)
+                || $content['review_status']!=='pending' || $media['review_status']!=='pending'
+                || !PrivateMedia::validMime((string)$media['mime_type'])) {
+                throw new RuntimeException('Pending quarantined image not found.');
+            }
+            if (!(new MediaScanRegistry($this->pdo,$storage))->currentlyClean(
+                $mediaId,(string)$media['private_storage_key'],(string)$media['mime_type'])) {
+                throw new RuntimeException('A current signed clean scan for the exact private image is required.');
+            }
+            $this->assertRestorationCasesClear($contentId);
+            $this->pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")
+                ->execute([$mediaId]);
+            $this->audit($contentId,null,$actorId,'quarantined_image_approved',$note);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
+    /** Re-review changed independent age/consent evidence before restoration. */
+    public function approveQuarantinedPerformerRecord(int $performerId,int $actorId,string $note): void
+    {
+        if ($performerId<1) throw new RuntimeException('Invalid performer record.');
+        $note=self::validateNote($note);
+        $this->pdo->beginTransaction();
+        try {
+            $this->requirePublisher($actorId);
+            $lookup=$this->pdo->prepare('SELECT content_id FROM ac_performer_records WHERE id=?');
+            $lookup->execute([$performerId]);
+            $contentId=(int)$lookup->fetchColumn();
+            if ($contentId<1) throw new RuntimeException('Pending quarantined performer record not found.');
+            $this->lockRestorationOwner($contentId);
+            $q=$this->pdo->prepare('SELECT status,visibility,review_status FROM ac_content WHERE id=? FOR UPDATE');
+            $q->execute([$contentId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            $q=$this->pdo->prepare('SELECT verified_at,consent_at,review_status
+                FROM ac_performer_records WHERE id=? AND content_id=? FOR UPDATE');
+            $q->execute([$performerId,$contentId]);
+            $record=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || !is_array($record)
+                || $content['status']!=='quarantined'
+                || !in_array($content['visibility'],['members','paid'],true)
+                || $content['review_status']!=='pending' || $record['review_status']!=='pending'
+                || $record['verified_at']===null || $record['consent_at']===null) {
+                throw new RuntimeException('Complete pending quarantined performer evidence is required.');
+            }
+            $this->assertRestorationCasesClear($contentId);
+            $this->pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")
+                ->execute([$performerId]);
+            $this->audit($contentId,null,$actorId,'quarantined_performer_approved',$note);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
     /**
      * First publication only. Quarantined/rejected content must use a later,
      * independently reviewed restoration workflow and cannot enter here.
@@ -380,6 +464,105 @@ final class ModerationRepository
                 throw new RuntimeException('Private draft changed or is not eligible for first publication.');
             }
             $this->audit($contentId,null,$actorId,'content_published',$note);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
+    /**
+     * Restore only a previously published gallery after a complete fresh
+     * owner/admin review. Private drafts and rejected content cannot enter.
+     */
+    public function restoreQuarantinedContent(
+        int $contentId,
+        int $actorId,
+        string $expectedTitle,
+        string $expectedVisibility,
+        string $note,
+        PrivateMedia $storage,
+    ): void {
+        if ($contentId<1 || !in_array($expectedVisibility,['members','paid'],true)) {
+            throw new RuntimeException('Invalid controlled restoration request.');
+        }
+        $expectedTitle=self::validateTitle($expectedTitle);
+        $note=self::validateNote($note);
+        $this->pdo->beginTransaction();
+        try {
+            $this->requirePublisher($actorId);
+            $creatorPlan=$this->lockRestorationOwner($contentId);
+            $this->assertRestorationCasesClear($contentId);
+            $q=$this->pdo->prepare('SELECT title,status,visibility,review_status,tier_id,
+                requires_consent,expected_performers FROM ac_content WHERE id=? FOR UPDATE');
+            $q->execute([$contentId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || $content['status']!=='quarantined'
+                || $content['review_status']!=='pending'
+                || !hash_equals((string)$content['title'],$expectedTitle)
+                || !hash_equals((string)$content['visibility'],$expectedVisibility)
+                || (int)$content['requires_consent']!==1) {
+                throw new RuntimeException('Quarantined publication changed or is not eligible for restoration.');
+            }
+            if ($creatorPlan!==false && $creatorPlan!=='submitted') {
+                throw new RuntimeException('Creator content must be submitted for moderation before restoration.');
+            }
+            $tierId=$content['tier_id']===null?null:(int)$content['tier_id'];
+            if (($expectedVisibility==='members' && $tierId!==null)
+                || ($expectedVisibility==='paid' && $tierId===null)) {
+                throw new RuntimeException('Restoration visibility does not match the content tier.');
+            }
+            if ($tierId!==null) {
+                $tier=$this->pdo->prepare('SELECT 1 FROM ac_membership_tiers WHERE id=? AND is_active=1 LIMIT 1');
+                $tier->execute([$tierId]);
+                if (!$tier->fetchColumn()) throw new RuntimeException('An active paid tier is required for restoration.');
+            }
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_content_reports WHERE content_id=? AND status='open' LIMIT 1");
+            $q->execute([$contentId]);
+            if ($q->fetchColumn()) throw new RuntimeException('Open safety reports block restoration.');
+
+            $q=$this->pdo->prepare('SELECT id,private_storage_key,mime_type,review_status
+                FROM ac_media WHERE content_id=? ORDER BY id ASC FOR UPDATE');
+            $q->execute([$contentId]);
+            $media=$q->fetchAll(PDO::FETCH_ASSOC);
+            if ($media===[] || count($media)>40) {
+                throw new RuntimeException('A controlled gallery requires 1–40 reviewed images.');
+            }
+            $scans=new MediaScanRegistry($this->pdo,$storage);
+            foreach ($media as $asset) {
+                if ($asset['review_status']!=='approved'
+                    || !PrivateMedia::validMime((string)$asset['mime_type'])
+                    || !$scans->currentlyClean((int)$asset['id'],(string)$asset['private_storage_key'],
+                        (string)$asset['mime_type'])) {
+                    throw new RuntimeException('Every quarantined image requires current scan and renewed human approval.');
+                }
+            }
+            $expected=(int)$content['expected_performers'];
+            if ($expected<1 || $expected>20) {
+                throw new RuntimeException('A complete declared performer roster is required.');
+            }
+            $q=$this->pdo->prepare('SELECT id,review_status,verified_at,consent_at
+                FROM ac_performer_records WHERE content_id=? ORDER BY id ASC FOR UPDATE');
+            $q->execute([$contentId]);
+            $performers=$q->fetchAll(PDO::FETCH_ASSOC);
+            $complete=count($performers)===$expected;
+            foreach ($performers as $performer) {
+                if ($performer['review_status']!=='approved'
+                    || $performer['verified_at']===null || $performer['consent_at']===null) {
+                    $complete=false;
+                    break;
+                }
+            }
+            if (!$complete) {
+                throw new RuntimeException('Every declared performer requires renewed verified, consented human approval.');
+            }
+            $q=$this->pdo->prepare("UPDATE ac_content SET status='published',review_status='approved'
+                WHERE id=? AND status='quarantined' AND visibility=? AND review_status='pending' AND title=?");
+            $q->execute([$contentId,$expectedVisibility,$expectedTitle]);
+            if ($q->rowCount()!==1) {
+                throw new RuntimeException('Quarantined publication changed or is not eligible for restoration.');
+            }
+            $this->audit($contentId,null,$actorId,'content_restored',$note);
             $this->pdo->commit();
         } catch (Throwable $error) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
@@ -530,6 +713,36 @@ final class ModerationRepository
     }
 
     /**
+     * Bounded pending-image queue for previously published, now quarantined
+     * galleries. These rows are never member-deliverable while quarantined.
+     * @return array{items:list<array<string,mixed>>,next:?int}
+     */
+    public function pendingRestorationImagesPage(?int $before=null): array
+    {
+        if ($before!==null && $before<1) {
+            throw new RuntimeException('Invalid restoration image queue cursor.');
+        }
+        $sql="SELECT m.id,m.content_id,c.title,c.visibility,m.mime_type,
+            (SELECT s.decision FROM ac_media_scan_receipts s WHERE s.media_id=m.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_decision,
+            (SELECT s.definitions_at FROM ac_media_scan_receipts s WHERE s.media_id=m.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_definitions_at,
+            (SELECT s.occurred_at FROM ac_media_scan_receipts s WHERE s.media_id=m.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_occurred_at
+            FROM ac_media m JOIN ac_content c ON c.id=m.content_id
+            WHERE m.review_status='pending' AND c.status='quarantined'
+                AND c.visibility IN ('members','paid') AND c.review_status='pending'";
+        if ($before!==null) $sql.=' AND m.id<?';
+        $q=$this->pdo->prepare($sql.' ORDER BY m.id DESC LIMIT 51');
+        $q->execute($before===null?[]:[$before]);
+        $rows=$q->fetchAll(PDO::FETCH_ASSOC);
+        $more=count($rows)>50;
+        if ($more) array_pop($rows);
+        return ['items'=>$rows,
+            'next'=>$more && $rows!==[] ? (int)$rows[count($rows)-1]['id'] : null];
+    }
+
+    /**
      * Private draft review summary, with only safe numeric record references.
      * Does not return private image keys, provider evidence, or member access.
      * The calling HTTP controller must enforce current moderator permissions.
@@ -578,7 +791,9 @@ final class ModerationRepository
         if ($before!==null && $before<1) {
             throw new RuntimeException('Invalid performer summary cursor.');
         }
-        $q=$this->pdo->prepare('SELECT p.id,p.content_id,p.review_status,p.verified_at,p.consent_at,c.title
+        $q=$this->pdo->prepare('SELECT p.id,p.content_id,p.review_status,p.verified_at,p.consent_at,c.title,
+                c.status AS content_status,c.visibility AS content_visibility,
+                c.review_status AS content_review_status
             FROM ac_performer_records p JOIN ac_content c ON c.id=p.content_id'
             .($before===null?'':' WHERE p.id<?')
             .' ORDER BY p.id DESC LIMIT 51');
@@ -822,10 +1037,45 @@ final class ModerationRepository
     private function requirePublisher(int $id): void
     {
         if ($id<1) throw new RuntimeException('Owner or administrator publication permission required.');
-        $q=$this->pdo->prepare("SELECT role FROM ac_users WHERE id=? AND status='active' LIMIT 1");
+        $q=$this->pdo->prepare("SELECT role FROM ac_users WHERE id=? AND status='active' LIMIT 1 FOR UPDATE");
         $q->execute([$id]);
         if (!RolePolicy::allows((string)$q->fetchColumn(),'content.publish')) {
             throw new RuntimeException('Owner or administrator publication permission required.');
+        }
+    }
+
+    /**
+     * Match creator operations' plan -> takedown -> content lock order.
+     * Returns false when the content is not creator-mapped.
+     */
+    private function lockRestorationOwner(int $contentId): string|false
+    {
+        $q=$this->pdo->prepare('SELECT creator_draft_id FROM ac_creator_content
+            WHERE content_id=? LIMIT 1');
+        $q->execute([$contentId]);
+        $creatorDraftId=$q->fetchColumn();
+        if ($creatorDraftId===false) return false;
+        $creatorDraftId=(int)$creatorDraftId;
+        $q=$this->pdo->prepare('SELECT status FROM ac_creator_drafts WHERE id=? FOR UPDATE');
+        $q->execute([$creatorDraftId]);
+        $status=$q->fetchColumn();
+        if (!is_string($status)) {
+            throw new RuntimeException('Creator content ownership is unavailable.');
+        }
+        $q=$this->pdo->prepare('SELECT id FROM ac_creator_takedown_cases
+            WHERE creator_draft_id=? ORDER BY id ASC FOR UPDATE');
+        $q->execute([$creatorDraftId]);
+        $q->fetchAll(PDO::FETCH_COLUMN);
+        return $status;
+    }
+
+    private function assertRestorationCasesClear(int $contentId): void
+    {
+        $q=$this->pdo->prepare("SELECT status FROM ac_creator_takedown_cases
+            WHERE content_id=? AND status IN ('open','retained') ORDER BY id ASC LIMIT 1 FOR UPDATE");
+        $q->execute([$contentId]);
+        if ($q->fetchColumn()!==false) {
+            throw new RuntimeException('An active or retained creator takedown blocks restoration.');
         }
     }
 

@@ -1,3 +1,9 @@
+## Quarantined publication restoration boundary — 2026-12-01
+
+No external callback or report resolution can restore delivery. Only active owner/admin actors may renew human approval for current exact-byte clean images and complete performer assertions, then request a separate atomic restoration of previously published member/paid content. The transaction rejects private/rejected records, changed title/visibility, open reports, open or retained creator takedowns, unsubmitted creator plans, inactive tiers, stale/tampered scans and incomplete evidence. Moderation previews remain authenticated, private and no-store. This is defense-in-depth state control, not provider, legal or production security certification.
+
+---
+
 ## Read-only licensing staging diagnostic (0.8.10)
 
 No customer license key appears on a command line, HTTP page, program output or CI fixture. Operator-supplied files must be private and outside the checkout. The audit permits only HTTPS Cajun Web Pro API endpoints; redirect/foreign hosts are refused, production host requires explicit secondary opt-in, and only three product/domain validation requests are made. This is a diagnostic, not proof of subscription renewal or financial settlement. Do not run on live customer accounts without owner authorization.

@@ -26,7 +26,7 @@ The adapter posts JSON (maximum 8 KiB) to `/webhooks/media-scan` with `X-AC-Time
 }
 ```
 
-Allowed decisions are `clean`, `infected`, and `error`. Events must be recent, definitions no older than seven days, and provider event IDs are idempotent only when every retained field is identical. A later event governs across configured providers; stale or conflicting events are refused. Only a hash of the private provider reference is stored. A clean receipt is eligible for approval, publication and delivery for at most seven days; after either the scan or its definitions ages beyond that limit, those paths fail closed. A new decision against published content invalidates its approval and quarantines it; this increment deliberately has no restoration route.
+Allowed decisions are `clean`, `infected`, and `error`. Events must be recent, definitions no older than seven days, and provider event IDs are idempotent only when every retained field is identical. A later event governs across configured providers; stale or conflicting events are refused. Only a hash of the private provider reference is stored. A clean receipt is eligible for approval, publication, restoration and delivery for at most seven days; after either the scan or its definitions ages beyond that limit, those paths fail closed. A new decision against published content invalidates its approval and quarantines it; delivery cannot resume until the separate renewed-review workflow below succeeds.
 
 Before accepting a receipt, Adult Core locks the parent content and media record, locates the owner-only file, and requires its current SHA-256 to match the signed `object_sha256`. A clean decision returns an asset to pending human review; it never sets `approved`. An infected decision rejects the asset and quarantines non-rejected content. Any new decision invalidates prior publication approval as applicable.
 
@@ -48,10 +48,24 @@ First publication is one transaction and succeeds only when all of these remain 
 
 On success the content becomes `published / approved` with `members` or `paid` visibility, and `content_published` is appended to the private moderation audit. Member delivery continues to recheck account, email, age, performer consent, reports, moderation, entitlement, file type, private storage, latest clean scan decision and exact SHA-256 on every request. A same-type safe image substituted after publication is denied until separately scanned and reviewed again.
 
-A creator-owned plan remains withdrawable while no text-review decision has been made. If withdrawal follows first publication, it atomically quarantines the mapped gallery, returns non-rejected media to pending review, and audits `creator_plan_withdrawn` before reopening the text plan for editing. The first-publication path cannot restore that content later; restoration and re-review remain a separate unfinished workflow.
+A creator-owned plan remains withdrawable while no text-review decision has been made. If withdrawal follows first publication, it atomically quarantines the mapped gallery, returns non-rejected media to pending review, and audits `creator_plan_withdrawn` before reopening the text plan for editing. The first-publication path cannot restore that content; the plan must be resubmitted and the separate restoration path must pass.
+
+## Renewed review and restoration
+
+Only content that was already published and still retains `members` or `paid` visibility can enter restoration. Private drafts and rejected content have no restoration transition. A scanner result, verification result, report closure or takedown disposition never restores delivery automatically.
+
+While delivery is quarantined:
+
+- every pending image is available only through the authenticated no-store moderator preview and needs a latest, fresh, exact-byte `clean` result;
+- an active owner/admin must record a new image approval; moderators cannot;
+- a performer record invalidated by new or revoked evidence remains pending until both independent assertions are present and an owner/admin records a new approval;
+- an open **or retained** creator takedown blocks renewed approvals and restoration. A retained disposition means retain quarantine;
+- report closure merely removes an open-report blocker; it is not a restoration decision.
+
+The final `restoreQuarantinedContent()` transaction locks creator ownership and takedown state before the content and evidence rows. It requires the expected unchanged title and visibility, a still-submitted mapped creator plan, no open report, no open/retained creator takedown, an active matching paid tier when applicable, 1–40 currently clean and renewed-approved images, and an exact complete approved performer roster. It then changes only `quarantined / pending` to `published / approved` and appends `content_restored`. Delivery reuses all normal per-request entitlement, scan and exact-byte checks.
 
 ## Deliberate boundaries
 
-This path does not restore quarantined or rejected content, publish videos, collect identity documents, certify the scanner, satisfy jurisdictional recordkeeping, or implement notice/counter-notice and appeal. A scanner callback cannot override human review, and local human review cannot invent provider evidence. Do not create a self-issued HMAC adapter and call it independent scanning.
+This path does not restore rejected or never-published private content, publish videos, collect identity documents, certify the scanner, satisfy jurisdictional recordkeeping, or implement notice/counter-notice and appeal. A scanner callback cannot override human review, and local human review cannot invent provider evidence. Do not create a self-issued HMAC adapter and call it independent scanning.
 
-Run `php tests/media_scan_publication_tests.php` for focused contract checks. Disposable MySQL/MariaDB integration additionally exercises idempotency, conflicting events, exact-byte tampering, role denial, performer completeness, first publication, audit, and immediate delivery revocation after a later infected decision.
+Run `php tests/media_scan_publication_tests.php` for focused contract checks. Disposable MySQL/MariaDB integration additionally exercises idempotency, conflicting events, exact-byte tampering, role denial, performer completeness, first publication, scanner-error restoration, performer-revocation restoration, audit, and immediate delivery revocation after a later infected decision.

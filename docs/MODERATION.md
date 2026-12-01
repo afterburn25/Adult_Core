@@ -1,8 +1,14 @@
+## Quarantined publication re-review and restoration — 2026-12-01
+
+A gallery that was already published to `members` or `paid` visibility may be restored from quarantine only by an active owner/admin. Pending images appear in a separate private re-review queue and require a current exact-byte clean scan plus a renewed human decision. Changed performer assertions likewise return to pending and require both assertions plus renewed human review. The final restoration action rechecks the complete gallery and roster, open reports, creator-plan submission, active or retained creator takedowns, tier state, expected title/visibility and actor permission under locks. Report closure, scanner callbacks and verification callbacks never restore. Rejected/private content and moderators are ineligible. This is not a legal appeal or externally accepted operation; Gate 5 remains open.
+
+---
+
 ## Signed scanner evidence and controlled first publication — 2026-12-01
 
 After m25 is applied, `/webhooks/media-scan` can accept a contracted adapter's recent signed `clean`, `infected`, or `error` result only when the asserted SHA-256 matches the exact current private file. The callback cannot approve or publish. An active owner/admin must separately approve a currently clean image and separately approve each performer record after both independent age and consent assertions exist. Moderators retain quarantine/rejection/report permissions but do not have `content.publish`.
 
-First publication is limited to a still-private draft and rechecks the expected title, creator submission when mapped, 1–40 current clean and human-approved images, an exact complete performer roster, active tier rules, open reports, open creator takedowns, and current actor permission in one transaction. Quarantined or rejected content cannot use this path. A later infected scan rejects the asset and quarantines published content immediately. See `docs/MEDIA_SCAN_AND_PUBLICATION.md`. No approved scanner is bundled, and restoration, video, legal and hosted acceptance remain open.
+First publication is limited to a still-private draft and rechecks the expected title, creator submission when mapped, 1–40 current clean and human-approved images, an exact complete performer roster, active tier rules, open reports, open creator takedowns, and current actor permission in one transaction. Quarantined or rejected content cannot use this path. A later infected scan rejects the asset and quarantines published content immediately. See `docs/MEDIA_SCAN_AND_PUBLICATION.md`. A distinct prior-publication restoration flow now requires renewed review. No approved scanner is bundled, and video, legal and hosted acceptance remain open.
 
 ---
 
@@ -42,7 +48,7 @@ The admin moderation form may declare the number of depicted performers on an un
 
 ## Deliberate limitations / security review
 
-- Scan-bound image/performer approval and first publication are implemented only for active owner/admin actors after m25. They require independent assertion/scan evidence and cannot manufacture it. There is no restore/republication handler for quarantined or rejected content, no video publication path, and no claim of legal recordkeeping or provider acceptance.
+- Scan-bound image/performer approval, first publication and renewed restoration review are implemented only for active owner/admin actors after m25. They require independent assertion/scan evidence and cannot manufacture it. Restoration applies only to prior member/paid publications; rejected/private content remains ineligible. There is no video publication path and no claim of legal recordkeeping or provider acceptance.
 - Any pending account can report a content ID; this makes it easier to surface urgent safety issues but can be abused to quarantine content. Production needs email confirmation, signup/report abuse detection, trusted moderation escalation, appeal workflows, record retention and incident response.
 - `report_id`/`content_id` values are not sensitive, but repeated missing IDs receive a generic success response to minimize enumeration. Secure uploaded evidence should eventually be stored with strong access and retention controls, never exposed in the admin HTML or logs.
 - A closed report remains in the database; admin decisions are append-only. No deletion, automated moderation, account reinstatement, bundled independent verification/scanner provider, or external provenance certification is available.

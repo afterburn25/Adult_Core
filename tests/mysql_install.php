@@ -1837,6 +1837,17 @@ try {
     }
     $takedowns->resolve($caseOne,$moderatorId,'retained',
         'Quarantine retained while the local operator completes review.');
+    try {
+        $moderatorRepo->restoreQuarantinedContent($takedownContentId,(int)$valid['id'],
+            'Creator takedown content','members',
+            'A retained creator takedown must keep delivery quarantined.',new PrivateMedia($root));
+        throw new RuntimeException('Retained creator takedown allowed restoration.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Retained creator takedown allowed restoration.') throw $e;
+        if ($e->getMessage()!=='An active or retained creator takedown blocks restoration.') {
+            throw new RuntimeException('Retained creator takedown did not fail at the restoration case boundary.',0,$e);
+        }
+    }
     $caseTwo=$takedowns->request((int)$member['id'],$takedownDraftId,1,
         'Reject the retained content and every associated media record now.');
     $takedowns->resolve($caseTwo,(int)$valid['id'],'rejected',
@@ -2456,9 +2467,103 @@ try {
             ->fetchColumn()!==3) {
         throw new RuntimeException('Controlled first publication did not preserve required state and audit.');
     }
+
+    // A scanner error closes delivery but is not irreversible. Restoration
+    // requires a newer clean result, renewed owner review and a separate final
+    // atomic decision; neither a callback nor a moderator can restore it.
+    $errorScan=array_replace($cleanScan,[
+        'event_id'=>'error_scan_event_0002','decision'=>'error',
+        'reference'=>'scanner-job-reference-0002','occurred_at'=>time()-8,
+    ]);
+    if (!$scanRegistry->apply('approved_scanner',$errorScan)) {
+        throw new RuntimeException('Later scanner error was not recorded.');
+    }
+    $scanState=$pdo->query("SELECT status,review_status FROM ac_content WHERE id={$scanDraft}")
+        ->fetch(PDO::FETCH_ASSOC);
+    $restorationQueue=$moderation->pendingRestorationImagesPage();
+    if ($scanState!==['status'=>'quarantined','review_status'=>'pending']
+        || $pdo->query("SELECT review_status FROM ac_media WHERE id={$scanMedia}")->fetchColumn()!=='pending'
+        || $policy->canView((int)$member['id'],$scanDraft)
+        || !in_array($scanMedia,array_map(static fn(array $row): int=>(int)$row['id'],
+            $restorationQueue['items']),true)) {
+        throw new RuntimeException('Scanner error did not create a closed restoration review state.');
+    }
+    try {
+        $moderation->restoreQuarantinedContent($scanDraft,(int)$valid['id'],
+            'Controlled scanned gallery','members','Restore must wait for new clean review.',
+            new PrivateMedia($root));
+        throw new RuntimeException('Quarantined content restored without a new clean approval.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Quarantined content restored without a new clean approval.') throw $e;
+    }
+    $renewedClean=array_replace($cleanScan,[
+        'event_id'=>'clean_scan_event_0003','reference'=>'scanner-job-reference-0003',
+        'definitions_at'=>time()-60,'occurred_at'=>time()-7,
+    ]);
+    if (!$scanRegistry->apply('approved_scanner',$renewedClean)) {
+        throw new RuntimeException('New clean scanner decision was not recorded for restoration.');
+    }
+    try {
+        $moderation->approveQuarantinedImage($scanMedia,$moderatorId,
+            'Moderator must not approve restoration evidence.',new PrivateMedia($root));
+        throw new RuntimeException('Moderator approved a quarantined image.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator approved a quarantined image.') throw $e;
+    }
+    $moderation->approveQuarantinedImage($scanMedia,(int)$valid['id'],
+        'New clean exact bytes were independently reviewed for restoration.',new PrivateMedia($root));
+    try {
+        $moderation->restoreQuarantinedContent($scanDraft,$moderatorId,
+            'Controlled scanned gallery','members','Moderator must not restore publication.',
+            new PrivateMedia($root));
+        throw new RuntimeException('Moderator restored quarantined content.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator restored quarantined content.') throw $e;
+    }
+    $moderation->restoreQuarantinedContent($scanDraft,(int)$valid['id'],
+        'Controlled scanned gallery','members',
+        'Owner confirmed the scanner-error restoration review was complete.',new PrivateMedia($root));
+    if (!$policy->canView((int)$member['id'],$scanDraft)) {
+        throw new RuntimeException('Complete scanner-error restoration did not reopen authorized delivery.');
+    }
+
+    // New performer evidence invalidates both prior performer approval and all
+    // media approval. Both must be renewed before a second restoration.
+    $consentRevoke=['event_id'=>'scanpub_consent_revoke_002','claim_type'=>'performer_consent',
+        'subject_id'=>$scanPerformer,'decision'=>'revoked','reference'=>'scanpub-consent-revoke-ref',
+        'occurred_at'=>time()-6];
+    if (!$registry->apply('approved_test',$consentRevoke)) {
+        throw new RuntimeException('Performer consent revocation was not recorded for restoration review.');
+    }
+    try {
+        $moderation->approveQuarantinedPerformerRecord($scanPerformer,(int)$valid['id'],
+            'Revoked evidence must not pass human re-review.');
+        throw new RuntimeException('Revoked performer evidence was approved for restoration.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Revoked performer evidence was approved for restoration.') throw $e;
+    }
+    $consentReverified=array_replace($consentRevoke,[
+        'event_id'=>'scanpub_consent_verify_003','decision'=>'verified',
+        'reference'=>'scanpub-consent-verify-ref','occurred_at'=>time()-5,
+    ]);
+    if (!$registry->apply('approved_test',$consentReverified)) {
+        throw new RuntimeException('Renewed performer consent was not recorded.');
+    }
+    $moderation->approveQuarantinedPerformerRecord($scanPerformer,(int)$valid['id'],
+        'Renewed independent performer consent was reviewed for restoration.');
+    $moderation->approveQuarantinedImage($scanMedia,(int)$valid['id'],
+        'Exact clean image bytes were re-reviewed after performer evidence changed.',new PrivateMedia($root));
+    $moderation->restoreQuarantinedContent($scanDraft,(int)$valid['id'],
+        'Controlled scanned gallery','members',
+        'Owner confirmed renewed performer and media review before restoration.',new PrivateMedia($root));
+    if (!$policy->canView((int)$member['id'],$scanDraft)
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$scanDraft} AND action='content_restored'")->fetchColumn()!==2) {
+        throw new RuntimeException('Performer-evidence restoration was not independently audited and reopened.');
+    }
     $infectedScan=array_replace($cleanScan,[
-        'event_id'=>'infected_scan_event_0002','decision'=>'infected',
-        'reference'=>'scanner-job-reference-0002','occurred_at'=>time(),
+        'event_id'=>'infected_scan_event_0004','decision'=>'infected',
+        'reference'=>'scanner-job-reference-0004','occurred_at'=>time()-1,
     ]);
     if (!$scanRegistry->apply('approved_scanner',$infectedScan)) {
         throw new RuntimeException('Later infected scanner decision was not recorded.');
