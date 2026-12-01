@@ -155,6 +155,33 @@ try{
         && $temporarilyUnavailable->lastAuthorityResponse()==='transient');
     $check('Temporary failure does not replace positive receipt', $manager->status('example.test')==='valid');
 
+    // A signed configuration may change during an outbound refresh (e.g.
+    // an independent operator recovery). Simulate only local synthetic keys,
+    // without contacting an issuer or weakening the actual replacement lock.
+    $licenseFile=$root.'/config/license.php';
+    $originalConfig=file_get_contents($licenseFile);
+    $originalCache=file_get_contents($root.'/storage/license-cache.json');
+    $changedRecord=$record;
+    $changedRecord['license_key']='BEEF-1234-5678-9012';
+    $changedCode='<?php return '.var_export($changedRecord,true).';';
+    foreach(['true','false'] as $answer){
+        $racing=new LicenseManager($root,new CajunWebClient(static function(string $payload)use($licenseFile,$changedCode,$answer):array{
+            file_put_contents($licenseFile,$changedCode);
+            if(function_exists('opcache_invalidate'))@opcache_invalidate($licenseFile,true);
+            return ['status'=>200,'body'=>'{"authorized":'.$answer.'}'];
+        }));
+        try{
+            $check('Changed license during refresh rejects old issuer result '.$answer,
+                $racing->status($domain,true)==='unavailable'&&$racing->lastAuthorityResponse()===null);
+            $check('Changed license cannot overwrite cache '.$answer,
+                file_get_contents($root.'/storage/license-cache.json')===$originalCache);
+        }finally{
+            file_put_contents($licenseFile,$originalConfig);
+            if(function_exists('opcache_invalidate'))@opcache_invalidate($licenseFile,true);
+        }
+    }
+
+
     $check('Site remains host locked to domain',$manager->status('other.example')==='domain_mismatch');
     foreach (['example.test:80', 'WWW.EXAMPLE.TEST:443', 'example.test:65535'] as $allowedHost) {
         $check('Runtime license accepts normalized hostname with valid port '.$allowedHost,
