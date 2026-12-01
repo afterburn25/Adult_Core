@@ -282,7 +282,7 @@ try {
                     noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
                     fieldsLabelled:fields.every(field=>field.labels?.length||field.getAttribute('aria-label')||field.getAttribute('aria-labelledby')),
                     text:main?.innerText||'',current:main?.querySelector('nav[aria-label="Filter private plans"] [aria-current="page"]')?.getAttribute('href'),
-                    noUpload:!main?.querySelector('input[type=file]')};
+                    privateUpload:!!main?.querySelector('form[enctype="multipart/form-data"] input[name="creator_image"][type="file"]')};
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
@@ -291,7 +291,8 @@ try {
             check(facts.fieldsLabelled,label+' labelled form controls');
             if(path==='/members')check(facts.text.includes('member@test.example')&&facts.text.includes('confirmed'),label+' signed-in account');
             if(path.startsWith('/members/creator'))check(facts.text.includes('Workspace overview')
-                &&facts.text.includes('Private <b>clip</b>')&&facts.current==='/members/creator?state=private'&&facts.noUpload,label+' own filtered private drafts');
+                &&facts.text.includes('Private <b>clip</b>')&&facts.current==='/members/creator?state=private'
+                &&facts.privateUpload,label+' own filtered private draft and controlled image intake');
             if(path==='/admin/tiers')check(facts.text.includes('Create tier label'),label+' owner tier controls');
             await evaluate('document.querySelector(".skip-link").focus()');
             check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),label+' skip link focus');

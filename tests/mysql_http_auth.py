@@ -1494,6 +1494,64 @@ def main():
             ensure('Creator dashboard shows own draft counts and quota',
                    'Workspace overview' in creator_home and '1 of 50 private plan slots used' in creator_home
                    and 'Editable drafts (1)' in creator_home)
+            creator_draft_id=private_id_match.group(1)
+            ensure('Private creator draft offers pending image intake only after it exists',
+                   'enctype="multipart/form-data"' in creator_home
+                   and 'name="action" value="upload_image"' in creator_home
+                   and 'name="creator_image"' in creator_home
+                   and 'Store privately for moderation' in creator_home)
+            def upload_creator_image(csrf_value, data, revision='1'):
+                boundary='ACCreatorPrivateImageBoundary'
+                fields=[('csrf',csrf_value),('action','upload_image'),
+                        ('draft_id',creator_draft_id),('revision',revision)]
+                parts=[]
+                for field,value in fields:
+                    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; '
+                                  f'name="{field}"\r\n\r\n{value}\r\n').encode())
+                parts.append((f'--{boundary}\r\nContent-Disposition: form-data; '
+                              'name="creator_image"; filename="creator-pending.png"\r\n'
+                              'Content-Type: image/png\r\n\r\n').encode()+data+b'\r\n')
+                parts.append(f'--{boundary}--\r\n'.encode())
+                request=urllib.request.Request(
+                    f'http://127.0.0.1:{port}/members/creator',data=b''.join(parts),
+                    headers={'Content-Type':f'multipart/form-data; boundary={boundary}'})
+                try: response=opener.open(request,timeout=HTTP_TIMEOUT)
+                except urllib.error.HTTPError as err: response=err
+                with response:
+                    return response.status,response.read().decode('utf-8',errors='replace')
+            code, _=upload_creator_image('bad-csrf',sample_png())
+            ensure('Creator image intake requires member CSRF',code == 403)
+            creator_metadata=b'CreatorGPS=private'
+            creator_chunk=(struct.pack('>I',len(creator_metadata))+b'tEXt'+creator_metadata
+                           +struct.pack('>I',zlib.crc32(b'tEXt'+creator_metadata)&0xffffffff))
+            clean_creator_png=sample_png()
+            code, refused_creator_media=upload_creator_image(
+                creator_csrf.group(1),clean_creator_png[:33]+creator_chunk+clean_creator_png[33:])
+            ensure('Creator image intake rejects embedded private metadata',
+                   code == 422 and 'Image contains metadata or an unsupported image structure.'
+                   in refused_creator_media)
+            code, _=upload_creator_image(creator_csrf.group(1),sample_png())
+            ensure('Creator can stage a valid image privately without approval',code == 303)
+            code, creator_home=req('/members/creator')
+            creator_content_match=re.search(r'Private media moderation record #(\d+)',creator_home)
+            ensure('Creator sees pending counts without storage paths or a public image URL',
+                   code == 200 and creator_content_match is not None
+                   and '1 pending' in creator_home and '/media/' not in creator_home
+                   and 'Nothing was approved or published.' not in creator_home)
+            creator_content_id=creator_content_match.group(1)
+            creator_media_id=subprocess.check_output(
+                php_fixture+['draft-media-id',creator_content_id],cwd=root,text=True).strip()
+            ensure('Creator image has a private pending database record',
+                   re.fullmatch(r'[1-9][0-9]*',creator_media_id) is not None)
+            code, creator_moderation=mod_req('/admin/moderation/draft/'+creator_content_id)
+            ensure('Moderator can inspect creator-owned pending media with no publish action',
+                   code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in creator_moderation
+                   and f'href="/admin/moderation/image/{creator_media_id}"' in creator_moderation
+                   and 'approve" type="submit"' not in creator_moderation
+                   and 'private_storage_key' not in creator_moderation)
+            status,_,public_creator_media=anonymous('/media/'+creator_media_id)
+            ensure('Creator pending media is denied to an anonymous request',
+                   status in (403,404) and public_creator_media == '')
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 # Transfer only disposable loopback session cookies to a fresh
                 # Chromium profile over stdin; never print the values.
@@ -1518,7 +1576,6 @@ def main():
                    and 'Private &lt;b&gt;clip&lt;/b&gt;' not in empty_filter)
             code, invalid_filter=req('/members/creator?state=unknown')
             ensure('Unknown workspace filter fails closed', code == 422)
-            creator_draft_id=private_id_match.group(1)
             code, stale=req('/members/creator',{
                 'csrf':creator_csrf.group(1),'action':'save_draft',
                 'draft_id':creator_draft_id,'revision':'999',
@@ -1570,6 +1627,8 @@ def main():
                 'draft_id':'','revision':'','title':'Attempt while suspended',
                 'summary':'Suspended creator cannot save another private draft.'})
             ensure('Suspended creator cannot write new drafts',code == 403)
+            code, _=upload_creator_image(creator_csrf.group(1),sample_png(),revision='2')
+            ensure('Suspended creator immediately loses private media intake',code == 403)
             code, stale_status=req('/admin/creators',{
                 'csrf':creator_token.group(1),'action':'restore',
                 'creator_id':creator_id,'revision':'1'})

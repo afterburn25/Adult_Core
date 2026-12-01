@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Creator\CreatorSchema;
+use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Auth\RolePolicy;
 
@@ -14,6 +15,8 @@ $ok=static function(bool $truth,string $description) use (&$checks):void {
     $checks++;
 };
 $ok(CreatorSchema::VERSION==='m13_local_creator_workspace_v1','Local additive migration ID');
+$ok(CreatorMediaSchema::VERSION==='m23_creator_private_media_intake_v1',
+    'Private creator media migration ID');
 $ok(LocalCreators::email(' Local.Member@Example.test ')==='local.member@example.test',
     'Owner selects local member by normalized email');
 $ok(LocalCreators::displayName('  My <Creator>  ')==='My <Creator>',
@@ -76,6 +79,8 @@ $ok(str_contains($source,"['archive','restore']")
     'Creator can archive/restore unsent text with event retention and no public transition');
 $ok(str_contains($member,'MemberSession::csrfValid')
     && str_contains($member,'CreatorSchema::VERSION')
+    && str_contains($member,'CreatorMediaSchema::installed')
+    && str_contains($member,'name="creator_image"')
     && !str_contains($member,'/members/creator/apply'),
-    'Member creator workspace is permissioned; there is no application route');
+    'Member creator workspace is permissioned with private intake and no application route');
 echo "Passed {$checks} self-hosted local creator checks.\n";

@@ -10,6 +10,8 @@ use AdultCore\Creator\CreatorDraftReview;
 use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
+use AdultCore\Creator\CreatorMediaIntake;
+use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Database\Connection;
 use AdultCore\Installer\InstallInput;
@@ -27,6 +29,7 @@ use AdultCore\Member\EmailDelivery;
 use AdultCore\Member\MemberSession;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Media\PrivateMedia;
 use AdultCore\Membership\MemberLibrary;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Pro\PrivateVideoAccess;
@@ -460,9 +463,9 @@ final class MemberController
     }
 
     /**
-     * Text-only drafts on the current customer's own website. A creator has
-     * to be enabled by the local site owner; there is no self-application,
-     * creator approval or publication endpoint.
+     * Private planning and pending image intake on this customer's website.
+     * A creator has to be enabled by the local site owner; there is no
+     * self-application, creator approval or publication endpoint.
      */
     private function creatorWorkspace(PDO $pdo,string $method,MemberAccounts $accounts): void
     {
@@ -492,7 +495,13 @@ final class MemberController
                 '<p>Ask your site owner to apply the private feedback history migration.</p>');
             return;
         }
+        if (!CreatorMediaSchema::installed($pdo)) {
+            $this->view(503,'Creator media setup required',
+                '<p>Ask your site owner to apply the private creator media migration.</p>');
+            return;
+        }
         $creators=new LocalCreators($pdo);
+        $mediaIntake=new CreatorMediaIntake($pdo);
         $profile=$creators->activeForMember((int)$member['id']);
         if ($profile===null) {
             $this->view(403,'Creator workspace unavailable',
@@ -507,6 +516,23 @@ final class MemberController
             }
             try {
                 $action=$_POST['action']??null;
+                if ($action==='upload_image') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $upload=$_FILES['creator_image']??null;
+                    if (!$id || !$version || !is_array($upload)
+                        || ($upload['error']??null)!==UPLOAD_ERR_OK
+                        || !is_string($upload['tmp_name']??null)
+                        || !is_uploaded_file($upload['tmp_name'])) {
+                        throw new RuntimeException('Choose an uploaded JPEG, PNG or WebP image.');
+                    }
+                    $mediaIntake->attachImage((int)$member['id'],(int)$id,(int)$version,
+                        $upload['tmp_name'],true,new PrivateMedia($this->root));
+                    $this->redirect('/members/creator?result=image_staged');
+                    return;
+                }
                 if ($action==='archive_draft' || $action==='restore_draft') {
                     $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
                         ['options'=>['min_range'=>1]]);
@@ -570,6 +596,14 @@ final class MemberController
                     'Only undecided submitted plans can be withdrawn.',
                     'Invalid private draft archive action.',
                     'Only unsent private plans can be archived or restored.',
+                    'Choose an uploaded JPEG, PNG or WebP image.',
+                    'Invalid private creator image upload.',
+                    'Only editable private plans accept media.',
+                    'Creator media draft is no longer accepting uploads.',
+                    'Private creator image limit reached.','Image type not allowed.',
+                    'Invalid or oversized image upload.','Image type or dimensions not allowed.',
+                    'Image contains metadata or an unsupported image structure.',
+                    'Private image could not be safely inspected.','Private storage unavailable.',
                 ];
                 $message=in_array($e->getMessage(),$allowed,true)
                     ? $e->getMessage():'Could not save your private draft.';
@@ -579,10 +613,10 @@ final class MemberController
             }
         }
         $html='<p class="intro">Welcome to your private creator workspace on THIS independently '
-            .'hosted website. Text-only planning drafts remain in your authenticated '
-            .'account and cannot be viewed through any public URL. '
-            .'No uploads, publishing, paid access, creator certification or independent '
-            .'age/performer consent verification is enabled here.</p>';
+            .'hosted website. Planning drafts and image intake remain private to your account '
+            .'and the local moderation team. Uploaded JPEG, PNG or WebP images are stored outside '
+            .'the public web root as pending evidence. No upload approves performers, publishes '
+            .'content, grants paid access or substitutes for independent age/consent verification.</p>';
         if (($_GET['result']??'')==='saved') {
             $html.='<p role="status">Private planning draft saved. Nothing was published.</p>';
         }
@@ -596,6 +630,10 @@ final class MemberController
             $html.='<p role="status">Your private draft archive state was saved. '
                 .'Plans and numeric audit history are retained.</p>';
         }
+        if (($_GET['result']??'')==='image_staged') {
+            $html.='<p role="status">Image stored privately for local moderation. '
+                .'Nothing was approved or published.</p>';
+        }
         $filter=$_GET['state']??'all';
         $labels=['all'=>'All plans','private'=>'Editable drafts','submitted'=>'Awaiting review',
             'changes'=>'Changes requested','rejected'=>'Rejected plans','archived'=>'Archived plans'];
@@ -605,6 +643,7 @@ final class MemberController
         }
         // Derive counts and filters from the same bounded member-scoped read.
         $drafts=$creators->ownDrafts((int)$member['id']);
+        $mediaSummaries=$mediaIntake->summaries((int)$member['id']);
         $counts=array_fill_keys(array_keys($labels),0);
         foreach($drafts as $draft){
             if(isset($counts[$draft['status']])&&$draft['status']!=='all'){
@@ -644,6 +683,28 @@ final class MemberController
             $editable=in_array($status,['private','changes'],true);
             $html.='<article class="panel"><h3>'.self::e((string)$draft['title']).'</h3>'
                 .'<p>Status: '.self::e($status).' (always unpublished).</p>';
+            $media=$mediaSummaries[(int)$draft['id']]??null;
+            if (is_array($media)) {
+                $html.='<p>Private media moderation record #'.(int)$media['content_id']
+                    .' · '.(int)$media['pending'].' pending · '.(int)$media['rejected'].' rejected'
+                    .' · Content state: '.self::e((string)$media['status']).' / '
+                    .self::e((string)$media['review_status']).'.</p>';
+            }
+            $mediaAccepting=$status==='private'
+                && (!is_array($media)
+                    || ($media['status']==='draft' && $media['review_status']==='pending'));
+            if ($mediaAccepting) {
+                $html.='<form method="post" action="/members/creator" enctype="multipart/form-data" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="upload_image">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<label>Pending private image<input type="file" name="creator_image" '
+                    .'accept="image/jpeg,image/png,image/webp" required></label>'
+                    .'<p class="muted">Maximum 8 MiB; embedded metadata and unsupported image structures are refused. '
+                    .'The moderation team can review or reject it, but cannot publish it from this intake.</p>'
+                    .'<button class="button-secondary">Store privately for moderation</button></form>';
+            }
             if ((string)($draft['review_note']??'')!=='') {
                 $html.='<p>Private moderator feedback: '.nl2br(self::e((string)$draft['review_note'])).'</p>';
             }

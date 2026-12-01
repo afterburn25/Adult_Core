@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Creator\CreatorMediaSchema;
+
+$checks=0;
+$ok=static function (bool $truth,string $description) use (&$checks): void {
+    if (!$truth) throw new RuntimeException('Creator media test: '.$description);
+    ++$checks;
+};
+
+$root=dirname(__DIR__);
+$schema=(string)file_get_contents($root.'/src/Creator/CreatorMediaSchema.php');
+$intake=(string)file_get_contents($root.'/src/Creator/CreatorMediaIntake.php');
+$member=(string)file_get_contents($root.'/src/Http/MemberController.php');
+$setup=(string)file_get_contents($root.'/src/Http/SiteAdminController.php');
+$contract=json_decode((string)file_get_contents(
+    $root.'/src/Database/release-schema-contract.json'),true,8,JSON_THROW_ON_ERROR);
+
+$ok(CreatorMediaSchema::VERSION==='m23_creator_private_media_intake_v1',
+    'Additive migration has a stable identifier');
+$ok(str_contains($schema,'creator_draft_id BIGINT UNSIGNED NOT NULL PRIMARY KEY')
+    && str_contains($schema,'content_id BIGINT UNSIGNED NOT NULL UNIQUE')
+    && str_contains($schema,'FOREIGN KEY (creator_draft_id) REFERENCES ac_creator_drafts(id)')
+    && str_contains($schema,'FOREIGN KEY (content_id) REFERENCES ac_content(id)'),
+    'One-to-one creator ownership bridge is enforced by foreign keys');
+$ok(str_contains($intake,'is_uploaded_file($temporaryPath)')
+    && str_contains($intake,"p.status='enabled'")
+    && str_contains($intake,"u.status IN ('pending','active')")
+    && str_contains($intake,'FOR UPDATE'),
+    'Upload admission rechecks an active confirmed creator and locks ownership state');
+$ok(str_contains($intake,"'draft','private','pending',1")
+    && str_contains($intake,"VALUES (?,?,?,'pending')")
+    && str_contains($intake,"'creator_image_staged'")
+    && !str_contains($intake,"UPDATE ac_content SET status='published'")
+    && !str_contains($intake,"review_status='approved'"),
+    'Intake creates only private pending records and has no approval or publication transition');
+$ok(str_contains($member,'enctype="multipart/form-data"')
+    && str_contains($member,'name="creator_image"')
+    && str_contains($member,'MemberSession::csrfValid')
+    && str_contains($member,'Draft changed; reload your workspace.')
+    && str_contains($member,'Nothing was approved or published.'),
+    'Member route is CSRF/revision bound and states its private pending boundary');
+$ok(str_contains($setup,'CreatorMediaSchema::migrate($pdo)')
+    && str_contains($setup,'Private creator media intake'),
+    'Site setup installs and reports the creator media migration');
+$ok(($contract['revision']??null)===2
+    && ($contract['declared_migrations']??null)===[CreatorMediaSchema::VERSION],
+    'Signed database contract declares the additive migration append-only');
+
+echo "Passed {$checks} private creator media boundary checks.\n";

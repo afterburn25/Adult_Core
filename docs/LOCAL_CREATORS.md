@@ -40,9 +40,15 @@ Adult_Core is **one downloadable, owner-installed application**. Each customer m
 
 ## Enable creator planning for a member
 
-After applying the additive Site setup migration, sign in as the owner or a local administrator and open **Admin → Local creators** (`/admin/creators`). Enter the **existing registered member's email address** (which must already be email-confirmed) and a creator display name. This enables a private, text-only planning workspace for that member on **this installation only**. No new login or password is needed; the member uses their existing authenticated account. This local assignment never changes `ac_users.role` or age-verification, consent, paid-entitlement or billing records.
+After applying the additive Site setup migrations, sign in as the owner or a local administrator and open **Admin → Local creators** (`/admin/creators`). Enter the **existing registered member's email address** (which must already be email-confirmed) and a creator display name. This enables a private planning workspace for that member on **this installation only**. No new login or password is needed; the member uses their existing authenticated account. This local assignment never changes `ac_users.role` or age-verification, consent, paid-entitlement or billing records.
 
-The enabled member opens **Member account → Manage your private creator drafts** (`/members/creator`). They can create or revise a limited number of plain-text private planning drafts using protected forms with CSRF and version checks. Creator drafts are stored only in the new `ac_creator_drafts` table. They are **not** entries in `ac_content`, are never rendered on public pages, have **no upload endpoint**, and cannot be displayed through any member gallery/media URL. Nothing is published by saving a creator draft.
+The enabled member opens **Member account → Manage your private creator drafts** (`/members/creator`). They can create or revise a limited number of plain-text private planning drafts using protected forms with CSRF and version checks. An editable private plan may also stage a JPEG, PNG or WebP through the controlled m23 intake. The plan remains in `ac_creator_drafts`; a one-to-one `ac_creator_content` bridge points to a separate `ac_content` record that always begins `draft / private / pending`, and its `ac_media` rows begin pending. The image is inspected and stored outside the public web root. The creator sees counts only—never storage keys or a public/member media URL. Nothing is published or approved by saving a draft or staging an image.
+
+## Stage a private image for moderation
+
+The upload form appears only on the creator's own editable `private` plan. Every request requires the authenticated member session, CSRF, exact plan revision, active local creator grant, confirmed email and nonsuspended member state; these conditions and ownership are rechecked under database locks. Existing private-media MIME, size, structure and embedded-metadata rules apply. Suspension immediately closes the workspace and new uploads. A local moderator can inspect or reject the pending media through the existing protected moderation detail and preview routes, but neither the creator intake nor moderator detail has an approval/publish action.
+
+This intake is deliberately incomplete for commercial release. It does not provide provider-backed age, identity or performer-consent verification, antivirus scanning, normalized re-encoding, safe publication, takedown case management or real-host operational acceptance.
 
 ## Owner suspension and audit
 
@@ -64,11 +70,11 @@ The additive `CreatorReviewSchema` migration runs after the local creator schema
 
 ## What this does not authorize
 
-This is an early local planning workspace, **not** a creator-verification or publishing system. Email confirmation does not prove legal age, identity, performer rights or consent. Real video/image uploads, image re-encoding and malware scanning, independent age/identity/consent provider checks, content review, safe publish and takedown controls, approved adult-content payment fulfillment, signed upgrades and real cPanel/VPS deployments **remain separate release blockers**. Do not expose adult media merely because a member has creator planning tools.
+This is an early local planning and private image-intake workspace, **not** a creator-verification or publishing system. Email confirmation does not prove legal age, identity, performer rights or consent. Video intake, image/video re-encoding and malware scanning, independent age/identity/consent provider checks, controlled publish and takedown controls, approved adult-content payment fulfillment, signed upgrades and real cPanel/VPS deployments **remain separate release blockers**. Do not expose adult media merely because a member has creator planning tools or a pending moderation record.
 
 ## Database and tests
 
-`CreatorSchema::migrate()` runs from Admin → Setup after the existing member and email migrations. It adds `ac_creator_profiles`, `ac_creator_drafts` and `ac_creator_actions`; it does not alter software licensing or introduce a remote service. Both the Lite and Pro source ZIP retain these classes. Run `php tests/local_creator_tests.php` for input/control tests; the disposable `php tests/mysql_install.php` and `python3 tests/mysql_http_auth.py` exercise real database and protected HTTP behavior against MySQL 8 and MariaDB 10.11 in CI. Production release acceptance is still blocked.
+`CreatorSchema::migrate()` runs from Admin → Setup after the existing member and email migrations. It adds `ac_creator_profiles`, `ac_creator_drafts` and `ac_creator_actions`; m23 `CreatorMediaSchema` runs only after creator, membership and moderation schemas and adds `ac_creator_content`. Neither alters software licensing nor introduces a remote service. Both the Lite and Pro source ZIP retain these classes. Run `php tests/local_creator_tests.php` and `php tests/creator_media_tests.php` for focused controls; the disposable `php tests/mysql_install.php` and `python3 tests/mysql_http_auth.py` exercise real database and protected multipart HTTP behavior against MySQL 8 and MariaDB 10.11 in CI. Production release acceptance is still blocked.
 
 ## Many local creators
 

@@ -1,3 +1,9 @@
+## Gate 5 — private creator image intake (development evidence)
+
+An additive m23 ownership bridge now connects an owned private creator plan to exactly one private pending moderation draft. Real multipart HTTP acceptance covers valid private staging, member CSRF, embedded metadata refusal, moderator-only inspection, anonymous 404, and immediate denial after creator suspension. Database and source tests cover idempotent installation, foreign-key uniqueness, pending-only states and absence of approval/publication transitions. This is meaningful internal evidence, but not acceptance of independent age/identity/consent providers, antivirus/normalized media processing, controlled publication, takedown operations, real hosts or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 4 shared payment identity — development evidence
 
 The provider-neutral purchase and subscription ledgers now claim each `(provider,payment_ref)` in one shared registry and in the same transaction as the immutable product attempt. Cross-product reuse, orphan claims after failed registration, missing registry claims during entitlement reads and ambiguous historical backfill are fail-closed. Disposable MySQL/MariaDB tests exercise these boundaries. This is stronger local ledger integrity, not an approved payment processor, checkout, official webhook adapter, reconciliation service, or real refund/chargeback acceptance; Gate 4 remains open.
