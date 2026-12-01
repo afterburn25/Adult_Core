@@ -51,7 +51,8 @@ final class ModerationController
             $q=$pdo->prepare("SELECT m.private_storage_key,m.mime_type
                 FROM ac_media m JOIN ac_content c ON c.id=m.content_id
                 WHERE m.id=? AND m.review_status='pending'
-                    AND c.status='draft' AND c.visibility='private'
+                    AND ((c.status='draft' AND c.visibility='private')
+                        OR (c.status='quarantined' AND c.visibility IN ('members','paid')))
                     AND c.review_status='pending' LIMIT 1");
             $q->execute([(int)$match[1]]);
             $asset=$q->fetch(PDO::FETCH_ASSOC);
@@ -228,8 +229,18 @@ final class ModerationController
                         self::positiveId($_POST['media_id']??null),$admin['id'],
                         self::safeString($_POST['note']??null),new PrivateMedia($this->root)
                     );
+                } elseif ($action==='approve_quarantined_image') {
+                    $repo->approveQuarantinedImage(
+                        self::positiveId($_POST['media_id']??null),$admin['id'],
+                        self::safeString($_POST['note']??null),new PrivateMedia($this->root)
+                    );
                 } elseif ($action==='approve_performer') {
                     $repo->approvePerformerRecord(
+                        self::positiveId($_POST['performer_id']??null),$admin['id'],
+                        self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='approve_quarantined_performer') {
+                    $repo->approveQuarantinedPerformerRecord(
                         self::positiveId($_POST['performer_id']??null),$admin['id'],
                         self::safeString($_POST['note']??null)
                     );
@@ -238,6 +249,13 @@ final class ModerationController
                         self::positiveId($_POST['content_id']??null),$admin['id'],
                         self::safeString($_POST['expected_title']??null),
                         self::safeString($_POST['visibility']??null),
+                        self::safeString($_POST['note']??null),new PrivateMedia($this->root)
+                    );
+                } elseif ($action==='restore_quarantined_content') {
+                    $repo->restoreQuarantinedContent(
+                        self::positiveId($_POST['content_id']??null),$admin['id'],
+                        self::safeString($_POST['expected_title']??null),
+                        self::safeString($_POST['expected_visibility']??null),
                         self::safeString($_POST['note']??null),new PrivateMedia($this->root)
                     );
                 } elseif ($action==='declare_performers') {
@@ -300,6 +318,19 @@ final class ModerationController
                 'Every gallery image requires current scan and human approval.',
                 'A complete declared performer roster is required.',
                 'Every declared performer requires verified, consented human approval.',
+                'Pending quarantined image not found.',
+                'Pending quarantined performer record not found.',
+                'Complete pending quarantined performer evidence is required.',
+                'Invalid controlled restoration request.',
+                'Quarantined publication changed or is not eligible for restoration.',
+                'Creator content must be submitted for moderation before restoration.',
+                'Restoration visibility does not match the content tier.',
+                'An active paid tier is required for restoration.',
+                'Open safety reports block restoration.',
+                'Every quarantined image requires current scan and renewed human approval.',
+                'Every declared performer requires renewed verified, consented human approval.',
+                'An active or retained creator takedown blocks restoration.',
+                'Invalid restoration image queue cursor.',
             ]);
             $allowed=array_merge($allowed,[
                 'Creator takedown schema update required.',
@@ -495,6 +526,20 @@ final class ModerationController
                     .'<label><input type="checkbox" required> Confirm every current scan, performer approval, report and takedown state must pass again.</label>'
                     .'<button class="install-button">Publish to authorized '.$publicationVisibility.' library</button></form>';
             }
+            if ($item['status']==='quarantined'
+                && in_array($item['visibility'],['members','paid'],true)
+                && $item['review_status']==='pending'
+                && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="restore_quarantined_content">'
+                    .'<input type="hidden" name="content_id" value="'.$id.'">'
+                    .'<input type="hidden" name="expected_title" value="'.self::e((string)$item['title']).'">'
+                    .'<input type="hidden" name="expected_visibility" value="'.self::e((string)$item['visibility']).'">'
+                    .'<label>Restoration review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<label><input type="checkbox" required> Confirm scans, renewed human approvals, performer evidence, reports, creator submission, takedowns and tier state must all pass again.</label>'
+                    .'<button class="install-button">Restore authorized '.self::e((string)$item['visibility']).' delivery</button></form>';
+            }
             $html.='</td><td>';
             if ($item['status']==='draft' && $item['visibility']==='private'
                 && $item['review_status']==='pending') {
@@ -594,6 +639,46 @@ final class ModerationController
         }
         if ($images['items']===[]) $html.='<p>No pending private images on this page.</p>';
         $html.='</section>';
+        $rawRestorationCursor=$_GET['restoration_image_before']??null;
+        $restorationBefore=$rawRestorationCursor===null?null:(is_string($rawRestorationCursor)
+            ? filter_var($rawRestorationCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) : false);
+        if ($restorationBefore===false) throw new RuntimeException('Invalid restoration image queue cursor.');
+        $restorationImages=$repo->pendingRestorationImagesPage($restorationBefore);
+        $html.='<section class="panel"><h2>Quarantined publication image re-review</h2>'
+            .'<p>These images belonged to previously published galleries whose delivery is now closed. A fresh exact-byte clean scan plus a new owner/admin approval is required; approval alone never restores delivery.</p><ul>';
+        foreach ($restorationImages['items'] as $image) {
+            $id=(int)$image['id'];
+            $scanFresh=MediaScanRegistry::receiptFresh([
+                'decision'=>$image['scan_decision']??null,
+                'definitions_at'=>$image['scan_definitions_at']??null,
+                'occurred_at'=>$image['scan_occurred_at']??null,
+            ]);
+            $html.='<li>Quarantined content #'.(int)$image['content_id'].' — '
+                .self::e((string)$image['title']).' ('.self::e((string)$image['visibility']).') '
+                .'<a href="/admin/moderation/image/'.$id.'" target="_blank" rel="noopener noreferrer">'
+                .'Inspect image #'.$id.'</a> · Latest scan: '
+                .self::e($image['scan_decision']===null?'none':(string)$image['scan_decision'])
+                .($image['scan_decision']==='clean' && !$scanFresh?' (expired)':'');
+            if ($scanFresh && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="approve_quarantined_image">'
+                    .'<input type="hidden" name="media_id" value="'.$id.'">'
+                    .'<label>Renewed human review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<button class="button-secondary">Approve quarantined exact image</button></form>';
+            }
+            $html.='</li>';
+        }
+        $html.='</ul>';
+        if ($restorationImages['next']!==null) {
+            $html.='<p><a href="/admin/moderation?restoration_image_before='
+                .(int)$restorationImages['next'].'">Older quarantined images</a></p>';
+        }
+        if ($restorationBefore!==null) {
+            $html.='<p><a href="/admin/moderation">Back to newest quarantined images</a></p>';
+        }
+        if ($restorationImages['items']===[]) $html.='<p>No quarantined images await renewed review.</p>';
+        $html.='</section>';
         $html.='<section class="panel"><h2>Declare performer roster (draft only)</h2><p>Enter the number of people depicted in the draft. This does not verify anyone or permit publication. Each record receives a private numeric reference for the contracted verification provider.</p>'
             .'<form method="post" action="/admin/moderation" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="declare_performers">'
@@ -615,12 +700,24 @@ final class ModerationController
             if ($record['review_status']==='pending' && $record['verified_at']!==null
                 && $record['consent_at']!==null
                 && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $performerAction=$record['content_status']==='quarantined'
+                    && in_array($record['content_visibility'],['members','paid'],true)
+                    && $record['content_review_status']==='pending'
+                    ? 'approve_quarantined_performer'
+                    : ($record['content_status']==='draft'
+                        && $record['content_visibility']==='private'
+                        && $record['content_review_status']==='pending'
+                        ? 'approve_performer':null);
+                if ($performerAction!==null) {
                 $html.='<form method="post" action="/admin/moderation" class="install-form">'
                     .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-                    .'<input type="hidden" name="action" value="approve_performer">'
+                    .'<input type="hidden" name="action" value="'.$performerAction.'">'
                     .'<input type="hidden" name="performer_id" value="'.$performerId.'">'
                     .'<label>Evidence review reason<input name="note" minlength="10" maxlength="500" required></label>'
                     .'<button class="button-secondary">Approve evidence record</button></form>';
+                } else {
+                    $html.='<span class="muted">Not eligible</span>';
+                }
             } else {
                 $html.='<span class="muted">Not eligible</span>';
             }

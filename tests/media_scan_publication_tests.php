@@ -90,6 +90,9 @@ $ok(str_contains($registry,'self::receiptFresh($latest)')
 $ok(str_contains($repo,'function approveDraftImage')
     && str_contains($repo,'function approvePerformerRecord')
     && str_contains($repo,'function publishDraft')
+    && str_contains($repo,'function approveQuarantinedImage')
+    && str_contains($repo,'function approveQuarantinedPerformerRecord')
+    && str_contains($repo,'function restoreQuarantinedContent')
     && str_contains($repo,"content.publish")
     && str_contains($repo,"status='draft'")
     && str_contains($repo,'currentlyClean')
@@ -98,14 +101,25 @@ $ok(str_contains($repo,'function approveDraftImage')
     && str_contains($repo,'An open creator takedown blocks publication.')
     && !str_contains($repo,"status IN ('draft','quarantined') AND visibility='private'"),
     'First publication is owner/admin-only and rechecks exact safety state');
+$ok(str_contains($repo,"status='quarantined'")
+    && str_contains($repo,"visibility IN ('members','paid')")
+    && str_contains($repo,"status IN ('open','retained')")
+    && str_contains($repo,'Every quarantined image requires current scan and renewed human approval.')
+    && str_contains($repo,'Every declared performer requires renewed verified, consented human approval.')
+    && str_contains($repo,"'content_restored'")
+    && !str_contains($repo,"status IN ('quarantined','rejected')"),
+    'Restoration is limited to re-reviewed prior publications and excludes rejected content');
 $ok(RolePolicy::allows('owner','content.publish')
     && RolePolicy::allows('admin','content.publish')
     && !RolePolicy::allows('moderator','content.publish')
     && !RolePolicy::allows('member','content.publish'),
     'Publication permission excludes moderators and members');
-$ok(str_contains($controller,'value="approve_draft_image"')
-    && str_contains($controller,'value="approve_performer"')
+$ok(str_contains($controller,"approve_draft_image")
+    && str_contains($controller,"approve_performer")
     && str_contains($controller,'value="publish_draft"')
+    && str_contains($controller,'value="approve_quarantined_image"')
+    && str_contains($controller,"approve_quarantined_performer")
+    && str_contains($controller,'value="restore_quarantined_content"')
     && str_contains($controller,'MediaScanSchema::installed')
     && str_contains($controller,'Cache-Control: private, no-store'),
     'No-store moderation UI exposes explicit gated actions only after m25');

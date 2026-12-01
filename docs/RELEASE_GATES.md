@@ -1,3 +1,9 @@
+## Quarantined publication restoration remains fail-closed — 2026-12-01
+
+Previously published member/paid galleries may now be restored only after owner/admin renewed exact-image and changed-performer review plus a final transaction that rechecks scans, evidence, reports, creator submission, open/retained takedowns, tiers and actor permission. Rejected/private records and moderators remain excluded; every transition is audited. This closes an internal Gate 5 implementation gap but is not external scanner/provider, legal, hosting or independent acceptance. All ten commercial gates remain OPEN.
+
+---
+
 ## Cooperative backup marker entry/exit locks source HTTP and signed Pro receipt writers — 2026-11-22
 
 New `src/Release/BackupMaintenanceAdmission.php` holds exclusive nonblocking `SourceHttpRequestLock` around ready-site backup marker creation and verified removal. It refuses if active dynamic PHP request or signed Pro receipt writer holds a shared lock; creates owner-only `storage/.backup-maintenance` marker with flush/fsync; retains damaged/replaced markers for manual recovery; does not claim Pro worker/DB writer quiescence. `scripts/backup-job.php` now calls `begin()`/`finish()`, still requires operator pause confirmations. Extended `tests/source_http_maintenance_tests.php` covers in-flight denial, Pro receipt intake while marker active, damaged marker and safe finish. ZIP release required inventory now includes the guard. Docs `docs/BACKUP_OPERATIONS.md`. All ten production workstreams remain OPEN.
