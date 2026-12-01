@@ -693,6 +693,20 @@ try {
     }
     verifyPackageTest('Restored private lock restores authorized module',
         $paidStore->isRunnable('module','paid-chat','lite',$caps));
+
+    $held=fopen($moduleLock,'c+');
+    if(!is_resource($held)||!flock($held,LOCK_EX|LOCK_NB))
+        throw new RuntimeException('Unable to simulate in-flight module license replacement.');
+    try{
+        $before=$moduleIssuerCalls;
+        verifyPackageTest('In-flight activation blocks even a fresh cached module grant',
+            $moduleLicenses->status('paid-chat',$paidSku)==='unavailable'
+            &&!$paidStore->isRunnable('module','paid-chat','lite',$caps));
+        verifyPackageTest('Contended module read does not contact issuer',$moduleIssuerCalls===$before);
+    }finally{flock($held,LOCK_UN);fclose($held);}
+    verifyPackageTest('Released activation lock restores authorized module',
+        $paidStore->isRunnable('module','paid-chat','lite',$caps));
+
     $moduleConfig = $moduleDir.'/paid-chat.php';
     $originalModuleConfig = file_get_contents($moduleConfig);
     $cacheBackup = $licenseCache.'.original';
