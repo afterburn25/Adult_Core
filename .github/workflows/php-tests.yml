@@ -205,7 +205,7 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
-      - name: Acceptance — install identical release ZIP with all four synthetic license grants
+      - name: Acceptance — install identical release ZIP with all six synthetic license grants
         run: python3 tests/packaged_install_acceptance.py
         env:
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE

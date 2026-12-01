@@ -19,8 +19,8 @@ final class ReleaseMilestones
             [
                 'id'=>1, 'name'=>'Cajun Web Pro software licensing',
                 'status'=>'external_acceptance_pending',
-                'implemented'=>'Unified Lite/Pro key-selected installer, four SKU contracts, signed caches and independent paid add-on licensing. Four synthetic grants install from the same ZIP on disposable MySQL/MariaDB; fresh private four-SKU staging audit reports reject missing/old/future evidence (PRs #69, #86).',
-                'remaining'=>'Owner-provisioned four-product catalog and approved prices/terms, one real staging key per SKU, positive/negative product and domain controls, real sandbox purchase/renewal/cancellation/failure and entitlement lifecycle; Cajun_Web issue #399.',
+                'implemented'=>'Unified Lite/Pro key-selected installer, six SKU contracts, signed caches and independent paid add-on licensing. Six synthetic grants install from the same ZIP on disposable MySQL/MariaDB; fresh private six-SKU staging audit reports reject missing/old/future evidence.',
+                'remaining'=>'Owner-provisioned six-product catalog and approved prices/terms, one real staging key per SKU, positive/negative product and domain controls, real monthly and annual sandbox purchase/renewal/cancellation/failure and entitlement lifecycle; Cajun_Web issue #399.',
                 'needs_external'=>true,
             ],
             [

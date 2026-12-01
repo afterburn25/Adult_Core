@@ -200,7 +200,7 @@ try {
     }
 
     // Mixed success and temporary issuer failure must not create any schema.
-    // Product uniqueness is unverified until all four SKU checks complete.
+    // Product uniqueness is unverified until all six SKU checks complete.
     try {
         (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
             static function (string $body): array {
@@ -3390,13 +3390,13 @@ try {
 
     // Upgrade the original installation in place, preserving real MySQL content,
     // themes, members and moderation history, with fault-injected rollback first.
-    $proKey='PRO-MONTH-2026-TEST';
+    $proKey='PRO-YEAR-2026-TEST';
     $proClient=new \AdultCore\Licensing\CajunWebClient(
         static function(string $request)use($proKey):array{
             $payload=json_decode($request,true,8,JSON_THROW_ON_ERROR);
             $allowed=($payload['license_key']??null)===$proKey
                 &&($payload['domain']??null)==='127.0.0.1'
-                &&($payload['product_id']??null)===\AdultCore\Licensing\CajunWebClient::SKU_PRO_MONTH;
+                &&($payload['product_id']??null)===\AdultCore\Licensing\CajunWebClient::SKU_PRO_YEAR;
             return ['status'=>200,'body'=>json_encode(['authorized'=>$allowed],JSON_THROW_ON_ERROR)];
         }
     );
@@ -3525,7 +3525,7 @@ try {
     $newLicense=(new \AdultCore\Licensing\LicenseManager($root))->config();
     if ($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'
         || ($newLicense['edition']??null)!=='pro'
-        || ($newLicense['term']??null)!=='month'
+        || ($newLicense['term']??null)!=='year'
         || (new InstallationGate($root))->status()!==InstallationGate::READY
         || is_file($root.'/storage/.edition-upgrade-pending')
         || is_dir($root.'/storage/.edition-upgrade-backup')) {

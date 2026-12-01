@@ -1,3 +1,9 @@
+## ADR — six exact Adult_Core products over generic Cajun Web Pro cadence — 2026-12-01
+
+Keep Adult_Core explicit and Cajun Web Pro generic. Adult_Core recognizes only Lite/Pro × one-time/monthly/annual product-bound SKUs because it must derive a trusted edition and term before database work. Cajun Web Pro owns reusable `once`/`month`/`year` software-product cadence, configured prices, subscription consent, paid-through entitlement and renewal state for present and future software. Do not parse SKU suffixes, duplicate issuer/payment logic, create separate installers or silently mutate existing licenses. Same-edition key replacement may change plan but does not cancel prior billing; cross-edition changes still require the guarded in-place upgrade. A future true plan switch must retain source/target products, paid-through rights and terminal predecessor billing evidence.
+
+---
+
 ## Decision: scanner evidence and owner result are separate, and neither publishes — 2026-12-01
 
 m29 accepts only a signed assertion naming the exact retained m28 manifest hash. The site reauthenticates that manifest and every output before retaining the immutable scanner receipt. Clean scan changes only `pending_scan` to `pending_review`; an active owner/admin separately repeats current authorization and exact-output checks before an approved or rejected terminal processing result. Infected results fail closed, error results return to scan pending, and conflicting event replay is refused. Terminal approval remains outside `ac_media`, delivery and gallery publication so infrastructure evidence cannot unlock customers.

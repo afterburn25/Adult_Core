@@ -7,7 +7,7 @@ This is **one universal installation**, not separate Lite and Pro websites. The 
 ## Before starting
 
 1. Back up the complete MySQL database, private storage, and configuration **outside the server**, and verify the restore procedure on a staging copy. The temporary snapshot below only covers **three metadata files**; it is not a general backup. Schedule a maintenance window and restrict concurrent uploads/administrator writes.
-2. Obtain a separate Cajun Web Pro key for either `SOFTWARE-ADULT-CORE-PRO` (one-time) or `SOFTWARE-ADULT-CORE-PRO-MONTH` (monthly). Register it for the installation's existing domain. Cajun Web Pro handles renewal, expiry, cancellation and payment failure, not Adult_Core. Purchase-page URL is the placeholder https://cajunwebpro.com.
+2. Obtain a separate Cajun Web Pro key for `SOFTWARE-ADULT-CORE-PRO` (one-time), `SOFTWARE-ADULT-CORE-PRO-MONTH` (monthly), or `SOFTWARE-ADULT-CORE-PRO-YEAR` (annual). Register it for the installation's existing domain. Cajun Web Pro handles renewal, expiry, cancellation and payment failure, not Adult_Core. Purchase-page URL is the placeholder https://cajunwebpro.com.
 3. Provision or migrate the **existing installation files and database** to a compliant Pro host, if necessary. The server must pass actual `pro_agent`, `persistent_process` and other edition manifest checks. Do not clone a running site across domains or bypass the agent.
 4. Confirm install folder has already been manually deleted and the site's signed installation gate is ready.
 

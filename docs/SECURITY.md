@@ -1,3 +1,9 @@
+## Six-SKU annual licensing security boundary — 2026-12-01
+
+Annual support adds two exact product identities; it does not add payment handling to Adult_Core. Exhaustive install-time resolution must receive conclusive answers for all six products and reject ambiguity, transient competitors, wrong domain, expired paid-through state and cross-edition replacement. Existing signed key/SKU/domain receipts remain unchanged. An annual key receives the same hourly validation, explicit-denial behavior and bounded outage grace as monthly and one-time keys. Replacing an installed key cannot cancel the old subscription, and simulator/staging-report success is not gateway, merchant or production evidence. Real monthly/annual failure, cancellation, restoration and plan-switch acceptance remain Gate 1 blockers.
+
+---
+
 ## Creator video scan/review boundary — 2026-12-01
 
 The m29 callback is absent/disabled by default, accepts only verified HTTPS and an 8 KiB HMAC assertion window, hashes rather than stores provider references, and rejects stale/conflicting events. Receipt admission and owner approval each reauthenticate the site-HMAC manifest, normalized/thumbnail hashes and every HLS inventory object. Only owner/admin `content.publish` permission can record terminal approval, and current Pro/private/submitted state is rechecked under database locks. This is local protocol evidence, not approval of a real scanner contract, codec sandboxing, legal content review, delivery registration or production VPS security.

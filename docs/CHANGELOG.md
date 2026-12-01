@@ -1,3 +1,13 @@
+## 0.8.13-annual-license-dev — six Adult_Core product contracts (development)
+
+- Added Lite and Pro annual product-bound identities beside the four existing one-time/monthly SKUs without changing existing keys, receipts, installations or the one-package installer.
+- Extended exhaustive fail-closed resolution, signed license state, administrator term display, in-place Pro upgrade, staging controls and exact-package acceptance to all six SKUs.
+- Added simulated annual activation, paid-through expiry, renewal restoration and monthly→annual→one-time replacement coverage. These tests do not contact Cajun Web Pro or prove a gateway charge.
+- Changed offline staging review semantics to six fresh v3 reports and seven controls per report; older four-SKU/v2 evidence cannot qualify this candidate.
+- Commercial Gate 1 remains open pending actual Cajun Web Pro product setup, owner-approved prices/terms, monthly and annual merchant sandbox lifecycle, all-six staging validation, plan-switch acceptance and independent review. No live product, payment, message, deployment or release action was performed.
+
+---
+
 ## Signed creator video scan and owner review (development) — 2026-12-01
 
 - Added m29 immutable video-scan receipts, separate owner/admin review decisions, explicit terminal processing states and signed database contract revision 8.

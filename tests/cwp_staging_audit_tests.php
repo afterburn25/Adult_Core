@@ -101,16 +101,16 @@ try {
     $assert('Matching product authorizes', $report['outcome'] === 'passed');
     $assert('Edition comes from product', $report['edition'] === 'lite');
     $assert('Monthly term is preserved', $report['term'] === 'month');
-    $assert('Exactly five read-only validation calls', count($calls) === 5 && $report['api_calls'] === 5);
+    $assert('Exactly seven read-only validation calls', count($calls) === 7 && $report['api_calls'] === 7);
     $assert('Correct product first', $calls[0]['product_id'] === $sku && $calls[0]['domain'] === $domain);
     $otherSkus = array_values(array_filter(array_keys(CajunWebClient::products()), static fn(string $other): bool => $other !== $sku));
-    $assert('All three other product checks are separately denied',
+    $assert('All five other product checks are separately denied',
         array_keys($report['checks']['other_products']) === $otherSkus
-        && count(array_filter($report['checks']['other_products'], static fn(string $answer): bool => $answer === 'denied')) === 3
-        && array_column(array_slice($calls, 1, 3), 'product_id') === $otherSkus);
+        && count(array_filter($report['checks']['other_products'], static fn(string $answer): bool => $answer === 'denied')) === 5
+        && array_column(array_slice($calls, 1, 5), 'product_id') === $otherSkus);
     $assert('Unregistered domain denied', $report['checks']['unregistered_domain'] === 'denied'
-        && $calls[4]['domain'] === CwpStagingAudit::NEGATIVE_DOMAIN
-        && $calls[4]['product_id'] === $sku);
+        && $calls[6]['domain'] === CwpStagingAudit::NEGATIVE_DOMAIN
+        && $calls[6]['product_id'] === $sku);
     $assert('Report never includes the private key', !str_contains(json_encode($report, JSON_THROW_ON_ERROR), $key));
     $assert('Report carries a bounded canonical UTC timestamp',
         preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $report['checked_at'])===1
@@ -125,9 +125,9 @@ try {
         $reports[]=CwpStagingAudit::run($client,$key,$domain,$product);
     }
     $summary=CwpStagingAudit::summarizeReports($reports);
-    $assert('All four supplied report checks pass without certifying issuer or billing',
+    $assert('All six supplied report checks pass without certifying issuer or billing',
         $summary['all_reported_checks_passed'] && $summary['all_reports_recent']
-        && $summary['schema']==='cwp-staging-report-review-v2'
+        && $summary['schema']==='cwp-staging-report-review-v3'
         && !$summary['issuer_time_authenticated'] && !$summary['issuer_evidence_authenticated']
         && !$summary['billing_lifecycle_verified'] && !$summary['production_ready']);
     $noTimestamp=$reports[0];unset($noTimestamp['checked_at']);
@@ -146,7 +146,7 @@ try {
     $recent=$reports[0];$recent['checked_at']=gmdate('Y-m-d\\TH:i:s\\Z',time()-3600);
     $assert('Previously issued report within one-day policy remains structurally reviewable',
         CwpStagingAudit::summarizeReports([$recent])['products'][$recent['sku']]==='passed');
-    $assert('Missing product report blocks completeness', !CwpStagingAudit::summarizeReports(array_slice($reports,0,3))['all_reported_checks_passed']);
+    $assert('Missing product report blocks completeness', !CwpStagingAudit::summarizeReports(array_slice($reports,0,5))['all_reported_checks_passed']);
     $reject('Duplicate report rejected', static fn()=>CwpStagingAudit::summarizeReports([$reports[0],$reports[0]]));
     $invalid=$reports[0];$invalid['edition']='invalid';
     $reject('Contradictory identity refused', static fn()=>CwpStagingAudit::summarizeReports([$invalid]));
@@ -197,16 +197,16 @@ try {
         file_put_contents($badReport,json_encode($oldReport,JSON_THROW_ON_ERROR));
         chmod($badReport,0600);
         [$exit,$output]=$review([$badReport,...array_slice($reportPaths,1)]);
-        $assert('CLI refuses stale supplied report before declaring four-SKU pass',
+        $assert('CLI refuses stale supplied report before declaring six-SKU pass',
             $exit===64 && !str_contains($output,$key));
-        [$exit,$output]=$review(array_slice($reportPaths,0,3));
+        [$exit,$output]=$review(array_slice($reportPaths,0,5));
         $assert('Missing product exits one', $exit===1 && json_decode($output,true,8,JSON_THROW_ON_ERROR)['all_reported_checks_passed']===false);
         [$exit,$output]=$review([]);
-        $assert('No reports returns all products missing', $exit===1 && count(array_filter(json_decode($output,true,8,JSON_THROW_ON_ERROR)['products'],static fn($v)=>$v==='missing'))===4);
+        $assert('No reports returns all products missing', $exit===1 && count(array_filter(json_decode($output,true,8,JSON_THROW_ON_ERROR)['products'],static fn($v)=>$v==='missing'))===6);
         [$exit,$output]=$review([$reportPaths[0],$reportPaths[0]]);
         $assert('Duplicate report exits 64', $exit===64);
         [$exit,$output]=$review([...$reportPaths,$reportPaths[0]]);
-        $assert('More than four report files refused', $exit===64);
+        $assert('More than six report files refused', $exit===64);
         file_put_contents($badReport,'invalid JSON '.$key);
         [$exit,$output]=$review([$badReport]);
         $assert('Malformed JSON refused without echoing input', $exit===64 && !str_contains($output,$key));
@@ -284,7 +284,7 @@ try {
         });
         $result = CwpStagingAudit::run($mixed, $key, $domain, $sku);
         $assert('Confirmed failure takes precedence over outage: '.$fault, $result['outcome']==='failed');
-        $assert('Mixed verdict still records all five controls: '.$fault, $result['api_calls']===5);
+        $assert('Mixed verdict still records all seven controls: '.$fault, $result['api_calls']===7);
     }
 
     $allTrue = new CajunWebClient(static fn(string $request): array => ['status'=>200, 'body'=>'{"authorized":true}']);

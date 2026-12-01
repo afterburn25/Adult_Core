@@ -152,7 +152,7 @@ if (!extension_loaded('session')) {
                         <input type="hidden" name="csrf" value="<?= html((string) ($_SESSION['csrf'] ?? '')) ?>">
                         <div class="form-divider"></div>
                         <h3>Activation — Cajun Web Pro</h3>
-                        <p class="muted">A valid Adult_Core Lite or Pro key (one-time or monthly) for this hostname is mandatory. The key determines the edition automatically. Keys are issued in your Cajun Web Pro software customer portal; install cannot proceed without online authorization.</p>
+                        <p class="muted">A valid Adult_Core Lite or Pro key (one-time, monthly, or annual) for this hostname is mandatory. The key determines the edition and billing term automatically. Keys are issued in your Cajun Web Pro software customer portal; install cannot proceed without online authorization.</p>
                         <label for="license_key">Adult_Core license key</label>
                         <input id="license_key" name="license_key" type="password" minlength="8" maxlength="255" required autocomplete="off" spellcheck="false" placeholder="Enter your Cajun Web Pro license key">
                         <label for="license_domain">Registered license domain (without https://)</label>

@@ -1,3 +1,9 @@
+## Gate 1 annual software-license handoff — 2026-12-01
+
+Branch `codex/gate1-adult-core-six-skus-20261201` starts from exact main `9237a7d8b3af0aac2786cfe74b0e3c96e411e8f2`. It adds `SOFTWARE-ADULT-CORE-LITE-YEAR` and `SOFTWARE-ADULT-CORE-PRO-YEAR` to the existing explicit product map while preserving the four prior products and one universal installer. Exhaustive discovery grows from four to six requests; the staging probe uses seven non-retried controls and the offline reviewer requires six fresh v3 reports. Same-edition replacement covers month→year→once→month, and the Pro upgrade accepts an annual key without changing content or install identity. Cajun Web Pro already has generic year-term software enrollment/renewal mechanics; remaining future-product policy, variant/shared-release and atomic plan-switch work belongs there. Gate 1 remains open. Windows cannot execute the repository's Unix permission/symlink fixtures, so full Linux/MySQL/MariaDB hosted acceptance remains required.
+
+---
+
 ## Gate 5/6 creator video scan/review handoff — 2026-12-01
 
 Branch `feat/creator-video-scan-review` adds m29 scan receipts, exact-output re-verification, a disabled-by-default HTTPS/HMAC callback and a separate owner/admin terminal result. Clean or infected scan moves only to `pending_review` (infected cannot be approved), error stays pending scan, and approval requires a fresh exact-manifest clean receipt plus current private submitted-plan state. The terminal result still creates no `ac_media`, binding, entitlement or publication. Signed DB contract revision 8, setup/health, release inventory, focused and real MySQL/FFmpeg coverage are updated. Next: convert only approved results into pending private delivery media with an authenticated binding, without making registration a publication decision. All ten gates remain open.

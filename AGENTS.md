@@ -1,3 +1,9 @@
+## Current commercial Gate 1 licensing boundary — 2026-12-01
+
+Adult_Core uses one universal package and recognizes exactly six product-bound Cajun Web Pro contracts: Lite/Pro × `once`/`month`/`year`. Preserve every existing SKU, key, signed receipt, installation, domain and database row. The verified key selects edition and term; never infer either from a suffix, price, host type or browser input. Annual billing remains generic Cajun Web Pro software-commerce behavior, not Adult_Core payment code. Same-edition key replacement may change term but never cancels the predecessor subscription; Lite→Pro remains the guarded edition-upgrade workflow. Keep real monthly and annual checkout, renewal, failed-payment, cancellation, paid-through restoration, switching and six-key staging acceptance open under Gate 1 until separately authorized merchant/host evidence exists. No price, live product, charge, message, deployment or second package is authorized.
+
+---
+
 ## Current Gate 5/6 video scan/review boundary — 2026-12-01
 
 Additive m29 follows m28 with immutable signed exact-manifest scan receipts and one separate owner/admin terminal review. Preserve strict HTTPS/HMAC claims, replay conflict rejection, fresh definitions, complete manifest/output re-verification, `pending_review` separation, restrictive infected/error behavior and current-plan/content checks. An approved terminal job result is processing evidence only: do not create or approve `ac_media`, bind delivery, grant entitlement or publish. Signed DB contract revision is 8. See `docs/CREATOR_VIDEO_PROCESSING.md`. All ten gates remain open.

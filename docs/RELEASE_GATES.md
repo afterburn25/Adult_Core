@@ -1,3 +1,9 @@
+## Gate 1 remains open for six-SKU monthly and annual licensing — 2026-12-01
+
+Adult_Core code now recognizes Lite/Pro × one-time/monthly/annual while preserving one package and all four prior SKU identities. This is local contract and simulator progress only. Gate 1 still requires owner-configured Cajun Web Pro products and prices, six real staging grants, exact SKU/domain negatives, monthly and annual sandbox checkout/renewal/failure/cancellation/paid-through restoration, safe plan switching, same-package install/upgrade evidence and independent commercial/security review. No live product, charge, message, deployment or publication is authorized. All ten commercial gates remain OPEN.
+
+---
+
 ## Creator video scan/review terminal result is not delivery acceptance — 2026-12-01
 
 Additive m29 now binds signed, immutable scanner evidence to the exact authenticated m28 output manifest and requires a separate owner/admin action for terminal processing approval. The site re-verifies normalized MP4, thumbnail and every HLS object at both boundaries; scanner callbacks cannot approve, and terminal approval creates no `ac_media`, binding, entitlement or publication. This advances internal Gates 5/6 evidence but lacks a contracted approved scanner, real media registration/gallery lifecycle and production VPS acceptance. All ten commercial gates remain OPEN.

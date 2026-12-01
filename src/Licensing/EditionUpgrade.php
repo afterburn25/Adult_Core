@@ -85,7 +85,11 @@ final class EditionUpgrade
         if ($record['edition'] !== 'pro') {
             throw new RuntimeException('Only a Cajun Web Pro Pro-edition license can upgrade this installation.');
         }
-        if (!in_array($record['sku'], [CajunWebClient::SKU_PRO_ONCE, CajunWebClient::SKU_PRO_MONTH], true)) {
+        if (!in_array($record['sku'], [
+            CajunWebClient::SKU_PRO_ONCE,
+            CajunWebClient::SKU_PRO_MONTH,
+            CajunWebClient::SKU_PRO_YEAR,
+        ], true)) {
             throw new RuntimeException('Unrecognized Pro product.');
         }
         return ['edition' => 'pro', 'term' => $record['term'], 'sku' => $record['sku'], 'domain' => $domain];

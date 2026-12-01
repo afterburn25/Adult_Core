@@ -12,14 +12,18 @@ final class CajunWebClient
     public const ENDPOINT = 'https://cajunwebpro.com/api/validate.php';
     public const SKU_LITE_ONCE = 'SOFTWARE-ADULT-CORE-LITE';
     public const SKU_LITE_MONTH = 'SOFTWARE-ADULT-CORE-LITE-MONTH';
+    public const SKU_LITE_YEAR = 'SOFTWARE-ADULT-CORE-LITE-YEAR';
     public const SKU_PRO_ONCE = 'SOFTWARE-ADULT-CORE-PRO';
     public const SKU_PRO_MONTH = 'SOFTWARE-ADULT-CORE-PRO-MONTH';
-    // All four entries represent *one* installer; no edition selection is trusted from the browser.
+    public const SKU_PRO_YEAR = 'SOFTWARE-ADULT-CORE-PRO-YEAR';
+    // All six entries represent *one* installer; no edition selection is trusted from the browser.
     private const PRODUCT_MAP = [
         self::SKU_LITE_ONCE => ['edition' => 'lite', 'term' => 'once'],
         self::SKU_LITE_MONTH => ['edition' => 'lite', 'term' => 'month'],
+        self::SKU_LITE_YEAR => ['edition' => 'lite', 'term' => 'year'],
         self::SKU_PRO_ONCE => ['edition' => 'pro', 'term' => 'once'],
         self::SKU_PRO_MONTH => ['edition' => 'pro', 'term' => 'month'],
+        self::SKU_PRO_YEAR => ['edition' => 'pro', 'term' => 'year'],
     ];
     public function __construct(private readonly ?\Closure $transport = null) {}
 
@@ -78,7 +82,7 @@ final class CajunWebClient
     /** @return array{edition:string,term:string,sku:string}|null */
     public function resolve(#[\SensitiveParameter] string $key, string $domain): ?array
     {
-        // API is product-bound, not a discovery endpoint. Maximum four attempts per initial key;
+        // API is product-bound, not a discovery endpoint. Maximum six attempts per initial key;
         // never guess from host type or an untrusted edition field.
         $valid = null;
         $transient = false;
@@ -91,7 +95,7 @@ final class CajunWebClient
         }
         // Product discovery is exhaustive: a successful reply for one SKU does
         // not prove uniqueness if another SKU could not be checked. Never
-        // write installation state until all four responses are conclusive.
+        // write installation state until all six responses are conclusive.
         if ($transient) throw new \RuntimeException('Cajun Web Pro validation is temporarily unavailable. Installation was not started.');
         return $valid;
     }
