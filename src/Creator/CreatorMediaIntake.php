@@ -50,6 +50,101 @@ final class CreatorMediaIntake
         return $out;
     }
 
+    /** @return array<int,list<array{media_id:int,mime_type:string}>> */
+    public function pendingItems(int $memberId): array
+    {
+        if ($memberId<1) return [];
+        $q=$this->pdo->prepare("SELECT d.id AS creator_draft_id,m.id AS media_id,m.mime_type
+            FROM ac_creator_profiles p
+            JOIN ac_users u ON u.id=p.member_id
+            JOIN ac_member_email_confirmations e ON e.user_id=u.id AND e.confirmed_at IS NOT NULL
+            JOIN ac_creator_drafts d ON d.creator_id=p.id
+            JOIN ac_creator_content x ON x.creator_draft_id=d.id
+            JOIN ac_content c ON c.id=x.content_id
+            JOIN ac_media m ON m.content_id=c.id AND m.review_status='pending'
+            WHERE p.member_id=? AND p.status='enabled' AND u.role='member'
+                AND u.status IN ('pending','active')
+                AND c.status='draft' AND c.visibility='private' AND c.review_status='pending'
+            ORDER BY d.id DESC,m.id DESC LIMIT 2000");
+        $q->execute([$memberId]);
+        $out=[];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $out[(int)$row['creator_draft_id']][]=[
+                'media_id'=>(int)$row['media_id'],
+                'mime_type'=>(string)$row['mime_type'],
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Withdraw one still-pending owned image without deleting the retained
+     * private evidence blob or changing content/plan publication state.
+     */
+    public function withdrawImage(
+        int $memberId,
+        int $creatorDraftId,
+        int $mediaId,
+        int $expectedRevision,
+    ): void {
+        if ($memberId<1 || $creatorDraftId<1 || $mediaId<1 || $expectedRevision<1) {
+            throw new RuntimeException('Invalid private creator image withdrawal.');
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $q=$this->pdo->prepare("SELECT p.id FROM ac_creator_profiles p
+                JOIN ac_users u ON u.id=p.member_id
+                JOIN ac_member_email_confirmations e ON e.user_id=u.id AND e.confirmed_at IS NOT NULL
+                WHERE p.member_id=? AND p.status='enabled' AND u.role='member'
+                    AND u.status IN ('pending','active') LIMIT 1 FOR UPDATE");
+            $q->execute([$memberId]);
+            $creatorId=(int)$q->fetchColumn();
+            if ($creatorId<1) throw new RuntimeException('Creator workspace unavailable.');
+
+            $q=$this->pdo->prepare('SELECT revision FROM ac_creator_drafts
+                WHERE id=? AND creator_id=? FOR UPDATE');
+            $q->execute([$creatorDraftId,$creatorId]);
+            $revision=$q->fetchColumn();
+            if ($revision===false) throw new RuntimeException('Private draft not found.');
+            if ((int)$revision!==$expectedRevision) {
+                throw new RuntimeException('Draft changed; reload your workspace.');
+            }
+
+            $q=$this->pdo->prepare('SELECT c.id,c.status,c.visibility,c.review_status
+                FROM ac_creator_content x JOIN ac_content c ON c.id=x.content_id
+                WHERE x.creator_draft_id=? FOR UPDATE');
+            $q->execute([$creatorDraftId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || $content['status']!=='draft'
+                || $content['visibility']!=='private' || $content['review_status']!=='pending') {
+                throw new RuntimeException('Creator media draft is no longer accepting withdrawals.');
+            }
+            $contentId=(int)$content['id'];
+
+            $q=$this->pdo->prepare('SELECT review_status FROM ac_media
+                WHERE id=? AND content_id=? FOR UPDATE');
+            $q->execute([$mediaId,$contentId]);
+            if ($q->fetchColumn()!=='pending') {
+                throw new RuntimeException('Pending private creator image not found.');
+            }
+            $q=$this->pdo->prepare("UPDATE ac_media SET review_status='rejected'
+                WHERE id=? AND content_id=? AND review_status='pending'");
+            $q->execute([$mediaId,$contentId]);
+            if ($q->rowCount()!==1) {
+                throw new RuntimeException('Pending private creator image not found.');
+            }
+            $q=$this->pdo->prepare("INSERT INTO ac_moderation_actions
+                (content_id,report_id,actor_id,action,note,created_at)
+                VALUES (?,NULL,?,'creator_image_withdrawn',?,UTC_TIMESTAMP())");
+            $q->execute([$contentId,$memberId,
+                'Creator withdrew a pending image; private evidence was retained for audit and no publication occurred.']);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
     public function attachImage(
         int $memberId,
         int $creatorDraftId,

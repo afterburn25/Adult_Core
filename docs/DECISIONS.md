@@ -1,3 +1,9 @@
+## ADR — Creator withdrawal rejects but retains pending evidence — 2026-12-01
+
+A creator-requested withdrawal is a state transition, not physical erasure. Permit only the active local creator who owns the revision-matched plan to move one still-pending mapped image to rejected. Lock the same private content/media records used by moderator rejection, append a generic audit, and immediately deny preview/delivery. Retain the private blob because silent deletion would destroy moderation, incident and potential legal-retention evidence; a future independently reviewed retention/erasure policy must govern physical removal. Withdrawal grants no approval or publication authority and does not substitute for a complete takedown case workflow.
+
+---
+
 ## ADR — Creator media uses a private moderation ownership bridge — 2026-12-01
 
 A creator plan remains the authoritative creator-owned planning record. When its owner first stages an image, create one separately governed `ac_content` draft and bind it through a unique foreign-key bridge; do not turn all text plans into content records and do not give creators moderation transitions. Require an active local creator grant, confirmed member email, nonsuspended member, owned private plan, exact revision, CSRF and a real HTTP upload. Store only through `PrivateMedia`, begin content/media as private pending, retain a generic numeric audit, and expose counts—not storage keys or public media URLs—to the creator. Suspension must serialize ahead of writes. Approval/publication stays absent until independent age/identity/consent and operational acceptance exist. Gate 5 remains open.

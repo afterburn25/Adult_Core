@@ -1,3 +1,9 @@
+## Gate 5 creator pending-image withdrawal — development
+
+Creators can now withdraw an owned image while it is still pending. The transition is CSRF and revision protected, rechecks active account/creator ownership under locks, moves only the selected image to rejected, retains private evidence, appends a generic moderation audit and removes preview/delivery eligibility. It works independently of the plan's text-review state and has no approval/publication transition. Remaining Gate 5 work still includes independent identity/age/consent providers, malware scanning and normalized re-encoding, complete publication and takedown case operations, real-host exercises and independent signoff.
+
+---
+
 ## Gate 5 private creator image intake — development
 
 The site-local creator workspace now has a controlled image intake for owned editable plans. m23 maps a creator plan to one private pending moderation record; upload admission rechecks active creator/member/email state, ownership and exact revision under locks, then uses the existing private media inspection/storage policy. The creator sees pending/rejected counts but no storage path or public URL, and suspension closes intake immediately. The route has no approval or publication transition. Remaining Gate 5 work includes approved identity/age/consent providers, malware scanning and normalized re-encoding, controlled publication, performer lifecycle and takedown acceptance, real-host exercises and independent signoff. Gate 5 remains open.

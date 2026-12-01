@@ -516,6 +516,21 @@ final class MemberController
             }
             try {
                 $action=$_POST['action']??null;
+                if ($action==='withdraw_image') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $mediaId=filter_var($_POST['media_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$id || !$mediaId || !$version) {
+                        throw new RuntimeException('Invalid private creator image withdrawal.');
+                    }
+                    $mediaIntake->withdrawImage((int)$member['id'],(int)$id,
+                        (int)$mediaId,(int)$version);
+                    $this->redirect('/members/creator?result=image_withdrawn');
+                    return;
+                }
                 if ($action==='upload_image') {
                     $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
                         ['options'=>['min_range'=>1]]);
@@ -600,6 +615,9 @@ final class MemberController
                     'Invalid private creator image upload.',
                     'Only editable private plans accept media.',
                     'Creator media draft is no longer accepting uploads.',
+                    'Creator media draft is no longer accepting withdrawals.',
+                    'Invalid private creator image withdrawal.',
+                    'Pending private creator image not found.',
                     'Private creator image limit reached.','Image type not allowed.',
                     'Invalid or oversized image upload.','Image type or dimensions not allowed.',
                     'Image contains metadata or an unsupported image structure.',
@@ -634,6 +652,10 @@ final class MemberController
             $html.='<p role="status">Image stored privately for local moderation. '
                 .'Nothing was approved or published.</p>';
         }
+        if (($_GET['result']??'')==='image_withdrawn') {
+            $html.='<p role="status">Pending image withdrawn from review. '
+                .'The private evidence record was retained; nothing was published.</p>';
+        }
         $filter=$_GET['state']??'all';
         $labels=['all'=>'All plans','private'=>'Editable drafts','submitted'=>'Awaiting review',
             'changes'=>'Changes requested','rejected'=>'Rejected plans','archived'=>'Archived plans'];
@@ -644,6 +666,7 @@ final class MemberController
         // Derive counts and filters from the same bounded member-scoped read.
         $drafts=$creators->ownDrafts((int)$member['id']);
         $mediaSummaries=$mediaIntake->summaries((int)$member['id']);
+        $pendingMedia=$mediaIntake->pendingItems((int)$member['id']);
         $counts=array_fill_keys(array_keys($labels),0);
         foreach($drafts as $draft){
             if(isset($counts[$draft['status']])&&$draft['status']!=='all'){
@@ -689,6 +712,18 @@ final class MemberController
                     .' · '.(int)$media['pending'].' pending · '.(int)$media['rejected'].' rejected'
                     .' · Content state: '.self::e((string)$media['status']).' / '
                     .self::e((string)$media['review_status']).'.</p>';
+            }
+            foreach ($pendingMedia[(int)$draft['id']]??[] as $pendingImage) {
+                $html.='<form method="post" action="/members/creator" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="withdraw_image">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="media_id" value="'.(int)$pendingImage['media_id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<p>Pending image #'.(int)$pendingImage['media_id'].' ('
+                    .self::e((string)$pendingImage['mime_type']).'). Withdrawal prevents review '
+                    .'or delivery but retains the private evidence record for audit.</p>'
+                    .'<button class="button-secondary">Withdraw pending image</button></form>';
             }
             $mediaAccepting=$status==='private'
                 && (!is_array($media)

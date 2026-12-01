@@ -38,12 +38,29 @@ $ok(str_contains($intake,"'draft','private','pending',1")
     && !str_contains($intake,"UPDATE ac_content SET status='published'")
     && !str_contains($intake,"review_status='approved'"),
     'Intake creates only private pending records and has no approval or publication transition');
+$withdrawal=strstr($intake,'public function withdrawImage');
+$withdrawal=is_string($withdrawal)?strstr($withdrawal,'public function attachImage',true):false;
+$ok(is_string($withdrawal)
+    && str_contains($withdrawal,"UPDATE ac_media SET review_status='rejected'")
+    && str_contains($withdrawal,"'creator_image_withdrawn'")
+    && str_contains($withdrawal,'FOR UPDATE')
+    && !str_contains($withdrawal,'unlink(')
+    && !str_contains($withdrawal,'DELETE FROM'),
+    'Creator withdrawal is ownership-locked, audited, retained and cannot publish or delete evidence');
+$ok(str_contains($intake,'public function pendingItems')
+    && str_contains($intake,"m.review_status='pending'")
+    && str_contains($intake,'LIMIT 2000'),
+    'Creator pending media inventory is member-scoped and bounded by the account maximum');
 $ok(str_contains($member,'enctype="multipart/form-data"')
     && str_contains($member,'name="creator_image"')
     && str_contains($member,'MemberSession::csrfValid')
     && str_contains($member,'Draft changed; reload your workspace.')
     && str_contains($member,'Nothing was approved or published.'),
     'Member route is CSRF/revision bound and states its private pending boundary');
+$ok(str_contains($member,'name="action" value="withdraw_image"')
+    && str_contains($member,'Withdraw pending image')
+    && str_contains($member,'private evidence record was retained'),
+    'Creator workspace exposes withdrawal with explicit retained-evidence language');
 $ok(str_contains($setup,'CreatorMediaSchema::migrate($pdo)')
     && str_contains($setup,'Private creator media intake'),
     'Site setup installs and reports the creator media migration');
