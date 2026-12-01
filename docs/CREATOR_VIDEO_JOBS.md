@@ -13,8 +13,8 @@ Additive m27 adds a retained Pro-only queue and worker-claim ledger for exact m2
 
 ## m28 continuation
 
-`CreatorVideoProcessor` now binds a claim to an append-only processing attempt and exact derived-output manifest, stopping at `pending_scan`. See [CREATOR_VIDEO_PROCESSING.md](CREATOR_VIDEO_PROCESSING.md). The parent job remains processing and cannot be failed/retried after pending-scan evidence is staged.
+`CreatorVideoProcessor` binds a claim to an append-only processing attempt and exact derived-output manifest, stopping first at `pending_scan`. m29 then allows signed exact-manifest scan evidence and a separate owner/admin terminal processing result. See [CREATOR_VIDEO_PROCESSING.md](CREATOR_VIDEO_PROCESSING.md). A retained pending-scan or pending-review attempt cannot be failed/retried through the worker path.
 
 ## Remaining work
 
-Bind exact video scanner receipts and separate owner review to the retained m28 manifest, add a genuine terminal result only after both, connect approved results to private delivery media, define evidence-aware retention cleanup, and obtain real Pro VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+Connect only m29-approved results to pending private delivery media and an authenticated binding, then integrate complete gallery publication/restoration checks, define evidence-aware retention cleanup, and obtain real Pro VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.

@@ -15,8 +15,8 @@ This development increment adds a Pro-only, non-deliverable MP4 intake for creat
 
 ## Database upgrade
 
-After a verified backup, an authenticated owner/admin applies **Admin → Setup**. Additive migration `m26_creator_private_video_intake_v1` requires m25 and creates the retained video-input ledger. Additive m27 creates the bounded worker-claim ledger, and m28 adds append-only processing attempts. The signed database contract revision is 7.
+After a verified backup, an authenticated owner/admin applies **Admin → Setup**. Additive migration `m26_creator_private_video_intake_v1` requires m25 and creates the retained video-input ledger. Additive m27 creates the bounded worker-claim ledger, m28 adds append-only processing attempts, and m29 adds signed scan receipts plus separate owner review. The signed database contract revision is 8.
 
 ## Remaining work
 
-m27 implements exact authorized-input queueing and one-time worker claims; m28 retains exact normalized MP4, thumbnail and HLS output as `pending_scan` with stale-claim recovery. The next increments must implement scan/evidence binding, separate owner review and terminal result, thumbnail/gallery selection, final publication/re-restoration checks, evidence-aware storage retention and real Pro VPS acceptance. Gate 5 and Gate 6 remain open.
+m27 implements exact authorized-input queueing and one-time worker claims; m28 retains exact normalized MP4, thumbnail and HLS output as `pending_scan` with stale-claim recovery; m29 binds signed scan evidence and a separate terminal owner result. The next increments must implement pending private media registration and binding, thumbnail/gallery selection, final publication/re-restoration checks, evidence-aware storage retention and real Pro VPS acceptance. Gate 5 and Gate 6 remain open.

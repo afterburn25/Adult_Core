@@ -55,6 +55,7 @@ use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
+use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
@@ -1150,6 +1151,8 @@ try {
     CreatorVideoJobSchema::migrate($pdo);
     CreatorVideoProcessingSchema::migrate($pdo);
     CreatorVideoProcessingSchema::migrate($pdo);
+    CreatorVideoReviewSchema::migrate($pdo);
+    CreatorVideoReviewSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1184,6 +1187,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_video_job_attempts'")->fetchColumn()!==1) {
         throw new RuntimeException('Private creator video processing-attempt ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m29_creator_video_scan_review_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_video_scan_receipts','ac_creator_video_reviews')")->fetchColumn()!==2) {
+        throw new RuntimeException('Creator video scan and owner-review ledgers were not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);

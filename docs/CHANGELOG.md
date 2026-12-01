@@ -1,3 +1,13 @@
+## Signed creator video scan and owner review (development) — 2026-12-01
+
+- Added m29 immutable video-scan receipts, separate owner/admin review decisions, explicit terminal processing states and signed database contract revision 8.
+- Scanner callbacks are disabled by default, HTTPS/HMAC authenticated, replay-conflict resistant and bound to the exact site-authenticated m28 manifest.
+- Every callback and approval re-verifies normalized MP4, thumbnail and all signed HLS objects; clean scan advances only to `pending_review`.
+- Terminal approval requires a fresh clean receipt and a distinct current owner/admin action. It creates no `ac_media`, delivery binding, entitlement or publication.
+- Added focused signature/boundary coverage and real MySQL/FFmpeg terminal-result acceptance. Gates 5 and 6 and all ten commercial gates remain open.
+
+---
+
 ## Private Pro creator video processing results (development) — 2026-12-01
 
 - Added append-only m28 attempt ledger and signed database contract revision 7.

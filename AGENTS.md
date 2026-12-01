@@ -1,18 +1,18 @@
-## Current Gate 5/6 video processing-result boundary — 2026-12-01
+## Current Gate 5/6 video scan/review boundary — 2026-12-01
 
-Additive m28 introduces append-only `ac_creator_video_job_attempts` after m27. `CreatorVideoProcessor` may stage only exact normalized MP4, JPEG thumbnail and signed HLS outputs in `pending_scan`, with a site-HMAC manifest and per-job cooperative lock. The parent job intentionally remains `processing`. Preserve fresh non-overwriting keys, complete input/output rechecks, retained failed/stale evidence, owner-only stale recovery after 30 minutes and no automatic cleanup of ambiguous crash outputs. Do not create `ac_media`, approval, entitlement, delivery or publication until an exact scanner receipt and separate owner review are implemented. Signed DB contract revision is 7. See `docs/CREATOR_VIDEO_PROCESSING.md`. All ten gates remain open.
+Additive m29 follows m28 with immutable signed exact-manifest scan receipts and one separate owner/admin terminal review. Preserve strict HTTPS/HMAC claims, replay conflict rejection, fresh definitions, complete manifest/output re-verification, `pending_review` separation, restrictive infected/error behavior and current-plan/content checks. An approved terminal job result is processing evidence only: do not create or approve `ac_media`, bind delivery, grant entitlement or publish. Signed DB contract revision is 8. See `docs/CREATOR_VIDEO_PROCESSING.md`. All ten gates remain open.
 
 ---
 
 ## Current Gate 5/6 video worker-claim boundary — 2026-12-01
 
-Additive m27 introduces `ac_creator_video_jobs` after m26. Only active owner/admin actors may queue an exact still-authorized, submitted-plan Pro input. Claims are CLI-only, oldest-first, one-time-token bound and capped at three attempts; persisted rows contain only the token SHA-256. m28 may retain exact outputs as `pending_scan`, but there is still no terminal success until exact scanner evidence and human review are bound. No job creates `ac_media`, entitlement or publication. Signed DB contract revision is 7. All ten gates remain open.
+Additive m27 introduces `ac_creator_video_jobs` after m26. Only active owner/admin actors may queue an exact still-authorized, submitted-plan Pro input. Claims are CLI-only, oldest-first, one-time-token bound and capped at three attempts; persisted rows contain only the token SHA-256. m28 retains exact outputs and m29 can record a scan-bound owner-reviewed terminal processing result. No job creates `ac_media`, entitlement or publication. Signed DB contract revision is 8. All ten gates remain open.
 
 ---
 
 ## Current Gate 5/6 video intake boundary — 2026-12-01
 
-Additive m26 introduces `ac_creator_video_inputs` and Pro-only creator MP4 intake. Treat these rows and `storage/pro-video-work/{key}.mp4` as retained raw inputs, never playable `ac_media`. `authorized` permits only a private m27 worker claim; it is not approval or publication. Lite must keep the visible disabled **Pro Version Only** state. Preserve the five-input retained cap, creator ownership/revision locks, owner/admin processing authorization, submitted-plan requirement, no raw-byte HTTP route, release contract revision 7, packaging inventory and encrypted restore coverage. See `docs/CREATOR_VIDEO_INTAKE.md`. All ten gates remain open.
+Additive m26 introduces `ac_creator_video_inputs` and Pro-only creator MP4 intake. Treat these rows and `storage/pro-video-work/{key}.mp4` as retained raw inputs, never playable `ac_media`. `authorized` permits only a private m27 worker claim; it is not approval or publication. Lite must keep the visible disabled **Pro Version Only** state. Preserve the five-input retained cap, creator ownership/revision locks, owner/admin processing authorization, submitted-plan requirement, no raw-byte HTTP route, release contract revision 8, packaging inventory and encrypted restore coverage. See `docs/CREATOR_VIDEO_INTAKE.md`. All ten gates remain open.
 
 ---
 

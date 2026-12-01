@@ -62,9 +62,12 @@ try {
         'src/Creator/CreatorVideoSchema.php','src/Creator/CreatorVideoIntake.php','src/Creator/PrivateVideoIntakeStorage.php',
         'src/Creator/CreatorVideoJobSchema.php','src/Creator/CreatorVideoJobQueue.php',
         'src/Creator/CreatorVideoProcessingSchema.php','src/Creator/CreatorVideoProcessor.php',
+        'src/Creator/CreatorVideoReviewSchema.php','src/Creator/SignedCreatorVideoScan.php',
+        'src/Creator/CreatorVideoManifestVerifier.php','src/Creator/CreatorVideoReview.php',
+        'src/Http/CreatorVideoScanWebhookController.php',
         'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
         'src/Moderation/MediaScanRegistry.php','src/Http/MediaScanWebhookController.php',
-        'config/media-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md',
+        'config/media-scan.example.php','config/creator-video-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md',
         'docs/CREATOR_VIDEO_INTAKE.md','docs/CREATOR_VIDEO_JOBS.md','docs/CREATOR_VIDEO_PROCESSING.md',
         'scripts/audit-private-media.php',
         'scripts/process-creator-video.php',
@@ -78,7 +81,7 @@ try {
     foreach ([
         'storage/license-cache.json','storage/.license-update-pending',
         'storage/packages/module-licenses/.lock','config/app-key.php',
-        'config/license.php','config/database.php','config/verification.php','config/media-scan.php','config/pro-media-storage.json',
+        'config/license.php','config/database.php','config/verification.php','config/media-scan.php','config/creator-video-scan.php','config/pro-media-storage.json',
     ] as $secret) {
         $check($zip->locateName($secret)===false,'No private customer file '.$secret);
     }

@@ -1,6 +1,6 @@
-## Claimed creator video processing stops at pending scan — 2026-12-01
+## Creator video scan and owner-review result remains non-deliverable — 2026-12-01
 
-Additive m28 now runs an exact m27 claim through the bounded local Pro FFmpeg normalization, thumbnail and signed two-rendition HLS pipeline. Every attempt receives fresh non-overwriting keys and a retained site-authenticated manifest; every HLS object is re-verified before the result becomes `pending_scan`. A per-job lock and owner-only stale-claim recovery retain interruption evidence. The parent job remains processing: there is no `ac_media`, approval, delivery, entitlement or publication transition. See `docs/CREATOR_VIDEO_PROCESSING.md`. Gates 5 and 6 remain open; all ten gates remain open.
+Additive m29 accepts a bounded HTTPS/HMAC scanner decision only for the exact authenticated m28 output manifest, re-verifying the normalized MP4, thumbnail and every HLS object before retaining an immutable receipt. A clean result advances only to `pending_review`; an active owner/admin must separately recheck the current plan, content, exact outputs and fresh clean receipt before recording a terminal processing result. Scanner infrastructure cannot approve the result, and even an approved result creates no `ac_media`, delivery, entitlement or publication. See `docs/CREATOR_VIDEO_PROCESSING.md`. Gates 5 and 6 remain open; all ten gates remain open.
 
 ---
 

@@ -242,6 +242,10 @@ if ($path === '/webhooks/media-scan') {
     (new \AdultCore\Http\MediaScanWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     exit;
 }
+if ($path === '/webhooks/creator-video-scan') {
+    (new \AdultCore\Http\CreatorVideoScanWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
 
 // Licensed Pro HLS requests require a fresh member session, verified
 // performer/age/entitlement policy and authenticated private video bytes.
