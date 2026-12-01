@@ -98,6 +98,8 @@ final class ModuleLicenseManager
         try {
             if (!flock($lock,LOCK_EX)) throw new RuntimeException('Module license lock unavailable.');
             $this->assertSafeStorage();
+            if($this->domain()!==$domain||!hash_equals($secret,$this->secret()))
+                throw new RuntimeException('Core license identity changed during module activation.');
             // Both destinations must be safe before writing either one.
             self::assertReplaceable($dir.'/'.$id.'.php');
             self::assertReplaceable($dir.'/'.$id.'.json');
@@ -126,27 +128,34 @@ final class ModuleLicenseManager
             if (is_link($dir.'/.lock') || (file_exists($dir.'/.lock') && !is_file($dir.'/.lock'))) {
                 return 'unavailable';
             }
-            $path=$dir.'/'.$id.'.php';
-            if (!is_file($path) || is_link($path)) return 'denied';
-            $record=require $path;
-            if (!is_array($record) || ($record['sku']??null)!==$sku || ($record['domain']??null)!==$this->domain()) return 'denied';
-            $key=CajunWebClient::key((string)($record['key']??''));
-            $domain=$record['domain'];$secret=$this->secret();
-            $cachePath=$dir.'/'.$id.'.json';
-            $read=function()use($cachePath,$key,$domain,$secret,$sku):?array{
-                if (!is_file($cachePath) || is_link($cachePath) || filesize($cachePath)>4096) return null;
-                $raw=@file_get_contents($cachePath);
-                return is_string($raw)?LicenseState::decode($raw,$key,$domain,$secret,$sku):null;
-            };
-            $cached=$read();$now=time();
-            if($cached!==null && $cached['checked_at']+LicenseManager::REFRESH_SECONDS>$now)return $cached['verdict'];
+            // Read the configuration and its signed receipt under the same
+            // lock used by activation. A busy writer is not a license grant.
             $lock=@fopen($dir.'/.lock','c+');
-            if(!is_resource($lock))return self::grace($cached,$now);
+            if(!is_resource($lock))return 'unavailable';
             try {
-                if(!flock($lock,LOCK_EX|LOCK_NB))return self::grace($cached,$now);
-                $cached=$read();
+                if(!flock($lock,LOCK_EX|LOCK_NB))return 'unavailable';
+                clearstatcache();
+                $this->assertSafeStorage();
+                if(file_exists($pending)||is_link($pending)||is_link($dir.'/.lock'))return 'unavailable';
+                $path=$dir.'/'.$id.'.php';
+                if (!is_file($path) || is_link($path)) return 'denied';
+                $record=require $path;
+                if (!is_array($record) || ($record['sku']??null)!==$sku || ($record['domain']??null)!==$this->domain()) return 'denied';
+                $key=CajunWebClient::key((string)($record['key']??''));
+                $domain=$record['domain'];$secret=$this->secret();
+                $cachePath=$dir.'/'.$id.'.json';
+                $cached=null;$now=time();
+                if(is_file($cachePath)&&!is_link($cachePath)&&filesize($cachePath)<=4096){
+                    $raw=@file_get_contents($cachePath);
+                    if(is_string($raw))$cached=LicenseState::decode($raw,$key,$domain,$secret,$sku);
+                }
                 if($cached!==null && $cached['checked_at']+LicenseManager::REFRESH_SECONDS>$now)return $cached['verdict'];
                 $answer=$this->authority()->validate($key,$domain,$sku);
+                clearstatcache();
+                $this->assertSafeStorage();
+                if(file_exists($pending)||is_link($pending)||is_link($path)||!is_file($path)
+                    ||(require $path)!==$record||!hash_equals($secret,$this->secret())||$this->domain()!==$domain)
+                    return 'unavailable';
                 if($answer==='valid'||$answer==='denied'){
                     $last=$answer==='valid'?$now:($cached['last_success']??0);
                     self::writePrivate($cachePath,LicenseState::encode($key,$domain,$secret,$answer,$now,$last,$sku));
