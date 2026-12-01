@@ -1566,6 +1566,49 @@ def main():
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': fixture_cookies}),
                     text=True, cwd=root, timeout=120, check=True)
+            ensure('Creator workspace offers withdrawal only for the owned pending image',
+                   f'name="media_id" value="{creator_media_id}"' in creator_home
+                   and 'name="action" value="withdraw_image"' in creator_home
+                   and 'Withdraw pending image' in creator_home)
+            code, _=req('/members/creator',{
+                'csrf':'bad','action':'withdraw_image','draft_id':creator_draft_id,
+                'media_id':creator_media_id,'revision':'1'})
+            ensure('Creator image withdrawal requires member CSRF',code == 403)
+            code, stale_withdrawal=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':creator_media_id,'revision':'999'})
+            ensure('Creator image withdrawal rejects a stale plan revision',
+                   code == 422 and 'Draft changed; reload your workspace.' in stale_withdrawal)
+            code, foreign_media=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':'999999999','revision':'1'})
+            ensure('Creator cannot withdraw an unrelated media identifier',
+                   code == 422 and 'Pending private creator image not found.' in foreign_media)
+            code, _=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':creator_media_id,'revision':'1'})
+            ensure('Creator can withdraw one owned pending image without deletion',code == 303)
+            code, withdrawn_media=req('/members/creator?result=image_withdrawn')
+            ensure('Withdrawal is visible as retained rejected evidence with no replay form',
+                   code == 200 and '0 pending' in withdrawn_media and '1 rejected' in withdrawn_media
+                   and 'private evidence record was retained' in withdrawn_media
+                   and f'name="media_id" value="{creator_media_id}"' not in withdrawn_media)
+            code, replay_withdrawal=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':creator_media_id,'revision':'1'})
+            ensure('Creator image withdrawal replay is refused',
+                   code == 422 and 'Pending private creator image not found.' in replay_withdrawal)
+            code, _, _, withdrawn_preview=req_binary('/admin/moderation/image/'+creator_media_id)
+            ensure('Withdrawn creator image loses moderator preview immediately',
+                   code == 404 and not withdrawn_preview.startswith(b'\x89PNG'))
+            code, withdrawn_detail=mod_req('/admin/moderation/draft/'+creator_content_id)
+            ensure('Moderator detail retains rejected record but no preview link',
+                   code == 200 and 'rejected' in withdrawn_detail
+                   and f'href="/admin/moderation/image/{creator_media_id}"' not in withdrawn_detail)
+            code, withdrawal_audit=req('/admin/moderation?audit_content='+creator_content_id)
+            ensure('Creator withdrawal appends a generic retained moderation audit',
+                   code == 200 and 'creator_image_withdrawn' in withdrawal_audit
+                   and 'Creator withdrew a pending image' in withdrawal_audit)
             code, filtered=req('/members/creator?state=private')
             ensure('Private draft filter retains own escaped plan',
                    code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in filtered

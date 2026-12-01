@@ -1,3 +1,7 @@
+## Creator withdrawal of pending images (Gate 5 development)
+
+An enabled local creator can withdraw one of their own still-pending images from moderation. The action requires the authenticated member session, CSRF, owned plan and exact plan revision, then atomically changes only that image to rejected and appends a generic audit. The private evidence blob is retained rather than silently deleted. Withdrawal immediately removes moderator preview and any protected delivery eligibility; it never approves or publishes content. Gate 5 remains open for independent providers, scanning/re-encoding, controlled publication and takedown operations, real-host acceptance and external signoff.
+
 ## Private creator image intake (Gate 5 development)
 
 Locally enabled creators can now attach a JPEG, PNG or WebP image to their own editable private plan. The additive m23 ownership bridge creates a private pending moderation draft, stores verified images outside the public web root, rejects embedded metadata, and rechecks the creator grant, member state, ownership and draft revision transactionally. Creators receive counts only; local moderators can inspect or reject pending media through the existing protected moderation routes. There is no creator or moderator approval/publish action. Independent age/identity/consent verification, malware scanning/re-encoding, takedown operations and real-host acceptance remain required, so Gate 5 stays open.

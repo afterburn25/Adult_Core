@@ -1,3 +1,9 @@
+## Gate 5 — creator pending-image withdrawal (development evidence)
+
+Real multipart/HTTP acceptance now continues through creator-owned withdrawal: invalid CSRF, stale plan revision, unrelated media ID and replay are refused; a valid withdrawal changes only pending→rejected, revokes moderator preview, retains the private record/blob and appends `creator_image_withdrawn`. Source boundaries confirm no deletion or publication path. This improves creator control and auditability but is not a complete takedown operation, erasure/retention policy, external provider workflow or real-host acceptance. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — private creator image intake (development evidence)
 
 An additive m23 ownership bridge now connects an owned private creator plan to exactly one private pending moderation draft. Real multipart HTTP acceptance covers valid private staging, member CSRF, embedded metadata refusal, moderator-only inspection, anonymous 404, and immediate denial after creator suspension. Database and source tests cover idempotent installation, foreign-key uniqueness, pending-only states and absence of approval/publication transitions. This is meaningful internal evidence, but not acceptance of independent age/identity/consent providers, antivirus/normalized media processing, controlled publication, takedown operations, real hosts or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.

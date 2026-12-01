@@ -50,6 +50,10 @@ The upload form appears only on the creator's own editable `private` plan. Every
 
 This intake is deliberately incomplete for commercial release. It does not provide provider-backed age, identity or performer-consent verification, antivirus scanning, normalized re-encoding, safe publication, takedown case management or real-host operational acceptance.
 
+### Withdraw a pending image
+
+While an owned image remains pending, the creator workspace shows its numeric record and a **Withdraw pending image** action. Withdrawal requires the current member session, CSRF and exact plan revision and rechecks the active local creator grant and ownership transactionally. It changes that image to rejected, removes moderator preview and any delivery eligibility, and records a generic audit. The private blob is retained; withdrawal is not physical deletion and does not claim to satisfy a future legal erasure or evidence-retention request. Already rejected or otherwise nonpending images cannot be withdrawn again.
+
 ## Owner suspension and audit
 
 The same local administrator can suspend or restore a creator's private planning workspace. Every status action is checked against the current revision, and suspension immediately denies creator workspace access without deleting saved private drafts or blocking ordinary member sign-in. Owner/admin actions and creator draft edits write numeric-only records to the local `ac_creator_actions` table, avoiding draft content and user emails in the audit.

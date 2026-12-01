@@ -1,3 +1,9 @@
+## Creator pending-image withdrawal — 2026-12-01
+
+`CreatorMediaIntake` now exposes a bounded member-owned pending inventory and transactional withdrawal. `/members/creator` renders a withdrawal form per pending image with CSRF, draft/media IDs and exact plan revision. The backend locks active creator/member/email state, owned plan, mapped private content and media, then changes pending→rejected and appends `creator_image_withdrawn`. It does not delete the private blob, mutate the plan revision, approve content or publish. Real HTTP coverage checks stale/foreign/replay denial, immediate moderator-preview revocation, rejected-row retention and generic audit. Gate 5 remains open for full external verification, media processing, takedown operations, hosted acceptance and independent approval.
+
+---
+
 ## Private creator image intake and moderation ownership — 2026-12-01
 
 Branch `feat/creator-private-media-intake` adds m23 `ac_creator_content`, a one-to-one ownership bridge from private creator plans to existing private moderation drafts. `/members/creator` accepts real multipart JPEG/PNG/WebP only for enabled, confirmed, nonsuspended creators and an owned `private` plan at its exact revision. `PrivateMedia` retains uploads outside public storage after structural/metadata inspection; `ac_media` begins `pending`, and the creator-facing page shows counts without media URLs. Moderators use the existing protected detail/preview/reject boundaries. No code path approves or publishes creator intake. Focused tests pass locally; MySQL/MariaDB and HTTP acceptance run in CI. Gate 5 remains open for providers, malware/re-encoding, controlled publication/takedowns, real hosts and independent approval.

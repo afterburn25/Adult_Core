@@ -1,3 +1,9 @@
+## Creator-owned pending image withdrawal — 2026-12-01
+
+Added a member-scoped, revision-bound `CreatorMediaIntake::withdrawImage()` transition and bounded pending-image inventory. An active local creator can withdraw only a pending image attached to their own plan; the transaction locks creator, plan, mapped private content and media, changes the media state to rejected, and records `creator_image_withdrawn`. The private blob is deliberately retained for audit rather than deleted. Real HTTP acceptance covers CSRF, stale revision, unrelated ID, replay, moderator-preview revocation, rejected-record retention and generic audit visibility. This is not a complete takedown system or legal-retention policy; Gate 5 remains open.
+
+---
+
 ## Private creator image intake — 2026-12-01
 
 Added repeatable `CreatorMediaSchema` m23 and `CreatorMediaIntake`, and advanced the signed database contract to revision 2 with the append-only m23 declaration. An enabled, email-confirmed local creator may stage verified JPEG/PNG/WebP uploads only against an owned, editable, revision-matched private plan. Each plan maps one-to-one to a private pending `ac_content` moderation record; media begins pending and the numeric audit records `creator_image_staged`. Existing private-storage MIME, size, structure and metadata rules apply. Setup, Site Health, source ZIP inventory, disposable cleanup, focused boundary checks and real HTTP/MySQL acceptance were extended. Creator suspension denies subsequent uploads immediately. No upload can approve, publish, grant consent/age status or paid access; Gate 5 remains open pending independent providers, scanning/re-encoding, full takedown handling and real-host acceptance.
