@@ -1,3 +1,9 @@
+## Gate 5/6 registered creator-video media moderation handoff — 2026-12-01
+
+Branch `feat/creator-video-media-moderation` adds a separate protected human moderation decision after m30 registration. Approval requires current clean scan evidence, complete exact-output verification, unchanged submitted/private state, no open safety report/takedown and an authenticated pending binding. A post-commit binding authentication failure automatically reverts the media to pending. Approval never changes parent content from draft/private/pending, publishes, grants entitlement or selects gallery visibility. Focused and real MySQL/FFmpeg coverage are updated; next is final mixed image/video publication and quarantine restoration policy. All ten gates remain open.
+
+---
+
 ## Gate 5/6 pending creator-video registration handoff — 2026-12-01
 
 Branch `feat/creator-video-delivery-registration` adds m30 registration evidence. Only a current fresh-clean m29 result with separate owner approval and unchanged private submitted-draft state can create one pending HLS media row and authenticated local binding. Registration is CLI-only, idempotent and crash-recoverable; approved delivery readers remain closed. It never approves media/content, grants entitlement or publishes. Signed DB contract revision 9, setup/health, source ZIP inventory, focused boundaries and real MySQL/FFmpeg coverage are updated. Next: explicit video moderation/gallery selection and publication without conflating technical registration with approval. All ten gates remain open.

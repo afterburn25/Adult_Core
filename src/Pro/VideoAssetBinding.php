@@ -120,13 +120,13 @@ final class VideoAssetBinding
     }
 
     /**
-     * Registration recovery probe for trusted CLI workflows. This authenticates
+     * Registration recovery and protected moderation probe. This authenticates
      * an existing descriptor only while its media row is still pending. It does
      * not make the asset deliverable; all delivery readers require approval.
      */
     public function hasPendingBinding(int $assetId): bool
     {
-        if(PHP_SAPI!=='cli'||$assetId<1)return false;
+        if($assetId<1)return false;
         try{
             $guard=ProWorkerExecutionGuard::enter($this->root);
             try{$this->binding($assetId,'pending');return true;}

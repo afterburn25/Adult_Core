@@ -1,3 +1,10 @@
+## Separate registered creator-video media moderation (development) — 2026-12-01
+
+- Added a protected pending-video moderation queue after m30 registration.
+- Media approval requires a distinct owner/admin action, a still-current clean exact-manifest receipt, complete output re-verification and an authenticated pending binding; rejection retains the evidence.
+- An unexpected binding change after approval automatically returns the media row to pending while its parent remains a private draft.
+- Media approval does not publish the parent content, choose gallery visibility, grant entitlement or bypass the final performer/report/takedown checks. Gates 5 and 6 and all ten commercial gates remain open.
+
 ## Pending creator video delivery registration (development) — 2026-12-01
 
 - Added m30 crash-recoverable registration records and signed database contract revision 9.

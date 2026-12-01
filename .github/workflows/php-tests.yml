@@ -64,6 +64,8 @@ jobs:
         run: php tests/creator_video_review_tests.php
       - name: Pending private creator video delivery registration boundaries
         run: php tests/creator_video_registration_tests.php
+      - name: Separate registered creator video media moderation boundaries
+        run: php tests/creator_video_moderation_tests.php
       - name: Private image decode and normalization
         run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
