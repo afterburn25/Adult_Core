@@ -33,6 +33,7 @@ use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoReviewSchema;
+use AdultCore\Creator\CreatorVideoRegistrationSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
@@ -99,6 +100,7 @@ final class SiteHealth
             CreatorVideoJobSchema::VERSION,
             CreatorVideoProcessingSchema::VERSION,
             CreatorVideoReviewSchema::VERSION,
+            CreatorVideoRegistrationSchema::VERSION,
             DesignSchema::VERSION,
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,

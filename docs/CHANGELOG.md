@@ -1,3 +1,10 @@
+## Pending creator video delivery registration (development) — 2026-12-01
+
+- Added m30 crash-recoverable registration records and signed database contract revision 9.
+- A trusted CLI may register only a current, fresh-clean, separately owner-approved m29 result after re-verifying every exact private output.
+- Registration creates one `pending` HLS `ac_media` row and an authenticated local private binding. Retries authenticate and reuse the same retained row and descriptor.
+- Registration never approves media or content, grants member/purchase entitlement, exposes storage keys, or publishes a gallery. Gates 5 and 6 and all ten commercial gates remain open.
+
 ## Signed creator video scan and owner review (development) — 2026-12-01
 
 - Added m29 immutable video-scan receipts, separate owner/admin review decisions, explicit terminal processing states and signed database contract revision 8.
