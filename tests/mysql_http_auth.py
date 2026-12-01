@@ -1214,18 +1214,16 @@ def main():
             ensure('Pending media upload requires valid admin CSRF', code == 403)
             code, _ = upload_draft(moderation_token.group(1), b'<?php echo "unsafe";')
             ensure('Pending media upload rejects non-image payload bytes', code == 422)
-            # Metadata-bearing uploaded PNGs must fail before the private
-            # storage move or media-row insertion, even for an authenticated moderator.
+            # Metadata-bearing PNGs are decoded and re-encoded before private
+            # storage; no original container bytes may pass through.
             privacy_png = sample_png()
             privacy_chunk = (struct.pack('>I', len(b'GPSComment=private')) + b'tEXt'
                              + b'GPSComment=private'
                              + struct.pack('>I', zlib.crc32(b'tEXtGPSComment=private') & 0xffffffff))
             privacy_png = privacy_png[:33] + privacy_chunk + privacy_png[33:]
             code, _ = upload_draft(moderation_token.group(1), privacy_png)
-            ensure('Private draft upload refuses PNG location/text metadata',
-                   code == 422 and 'Image contains metadata or an unsupported image structure.' in _)
-            code, _ = upload_draft(moderation_token.group(1), sample_png())
-            ensure('Valid draft image is staged privately without approval', code == 303)
+            ensure('Private draft upload normalizes metadata-bearing PNG without approval',
+                   code == 303)
             code, moderation = req('/admin/moderation')
             ensure('Admin queue shows image pending rather than approved',
                    code == 200 and 'Pending images' in moderation
@@ -1261,7 +1259,9 @@ def main():
             ensure('Moderator can privately inspect pending image with no-store headers',
                    code == 200 and preview_type.startswith('image/png')
                    and 'no-store' in preview_cache
-                   and private_preview.startswith(b'\x89PNG\r\n\x1a\n'))
+                   and private_preview.startswith(b'\x89PNG\r\n\x1a\n')
+                   and b'GPSComment=private' not in private_preview
+                   and private_preview != privacy_png)
             # Reject another staged image independently, without deleting its
             # private evidence or affecting this still-pending image.
             code, _ = upload_draft(moderation_token.group(1), sample_png())
@@ -1499,7 +1499,7 @@ def main():
                    'enctype="multipart/form-data"' in creator_home
                    and 'name="action" value="upload_image"' in creator_home
                    and 'name="creator_image"' in creator_home
-                   and 'Store privately for moderation' in creator_home)
+                   and 'Normalize and store privately for moderation' in creator_home)
             def upload_creator_image(csrf_value, data, revision='1'):
                 boundary='ACCreatorPrivateImageBoundary'
                 fields=[('csrf',csrf_value),('action','upload_image'),
@@ -1525,13 +1525,10 @@ def main():
             creator_chunk=(struct.pack('>I',len(creator_metadata))+b'tEXt'+creator_metadata
                            +struct.pack('>I',zlib.crc32(b'tEXt'+creator_metadata)&0xffffffff))
             clean_creator_png=sample_png()
-            code, refused_creator_media=upload_creator_image(
-                creator_csrf.group(1),clean_creator_png[:33]+creator_chunk+clean_creator_png[33:])
-            ensure('Creator image intake rejects embedded private metadata',
-                   code == 422 and 'Image contains metadata or an unsupported image structure.'
-                   in refused_creator_media)
-            code, _=upload_creator_image(creator_csrf.group(1),sample_png())
-            ensure('Creator can stage a valid image privately without approval',code == 303)
+            creator_metadata_png=clean_creator_png[:33]+creator_chunk+clean_creator_png[33:]
+            code, _=upload_creator_image(
+                creator_csrf.group(1),creator_metadata_png)
+            ensure('Creator image intake normalizes embedded private metadata',code == 303)
             code, creator_home=req('/members/creator')
             creator_content_match=re.search(r'Private media moderation record #(\d+)',creator_home)
             ensure('Creator sees pending counts without storage paths or a public image URL',
@@ -1549,6 +1546,13 @@ def main():
                    and f'href="/admin/moderation/image/{creator_media_id}"' in creator_moderation
                    and 'approve" type="submit"' not in creator_moderation
                    and 'private_storage_key' not in creator_moderation)
+            code, creator_preview_type, creator_preview_cache, creator_preview=req_binary(
+                '/admin/moderation/image/'+creator_media_id)
+            ensure('Creator image preview contains normalized bytes only',
+                   code == 200 and creator_preview_type.startswith('image/png')
+                   and 'no-store' in creator_preview_cache
+                   and creator_metadata not in creator_preview
+                   and creator_preview != creator_metadata_png)
             status,_,public_creator_media=anonymous('/media/'+creator_media_id)
             ensure('Creator pending media is denied to an anonymous request',
                    status in (403,404) and public_creator_media == '')

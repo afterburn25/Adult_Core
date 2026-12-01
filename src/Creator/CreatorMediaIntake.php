@@ -212,21 +212,22 @@ final class CreatorMediaIntake
             if ((int)$q->fetchColumn()>=40) {
                 throw new RuntimeException('Private creator image limit reached.');
             }
-            $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
-            if (!is_string($mime) || !PrivateMedia::validMime($mime)) {
+            $inputMime=(new \finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
+            if (!is_string($inputMime) || !PrivateMedia::validMime($inputMime)) {
                 throw new RuntimeException('Image type not allowed.');
             }
-            $storedKey=$storage->storeVerifiedImage($temporaryPath,$uploaded);
+            $stored=$storage->storeNormalizedImage($temporaryPath,$uploaded);
+            $storedKey=$stored['key'];
             $q=$this->pdo->prepare("INSERT INTO ac_media
                 (content_id,private_storage_key,mime_type,review_status)
                 VALUES (?,?,?,'pending')");
-            $q->execute([$contentId,$storedKey,$mime]);
+            $q->execute([$contentId,$storedKey,$stored['mime_type']]);
             $mediaId=(int)$this->pdo->lastInsertId();
             $q=$this->pdo->prepare("INSERT INTO ac_moderation_actions
                 (content_id,report_id,actor_id,action,note,created_at)
                 VALUES (?,NULL,?,'creator_image_staged',?,UTC_TIMESTAMP())");
             $q->execute([$contentId,$memberId,
-                'Creator-owned image stored privately for moderation; no approval or publication occurred.']);
+                'Creator-owned image decoded, normalized and stored privately for moderation; no approval or publication occurred.']);
             $this->pdo->commit();
             return $mediaId;
         } catch (Throwable $error) {

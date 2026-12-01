@@ -45,6 +45,9 @@ final class HostInspector
         $check('openssl', 'OpenSSL extension', extension_loaded('openssl'), 'Required for secure cryptographic operations.');
         $check('fileinfo', 'Fileinfo extension', extension_loaded('fileinfo'), 'Required for media-type checks.');
         $check('sessions', 'PHP session extension', extension_loaded('session'), 'Required for the browser installer and user sessions.');
+        $check('image_normalization', 'GD JPEG/PNG/WebP image normalization',
+            \AdultCore\Media\PrivateMedia::normalizationAvailable(),
+            'Optional for private still-image intake; uploads stay disabled when complete decode/re-encode support is absent.');
         $check('phar_zip', 'PHP Phar ZIP archive support', class_exists(\PharData::class) && extension_loaded('phar'), 'Optional for installing signed add-on/theme ZIPs; does not block the core installation.');
 
         // Writable is not sufficient: a symlinked private directory can route

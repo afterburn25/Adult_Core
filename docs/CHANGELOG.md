@@ -1,3 +1,9 @@
+## Mandatory private still-image normalization — 2026-12-01
+
+Added `ImageNormalizer` and changed both administrator and creator private-image intake to decode and re-encode JPEG, PNG and WebP through GD before storage. The original upload is never moved into private media. Fresh output is bounded to 8 MiB / 12 megapixels, written owner-only, flushed, and rechecked for MIME, dimensions and strict metadata-free container structure. Intake fails closed and the forms are withheld when full codec support is absent. CI now installs GD and exercises metadata-bearing inputs, payload removal, malformed decoding and occupied destinations. This is not antivirus, independent content analysis or commercial acceptance; Gate 5 remains open.
+
+---
+
 ## Creator-owned pending image withdrawal — 2026-12-01
 
 Added a member-scoped, revision-bound `CreatorMediaIntake::withdrawImage()` transition and bounded pending-image inventory. An active local creator can withdraw only a pending image attached to their own plan; the transaction locks creator, plan, mapped private content and media, changes the media state to rejected, and records `creator_image_withdrawn`. The private blob is deliberately retained for audit rather than deleted. Real HTTP acceptance covers CSRF, stale revision, unrelated ID, replay, moderator-preview revocation, rejected-record retention and generic audit visibility. This is not a complete takedown system or legal-retention policy; Gate 5 remains open.

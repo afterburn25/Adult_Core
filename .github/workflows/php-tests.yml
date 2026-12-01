@@ -30,7 +30,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, phar, zip
+          extensions: pdo_mysql, openssl, fileinfo, phar, zip, gd
           coverage: none
       - name: Lint all PHP files
         shell: bash
@@ -50,6 +50,8 @@ jobs:
         run: php tests/advanced_tests.php
       - name: Private creator media intake boundaries
         run: php tests/creator_media_tests.php
+      - name: Private image decode and normalization
+        run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
         run: php tests/release_distribution_tests.php
       - name: Independently signed source ZIP verification and malicious-archive rejection
@@ -271,7 +273,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, phar, zip
+          extensions: pdo_mysql, openssl, fileinfo, phar, zip, gd
           coverage: none
       - name: MariaDB private-media and billing replay (disposable)
         env:

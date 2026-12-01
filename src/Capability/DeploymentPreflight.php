@@ -53,7 +53,8 @@ final class DeploymentPreflight
             // the license-selected edition's manifest requires their capabilities.
             $required = match ($check['name']) {
                 'Verified Pro background service' => $expectedEdition === 'pro',
-                'PHP Phar ZIP archive support' => false,
+                'PHP Phar ZIP archive support',
+                'GD JPEG/PNG/WebP image normalization' => false,
                 default => true,
             };
             if ($required) {

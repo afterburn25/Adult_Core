@@ -1,3 +1,9 @@
+## ADR — Private still images have no original-binary storage path — 2026-12-01
+
+Require complete GD JPEG/PNG/WebP decoding and encoding for administrator and creator moderation intake. Treat the uploaded container as untrusted input: bound its size and decoded dimensions, decode it, write a fresh same-format representation into owner-only private storage, flush it, and independently recheck the stored MIME, dimensions, byte limit and strict metadata-free container policy. Do not fall back to moving original bytes when codecs are absent; withhold the upload form and report the optional host capability instead. Re-encoding removes metadata and trailing polyglot payloads but is explicitly not antivirus, content classification, identity/consent verification or publishing authority.
+
+---
+
 ## ADR — Creator withdrawal rejects but retains pending evidence — 2026-12-01
 
 A creator-requested withdrawal is a state transition, not physical erasure. Permit only the active local creator who owns the revision-matched plan to move one still-pending mapped image to rejected. Lock the same private content/media records used by moderator rejection, append a generic audit, and immediately deny preview/delivery. Retain the private blob because silent deletion would destroy moderation, incident and potential legal-retention evidence; a future independently reviewed retention/erasure policy must govern physical removal. Withdrawal grants no approval or publication authority and does not substitute for a complete takedown case workflow.

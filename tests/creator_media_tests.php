@@ -16,6 +16,8 @@ $root=dirname(__DIR__);
 $schema=(string)file_get_contents($root.'/src/Creator/CreatorMediaSchema.php');
 $intake=(string)file_get_contents($root.'/src/Creator/CreatorMediaIntake.php');
 $member=(string)file_get_contents($root.'/src/Http/MemberController.php');
+$privateMedia=(string)file_get_contents($root.'/src/Media/PrivateMedia.php');
+$normalizer=(string)file_get_contents($root.'/src/Media/ImageNormalizer.php');
 $setup=(string)file_get_contents($root.'/src/Http/SiteAdminController.php');
 $contract=json_decode((string)file_get_contents(
     $root.'/src/Database/release-schema-contract.json'),true,8,JSON_THROW_ON_ERROR);
@@ -38,6 +40,12 @@ $ok(str_contains($intake,"'draft','private','pending',1")
     && !str_contains($intake,"UPDATE ac_content SET status='published'")
     && !str_contains($intake,"review_status='approved'"),
     'Intake creates only private pending records and has no approval or publication transition');
+$ok(str_contains($intake,'storeNormalizedImage($temporaryPath,$uploaded)')
+    && str_contains($privateMedia,'ImageNormalizer::normalize($temporaryPath,$mime,$dest)')
+    && str_contains($normalizer,"'image/jpeg' => imagecreatefromjpeg(\$source)")
+    && str_contains($normalizer,'ImageMetadataPolicy::assertAllowed($destination,$mime)')
+    && !str_contains($privateMedia,'move_uploaded_file($temporaryPath,$dest)'),
+    'Creator image path has no binary pass-through and rechecks normalized output');
 $withdrawal=strstr($intake,'public function withdrawImage');
 $withdrawal=is_string($withdrawal)?strstr($withdrawal,'public function attachImage',true):false;
 $ok(is_string($withdrawal)
@@ -55,7 +63,8 @@ $ok(str_contains($member,'enctype="multipart/form-data"')
     && str_contains($member,'name="creator_image"')
     && str_contains($member,'MemberSession::csrfValid')
     && str_contains($member,'Draft changed; reload your workspace.')
-    && str_contains($member,'Nothing was approved or published.'),
+    && str_contains($member,'Nothing was approved or published.')
+    && str_contains($member,'Normalize and store privately for moderation'),
     'Member route is CSRF/revision bound and states its private pending boundary');
 $ok(str_contains($member,'name="action" value="withdraw_image"')
     && str_contains($member,'Withdraw pending image')

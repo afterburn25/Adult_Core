@@ -1,12 +1,18 @@
+## Gate 5 private still-image normalization — development
+
+All private still-image intake now requires full GD JPEG/PNG/WebP support and has no original-byte pass-through. The server decodes the image, writes a new bounded representation to owner-only private storage, then rechecks MIME, dimensions, size and the strict metadata-free delivery policy. Unsupported hosts expose no upload form, while the deployment report identifies normalization as an optional capability. Remaining Gate 5 work includes an approved malware scanner, independent age/identity/consent providers, controlled publication, complete takedown operations, real-host exercises and independent signoff.
+
+---
+
 ## Gate 5 creator pending-image withdrawal — development
 
-Creators can now withdraw an owned image while it is still pending. The transition is CSRF and revision protected, rechecks active account/creator ownership under locks, moves only the selected image to rejected, retains private evidence, appends a generic moderation audit and removes preview/delivery eligibility. It works independently of the plan's text-review state and has no approval/publication transition. Remaining Gate 5 work still includes independent identity/age/consent providers, malware scanning and normalized re-encoding, complete publication and takedown case operations, real-host exercises and independent signoff.
+Creators can now withdraw an owned image while it is still pending. The transition is CSRF and revision protected, rechecks active account/creator ownership under locks, moves only the selected image to rejected, retains private evidence, appends a generic moderation audit and removes preview/delivery eligibility. It works independently of the plan's text-review state and has no approval/publication transition. Remaining Gate 5 work still includes independent identity/age/consent providers, approved malware scanning, complete publication and takedown case operations, real-host exercises and independent signoff.
 
 ---
 
 ## Gate 5 private creator image intake — development
 
-The site-local creator workspace now has a controlled image intake for owned editable plans. m23 maps a creator plan to one private pending moderation record; upload admission rechecks active creator/member/email state, ownership and exact revision under locks, then uses the existing private media inspection/storage policy. The creator sees pending/rejected counts but no storage path or public URL, and suspension closes intake immediately. The route has no approval or publication transition. Remaining Gate 5 work includes approved identity/age/consent providers, malware scanning and normalized re-encoding, controlled publication, performer lifecycle and takedown acceptance, real-host exercises and independent signoff. Gate 5 remains open.
+The site-local creator workspace now has a controlled image intake for owned editable plans. m23 maps a creator plan to one private pending moderation record; upload admission rechecks active creator/member/email state, ownership and exact revision under locks, then uses the private normalization/storage policy. The creator sees pending/rejected counts but no storage path or public URL, and suspension closes intake immediately. The route has no approval or publication transition. Remaining Gate 5 work includes approved identity/age/consent providers, approved malware scanning, controlled publication, performer lifecycle and takedown acceptance, real-host exercises and independent signoff. Gate 5 remains open.
 
 ---
 

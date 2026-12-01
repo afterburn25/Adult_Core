@@ -24,7 +24,10 @@ permissions:
 jobs:
   responsive:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Fresh hosted images may need to install FFmpeg and its codec libraries
+    # before the Chromium/Firefox HLS assertions. Keep a finite job bound, but
+    # leave enough time for package setup plus both real browser runs.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2

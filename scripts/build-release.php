@@ -113,6 +113,7 @@ try {
         'scripts/staging-host-audit.py', 'scripts/verify-hls-runtime.py', 'scripts/deployment-preflight.php', 'src/Capability/DeploymentPreflight.php',
         'src/Billing/WebhookInbox.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
         'src/Media/PrivateMediaAudit.php', 'src/Media/ImageMetadataPolicy.php',
+        'src/Media/ImageNormalizer.php',
         'scripts/audit-private-media.php',
         'src/Verification/VerificationRegistry.php',
         'config/editions/lite.json', 'config/editions/pro.json',

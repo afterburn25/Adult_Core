@@ -1,3 +1,9 @@
+## Private still-image normalization — 2026-12-01
+
+Branch `feat/private-image-normalization` adds `ImageNormalizer` and removes original-upload pass-through from creator and administrator moderation intake. Full GD JPEG/PNG/WebP decode/encode support is mandatory for these forms; output is capped at 8 MiB / 12 megapixels, owner-only, flushed, and revalidated for MIME, dimensions and metadata-free structure before the pending DB row is inserted. Focused CI uses metadata-bearing real images and confirms the private output omits their secret payload. This does not provide antivirus, provider evidence, approval/publication or Gate 5 closure.
+
+---
+
 ## Creator pending-image withdrawal — 2026-12-01
 
 `CreatorMediaIntake` now exposes a bounded member-owned pending inventory and transactional withdrawal. `/members/creator` renders a withdrawal form per pending image with CSRF, draft/media IDs and exact plan revision. The backend locks active creator/member/email state, owned plan, mapped private content and media, then changes pending→rejected and appends `creator_image_withdrawn`. It does not delete the private blob, mutate the plan revision, approve content or publish. Real HTTP coverage checks stale/foreign/replay denial, immediate moderator-preview revocation, rejected-row retention and generic audit. Gate 5 remains open for full external verification, media processing, takedown operations, hosted acceptance and independent approval.
