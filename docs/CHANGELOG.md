@@ -1,3 +1,10 @@
+## Controlled creator-video first publication (development) — 2026-12-01
+
+- Extended the existing final owner/admin publication transaction to accept approved registered HLS media alongside scanned images.
+- Before the transaction, the protected video policy reauthenticates the approved descriptor and re-verifies every exact retained output; inside the transaction, the identical media set, registration, terminal job, fresh clean scan, performer roster, reports, takedowns, tier and creator submission are rechecked.
+- Publication changes only the already reviewed parent gallery to its controlled members/paid visibility. Member requests still require current session, age, consent, entitlement, Pro license and byte-level authorization on every request.
+- Synthetic MySQL/FFmpeg publication is implementation evidence, not real VPS/provider acceptance. Gates 5 and 6 and all ten commercial gates remain open.
+
 ## Separate registered creator-video media moderation (development) — 2026-12-01
 
 - Added a protected pending-video moderation queue after m30 registration.
