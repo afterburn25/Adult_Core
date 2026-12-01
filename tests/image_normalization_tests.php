@@ -82,6 +82,10 @@ try{
         $normalized=file_get_contents($output);
         $check(is_string($normalized)&&!str_contains($normalized,$secret),
             $mime.' metadata/trailing payload removed from stored bytes');
+        if($mime==='image/jpeg'){
+            $check(!str_contains($normalized,'CREATOR: gd-jpeg'),
+                'JPEG encoder software comment removed rather than allowlisted');
+        }
         ImageMetadataPolicy::assertAllowed($output,$mime);
         $check(true,$mime.' normalized output passes strict delivery policy');
         try{

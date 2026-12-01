@@ -119,11 +119,9 @@ final class ImageMetadataPolicy
             if ($marker === 0xd9) return $hasScan && $offset === $len;
             if ($marker === 0xd8 || $marker === 0x00 || $marker === 0x01
                 || ($marker >= 0xd0 && $marker <= 0xd7)) return false;
-            // APP1/EXIF, APP2/ICC, APP13/IPTC, arbitrary APP14 and comments
-            // remain untrusted. APP0 and the fixed libjpeg APP14 color marker
-            // are restricted below; neither may carry user text/thumbnails.
-            if (($marker >= 0xe1 && $marker <= 0xed) || $marker === 0xef
-                || $marker === 0xfe) return false;
+            // APP1/EXIF, APP2/ICC, APP13/IPTC, APP14 etc and comments all
+            // remain untrusted; APP0 is restricted below to thumbnail-free JFIF.
+            if (($marker >= 0xe1 && $marker <= 0xef) || $marker === 0xfe) return false;
             if ($offset + 2 > $len) return false;
             $size = unpack('n', substr($data, $offset, 2))[1];
             if (!is_int($size) || $size < 2 || $size > $len - $offset) return false;
@@ -133,12 +131,6 @@ final class ImageMetadataPolicy
                 $jfif = substr($data, $offset + 2, $size - 2);
                 if ($size !== 16 || !str_starts_with($jfif, "JFIF\x00")
                     || substr($jfif, -2) !== "\x00\x00") return false;
-            }
-            if ($marker === 0xee) {
-                $adobe=substr($data,$offset+2,$size-2);
-                if ($size!==14 || substr($adobe,0,7)!=="Adobe\x00\x64"
-                    || substr($adobe,7,4)!=="\x00\x00\x00\x00"
-                    || !in_array(ord($adobe[11]),[0,1,2],true)) return false;
             }
             $offset += $size;
             if ($marker !== 0xda) continue;

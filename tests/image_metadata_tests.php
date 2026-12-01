@@ -78,11 +78,6 @@ try {
     $jfxx = "\xff\xe0" . pack('n', 10) . "JFXX\x00abc";
     $reject(substr($jpeg, 0, 2) . $jfxx . substr($jpeg, 2),
         'image/jpeg', 'JFXX thumbnail container denied');
-    $adobe = "\xff\xee" . pack('n', 14) . "Adobe\x00\x64\x00\x00\x00\x00\x01";
-    $accept(substr($jpeg, 0, 2) . $adobe . substr($jpeg, 2), 'image/jpeg');
-    $badAdobe = "\xff\xee" . pack('n', 14) . "Adobe\x00\x64\x00\x00\x00\x01\x01";
-    $reject(substr($jpeg, 0, 2) . $badAdobe . substr($jpeg, 2),
-        'image/jpeg', 'Nonstandard Adobe APP14 payload denied');
     $reject($jpeg . 'private-trailer', 'image/jpeg', 'JPEG trailing bytes denied');
     $reject(substr($jpeg, 0, -2), 'image/jpeg', 'Truncated JPEG denied');
 
