@@ -1,3 +1,9 @@
+## Gate 5/6 private creator video job-claim handoff — 2026-12-01
+
+Branch `feat/private-creator-video-job-claims` adds m27 `ac_creator_video_jobs` and `CreatorVideoJobQueue`. Owner/admin queueing and CLI claim both recheck the submitted creator bridge, private pending content, Pro edition and exact m26 input bytes. Claims return a one-time random token while persisting only its digest; token-bound failure and owner-revalidated requeue are capped at three attempts. There is intentionally no success transition or `ac_media` creation. Setup/health, signed DB contract revision 6, package inventory, disposable SQL and encrypted restore coverage are updated. Next: bind actual processing outputs and interruption recovery without allowing a worker receipt to approve or publish. All ten gates remain open.
+
+---
+
 ## Gate 5/6 private creator video intake handoff — 2026-12-01
 
 Branch work adds m26 `ac_creator_video_inputs`, `PrivateVideoIntakeStorage` and `CreatorVideoIntake`. Pro creators can stage at most five retained MP4 inputs per plan; Lite displays **Pro Version Only**. Intake writes an exclusive owner-only stable copy and exact SHA-256, never `ac_media`. Creator withdrawal and staff rejection retain evidence. Only owner/admin may authorize later processing, after submitted-plan recheck. Setup/site health, signed DB contract revision 5, source ZIP inventory, focused tests, disposable MySQL transitions and encrypted restore are updated. Local Windows PHP lacks ext-zip/MySQL, so signature/distribution and SQL/restore acceptance require CI. Next: implement a claim/receipt worker handoff and derived-asset lifecycle without weakening the existing Pro worker and publication boundaries. No gate closes; all ten remain open.

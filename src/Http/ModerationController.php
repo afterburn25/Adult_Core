@@ -11,6 +11,8 @@ use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanRegistry;
@@ -194,8 +196,12 @@ final class ModerationController
             if (!CreatorVideoSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply private creator video intake migrations</a> before using moderation.</p>');return;
             }
+            if (!CreatorVideoJobSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply private creator video worker-claim migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
             $videos=new CreatorVideoIntake($pdo);
+            $videoJobs=new CreatorVideoJobQueue($pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
             if ($method==='POST') {
@@ -215,6 +221,11 @@ final class ModerationController
                         self::positiveId($_POST['video_id']??null),$admin['id'],
                         self::safeString($_POST['decision']??null),
                         self::safeString($_POST['note']??null),
+                        new \AdultCore\Creator\PrivateVideoIntakeStorage($this->root)
+                    );
+                } elseif ($action==='queue_creator_video') {
+                    $videoJobs->queue(
+                        self::positiveId($_POST['video_id']??null),$admin['id'],
                         new \AdultCore\Creator\PrivateVideoIntakeStorage($this->root)
                     );
                 } elseif ($action==='new_draft') {
@@ -293,7 +304,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -351,6 +362,13 @@ final class ModerationController
                 'Submit the creator plan before authorizing video processing.',
                 'Exact private video input is unavailable for processing authorization.',
                 'Invalid private video queue cursor.',
+                'Invalid creator video queue request.',
+                'Video processing queue permission required.',
+                'Authorized private creator video is not queueable.',
+                'Exact authorized creator video input is unavailable.',
+                'Creator video input already has an open job.',
+                'Creator video retry limit reached.',
+                'Creator video job snapshot does not match the authorized input.',
             ]);
             $allowed=array_merge($allowed,[
                 'Creator takedown schema update required.',
@@ -395,6 +413,7 @@ final class ModerationController
         PDO $pdo,
         ?CreatorTakedownCases $takedowns,
         CreatorVideoIntake $videos,
+        CreatorVideoJobQueue $videoJobs,
     ): string
     {
         $tiers=(new TierCatalog($pdo))->all();
@@ -453,6 +472,26 @@ final class ModerationController
         if ($videoBefore!==null) $html.='<p><a href="/admin/moderation">Back to newest pending videos</a></p>';
         if ($videoPage['items']===[]) $html.='<p>No private video inputs await review.</p>';
         $html.='</section>';
+        $jobPage=$videoJobs->queueablePage();
+        $html.='<section class="panel"><h2>Authorized private Pro video jobs</h2>'
+            .'<p>Queueing rechecks the exact retained input and permits only a console worker claim. '
+            .'It does not create a derived asset, approve media or publish content.</p>'
+            .'<table class="page-table"><thead><tr><th>Input</th><th>Plan/content</th><th>Claim state</th><th>Queue</th></tr></thead><tbody>';
+        foreach($jobPage['items'] as $video){
+            $attempts=(int)($video['attempts']??0);$status=(string)($video['job_status']??'not queued');
+            $html.='<tr><td>#'.(int)$video['id'].'<br>'.number_format(((int)$video['input_bytes'])/1048576,1).' MiB</td>'
+                .'<td>Plan #'.(int)$video['creator_draft_id'].' — '.self::e((string)$video['title'])
+                .'<br>Content #'.(int)$video['content_id'].'</td><td>'.self::e($status).' · '.$attempts.'/3 claims</td><td>';
+            if(RolePolicy::allows($this->currentRole,'content.publish')&&$status!=='queued'&&$status!=='processing'&&$attempts<3){
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="queue_creator_video">'
+                    .'<input type="hidden" name="video_id" value="'.(int)$video['id'].'">'
+                    .'<button class="button-secondary">Queue exact private input</button></form>';
+            }else{$html.='<span>Owner action unavailable</span>';}
+            $html.='</td></tr>';
+        }
+        $html.='</tbody></table>'.($jobPage['items']===[]?'<p>No authorized video input is queueable.</p>':'').'</section>';
         if ($takedowns===null) {
             $html.='<section class="panel"><h2>Creator takedown cases</h2>'
                 .'<p>Apply the additive creator takedown migration in Site setup before using this queue.</p></section>';

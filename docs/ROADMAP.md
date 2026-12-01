@@ -1,3 +1,9 @@
+## Gate 5/6 private creator video worker claims — development
+
+Additive m27 now queues only an exact authorized Pro input and issues a console-only, one-time-token worker claim with bounded failure/requeue evidence. It deliberately cannot report success or create delivery media. Next work is the actual processing handler, exact derived-output manifest and interruption/cancellation recovery, followed by scan/human review, private delivery binding and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
 ## Gate 5/6 private creator video intake — development
 
 Pro creator workspaces now accept a bounded MP4 only into a retained, non-deliverable m26 input ledger. The stable owner-only copy records exact SHA-256, never creates `ac_media`, and has no HTTP byte route. Creator withdrawal and moderator rejection retain evidence; only owner/admin may authorize later processing after plan submission. Lite shows the unavailable Pro feature without hiding it. Remaining work includes claimed worker processing, failure/cancellation recovery, exact derived-asset scanning and binding, thumbnail/gallery management, publication/restoration integration, storage retention and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.

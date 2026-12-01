@@ -1,3 +1,9 @@
+## Creator video claim-token boundary — 2026-12-01
+
+Only active owner/admin actors may queue, and both queue and claim revalidate the exact private MP4 plus current database ownership and authorization state. Claims are console-only and return a random 256-bit token once; only its SHA-256 is retained, comparisons are constant-time, and retries stop after three claims. There is no success or publication transition, so a leaked/forged worker result cannot manufacture approved media through m27. This is not process sandboxing or production worker security acceptance.
+
+---
+
 ## Raw creator video custody boundary — 2026-12-01
 
 Pro MP4 intake requires `is_uploaded_file`, strict size/MIME/`ftyp` checks, an exclusive owner-only destination, streaming SHA-256, stable source/destination identity checks and a retained database record. Raw input keys and paths are never rendered and there is no HTTP route for their bytes. The input is not `ac_media`; review authorization is not publication. This reduces accidental exposure but does not sandbox codecs, scan video, certify FFmpeg, validate every container structure, establish retention law, or replace real VPS/security acceptance.
