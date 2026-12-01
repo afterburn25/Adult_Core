@@ -12,6 +12,7 @@ use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
@@ -198,6 +199,9 @@ final class ModerationController
             }
             if (!CreatorVideoJobSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply private creator video worker-claim migrations</a> before using moderation.</p>');return;
+            }
+            if (!CreatorVideoProcessingSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply private creator video processing-result migrations</a> before using moderation.</p>');return;
             }
             $repo=new ModerationRepository($pdo);
             $videos=new CreatorVideoIntake($pdo);
@@ -479,9 +483,10 @@ final class ModerationController
             .'<table class="page-table"><thead><tr><th>Input</th><th>Plan/content</th><th>Claim state</th><th>Queue</th></tr></thead><tbody>';
         foreach($jobPage['items'] as $video){
             $attempts=(int)($video['attempts']??0);$status=(string)($video['job_status']??'not queued');
+            $attemptState=$video['attempt_status']===null?'':(' / '.(string)$video['attempt_status']);
             $html.='<tr><td>#'.(int)$video['id'].'<br>'.number_format(((int)$video['input_bytes'])/1048576,1).' MiB</td>'
                 .'<td>Plan #'.(int)$video['creator_draft_id'].' — '.self::e((string)$video['title'])
-                .'<br>Content #'.(int)$video['content_id'].'</td><td>'.self::e($status).' · '.$attempts.'/3 claims</td><td>';
+                .'<br>Content #'.(int)$video['content_id'].'</td><td>'.self::e($status.$attemptState).' · '.$attempts.'/3 claims</td><td>';
             if(RolePolicy::allows($this->currentRole,'content.publish')&&$status!=='queued'&&$status!=='processing'&&$attempts<3){
                 $html.='<form method="post" action="/admin/moderation" class="install-form">'
                     .'<input type="hidden" name="csrf" value="'.$csrf.'">'

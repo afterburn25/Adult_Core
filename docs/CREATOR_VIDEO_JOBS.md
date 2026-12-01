@@ -11,6 +11,10 @@ Additive m27 adds a retained Pro-only queue and worker-claim ledger for exact m2
 - Failed jobs may be explicitly requeued by an owner/admin after all exact-input checks, with no more than three claims total.
 - There is intentionally no success transition. m27 cannot create `ac_media`, derived HLS/MP4/JPEG output, scan approval, performer approval, entitlement or publication.
 
+## m28 continuation
+
+`CreatorVideoProcessor` now binds a claim to an append-only processing attempt and exact derived-output manifest, stopping at `pending_scan`. See [CREATOR_VIDEO_PROCESSING.md](CREATOR_VIDEO_PROCESSING.md). The parent job remains processing and cannot be failed/retried after pending-scan evidence is staged.
+
 ## Remaining work
 
-Bind a real processing handler to this claim, retain exact derived-output manifests, implement safe cancellation/interruption reconciliation, scan and human-review derived assets, connect approved results to private delivery media, and obtain real Pro VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+Bind exact video scanner receipts and separate owner review to the retained m28 manifest, add a genuine terminal result only after both, connect approved results to private delivery media, define evidence-aware retention cleanup, and obtain real Pro VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.

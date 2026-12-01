@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Creator\CreatorVideoJobQueue;
+use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoProcessingSchema;
+use AdultCore\Creator\CreatorVideoProcessor;
+use AdultCore\Creator\PrivateVideoIntakeStorage;
+use AdultCore\Database\Schema;
+use AdultCore\Installer\InstallationState;
+
+if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
+    throw new RuntimeException('Disposable database confirmation required.');
+$host=getenv('AC_TEST_DB_HOST')?:'127.0.0.1';$port=getenv('AC_TEST_DB_PORT')?:'3306';
+$name=getenv('AC_TEST_DB_NAME');$user=getenv('AC_TEST_DB_USER');$pass=getenv('AC_TEST_DB_PASSWORD');
+if(!is_string($name)||!is_string($user)||!is_string($pass)||$name===''||$user==='')
+    throw new RuntimeException('Disposable database credentials required.');
+$pdo=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,
+    [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+Schema::assertFresh($pdo);
+$checks=0;
+$check=static function(bool $ok,string $label)use(&$checks):void{if(!$ok)throw new RuntimeException($label);++$checks;};
+$remove=static function(string $p)use(&$remove):void{
+    if(is_link($p)||is_file($p)){unlink($p);return;}if(!is_dir($p))return;
+    foreach(new FilesystemIterator($p,FilesystemIterator::SKIP_DOTS) as $e)$remove($e->getPathname());rmdir($p);
+};
+$root=sys_get_temp_dir().'/ac-creator-video-processing-'.bin2hex(random_bytes(8));mkdir($root,0700);
+try{
+    mkdir($root.'/storage',0700);mkdir($root.'/storage/pro-video-work',0700);mkdir($root.'/config',0700);
+    $appKey=bin2hex(random_bytes(32));
+    file_put_contents($root.'/config/app-key.php','<?php return '.var_export($appKey,true).';');
+    file_put_contents($root.'/config/database.php','<?php return '.var_export([
+        'driver'=>'mysql','host'=>$host,'port'=>(int)$port,'database'=>$name,'username'=>$user,'password'=>$pass],true).';');
+    file_put_contents($root.'/storage/install-state.json',InstallationState::encode('pro',$appKey));
+    chmod($root.'/config/app-key.php',0600);chmod($root.'/config/database.php',0600);
+    chmod($root.'/storage/install-state.json',0600);
+
+    $pdo->exec("CREATE TABLE ac_schema_migrations (version VARCHAR(100) PRIMARY KEY,applied_at DATETIME NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_installations (id TINYINT UNSIGNED PRIMARY KEY,edition VARCHAR(8) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_users (id BIGINT UNSIGNED PRIMARY KEY,role VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_creator_drafts (id BIGINT UNSIGNED PRIMARY KEY,title VARCHAR(190) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,review_status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_creator_content (creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,UNIQUE KEY creator_content (creator_draft_id,content_id)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_creator_video_inputs (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,input_key CHAR(40) NOT NULL,
+        input_sha256 CHAR(64) NOT NULL,input_bytes BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_moderation_actions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        content_id BIGINT UNSIGNED NOT NULL,report_id BIGINT UNSIGNED NULL,actor_id BIGINT UNSIGNED NOT NULL,
+        action VARCHAR(80) NOT NULL,note VARCHAR(500) NOT NULL,created_at DATETIME NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_media (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,content_id BIGINT UNSIGNED NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO ac_installations VALUES (1,'pro')");
+    $pdo->exec("INSERT INTO ac_users VALUES (7,'owner','active')");
+    $pdo->exec("INSERT INTO ac_creator_drafts VALUES (11,'Synthetic processor fixture','submitted')");
+    $pdo->exec("INSERT INTO ac_content VALUES (21,'draft','private','pending')");
+    $pdo->exec("INSERT INTO ac_creator_content VALUES (11,21)");
+    $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m26_creator_private_video_intake_v1',UTC_TIMESTAMP())");
+    CreatorVideoJobSchema::migrate($pdo);CreatorVideoProcessingSchema::migrate($pdo);
+
+    $inputKey=str_repeat('a',40);$source=$root.'/storage/pro-video-work/'.$inputKey.'.mp4';
+    $mask=umask(0077);
+    try{
+        $proc=proc_open(['/usr/bin/ffmpeg','-v','error','-nostdin','-f','lavfi','-i','testsrc2=size=320x240:rate=10',
+            '-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','4.2','-c:v','mpeg4','-threads','1','-c:a','aac',$source],
+            [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pipes);
+        if(!is_resource($proc)||proc_close($proc)!==0)throw new RuntimeException('Cannot generate synthetic creator MP4.');
+    }finally{umask($mask);}
+    chmod($source,0600);$bytes=filesize($source);$sha=hash_file('sha256',$source);
+    if(!is_int($bytes)||!is_string($sha))throw new RuntimeException('Synthetic creator MP4 identity unavailable.');
+    $pdo->prepare("INSERT INTO ac_creator_video_inputs
+        (creator_draft_id,content_id,input_key,input_sha256,input_bytes,status) VALUES (11,21,?,?,?,'authorized')")
+        ->execute([$inputKey,$sha,$bytes]);$inputId=(int)$pdo->lastInsertId();
+    $queue=new CreatorVideoJobQueue($pdo);$storage=new PrivateVideoIntakeStorage($root);
+    $jobId=$queue->queue($inputId,7,$storage);
+    $result=(new CreatorVideoProcessor($root,$pdo,$queue))->processNext();
+    $check($result===['job_id'=>$jobId,'attempt'=>1,'status'=>'pending_scan'],
+        'Real claimed creator input reaches pending scan through FFmpeg orchestration');
+    $attempt=$pdo->query("SELECT * FROM ac_creator_video_job_attempts WHERE job_id={$jobId}")->fetch(PDO::FETCH_ASSOC);
+    $job=$pdo->query("SELECT status,attempts FROM ac_creator_video_jobs WHERE id={$jobId}")->fetch(PDO::FETCH_ASSOC);
+    $check(is_array($attempt)&&$attempt['status']==='pending_scan'&&is_string($attempt['manifest_json'])
+        &&hash_equals((string)$attempt['manifest_sha256'],hash('sha256',(string)$attempt['manifest_json']))
+        &&is_array($job)&&$job['status']==='processing'&&(int)$job['attempts']===1,
+        'Pending scan is retained without falsely completing the claimed job');
+    $manifest=json_decode((string)$attempt['manifest_json'],true,12,JSON_THROW_ON_ERROR);
+    $check($manifest['schema']==='adult-core-creator-video-processing-manifest-v1'
+        &&$manifest['input']['sha256']===$sha&&$manifest['input']['bytes']===$bytes
+        &&hash_file('sha256',$root.'/storage/pro-video-work/'.$manifest['normalized']['key'].'.mp4')===$manifest['normalized']['sha256']
+        &&hash_file('sha256',$root.'/storage/pro-video-work/'.$manifest['thumbnail']['key'].'.jpg')===$manifest['thumbnail']['sha256']
+        &&hash_file('sha256',$root.'/storage/pro-video-work/'.$manifest['hls']['bundle_key'].'.hls/integrity.json')===$manifest['hls']['manifest_sha256'],
+        'Retained manifest binds exact raw, normalized, thumbnail and HLS identities');
+    $check((int)$pdo->query('SELECT COUNT(*) FROM ac_media')->fetchColumn()===0
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='creator_video_outputs_staged'")->fetchColumn()===1,
+        'Processing creates no delivery media and records the pending-review boundary');
+
+    // A locally abandoned second claim can be recovered only after its lock
+    // is free and its retained claim time is outside the bounded interval.
+    $inputKey2=str_repeat('b',40);copy($source,$root.'/storage/pro-video-work/'.$inputKey2.'.mp4');
+    chmod($root.'/storage/pro-video-work/'.$inputKey2.'.mp4',0600);
+    $pdo->prepare("INSERT INTO ac_creator_video_inputs
+        (creator_draft_id,content_id,input_key,input_sha256,input_bytes,status) VALUES (11,21,?,?,?,'authorized')")
+        ->execute([$inputKey2,$sha,$bytes]);$inputId2=(int)$pdo->lastInsertId();
+    $jobId2=$queue->queue($inputId2,7,$storage);$claim2=$queue->claimNext($storage);
+    if(!is_array($claim2)||$claim2['job_id']!==$jobId2)throw new RuntimeException('Second synthetic claim unavailable.');
+    $keys=[str_repeat('c',40),str_repeat('d',40),str_repeat('e',40)];
+    $pdo->prepare("INSERT INTO ac_creator_video_job_attempts
+        (job_id,attempt_number,input_sha256,input_bytes,normalized_key,thumbnail_key,hls_bundle_key,status,started_at)
+        VALUES (?,?,?,?,?,?,?,'processing',UTC_TIMESTAMP()-INTERVAL 31 MINUTE)")
+        ->execute([$jobId2,1,$sha,$bytes,...$keys]);
+    $pdo->exec("UPDATE ac_creator_video_jobs SET claimed_at=UTC_TIMESTAMP()-INTERVAL 31 MINUTE WHERE id={$jobId2}");
+    $partial=$root.'/storage/pro-video-work/'.$keys[0].'.mp4';file_put_contents($partial,'retained-partial');chmod($partial,0600);
+    (new CreatorVideoProcessor($root,$pdo,$queue))->recoverStale($jobId2,7);
+    $stale=$pdo->query("SELECT j.status AS job_status,a.status AS attempt_status
+        FROM ac_creator_video_jobs j JOIN ac_creator_video_job_attempts a ON a.job_id=j.id WHERE j.id={$jobId2}")->fetch(PDO::FETCH_ASSOC);
+    $check(is_array($stale)&&$stale===['job_status'=>'failed','attempt_status'=>'failed']&&is_file($partial),
+        'Explicit stale recovery fails the claim but retains unregistered partial evidence');
+    $check((int)$pdo->query('SELECT COUNT(*) FROM ac_media')->fetchColumn()===0,
+        'Neither processing nor stale recovery creates approved or deliverable media');
+    echo "Passed {$checks} real MySQL creator video processing checks.\n";
+}finally{
+    foreach(['ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
+        'ac_creator_content','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
+        try{$pdo->exec("DROP TABLE IF EXISTS {$table}");}catch(Throwable){}
+    $remove($root);
+}

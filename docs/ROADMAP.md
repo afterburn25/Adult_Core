@@ -1,6 +1,12 @@
+## Gate 5/6 private creator video processing results — development
+
+Additive m28 turns a one-time m27 claim into exact normalized MP4, thumbnail and signed HLS outputs with an append-only, site-authenticated manifest. A local per-job lock and explicit stale recovery prevent cooperating processors from racing and preserve interrupted evidence. The result stops at `pending_scan` and the parent job deliberately remains processing. Next work is a contracted video-scanner adapter and separate owner review, then delivery binding, gallery publication/restoration integration, retention cleanup and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
 ## Gate 5/6 private creator video worker claims — development
 
-Additive m27 now queues only an exact authorized Pro input and issues a console-only, one-time-token worker claim with bounded failure/requeue evidence. It deliberately cannot report success or create delivery media. Next work is the actual processing handler, exact derived-output manifest and interruption/cancellation recovery, followed by scan/human review, private delivery binding and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+Additive m27 queues only an exact authorized Pro input and issues a console-only, one-time-token worker claim with bounded failure/requeue evidence. It cannot report success or create delivery media. m28 now consumes that claim into exact `pending_scan` outputs with interruption recovery; remaining work is scanner/human review, terminal result, private delivery binding and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
 
 ---
 

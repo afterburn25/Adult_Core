@@ -58,6 +58,8 @@ jobs:
         run: php tests/creator_video_tests.php
       - name: Private Pro creator video queue and worker claim boundaries
         run: php tests/creator_video_job_tests.php
+      - name: Private Pro creator video processing-result boundaries
+        run: php tests/creator_video_processing_tests.php
       - name: Private image decode and normalization
         run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
@@ -102,6 +104,14 @@ jobs:
         run: php tests/pro_video_transcode_tests.php
       - name: Real FFmpeg private adaptive HLS preparation
         run: php tests/pro_video_hls_tests.php
+      - name: Real MySQL claimed creator video processing to pending scan
+        run: php tests/mysql_creator_video_processing.php
+        env:
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
       - name: Private HLS browser loader boundary tests
         run: node tests/private_hls_loader_tests.mjs
       - name: Bounded purchased MP4 client assembly and revocation

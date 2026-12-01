@@ -1,12 +1,18 @@
+## Gate 5/6 — private Pro video processing results (development evidence)
+
+Additive m28 processes an exact one-time claim into normalized MP4, JPEG thumbnail and signed two-rendition HLS output. It revalidates authorization and input bytes, verifies every derived object, and retains an append-only site-authenticated manifest plus local interruption evidence. The only result state is `pending_scan`; the parent job stays processing and no delivery media exists. A contracted video scanner, separate owner review, terminal result, storage binding, gallery lifecycle and real VPS/load acceptance remain absent. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5/6 — private Pro video job claims (development evidence)
 
-Additive m27 revalidates an authorized submitted-plan input before owner/admin queueing and again before a console-only oldest-first claim. A random one-time claim token is returned while only its digest is retained; failure reporting and explicit owner requeue are capped at three attempts. Disposable SQL and encrypted recovery cover the retained state. Because there is no success transition, processing handler, derived-output manifest, scan/review, delivery binding or real VPS evidence, Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+Additive m27 revalidates an authorized submitted-plan input before owner/admin queueing and again before a console-only oldest-first claim. A random one-time claim token is returned while only its digest is retained; failure reporting and explicit owner requeue are capped at three attempts. Disposable SQL and encrypted recovery cover the retained state. m28 now provides processing and a pending-scan manifest, but there is still no terminal success, scanner/owner review, delivery binding or real VPS evidence. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
 
 ---
 
 ## Gate 5/6 — private Pro creator video intake (development evidence)
 
-Additive m26 retains exact raw MP4 identity in a separate non-deliverable ledger. Pro-only creator upload is bounded, copied into owner-only storage with stable-file checks and SHA-256, limited to five retained inputs, and has no HTTP byte route or `ac_media` insertion. Creator withdrawal and moderator rejection retain evidence; owner/admin processing authorization requires a submitted plan and still creates no worker job, derived asset, performer approval or publication. Disposable MySQL and encrypted recovery cover the state/evidence boundary. Real processing, cancellation, scanner/derived-asset binding, gallery publication/restoration and VPS acceptance remain incomplete. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+Additive m26 retains exact raw MP4 identity in a separate non-deliverable ledger. Pro-only creator upload is bounded, copied into owner-only storage with stable-file checks and SHA-256, limited to five retained inputs, and has no HTTP byte route or `ac_media` insertion. Creator withdrawal and moderator rejection retain evidence; owner/admin processing authorization requires a submitted plan and by itself creates no worker job, derived asset, performer approval or publication. m27/m28 now add claim and pending-scan processing evidence, while scanner/owner review, delivery binding, gallery publication/restoration and VPS acceptance remain incomplete. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
 
 ---
 
