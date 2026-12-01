@@ -53,6 +53,8 @@ use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoIntake;
+use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
@@ -1143,6 +1145,8 @@ try {
     MediaScanSchema::migrate($pdo);
     CreatorVideoSchema::migrate($pdo);
     CreatorVideoSchema::migrate($pdo);
+    CreatorVideoJobSchema::migrate($pdo);
+    CreatorVideoJobSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1165,6 +1169,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_video_inputs'")->fetchColumn()!==1) {
         throw new RuntimeException('Private creator video intake ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m27_creator_video_job_claims_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_video_jobs'")->fetchColumn()!==1) {
+        throw new RuntimeException('Private creator video job ledger was not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -1837,6 +1847,55 @@ try {
     $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
     $videoIntake->review($videoIds['authorize'],(int)$valid['id'],'authorized',
         'Authorize only later bounded private processing; do not publish.',$videoStorage);
+    $videoJobs=new CreatorVideoJobQueue($pdo);
+    $queueable=$videoJobs->queueablePage()['items'];
+    if(count($queueable)!==1||(int)$queueable[0]['id']!==$videoIds['authorize']
+        ||($queueable[0]['job_status']??null)!==null) {
+        throw new RuntimeException('Authorized creator video was not visible in the protected job queue.');
+    }
+    try {
+        $videoJobs->queue($videoIds['authorize'],$moderatorId,$videoStorage);
+        throw new RuntimeException('Moderator queued an authorized creator video.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator queued an authorized creator video.') throw $e;
+    }
+    $videoJobId=$videoJobs->queue($videoIds['authorize'],(int)$valid['id'],$videoStorage);
+    $claim=$videoJobs->claimNext($videoStorage);
+    if(!is_array($claim)||(int)$claim['job_id']!==$videoJobId
+        ||(int)$claim['video_input_id']!==$videoIds['authorize']
+        ||$claim['input_sha256']!==hash('sha256',$videoBodies['authorize'])) {
+        throw new RuntimeException('Exact creator video worker claim was not issued.');
+    }
+    try {
+        $videoJobs->fail($videoJobId,str_repeat('0',64),'A forged claim token must not resolve this processing job.');
+        throw new RuntimeException('Forged creator video claim token resolved a job.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Forged creator video claim token resolved a job.') throw $e;
+    }
+    $videoJobs->fail($videoJobId,$claim['claim_token'],'Synthetic processing failure retained for bounded retry testing.');
+    for($attempt=2;$attempt<=3;++$attempt){
+        if($videoJobs->queue($videoIds['authorize'],(int)$valid['id'],$videoStorage)!==$videoJobId)
+            throw new RuntimeException('Creator video retry replaced the retained job identity.');
+        $retry=$videoJobs->claimNext($videoStorage);
+        if(!is_array($retry)||$retry['claim_token']===$claim['claim_token'])
+            throw new RuntimeException('Creator video retry did not issue a fresh one-time claim token.');
+        $videoJobs->fail($videoJobId,$retry['claim_token'],'Synthetic bounded processing failure number '.$attempt.' retained.');
+        $claim=$retry;
+    }
+    try {
+        $videoJobs->queue($videoIds['authorize'],(int)$valid['id'],$videoStorage);
+        throw new RuntimeException('Creator video retry exceeded the three-claim limit.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Creator video retry exceeded the three-claim limit.') throw $e;
+    }
+    $videoJob=$pdo->query("SELECT status,attempts,claim_token_sha256,failure_note
+        FROM ac_creator_video_jobs WHERE id={$videoJobId}")->fetch(PDO::FETCH_ASSOC);
+    if(!is_array($videoJob)||$videoJob['status']!=='failed'||(int)$videoJob['attempts']!==3
+        ||!is_string($videoJob['claim_token_sha256'])||strlen($videoJob['claim_token_sha256'])!==64
+        ||str_contains((string)$videoJob['failure_note'],$claim['claim_token'])
+        ||(int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE content_id={$videoInputContent}")->fetchColumn()!==0) {
+        throw new RuntimeException('Creator video failure lifecycle exposed a token or created delivery media.');
+    }
     try {
         $videoIntake->review($videoIds['tamper'],(int)$valid['id'],'authorized',
             'Changed bytes must not receive processing authorization.',$videoStorage);
@@ -3543,7 +3602,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

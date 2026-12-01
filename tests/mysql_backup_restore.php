@@ -40,6 +40,7 @@ use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
@@ -290,6 +291,7 @@ try{
     CreatorTakedownSchema::migrate($pdo);
     MediaScanSchema::migrate($pdo);
     CreatorVideoSchema::migrate($pdo);
+    CreatorVideoJobSchema::migrate($pdo);
     $pdo->exec("INSERT INTO ac_content
         (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
         VALUES ('Recoverable creator takedown','published','members','approved',1,0,UTC_TIMESTAMP())");
@@ -317,9 +319,19 @@ try{
         VALUES (?,?,?,?,?,'authorized',?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())")
         ->execute([$submittedDraftId,$takedownContentId,str_repeat('a',40),hash('sha256',$videoRecoveryBytes),
             strlen($videoRecoveryBytes),'Authorized only as a retained processing input before recovery.',$ownerId]);
+    $videoInputId=(int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO ac_creator_video_jobs
+        (video_input_id,input_key,input_sha256,input_bytes,status,attempts,claim_token_sha256,queued_by,
+         queued_at,claimed_at,failure_note)
+        VALUES (?,?,?,?,'processing',1,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP(),NULL)")
+        ->execute([$videoInputId,str_repeat('a',40),hash('sha256',$videoRecoveryBytes),strlen($videoRecoveryBytes),
+            hash('sha256',str_repeat('b',64)),$ownerId]);
     $beforeVideoRecovery=$pdo->query('SELECT creator_draft_id,content_id,input_key,input_sha256,
         input_bytes,status,review_note,reviewer_id,created_at,reviewed_at
         FROM ac_creator_video_inputs ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeVideoJobRecovery=$pdo->query('SELECT video_input_id,input_key,input_sha256,input_bytes,status,
+        attempts,claim_token_sha256,queued_by,queued_at,claimed_at,failed_at,failure_note
+        FROM ac_creator_video_jobs ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery(count($beforeTakedownRecovery)===1
         && $beforeTakedownRecovery[0]['status']==='retained'
         && count($beforeTakedownAudit)===2
@@ -717,7 +729,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1')")->fetchColumn()===7,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1')")->fetchColumn()===8,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
     verifyRecovery(count($restoredQueue)===1
@@ -737,11 +749,15 @@ try{
     $afterVideoRecovery=$pdo->query('SELECT creator_draft_id,content_id,input_key,input_sha256,
         input_bytes,status,review_note,reviewer_id,created_at,reviewed_at
         FROM ac_creator_video_inputs ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $afterVideoJobRecovery=$pdo->query('SELECT video_input_id,input_key,input_sha256,input_bytes,status,
+        attempts,claim_token_sha256,queued_by,queued_at,claimed_at,failed_at,failure_note
+        FROM ac_creator_video_jobs ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery($afterVideoRecovery===$beforeVideoRecovery
+        && $afterVideoJobRecovery===$beforeVideoJobRecovery
         && (int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE content_id={$takedownContentId}")->fetchColumn()===0
         && hash_file('sha256',$dst.'/storage/pro-video-work/'.str_repeat('a',40).'.mp4')
             ===hash('sha256',$videoRecoveryBytes),
-        'Retained authorized video input survives encrypted recovery without becoming delivery media');
+        'Retained authorized video input and processing claim survive encrypted recovery without becoming delivery media');
     verifyRecovery($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()==='lite','Edition retained');
     verifyRecovery($pdo->query("SELECT password_hash FROM ac_users WHERE email='owner@example.test'")->fetchColumn()===$originalMfaHash,'Password hash retained');
     verifyRecovery(file_get_contents($dst.'/storage/design-assets/creator.png')===$asset,'Design images recover byte-identically');

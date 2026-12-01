@@ -1,3 +1,13 @@
+## Private Pro creator video job claims (development) — 2026-12-01
+
+- Added append-only m27 retained queue/claim ledger and signed database contract revision 6.
+- Added owner/admin-only exact authorized-input queueing, console-only oldest-first claims, one-time token hashes and a three-attempt cap.
+- Added token-bound failure reporting and owner-revalidated bounded requeue; no success state, derived media or publication shortcut exists.
+- Added focused source checks, disposable MySQL/MariaDB lifecycle coverage, package inventory and encrypted restore parity.
+- Gate 5, Gate 6 and all ten commercial gates remain open.
+
+---
+
 ## Private Pro creator video intake (development) — 2026-12-01
 
 - Added append-only m26 retained raw-video input ledger and signed database contract revision 5.

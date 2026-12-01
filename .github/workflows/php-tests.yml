@@ -56,6 +56,8 @@ jobs:
         run: php tests/media_scan_publication_tests.php
       - name: Private Pro creator video intake and review boundaries
         run: php tests/creator_video_tests.php
+      - name: Private Pro creator video queue and worker claim boundaries
+        run: php tests/creator_video_job_tests.php
       - name: Private image decode and normalization
         run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion

@@ -1,3 +1,9 @@
+## Private creator video worker claims remain non-deliverable — 2026-12-01
+
+Pro owner/admin operators can now queue an exact authorized creator MP4 for a console-only worker claim. Additive m27 retains the input snapshot, issues a random one-time claim token while storing only its SHA-256, and caps failed retries at three. There is deliberately no success transition, derived asset, `ac_media` row or publication path yet. See `docs/CREATOR_VIDEO_JOBS.md`. Gates 5 and 6 remain open; all ten commercial gates remain open.
+
+---
+
 ## Private creator video intake remains non-deliverable — 2026-12-01
 
 Pro creator workspaces may now stage up to five retained MP4 inputs per private plan. Stable-file intake writes owner-only bytes outside `public/` and records exact SHA-256 in additive m26 without creating an `ac_media` row. Creators can withdraw pending inputs; moderators can reject; only owner/admin can authorize later processing after plan submission. Lite displays **Pro Version Only**. No worker, derived asset, preview, scan approval, performer approval, entitlement or publication is created. See `docs/CREATOR_VIDEO_INTAKE.md`. Gate 5 and Gate 6 remain open; all ten commercial gates remain open.

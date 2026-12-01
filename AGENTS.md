@@ -1,6 +1,12 @@
+## Current Gate 5/6 video worker-claim boundary — 2026-12-01
+
+Additive m27 introduces `ac_creator_video_jobs` after m26. Only active owner/admin actors may queue an exact still-authorized, submitted-plan Pro input. Claims are CLI-only, oldest-first, one-time-token bound and capped at three attempts; persisted rows contain only the token SHA-256. Failure is the only resolution currently implemented. Do not add or imply a success transition until exact derived outputs, scans and human review are bound. No job creates `ac_media`, entitlement or publication. Signed DB contract revision is 6. All ten gates remain open.
+
+---
+
 ## Current Gate 5/6 video intake boundary — 2026-12-01
 
-Additive m26 introduces `ac_creator_video_inputs` and Pro-only creator MP4 intake. Treat these rows and `storage/pro-video-work/{key}.mp4` as retained raw inputs, never playable `ac_media`. `authorized` permits only a future private worker claim; it is not approval or publication. Lite must keep the visible disabled **Pro Version Only** state. Preserve the five-input retained cap, creator ownership/revision locks, owner/admin processing authorization, submitted-plan requirement, no raw-byte HTTP route, release contract revision 5, packaging inventory and encrypted restore coverage. See `docs/CREATOR_VIDEO_INTAKE.md`. All ten gates remain open.
+Additive m26 introduces `ac_creator_video_inputs` and Pro-only creator MP4 intake. Treat these rows and `storage/pro-video-work/{key}.mp4` as retained raw inputs, never playable `ac_media`. `authorized` permits only a private m27 worker claim; it is not approval or publication. Lite must keep the visible disabled **Pro Version Only** state. Preserve the five-input retained cap, creator ownership/revision locks, owner/admin processing authorization, submitted-plan requirement, no raw-byte HTTP route, release contract revision 6, packaging inventory and encrypted restore coverage. See `docs/CREATOR_VIDEO_INTAKE.md`. All ten gates remain open.
 
 ---
 

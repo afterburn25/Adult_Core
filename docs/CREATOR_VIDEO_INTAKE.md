@@ -15,8 +15,8 @@ This development increment adds a Pro-only, non-deliverable MP4 intake for creat
 
 ## Database upgrade
 
-After a verified backup, an authenticated owner/admin applies **Admin → Setup**. Additive migration `m26_creator_private_video_intake_v1` requires m25 and creates the retained video-input ledger. The signed database contract revision is 5.
+After a verified backup, an authenticated owner/admin applies **Admin → Setup**. Additive migration `m26_creator_private_video_intake_v1` requires m25 and creates the retained video-input ledger. Additive m27 then creates the separate bounded worker-claim ledger. The signed database contract revision is 6.
 
 ## Remaining work
 
-The next video-management increments must implement a claimed worker lifecycle, exact authorized-input handoff, processing results and failure recovery, scan/evidence binding for derived assets, thumbnail and gallery selection, final publication/re-restoration checks, cancellation, storage retention, and real Pro VPS acceptance. Gate 5 and Gate 6 remain open.
+m27 now implements exact authorized-input queueing, one-time worker claims and bounded failure/requeue evidence, but deliberately has no success transition. The next video-management increments must implement processing results and interruption/cancellation recovery, scan/evidence binding for derived assets, thumbnail and gallery selection, final publication/re-restoration checks, storage retention, and real Pro VPS acceptance. Gate 5 and Gate 6 remain open.

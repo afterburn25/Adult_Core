@@ -1,3 +1,9 @@
+## Decision: worker claims cannot assert processing success — 2026-12-01
+
+m27 separates queue/claim evidence from future processing results. An owner/admin may queue only a rehashed authorized Pro input; a console worker receives a one-time token and can currently report only failure. The token itself is never persisted, retries are capped at three, and there is no `done` state. A future success transition must first bind exact derived manifests, scans and human review, preventing an infrastructure claim from becoming media approval or publication.
+
+---
+
 ## Decision: raw creator video is a retained input, never a delivery media row — 2026-12-01
 
 Creator MP4 uploads are recorded in a separate m26 ledger and owner-only Pro workspace. They do not enter `ac_media` until a future processing workflow has produced and independently validated exact derived assets. Withdrawal and rejection retain bytes/evidence. Only owner/admin may authorize later processing after plan submission, and that authorization cannot approve performers or publish. This prevents raw unprocessed video from accidentally satisfying existing gallery/entitlement predicates while allowing Gate 5/6 work to proceed incrementally.
