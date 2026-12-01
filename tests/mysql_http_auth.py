@@ -1231,7 +1231,7 @@ def main():
             ensure('Admin queue shows image pending rather than approved',
                    code == 200 and 'Pending images' in moderation
                    and re.search(r'<td>'+re.escape(draft_id)
-                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending</td>',moderation,
+                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending / 0 approved</td>',moderation,
                        flags=re.DOTALL) is not None)
             pending_media_id=subprocess.check_output(
                 php_fixture+['draft-media-id',draft_id],cwd=root,text=True).strip()

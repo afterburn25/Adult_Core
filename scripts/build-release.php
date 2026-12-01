@@ -68,7 +68,8 @@ try {
             $files[$name] = true;
         }
     }
-    foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION'] as $name) {
+    foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
+        'config/media-scan.example.php'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             if (!$zip->addFile($root.'/'.$name, $name)) {
                 throw new RuntimeException('Could not add top-level release file.');
@@ -102,6 +103,9 @@ try {
         'src/Creator/CreatorFeedbackSchema.php','src/Creator/CreatorFeedbackHistory.php',
         'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
         'src/Creator/CreatorTakedownSchema.php','src/Creator/CreatorTakedownCases.php',
+        'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
+        'src/Moderation/MediaScanRegistry.php','src/Http/MediaScanWebhookController.php',
+        'config/media-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php',
         'src/Membership/MemberSubscriptionSummary.php',

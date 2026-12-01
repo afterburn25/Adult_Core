@@ -208,7 +208,8 @@ final class SourceArchive
             || in_array('..', explode('/', $path), true)
             || preg_match('#(?:^|/)(?:storage|private|vendor|\.git)(?:/|$)#i', $path) === 1
             || preg_match('#(?:^|/)\.env(?:\..*)?$#i', $path) === 1
-            || preg_match('#^config/[^/]+\.php$#i', $path) === 1
+            || (preg_match('#^config/[^/]+\.php$#i', $path) === 1
+                && $path !== 'config/media-scan.example.php')
             || preg_match('/\.(?:pem|key|log|pyc|pyo)$/iD', $path) === 1) {
             return false;
         }

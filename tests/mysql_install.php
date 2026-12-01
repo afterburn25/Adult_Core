@@ -3369,6 +3369,8 @@ try {
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
     @rmdir($root.'/config/editions');
+    if (isset($scanPath) && is_string($scanPath)) @unlink($scanPath);
+    if (isset($privateDir) && is_string($privateDir)) @rmdir($privateDir);
     foreach (['index.php','router.php','.htaccess'] as $webFile) {
         @unlink($root . '/public/' . $webFile);
     }
