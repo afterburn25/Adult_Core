@@ -51,6 +51,8 @@ use AdultCore\Creator\CreatorDraftReview;
 use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorTakedownCases;
+use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
@@ -1139,6 +1141,8 @@ try {
     CreatorTakedownSchema::migrate($pdo);
     MediaScanSchema::migrate($pdo);
     MediaScanSchema::migrate($pdo);
+    CreatorVideoSchema::migrate($pdo);
+    CreatorVideoSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1155,6 +1159,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_media_scan_receipts'")->fetchColumn()!==1) {
         throw new RuntimeException('Signed media scan ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m26_creator_private_video_intake_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_video_inputs'")->fetchColumn()!==1) {
+        throw new RuntimeException('Private creator video intake ledger was not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -1781,6 +1791,69 @@ try {
     }
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_content')->fetchColumn()!==$beforeContent) {
         throw new RuntimeException('Private moderation queue paging affected public content.');
+    }
+    // Pro creator video review is a retained processing-input state machine,
+    // separate from ac_media and all publication/delivery predicates.
+    $videoDraftId=$creators->saveDraft((int)$member['id'],null,null,
+        'Private video processing fixture','A retained private MP4 processing review fixture with no delivery route.');
+    $textReview->submit((int)$member['id'],$videoDraftId,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Private video input content','draft','private','pending',1,0,UTC_TIMESTAMP())");
+    $videoInputContent=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$videoDraftId,$videoInputContent]);
+    $addVideo=$pdo->prepare("INSERT INTO ac_creator_video_inputs
+        (creator_draft_id,content_id,input_key,input_sha256,input_bytes,status,created_at)
+        VALUES (?,?,?,?,?,'pending',UTC_TIMESTAMP())");
+    $videoIds=[];$videoBodies=[];
+    foreach (['reject','authorize','withdraw','tamper'] as $index=>$kind) {
+        $videoBodies[$kind]="\0\0\0\x18ftypisom".str_repeat(chr(65+$index),11988+$index);
+        $addVideo->execute([$videoDraftId,$videoInputContent,str_repeat(dechex($index+1),40),
+            hash('sha256',$videoBodies[$kind]),strlen($videoBodies[$kind])]);
+        $videoIds[$kind]=(int)$pdo->lastInsertId();
+    }
+    $videoWork=$root.'/storage/pro-video-work';
+    if (!is_dir($videoWork) && !mkdir($videoWork,0700)) {
+        throw new RuntimeException('Could not create disposable private video workspace.');
+    }
+    chmod($videoWork,0700);
+    file_put_contents($videoWork.'/'.str_repeat('2',40).'.mp4',$videoBodies['authorize']);
+    file_put_contents($videoWork.'/'.str_repeat('4',40).'.mp4',$videoBodies['tamper'].'changed');
+    chmod($videoWork.'/'.str_repeat('2',40).'.mp4',0600);
+    chmod($videoWork.'/'.str_repeat('4',40).'.mp4',0600);
+    $videoIntake=new CreatorVideoIntake($pdo);
+    $videoStorage=new \AdultCore\Creator\PrivateVideoIntakeStorage($root);
+    try {
+        $videoIntake->review($videoIds['authorize'],$moderatorId,'authorized',
+            'A moderator must not authorize private video processing.',$videoStorage);
+        throw new RuntimeException('Moderator authorized creator video processing.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator authorized creator video processing.') throw $e;
+    }
+    $videoIntake->review($videoIds['reject'],$moderatorId,'rejected',
+        'Reject this retained input without deleting private evidence.',$videoStorage);
+    $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
+    $videoIntake->review($videoIds['authorize'],(int)$valid['id'],'authorized',
+        'Authorize only later bounded private processing; do not publish.',$videoStorage);
+    try {
+        $videoIntake->review($videoIds['tamper'],(int)$valid['id'],'authorized',
+            'Changed bytes must not receive processing authorization.',$videoStorage);
+        throw new RuntimeException('Changed creator video input was authorized.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Changed creator video input was authorized.') throw $e;
+    }
+    $videoIntake->review($videoIds['tamper'],$moderatorId,'rejected',
+        'Reject the changed retained input without processing.',$videoStorage);
+    $pdo->exec("UPDATE ac_installations SET edition='lite' WHERE id=1");
+    $videoIntake->withdraw((int)$member['id'],$videoDraftId,$videoIds['withdraw'],2);
+    $states=$pdo->query("SELECT status FROM ac_creator_video_inputs
+        WHERE creator_draft_id={$videoDraftId} ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+    if ($states!==['rejected','authorized','withdrawn','rejected']
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE content_id={$videoInputContent}")->fetchColumn()!==0
+        || $videoIntake->pendingPage()['items']!==[]) {
+        throw new RuntimeException('Creator video review created delivery media or incorrect retained states.');
     }
     // Creator-owned whole-content takedown is immediate and can only move
     // toward retained quarantine or irreversible rejection.
@@ -3470,13 +3543,19 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
     @rmdir($root.'/config/editions');
     if (isset($scanPath) && is_string($scanPath)) @unlink($scanPath);
     if (isset($privateDir) && is_string($privateDir)) @rmdir($privateDir);
+    if (isset($videoWork) && is_string($videoWork) && is_dir($videoWork)) {
+        foreach (glob($videoWork.'/*') ?: [] as $videoFile) {
+            if (is_file($videoFile) && !is_link($videoFile)) @unlink($videoFile);
+        }
+        @rmdir($videoWork);
+    }
     foreach (['index.php','router.php','.htaccess'] as $webFile) {
         @unlink($root . '/public/' . $webFile);
     }

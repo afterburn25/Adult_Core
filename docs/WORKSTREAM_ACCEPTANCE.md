@@ -1,3 +1,9 @@
+## Gate 5/6 — private Pro creator video intake (development evidence)
+
+Additive m26 retains exact raw MP4 identity in a separate non-deliverable ledger. Pro-only creator upload is bounded, copied into owner-only storage with stable-file checks and SHA-256, limited to five retained inputs, and has no HTTP byte route or `ac_media` insertion. Creator withdrawal and moderator rejection retain evidence; owner/admin processing authorization requires a submitted plan and still creates no worker job, derived asset, performer approval or publication. Disposable MySQL and encrypted recovery cover the state/evidence boundary. Real processing, cancellation, scanner/derived-asset binding, gallery publication/restoration and VPS acceptance remain incomplete. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — quarantined publication restoration (development evidence)
 
 Only an earlier `members`/`paid` publication in `quarantined / pending` may enter restoration. Owner/admin must renew human approval for pending images against current exact-byte clean receipts and for changed performer assertions. The final locked decision rechecks all media, roster evidence, reports, creator submission, open/retained creator takedowns, tier, title, visibility and current role, then audits restoration. Moderators, private drafts, rejected content, stale scans and retained creator takedowns are refused. Disposable MySQL/MariaDB exercises scanner-error and performer-revocation cycles. This is internal state-machine evidence, not an approved scanner/provider, lawful appeal/retention operation, real-host acceptance or independent signoff. Gate 5 remains OPEN; all ten gates remain OPEN.

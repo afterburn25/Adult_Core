@@ -137,11 +137,12 @@ $ok(!file_exists($root.'/config/media-scan.php')
     'Scanner integration is disabled by default and secrets are ignored');
 $ok(str_contains($setup,'MediaScanSchema::migrate($pdo)')
     && str_contains($health,'MediaScanSchema::VERSION')
-    && ($contract['revision']??null)===4
+    && ($contract['revision']??null)===5
     && ($contract['declared_migrations']??[])=== [
         'm23_creator_private_media_intake_v1',
         'm24_creator_takedown_cases_v1',
         'm25_signed_media_scan_publication_v1',
+        'm26_creator_private_video_intake_v1',
     ],'Setup, health and signed schema contract append m25');
 
 echo "Passed {$checks} signed media scan and controlled publication checks.\n";

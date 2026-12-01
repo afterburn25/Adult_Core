@@ -1,3 +1,9 @@
+## Current Gate 5/6 video intake boundary — 2026-12-01
+
+Additive m26 introduces `ac_creator_video_inputs` and Pro-only creator MP4 intake. Treat these rows and `storage/pro-video-work/{key}.mp4` as retained raw inputs, never playable `ac_media`. `authorized` permits only a future private worker claim; it is not approval or publication. Lite must keep the visible disabled **Pro Version Only** state. Preserve the five-input retained cap, creator ownership/revision locks, owner/admin processing authorization, submitted-plan requirement, no raw-byte HTTP route, release contract revision 5, packaging inventory and encrypted restore coverage. See `docs/CREATOR_VIDEO_INTAKE.md`. All ten gates remain open.
+
+---
+
 ## Quarantined publication restoration remains a separate guarded decision — 2026-12-01
 
 `ModerationRepository` may restore only a previously published `members`/`paid` record from `quarantined / pending`. Keep renewed exact-byte clean image approval, changed performer-evidence approval and final restoration separate. Only active owner/admin actors hold `content.publish`; callbacks, moderators, report closure and takedown dispositions never restore. The final transaction must recheck all scans/media, the complete performer roster, reports, creator submission, open/retained creator takedowns, tier, title and visibility. Retained creator takedowns, rejected content and private drafts have no restoration path. Keep focused and disposable MySQL/MariaDB tests current and never treat this as external scanner/provider, legal, host or commercial acceptance. All ten gates remain OPEN.

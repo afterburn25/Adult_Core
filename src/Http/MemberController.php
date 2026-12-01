@@ -14,6 +14,9 @@ use AdultCore\Creator\CreatorMediaIntake;
 use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorVideoIntake;
+use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\PrivateVideoIntakeStorage;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Database\Connection;
 use AdultCore\Installer\InstallInput;
@@ -507,8 +510,14 @@ final class MemberController
                 '<p>Ask your site owner to apply the retained creator takedown migration.</p>');
             return;
         }
+        if (!CreatorVideoSchema::installed($pdo)) {
+            $this->view(503,'Creator video setup required',
+                '<p>Ask your site owner to apply the private creator video intake migration.</p>');
+            return;
+        }
         $creators=new LocalCreators($pdo);
         $mediaIntake=new CreatorMediaIntake($pdo);
+        $videoIntake=new CreatorVideoIntake($pdo);
         $takedowns=new CreatorTakedownCases($pdo);
         $profile=$creators->activeForMember((int)$member['id']);
         if ($profile===null) {
@@ -551,6 +560,20 @@ final class MemberController
                     $this->redirect('/members/creator?result=image_withdrawn');
                     return;
                 }
+                if ($action==='withdraw_video') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $videoId=filter_var($_POST['video_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$id || !$videoId || !$version) {
+                        throw new RuntimeException('Invalid private creator video withdrawal.');
+                    }
+                    $videoIntake->withdraw((int)$member['id'],(int)$id,(int)$videoId,(int)$version);
+                    $this->redirect('/members/creator?result=video_withdrawn');
+                    return;
+                }
                 if ($action==='upload_image') {
                     $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
                         ['options'=>['min_range'=>1]]);
@@ -566,6 +589,23 @@ final class MemberController
                     $mediaIntake->attachImage((int)$member['id'],(int)$id,(int)$version,
                         $upload['tmp_name'],true,new PrivateMedia($this->root));
                     $this->redirect('/members/creator?result=image_staged');
+                    return;
+                }
+                if ($action==='upload_video') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $upload=$_FILES['creator_video']??null;
+                    if (!$id || !$version || !is_array($upload)
+                        || ($upload['error']??null)!==UPLOAD_ERR_OK
+                        || !is_string($upload['tmp_name']??null)
+                        || !is_uploaded_file($upload['tmp_name'])) {
+                        throw new RuntimeException('Choose an MP4 video within the 256 MiB intake limit.');
+                    }
+                    $videoIntake->attach((int)$member['id'],(int)$id,(int)$version,
+                        $upload['tmp_name'],true,new PrivateVideoIntakeStorage($this->root));
+                    $this->redirect('/members/creator?result=video_staged');
                     return;
                 }
                 if ($action==='archive_draft' || $action==='restore_draft') {
@@ -644,6 +684,19 @@ final class MemberController
                     'Image dimensions exceed the safe normalization limit.',
                     'Image could not be decoded for safe normalization.',
                     'Normalized private image failed verification.','Private storage unavailable.',
+                    'Pro creator video intake is unavailable.',
+                    'Invalid private creator video upload.',
+                    'Choose an MP4 video within the 256 MiB intake limit.',
+                    'Private Pro video storage unavailable.',
+                    'Private video upload could not be read.',
+                    'Private video upload changed before intake.',
+                    'Private video key generation failed.','Private video upload read failed.',
+                    'Private video upload write failed.',
+                    'Private video upload failed stable-file verification.',
+                    'Only editable private plans accept video inputs.',
+                    'Private creator video limit reached.',
+                    'Invalid private creator video withdrawal.',
+                    'Pending private creator video not found.',
                     'Invalid creator takedown request.',
                     'Explain the takedown request in 10–500 bytes.',
                     'A takedown request is already open for this content.',
@@ -685,6 +738,14 @@ final class MemberController
             $html.='<p role="status">Pending image withdrawn from review. '
                 .'The private evidence record was retained; nothing was published.</p>';
         }
+        if (($_GET['result']??'')==='video_staged') {
+            $html.='<p role="status">MP4 stored as a private Pro processing input. '
+                .'No playable media, processing authorization or publication was created.</p>';
+        }
+        if (($_GET['result']??'')==='video_withdrawn') {
+            $html.='<p role="status">Pending video input withdrawn. The private bytes and audit record '
+                .'were retained; no processing or publication occurred.</p>';
+        }
         if (($_GET['result']??'')==='takedown_requested') {
             $html.='<p role="status">Whole-content takedown requested. Delivery was blocked immediately '
                 .'and a retained case was opened for local moderator disposition.</p>';
@@ -700,6 +761,7 @@ final class MemberController
         $drafts=$creators->ownDrafts((int)$member['id']);
         $mediaSummaries=$mediaIntake->summaries((int)$member['id']);
         $pendingMedia=$mediaIntake->pendingItems((int)$member['id']);
+        $videoItems=$videoIntake->itemsForMember((int)$member['id']);
         $takedownCases=$takedowns->forMember((int)$member['id']);
         $latestTakedown=[];
         foreach ($takedownCases as $case) {
@@ -789,6 +851,20 @@ final class MemberController
                     .'or delivery but retains the private evidence record for audit.</p>'
                     .'<button class="button-secondary">Withdraw pending image</button></form>';
             }
+            foreach ($videoItems[(int)$draft['id']]??[] as $video) {
+                $html.='<p>Private video input #'.(int)$video['id'].' · '
+                    .number_format(((int)$video['bytes'])/1048576,1).' MiB · '
+                    .self::e((string)$video['status']).'. This raw input has no delivery route.</p>';
+                if ($video['status']==='pending') {
+                    $html.='<form method="post" action="/members/creator" class="install-form">'
+                        .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                        .'<input type="hidden" name="action" value="withdraw_video">'
+                        .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                        .'<input type="hidden" name="video_id" value="'.(int)$video['id'].'">'
+                        .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                        .'<button class="button-secondary">Withdraw pending video input</button></form>';
+                }
+            }
             $mediaAccepting=$status==='private'
                 && (!is_array($media)
                     || ($media['status']==='draft' && $media['review_status']==='pending'));
@@ -806,6 +882,21 @@ final class MemberController
                     .'<button class="button-secondary">Normalize and store privately for moderation</button></form>';
             } elseif ($mediaAccepting) {
                 $html.='<p role="status">Private image intake is unavailable because this PHP runtime lacks full GD JPEG/PNG/WebP normalization support.</p>';
+            }
+            if ($mediaAccepting && $videoIntake->proAvailable()) {
+                $html.='<form method="post" action="/members/creator" enctype="multipart/form-data" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="upload_video">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<label>Private Pro MP4 input<input type="file" name="creator_video" accept="video/mp4" required></label>'
+                    .'<p class="muted">Maximum 256 MiB and five retained inputs per plan. The raw file stays '
+                    .'outside the public root and cannot play. Staff review only authorizes a later bounded worker; '
+                    .'it does not approve performers or publish content.</p>'
+                    .'<button class="button-secondary">Store private video input for review</button></form>';
+            } elseif ($mediaAccepting) {
+                $html.='<p class="muted"><strong>Pro Version Only:</strong> private creator video intake is disabled '
+                    .'on this Lite installation. Image and text planning remain available.</p>';
             }
             if ((string)($draft['review_note']??'')!=='') {
                 $html.='<p>Private moderator feedback: '.nl2br(self::e((string)$draft['review_note'])).'</p>';

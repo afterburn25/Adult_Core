@@ -12,6 +12,7 @@ use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\Website\PageRepository;
@@ -231,6 +232,7 @@ final class SiteAdminController
             CreatorMediaSchema::migrate($pdo);
             CreatorTakedownSchema::migrate($pdo);
             MediaScanSchema::migrate($pdo);
+            CreatorVideoSchema::migrate($pdo);
             VerificationSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
@@ -274,6 +276,7 @@ final class SiteAdminController
             'Private creator media intake'=>CreatorMediaSchema::VERSION,
             'Retained creator takedown cases'=>CreatorTakedownSchema::VERSION,
             'Signed exact-byte media scanning and controlled publication'=>MediaScanSchema::VERSION,
+            'Private Pro creator video intake'=>CreatorVideoSchema::VERSION,
             'Signed verification receipts'=>VerificationSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')

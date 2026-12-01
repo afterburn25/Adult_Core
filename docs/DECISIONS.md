@@ -1,3 +1,9 @@
+## Decision: raw creator video is a retained input, never a delivery media row — 2026-12-01
+
+Creator MP4 uploads are recorded in a separate m26 ledger and owner-only Pro workspace. They do not enter `ac_media` until a future processing workflow has produced and independently validated exact derived assets. Withdrawal and rejection retain bytes/evidence. Only owner/admin may authorize later processing after plan submission, and that authorization cannot approve performers or publish. This prevents raw unprocessed video from accidentally satisfying existing gallery/entitlement predicates while allowing Gate 5/6 work to proceed incrementally.
+
+---
+
 ## ADR — Restoration is a new decision, never report closure or callback behavior — 2026-12-01
 
 Restore only an earlier member/paid publication that remains quarantined and pending. A scanner callback, provider callback, report disposition or creator-takedown disposition must never restore automatically. Require active owner/admin permission, renewed human approval for every pending exact image and changed performer record, and a final locked recheck of all scans, roster evidence, reports, creator-plan submission, open/retained takedowns, tiers, title and visibility. Retained creator takedowns deliberately remain quarantined; rejected and private content have no restoration branch. Preserve the original visibility and append a distinct audit. This internal control does not establish provider, legal or hosted acceptance.

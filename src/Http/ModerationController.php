@@ -9,6 +9,8 @@ use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorVideoIntake;
+use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanRegistry;
@@ -189,7 +191,11 @@ final class ModerationController
             if (!MediaScanSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply signed media scan and controlled publication migrations</a> before using moderation.</p>');return;
             }
+            if (!CreatorVideoSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply private creator video intake migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
+            $videos=new CreatorVideoIntake($pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
             if ($method==='POST') {
@@ -203,6 +209,13 @@ final class ModerationController
                         self::positiveId($_POST['case_id']??null),$admin['id'],
                         self::safeString($_POST['decision']??null),
                         self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='review_creator_video') {
+                    $videos->review(
+                        self::positiveId($_POST['video_id']??null),$admin['id'],
+                        self::safeString($_POST['decision']??null),
+                        self::safeString($_POST['note']??null),
+                        new \AdultCore\Creator\PrivateVideoIntakeStorage($this->root)
                     );
                 } elseif ($action==='new_draft') {
                     if (!is_string($_POST['title']??null)) throw new RuntimeException('Title is required.');
@@ -280,7 +293,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -331,6 +344,13 @@ final class ModerationController
                 'Every declared performer requires renewed verified, consented human approval.',
                 'An active or retained creator takedown blocks restoration.',
                 'Invalid restoration image queue cursor.',
+                'Invalid private video review.',
+                'Enter a video review explanation between 10 and 500 bytes.',
+                'Video processing authorization permission required.',
+                'Pending private creator video not found.',
+                'Submit the creator plan before authorizing video processing.',
+                'Exact private video input is unavailable for processing authorization.',
+                'Invalid private video queue cursor.',
             ]);
             $allowed=array_merge($allowed,[
                 'Creator takedown schema update required.',
@@ -374,6 +394,7 @@ final class ModerationController
         ModerationRepository $repo,
         PDO $pdo,
         ?CreatorTakedownCases $takedowns,
+        CreatorVideoIntake $videos,
     ): string
     {
         $tiers=(new TierCatalog($pdo))->all();
@@ -398,6 +419,40 @@ final class ModerationController
         }
         $html='<p class="intro">Private content can reach first publication only after exact-byte signed clean scans, independent performer assertions, separate owner/admin human approvals, and a final transactional recheck. Scanner callbacks never approve or publish. Quarantined content has no restore path here.</p>';
         if (($_GET['result']??'')==='saved') $html.='<p role="status">Moderation action recorded.</p>';
+        $rawVideoCursor=$_GET['video_before']??null;
+        $videoBefore=$rawVideoCursor===null?null:(is_string($rawVideoCursor)
+            ? filter_var($rawVideoCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) : false);
+        if ($videoBefore===false) throw new RuntimeException('Invalid private video queue cursor.');
+        $videoPage=$videos->pendingPage($videoBefore);
+        $html.='<section class="panel"><h2>Pending private Pro video inputs</h2>'
+            .'<p>Raw MP4s have no HTTP delivery route and are not media assets. Rejection retains evidence. '
+            .'Owner/admin authorization only permits a later bounded processing worker after plan submission; '
+            .'it never approves performers or publishes content.</p><table class="page-table"><thead><tr>'
+            .'<th>Input</th><th>Plan/content</th><th>Exact input</th><th>Review</th></tr></thead><tbody>';
+        foreach ($videoPage['items'] as $video) {
+            $html.='<tr><td>#'.(int)$video['id'].'<br>'.self::e((string)$video['created_at']).' UTC</td>'
+                .'<td>Plan #'.(int)$video['creator_draft_id'].' — '.self::e((string)$video['title'])
+                .'<br>Content #'.(int)$video['content_id'].' · '.self::e((string)$video['plan_status']).'</td>'
+                .'<td>'.number_format(((int)$video['input_bytes'])/1048576,1).' MiB<br>SHA-256 '
+                .self::e(substr((string)$video['input_sha256'],0,16)).'…</td><td>'
+                .'<form method="post" action="/admin/moderation" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="action" value="review_creator_video">'
+                .'<input type="hidden" name="video_id" value="'.(int)$video['id'].'">'
+                .'<label>Decision<select name="decision"><option value="rejected">Reject and retain</option>';
+            if ($video['plan_status']==='submitted' && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $html.='<option value="authorized">Authorize later private processing</option>';
+            }
+            $html.='</select></label><label>Review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                .'<button class="button-secondary">Record video review</button></form></td></tr>';
+        }
+        $html.='</tbody></table>';
+        if ($videoPage['next']!==null) {
+            $html.='<p><a href="/admin/moderation?video_before='.(int)$videoPage['next'].'">Older pending videos</a></p>';
+        }
+        if ($videoBefore!==null) $html.='<p><a href="/admin/moderation">Back to newest pending videos</a></p>';
+        if ($videoPage['items']===[]) $html.='<p>No private video inputs await review.</p>';
+        $html.='</section>';
         if ($takedowns===null) {
             $html.='<section class="panel"><h2>Creator takedown cases</h2>'
                 .'<p>Apply the additive creator takedown migration in Site setup before using this queue.</p></section>';

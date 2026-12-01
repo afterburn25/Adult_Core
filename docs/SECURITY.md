@@ -1,3 +1,9 @@
+## Raw creator video custody boundary — 2026-12-01
+
+Pro MP4 intake requires `is_uploaded_file`, strict size/MIME/`ftyp` checks, an exclusive owner-only destination, streaming SHA-256, stable source/destination identity checks and a retained database record. Raw input keys and paths are never rendered and there is no HTTP route for their bytes. The input is not `ac_media`; review authorization is not publication. This reduces accidental exposure but does not sandbox codecs, scan video, certify FFmpeg, validate every container structure, establish retention law, or replace real VPS/security acceptance.
+
+---
+
 ## Quarantined publication restoration boundary — 2026-12-01
 
 No external callback or report resolution can restore delivery. Only active owner/admin actors may renew human approval for current exact-byte clean images and complete performer assertions, then request a separate atomic restoration of previously published member/paid content. The transaction rejects private/rejected records, changed title/visibility, open reports, open or retained creator takedowns, unsubmitted creator plans, inactive tiers, stale/tampered scans and incomplete evidence. Moderation previews remain authenticated, private and no-store. This is defense-in-depth state control, not provider, legal or production security certification.

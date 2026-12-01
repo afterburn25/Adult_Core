@@ -29,6 +29,7 @@ use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
@@ -91,6 +92,7 @@ final class SiteHealth
             CreatorFeedbackSchema::VERSION,CreatorMediaSchema::VERSION,
             CreatorTakedownSchema::VERSION,
             MediaScanSchema::VERSION,
+            CreatorVideoSchema::VERSION,
             DesignSchema::VERSION,
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,
