@@ -30,7 +30,11 @@ def verify_firefox(origin, gallery, asset, cookies):
                                  stderr=subprocess.DEVNULL,start_new_session=True)
         session=None
         def call(method,path,data=None):
-            conn=http.client.HTTPConnection('127.0.0.1',port,timeout=30)
+            # Session creation includes starting a fresh Firefox process.
+            # Hosted CI occasionally takes longer than a normal WebDriver call.
+            # Do not extend navigation, script or playback assertion deadlines.
+            timeout=90 if method=='POST' and path=='/session' else 30
+            conn=http.client.HTTPConnection('127.0.0.1',port,timeout=timeout)
             try:
                 conn.request(method,path,body=None if data is None else json.dumps(data),
                              headers={'Content-Type':'application/json'})
