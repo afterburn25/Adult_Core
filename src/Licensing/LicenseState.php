@@ -7,6 +7,8 @@ namespace AdultCore\Licensing;
 /** HMAC protected per-product cache. It cannot be reused for the other edition. */
 final class LicenseState
 {
+    public const MAX_BYTES = 4096;
+    private const FIELDS = ['schema','sku','fingerprint','verdict','checked_at','last_success','mac'];
     public static function fingerprint(string $key, string $domain, string $sku): string
     {
         return hash('sha256', $sku . "\0" . $domain . "\0" . $key);
@@ -27,12 +29,48 @@ final class LicenseState
         return json_encode($data, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
     }
 
+    /**
+     * Read only a small, regular, single-link cache file. Do not accept a
+     * replaced file or bytes read across an in-place write. This is a local
+     * custody check, not a substitute for the signed receipt verification.
+     */
+    public static function read(string $path): ?string
+    {
+        clearstatcache(true,$path);
+        $before=@lstat($path);
+        $safe=static fn($s):bool=>is_array($s)
+            && ($s['mode'] & 0170000)===0100000 && $s['nlink']===1
+            && $s['size']>0 && $s['size']<=self::MAX_BYTES;
+        if(!$safe($before))return null;
+        $fp=@fopen($path,'rb');
+        if(!is_resource($fp))return null;
+        try{
+            $same=static function(array $a,array $b):bool{
+                foreach(['dev','ino','mode','nlink','size','mtime','ctime'] as $field){
+                    if($a[$field]!==$b[$field])return false;
+                }
+                return true;
+            };
+            $opened=fstat($fp);
+            if(!$safe($opened)||!$same($before,$opened))return null;
+            $raw=stream_get_contents($fp,self::MAX_BYTES+1);
+            $after=fstat($fp);
+            clearstatcache(true,$path);
+            $current=@lstat($path);
+            if(!$safe($after)||!$safe($current)||!$same($opened,$after)||!$same($opened,$current)
+                ||!is_string($raw)||strlen($raw)!==$opened['size'])return null;
+            return $raw;
+        }finally{fclose($fp);}
+    }
+
     /** @return array{verdict:string,checked_at:int,last_success:int}|null */
     public static function decode(string $raw, string $key, string $domain, string $appKey, string $sku, ?int $now = null): ?array
     {
         try {
+            if ($raw==='' || strlen($raw)>self::MAX_BYTES) return null;
             $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-            if (!is_array($data) || ($data['schema'] ?? null) !== 1 || ($data['sku'] ?? null) !== $sku
+            if (!is_array($data) || count($data)!==count(self::FIELDS)
+                || array_diff(array_keys($data),self::FIELDS)!==[] || ($data['schema'] ?? null) !== 1 || ($data['sku'] ?? null) !== $sku
                 || (CajunWebClient::identity($sku) === null && !ModuleLicenseManager::sku($sku))
                 || ($data['fingerprint'] ?? null) !== self::fingerprint($key, $domain, $sku)
                 || !in_array($data['verdict'] ?? null, ['valid', 'denied'], true)
@@ -46,7 +84,8 @@ final class LicenseState
             if (!hash_equals(hash_hmac('sha256', $canonical, $appKey), $data['mac'])) return null;
             $now ??= time();
             if ($data['checked_at'] < 0 || $data['checked_at'] > $now + 300
-                || $data['last_success'] < 0 || $data['last_success'] > $data['checked_at']) return null;
+                || $data['last_success'] < 0 || $data['last_success'] > $data['checked_at']
+                || ($data['verdict']==='valid' && $data['last_success']===0)) return null;
             return ['verdict' => $data['verdict'], 'checked_at' => $data['checked_at'], 'last_success' => $data['last_success']];
         } catch (\Throwable) { return null; }
     }
