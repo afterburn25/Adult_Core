@@ -12,6 +12,8 @@ use AdultCore\Creator\CreatorVideoReview;
 use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistration;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorVideoModeration;
+use AdultCore\Pro\VideoAssetBinding;
 use AdultCore\Creator\PrivateVideoIntakeStorage;
 use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallationState;
@@ -126,6 +128,19 @@ try{
         &&$media['mime_type']==='application/vnd.apple.mpegurl'&&$media['review_status']==='pending'
         &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='creator_video_registered_pending'")->fetchColumn()===1,
         'Approved exact result registers idempotent authenticated pending private media without approval or publication');
+    $videoModeration=new CreatorVideoModeration($root,$pdo);
+    $pendingMedia=$videoModeration->pendingPage();
+    $check(count($pendingMedia['items'])===1&&(int)$pendingMedia['items'][0]['media_id']===$registered['media_id'],
+        'Registered pending video appears in the distinct protected media-moderation queue');
+    $videoModeration->review($registered['media_id'],7,'approved',
+        'Owner separately reviewed the registered exact private video media for the synthetic fixture.');
+    $approvedMedia=$pdo->query("SELECT m.review_status,c.status,c.visibility,c.review_status AS content_review
+        FROM ac_media m JOIN ac_content c ON c.id=m.content_id WHERE m.id=".$registered['media_id'])->fetch(PDO::FETCH_ASSOC);
+    $check(is_array($approvedMedia)&&$approvedMedia===['review_status'=>'approved','status'=>'draft',
+            'visibility'=>'private','content_review'=>'pending']
+        &&(new VideoAssetBinding($root,$pdo))->hasApprovedBinding($registered['media_id'])
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='creator_video_media_approved'")->fetchColumn()===1,
+        'Separate video-media approval authenticates the binding but leaves parent content private and unpublished');
 
     $inputKey3=str_repeat('f',40);copy($source,$root.'/storage/pro-video-work/'.$inputKey3.'.mp4');
     chmod($root.'/storage/pro-video-work/'.$inputKey3.'.mp4',0600);
@@ -171,9 +186,9 @@ try{
         FROM ac_creator_video_jobs j JOIN ac_creator_video_job_attempts a ON a.job_id=j.id WHERE j.id={$jobId2}")->fetch(PDO::FETCH_ASSOC);
     $check(is_array($stale)&&$stale===['job_status'=>'failed','attempt_status'=>'failed']&&is_file($partial),
         'Explicit stale recovery fails the claim but retains unregistered partial evidence');
-    $check((int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE review_status='pending'")->fetchColumn()===1
-        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE review_status<>'pending'")->fetchColumn()===0,
-        'Only explicit clean-result registration creates media and it remains pending and undeliverable');
+    $check((int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE review_status='approved'")->fetchColumn()===1
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_content WHERE status='published'")->fetchColumn()===0,
+        'Explicit clean-result media approval still creates no published or deliverable content');
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
     foreach(['ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
