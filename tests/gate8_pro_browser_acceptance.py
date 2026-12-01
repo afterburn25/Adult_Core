@@ -278,9 +278,13 @@ if (str_starts_with($path, '/downloads/')) {
                 guest=urllib.request.build_opener(NoRedirect)
                 member_only=http.cookiejar.CookieJar()
                 for cookie in jar:
-                    if cookie.name.startswith('ac_member'):
+                    if cookie.name=='adultcore_member':
                         member_only.set_cookie(cookie)
-                for client in (guest,urllib.request.build_opener(NoRedirect,urllib.request.HTTPCookieProcessor(member_only))):
+                assert len(member_only)==1,'Expected a real member-only session cookie'
+                member_client=urllib.request.build_opener(NoRedirect,urllib.request.HTTPCookieProcessor(member_only))
+                with member_client.open(origin+'/members',timeout=12) as response:
+                    assert response.status==200 and 'Signed in as' in response.read(262145).decode('utf-8')
+                for client in (guest,member_client):
                     try:
                         response=client.open(origin+'/admin/billing',timeout=12)
                     except urllib.error.HTTPError as err:
