@@ -1,3 +1,9 @@
+## Gate 5/6 private creator video intake — development
+
+Pro creator workspaces now accept a bounded MP4 only into a retained, non-deliverable m26 input ledger. The stable owner-only copy records exact SHA-256, never creates `ac_media`, and has no HTTP byte route. Creator withdrawal and moderator rejection retain evidence; only owner/admin may authorize later processing after plan submission. Lite shows the unavailable Pro feature without hiding it. Remaining work includes claimed worker processing, failure/cancellation recovery, exact derived-asset scanning and binding, thumbnail/gallery management, publication/restoration integration, storage retention and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
 ## Gate 5 quarantined publication restoration — development
 
 Previously published member/paid galleries now have a distinct restoration workflow after a scan error/change, member report, performer assertion change or ordinary quarantine. Owner/admin must separately reapprove each pending exact image against a current clean receipt and each changed performer record after both assertions return; the final transaction rechecks the full gallery, exact bytes, complete roster, reports, creator submission, active/retained takedowns, tiers and actor. Private drafts, rejected content, moderators and retained creator takedowns cannot enter. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, video management, independently reviewed legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.

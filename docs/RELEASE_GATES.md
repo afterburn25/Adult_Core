@@ -1,3 +1,9 @@
+## Private creator video intake is not video publication — 2026-12-01
+
+Additive m26 gives Pro creator plans a retained raw MP4 intake and staff processing-authorization queue. Exact bytes stay owner-only outside `public/`; no `ac_media`, worker execution, derived HLS/MP4, entitlement or publication results. Lite keeps the feature visible and disabled. This closes one internal intake/authorization gap only. Gate 5 still needs complete processed-video/gallery/legal/provider acceptance; Gate 6 still needs worker infrastructure, processing, protected streaming/download integration and real VPS evidence. All ten gates remain OPEN.
+
+---
+
 ## Quarantined publication restoration remains fail-closed — 2026-12-01
 
 Previously published member/paid galleries may now be restored only after owner/admin renewed exact-image and changed-performer review plus a final transaction that rechecks scans, evidence, reports, creator submission, open/retained takedowns, tiers and actor permission. Rejected/private records and moderators remain excluded; every transition is audited. This closes an internal Gate 5 implementation gap but is not external scanner/provider, legal, hosting or independent acceptance. All ten commercial gates remain OPEN.

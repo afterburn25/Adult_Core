@@ -1,3 +1,9 @@
+## Private creator video intake remains non-deliverable — 2026-12-01
+
+Pro creator workspaces may now stage up to five retained MP4 inputs per private plan. Stable-file intake writes owner-only bytes outside `public/` and records exact SHA-256 in additive m26 without creating an `ac_media` row. Creators can withdraw pending inputs; moderators can reject; only owner/admin can authorize later processing after plan submission. Lite displays **Pro Version Only**. No worker, derived asset, preview, scan approval, performer approval, entitlement or publication is created. See `docs/CREATOR_VIDEO_INTAKE.md`. Gate 5 and Gate 6 remain open; all ten commercial gates remain open.
+
+---
+
 ## Quarantined publication re-review and restoration (Gate 5 development)
 
 A previously published `members` or `paid` gallery can now return from quarantine only through a separate owner/admin restoration transaction. Every pending image needs a current exact-byte clean scan and renewed human approval; changed performer assertions need renewed independent evidence and human approval. The final transaction rechecks all media, the complete performer roster, open reports, creator-plan submission, open or retained creator takedowns, tier state, expected title/visibility and current actor permission. Moderators cannot approve or restore, rejected/private content cannot enter, and restored delivery is audited. This does not provide a scanner, verification provider, legal appeal policy or real-host acceptance, so Gate 5 and all ten gates remain open.

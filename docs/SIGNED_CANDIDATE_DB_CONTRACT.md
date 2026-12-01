@@ -24,7 +24,7 @@ The initial publisher declaration is:
 }
 ```
 
-The current development contract is revision 3 and appends `m23_creator_private_media_intake_v1` followed by `m24_creator_takedown_cases_v1`. This declaration forces manual compatibility review; it does not execute either migration or authorize source activation.
+The current development contract is revision 5 and declares the append-only sequence `m23_creator_private_media_intake_v1`, `m24_creator_takedown_cases_v1`, `m25_signed_media_scan_publication_v1`, and `m26_creator_private_video_intake_v1`. This declaration forces manual compatibility review; it does not execute any migration or authorize source activation.
 
 For a future version that **introduces schema migrations**, the maintainer must increase `revision` and append unique migration IDs in `declared_migrations` without deleting or rewriting earlier entries. The read-only reviewer rejects rollback of the declared revision, reordering/removing previous migration IDs, malformed IDs, unknown fields, forged signatures, tampered ZIP contents, and missing declarations. It returns only metadata, changed core PHP paths and safe migration IDs—never customer data.
 

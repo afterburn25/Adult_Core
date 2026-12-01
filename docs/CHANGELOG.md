@@ -1,3 +1,13 @@
+## Private Pro creator video intake (development) — 2026-12-01
+
+- Added append-only m26 retained raw-video input ledger and signed database contract revision 5.
+- Added Pro-only, bounded stable-file MP4 intake with exact SHA-256 and owner-only private storage; no `ac_media` or delivery route is created.
+- Added creator pending-input withdrawal, moderator rejection, and owner/admin submitted-plan processing authorization with retained audits.
+- Added Lite **Pro Version Only** UI, no-store moderation queue, focused boundary tests, disposable MySQL state transitions, release inventory checks and encrypted restore parity.
+- No FFmpeg worker dispatch, derived video asset, scanner/provider approval, performer approval, publication, live VPS acceptance or gate closure is claimed.
+
+---
+
 ## Quarantined publication re-review and restoration — 2026-12-01
 
 Added an explicit owner/admin-only restoration path for previously published quarantined member/paid galleries. Pending images must be freshly clean and human reapproved; changed performer assertions must be complete and human reapproved. Final restoration transactionally rechecks exact media bytes, full roster, reports, creator submission, open/retained takedowns, tier, title/visibility and current permission, then appends `content_restored`. Moderator, private, rejected, stale-scan and retained-takedown attempts fail closed. Moderation UI and protected review preview now expose only the eligible re-review actions. Disposable MySQL/MariaDB scenarios cover scanner-error and performer-revocation restoration before a later infected result revokes delivery again. This does not close Gate 5 or any commercial gate.
