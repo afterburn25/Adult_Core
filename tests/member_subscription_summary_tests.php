@@ -74,4 +74,13 @@ $ck(!str_contains($render([$changed]),'Within verified paid period'),'Canceled c
 $changed=$verified;$changed['starts_at']='2026-02-30 00:00:00';
 $ck(!str_contains($render([$changed]),'Within verified paid period'),'Invalid date fails closed');
 $ck(substr_count($render(array_fill(0,21,$verified)),'<article class="panel">')===20,'Verified billing history bounded');
+$ops=['purchase'=>['pending'=>0,'paid'=>1,'failed'=>0,'refunded'=>0,'chargeback'=>0],
+    'subscriptions'=>null,'periods'=>null,'requests'=>['not_dispatched'=>0,'reserved'=>0,'acknowledged'=>0,'uncertain'=>2]];
+$ck(\AdultCore\Billing\BillingOperationsSummary::render($ops)==='','Billing dashboard default off');
+$dashboard=\AdultCore\Billing\BillingOperationsSummary::render($ops,true);
+$ck(str_contains($dashboard,'Uncertain — reconciliation required')&&str_contains($dashboard,'<dd>2</dd>')
+    &&str_contains($dashboard,'Records unavailable or not provisioned'),'Counts distinguish unresolved and unavailable');
+$ck(!str_contains($dashboard,'<form')&&str_contains($dashboard,'cannot issue refunds'),'Read-only overview');
+$ops['purchase']['paid']='<script>alert(1)</script>';
+$ck(!str_contains(\AdultCore\Billing\BillingOperationsSummary::render($ops,true),'<script>'),'Malformed count not rendered');
 echo "Passed {$checks} subscription overview safety checks.\n";
