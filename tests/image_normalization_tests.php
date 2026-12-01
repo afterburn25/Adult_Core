@@ -50,7 +50,32 @@ try{
         try{
             $result=ImageNormalizer::normalize($source,$mime,$output);
         }catch(RuntimeException $error){
-            throw new RuntimeException($mime.' normalization fixture failed: '.$error->getMessage(),0,$error);
+            $diagnostic='';
+            if($mime==='image/jpeg'){
+                $decoded=imagecreatefromjpeg($source);
+                $debug=$dir.'/debug-jpeg';
+                if($decoded instanceof GdImage&&imagejpeg($decoded,$debug,90)){
+                    imagedestroy($decoded);
+                    $data=file_get_contents($debug);
+                    $segments=[];$offset=2;$length=is_string($data)?strlen($data):0;
+                    while(is_string($data)&&$offset+4<=$length&&ord($data[$offset])===0xff){
+                        while($offset<$length&&ord($data[$offset])===0xff)++$offset;
+                        if($offset>=$length)break;
+                        $marker=ord($data[$offset++]);
+                        if($marker===0xd9)break;
+                        if($offset+2>$length)break;
+                        $size=unpack('n',substr($data,$offset,2))[1];
+                        if(!is_int($size)||$size<2||$offset+$size>$length)break;
+                        $prefix=$marker>=0xe0&&$marker<=0xef
+                            ?':'.bin2hex(substr($data,$offset+2,min(16,$size-2))):'';
+                        $segments[]=sprintf('%02x:%d%s',$marker,$size,$prefix);
+                        $offset+=$size;
+                        if($marker===0xda)break;
+                    }
+                    $diagnostic=' segments='.implode(',',$segments);
+                }
+            }
+            throw new RuntimeException($mime.' normalization fixture failed: '.$error->getMessage().$diagnostic,0,$error);
         }
         $check($result['mime_type']===$mime&&$result['width']===1&&$result['height']===1,
             $mime.' decoded with dimensions retained');
