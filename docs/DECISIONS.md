@@ -1,3 +1,9 @@
+## ADR — Provider payment references are globally single-purpose per installation (2026-12-01)
+
+A verified provider payment reference may fund exactly one immutable Adult Core product attempt within its provider namespace. Purchases and subscription periods therefore share `ac_payment_identities` rather than relying only on separate table-local unique keys. The claim is inserted in the same transaction as registration; verified projections and read-only paid predicates require the exact kind and target. A missing or mismatched claim denies access. Explicit migration may backfill only unambiguous existing ledgers while application writers are quiesced; any cross-product historical collision requires manual reconciliation and must not be hidden with `INSERT IGNORE`. This invariant does not authenticate callbacks, perform checkout, settle funds or substitute for an approved adult-content processor.
+
+---
+
 ## Bounded database maintenance inventory evidence (development)
 
 Read-only installed migration audits now limit database result sets at the query boundary (maximum plus one for overflow detection), and hash the sorted Adult Core InnoDB table names without disclosing them. Token-owned maintenance compares both migration and table-inventory fingerprints across its two scans; equal-count table substitutions no longer appear identical. Disposable MySQL/MariaDB tests cover a same-count table rename and restored inventory, and verify CLI evidence parity. The source lease parameter is marked sensitive. This is not a full schema digest, transaction drain, or database rollback; all ten release gates remain open.
