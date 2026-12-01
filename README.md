@@ -1,3 +1,7 @@
+## Shared payment identity registry (Gate 4 development)
+
+One verified provider payment reference can now belong to exactly one immutable purchase or subscription attempt. Purchase and subscription registration claim that identity in the same database transaction, fulfillment rechecks the claim, and entitlement reads fail closed if the registry is absent or inconsistent. Existing unambiguous ledgers can be backfilled by the explicit migration; conflicting history stops for manual reconciliation. This does not provide checkout, a processor adapter, or production billing approval.
+
 ## Optional private member profile (m22 development)
 
 After the site owner applies m22 through **Admin → Setup**, signed-in local members can add a private display name from **Account → Edit your private profile**. It never becomes public or alters creator, verification, billing or adult-content permissions.

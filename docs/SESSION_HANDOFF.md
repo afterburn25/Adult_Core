@@ -1,3 +1,9 @@
+## Shared purchase/subscription payment identity and CI cleanup — development
+
+Gate 4 now has a single `ac_payment_identities` registry so one `(provider,payment_ref)` cannot independently fund both a purchase and a subscription. Purchase intent and subscription-period registration claim the identity inside their existing transaction; verified lifecycle projection and paid entitlement reads require the exact product claim. Explicit migration backfills unambiguous existing ledgers and stops on conflicts. Tests cover rollback, collision, provider isolation, missing-claim denial and recovery. The authenticated HTTP fixture now drops the registry before the subsequent empty-database restore suite, correcting draft PR #176's MySQL failure. This is internal ledger integrity only: no approved processor, checkout, official signature adapter, real refund/chargeback settlement or production entitlement is claimed.
+
+---
+
 ## Bounded database maintenance inventory evidence (development)
 
 Read-only installed migration audits now limit database result sets at the query boundary (maximum plus one for overflow detection), and hash the sorted Adult Core InnoDB table names without disclosing them. Token-owned maintenance compares both migration and table-inventory fingerprints across its two scans; equal-count table substitutions no longer appear identical. Disposable MySQL/MariaDB tests cover a same-count table rename and restored inventory, and verify CLI evidence parity. The source lease parameter is marked sensitive. This is not a full schema digest, transaction drain, or database rollback; all ten release gates remain open.

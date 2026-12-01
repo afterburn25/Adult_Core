@@ -1,3 +1,9 @@
+## Shared immutable provider payment identity — Gate 4 development
+
+Added `PaymentIdentity` as a common purchase/subscription registry. A provider payment reference is claimed atomically by one product attempt, cross-product reuse is refused, verified lifecycle events and entitlement reads require the matching claim, and explicit migration backfills only conflict-free history. Updated disposable database cleanup across billing, install, Pro media and authenticated HTTP fixtures. No checkout endpoint, production processor adapter or real financial acceptance is enabled; Gate 4 remains open.
+
+---
+
 ## Bounded database maintenance inventory evidence (development)
 
 Read-only installed migration audits now limit database result sets at the query boundary (maximum plus one for overflow detection), and hash the sorted Adult Core InnoDB table names without disclosing them. Token-owned maintenance compares both migration and table-inventory fingerprints across its two scans; equal-count table substitutions no longer appear identical. Disposable MySQL/MariaDB tests cover a same-count table rename and restored inventory, and verify CLI evidence parity. The source lease parameter is marked sensitive. This is not a full schema digest, transaction drain, or database rollback; all ten release gates remain open.

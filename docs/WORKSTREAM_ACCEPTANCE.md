@@ -1,3 +1,9 @@
+## Gate 4 shared payment identity — development evidence
+
+The provider-neutral purchase and subscription ledgers now claim each `(provider,payment_ref)` in one shared registry and in the same transaction as the immutable product attempt. Cross-product reuse, orphan claims after failed registration, missing registry claims during entitlement reads and ambiguous historical backfill are fail-closed. Disposable MySQL/MariaDB tests exercise these boundaries. This is stronger local ledger integrity, not an approved payment processor, checkout, official webhook adapter, reconciliation service, or real refund/chargeback acceptance; Gate 4 remains open.
+
+---
+
 ## Gate 8 — seek and Lite edition denial (development)
 
 The installed Firefox fixture seeks to five seconds of the generated eight-second pattern and requires decoded media and advancing playback after resumption. A disposable Lite gallery with an approved HLS metadata candidate but no playable Pro binding checks that the eligible member still sees authorized images, no video control, and empty 404 responses for the candidate playlist and segment routes. This is metadata-only negative coverage, not proof of a bound asset migrated to Lite. CI, actual Safari, and real-host review remain outstanding.

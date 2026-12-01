@@ -231,6 +231,28 @@ try{
     $check(!$subscriptions->hasPaidPeriod(20,3,$now),'Immediate cancellation overrides final term');
     \AdultCore\Billing\SubscriptionLifecycle::migrate($pdo);
     $check(!$subscriptions->hasPaidPeriod(20,3,$now)&&$subscriptions->hasPaidPeriod(18,2,$now),'Idempotent migration preserves independent contract state');
+    $subscriptions->register('sandbox','cross-product',21,4,999,'USD');
+    $claims=static fn():int=>(int)$pdo->query('SELECT COUNT(*) FROM ac_payment_identities')->fetchColumn();
+    $before=$claims();
+    $refuse(static fn()=> $subscriptions->registerPeriod('sandbox','cross-product','payment-1',$start,$end),
+        'Purchase payment cannot also fund a subscription');
+    $refuse(static fn()=> $purchases->register('sandbox','cross-order','invoice-other',21,44,999,'USD'),
+        'Subscription payment cannot also fund a purchase');
+    $check($claims()===$before,'Cross-product conflict preserves original claims');
+    $refuse(static fn()=> $purchases->register('sandbox','order-1','unused-payment',21,44,999,'USD'),
+        'Duplicate order rolls back newly claimed payment');
+    $check($claims()===$before,'Failed purchase insert leaves no orphan claim');
+    $subscriptions->registerPeriod('sandbox','cross-product','unused-payment',$start,$end);
+    $check($claims()===$before+1,'Rolled back claim remains available to valid registration');
+    $purchases->register('other_provider','independent-order','payment-1',21,44,999,'USD');
+    $check($claims()===$before+2,'Independent provider payment namespace');
+    $before=$claims();
+    \AdultCore\Billing\PaymentIdentity::migrate($pdo);
+    $check($claims()===$before,'Payment registry migration is idempotent');
+    $pdo->exec("DELETE FROM ac_payment_identities WHERE provider='sandbox' AND payment_ref='invoice-other'");
+    $check(!$subscriptions->hasPaidPeriod(18,2,$now),'Missing registry claim denies paid subscription');
+    \AdultCore\Billing\PaymentIdentity::migrate($pdo);
+    $check($subscriptions->hasPaidPeriod(18,2,$now),'Unambiguous historical claim restored by explicit migration');
     echo "Passed {$checks} disposable MySQL billing, purchase and subscription lifecycle checks.\n";
 
 }finally{
@@ -238,6 +260,7 @@ try{
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscription_periods');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_subscriptions');
     $pdo->exec('DROP TABLE IF EXISTS ac_purchase_intents');
+    $pdo->exec('DROP TABLE IF EXISTS ac_payment_identities');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_test_effects');
     $pdo->exec('DROP TABLE IF EXISTS ac_billing_events');
 }

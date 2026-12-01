@@ -1,3 +1,9 @@
+## Shared purchase/subscription payment identity (Gate 4 development)
+
+The internal purchase and subscription ledgers now share `ac_payment_identities`, keyed by provider plus payment reference. Registration claims the payment in the same transaction as the product attempt; conflicting cross-product reuse rolls back, verified fulfillment rechecks the immutable claim, and paid-access predicates require the matching registry row. An explicit quiesced migration backfills only unambiguous historical records and refuses conflicts for manual reconciliation. Disposable MySQL/MariaDB coverage includes cross-product collision, rollback, provider namespaces, backfill and missing-claim denial. Approved processor checkout, official webhook verification, settlement, refund/chargeback operations and live acceptance remain open.
+
+---
+
 ## Bounded database maintenance inventory evidence (development)
 
 Read-only installed migration audits now limit database result sets at the query boundary (maximum plus one for overflow detection), and hash the sorted Adult Core InnoDB table names without disclosing them. Token-owned maintenance compares both migration and table-inventory fingerprints across its two scans; equal-count table substitutions no longer appear identical. Disposable MySQL/MariaDB tests cover a same-count table rename and restored inventory, and verify CLI evidence parity. The source lease parameter is marked sensitive. This is not a full schema digest, transaction drain, or database rollback; all ten release gates remain open.
