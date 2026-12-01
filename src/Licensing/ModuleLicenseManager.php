@@ -145,10 +145,12 @@ final class ModuleLicenseManager
                 $domain=$record['domain'];$secret=$this->secret();
                 $cachePath=$dir.'/'.$id.'.json';
                 $cached=null;$now=time();
-                if(is_file($cachePath)&&!is_link($cachePath)&&filesize($cachePath)<=4096){
-                    $raw=@file_get_contents($cachePath);
-                    if(is_string($raw))$cached=LicenseState::decode($raw,$key,$domain,$secret,$sku);
-                }
+                $raw=LicenseState::read($cachePath);
+                // An existing unsafe receipt must not trigger issuer calls
+                // or automatic replacement. Missing receipts may be rebuilt
+                // from an independently verified authorization.
+                if($raw===null&&(file_exists($cachePath)||is_link($cachePath)))return 'unavailable';
+                if($raw!==null)$cached=LicenseState::decode($raw,$key,$domain,$secret,$sku);
                 if($cached!==null && $cached['checked_at']+LicenseManager::REFRESH_SECONDS>$now)return $cached['verdict'];
                 $answer=$this->authority()->validate($key,$domain,$sku);
                 clearstatcache();
