@@ -707,6 +707,29 @@ try {
     verifyPackageTest('Released activation lock restores authorized module',
         $paidStore->isRunnable('module','paid-chat','lite',$caps));
 
+    // Unsafe existing cache files are not equivalent to a cache miss:
+    // do not issue a new validation or silently replace them.
+    $receiptAlias=$licenseCache.'.alias';
+    if(!link($licenseCache,$receiptAlias))
+        throw new RuntimeException('Cannot create module receipt custody fixture.');
+    $originalReceipt=file_get_contents($licenseCache);
+    $before=$moduleIssuerCalls;
+    try{
+        verifyPackageTest('Multiply linked module receipt denies cached access',
+            $moduleLicenses->status('paid-chat',$paidSku)==='unavailable');
+        verifyPackageTest('Unsafe receipt remains unchanged without issuer call',
+            $moduleIssuerCalls===$before&&file_get_contents($receiptAlias)===$originalReceipt);
+    }finally{unlink($receiptAlias);}
+    file_put_contents($licenseCache,str_repeat('x',4097));
+    try{
+        verifyPackageTest('Oversized module receipt denied without issuer call',
+            $moduleLicenses->status('paid-chat',$paidSku)==='unavailable'&&$moduleIssuerCalls===$before);
+        verifyPackageTest('Oversized receipt is not automatically replaced',filesize($licenseCache)===4097);
+    }finally{file_put_contents($licenseCache,$originalReceipt);}
+    verifyPackageTest('Restored private module receipt permits access',
+        $paidStore->isRunnable('module','paid-chat','lite',$caps));
+
+
     $moduleConfig = $moduleDir.'/paid-chat.php';
     $originalModuleConfig = file_get_contents($moduleConfig);
     $cacheBackup = $licenseCache.'.original';
