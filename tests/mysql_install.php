@@ -3115,6 +3115,7 @@ try {
         }
     }finally{
         // Clean only synthetic source and private stage entries owned by this test.
+        if(is_file($root.'/VERSION'))unlink($root.'/VERSION');
         foreach(['src/Support/Autoload.php','src/Database/release-schema-contract.json'] as $item){
             if(is_file($root.'/'.$item))unlink($root.'/'.$item);
         }

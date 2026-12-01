@@ -1317,7 +1317,7 @@ def main():
             code, moderation=req('/admin/moderation')
             ensure('Only one image remains pending in draft queue',
                    code == 200 and re.search(r'<td>'+re.escape(draft_id)
-                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending</td>',moderation,
+                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending / 0 approved</td>',moderation,
                        flags=re.DOTALL) is not None)
             code, _, _, missing_preview = req_binary('/admin/moderation/image/99999999')
             ensure('Unknown draft-image preview is unavailable',
