@@ -69,7 +69,7 @@ try {
         }
     }
     foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
-        'config/media-scan.example.php'] as $name) {
+        'config/media-scan.example.php','config/creator-video-scan.example.php'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             if (!$zip->addFile($root.'/'.$name, $name)) {
                 throw new RuntimeException('Could not add top-level release file.');
