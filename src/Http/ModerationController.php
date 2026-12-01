@@ -226,7 +226,10 @@ final class ModerationController
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
                 'Only private, unreviewed drafts accept images.','Private draft image limit reached.',
                 'Invalid or oversized image upload.','Image type not allowed.','Image type or dimensions not allowed.',
-                'Private image could not be safely inspected.','Image contains metadata or an unsupported image structure.',
+                'Secure image normalization is unavailable on this host.',
+                'Image dimensions exceed the safe normalization limit.',
+                'Image could not be decoded for safe normalization.',
+                'Normalized private image failed verification.',
                 'Private storage unavailable.','Only private, unreviewed drafts can be edited.',
                 'Draft changed; reload the moderation queue before editing.','Draft title is unchanged.',
                 'Pending private draft image not found.','Invalid draft tier assignment.',
@@ -293,16 +296,21 @@ final class ModerationController
             .'<label for="content-title">Draft title</label><input id="content-title" name="title" maxlength="190" required>'
             .'<button class="install-button">Create unpublished draft</button></form></section>';
         $html.='<section class="panel"><h2>Stage a private draft image</h2>'
-            .'<p>Only JPEG, PNG or WebP (up to 8 MiB). Files remain outside the public web root and '
-            .'pending review. Images containing embedded EXIF/GPS, text metadata, or unsupported image chunks are refused; '
-            .'export a metadata-free image first. This action never verifies performers, approves media, or publishes a gallery.</p>'
-            .'<form method="post" action="/admin/moderation" enctype="multipart/form-data" class="install-form">'
-            .'<input type="hidden" name="csrf" value="'.$csrf.'">'
-            .'<input type="hidden" name="action" value="upload_draft_image">'
-            .'<label for="draft-image-content">Unpublished draft</label>'
-            .'<select id="draft-image-content" name="content_id" required>'.$draftOptions.'</select>'
-            .'<label>Private image<input type="file" name="draft_image" accept="image/jpeg,image/png,image/webp" required></label>'
-            .'<button class="button-secondary" type="submit">Store image privately for review</button></form></section>';
+            .'<p>JPEG, PNG or WebP uploads (up to 8 MiB / 12 megapixels) are fully decoded and re-encoded '
+            .'before private storage, removing embedded metadata and trailing payloads. Normalization is not antivirus '
+            .'or performer verification and never approves or publishes a gallery.</p>';
+        if (PrivateMedia::normalizationAvailable()) {
+            $html.='<form method="post" action="/admin/moderation" enctype="multipart/form-data" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="action" value="upload_draft_image">'
+                .'<label for="draft-image-content">Unpublished draft</label>'
+                .'<select id="draft-image-content" name="content_id" required>'.$draftOptions.'</select>'
+                .'<label>Private image<input type="file" name="draft_image" accept="image/jpeg,image/png,image/webp" required></label>'
+                .'<button class="button-secondary" type="submit">Normalize and store privately for review</button></form>';
+        } else {
+            $html.='<p role="status">Private image intake is unavailable because this PHP runtime lacks full GD JPEG/PNG/WebP normalization support.</p>';
+        }
+        $html.='</section>';
         $html.='<section class="panel"><h2>Content queue</h2><p class="muted">Draft names can be edited only while unpublished and pending review. Concurrent edits are refused until the queue is reloaded.</p><table class="page-table"><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Performer evidence</th><th>Pending images</th><th>Open reports</th><th>Review action</th><th>Draft title</th><th>Future tier</th></tr></thead><tbody>';
         foreach ($queue as $item) {
             $id=(int)$item['id'];

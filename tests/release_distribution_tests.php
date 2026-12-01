@@ -56,6 +56,7 @@ try {
         'scripts/sign-source-release.php','scripts/verify-source-release.php',
         'src/Billing/WebhookInbox.php','src/Pro/JobInbox.php','src/Pro/ProJobAdmission.php','src/Pro/ProJobReceiptAudit.php',
         'src/Media/PrivateMediaAudit.php','src/Media/ImageMetadataPolicy.php',
+        'src/Media/ImageNormalizer.php',
         'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
         'scripts/audit-private-media.php',
         'src/Verification/VerificationRegistry.php','src/Installer/InstallService.php',

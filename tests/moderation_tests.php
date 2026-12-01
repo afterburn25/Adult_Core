@@ -26,6 +26,10 @@ expect(str_contains($reviewSource,'privateDraftDetail')
     && str_contains($reviewSource,'X-Robots-Tag: noindex, nofollow')
     && str_contains($reviewSource,'Cache-Control: private, no-store'),
     'Read-only private draft viewer requires no-store and private metadata');
+expect(str_contains($reviewSource,'PrivateMedia::normalizationAvailable()')
+    && str_contains($reviewSource,'Normalize and store privately for review')
+    && str_contains($reviewSource,'Normalization is not antivirus'),
+    'Moderation intake is fail-closed on codec availability and does not overclaim scanning');
 expect(ModerationRepository::validateNote('  Reason for quarantine.  ')==='Reason for quarantine.','Review note trimmed');
 expect(ModerationRepository::validateReportReason('  I need this reviewed.  ')==='I need this reviewed.','Report reason trimmed');
 // Moderation evidence is a read-only cue, not publishing authority.

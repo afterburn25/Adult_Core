@@ -1,3 +1,9 @@
+## Gate 5 — private still-image normalization (development evidence)
+
+Both moderation-admin and creator-owned upload paths now require complete GD JPEG/PNG/WebP decode/encode support and store only newly encoded bytes. Focused codec tests feed valid images carrying PNG text, JPEG EXIF and WebP EXIF payloads, require preserved pixels/dimensions with the payload absent, and re-run the strict delivery policy against the output. Malformed inputs and occupied destinations fail closed; runtime capability reporting withholds forms when codecs are incomplete. This reduces container risk but is not approved antivirus/content scanning, provider verification, controlled publication, real-host evidence or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — creator pending-image withdrawal (development evidence)
 
 Real multipart/HTTP acceptance now continues through creator-owned withdrawal: invalid CSRF, stale plan revision, unrelated media ID and replay are refused; a valid withdrawal changes only pending→rejected, revokes moderator preview, retains the private record/blob and appends `creator_image_withdrawn`. Source boundaries confirm no deletion or publication path. This improves creator control and auditability but is not a complete takedown operation, erasure/retention policy, external provider workflow or real-host acceptance. Gate 5 remains OPEN; all ten gates remain OPEN.
@@ -6,7 +12,7 @@ Real multipart/HTTP acceptance now continues through creator-owned withdrawal: i
 
 ## Gate 5 — private creator image intake (development evidence)
 
-An additive m23 ownership bridge now connects an owned private creator plan to exactly one private pending moderation draft. Real multipart HTTP acceptance covers valid private staging, member CSRF, embedded metadata refusal, moderator-only inspection, anonymous 404, and immediate denial after creator suspension. Database and source tests cover idempotent installation, foreign-key uniqueness, pending-only states and absence of approval/publication transitions. This is meaningful internal evidence, but not acceptance of independent age/identity/consent providers, antivirus/normalized media processing, controlled publication, takedown operations, real hosts or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.
+An additive m23 ownership bridge now connects an owned private creator plan to exactly one private pending moderation draft. Real multipart HTTP acceptance covers valid private staging, member CSRF, normalized private output, moderator-only inspection, anonymous 404, and immediate denial after creator suspension. Database and source tests cover idempotent installation, foreign-key uniqueness, pending-only states and absence of approval/publication transitions. This is meaningful internal evidence, but not acceptance of independent age/identity/consent providers, approved antivirus/content scanning, controlled publication, takedown operations, real hosts or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.
 
 ---
 
@@ -260,13 +266,13 @@ Workstreams #3, #4, #5, #8 and #10 remain open. Do not count these interface and
 
 ## Legacy image-byte and metadata audit safeguard (development only)
 
-Member gallery bytes, moderator draft previews and public decorative images now undergo an additional MIME, size and conservative metadata-container verification at delivery. This protects against old image records that were written before upload screening existed, but it does not turn synthetic approvals into genuine entitlement or legal consent. Operators can request a non-mutating, privacy-preserving scan with `php scripts/audit-private-media.php --metadata --json`. The opt-in scan reviews at most 100 existing media files / 64 MiB, and reports `metadata_rejected` or `metadata_truncated` rather than exposing private filenames or silently deleting media. An incomplete scan is not a green release signal. Workstreams #3, #5, #9 and #10 remain open for real providers, full rights/retention lifecycle, safe re-encoding/malware scanning, actual host permission testing and independent certification.
+Member gallery bytes, moderator draft previews and public decorative images now undergo an additional MIME, size and conservative metadata-container verification at delivery. This protects against old image records that were written before upload screening existed, but it does not turn synthetic approvals into genuine entitlement or legal consent. Operators can request a non-mutating, privacy-preserving scan with `php scripts/audit-private-media.php --metadata --json`. The opt-in scan reviews at most 100 existing media files / 64 MiB, and reports `metadata_rejected` or `metadata_truncated` rather than exposing private filenames or silently deleting media. An incomplete scan is not a green release signal. Workstreams #3, #5, #9 and #10 remain open for real providers, full rights/retention lifecycle, approved malware/content scanning, actual host permission testing and independent certification.
 
 ---
 
-## Metadata-bearing image intake protection — development only
+## Metadata-bearing image intake protection — development history
 
-The private-draft and Design Studio HTTP image upload paths now reject common EXIF/GPS/XMP/ICC text and unsupported PNG/JPEG/WebP metadata/container structures before storing bytes. Image content is **not** transcoded or scrubbed: callers must submit a metadata-free export. Privacy-sensitive sidecars or alternative channels are not exhaustively eliminated. Private storage symlinks are refused during upload/lookup/delivery. Unit and HTTP fixtures exercise these denials, but the production acceptance obligations in workstreams #5 and #10 **remain open**, including server-supported safe media re-encoding and malware scanning, independent provider/performer rights review, real host permission audits and lawful data-retention procedures.
+The original private-draft and Design Studio HTTP image upload paths rejected common EXIF/GPS/XMP/ICC text and unsupported PNG/JPEG/WebP metadata/container structures before storage. Private creator/moderation intake now supersedes that original behavior with mandatory decode/re-encode normalization; Design Studio decorative assets retain the conservative reject policy because they have a separate public-asset lifecycle. Delivery still rechecks strict containers, and private storage symlinks remain refused. Privacy-sensitive sidecars or alternative channels are not exhaustively eliminated. Workstreams #5 and #10 remain open for approved malware/content scanning, independent provider/performer rights review, real-host permission audits and lawful retention procedures.
 
 ---
 

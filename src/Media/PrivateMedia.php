@@ -69,8 +69,13 @@ final class PrivateMedia
         }
     }
 
-    /** @return string 40-character opaque storage key */
-    public function storeVerifiedImage(string $temporaryPath, bool $verifiedUploadedFile): string
+    public static function normalizationAvailable(): bool
+    {
+        return ImageNormalizer::available();
+    }
+
+    /** @return array{key:string,mime_type:string,bytes:int} */
+    public function storeNormalizedImage(string $temporaryPath, bool $verifiedUploadedFile): array
     {
         if (!$verifiedUploadedFile || !is_uploaded_file($temporaryPath) || is_link($temporaryPath)
             || !is_file($temporaryPath) || filesize($temporaryPath) > 8*1024*1024) {
@@ -81,23 +86,21 @@ final class PrivateMedia
         if (!is_string($mime) || !self::validMime($mime) || !self::validDimensions($dimensions)) {
             throw new RuntimeException('Image type or dimensions not allowed.');
         }
-        // Never stage EXIF/GPS/XMP-bearing or unknown ancillary image segments.
-        // This is a conservative deny policy, not image rewriting or AV.
-        ImageMetadataPolicy::assertAllowed($temporaryPath, $mime);
         $storage = $this->root . '/storage';
         $base = $storage . '/private-media';
         if (!is_dir($storage) || is_link($storage)
             || is_link($base) || (!is_dir($base) && !mkdir($base, 0700))) {
             throw new RuntimeException('Private storage unavailable.');
         }
-        @chmod($base,0700);
+        if (!@chmod($base,0700)) {
+            throw new RuntimeException('Private storage unavailable.');
+        }
         for ($i=0;$i<3;$i++) {
             $key=bin2hex(random_bytes(20));
             $dest=$base.'/'.$key.'.bin';
             if (file_exists($dest) || is_link($dest)) continue;
-            if (!move_uploaded_file($temporaryPath,$dest)) throw new RuntimeException('Could not save private image.');
-            @chmod($dest,0600);
-            return $key;
+            $normalized=ImageNormalizer::normalize($temporaryPath,$mime,$dest);
+            return ['key'=>$key,'mime_type'=>$normalized['mime_type'],'bytes'=>$normalized['bytes']];
         }
         throw new RuntimeException('Private media key generation failed.');
     }

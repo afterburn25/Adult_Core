@@ -209,18 +209,19 @@ final class ModerationRepository
             if ((int)$count->fetchColumn()>=40) {
                 throw new RuntimeException('Private draft image limit reached.');
             }
-            $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
-            if (!is_string($mime) || !PrivateMedia::validMime($mime)) {
+            $inputMime=(new \finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
+            if (!is_string($inputMime) || !PrivateMedia::validMime($inputMime)) {
                 throw new RuntimeException('Image type not allowed.');
             }
-            $storedKey=$storage->storeVerifiedImage($temporaryPath, $uploaded);
+            $stored=$storage->storeNormalizedImage($temporaryPath, $uploaded);
+            $storedKey=$stored['key'];
             $q=$this->pdo->prepare("INSERT INTO ac_media
                 (content_id,private_storage_key,mime_type,review_status)
                 VALUES (?,?,?,'pending')");
-            $q->execute([$contentId,$storedKey,$mime]);
+            $q->execute([$contentId,$storedKey,$stored['mime_type']]);
             $id=(int)$this->pdo->lastInsertId();
             $this->audit($contentId,null,$actorId,'image_staged',
-                'Private image stored for review; upload did not approve or publish content.');
+                'Private image decoded, normalized and stored for review; upload did not approve or publish content.');
             $this->pdo->commit();
             return $id;
         } catch (Throwable $e) {

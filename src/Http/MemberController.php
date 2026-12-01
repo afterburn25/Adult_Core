@@ -620,8 +620,10 @@ final class MemberController
                     'Pending private creator image not found.',
                     'Private creator image limit reached.','Image type not allowed.',
                     'Invalid or oversized image upload.','Image type or dimensions not allowed.',
-                    'Image contains metadata or an unsupported image structure.',
-                    'Private image could not be safely inspected.','Private storage unavailable.',
+                    'Secure image normalization is unavailable on this host.',
+                    'Image dimensions exceed the safe normalization limit.',
+                    'Image could not be decoded for safe normalization.',
+                    'Normalized private image failed verification.','Private storage unavailable.',
                 ];
                 $message=in_array($e->getMessage(),$allowed,true)
                     ? $e->getMessage():'Could not save your private draft.';
@@ -649,7 +651,7 @@ final class MemberController
                 .'Plans and numeric audit history are retained.</p>';
         }
         if (($_GET['result']??'')==='image_staged') {
-            $html.='<p role="status">Image stored privately for local moderation. '
+            $html.='<p role="status">Image normalized and stored privately for local moderation. '
                 .'Nothing was approved or published.</p>';
         }
         if (($_GET['result']??'')==='image_withdrawn') {
@@ -728,7 +730,7 @@ final class MemberController
             $mediaAccepting=$status==='private'
                 && (!is_array($media)
                     || ($media['status']==='draft' && $media['review_status']==='pending'));
-            if ($mediaAccepting) {
+            if ($mediaAccepting && PrivateMedia::normalizationAvailable()) {
                 $html.='<form method="post" action="/members/creator" enctype="multipart/form-data" class="install-form">'
                     .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
                     .'<input type="hidden" name="action" value="upload_image">'
@@ -736,9 +738,12 @@ final class MemberController
                     .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
                     .'<label>Pending private image<input type="file" name="creator_image" '
                     .'accept="image/jpeg,image/png,image/webp" required></label>'
-                    .'<p class="muted">Maximum 8 MiB; embedded metadata and unsupported image structures are refused. '
+                    .'<p class="muted">Maximum 8 MiB / 12 megapixels. The server fully decodes and re-encodes '
+                    .'the image before private storage, removing metadata and trailing payloads. This is not antivirus. '
                     .'The moderation team can review or reject it, but cannot publish it from this intake.</p>'
-                    .'<button class="button-secondary">Store privately for moderation</button></form>';
+                    .'<button class="button-secondary">Normalize and store privately for moderation</button></form>';
+            } elseif ($mediaAccepting) {
+                $html.='<p role="status">Private image intake is unavailable because this PHP runtime lacks full GD JPEG/PNG/WebP normalization support.</p>';
             }
             if ((string)($draft['review_note']??'')!=='') {
                 $html.='<p>Private moderator feedback: '.nl2br(self::e((string)$draft['review_note'])).'</p>';
