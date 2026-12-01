@@ -1,3 +1,9 @@
+## Gate 5/6 pending creator-video registration handoff — 2026-12-01
+
+Branch `feat/creator-video-delivery-registration` adds m30 registration evidence. Only a current fresh-clean m29 result with separate owner approval and unchanged private submitted-draft state can create one pending HLS media row and authenticated local binding. Registration is CLI-only, idempotent and crash-recoverable; approved delivery readers remain closed. It never approves media/content, grants entitlement or publishes. Signed DB contract revision 9, setup/health, source ZIP inventory, focused boundaries and real MySQL/FFmpeg coverage are updated. Next: explicit video moderation/gallery selection and publication without conflating technical registration with approval. All ten gates remain open.
+
+---
+
 ## Gate 5/6 creator video scan/review handoff — 2026-12-01
 
 Branch `feat/creator-video-scan-review` adds m29 scan receipts, exact-output re-verification, a disabled-by-default HTTPS/HMAC callback and a separate owner/admin terminal result. Clean or infected scan moves only to `pending_review` (infected cannot be approved), error stays pending scan, and approval requires a fresh exact-manifest clean receipt plus current private submitted-plan state. The terminal result still creates no `ac_media`, binding, entitlement or publication. Signed DB contract revision 8, setup/health, release inventory, focused and real MySQL/FFmpeg coverage are updated. Next: convert only approved results into pending private delivery media with an authenticated binding, without making registration a publication decision. All ten gates remain open.
