@@ -1,3 +1,7 @@
+## Private creator image intake (Gate 5 development)
+
+Locally enabled creators can now attach a JPEG, PNG or WebP image to their own editable private plan. The additive m23 ownership bridge creates a private pending moderation draft, stores verified images outside the public web root, rejects embedded metadata, and rechecks the creator grant, member state, ownership and draft revision transactionally. Creators receive counts only; local moderators can inspect or reject pending media through the existing protected moderation routes. There is no creator or moderator approval/publish action. Independent age/identity/consent verification, malware scanning/re-encoding, takedown operations and real-host acceptance remain required, so Gate 5 stays open.
+
 ## Shared payment identity registry (Gate 4 development)
 
 One verified provider payment reference can now belong to exactly one immutable purchase or subscription attempt. Purchase and subscription registration claim that identity in the same database transaction, fulfillment rechecks the claim, and entitlement reads fail closed if the registry is absent or inconsistent. Existing unambiguous ledgers can be backfilled by the explicit migration; conflicting history stops for manual reconciliation. This does not provide checkout, a processor adapter, or production billing approval.

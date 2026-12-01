@@ -100,6 +100,7 @@ try {
         'src/Creator/CreatorSchema.php','src/Creator/LocalCreators.php',
         'src/Creator/CreatorReviewSchema.php','src/Creator/CreatorDraftReview.php',
         'src/Creator/CreatorFeedbackSchema.php','src/Creator/CreatorFeedbackHistory.php',
+        'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php',
         'src/Membership/MemberSubscriptionSummary.php',

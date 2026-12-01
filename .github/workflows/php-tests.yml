@@ -48,6 +48,8 @@ jobs:
           /tmp/ac-wasm-test-venv/bin/python tests/pro_extension_wasm_tests.py
       - name: Advanced foundations (themes, billing inbox, Pro jobs)
         run: php tests/advanced_tests.php
+      - name: Private creator media intake boundaries
+        run: php tests/creator_media_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
         run: php tests/release_distribution_tests.php
       - name: Independently signed source ZIP verification and malicious-archive rejection

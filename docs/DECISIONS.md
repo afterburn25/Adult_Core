@@ -1,3 +1,9 @@
+## ADR — Creator media uses a private moderation ownership bridge — 2026-12-01
+
+A creator plan remains the authoritative creator-owned planning record. When its owner first stages an image, create one separately governed `ac_content` draft and bind it through a unique foreign-key bridge; do not turn all text plans into content records and do not give creators moderation transitions. Require an active local creator grant, confirmed member email, nonsuspended member, owned private plan, exact revision, CSRF and a real HTTP upload. Store only through `PrivateMedia`, begin content/media as private pending, retain a generic numeric audit, and expose counts—not storage keys or public media URLs—to the creator. Suspension must serialize ahead of writes. Approval/publication stays absent until independent age/identity/consent and operational acceptance exist. Gate 5 remains open.
+
+---
+
 ## ADR — Provider payment references are globally single-purpose per installation (2026-12-01)
 
 A verified provider payment reference may fund exactly one immutable Adult Core product attempt within its provider namespace. Purchases and subscription periods therefore share `ac_payment_identities` rather than relying only on separate table-local unique keys. The claim is inserted in the same transaction as registration; verified projections and read-only paid predicates require the exact kind and target. A missing or mismatched claim denies access. Explicit migration may backfill only unambiguous existing ledgers while application writers are quiesced; any cross-product historical collision requires manual reconciliation and must not be hidden with `INSERT IGNORE`. This invariant does not authenticate callbacks, perform checkout, settle funds or substitute for an approved adult-content processor.

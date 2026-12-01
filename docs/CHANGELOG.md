@@ -1,3 +1,9 @@
+## Private creator image intake — 2026-12-01
+
+Added repeatable `CreatorMediaSchema` m23 and `CreatorMediaIntake`, and advanced the signed database contract to revision 2 with the append-only m23 declaration. An enabled, email-confirmed local creator may stage verified JPEG/PNG/WebP uploads only against an owned, editable, revision-matched private plan. Each plan maps one-to-one to a private pending `ac_content` moderation record; media begins pending and the numeric audit records `creator_image_staged`. Existing private-storage MIME, size, structure and metadata rules apply. Setup, Site Health, source ZIP inventory, disposable cleanup, focused boundary checks and real HTTP/MySQL acceptance were extended. Creator suspension denies subsequent uploads immediately. No upload can approve, publish, grant consent/age status or paid access; Gate 5 remains open pending independent providers, scanning/re-encoding, full takedown handling and real-host acceptance.
+
+---
+
 ## Shared immutable provider payment identity — Gate 4 development
 
 Added `PaymentIdentity` as a common purchase/subscription registry. A provider payment reference is claimed atomically by one product attempt, cross-product reuse is refused, verified lifecycle events and entitlement reads require the matching claim, and explicit migration backfills only conflict-free history. Updated disposable database cleanup across billing, install, Pro media and authenticated HTTP fixtures. No checkout endpoint, production processor adapter or real financial acceptance is enabled; Gate 4 remains open.

@@ -1,3 +1,9 @@
+## Private creator image intake and moderation ownership — 2026-12-01
+
+Branch `feat/creator-private-media-intake` adds m23 `ac_creator_content`, a one-to-one ownership bridge from private creator plans to existing private moderation drafts. `/members/creator` accepts real multipart JPEG/PNG/WebP only for enabled, confirmed, nonsuspended creators and an owned `private` plan at its exact revision. `PrivateMedia` retains uploads outside public storage after structural/metadata inspection; `ac_media` begins `pending`, and the creator-facing page shows counts without media URLs. Moderators use the existing protected detail/preview/reject boundaries. No code path approves or publishes creator intake. Focused tests pass locally; MySQL/MariaDB and HTTP acceptance run in CI. Gate 5 remains open for providers, malware/re-encoding, controlled publication/takedowns, real hosts and independent approval.
+
+---
+
 ## Shared purchase/subscription payment identity and CI cleanup — development
 
 Gate 4 now has a single `ac_payment_identities` registry so one `(provider,payment_ref)` cannot independently fund both a purchase and a subscription. Purchase intent and subscription-period registration claim the identity inside their existing transaction; verified lifecycle projection and paid entitlement reads require the exact product claim. Explicit migration backfills unambiguous existing ledgers and stops on conflicts. Tests cover rollback, collision, provider isolation, missing-claim denial and recovery. The authenticated HTTP fixture now drops the registry before the subsequent empty-database restore suite, correcting draft PR #176's MySQL failure. This is internal ledger integrity only: no approved processor, checkout, official signature adapter, real refund/chargeback settlement or production entitlement is claimed.
