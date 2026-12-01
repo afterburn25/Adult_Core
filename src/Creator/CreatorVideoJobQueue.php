@@ -57,7 +57,8 @@ final class CreatorVideoJobQueue
                     $a=$this->pdo->prepare('SELECT status FROM ac_creator_video_job_attempts
                         WHERE job_id=? AND attempt_number=? FOR UPDATE');
                     $a->execute([(int)$job['id'],(int)$job['attempts']]);
-                    if($a->fetchColumn()!=='failed')
+                    $attemptStatus=$a->fetchColumn();
+                    if($attemptStatus!==false&&$attemptStatus!=='failed')
                         throw new RuntimeException('Creator video processing attempt is not retryable.');
                 }
                 if(!hash_equals((string)$job['input_key'],(string)$row['input_key'])
