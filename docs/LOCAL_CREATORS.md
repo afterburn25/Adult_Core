@@ -48,11 +48,17 @@ The enabled member opens **Member account → Manage your private creator drafts
 
 The upload form appears only on the creator's own editable `private` plan and only when PHP has complete GD JPEG/PNG/WebP decode and encode support. Every request requires the authenticated member session, CSRF, exact plan revision, active local creator grant, confirmed email and nonsuspended member state; these conditions and ownership are rechecked under database locks. Input is limited to 8 MiB / 12 megapixels. The original container is never stored: pixels are decoded and re-encoded, then the new owner-only file is rechecked for MIME, dimensions, size and strict metadata-free structure. Suspension immediately closes the workspace and new uploads. A local moderator can inspect or reject the pending media through the existing protected moderation detail and preview routes, but neither the creator intake nor moderator detail has an approval/publish action.
 
-This intake is deliberately incomplete for commercial release. Decode/re-encode normalization is not antivirus or content classification. The workflow does not provide provider-backed age, identity or performer-consent verification, approved malware scanning, safe publication, takedown case management or real-host operational acceptance.
+This intake is deliberately incomplete for commercial release. Decode/re-encode normalization is not antivirus or content classification. The workflow does not provide provider-backed age, identity or performer-consent verification, approved malware scanning, safe publication, legally complete takedown/erasure operations or real-host operational acceptance.
 
 ### Withdraw a pending image
 
 While an owned image remains pending, the creator workspace shows its numeric record and a **Withdraw pending image** action. Withdrawal requires the current member session, CSRF and exact plan revision and rechecks the active local creator grant and ownership transactionally. It changes that image to rejected, removes moderator preview and any delivery eligibility, and records a generic audit. The private blob is retained; withdrawal is not physical deletion and does not claim to satisfy a future legal erasure or evidence-retention request. Already rejected or otherwise nonpending images cannot be withdrawn again.
+
+### Request whole-content takedown
+
+After a plan has a mapped moderation content record, its active creator can submit a private 10–500-byte whole-content takedown reason. The request requires the current member session, CSRF, confirmed and nonsuspended creator state, owned plan, and exact plan revision. Those conditions are rechecked under locks. m24 retains the case and immediately changes the mapped content to `quarantined / pending` in one transaction; at most one open case may exist for a plan.
+
+The authorized local moderation queue shows the private reason with no-store controls. Its only dispositions are **Retain quarantine** and **Reject content and media**. Both retain the case, resolver, note and moderation audit. Neither restores, publishes nor physically deletes evidence. A creator can see their latest case status and disposition but cannot resolve it. This local safety control does not implement statutory notice, counter-notice/appeal, jurisdiction-specific response deadlines, or a legally reviewed erasure and retention policy.
 
 ## Owner suspension and audit
 
@@ -74,11 +80,11 @@ The additive `CreatorReviewSchema` migration runs after the local creator schema
 
 ## What this does not authorize
 
-This is an early local planning and private image-intake workspace, **not** a creator-verification or publishing system. Email confirmation does not prove legal age, identity, performer rights or consent. Video processing, approved malware scanning, independent age/identity/consent provider checks, controlled publish and takedown controls, approved adult-content payment fulfillment, signed upgrades and real cPanel/VPS deployments **remain separate release blockers**. Do not expose adult media merely because a member has creator planning tools or a pending moderation record.
+This is an early local planning and private image-intake workspace, **not** a creator-verification or publishing system. Email confirmation does not prove legal age, identity, performer rights or consent. Video processing, approved malware scanning, independent age/identity/consent provider checks, controlled publication, legally reviewed retention/erasure and notice/appeal operations, approved adult-content payment fulfillment, signed upgrades and real cPanel/VPS deployments **remain separate release blockers**. Do not expose adult media merely because a member has creator planning tools or a pending moderation record.
 
 ## Database and tests
 
-`CreatorSchema::migrate()` runs from Admin → Setup after the existing member and email migrations. It adds `ac_creator_profiles`, `ac_creator_drafts` and `ac_creator_actions`; m23 `CreatorMediaSchema` runs only after creator, membership and moderation schemas and adds `ac_creator_content`. Neither alters software licensing nor introduces a remote service. Both the Lite and Pro source ZIP retain these classes. Run `php tests/local_creator_tests.php` and `php tests/creator_media_tests.php` for focused controls; the disposable `php tests/mysql_install.php` and `python3 tests/mysql_http_auth.py` exercise real database and protected multipart HTTP behavior against MySQL 8 and MariaDB 10.11 in CI. Production release acceptance is still blocked.
+`CreatorSchema::migrate()` runs from Admin → Setup after the existing member and email migrations. It adds `ac_creator_profiles`, `ac_creator_drafts` and `ac_creator_actions`; m23 `CreatorMediaSchema` runs only after creator, membership and moderation schemas and adds `ac_creator_content`; m24 `CreatorTakedownSchema` then adds the retained case ledger. None alters software licensing or introduces a remote service. Both Lite and Pro source ZIPs retain these classes. Run `php tests/local_creator_tests.php`, `php tests/creator_media_tests.php` and `php tests/creator_takedown_tests.php` for focused controls; disposable `php tests/mysql_install.php` and `python3 tests/mysql_http_auth.py` exercise real database and protected HTTP behavior against MySQL 8 and MariaDB 10.11 in CI. Production release acceptance is still blocked.
 
 ## Many local creators
 

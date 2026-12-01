@@ -12,6 +12,8 @@ use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
 use AdultCore\Creator\CreatorMediaIntake;
 use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownCases;
+use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Database\Connection;
 use AdultCore\Installer\InstallInput;
@@ -500,8 +502,14 @@ final class MemberController
                 '<p>Ask your site owner to apply the private creator media migration.</p>');
             return;
         }
+        if (!CreatorTakedownSchema::installed($pdo)) {
+            $this->view(503,'Creator takedown setup required',
+                '<p>Ask your site owner to apply the retained creator takedown migration.</p>');
+            return;
+        }
         $creators=new LocalCreators($pdo);
         $mediaIntake=new CreatorMediaIntake($pdo);
+        $takedowns=new CreatorTakedownCases($pdo);
         $profile=$creators->activeForMember((int)$member['id']);
         if ($profile===null) {
             $this->view(403,'Creator workspace unavailable',
@@ -516,6 +524,18 @@ final class MemberController
             }
             try {
                 $action=$_POST['action']??null;
+                if ($action==='request_takedown') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$id || !$version || !is_string($_POST['reason']??null)) {
+                        throw new RuntimeException('Invalid creator takedown request.');
+                    }
+                    $takedowns->request((int)$member['id'],(int)$id,(int)$version,$_POST['reason']);
+                    $this->redirect('/members/creator?result=takedown_requested');
+                    return;
+                }
                 if ($action==='withdraw_image') {
                     $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
                         ['options'=>['min_range'=>1]]);
@@ -624,6 +644,12 @@ final class MemberController
                     'Image dimensions exceed the safe normalization limit.',
                     'Image could not be decoded for safe normalization.',
                     'Normalized private image failed verification.','Private storage unavailable.',
+                    'Invalid creator takedown request.',
+                    'Explain the takedown request in 10–500 bytes.',
+                    'A takedown request is already open for this content.',
+                    'No creator content exists for this plan.',
+                    'Creator content is already rejected.',
+                    'Creator content cannot accept a takedown request.',
                 ];
                 $message=in_array($e->getMessage(),$allowed,true)
                     ? $e->getMessage():'Could not save your private draft.';
@@ -658,6 +684,10 @@ final class MemberController
             $html.='<p role="status">Pending image withdrawn from review. '
                 .'The private evidence record was retained; nothing was published.</p>';
         }
+        if (($_GET['result']??'')==='takedown_requested') {
+            $html.='<p role="status">Whole-content takedown requested. Delivery was blocked immediately '
+                .'and a retained case was opened for local moderator disposition.</p>';
+        }
         $filter=$_GET['state']??'all';
         $labels=['all'=>'All plans','private'=>'Editable drafts','submitted'=>'Awaiting review',
             'changes'=>'Changes requested','rejected'=>'Rejected plans','archived'=>'Archived plans'];
@@ -669,6 +699,12 @@ final class MemberController
         $drafts=$creators->ownDrafts((int)$member['id']);
         $mediaSummaries=$mediaIntake->summaries((int)$member['id']);
         $pendingMedia=$mediaIntake->pendingItems((int)$member['id']);
+        $takedownCases=$takedowns->forMember((int)$member['id']);
+        $latestTakedown=[];
+        foreach ($takedownCases as $case) {
+            $draftId=(int)$case['creator_draft_id'];
+            if (!isset($latestTakedown[$draftId])) $latestTakedown[$draftId]=$case;
+        }
         $counts=array_fill_keys(array_keys($labels),0);
         foreach($drafts as $draft){
             if(isset($counts[$draft['status']])&&$draft['status']!=='all'){
@@ -714,6 +750,31 @@ final class MemberController
                     .' · '.(int)$media['pending'].' pending · '.(int)$media['rejected'].' rejected'
                     .' · Content state: '.self::e((string)$media['status']).' / '
                     .self::e((string)$media['review_status']).'.</p>';
+            }
+            $takedown=$latestTakedown[(int)$draft['id']]??null;
+            if (is_array($takedown)) {
+                $html.='<p>Latest retained takedown case #'.(int)$takedown['id']
+                    .' · '.self::e((string)$takedown['status'])
+                    .' · Opened '.self::e((string)$takedown['created_at']).' UTC.</p>';
+                if ((string)($takedown['resolution_note']??'')!=='') {
+                    $html.='<p>Local disposition: '
+                        .self::e((string)$takedown['resolution_note']).'</p>';
+                }
+            }
+            if (is_array($media)
+                && in_array($media['status'],['draft','published'],true)
+                && (!is_array($takedown) || $takedown['status']!=='open')) {
+                $html.='<form method="post" action="/members/creator" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="request_takedown">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<label>Whole-content takedown reason (10–500 bytes; do not include identity documents)'
+                    .'<textarea name="reason" minlength="10" maxlength="500" rows="3" required></textarea></label>'
+                    .'<p class="muted">Submitting blocks delivery immediately and retains a private case '
+                    .'and evidence for local moderation. It does not delete files, publish content, or complete '
+                    .'a legal erasure process.</p>'
+                    .'<button class="button-secondary">Request immediate whole-content takedown</button></form>';
             }
             foreach ($pendingMedia[(int)$draft['id']]??[] as $pendingImage) {
                 $html.='<form method="post" action="/members/creator" class="install-form">'

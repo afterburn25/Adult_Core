@@ -49,6 +49,8 @@ use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
 use AdultCore\Creator\CreatorDraftReview;
 use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
@@ -1130,10 +1132,18 @@ try {
     ModerationSchema::migrate($pdo);
     CreatorMediaSchema::migrate($pdo);
     CreatorMediaSchema::migrate($pdo);
+    CreatorTakedownSchema::migrate($pdo);
+    CreatorTakedownSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
         throw new RuntimeException('Private creator media ownership bridge was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m24_creator_takedown_cases_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_takedown_cases'")->fetchColumn()!==1) {
+        throw new RuntimeException('Retained creator takedown case ledger was not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -1760,6 +1770,100 @@ try {
     }
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_content')->fetchColumn()!==$beforeContent) {
         throw new RuntimeException('Private moderation queue paging affected public content.');
+    }
+    // Creator-owned whole-content takedown is immediate and can only move
+    // toward retained quarantine or irreversible rejection.
+    $takedownDraftId=$creators->saveDraft((int)$member['id'],null,null,
+        'Whole-content takedown fixture',
+        'A private ownership-matched plan used for restrictive takedown testing.');
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Creator takedown content','published','members','approved',1,0,UTC_TIMESTAMP())");
+    $takedownContentId=(int)$pdo->lastInsertId();
+    $q=$pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())');
+    $q->execute([$takedownDraftId,$takedownContentId]);
+    $q=$pdo->prepare("INSERT INTO ac_media
+        (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,'disposable-takedown-media','image/png','pending')");
+    $q->execute([$takedownContentId]);
+    $takedowns=new CreatorTakedownCases($pdo);
+    foreach ([
+        static fn()=> $takedowns->request((int)$secondMember['id'],$takedownDraftId,1,
+            'A different creator must not control this linked content.'),
+        static fn()=> $takedowns->request((int)$member['id'],$takedownDraftId,99,
+            'A stale plan revision must not open a takedown case.'),
+    ] as $invalidTakedown) {
+        try {
+            $invalidTakedown();
+            throw new RuntimeException('Unauthorized or stale creator takedown request accepted.');
+        } catch (RuntimeException $e) {
+            if ($e->getMessage()==='Unauthorized or stale creator takedown request accepted.') throw $e;
+        }
+    }
+    $caseOne=$takedowns->request((int)$member['id'],$takedownDraftId,1,
+        'Remove this whole creator-owned content from every delivery path.');
+    $state=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    if ($caseOne<1 || $state!==['status'=>'quarantined','review_status'=>'pending']
+        || count($takedowns->forMember((int)$member['id']))<1
+        || $takedowns->forMember((int)$secondMember['id'])!==[]) {
+        throw new RuntimeException('Creator takedown did not immediately quarantine or isolate the retained case.');
+    }
+    try {
+        $takedowns->request((int)$member['id'],$takedownDraftId,1,
+            'A duplicate open case must be refused without changing state.');
+        throw new RuntimeException('Duplicate open creator takedown case accepted.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Duplicate open creator takedown case accepted.') throw $e;
+    }
+    try {
+        $takedowns->resolve($caseOne,(int)$member['id'],'retained',
+            'A member cannot perform the moderator disposition step.');
+        throw new RuntimeException('Creator resolved their own takedown case.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Creator resolved their own takedown case.') throw $e;
+    }
+    $takedowns->resolve($caseOne,$moderatorId,'retained',
+        'Quarantine retained while the local operator completes review.');
+    $caseTwo=$takedowns->request((int)$member['id'],$takedownDraftId,1,
+        'Reject the retained content and every associated media record now.');
+    $takedowns->resolve($caseTwo,(int)$valid['id'],'rejected',
+        'Content and media rejected; retained case evidence remains private.');
+    $state=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    $mediaState=(string)$pdo->query("SELECT review_status FROM ac_media
+        WHERE content_id={$takedownContentId}")->fetchColumn();
+    $openPage=$takedowns->openQueuePage();
+    $resolvedPage=$takedowns->resolvedQueuePage();
+    try {
+        $moderatorRepo->moderateContent($takedownContentId,$moderatorId,'quarantine',
+            'A rejected takedown must never be restored to quarantine.');
+        throw new RuntimeException('Rejected creator takedown was restored to quarantine.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Rejected creator takedown was restored to quarantine.') throw $e;
+    }
+    $reportCount=(int)$pdo->query("SELECT COUNT(*) FROM ac_content_reports
+        WHERE content_id={$takedownContentId}")->fetchColumn();
+    $moderatorRepo->submitReport((int)$member['id'],$takedownContentId,
+        'A member report must not revive rejected creator takedown evidence.');
+    $state=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    $mediaState=(string)$pdo->query("SELECT review_status FROM ac_media
+        WHERE content_id={$takedownContentId}")->fetchColumn();
+    if ($state!==['status'=>'rejected','review_status'=>'rejected']
+        || $mediaState!=='rejected' || $openPage['items']!==[]
+        || count($resolvedPage['items'])!==2
+        || array_column($resolvedPage['items'],'status')!==['rejected','retained']
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_content_reports
+            WHERE content_id={$takedownContentId}")->fetchColumn()!==$reportCount
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_cases
+            WHERE creator_draft_id={$takedownDraftId} AND active_token IS NULL")->fetchColumn()!==2
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$takedownContentId}
+              AND action IN ('creator_takedown_requested','creator_takedown_retained','creator_takedown_rejected')")
+            ->fetchColumn()!==4) {
+        throw new RuntimeException('Restrictive creator takedown disposition or retained audit is incomplete.');
     }
     $recovery = new PasswordRecovery($pdo);
     if ($recovery->issueForEmail('unknown@example.test') !== null) throw new RuntimeException('Unknown user recovery token generated.');
@@ -3104,7 +3208,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

@@ -516,9 +516,14 @@ final class ModerationRepository
         if (!$q->fetchColumn()) throw new RuntimeException('Member account is not eligible to report.');
         $this->pdo->beginTransaction();
         try {
-            $q=$this->pdo->prepare('SELECT id FROM ac_content WHERE id=? FOR UPDATE');
+            $q=$this->pdo->prepare('SELECT status FROM ac_content WHERE id=? FOR UPDATE');
             $q->execute([$contentId]);
-            if (!$q->fetchColumn()) { $this->pdo->commit(); return; }
+            $current=$q->fetchColumn();
+            if ($current===false || $current==='rejected') {
+                // Neutral no-op: member reporting must never restore rejected
+                // takedown evidence to pending/quarantined state.
+                $this->pdo->commit(); return;
+            }
             // Serialize reports for this content row; allow at most one per member in 24h.
             $q=$this->pdo->prepare('SELECT COUNT(*) FROM ac_content_reports WHERE content_id=? AND reporter_id=? AND created_at >= (UTC_TIMESTAMP() - INTERVAL 1 DAY)');
             $q->execute([$contentId,$memberId]);
@@ -543,9 +548,13 @@ final class ModerationRepository
         $this->requireModerator($adminId);
         $this->pdo->beginTransaction();
         try {
-            $q=$this->pdo->prepare('SELECT id FROM ac_content WHERE id=? FOR UPDATE');
+            $q=$this->pdo->prepare('SELECT status FROM ac_content WHERE id=? FOR UPDATE');
             $q->execute([$contentId]);
-            if (!$q->fetchColumn()) throw new RuntimeException('Content not found.');
+            $current=$q->fetchColumn();
+            if ($current===false) throw new RuntimeException('Content not found.');
+            if ($current==='rejected' && $decision==='quarantine') {
+                throw new RuntimeException('Rejected content cannot return to quarantine.');
+            }
             $status=$decision==='reject'?'rejected':'quarantined';
             $review=$decision==='reject'?'rejected':'pending';
             $this->pdo->prepare('UPDATE ac_content SET status=?,review_status=? WHERE id=?')->execute([$status,$review,$contentId]);

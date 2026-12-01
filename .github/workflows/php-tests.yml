@@ -50,6 +50,8 @@ jobs:
         run: php tests/advanced_tests.php
       - name: Private creator media intake boundaries
         run: php tests/creator_media_tests.php
+      - name: Restrictive creator takedown case lifecycle
+        run: php tests/creator_takedown_tests.php
       - name: Private image decode and normalization
         run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion

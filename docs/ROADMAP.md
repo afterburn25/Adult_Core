@@ -1,3 +1,9 @@
+## Gate 5 creator whole-content takedown cases — development
+
+The additive m24 case ledger lets an active site-local creator request takedown only for the moderation content mapped to an owned, exact-revision plan. The request immediately quarantines that content and appends a retained audit. The moderator queue exposes only two restrictive dispositions: retain quarantine or reject the content and all media. It never restores, publishes or physically deletes evidence. Focused source checks plus disposable MySQL/MariaDB and authenticated HTTP acceptance cover ownership, stale/duplicate denial, escaped private reasons, role/CSRF enforcement, restrictive state transitions and retained history. Remaining Gate 5 work includes approved malware scanning, independent age/identity/consent providers, controlled publication, verified-performer and video/gallery lifecycle, independently reviewed legal retention/erasure/notice/appeal operations, real-host exercises and external signoff. Gate 5 remains open.
+
+---
+
 ## Gate 5 private still-image normalization — development
 
 All private still-image intake now requires full GD JPEG/PNG/WebP support and has no original-byte pass-through. The server decodes the image, writes a new bounded representation to owner-only private storage, then rechecks MIME, dimensions, size and the strict metadata-free delivery policy. Unsupported hosts expose no upload form, while the deployment report identifies normalization as an optional capability. Remaining Gate 5 work includes an approved malware scanner, independent age/identity/consent providers, controlled publication, complete takedown operations, real-host exercises and independent signoff.

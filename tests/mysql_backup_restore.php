@@ -36,6 +36,11 @@ use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Creator\CreatorDraftReview;
+use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorTakedownCases;
+use AdultCore\Membership\MembershipSchema;
+use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 
@@ -277,6 +282,33 @@ try{
     $review->submit($memberId,$rejectedDraftId,1);
     $review->decide($ownerId,$rejectedDraftId,2,'rejected',
         'Rejected <script>example</script> feedback that must remain in private storage.');
+    MembershipSchema::migrate($pdo);
+    ModerationSchema::migrate($pdo);
+    CreatorMediaSchema::migrate($pdo);
+    CreatorTakedownSchema::migrate($pdo);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Recoverable creator takedown','published','members','approved',1,0,UTC_TIMESTAMP())");
+    $takedownContentId=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$submittedDraftId,$takedownContentId]);
+    $takedowns=new CreatorTakedownCases($pdo);
+    $takedownCaseId=$takedowns->request($memberId,$submittedDraftId,2,
+        'Retain this creator whole-content takedown through encrypted recovery.');
+    $takedowns->resolve($takedownCaseId,$ownerId,'retained',
+        'Quarantine retained; restoration must not publish or erase this case.');
+    $beforeTakedownRecovery=$pdo->query('SELECT creator_draft_id,content_id,requester_id,
+        status,active_token,reason,resolution_note,resolver_id,created_at,resolved_at
+        FROM ac_creator_takedown_cases ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeTakedownAudit=$pdo->query("SELECT content_id,actor_id,action,note,created_at
+        FROM ac_moderation_actions WHERE content_id={$takedownContentId} ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    verifyRecovery(count($beforeTakedownRecovery)===1
+        && $beforeTakedownRecovery[0]['status']==='retained'
+        && count($beforeTakedownAudit)===2
+        && $pdo->query("SELECT status FROM ac_content WHERE id={$takedownContentId}")->fetchColumn()==='quarantined',
+        'Retained creator takedown and immediate quarantine exist before encrypted backup');
     $beforeCreatorRecovery=$creators->privatePlansForOwner($ownerId,$creatorId);
     $beforeFeedback=(new CreatorFeedbackHistory($pdo))->forOwner($ownerId,$creatorId);
     verifyRecovery(count($beforeFeedback)===2
@@ -669,17 +701,23 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1')")->fetchColumn()===3,
-        'Local creator account confirmation and additive migration markers survived restore');
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1')")->fetchColumn()===5,
+        'Local creator account confirmation and additive planning/media/takedown migration markers survived restore');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
     verifyRecovery(count($restoredQueue)===1
         && (int)$restoredQueue[0]['id']===$submittedDraftId,
         'Private creator moderator queue is restored without public publication');
-    $publicContentTable=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_content'")->fetchColumn();
-    verifyRecovery($publicContentTable===0
-        || (int)$pdo->query('SELECT COUNT(*) FROM ac_content')->fetchColumn()===0,
-        'Restored local creator plans did not create public content on a fresh Lite installation');
+    $afterTakedownRecovery=$pdo->query('SELECT creator_draft_id,content_id,requester_id,
+        status,active_token,reason,resolution_note,resolver_id,created_at,resolved_at
+        FROM ac_creator_takedown_cases ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $afterTakedownAudit=$pdo->query("SELECT content_id,actor_id,action,note,created_at
+        FROM ac_moderation_actions WHERE content_id={$takedownContentId} ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    verifyRecovery($afterTakedownRecovery===$beforeTakedownRecovery
+        && $afterTakedownAudit===$beforeTakedownAudit
+        && $pdo->query("SELECT status FROM ac_content WHERE id={$takedownContentId}")->fetchColumn()==='quarantined'
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_content WHERE status='published'")->fetchColumn()===0,
+        'Encrypted restore preserves retained creator takedown, audit and quarantine without publication');
     verifyRecovery($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()==='lite','Edition retained');
     verifyRecovery($pdo->query("SELECT password_hash FROM ac_users WHERE email='owner@example.test'")->fetchColumn()===$originalMfaHash,'Password hash retained');
     verifyRecovery(file_get_contents($dst.'/storage/design-assets/creator.png')===$asset,'Design images recover byte-identically');
