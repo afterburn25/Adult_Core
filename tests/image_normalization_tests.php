@@ -47,7 +47,11 @@ try{
         $source=$dir.'/source-'.$i;
         $output=$dir.'/output-'.$i;
         file_put_contents($source,$bytes);
-        $result=ImageNormalizer::normalize($source,$mime,$output);
+        try{
+            $result=ImageNormalizer::normalize($source,$mime,$output);
+        }catch(RuntimeException $error){
+            throw new RuntimeException($mime.' normalization fixture failed: '.$error->getMessage(),0,$error);
+        }
         $check($result['mime_type']===$mime&&$result['width']===1&&$result['height']===1,
             $mime.' decoded with dimensions retained');
         $normalized=file_get_contents($output);
