@@ -230,8 +230,7 @@ final class LicenseManager
     private function cache(array $record, string $appKey): ?array
     {
         $path = $this->root . '/storage/license-cache.json';
-        if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
-        $raw = @file_get_contents($path);
+        $raw = LicenseState::read($path);
         return is_string($raw) ? LicenseState::decode($raw, $record['license_key'], $record['domain'], $appKey, $record['sku']) : null;
     }
 
