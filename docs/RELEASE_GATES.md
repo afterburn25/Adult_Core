@@ -135,7 +135,7 @@ The member password-recovery security increment is implemented, but does NOT clo
 
 - `0.6` **alpha**: additive `ac_pages` schema, safe plain-text editor, draft/published page lifecycle, published public pages with HTML escaping, header/navigation; selected signed theme CSS applied. Only the application core's trusted template code renders content. No arbitrary uploaded PHP/JavaScript.
 - `0.7` **alpha**: separate member sessions, CSRF, password hashing and rate limiting, registration and login. All new accounts are `pending`. No age verification is inferred from registration; there is no self-approval route.
-- `0.8` **foundation + safety-triage prototype**: additive private content tables, default-deny `Entitlements`, moderation and consent evidence predicates, private image key and storage logic, guarded `/media/{id}` endpoint. Quarantine/report/admin rejection are now present; no content upload or moderation approval workflow or end-to-end consent verification; do not use for public adult media.
+- `0.8` **foundation + safety workflow**: additive private content tables, default-deny entitlements, normalized private creator/admin image intake, signed exact-byte scan receipts, separate owner/admin review, guarded first publication, quarantine/report/takedown controls and protected delivery. No scanner or identity/consent provider is bundled or certified; restoration, video and legal operations remain incomplete. Do not use as externally accepted production adult media.
 - `0.9` **foundation inherited from 0.5**: verified-event inbox and HMAC utility. No approved processor, checkout, recurring billing, refunds, settlement reconciliation or payment webhook endpoint.
 - `0.10` **foundation**: signed HMAC job envelopes, replay-safe private Pro job receipt with narrow payloads. No FFmpeg worker, VPS provisioning, streaming or WebSocket runtime.
 - `1.0` **release gate**: `ReleaseReadiness` and `scripts/release-check.php` intentionally block claims of a certified production release.
@@ -158,8 +158,9 @@ The member password-recovery security increment is implemented, but does NOT clo
 `php tests/site_member_tests.php`  
 `php tests/pro_release_tests.php`  
 `php tests/moderation_tests.php`  
+`php tests/media_scan_publication_tests.php`
 `python3 tests/http_smoke.py`  
 
 For disposable MySQL CI, see `docs/TESTING.md`. Testing a localhost PHP development server is not proof of Apache/cPanel compatibility.
 
-Never add payments or adult uploads until the relevant requirements are implemented and independently verified.
+Never launch customer payments or adult media until every relevant gate is implemented and independently verified.

@@ -29,6 +29,7 @@ use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignSchema;
@@ -229,6 +230,7 @@ final class SiteAdminController
             ModerationSchema::migrate($pdo);
             CreatorMediaSchema::migrate($pdo);
             CreatorTakedownSchema::migrate($pdo);
+            MediaScanSchema::migrate($pdo);
             VerificationSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
@@ -271,6 +273,7 @@ final class SiteAdminController
             'Moderation records'=>ModerationSchema::VERSION,
             'Private creator media intake'=>CreatorMediaSchema::VERSION,
             'Retained creator takedown cases'=>CreatorTakedownSchema::VERSION,
+            'Signed exact-byte media scanning and controlled publication'=>MediaScanSchema::VERSION,
             'Signed verification receipts'=>VerificationSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')

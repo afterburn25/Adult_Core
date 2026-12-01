@@ -1,3 +1,9 @@
+## ADR — Scanner evidence and first publication are separate authorities — 2026-12-01
+
+Accept a scanner result only through a disabled-by-default, HTTPS/HMAC adapter and only when its signed SHA-256 matches the current locked private file. Retain immutable decisions and make the latest cross-provider event govern. A clean result returns media to pending; it never approves or publishes. Give only active owner/admin roles the separate `content.publish` permission. Require human approval for each currently clean image and each performer record with both independent assertions, then recheck the entire draft, exact bytes, safe container, roster, reports, takedowns, creator submission, tier and actor in the first-publication transaction. Refuse quarantined/rejected restoration in this path. A later infected result must reject the asset and quarantine delivery. If the creator later withdraws the still-submitted mapped plan, quarantine the publication and return non-rejected media to pending in the withdrawal transaction before reopening editing. This architecture does not certify a scanner/provider or satisfy legal/host acceptance.
+
+---
+
 ## ADR — Creator takedowns are immediate, retained, and monotonic — 2026-12-01
 
 Treat a creator whole-content takedown as a restrictive case, never as an approval or reversible publication control. Require the active confirmed local creator, owned content bridge and exact plan revision under locks; retain the bounded private reason and quarantine content in the same transaction. Enforce one open case per plan in the database. A current moderator may only retain quarantine or reject content and media, with resolver/note/audit evidence. Do not offer restore, publish or silent physical deletion. The retained ledger supports local operational review but is not a legally approved erasure/retention, notice, appeal or response-SLA program; external policy and acceptance remain mandatory.

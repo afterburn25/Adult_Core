@@ -670,7 +670,8 @@ final class MemberController
             $html.='<p role="status">Your text plan was submitted for private local review. Nothing was published.</p>';
         }
         if (($_GET['result']??'')==='withdrawn') {
-            $html.='<p role="status">Your text plan was withdrawn before review. It is editable and still private.</p>';
+            $html.='<p role="status">Your text plan was withdrawn before review and is editable again. '
+                .'If it had mapped published content, delivery was quarantined for re-review first.</p>';
         }
         if (($_GET['result']??'')==='archived') {
             $html.='<p role="status">Your private draft archive state was saved. '

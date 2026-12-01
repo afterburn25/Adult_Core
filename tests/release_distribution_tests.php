@@ -59,6 +59,9 @@ try {
         'src/Media/ImageNormalizer.php',
         'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
         'src/Creator/CreatorTakedownSchema.php','src/Creator/CreatorTakedownCases.php',
+        'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
+        'src/Moderation/MediaScanRegistry.php','src/Http/MediaScanWebhookController.php',
+        'config/media-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md',
         'scripts/audit-private-media.php',
         'src/Verification/VerificationRegistry.php','src/Installer/InstallService.php',
         'src/Capability/PublicRootSafety.php','public/.htaccess',
@@ -70,7 +73,7 @@ try {
     foreach ([
         'storage/license-cache.json','storage/.license-update-pending',
         'storage/packages/module-licenses/.lock','config/app-key.php',
-        'config/license.php','config/database.php','config/verification.php','config/pro-media-storage.json',
+        'config/license.php','config/database.php','config/verification.php','config/media-scan.php','config/pro-media-storage.json',
     ] as $secret) {
         $check($zip->locateName($secret)===false,'No private customer file '.$secret);
     }

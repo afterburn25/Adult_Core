@@ -41,6 +41,7 @@ use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 
@@ -286,6 +287,7 @@ try{
     ModerationSchema::migrate($pdo);
     CreatorMediaSchema::migrate($pdo);
     CreatorTakedownSchema::migrate($pdo);
+    MediaScanSchema::migrate($pdo);
     $pdo->exec("INSERT INTO ac_content
         (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
         VALUES ('Recoverable creator takedown','published','members','approved',1,0,UTC_TIMESTAMP())");
@@ -701,8 +703,8 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1')")->fetchColumn()===5,
-        'Local creator account confirmation and additive planning/media/takedown migration markers survived restore');
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1')")->fetchColumn()===6,
+        'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
     verifyRecovery(count($restoredQueue)===1
         && (int)$restoredQueue[0]['id']===$submittedDraftId,

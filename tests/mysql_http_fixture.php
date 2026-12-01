@@ -15,7 +15,11 @@ if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
     exit(2);
 }
 $action = $argv[1] ?? '';
-if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery', 'stage-gallery', 'stage-lite-hls', 'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator', 'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
+if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery',
+    'stage-gallery', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
+    'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
+    'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
+    'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -298,6 +302,12 @@ if ($action === 'stage-gallery') {
         (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'image/png','approved')")->execute([$contentId,$key]);
     $mediaId=(int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO ac_media_scan_receipts
+        (media_id,provider,event_id,decision,object_sha256,reference_sha256,
+         engine,engine_version,definitions_at,occurred_at,received_at)
+        VALUES (?,'http_fixture','http_fixture_scan_0001','clean',?,?,
+            'Fixture Engine','1.0',UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())")
+        ->execute([$mediaId,hash('sha256',$png),hash('sha256','http-fixture-scan-reference')]);
     // Separate synthetic, inactive tier and active record: dashboard can
     // display the locally stored status, but entitlement remains denied.
     $pdo->exec("INSERT INTO ac_membership_tiers (name,is_active) VALUES ('Staged fixture membership',0)");
@@ -321,6 +331,30 @@ if ($action === 'stage-lite-hls') {
     echo $pdo->lastInsertId();
     exit;
 }
+if ($action === 'replace-gallery-bytes' || $action === 'restore-gallery-bytes') {
+    $q=$pdo->query("SELECT m.id,m.private_storage_key FROM ac_media m
+        JOIN ac_content c ON c.id=m.content_id
+        WHERE c.title='Approved local fixture album' AND m.mime_type='image/png'
+        ORDER BY m.id ASC LIMIT 1");
+    $media=$q->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($media)) throw new RuntimeException('Disposable gallery image missing.');
+    $path=dirname(__DIR__).'/storage/private-media/'.$media['private_storage_key'].'.bin';
+    if ($action==='replace-gallery-bytes') {
+        $image=imagecreatetruecolor(1,1);
+        if ($image===false) throw new RuntimeException('Disposable replacement image failed.');
+        imagefill($image,0,0,imagecolorallocate($image,220,20,40));
+        if (!imagepng($image,$path)) throw new RuntimeException('Disposable replacement image failed.');
+        imagedestroy($image);
+    } else {
+        $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
+        if (!is_string($png) || file_put_contents($path,$png,LOCK_EX)!==strlen($png)) {
+            throw new RuntimeException('Disposable gallery restoration failed.');
+        }
+    }
+    chmod($path,0600);
+    echo (int)$media['id'];
+    exit;
+}
 if ($action === 'revoke-gallery') {
     $contentId=$argv[2]??null;
     if (!is_string($contentId) || preg_match('/^[1-9][0-9]{0,17}$/D',$contentId)!==1) {
@@ -339,7 +373,7 @@ if ($action === 'revoke-gallery') {
     exit;
 }
 if ($action === 'cleanup') {
-foreach (['ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+foreach (['ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     echo "Disposable HTTP test database cleared.\n";

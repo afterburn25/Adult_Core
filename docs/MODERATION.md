@@ -1,3 +1,11 @@
+## Signed scanner evidence and controlled first publication — 2026-12-01
+
+After m25 is applied, `/webhooks/media-scan` can accept a contracted adapter's recent signed `clean`, `infected`, or `error` result only when the asserted SHA-256 matches the exact current private file. The callback cannot approve or publish. An active owner/admin must separately approve a currently clean image and separately approve each performer record after both independent age and consent assertions exist. Moderators retain quarantine/rejection/report permissions but do not have `content.publish`.
+
+First publication is limited to a still-private draft and rechecks the expected title, creator submission when mapped, 1–40 current clean and human-approved images, an exact complete performer roster, active tier rules, open reports, open creator takedowns, and current actor permission in one transaction. Quarantined or rejected content cannot use this path. A later infected scan rejects the asset and quarantines published content immediately. See `docs/MEDIA_SCAN_AND_PUBLICATION.md`. No approved scanner is bundled, and restoration, video, legal and hosted acceptance remain open.
+
+---
+
 ## Creator whole-content takedown cases — 2026-12-01
 
 After m24 is applied, an active local creator may request takedown only for the `ac_content` record mapped to an owned, exact-revision plan. The request retains a private 10–500-byte reason and immediately changes delivery state to `quarantined / pending` in the same transaction. The database permits only one open case per plan. The authenticated moderator queue offers only **Retain quarantine** and **Reject content and media**. Both retain the case, disposition and audit; neither restores, publishes nor deletes evidence.
@@ -22,24 +30,24 @@ The disposable real-HTTP test uploads a test PNG through a multipart form, rejec
 
 The admin moderation form may declare the number of depicted performers on an unreviewed draft and creates one pending record per performer. It does not authorize any content or collect identifying documents. Declaring a roster is one-time; corrections require a new review workflow. The private content entitlement engine now rejects `expected_performers=0` or any mismatch between expected count and complete approved records. Performer identity/consent callbacks do not mark records approved. See `docs/VERIFICATION.md`.
 
-# Content safety / report triage — 0.8.1-dev (not a live publishing workflow)
+# Content safety, report triage and scan-bound first publication
 
 ## Current capabilities
 
 - An authenticated administrator opens `/admin/setup` to apply the idempotent `ModerationSchema` migration **after** member and private-content tables. Back up databases before applying DDL; shared-host MySQL DDL does not roll back.
-- Administrators open `/admin/moderation` to create **private, unpublished** content metadata drafts, review the current queue and incoming reports, quarantine/reject content, and close/dismiss reports. Every mutation requires POST + admin CSRF + current `admin`/`owner` role. Actions are appended to `ac_moderation_actions` with actor, reason and time.
+- Authorized staff open `/admin/moderation` to create private drafts, review queues and reports, quarantine/reject content, and close/dismiss reports. Every mutation requires POST + admin CSRF and current server-side permission. Only active owners/admins may approve scan/performer evidence or invoke controlled first publication; moderators cannot. Actions are appended to `ac_moderation_actions` with actor, reason and time.
 - Logged-in members (including pending users) open `/members/report` or `/members/report?id=N` to report a content ID. Requires a valid CSRF token and a 10–1000-byte reason. At most one report per member per content per 24 hours, serialized by row locking. A report atomically quarantines non-rejected content and resets its associated media review states to `pending`; a request targeting already rejected content is a neutral no-op and cannot revive it.
-- The entitlement policy additionally denies all access whenever a report is open. Closing a report does **not** automatically restore quarantined or rejected content; a fresh external verification and fully designed publication workflow will be required in a later release.
+- The entitlement policy additionally denies all access whenever a report is open. Closing a report does **not** automatically restore quarantined or rejected content; the implemented first-publication path accepts only a never-published private draft.
 - User-provided report reasons appear only in the authenticated admin queue, HTML escaped. Never put real ID documents or unredacted identity/performer evidence in report reasons; no upload endpoint for those materials exists.
 
 ## Deliberate limitations / security review
 
-- No `approve` or `publish` handler is provided in this iteration. A moderation decision is not a substitute for age/identity verification, performer consent, or legal recordkeeping. The private draft **image staging** UI does not approve or publish any uploaded content; creator-controlled publication and video uploads remain unimplemented.
+- Scan-bound image/performer approval and first publication are implemented only for active owner/admin actors after m25. They require independent assertion/scan evidence and cannot manufacture it. There is no restore/republication handler for quarantined or rejected content, no video publication path, and no claim of legal recordkeeping or provider acceptance.
 - Any pending account can report a content ID; this makes it easier to surface urgent safety issues but can be abused to quarantine content. Production needs email confirmation, signup/report abuse detection, trusted moderation escalation, appeal workflows, record retention and incident response.
 - `report_id`/`content_id` values are not sensitive, but repeated missing IDs receive a generic success response to minimize enumeration. Secure uploaded evidence should eventually be stored with strong access and retention controls, never exposed in the admin HTML or logs.
-- A closed report remains in the database; admin decisions are append-only. No deletion, automated moderation, account reinstatement, independent verification provider, or provenance completeness proof is available.
+- A closed report remains in the database; admin decisions are append-only. No deletion, automated moderation, account reinstatement, bundled independent verification/scanner provider, or external provenance certification is available.
 - This is an engineering prototype for use with disposable test accounts/content only. **Do not deploy for public adult-content use.**
 
 ## Tests
 
-`php tests/moderation_tests.php` and `php tests/creator_takedown_tests.php` perform local validation and restrictive-transition checks. Disposable MySQL integration in `tests/mysql_install.php` checks migration idempotency, ownership/stale/duplicate denial, immediate quarantine, restrictive dispositions, rejected-state monotonicity, private drafts, reports and audits. Browser integration in `tests/mysql_http_auth.py` covers CSRF, escaped reasons, refusal of restoration, retained disposition and the protected queue. Local environments without `pdo_mysql` still require GitHub MySQL/MariaDB CI before database integration is considered passed.
+`php tests/moderation_tests.php`, `php tests/creator_takedown_tests.php` and `php tests/media_scan_publication_tests.php` perform local validation, signed-envelope and permission checks. Disposable MySQL integration in `tests/mysql_install.php` checks migration idempotency, exact-byte scan replay/conflict/tampering, owner/admin versus moderator authority, performer completeness, first publication, infected-result quarantine, takedowns, reports and audits. Browser integration in `tests/mysql_http_auth.py` covers CSRF, escaped reasons, refusal of takedown restoration, retained disposition and protected queues. Local environments without `pdo_mysql` still require GitHub MySQL/MariaDB CI before database integration is considered passed.

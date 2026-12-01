@@ -1,9 +1,10 @@
 {
   "format": "adult-core-db-contract-v1",
   "family": "adult-core-mysql",
-  "revision": 3,
+  "revision": 4,
   "declared_migrations": [
     "m23_creator_private_media_intake_v1",
-    "m24_creator_takedown_cases_v1"
+    "m24_creator_takedown_cases_v1",
+    "m25_signed_media_scan_publication_v1"
   ]
 }

@@ -6,6 +6,7 @@ require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Moderation\MediaScanSchema;
 
 $checks=0;
 $ok=static function (bool $truth,string $description) use (&$checks): void {
@@ -88,9 +89,9 @@ $ok(str_contains($setup,'CreatorTakedownSchema::migrate($pdo)')
     && str_contains($health,'CreatorTakedownSchema::VERSION'),
     'setup and site health track the new migration');
 
-$ok(($contract['revision']??null)===3
+$ok(($contract['revision']??null)===4
     && ($contract['declared_migrations']??null)===[
-        CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION],
+        CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION,MediaScanSchema::VERSION],
     'signed schema declaration appends m24 without rewriting m23');
 
 echo "Passed {$checks} restrictive creator takedown boundary checks.\n";
