@@ -244,6 +244,17 @@ if (str_starts_with($path, '/downloads/')) {
                 assert not headers.get('Content-Range') and not headers.get('X-AC-Download-SHA256')
                 assert not headers.get('Content-Disposition')
                 assert 'no-store' in headers.get('Cache-Control','')
+            def billing_overview():
+                with opener.open(origin+'/admin/billing',timeout=12) as response:
+                    body=response.read(262145).decode('utf-8')
+                    assert response.status==200 and 'no-store' in response.headers.get('Cache-Control','')
+                    assert 'Billing operations' in body and 'not revenue' in body
+                    assert 'Records unavailable or not provisioned' in body
+                    assert 'ci-payment-' not in body and 'ci-order-' not in body
+                    return body
+            def billing_count(label,count):
+                body=billing_overview()
+                assert f'<dt>{label}</dt><dd>{count}</dd>' in body,(label,count)
             def download_allowed(start,end):
                 status,headers,body=download_http(f'bytes={start}-{end}')
                 assert status==206 and body==expected_bytes[start:end+1]
@@ -256,11 +267,36 @@ if (str_starts_with($path, '/downloads/')) {
                 assert int(headers['Content-Length'])==len(body)
                 assert 'no-store' in headers['Cache-Control']
             try:
-                front.write_text(original.replace(anchor,test_route+'\n'+anchor))
+                admin_call='new AdminController($root)'
+                assert original.count(admin_call)==1
+                require('/admin/billing',404)
+                front.write_text(original.replace(anchor,test_route+'\n'+anchor)
+                    .replace(admin_call,'new AdminController($root,true)'))
                 restart_fixture_server()
+                billing_overview()
+                require('/admin/billing',405,{'unsafe':'1'})
+                guest=urllib.request.build_opener(NoRedirect)
+                member_only=http.cookiejar.CookieJar()
+                for cookie in jar:
+                    if cookie.name=='adultcore_member':
+                        member_only.set_cookie(cookie)
+                assert len(member_only)==1,'Expected a real member-only session cookie'
+                member_client=urllib.request.build_opener(NoRedirect,urllib.request.HTTPCookieProcessor(member_only))
+                with member_client.open(origin+'/members',timeout=12) as response:
+                    assert response.status==200 and 'Signed in as' in response.read(262145).decode('utf-8')
+                for client in (guest,member_client):
+                    try:
+                        response=client.open(origin+'/admin/billing',timeout=12)
+                    except urllib.error.HTTPError as err:
+                        response=err
+                    with response:
+                        assert response.status==302 and response.headers.get('Location')=='/admin/login'
+                        assert 'Billing operations' not in response.read(262145).decode('utf-8')
                 purchase_transition('purchase-init')
+                billing_count('Pending',1)
                 download_denied()
                 purchase_transition('purchase-confirm')
+                billing_count('Paid',1)
                 download_allowed(0,0)
                 download_allowed(1,len(expected_bytes)-1)
                 download_denied(client=urllib.request.build_opener(NoRedirect))
@@ -270,18 +306,25 @@ if (str_starts_with($path, '/downloads/')) {
                 download_denied(extra={'If-Range':'"fixture"'})
                 download_denied(method='HEAD',expected=405)
                 purchase_transition('purchase-refund')
+                billing_count('Refunded',1)
+                billing_count('Paid',0)
                 download_denied()
                 purchase_transition('purchase-confirm')  # exact retry cannot revive refund
                 download_denied()
                 purchase_transition('purchase-retry')
                 download_allowed(0,0)
                 purchase_transition('purchase-chargeback')
+                billing_count('Chargeback',1)
+                billing_count('Refunded',1)
+                billing_count('Paid',0)
                 download_denied()
                 purchase_transition('purchase-reset')
                 download_denied()  # member-only access does not grant download
             finally:
                 front.write_text(original)
                 restart_fixture_server()
+            require('/admin/billing',404)
+            print('PASS installed Pro read-only admin billing counts and anonymous denial; default-off route restored.')
             assert download_http()[0]==404,'Copied site must restore default-off route'
             print('PASS installed Pro disposable purchased MP4 HTTP exact bytes, headers, refund and chargeback.')
             # Exercise real authorization on the same session as membership
