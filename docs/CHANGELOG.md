@@ -1,3 +1,13 @@
+## Private Pro creator video processing results (development) — 2026-12-01
+
+- Added append-only m28 attempt ledger and signed database contract revision 7.
+- Connected exact claimed inputs to the real bounded Pro FFmpeg normalized-MP4, JPEG-thumbnail and signed-HLS pipeline.
+- Added a canonical site-HMAC output manifest, complete HLS-object re-verification, per-job cooperative locking and explicit 30-minute stale-claim recovery.
+- Results stop at `pending_scan`; the parent job remains processing and no `ac_media`, approval, delivery, entitlement or publication is created.
+- Added focused boundaries, real MySQL/FFmpeg CI coverage, package inventory and encrypted restore parity. All ten gates remain open.
+
+---
+
 ## Private Pro creator video job claims (development) — 2026-12-01
 
 - Added append-only m27 retained queue/claim ledger and signed database contract revision 6.

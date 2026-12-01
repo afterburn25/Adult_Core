@@ -1,3 +1,9 @@
+## Decision: processing output is retained pending evidence, not worker success — 2026-12-01
+
+m28 gives each claimed attempt fresh derived-output keys, re-verifies normalized MP4, thumbnail and every signed HLS object, and retains a site-HMAC canonical manifest. The attempt may enter only `pending_scan`; the parent job remains `processing`. A worker cannot create `ac_media`, approve its own output, grant delivery or publish. Failed and stale attempts remain append-only and their partial private outputs are not automatically deleted because ownership cannot be safely guessed after a crash. A later transition must bind an exact scanner receipt and separate owner review before recording terminal success.
+
+---
+
 ## Decision: worker claims cannot assert processing success — 2026-12-01
 
 m27 separates queue/claim evidence from future processing results. An owner/admin may queue only a rehashed authorized Pro input; a console worker receives a one-time token and can currently report only failure. The token itself is never persisted, retries are capped at three, and there is no `done` state. A future success transition must first bind exact derived manifests, scans and human review, preventing an infrastructure claim from becoming media approval or publication.

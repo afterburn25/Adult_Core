@@ -31,6 +31,7 @@ use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
@@ -95,6 +96,7 @@ final class SiteHealth
             MediaScanSchema::VERSION,
             CreatorVideoSchema::VERSION,
             CreatorVideoJobSchema::VERSION,
+            CreatorVideoProcessingSchema::VERSION,
             DesignSchema::VERSION,
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,

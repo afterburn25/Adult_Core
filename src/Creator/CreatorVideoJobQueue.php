@@ -23,12 +23,13 @@ final class CreatorVideoJobQueue
     {
         if($before!==null&&$before<1)throw new RuntimeException('Invalid creator video job queue cursor.');
         $sql="SELECT v.id,v.creator_draft_id,v.content_id,v.input_sha256,v.input_bytes,v.reviewed_at,
-                d.title,j.id AS job_id,j.status AS job_status,j.attempts
+                d.title,j.id AS job_id,j.status AS job_status,j.attempts,a.status AS attempt_status
             FROM ac_creator_video_inputs v
             JOIN ac_creator_drafts d ON d.id=v.creator_draft_id
             JOIN ac_creator_content x ON x.creator_draft_id=v.creator_draft_id AND x.content_id=v.content_id
             JOIN ac_content c ON c.id=v.content_id
             LEFT JOIN ac_creator_video_jobs j ON j.video_input_id=v.id
+            LEFT JOIN ac_creator_video_job_attempts a ON a.job_id=j.id AND a.attempt_number=j.attempts
             WHERE v.status='authorized' AND d.status='submitted' AND c.status='draft'
               AND c.visibility='private' AND c.review_status='pending'".($before===null?'':' AND v.id<?').
             " ORDER BY v.id DESC LIMIT 51";
@@ -52,6 +53,14 @@ final class CreatorVideoJobQueue
             if(is_array($job)){
                 if($job['status']!=='failed')throw new RuntimeException('Creator video input already has an open job.');
                 if((int)$job['attempts']>=3)throw new RuntimeException('Creator video retry limit reached.');
+                if(CreatorVideoProcessingSchema::installed($this->pdo)&&(int)$job['attempts']>0){
+                    $a=$this->pdo->prepare('SELECT status FROM ac_creator_video_job_attempts
+                        WHERE job_id=? AND attempt_number=? FOR UPDATE');
+                    $a->execute([(int)$job['id'],(int)$job['attempts']]);
+                    $attemptStatus=$a->fetchColumn();
+                    if($attemptStatus!==false&&$attemptStatus!=='failed')
+                        throw new RuntimeException('Creator video processing attempt is not retryable.');
+                }
                 if(!hash_equals((string)$job['input_key'],(string)$row['input_key'])
                     ||!hash_equals((string)$job['input_sha256'],(string)$row['input_sha256'])
                     ||(int)$job['input_bytes']!==(int)$row['input_bytes'])
@@ -126,6 +135,14 @@ final class CreatorVideoJobQueue
             $q->execute([$jobId]);$expected=$q->fetchColumn();
             if(!is_string($expected)||!hash_equals($expected,hash('sha256',$claimToken)))
                 throw new RuntimeException('Creator video claim token is invalid.');
+            if(CreatorVideoProcessingSchema::installed($this->pdo)){
+                $a=$this->pdo->prepare('SELECT a.status FROM ac_creator_video_job_attempts a
+                    JOIN ac_creator_video_jobs j ON j.id=a.job_id AND j.attempts=a.attempt_number
+                    WHERE j.id=? FOR UPDATE');
+                $a->execute([$jobId]);$attemptStatus=$a->fetchColumn();
+                if($attemptStatus==='pending_scan')
+                    throw new RuntimeException('Creator video pending-scan outputs require review, not worker failure.');
+            }
             $q=$this->pdo->prepare("UPDATE ac_creator_video_jobs SET status='failed',failed_at=UTC_TIMESTAMP(),failure_note=?
                 WHERE id=? AND status='processing'");
             $q->execute([$note,$jobId]);

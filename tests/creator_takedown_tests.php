@@ -90,10 +90,10 @@ $ok(str_contains($setup,'CreatorTakedownSchema::migrate($pdo)')
     && str_contains($health,'CreatorTakedownSchema::VERSION'),
     'setup and site health track the new migration');
 
-$ok(($contract['revision']??null)===6
+$ok(($contract['revision']??null)===7
     && ($contract['declared_migrations']??null)===[
         CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION,MediaScanSchema::VERSION,
-        CreatorVideoSchema::VERSION,'m27_creator_video_job_claims_v1'],
+        CreatorVideoSchema::VERSION,'m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1'],
     'signed schema declaration appends m24 without rewriting m23');
 
 echo "Passed {$checks} restrictive creator takedown boundary checks.\n";

@@ -1,3 +1,9 @@
+## Creator video processing-result boundary — 2026-12-01
+
+The local m28 processor holds the signed Pro lifetime guard plus a private per-job nonblocking lock, uses fixed FFmpeg argument vectors, generates fresh random output keys and rechecks exact raw and derived bytes before retaining a site-HMAC manifest. Every HLS object is authenticated against the signed bundle inventory. Stale recovery is CLI-only, owner/admin-authorized, requires the same idle job lock and a claim older than 30 minutes. Interrupted outputs remain owner-only and unregistered. This is cooperative local-host containment, not an OS sandbox, malware verdict, approved worker service, remote-node drain or production VPS certification; no result is deliverable or published.
+
+---
+
 ## Creator video claim-token boundary — 2026-12-01
 
 Only active owner/admin actors may queue, and both queue and claim revalidate the exact private MP4 plus current database ownership and authorization state. Claims are console-only and return a random 256-bit token once; only its SHA-256 is retained, comparisons are constant-time, and retries stop after three claims. There is no success or publication transition, so a leaked/forged worker result cannot manufacture approved media through m27. This is not process sandboxing or production worker security acceptance.

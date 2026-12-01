@@ -1,6 +1,12 @@
+## Claimed creator video processing stops at pending scan — 2026-12-01
+
+Additive m28 now runs an exact m27 claim through the bounded local Pro FFmpeg normalization, thumbnail and signed two-rendition HLS pipeline. Every attempt receives fresh non-overwriting keys and a retained site-authenticated manifest; every HLS object is re-verified before the result becomes `pending_scan`. A per-job lock and owner-only stale-claim recovery retain interruption evidence. The parent job remains processing: there is no `ac_media`, approval, delivery, entitlement or publication transition. See `docs/CREATOR_VIDEO_PROCESSING.md`. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
 ## Private creator video worker claims remain non-deliverable — 2026-12-01
 
-Pro owner/admin operators can now queue an exact authorized creator MP4 for a console-only worker claim. Additive m27 retains the input snapshot, issues a random one-time claim token while storing only its SHA-256, and caps failed retries at three. There is deliberately no success transition, derived asset, `ac_media` row or publication path yet. See `docs/CREATOR_VIDEO_JOBS.md`. Gates 5 and 6 remain open; all ten commercial gates remain open.
+Pro owner/admin operators can queue an exact authorized creator MP4 for a console-only worker claim. Additive m27 retains the input snapshot, issues a random one-time claim token while storing only its SHA-256, and caps failed retries at three. m28 can now stage exact outputs as `pending_scan`, but there is deliberately no terminal success, `ac_media` row or publication path. See `docs/CREATOR_VIDEO_JOBS.md`. Gates 5 and 6 remain open; all ten commercial gates remain open.
 
 ---
 

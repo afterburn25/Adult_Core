@@ -11,12 +11,12 @@ This development increment adds a Pro-only, non-deliverable MP4 intake for creat
 - A plan retains at most five video inputs, including withdrawn or rejected evidence. This prevents repeated withdrawal from becoming unbounded private storage.
 - A creator may withdraw only a pending input. The database record and private bytes remain retained for local audit.
 - A moderator may reject a pending input. Only an active owner/admin may authorize later processing, and only after the creator text plan is submitted.
-- `authorized` means processing input authorization only. It does not run FFmpeg, create HLS/MP4 delivery assets, approve performers, approve the gallery, grant an entitlement, or publish content.
+- `authorized` means processing input authorization only. m27/m28 may later claim it and create private `pending_scan` outputs, but authorization itself does not approve performers, approve the gallery, grant an entitlement, create delivery media or publish content.
 
 ## Database upgrade
 
-After a verified backup, an authenticated owner/admin applies **Admin → Setup**. Additive migration `m26_creator_private_video_intake_v1` requires m25 and creates the retained video-input ledger. Additive m27 then creates the separate bounded worker-claim ledger. The signed database contract revision is 6.
+After a verified backup, an authenticated owner/admin applies **Admin → Setup**. Additive migration `m26_creator_private_video_intake_v1` requires m25 and creates the retained video-input ledger. Additive m27 creates the bounded worker-claim ledger, and m28 adds append-only processing attempts. The signed database contract revision is 7.
 
 ## Remaining work
 
-m27 now implements exact authorized-input queueing, one-time worker claims and bounded failure/requeue evidence, but deliberately has no success transition. The next video-management increments must implement processing results and interruption/cancellation recovery, scan/evidence binding for derived assets, thumbnail and gallery selection, final publication/re-restoration checks, storage retention, and real Pro VPS acceptance. Gate 5 and Gate 6 remain open.
+m27 implements exact authorized-input queueing and one-time worker claims; m28 retains exact normalized MP4, thumbnail and HLS output as `pending_scan` with stale-claim recovery. The next increments must implement scan/evidence binding, separate owner review and terminal result, thumbnail/gallery selection, final publication/re-restoration checks, evidence-aware storage retention and real Pro VPS acceptance. Gate 5 and Gate 6 remain open.

@@ -1,6 +1,12 @@
+## Gate 5/6 creator video processing-result handoff — 2026-12-01
+
+Branch `feat/creator-video-processing-results` adds m28 `ac_creator_video_job_attempts` and `CreatorVideoProcessor`. The CLI claims one m27 job, retains the Pro worker guard and a private per-job lock, runs real bounded MP4 normalization, thumbnail and HLS generation, then rechecks current input authorization, exact output hashes and every signed HLS object. A canonical site-HMAC manifest is retained as `pending_scan`; the m27 job stays `processing` and no `ac_media` row or delivery/publication state is created. Explicit owner stale recovery requires an idle local lock and a claim older than 30 minutes; partial outputs remain private evidence. Signed DB contract revision 7, setup/health, source inventory, focused tests, real MySQL/FFmpeg CI and encrypted restore coverage are updated. Next: exact video scanner receipts and separate owner review leading to a terminal result, without letting scanner or worker infrastructure publish. All ten gates remain open.
+
+---
+
 ## Gate 5/6 private creator video job-claim handoff — 2026-12-01
 
-Branch `feat/private-creator-video-job-claims` adds m27 `ac_creator_video_jobs` and `CreatorVideoJobQueue`. Owner/admin queueing and CLI claim both recheck the submitted creator bridge, private pending content, Pro edition and exact m26 input bytes. Claims return a one-time random token while persisting only its digest; token-bound failure and owner-revalidated requeue are capped at three attempts. There is intentionally no success transition or `ac_media` creation. Setup/health, signed DB contract revision 6, package inventory, disposable SQL and encrypted restore coverage are updated. Next: bind actual processing outputs and interruption recovery without allowing a worker receipt to approve or publish. All ten gates remain open.
+Merged m27 `ac_creator_video_jobs` and `CreatorVideoJobQueue` provide owner/admin queueing and CLI claims that recheck the submitted creator bridge, private pending content, Pro edition and exact m26 bytes. Claims return a one-time random token while persisting only its digest; token-bound failure and owner-revalidated requeue are capped at three attempts. m28 now stages exact derived outputs as `pending_scan`, but m27 still has no terminal success or `ac_media` creation. All ten gates remain open.
 
 ---
 

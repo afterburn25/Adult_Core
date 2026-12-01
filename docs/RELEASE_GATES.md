@@ -1,12 +1,18 @@
+## Private creator video processing remains pending review — 2026-12-01
+
+Additive m28 now produces and exactly manifests normalized MP4, thumbnail and signed HLS outputs for an m27 claim, with an idle-lock stale recovery path. The only staged state is `pending_scan`; the parent claim is not successful, and no `ac_media`, scanner verdict, human approval, delivery binding or publication exists. This is meaningful internal Gate 5/6 progress but closes neither gate. All ten commercial gates remain OPEN.
+
+---
+
 ## Private creator video claims are not processing acceptance — 2026-12-01
 
-Additive m27 provides owner-controlled exact-input queueing, console-only one-time claims and bounded failed-job retry evidence. No successful processing result, derived asset, scanner approval, delivery binding or production worker acceptance exists. This advances Gates 5/6 internally but closes neither; all ten commercial gates remain OPEN.
+Additive m27 provides owner-controlled exact-input queueing, console-only one-time claims and bounded failed-job retry evidence. m28 now produces retained `pending_scan` derived assets, but no successful terminal result, scanner approval, delivery binding or production worker acceptance exists. This advances Gates 5/6 internally but closes neither; all ten commercial gates remain OPEN.
 
 ---
 
 ## Private creator video intake is not video publication — 2026-12-01
 
-Additive m26 gives Pro creator plans a retained raw MP4 intake and staff processing-authorization queue. Exact bytes stay owner-only outside `public/`; no `ac_media`, worker execution, derived HLS/MP4, entitlement or publication results. Lite keeps the feature visible and disabled. This closes one internal intake/authorization gap only. Gate 5 still needs complete processed-video/gallery/legal/provider acceptance; Gate 6 still needs worker infrastructure, processing, protected streaming/download integration and real VPS evidence. All ten gates remain OPEN.
+Additive m26 gives Pro creator plans a retained raw MP4 intake and staff processing-authorization queue. Exact bytes stay owner-only outside `public/`; m26 itself creates no `ac_media`, worker execution, entitlement or publication result. m28 now stages pending-scan HLS/MP4 output. Lite keeps the feature visible and disabled. Gate 5 still needs complete reviewed-video/gallery/legal/provider acceptance; Gate 6 still needs protected streaming/download integration and real VPS evidence. All ten gates remain OPEN.
 
 ---
 
