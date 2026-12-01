@@ -1550,7 +1550,8 @@ def main():
                    and 'approve" type="submit"' not in creator_moderation
                    and 'private_storage_key' not in creator_moderation)
             status,_,public_creator_media=anonymous('/media/'+creator_media_id)
-            ensure('Creator pending media has no anonymous delivery route',status == 404)
+            ensure('Creator pending media is denied to an anonymous request',
+                   status in (403,404) and public_creator_media == '')
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 # Transfer only disposable loopback session cookies to a fresh
                 # Chromium profile over stdin; never print the values.
