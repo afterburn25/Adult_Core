@@ -13,6 +13,8 @@ use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
+use AdultCore\Creator\CreatorVideoReview;
+use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
@@ -203,9 +205,13 @@ final class ModerationController
             if (!CreatorVideoProcessingSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply private creator video processing-result migrations</a> before using moderation.</p>');return;
             }
+            if (!CreatorVideoReviewSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply signed creator video scan and owner-review migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
             $videos=new CreatorVideoIntake($pdo);
             $videoJobs=new CreatorVideoJobQueue($pdo);
+            $videoReview=new CreatorVideoReview($this->root,$pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
             if ($method==='POST') {
@@ -231,6 +237,12 @@ final class ModerationController
                     $videoJobs->queue(
                         self::positiveId($_POST['video_id']??null),$admin['id'],
                         new \AdultCore\Creator\PrivateVideoIntakeStorage($this->root)
+                    );
+                } elseif ($action==='review_creator_video_result') {
+                    $videoReview->review(
+                        self::positiveId($_POST['job_id']??null),$admin['id'],
+                        self::safeString($_POST['decision']??null),
+                        self::safeString($_POST['note']??null)
                     );
                 } elseif ($action==='new_draft') {
                     if (!is_string($_POST['title']??null)) throw new RuntimeException('Title is required.');
@@ -308,7 +320,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs,$videoReview));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -373,6 +385,19 @@ final class ModerationController
                 'Creator video input already has an open job.',
                 'Creator video retry limit reached.',
                 'Creator video job snapshot does not match the authorized input.',
+                'Invalid creator video owner review.',
+                'Creator video owner review permission required.',
+                'Creator video review result not found.',
+                'Creator video result is not awaiting owner review.',
+                'A current signed scan for the exact video manifest is required.',
+                'A current signed clean scan for the exact video manifest is required.',
+                'Creator video manifest identity changed.',
+                'Creator video manifest is invalid.',
+                'Creator video manifest authentication failed.',
+                'Creator video manifest database authentication changed.',
+                'Creator video authorization or exact output manifest changed.',
+                'Creator video result changed during owner review.',
+                'Creator video job changed during owner review.',
             ]);
             $allowed=array_merge($allowed,[
                 'Creator takedown schema update required.',
@@ -418,6 +443,7 @@ final class ModerationController
         ?CreatorTakedownCases $takedowns,
         CreatorVideoIntake $videos,
         CreatorVideoJobQueue $videoJobs,
+        CreatorVideoReview $videoReview,
     ): string
     {
         $tiers=(new TierCatalog($pdo))->all();
@@ -487,7 +513,8 @@ final class ModerationController
             $html.='<tr><td>#'.(int)$video['id'].'<br>'.number_format(((int)$video['input_bytes'])/1048576,1).' MiB</td>'
                 .'<td>Plan #'.(int)$video['creator_draft_id'].' — '.self::e((string)$video['title'])
                 .'<br>Content #'.(int)$video['content_id'].'</td><td>'.self::e($status.$attemptState).' · '.$attempts.'/3 claims</td><td>';
-            if(RolePolicy::allows($this->currentRole,'content.publish')&&$status!=='queued'&&$status!=='processing'&&$attempts<3){
+            if(RolePolicy::allows($this->currentRole,'content.publish')
+                &&in_array($status,['not queued','failed'],true)&&$attempts<3){
                 $html.='<form method="post" action="/admin/moderation" class="install-form">'
                     .'<input type="hidden" name="csrf" value="'.$csrf.'">'
                     .'<input type="hidden" name="action" value="queue_creator_video">'
@@ -497,6 +524,37 @@ final class ModerationController
             $html.='</td></tr>';
         }
         $html.='</tbody></table>'.($jobPage['items']===[]?'<p>No authorized video input is queueable.</p>':'').'</section>';
+        $resultPage=$videoReview->pendingPage();
+        $html.='<section class="panel"><h2>Processed private Pro video review</h2>'
+            .'<p>A contracted scanner must sign the exact retained output manifest before an owner/admin decision is available. '
+            .'Neither scan nor review creates delivery media or publishes the gallery.</p>'
+            .'<table class="page-table"><thead><tr><th>Job</th><th>Plan/content</th><th>Evidence state</th><th>Owner review</th></tr></thead><tbody>';
+        foreach($resultPage['items'] as $result){
+            $receiptState=[
+                'decision'=>$result['scan_decision']??null,
+                'definitions_at'=>$result['definitions_at']??null,
+                'occurred_at'=>$result['occurred_at']??null,
+            ];
+            $fresh=CreatorVideoReview::receiptFresh($receiptState);
+            $current=CreatorVideoReview::receiptCurrent($receiptState);
+            $html.='<tr><td>#'.(int)$result['job_id'].' · attempt '.(int)$result['attempts'].'</td>'
+                .'<td>Plan #'.(int)$result['creator_draft_id'].' — '.self::e((string)$result['title'])
+                .'<br>Content #'.(int)$result['content_id'].'</td><td>'.self::e((string)$result['status'])
+                .' · Scan '.self::e($result['scan_decision']===null?'none':(string)$result['scan_decision'])
+                .($result['scan_decision']==='clean'&&!$fresh?' (expired)':'').'</td><td>';
+            if($current&&$result['status']==='pending_review'&&RolePolicy::allows($this->currentRole,'content.publish')){
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="review_creator_video_result">'
+                    .'<input type="hidden" name="job_id" value="'.(int)$result['job_id'].'">'
+                    .'<label>Decision<select name="decision"><option value="rejected">Reject and retain</option>'
+                    .($fresh?'<option value="approved">Approve terminal processing result</option>':'').'</select></label>'
+                    .'<label>Separate owner review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<button class="button-secondary">Record terminal result</button></form>';
+            }else{$html.='<span>Awaiting current exact-manifest scan</span>';}
+            $html.='</td></tr>';
+        }
+        $html.='</tbody></table>'.($resultPage['items']===[]?'<p>No processed video result awaits evidence or review.</p>':'').'</section>';
         if ($takedowns===null) {
             $html.='<section class="panel"><h2>Creator takedown cases</h2>'
                 .'<p>Apply the additive creator takedown migration in Site setup before using this queue.</p></section>';

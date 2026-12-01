@@ -69,7 +69,7 @@ try {
         }
     }
     foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
-        'config/media-scan.example.php'] as $name) {
+        'config/media-scan.example.php','config/creator-video-scan.example.php'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             if (!$zip->addFile($root.'/'.$name, $name)) {
                 throw new RuntimeException('Could not add top-level release file.');
@@ -106,9 +106,12 @@ try {
         'src/Creator/CreatorVideoSchema.php','src/Creator/CreatorVideoIntake.php','src/Creator/PrivateVideoIntakeStorage.php',
         'src/Creator/CreatorVideoJobSchema.php','src/Creator/CreatorVideoJobQueue.php',
         'src/Creator/CreatorVideoProcessingSchema.php','src/Creator/CreatorVideoProcessor.php',
+        'src/Creator/CreatorVideoReviewSchema.php','src/Creator/SignedCreatorVideoScan.php',
+        'src/Creator/CreatorVideoManifestVerifier.php','src/Creator/CreatorVideoReview.php',
+        'src/Http/CreatorVideoScanWebhookController.php',
         'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
         'src/Moderation/MediaScanRegistry.php','src/Http/MediaScanWebhookController.php',
-        'config/media-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md',
+        'config/media-scan.example.php','config/creator-video-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md',
         'docs/CREATOR_VIDEO_INTAKE.md','docs/CREATOR_VIDEO_JOBS.md','docs/CREATOR_VIDEO_PROCESSING.md',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php',

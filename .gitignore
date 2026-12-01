@@ -19,6 +19,7 @@ __pycache__/
 # External verification service secrets (configure privately)
 /config/verification.php
 /config/media-scan.php
+/config/creator-video-scan.php
 
 # Private shared-host email transport settings
 /config/email.php

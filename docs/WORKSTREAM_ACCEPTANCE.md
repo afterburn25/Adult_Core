@@ -1,3 +1,9 @@
+## Gate 5/6 — signed video scan and owner terminal result (development evidence)
+
+Additive m29 admits a bounded signed scanner decision only for the exact retained m28 manifest, rejects replay conflicts and re-verifies all private outputs. Clean advances only to a separate owner/admin review; terminal approval rechecks current authorization, receipt freshness and exact bytes. No `ac_media`, storage binding, member delivery or publication is created. A contracted approved provider, pending-media registration, gallery lifecycle, retention operation and real VPS/load evidence remain absent. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5/6 — private Pro video processing results (development evidence)
 
 Additive m28 processes an exact one-time claim into normalized MP4, JPEG thumbnail and signed two-rendition HLS output. It revalidates authorization and input bytes, verifies every derived object, and retains an append-only site-authenticated manifest plus local interruption evidence. The only result state is `pending_scan`; the parent job stays processing and no delivery media exists. A contracted video scanner, separate owner review, terminal result, storage binding, gallery lifecycle and real VPS/load acceptance remain absent. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.

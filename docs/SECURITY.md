@@ -1,3 +1,9 @@
+## Creator video scan/review boundary — 2026-12-01
+
+The m29 callback is absent/disabled by default, accepts only verified HTTPS and an 8 KiB HMAC assertion window, hashes rather than stores provider references, and rejects stale/conflicting events. Receipt admission and owner approval each reauthenticate the site-HMAC manifest, normalized/thumbnail hashes and every HLS inventory object. Only owner/admin `content.publish` permission can record terminal approval, and current Pro/private/submitted state is rechecked under database locks. This is local protocol evidence, not approval of a real scanner contract, codec sandboxing, legal content review, delivery registration or production VPS security.
+
+---
+
 ## Creator video processing-result boundary — 2026-12-01
 
 The local m28 processor holds the signed Pro lifetime guard plus a private per-job nonblocking lock, uses fixed FFmpeg argument vectors, generates fresh random output keys and rechecks exact raw and derived bytes before retaining a site-HMAC manifest. Every HLS object is authenticated against the signed bundle inventory. Stale recovery is CLI-only, owner/admin-authorized, requires the same idle job lock and a claim older than 30 minutes. Interrupted outputs remain owner-only and unregistered. This is cooperative local-host containment, not an OS sandbox, malware verdict, approved worker service, remote-node drain or production VPS certification; no result is deliverable or published.

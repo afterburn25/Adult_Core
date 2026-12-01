@@ -8,6 +8,8 @@ use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoProcessor;
+use AdultCore\Creator\CreatorVideoReview;
+use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\PrivateVideoIntakeStorage;
 use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallationState;
@@ -58,6 +60,7 @@ try{
     $pdo->exec("INSERT INTO ac_creator_content VALUES (11,21)");
     $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m26_creator_private_video_intake_v1',UTC_TIMESTAMP())");
     CreatorVideoJobSchema::migrate($pdo);CreatorVideoProcessingSchema::migrate($pdo);
+    CreatorVideoReviewSchema::migrate($pdo);CreatorVideoReviewSchema::migrate($pdo);
 
     $inputKey=str_repeat('a',40);$source=$root.'/storage/pro-video-work/'.$inputKey.'.mp4';
     $mask=umask(0077);
@@ -93,6 +96,41 @@ try{
     $check((int)$pdo->query('SELECT COUNT(*) FROM ac_media')->fetchColumn()===0
         &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='creator_video_outputs_staged'")->fetchColumn()===1,
         'Processing creates no delivery media and records the pending-review boundary');
+    $review=new CreatorVideoReview($root,$pdo);$now=time();
+    $scan=['event_id'=>'real-video-scan-0001','job_id'=>$jobId,'attempt'=>1,'decision'=>'clean',
+        'manifest_sha256'=>(string)$attempt['manifest_sha256'],'reference'=>'real-scanner-reference-0001',
+        'engine'=>'Synthetic CI scanner','engine_version'=>'1.0.0','definitions_at'=>$now-30,'occurred_at'=>$now-10];
+    $check($review->applyScan('synthetic_ci',$scan)===true&&$review->applyScan('synthetic_ci',$scan)===false
+        &&$pdo->query("SELECT status FROM ac_creator_video_job_attempts WHERE job_id={$jobId}")->fetchColumn()==='pending_review'
+        &&$pdo->query("SELECT status FROM ac_creator_video_jobs WHERE id={$jobId}")->fetchColumn()==='processing',
+        'Exact clean scan is idempotent and advances only to separate owner review');
+    $review->review($jobId,7,'approved','Owner inspected the retained exact processing result for this synthetic fixture.');
+    $terminal=$pdo->query("SELECT j.status AS job_status,a.status AS attempt_status
+        FROM ac_creator_video_jobs j JOIN ac_creator_video_job_attempts a ON a.job_id=j.id WHERE j.id={$jobId}")->fetch(PDO::FETCH_ASSOC);
+    $check($terminal===['job_status'=>'approved','attempt_status'=>'approved']
+        &&(int)$pdo->query('SELECT COUNT(*) FROM ac_creator_video_scan_receipts')->fetchColumn()===1
+        &&(int)$pdo->query('SELECT COUNT(*) FROM ac_creator_video_reviews')->fetchColumn()===1
+        &&(int)$pdo->query('SELECT COUNT(*) FROM ac_media')->fetchColumn()===0,
+        'Only clean scan plus separate owner review creates terminal approved result, never delivery media');
+
+    $inputKey3=str_repeat('f',40);copy($source,$root.'/storage/pro-video-work/'.$inputKey3.'.mp4');
+    chmod($root.'/storage/pro-video-work/'.$inputKey3.'.mp4',0600);
+    $pdo->prepare("INSERT INTO ac_creator_video_inputs
+        (creator_draft_id,content_id,input_key,input_sha256,input_bytes,status) VALUES (11,21,?,?,?,'authorized')")
+        ->execute([$inputKey3,$sha,$bytes]);$inputId3=(int)$pdo->lastInsertId();
+    $jobId3=$queue->queue($inputId3,7,$storage);(new CreatorVideoProcessor($root,$pdo,$queue))->processNext();
+    $attempt3=$pdo->query("SELECT manifest_sha256,status FROM ac_creator_video_job_attempts WHERE job_id={$jobId3}")->fetch(PDO::FETCH_ASSOC);
+    if(!is_array($attempt3))throw new RuntimeException('Infected result fixture unavailable.');
+    $infected=array_replace($scan,['event_id'=>'real-video-scan-0002','job_id'=>$jobId3,'decision'=>'infected',
+        'manifest_sha256'=>(string)$attempt3['manifest_sha256'],'reference'=>'real-scanner-reference-0002','occurred_at'=>$now-9]);
+    $review->applyScan('synthetic_ci',$infected);$approvalRefused=false;
+    try{$review->review($jobId3,7,'approved','Owner must not approve an infected exact processing result.');}
+    catch(RuntimeException $e){$approvalRefused=str_contains($e->getMessage(),'clean scan');}
+    $review->review($jobId3,7,'rejected','Owner separately rejected the infected exact processing result and retained evidence.');
+    $check($approvalRefused
+        &&$pdo->query("SELECT status FROM ac_creator_video_jobs WHERE id={$jobId3}")->fetchColumn()==='rejected'
+        &&$pdo->query("SELECT status FROM ac_creator_video_job_attempts WHERE job_id={$jobId3}")->fetchColumn()==='rejected',
+        'Infected scan cannot approve and becomes terminal only after separate owner rejection');
 
     // A locally abandoned second claim can be recovered only after its lock
     // is free and its retained claim time is outside the bounded interval.
@@ -119,7 +157,7 @@ try{
         'Neither processing nor stale recovery creates approved or deliverable media');
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
-    foreach(['ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
+    foreach(['ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
         'ac_creator_content','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
         try{$pdo->exec("DROP TABLE IF EXISTS {$table}");}catch(Throwable){}
     $remove($root);

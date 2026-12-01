@@ -1,3 +1,9 @@
+## Gate 5/6 creator video scan/review handoff — 2026-12-01
+
+Branch `feat/creator-video-scan-review` adds m29 scan receipts, exact-output re-verification, a disabled-by-default HTTPS/HMAC callback and a separate owner/admin terminal result. Clean or infected scan moves only to `pending_review` (infected cannot be approved), error stays pending scan, and approval requires a fresh exact-manifest clean receipt plus current private submitted-plan state. The terminal result still creates no `ac_media`, binding, entitlement or publication. Signed DB contract revision 8, setup/health, release inventory, focused and real MySQL/FFmpeg coverage are updated. Next: convert only approved results into pending private delivery media with an authenticated binding, without making registration a publication decision. All ten gates remain open.
+
+---
+
 ## Gate 5/6 creator video processing-result handoff — 2026-12-01
 
 Branch `feat/creator-video-processing-results` adds m28 `ac_creator_video_job_attempts` and `CreatorVideoProcessor`. The CLI claims one m27 job, retains the Pro worker guard and a private per-job lock, runs real bounded MP4 normalization, thumbnail and HLS generation, then rechecks current input authorization, exact output hashes and every signed HLS object. A canonical site-HMAC manifest is retained as `pending_scan`; the m27 job stays `processing` and no `ac_media` row or delivery/publication state is created. Explicit owner stale recovery requires an idle local lock and a claim older than 30 minutes; partial outputs remain private evidence. Signed DB contract revision 7, setup/health, source inventory, focused tests, real MySQL/FFmpeg CI and encrypted restore coverage are updated. Next: exact video scanner receipts and separate owner review leading to a terminal result, without letting scanner or worker infrastructure publish. All ten gates remain open.

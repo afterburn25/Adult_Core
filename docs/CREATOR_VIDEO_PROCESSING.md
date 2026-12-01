@@ -2,6 +2,14 @@
 
 Additive m28 connects an m27 one-time claim to the existing bounded local Pro FFmpeg primitives. It retains every processing attempt and exact derived-output manifest, but deliberately stops at `pending_scan`.
 
+## m29 signed scan and owner result
+
+- `/webhooks/creator-video-scan` is absent/disabled until private `config/creator-video-scan.php` explicitly names a contracted adapter and secret. It requires verified HTTPS, a bounded JSON body, a five-minute HMAC envelope and exact event/manifest identity.
+- The append-only receipt stores a hashed provider reference and rejects conflicting or stale events. Admission reauthenticates the m28 site-HMAC manifest, normalized MP4, thumbnail and every HLS object.
+- `clean` and `infected` advance only to `pending_review`; `error` remains `pending_scan`. An infected result cannot be owner-approved, while rejection still requires a separate owner/admin decision and retains evidence.
+- A current owner/admin must separately act through the protected moderation page. Approval requires a fresh latest clean receipt, current Pro submitted-plan/private-draft state and another complete output verification.
+- The resulting `approved` or `rejected` status is terminal processing evidence only. m29 does not create `ac_media`, bind delivery, approve the gallery or publish.
+
 ## Processing boundary
 
 - `scripts/process-creator-video.php --once` claims at most one oldest queued input and retains the Pro worker lifetime guard for the complete operation.
@@ -13,6 +21,6 @@ Additive m28 connects an m27 one-time claim to the existing bounded local Pro FF
 
 ## Explicit non-capabilities
 
-`pending_scan` is not job success. m28 does not insert `ac_media`, accept a scanner decision, expose a review preview, approve the video, bind storage delivery, grant an entitlement, publish content, delete failed evidence or prove a production VPS worker. The parent m27 job remains `processing` until later scanner and separate owner-review work supplies a genuine terminal transition.
+`pending_scan` is not job success. m29 supplies exact scanner receipts and a separate terminal processing review, but it still does not insert `ac_media`, expose a member delivery route, approve the gallery, bind storage delivery, grant an entitlement, publish content, delete failed evidence or prove a production VPS worker.
 
 Gates 5 and 6 remain open, and all ten commercial gates remain open.

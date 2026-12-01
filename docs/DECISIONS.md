@@ -1,3 +1,9 @@
+## Decision: scanner evidence and owner result are separate, and neither publishes — 2026-12-01
+
+m29 accepts only a signed assertion naming the exact retained m28 manifest hash. The site reauthenticates that manifest and every output before retaining the immutable scanner receipt. Clean scan changes only `pending_scan` to `pending_review`; an active owner/admin separately repeats current authorization and exact-output checks before an approved or rejected terminal processing result. Infected results fail closed, error results return to scan pending, and conflicting event replay is refused. Terminal approval remains outside `ac_media`, delivery and gallery publication so infrastructure evidence cannot unlock customers.
+
+---
+
 ## Decision: processing output is retained pending evidence, not worker success — 2026-12-01
 
 m28 gives each claimed attempt fresh derived-output keys, re-verifies normalized MP4, thumbnail and every signed HLS object, and retains a site-HMAC canonical manifest. The attempt may enter only `pending_scan`; the parent job remains `processing`. A worker cannot create `ac_media`, approve its own output, grant delivery or publish. Failed and stale attempts remain append-only and their partial private outputs are not automatically deleted because ownership cannot be safely guessed after a crash. A later transition must bind an exact scanner receipt and separate owner review before recording terminal success.

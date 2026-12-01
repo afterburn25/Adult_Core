@@ -1,3 +1,9 @@
+## Creator video scan/review terminal result is not delivery acceptance — 2026-12-01
+
+Additive m29 now binds signed, immutable scanner evidence to the exact authenticated m28 output manifest and requires a separate owner/admin action for terminal processing approval. The site re-verifies normalized MP4, thumbnail and every HLS object at both boundaries; scanner callbacks cannot approve, and terminal approval creates no `ac_media`, binding, entitlement or publication. This advances internal Gates 5/6 evidence but lacks a contracted approved scanner, real media registration/gallery lifecycle and production VPS acceptance. All ten commercial gates remain OPEN.
+
+---
+
 ## Private creator video processing remains pending review — 2026-12-01
 
 Additive m28 now produces and exactly manifests normalized MP4, thumbnail and signed HLS outputs for an m27 claim, with an idle-lock stale recovery path. The only staged state is `pending_scan`; the parent claim is not successful, and no `ac_media`, scanner verdict, human approval, delivery binding or publication exists. This is meaningful internal Gate 5/6 progress but closes neither gate. All ten commercial gates remain OPEN.

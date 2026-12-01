@@ -140,8 +140,8 @@ final class CreatorVideoJobQueue
                     JOIN ac_creator_video_jobs j ON j.id=a.job_id AND j.attempts=a.attempt_number
                     WHERE j.id=? FOR UPDATE');
                 $a->execute([$jobId]);$attemptStatus=$a->fetchColumn();
-                if($attemptStatus==='pending_scan')
-                    throw new RuntimeException('Creator video pending-scan outputs require review, not worker failure.');
+                if(in_array($attemptStatus,['pending_scan','pending_review'],true))
+                    throw new RuntimeException('Creator video retained outputs require review, not worker failure.');
             }
             $q=$this->pdo->prepare("UPDATE ac_creator_video_jobs SET status='failed',failed_at=UTC_TIMESTAMP(),failure_note=?
                 WHERE id=? AND status='processing'");
