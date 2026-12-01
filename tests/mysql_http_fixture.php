@@ -251,7 +251,7 @@ if ($action === 'draft-media-id') {
         throw new RuntimeException('Invalid disposable draft identifier.');
     }
     $q=$pdo->prepare("SELECT m.id FROM ac_media m JOIN ac_content c ON c.id=m.content_id
-        WHERE c.id=? AND c.title='Hidden safety demo' AND c.status='draft'
+        WHERE c.id=? AND c.status='draft'
           AND c.visibility='private' AND m.review_status='pending'
         ORDER BY m.id DESC LIMIT 1");
     $q->execute([(int)$draft]);
