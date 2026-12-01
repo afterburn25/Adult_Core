@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownSchema;
 
 $checks=0;
 $ok=static function (bool $truth,string $description) use (&$checks): void {
@@ -73,8 +74,9 @@ $ok(str_contains($member,'name="action" value="withdraw_image"')
 $ok(str_contains($setup,'CreatorMediaSchema::migrate($pdo)')
     && str_contains($setup,'Private creator media intake'),
     'Site setup installs and reports the creator media migration');
-$ok(($contract['revision']??null)===2
-    && ($contract['declared_migrations']??null)===[CreatorMediaSchema::VERSION],
+$ok(($contract['revision']??null)===3
+    && ($contract['declared_migrations']??null)===[
+        CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION],
     'Signed database contract declares the additive migration append-only');
 
 echo "Passed {$checks} private creator media boundary checks.\n";

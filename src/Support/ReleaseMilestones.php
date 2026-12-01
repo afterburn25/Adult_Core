@@ -47,8 +47,8 @@ final class ReleaseMilestones
             [
                 'id'=>5, 'name'=>'Private creator content and moderation',
                 'status'=>'incomplete',
-                'implemented'=>'Private media authorization, controlled pending-only creator and administrator image intake, mandatory GD decode/re-encode normalization with no binary pass-through, creator pending-image withdrawal, draft/quarantine/report/review foundations and entitled member gallery details.',
-                'remaining'=>'Approved malware scanning, controlled publication/approval, verified-performer media lifecycle, video/gallery management, complete takedown operations and external acceptance.',
+                'implemented'=>'Private media authorization, controlled pending-only creator and administrator image intake, mandatory GD decode/re-encode normalization with no binary pass-through, creator pending-image withdrawal, retained whole-content creator takedown cases with immediate quarantine and restrictive moderator disposition, draft/quarantine/report/review foundations and entitled member gallery details.',
+                'remaining'=>'Approved malware scanning, controlled publication/approval, verified-performer media lifecycle, video/gallery management, independently reviewed legal erasure/retention and notice/appeal operations, real-host exercises and external acceptance.',
                 'needs_external'=>true,
             ],
             [

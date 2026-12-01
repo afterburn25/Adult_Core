@@ -1,3 +1,9 @@
+## Creator whole-content takedown cases (Gate 5 development)
+
+An enabled local creator can now request takedown of the whole moderation content record mapped to an owned, exact-revision plan. The m24 retained case ledger records the private reason and immediately moves content to quarantine in the same transaction. A current local moderator may only retain quarantine or reject the content and all associated media; there is no restore, publish or physical-delete outcome. Requests and dispositions are audited, duplicate open cases are refused, and queues/history are bounded. This is not a complete legal erasure, statutory notice/appeal, retention-policy or external SLA workflow. Gate 5 and all ten commercial gates remain open.
+
+---
+
 ## Private still-image normalization (Gate 5 development)
 
 Creator and administrator moderation uploads now require complete PHP GD JPEG/PNG/WebP decode and encode support. Accepted images are decoded and re-encoded into new owner-only private bytes, then MIME, dimensions, size and strict metadata-free container policy are rechecked before the database row is written. There is no original-binary pass-through; intake is visibly unavailable when the runtime lacks the codecs. This removes embedded metadata and trailing payloads but is not antivirus, content classification, performer verification or publication approval. Gate 5 remains open.

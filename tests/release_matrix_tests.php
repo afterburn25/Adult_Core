@@ -51,6 +51,8 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU sta
     || !str_contains($report['workstreams'][7]['remaining'],'provider-authenticated purchase/refund/chargeback')
     || $report['workstreams'][7]['needs_external']!==true
     || !str_contains($report['workstreams'][3]['implemented'],'synthetic memberships')
+    || !str_contains($report['workstreams'][4]['implemented'],'immediate quarantine')
+    || !str_contains($report['workstreams'][4]['remaining'],'legal erasure/retention')
     || $report['workstreams'][5]['status']!=='incomplete'
     || $report['workstreams'][7]['status']!=='incomplete'
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')

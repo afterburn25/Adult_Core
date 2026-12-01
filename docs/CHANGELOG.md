@@ -1,3 +1,9 @@
+## Retained creator whole-content takedown cases — 2026-12-01
+
+Added repeatable m24 `CreatorTakedownSchema` and `CreatorTakedownCases`, advancing the signed database contract to revision 3 without rewriting m23. A current enabled creator may open one ownership- and revision-locked case for mapped content; the same transaction quarantines delivery and appends a generic moderation audit. Member history and the open moderator queue are bounded. Moderators must have current `content.moderate` permission and can only retain quarantine or reject content plus media; no restore, publish or delete branch exists. Setup/health, package inventory, disposable cleanup, focused source checks, real MySQL/MariaDB service tests and authenticated HTTP acceptance were extended. Legal erasure/retention, notice/appeal, provider integrations, hosted operations and independent signoff remain open, so Gate 5 and all ten release gates stay open.
+
+---
+
 ## Mandatory private still-image normalization — 2026-12-01
 
 Added `ImageNormalizer` and changed both administrator and creator private-image intake to decode and re-encode JPEG, PNG and WebP through GD before storage. The original upload is never moved into private media. Fresh output is bounded to 8 MiB / 12 megapixels, written owner-only, flushed, and rechecked for MIME, dimensions and strict metadata-free container structure. Intake fails closed and the forms are withheld when full codec support is absent. CI now installs GD and exercises metadata-bearing inputs, payload removal, malformed decoding and occupied destinations. This is not antivirus, independent content analysis or commercial acceptance; Gate 5 remains open.

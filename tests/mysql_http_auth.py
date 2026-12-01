@@ -282,7 +282,9 @@ def main():
                    and '<td>Page revision protection</td><td>Installed</td>' in migrated_setup
                    and '<td>Page navigation settings</td><td>Installed</td>' in migrated_setup
                    and '<td>Private page revision history</td><td>Installed</td>' in migrated_setup
-                   and '<td>Local site identity</td><td>Installed</td>' in migrated_setup)
+                   and '<td>Local site identity</td><td>Installed</td>' in migrated_setup
+                   and '<td>Private creator media intake</td><td>Installed</td>' in migrated_setup
+                   and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup)
             # Two independent staff sessions ensure a suspended-and-restored
             # moderator's OLD cookie stays revoked even without an intervening
             # HTTP request while the database account was suspended.
@@ -1613,6 +1615,77 @@ def main():
             ensure('Creator withdrawal appends a generic retained moderation audit',
                    code == 200 and 'creator_image_withdrawn' in withdrawal_audit
                    and 'Creator withdrew a pending image' in withdrawal_audit)
+            code, takedown_ready=req('/members/creator')
+            ensure('Creator-owned content offers an immediate retained takedown case',
+                   code == 200 and 'name="action" value="request_takedown"' in takedown_ready
+                   and 'Request immediate whole-content takedown' in takedown_ready
+                   and 'does not delete files, publish content, or complete' in takedown_ready)
+            code, _=req('/members/creator',{
+                'csrf':'bad','action':'request_takedown','draft_id':creator_draft_id,
+                'revision':'1','reason':'Remove all delivery of this creator-owned content.'})
+            ensure('Whole-content creator takedown requires member CSRF',code == 403)
+            code, stale_takedown=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'request_takedown',
+                'draft_id':creator_draft_id,'revision':'999',
+                'reason':'Remove all delivery of this creator-owned content.'})
+            ensure('Whole-content creator takedown rejects stale plan ownership state',
+                   code == 422 and 'Draft changed; reload your workspace.' in stale_takedown)
+            takedown_reason='Remove this <script>alert(1)</script> creator-owned content everywhere.'
+            code, _=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'request_takedown',
+                'draft_id':creator_draft_id,'revision':'1','reason':takedown_reason})
+            ensure('Creator whole-content request immediately enters retained review',code == 303)
+            code, takedown_open=req('/members/creator?result=takedown_requested')
+            case_match=re.search(r'Latest retained takedown case #(\d+) · open',takedown_open)
+            ensure('Creator sees an open private case and quarantined delivery state',
+                   code == 200 and case_match is not None
+                   and 'Content state: quarantined / pending' in takedown_open
+                   and 'Delivery was blocked immediately' in takedown_open
+                   and 'name="action" value="request_takedown"' not in takedown_open)
+            takedown_case_id=case_match.group(1)
+            code, mod_takedowns=mod_req('/admin/moderation')
+            takedown_mod_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',mod_takedowns)
+            ensure('Moderator queue shows escaped private reason and restrictive outcomes only',
+                   code == 200 and takedown_mod_csrf is not None
+                   and f'name="case_id" value="{takedown_case_id}"' in mod_takedowns
+                   and 'Remove this &lt;script&gt;alert(1)&lt;/script&gt;' in mod_takedowns
+                   and '<script>alert(1)</script>' not in mod_takedowns
+                   and 'Retain quarantine' in mod_takedowns
+                   and 'Reject content and media' in mod_takedowns
+                   and 'Restore' not in mod_takedowns)
+            code, _=mod_req('/admin/moderation',{
+                'csrf':'bad','action':'resolve_creator_takedown',
+                'case_id':takedown_case_id,'decision':'retained',
+                'note':'Retain local quarantine while review is completed.'})
+            ensure('Creator takedown disposition requires moderator CSRF',code == 403)
+            code, permissive_takedown=mod_req('/admin/moderation',{
+                'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
+                'case_id':takedown_case_id,'decision':'restored',
+                'note':'A creator takedown case must never restore content.'})
+            ensure('Creator takedown disposition refuses restoration',
+                   code == 422 and 'Invalid creator takedown resolution.' in permissive_takedown)
+            disposition='Retain quarantine; do not publish or delete the retained evidence.'
+            code, _=mod_req('/admin/moderation',{
+                'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
+                'case_id':takedown_case_id,'decision':'retained','note':disposition})
+            ensure('Moderator can retain quarantine without restoring content',code == 303)
+            code, resolved_takedown=req('/members/creator')
+            ensure('Creator sees retained disposition while content stays quarantined',
+                   code == 200 and f'Latest retained takedown case #{takedown_case_id} · retained' in resolved_takedown
+                   and disposition in resolved_takedown
+                   and 'Content state: quarantined / pending' in resolved_takedown
+                   and 'name="action" value="request_takedown"' not in resolved_takedown)
+            code, closed_queue=mod_req('/admin/moderation')
+            ensure('Resolved creator takedown leaves the open queue but not its audit',
+                   code == 200 and f'name="case_id" value="{takedown_case_id}"' not in closed_queue
+                   and 'Resolved creator takedowns' in closed_queue
+                   and f'#{takedown_case_id}' in closed_queue
+                   and 'Remove this &lt;script&gt;alert(1)&lt;/script&gt;' in closed_queue
+                   and disposition in closed_queue)
+            code, takedown_audit=req('/admin/moderation?audit_content='+creator_content_id)
+            ensure('Creator takedown request and disposition are both audited',
+                   code == 200 and 'creator_takedown_requested' in takedown_audit
+                   and 'creator_takedown_retained' in takedown_audit)
             code, filtered=req('/members/creator?state=private')
             ensure('Private draft filter retains own escaped plan',
                    code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in filtered

@@ -1,3 +1,9 @@
+## Gate 5 — creator whole-content takedown cases (development evidence)
+
+Additive m24 records creator-owned whole-content cases and atomically quarantines mapped content on a CSRF- and revision-protected request. The database enforces one open case per plan. Moderator disposition can only retain quarantine or reject content/media; source checks ensure there is no restore, publish or delete branch. Disposable MySQL/MariaDB and authenticated HTTP acceptance cover ownership, stale and duplicate denial, escaped reasons, role enforcement, immediate delivery restriction and retained audits. This is not an independently reviewed legal erasure/retention, statutory notice/appeal or response-SLA operation, and it lacks real-host/external acceptance. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — private still-image normalization (development evidence)
 
 Both moderation-admin and creator-owned upload paths now require complete GD JPEG/PNG/WebP decode/encode support and store only newly encoded bytes. Focused codec tests feed valid images carrying PNG text, JPEG EXIF and WebP EXIF payloads, require preserved pixels/dimensions with the payload absent, and re-run the strict delivery policy against the output. Malformed inputs and occupied destinations fail closed; runtime capability reporting withholds forms when codecs are incomplete. This reduces container risk but is not approved antivirus/content scanning, provider verification, controlled publication, real-host evidence or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.

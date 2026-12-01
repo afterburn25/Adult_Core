@@ -7,6 +7,8 @@ namespace AdultCore\Http;
 use AdultCore\Auth\AdminSession;
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
+use AdultCore\Creator\CreatorTakedownCases;
+use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Media\PrivateMedia;
@@ -175,10 +177,21 @@ final class ModerationController
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply additive database migrations</a> before using moderation.</p>');return;
             }
             $repo=new ModerationRepository($pdo);
+            $takedowns=CreatorTakedownSchema::installed($pdo)
+                ? new CreatorTakedownCases($pdo):null;
             if ($method==='POST') {
                 $action=$_POST['action']??null;
                 if (!is_string($action)) throw new RuntimeException('Unknown moderation action.');
-                if ($action==='new_draft') {
+                if ($action==='resolve_creator_takedown') {
+                    if ($takedowns===null) {
+                        throw new RuntimeException('Creator takedown schema update required.');
+                    }
+                    $takedowns->resolve(
+                        self::positiveId($_POST['case_id']??null),$admin['id'],
+                        self::safeString($_POST['decision']??null),
+                        self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='new_draft') {
                     if (!is_string($_POST['title']??null)) throw new RuntimeException('Title is required.');
                     $repo->createDraft($_POST['title'], $admin['id']);
                 } elseif ($action==='rename_draft') {
@@ -220,7 +233,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -234,11 +247,22 @@ final class ModerationController
                 'Draft changed; reload the moderation queue before editing.','Draft title is unchanged.',
                 'Pending private draft image not found.','Invalid draft tier assignment.',
                 'Only private, unreviewed drafts can receive a tier.',
+                'Rejected content cannot return to quarantine.',
                 'Draft tier changed; reload the moderation queue.',
                 'Draft tier assignment is unchanged.','Choose an existing membership tier.',
                 'Invalid moderation queue cursor.','Invalid private report queue cursor.',
                 'Invalid performer summary cursor.','Invalid pending image queue cursor.',
                 'Invalid audit history cursor.'];
+            $allowed=array_merge($allowed,[
+                'Creator takedown schema update required.',
+                'Invalid creator takedown resolution.',
+                'Explain the takedown resolution in 10–500 bytes.',
+                'Open creator takedown case not found.',
+                'Rejected creator content cannot return to quarantine.',
+                'Creator takedown moderation permission required.',
+                'Invalid creator takedown queue cursor.',
+                'Invalid resolved creator takedown queue cursor.',
+            ]);
             $message=in_array($e->getMessage(),$allowed,true)?$e->getMessage():'Could not complete the review action.';
             $this->render(422,'Moderation error','<p>'.self::e($message).'</p><p><a href="/admin/moderation">Return to moderation</a>.</p>');
         } catch (Throwable) {
@@ -267,7 +291,11 @@ final class ModerationController
         return $value;
     }
 
-    private function dashboard(ModerationRepository $repo, PDO $pdo): string
+    private function dashboard(
+        ModerationRepository $repo,
+        PDO $pdo,
+        ?CreatorTakedownCases $takedowns,
+    ): string
     {
         $tiers=(new TierCatalog($pdo))->all();
         $csrf=self::e(AdminSession::csrf(), (new \AdultCore\Licensing\LicenseManager($this->root))->config()['edition'] ?? 'unknown');
@@ -291,6 +319,84 @@ final class ModerationController
         }
         $html='<p class="intro">Private content stays unpublished until independent age, consent, and media review integrations are implemented. This panel supports draft preparation, quarantine, rejection, and report triage only. Closing a report does not restore content.</p>';
         if (($_GET['result']??'')==='saved') $html.='<p role="status">Moderation action recorded.</p>';
+        if ($takedowns===null) {
+            $html.='<section class="panel"><h2>Creator takedown cases</h2>'
+                .'<p>Apply the additive creator takedown migration in Site setup before using this queue.</p></section>';
+        } else {
+            $rawTakedownCursor=$_GET['takedown_before']??null;
+            $takedownBefore=$rawTakedownCursor===null?null:(is_string($rawTakedownCursor)
+                ? filter_var($rawTakedownCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) : false);
+            if ($takedownBefore===false) {
+                throw new RuntimeException('Invalid creator takedown queue cursor.');
+            }
+            $takedownPage=$takedowns->openQueuePage($takedownBefore);
+            $html.='<section class="panel"><h2>Open creator whole-content takedowns</h2>'
+                .'<p>Creator ownership was rechecked when each request immediately quarantined its content. '
+                .'Disposition may only retain quarantine or reject the content; it cannot restore, publish, or delete evidence.</p>'
+                .'<table class="page-table"><thead><tr><th>Case</th><th>Plan/content</th>'
+                .'<th>Private reason</th><th>Disposition</th></tr></thead><tbody>';
+            foreach ($takedownPage['items'] as $case) {
+                $caseId=(int)$case['id'];
+                $html.='<tr><td>#'.$caseId.'<br>'.self::e((string)$case['created_at']).' UTC</td>'
+                    .'<td>Plan #'.(int)$case['creator_draft_id'].' — '
+                    .self::e((string)$case['title']).'<br>Content #'.(int)$case['content_id']
+                    .' · '.self::e((string)$case['content_status']).' / '
+                    .self::e((string)$case['review_status']).'</td>'
+                    .'<td>'.nl2br(self::e((string)$case['reason'])).'</td><td>'
+                    .'<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="resolve_creator_takedown">'
+                    .'<input type="hidden" name="case_id" value="'.$caseId.'">'
+                    .'<label>Restrictive outcome<select name="decision">'
+                    .'<option value="retained">Retain quarantine</option>'
+                    .'<option value="rejected">Reject content and media</option></select></label>'
+                    .'<label>Disposition reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<button class="button-secondary">Record restrictive disposition</button></form></td></tr>';
+            }
+            $html.='</tbody></table>';
+            if ($takedownPage['next']!==null) {
+                $html.='<p><a href="/admin/moderation?takedown_before='.(int)$takedownPage['next']
+                    .'">Older open creator takedowns</a></p>';
+            }
+            if ($takedownBefore!==null) {
+                $html.='<p><a href="/admin/moderation">Back to newest creator takedowns</a></p>';
+            }
+            if ($takedownPage['items']===[]) $html.='<p>No open creator takedown cases.</p>';
+            $rawResolvedCursor=$_GET['takedown_resolved_before']??null;
+            $resolvedBefore=$rawResolvedCursor===null?null:(is_string($rawResolvedCursor)
+                ? filter_var($rawResolvedCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) : false);
+            if ($resolvedBefore===false) {
+                throw new RuntimeException('Invalid resolved creator takedown queue cursor.');
+            }
+            $resolvedPage=$takedowns->resolvedQueuePage($resolvedBefore);
+            $html.='<h3>Resolved creator takedowns</h3>'
+                .'<p class="muted">Retained private reasons and dispositions remain reviewable; '
+                .'this history cannot restore, publish or delete evidence.</p>'
+                .'<table class="page-table"><thead><tr><th>Case</th><th>Plan/content</th>'
+                .'<th>Private reason</th><th>Disposition</th></tr></thead><tbody>';
+            foreach ($resolvedPage['items'] as $case) {
+                $html.='<tr><td>#'.(int)$case['id'].'<br>'
+                    .self::e((string)$case['resolved_at']).' UTC</td>'
+                    .'<td>Plan #'.(int)$case['creator_draft_id'].' — '
+                    .self::e((string)$case['title']).'<br>Content #'.(int)$case['content_id']
+                    .' · '.self::e((string)$case['content_status']).' / '
+                    .self::e((string)$case['review_status']).'</td>'
+                    .'<td>'.nl2br(self::e((string)$case['reason'])).'</td>'
+                    .'<td>'.self::e((string)$case['status']).' by actor #'
+                    .(int)$case['resolver_id'].'<br>'
+                    .nl2br(self::e((string)$case['resolution_note'])).'</td></tr>';
+            }
+            $html.='</tbody></table>';
+            if ($resolvedPage['next']!==null) {
+                $html.='<p><a href="/admin/moderation?takedown_resolved_before='.(int)$resolvedPage['next']
+                    .'">Older resolved creator takedowns</a></p>';
+            }
+            if ($resolvedBefore!==null) {
+                $html.='<p><a href="/admin/moderation">Back to newest resolved creator takedowns</a></p>';
+            }
+            if ($resolvedPage['items']===[]) $html.='<p>No resolved creator takedown cases.</p>';
+            $html.='</section>';
+        }
         $html.='<section class="panel"><h2>Create private content draft</h2><form method="post" action="/admin/moderation" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="new_draft">'
             .'<label for="content-title">Draft title</label><input id="content-title" name="title" maxlength="190" required>'
@@ -315,11 +421,17 @@ final class ModerationController
         foreach ($queue as $item) {
             $id=(int)$item['id'];
             $html.='<tr><td>'.$id.'</td><td>'.self::e((string)$item['title']).'</td><td>'.self::e((string)$item['status']).' / '.self::e((string)$item['review_status']).'</td>'
-                .'<td>'.self::e(self::evidenceSummary($item)).'</td><td>'.(int)($item['pending_images']??0).' pending</td><td>'.(int)$item['open_reports'].'</td><td><form method="post" action="/admin/moderation">'
-                .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="content_id" value="'.$id.'">'
-                .'<label>Decision<select name="action"><option value="quarantine">Quarantine</option><option value="reject">Reject</option></select></label>'
-                .'<label>Reason<input name="note" required minlength="10" maxlength="500" placeholder="Reason for review decision"></label>'
-                .'<button class="button-secondary">Record decision</button></form></td><td>';
+                .'<td>'.self::e(self::evidenceSummary($item)).'</td><td>'.(int)($item['pending_images']??0).' pending</td><td>'.(int)$item['open_reports'].'</td><td>';
+            if ($item['status']==='rejected') {
+                $html.='<span class="muted">Rejected; cannot return to quarantine.</span>';
+            } else {
+                $html.='<form method="post" action="/admin/moderation">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="content_id" value="'.$id.'">'
+                    .'<label>Decision<select name="action"><option value="quarantine">Quarantine</option><option value="reject">Reject</option></select></label>'
+                    .'<label>Reason<input name="note" required minlength="10" maxlength="500" placeholder="Reason for review decision"></label>'
+                    .'<button class="button-secondary">Record decision</button></form>';
+            }
+            $html.='</td><td>';
             if ($item['status']==='draft' && $item['visibility']==='private'
                 && $item['review_status']==='pending') {
                 $html.='<form method="post" action="/admin/moderation">'

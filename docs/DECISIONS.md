@@ -1,3 +1,9 @@
+## ADR — Creator takedowns are immediate, retained, and monotonic — 2026-12-01
+
+Treat a creator whole-content takedown as a restrictive case, never as an approval or reversible publication control. Require the active confirmed local creator, owned content bridge and exact plan revision under locks; retain the bounded private reason and quarantine content in the same transaction. Enforce one open case per plan in the database. A current moderator may only retain quarantine or reject content and media, with resolver/note/audit evidence. Do not offer restore, publish or silent physical deletion. The retained ledger supports local operational review but is not a legally approved erasure/retention, notice, appeal or response-SLA program; external policy and acceptance remain mandatory.
+
+---
+
 ## ADR — Private still images have no original-binary storage path — 2026-12-01
 
 Require complete GD JPEG/PNG/WebP decoding and encoding for administrator and creator moderation intake. Treat the uploaded container as untrusted input: bound its size and decoded dimensions, decode it, write a fresh same-format representation into owner-only private storage, flush it, and independently recheck the stored MIME, dimensions, byte limit and strict metadata-free container policy. Do not fall back to moving original bytes when codecs are absent; withhold the upload form and report the optional host capability instead. Re-encoding removes metadata and trailing polyglot payloads but is explicitly not antivirus, content classification, identity/consent verification or publishing authority.

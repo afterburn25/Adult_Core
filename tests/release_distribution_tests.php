@@ -58,6 +58,7 @@ try {
         'src/Media/PrivateMediaAudit.php','src/Media/ImageMetadataPolicy.php',
         'src/Media/ImageNormalizer.php',
         'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
+        'src/Creator/CreatorTakedownSchema.php','src/Creator/CreatorTakedownCases.php',
         'scripts/audit-private-media.php',
         'src/Verification/VerificationRegistry.php','src/Installer/InstallService.php',
         'src/Capability/PublicRootSafety.php','public/.htaccess',

@@ -1,3 +1,9 @@
+## Creator whole-content takedown case lifecycle — 2026-12-01
+
+Branch `feat/creator-takedown-cases` adds repeatable m24 `ac_creator_takedown_cases`, append-only signed database contract revision 3, and `CreatorTakedownCases`. An active confirmed local creator may open one case for the content mapped to an owned revision-matched plan; the transaction retains the private reason, immediately changes content to `quarantined / pending`, and appends `creator_takedown_requested`. The protected moderator queue can only retain quarantine or reject the content and all media, recording the resolver, note and audit. No transition restores, publishes or physically deletes. Setup, Site Health, unified ZIP inventory, cleanup order, focused checks, disposable MySQL/MariaDB and authenticated HTTP acceptance are updated. This is internal restrictive case handling, not complete legal erasure/retention, notice/appeal, external SLA or release acceptance. Gate 5 and all ten commercial gates remain open.
+
+---
+
 ## Private still-image normalization — 2026-12-01
 
 Branch `feat/private-image-normalization` adds `ImageNormalizer` and removes original-upload pass-through from creator and administrator moderation intake. Full GD JPEG/PNG/WebP decode/encode support is mandatory for these forms; output is capped at 8 MiB / 12 megapixels, owner-only, flushed, and revalidated for MIME, dimensions and metadata-free structure before the pending DB row is inserted. Focused CI uses metadata-bearing real images and confirms the private output omits their secret payload. This does not provide antivirus, provider evidence, approval/publication or Gate 5 closure.

@@ -11,6 +11,7 @@ use AdultCore\Creator\CreatorSchema;
 use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\Website\PageRepository;
@@ -227,6 +228,7 @@ final class SiteAdminController
             MembershipSchema::migrate($pdo);
             ModerationSchema::migrate($pdo);
             CreatorMediaSchema::migrate($pdo);
+            CreatorTakedownSchema::migrate($pdo);
             VerificationSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
@@ -268,6 +270,7 @@ final class SiteAdminController
             'Membership records'=>MembershipSchema::VERSION,
             'Moderation records'=>ModerationSchema::VERSION,
             'Private creator media intake'=>CreatorMediaSchema::VERSION,
+            'Retained creator takedown cases'=>CreatorTakedownSchema::VERSION,
             'Signed verification receipts'=>VerificationSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
