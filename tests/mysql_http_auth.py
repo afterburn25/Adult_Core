@@ -284,7 +284,8 @@ def main():
                    and '<td>Private page revision history</td><td>Installed</td>' in migrated_setup
                    and '<td>Local site identity</td><td>Installed</td>' in migrated_setup
                    and '<td>Private creator media intake</td><td>Installed</td>' in migrated_setup
-                   and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup)
+                   and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup
+                   and '<td>Signed exact-byte media scanning and controlled publication</td><td>Installed</td>' in migrated_setup)
             # Two independent staff sessions ensure a suspended-and-restored
             # moderator's OLD cookie stays revoked even without an intervening
             # HTTP request while the database account was suspended.
@@ -2795,6 +2796,18 @@ def main():
                    code == 200 and content_type.startswith('image/png')
                    and 'no-store' in cache_control
                    and png_bytes.startswith(b'\x89PNG\r\n\x1a\n'))
+            replaced_id=subprocess.check_output(
+                php_fixture+['replace-gallery-bytes'],cwd=root,text=True).strip()
+            ensure('Disposable safe replacement targeted the protected image',replaced_id==media_id)
+            code, _, _, replaced_bytes=req_binary('/media/'+media_id)
+            ensure('Safe but unscanned replacement bytes are denied on every delivery',
+                   code==404 and replaced_bytes==b'')
+            restored_id=subprocess.check_output(
+                php_fixture+['restore-gallery-bytes'],cwd=root,text=True).strip()
+            code, restored_type, _, restored_bytes=req_binary('/media/'+media_id)
+            ensure('Restored exact scanned bytes recover protected delivery',
+                   restored_id==media_id and code==200 and restored_type.startswith('image/png')
+                   and restored_bytes==png_bytes)
             lite_video_id=subprocess.check_output(php_fixture+['stage-lite-hls'],cwd=root,text=True).strip()
             ensure('Disposable Lite HLS metadata staged',re.fullmatch(r'[1-9][0-9]*',lite_video_id) is not None)
             code, lite_gallery=req('/members/library/'+gallery_id)

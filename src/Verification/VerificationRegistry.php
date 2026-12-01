@@ -32,14 +32,22 @@ final class VerificationRegistry
         $this->pdo->beginTransaction();
         try {
             // Lock the subject before checking the latest event, to serialize concurrent
-            // retries and revoke/verify ordering for the same identity.
+            // retries and revoke/verify ordering for the same identity. Performer
+            // events use content -> performer order, matching moderation publication.
             if ($claim['claim_type'] === 'member_age') {
                 $lock=$this->pdo->prepare("SELECT id FROM ac_users WHERE id=? AND role='member' FOR UPDATE");
                 $lock->execute([$claim['subject_id']]);
                 if (!$lock->fetchColumn()) throw new RuntimeException('Unknown member.');
             } else {
-                $lock=$this->pdo->prepare('SELECT id,content_id FROM ac_performer_records WHERE id=? FOR UPDATE');
-                $lock->execute([$claim['subject_id']]);
+                $lookup=$this->pdo->prepare('SELECT content_id FROM ac_performer_records WHERE id=?');
+                $lookup->execute([$claim['subject_id']]);
+                $contentId=(int)$lookup->fetchColumn();
+                if ($contentId<1) throw new RuntimeException('Unknown performer record.');
+                $contentLock=$this->pdo->prepare('SELECT id FROM ac_content WHERE id=? FOR UPDATE');
+                $contentLock->execute([$contentId]);
+                if (!$contentLock->fetchColumn()) throw new RuntimeException('Unknown performer record.');
+                $lock=$this->pdo->prepare('SELECT id,content_id FROM ac_performer_records WHERE id=? AND content_id=? FOR UPDATE');
+                $lock->execute([$claim['subject_id'],$contentId]);
                 $performer=$lock->fetch(PDO::FETCH_ASSOC);
                 if (!is_array($performer)) throw new RuntimeException('Unknown performer record.');
             }

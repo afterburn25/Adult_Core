@@ -236,6 +236,13 @@ if ($path === '/webhooks/verification') {
     exit;
 }
 
+// Exact-byte malware scan decisions are disabled until a private contracted
+// scanner adapter is configured. They never approve or publish media alone.
+if ($path === '/webhooks/media-scan') {
+    (new \AdultCore\Http\MediaScanWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
+
 // Licensed Pro HLS requests require a fresh member session, verified
 // performer/age/entitlement policy and authenticated private video bytes.
 // This is not a shareable media URL; each segment is checked independently.

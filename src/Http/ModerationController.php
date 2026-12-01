@@ -11,6 +11,8 @@ use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanRegistry;
+use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Media\PrivateMedia;
 use AdultCore\Membership\TierCatalog;
 use AdultCore\UI\Layout;
@@ -18,7 +20,7 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
-/** Admin-only quarantine and report triage. Does not approve or publish media. */
+/** Moderation plus owner/admin-only scan-bound first publication. */
 final class ModerationController
 {
     private string $currentRole='admin';
@@ -121,8 +123,15 @@ final class ModerationController
             foreach ($record['images'] as $media) {
                 $mediaId=(int)$media['id'];
                 $stateLabel=self::e((string)$media['review_status']);
+                $scanFresh=MediaScanRegistry::receiptFresh([
+                    'decision'=>$media['scan_decision']??null,
+                    'definitions_at'=>$media['scan_definitions_at']??null,
+                    'occurred_at'=>$media['scan_occurred_at']??null,
+                ]);
                 $html.='<li>Image #'.$mediaId.' · '.self::e((string)$media['mime_type'])
-                    .' · '.$stateLabel;
+                    .' · '.$stateLabel.' · Scan: '
+                    .self::e($media['scan_decision']===null?'none':(string)$media['scan_decision'])
+                    .($media['scan_decision']==='clean' && !$scanFresh?' (expired)':'');
                 if ($allowPreview && $media['review_status']==='pending') {
                     $html.=' · <a href="/admin/moderation/image/'.$mediaId
                         .'" target="_blank" rel="noopener noreferrer">Inspect privately</a>';
@@ -176,6 +185,9 @@ final class ModerationController
             if ((int)$q->fetchColumn()!==1) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply additive database migrations</a> before using moderation.</p>');return;
             }
+            if (!MediaScanSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply signed media scan and controlled publication migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
@@ -210,6 +222,23 @@ final class ModerationController
                     $repo->rejectDraftImage(
                         self::positiveId($_POST['media_id']??null),$admin['id'],
                         self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='approve_draft_image') {
+                    $repo->approveDraftImage(
+                        self::positiveId($_POST['media_id']??null),$admin['id'],
+                        self::safeString($_POST['note']??null),new PrivateMedia($this->root)
+                    );
+                } elseif ($action==='approve_performer') {
+                    $repo->approvePerformerRecord(
+                        self::positiveId($_POST['performer_id']??null),$admin['id'],
+                        self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='publish_draft') {
+                    $repo->publishDraft(
+                        self::positiveId($_POST['content_id']??null),$admin['id'],
+                        self::safeString($_POST['expected_title']??null),
+                        self::safeString($_POST['visibility']??null),
+                        self::safeString($_POST['note']??null),new PrivateMedia($this->root)
                     );
                 } elseif ($action==='declare_performers') {
                     $repo->declarePerformers(self::positiveId($_POST['content_id']??null),$admin['id'],self::positiveId($_POST['performer_count']??null));
@@ -253,6 +282,25 @@ final class ModerationController
                 'Invalid moderation queue cursor.','Invalid private report queue cursor.',
                 'Invalid performer summary cursor.','Invalid pending image queue cursor.',
                 'Invalid audit history cursor.'];
+            $allowed=array_merge($allowed,[
+                'A current signed clean scan for the exact private image is required.',
+                'An open creator takedown blocks approval.',
+                'Invalid performer record.','Pending performer record not found.',
+                'Complete pending performer evidence is required.',
+                'Owner or administrator publication permission required.',
+                'Invalid controlled publication request.',
+                'Private draft changed or is not eligible for first publication.',
+                'Publication visibility does not match the draft tier.',
+                'An active paid tier is required for publication.',
+                'Open safety reports block publication.',
+                'An open creator takedown blocks publication.',
+                'Creator content ownership is unavailable.',
+                'Creator content must be submitted for moderation before publication.',
+                'A controlled gallery requires 1–40 reviewed images.',
+                'Every gallery image requires current scan and human approval.',
+                'A complete declared performer roster is required.',
+                'Every declared performer requires verified, consented human approval.',
+            ]);
             $allowed=array_merge($allowed,[
                 'Creator takedown schema update required.',
                 'Invalid creator takedown resolution.',
@@ -317,7 +365,7 @@ final class ModerationController
             $draftOptions.=$option;
             if ((int)$draft['expected_performers']===0) $rosterOptions.=$option;
         }
-        $html='<p class="intro">Private content stays unpublished until independent age, consent, and media review integrations are implemented. This panel supports draft preparation, quarantine, rejection, and report triage only. Closing a report does not restore content.</p>';
+        $html='<p class="intro">Private content can reach first publication only after exact-byte signed clean scans, independent performer assertions, separate owner/admin human approvals, and a final transactional recheck. Scanner callbacks never approve or publish. Quarantined content has no restore path here.</p>';
         if (($_GET['result']??'')==='saved') $html.='<p role="status">Moderation action recorded.</p>';
         if ($takedowns===null) {
             $html.='<section class="panel"><h2>Creator takedown cases</h2>'
@@ -421,7 +469,9 @@ final class ModerationController
         foreach ($queue as $item) {
             $id=(int)$item['id'];
             $html.='<tr><td>'.$id.'</td><td>'.self::e((string)$item['title']).'</td><td>'.self::e((string)$item['status']).' / '.self::e((string)$item['review_status']).'</td>'
-                .'<td>'.self::e(self::evidenceSummary($item)).'</td><td>'.(int)($item['pending_images']??0).' pending</td><td>'.(int)$item['open_reports'].'</td><td>';
+                .'<td>'.self::e(self::evidenceSummary($item)).'</td><td>'
+                .(int)($item['pending_images']??0).' pending / '
+                .(int)($item['approved_images']??0).' approved</td><td>'.(int)$item['open_reports'].'</td><td>';
             if ($item['status']==='rejected') {
                 $html.='<span class="muted">Rejected; cannot return to quarantine.</span>';
             } else {
@@ -430,6 +480,20 @@ final class ModerationController
                     .'<label>Decision<select name="action"><option value="quarantine">Quarantine</option><option value="reject">Reject</option></select></label>'
                     .'<label>Reason<input name="note" required minlength="10" maxlength="500" placeholder="Reason for review decision"></label>'
                     .'<button class="button-secondary">Record decision</button></form>';
+            }
+            if ($item['status']==='draft' && $item['visibility']==='private'
+                && $item['review_status']==='pending'
+                && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $publicationVisibility=$item['tier_id']===null?'members':'paid';
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="publish_draft">'
+                    .'<input type="hidden" name="content_id" value="'.$id.'">'
+                    .'<input type="hidden" name="expected_title" value="'.self::e((string)$item['title']).'">'
+                    .'<input type="hidden" name="visibility" value="'.$publicationVisibility.'">'
+                    .'<label>Publication review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<label><input type="checkbox" required> Confirm every current scan, performer approval, report and takedown state must pass again.</label>'
+                    .'<button class="install-button">Publish to authorized '.$publicationVisibility.' library</button></form>';
             }
             $html.='</td><td>';
             if ($item['status']==='draft' && $item['visibility']==='private'
@@ -489,21 +553,36 @@ final class ModerationController
         if ($imageBefore===false) throw new RuntimeException('Invalid pending image queue cursor.');
         $images=$repo->pendingDraftImagesPage($imageBefore);
         $html.='<section class="panel"><h2>Pending private draft images</h2>'
-            .'<p>Previews require moderator sign-in and can be viewed only while the draft remains unpublished. '
-            .'Previewing a staged image never constitutes consent, approval, or publication.</p><ul>';
+            .'<p>Previews require moderator sign-in. A contracted scanner callback is matched to the exact current bytes, then an owner/admin must review separately. Neither step publishes the gallery.</p><ul>';
         foreach ($images['items'] as $image) {
             $id=(int)$image['id'];
+            $scanFresh=MediaScanRegistry::receiptFresh([
+                'decision'=>$image['scan_decision']??null,
+                'definitions_at'=>$image['scan_definitions_at']??null,
+                'occurred_at'=>$image['scan_occurred_at']??null,
+            ]);
             $html.='<li>Draft #'.(int)$image['content_id'].' — '
                 .self::e((string)$image['title']).' ('.self::e((string)$image['mime_type']).') '
                 .'<a href="/admin/moderation/image/'.$id.'" target="_blank" rel="noopener noreferrer">'
-                .'Review pending image #'.$id.'</a>'
+                .'Review pending image #'.$id.'</a> · Latest scan: '
+                .self::e($image['scan_decision']===null?'none':(string)$image['scan_decision'])
+                .($image['scan_decision']==='clean' && !$scanFresh?' (expired)':'')
                 .'<form method="post" action="/admin/moderation" class="install-form">'
                 .'<input type="hidden" name="csrf" value="'.$csrf.'">'
                 .'<input type="hidden" name="action" value="reject_draft_image">'
                 .'<input type="hidden" name="media_id" value="'.$id.'">'
                 .'<label>Rejection reason<input name="note" minlength="10" maxlength="500" required'
                 .' placeholder="Reason image cannot be accepted"></label>'
-                .'<button class="button-secondary">Reject this pending image</button></form></li>';
+                .'<button class="button-secondary">Reject this pending image</button></form>';
+            if ($scanFresh && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="approve_draft_image">'
+                    .'<input type="hidden" name="media_id" value="'.$id.'">'
+                    .'<label>Human review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<button class="button-secondary">Approve currently scanned image</button></form>';
+            }
+            $html.='</li>';
         }
         $html.='</ul>';
         if ($images['next']!==null) {
@@ -528,10 +607,24 @@ final class ModerationController
         if ($performerBefore===false) throw new RuntimeException('Invalid performer summary cursor.');
         $performers=$repo->performerQueuePage($performerBefore);
         $html.='<section class="panel"><h2>Performer verification records</h2>'
-            .'<p class="muted">Read-only provider assertion status. No local approval, document upload or consent override.</p>'
-            .'<table class="page-table"><thead><tr><th>Record ID</th><th>Content ID</th><th>Identity</th><th>Consent</th><th>Review</th></tr></thead><tbody>';
+            .'<p class="muted">Provider assertions cannot self-approve. Owner/admin review is available only after both age and consent assertions exist; no document upload or local consent override is provided.</p>'
+            .'<table class="page-table"><thead><tr><th>Record ID</th><th>Content ID</th><th>Identity</th><th>Consent</th><th>Review</th><th>Human approval</th></tr></thead><tbody>';
         foreach ($performers['items'] as $record) {
-            $html.='<tr><td>'.(int)$record['id'].'</td><td>'.(int)$record['content_id'].'</td><td>'.($record['verified_at']===null?'Pending':'Assertion received').'</td><td>'.($record['consent_at']===null?'Pending':'Assertion received').'</td><td>'.self::e((string)$record['review_status']).'</td></tr>';
+            $performerId=(int)$record['id'];
+            $html.='<tr><td>'.$performerId.'</td><td>'.(int)$record['content_id'].'</td><td>'.($record['verified_at']===null?'Pending':'Assertion received').'</td><td>'.($record['consent_at']===null?'Pending':'Assertion received').'</td><td>'.self::e((string)$record['review_status']).'</td><td>';
+            if ($record['review_status']==='pending' && $record['verified_at']!==null
+                && $record['consent_at']!==null
+                && RolePolicy::allows($this->currentRole,'content.publish')) {
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="approve_performer">'
+                    .'<input type="hidden" name="performer_id" value="'.$performerId.'">'
+                    .'<label>Evidence review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<button class="button-secondary">Approve evidence record</button></form>';
+            } else {
+                $html.='<span class="muted">Not eligible</span>';
+            }
+            $html.='</td></tr>';
         }
         $html.='</tbody></table>';
         if ($performers['next']!==null) {
@@ -606,7 +699,7 @@ final class ModerationController
             }
             $html.='<p><a href="/admin/moderation">Close history</a></p></section>';
         }
-        $html.='<p class="muted">Review actions are appended to the private ac_moderation_actions audit table. Draft images can be staged privately but remain pending and unpublished. Identity documents and performer verification evidence are never accepted by this admin page.</p>';
+        $html.='<p class="muted">Human review and publication actions are appended to the private audit table. Scanner and verification callbacks use separate immutable receipt ledgers. Raw identity documents are never accepted by this page.</p>';
         return $html;
     }
 
@@ -623,7 +716,7 @@ final class ModerationController
         if ($evidenced < $expected) {
             return sprintf('Pending evidence (%d of %d reviewed)', $evidenced, $expected);
         }
-        return sprintf('Evidence recorded (%d of %d) — independent approval still required', $evidenced, $expected);
+        return sprintf('Provider assertions and human review complete (%d of %d)', $evidenced, $expected);
     }
 
     private function render(int $code,string $title,string $body): void

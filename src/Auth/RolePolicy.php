@@ -8,8 +8,8 @@ namespace AdultCore\Auth;
 final class RolePolicy
 {
     private const PERMISSIONS = [
-        'owner' => ['admin.access', 'admin.dashboard.view', 'site.settings.manage', 'modules.manage', 'members.manage', 'content.moderate'],
-        'admin' => ['admin.access', 'admin.dashboard.view', 'site.settings.manage', 'modules.manage', 'members.manage', 'content.moderate'],
+        'owner' => ['admin.access', 'admin.dashboard.view', 'site.settings.manage', 'modules.manage', 'members.manage', 'content.moderate', 'content.publish'],
+        'admin' => ['admin.access', 'admin.dashboard.view', 'site.settings.manage', 'modules.manage', 'members.manage', 'content.moderate', 'content.publish'],
         'moderator' => ['admin.access', 'content.moderate'],
         'member' => [],
     ];

@@ -24,7 +24,7 @@ POST JSON (max 8 KiB) to `/webhooks/verification`, with `X-AC-Timestamp: <Unix s
 ```
 
 - `claim_type`: `member_age`, `performer_age`, or `performer_consent`.
-- `subject_id`: an existing member ID or an existing **individual performer record ID**, not a content ID. The site admin may declare a private roster in `/admin/moderation` but cannot mark that evidence approved.
+- `subject_id`: an existing member ID or an existing **individual performer record ID**, not a content ID. The site admin may declare a private roster in `/admin/moderation`. After m25, an owner/admin may separately mark a record reviewed only when both provider assertions exist; the operator cannot create those assertions through the moderation UI.
 - `decision`: `verified` or `revoked`; use revocations to immediately remove prior assertions and re-quarantine affected media.
 - `occurred_at`: provider event UNIX time, no more than one day old or five minutes in the future. Events are applied only if newer than the last event for that subject and claim type; duplicate event IDs are idempotent. Provider reference is stored as SHA-256 only.
 
@@ -32,9 +32,9 @@ POST JSON (max 8 KiB) to `/webhooks/verification`, with `X-AC-Timestamp: <Unix s
 
 ## Fail-closed semantics
 
-`VerificationSchema` adds `ac_verification_receipts` and `ac_content.expected_performers` via additive `/admin/setup` migration. An unknown expected performer count (0) or mismatch with fully approved performer records **denies protected media access**. New roster records begin pending. Verification callbacks do **not** activate members, approve content, approve performer records, or publish media.
+`VerificationSchema` adds `ac_verification_receipts` and `ac_content.expected_performers` via additive `/admin/setup` migration. An unknown expected performer count (0) or mismatch with fully approved performer records **denies protected media access**. New roster records begin pending. Verification callbacks do **not** activate members, approve content, approve performer records, or publish media. m25 adds a separate owner/admin human-review step and fail-closed first-publication transaction; neither can manufacture missing provider assertions.
 
-Age assertion revocation removes the prior `ac_age_verifications` row; performer assertion changes reset record review status to `pending`, invalidate media review, and quarantine already published content. Moderation reports remain independent blockers. Only a separately built and legally reviewed approval flow could ever publish real adult media.
+Age assertion revocation removes the prior `ac_age_verifications` row; performer assertion changes reset record review status to `pending`, invalidate media review, and quarantine already published content. Moderation reports remain independent blockers. The m25 first-publication flow consumes these assertions only after separate review; real adult deployment still requires contracted providers, legal review and external acceptance.
 
 ## Tests
 

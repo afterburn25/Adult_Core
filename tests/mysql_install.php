@@ -62,6 +62,9 @@ use AdultCore\Membership\MemberLibrary;
 use AdultCore\Membership\TierCatalog;
 use AdultCore\Membership\MemberSubscriptionSummary;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanSchema;
+use AdultCore\Moderation\MediaScanRegistry;
+use AdultCore\Media\PrivateMedia;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\VerificationRegistry;
 use AdultCore\Moderation\ModerationRepository;
@@ -1134,6 +1137,8 @@ try {
     CreatorMediaSchema::migrate($pdo);
     CreatorTakedownSchema::migrate($pdo);
     CreatorTakedownSchema::migrate($pdo);
+    MediaScanSchema::migrate($pdo);
+    MediaScanSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1144,6 +1149,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_takedown_cases'")->fetchColumn()!==1) {
         throw new RuntimeException('Retained creator takedown case ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m25_signed_media_scan_publication_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_media_scan_receipts'")->fetchColumn()!==1) {
+        throw new RuntimeException('Signed media scan ledger was not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -2356,6 +2367,151 @@ try {
     if ($draftRow['status']!=='draft' || $draftRow['visibility']!=='private' || $draftRow['review_status']!=='pending') {
         throw new RuntimeException('New content draft was published.');
     }
+
+    // Signed scanner evidence is tied to exact bytes, remains separate from
+    // human review, and is rechecked transactionally at first publication.
+    $scanDraft=$moderation->createDraft('Controlled scanned gallery',(int)$valid['id']);
+    $scanPerformers=$moderation->declarePerformers($scanDraft,(int)$valid['id'],1);
+    $scanPerformer=$scanPerformers[0];
+    $performerAge=['event_id'=>'scanpub_perf_age_001','claim_type'=>'performer_age',
+        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-age-ref',
+        'occurred_at'=>time()-20];
+    $performerConsent=['event_id'=>'scanpub_perf_consent_001','claim_type'=>'performer_consent',
+        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-consent-ref',
+        'occurred_at'=>time()-19];
+    if (!$registry->apply('approved_test',$performerAge)
+        || !$registry->apply('approved_test',$performerConsent)) {
+        throw new RuntimeException('Independent performer assertions were not recorded for controlled publication.');
+    }
+    $privateDir=$root.'/storage/private-media';
+    if (!is_dir($privateDir) && !mkdir($privateDir,0700,true)) {
+        throw new RuntimeException('Could not create disposable private media directory.');
+    }
+    chmod($privateDir,0700);
+    $scanKey=bin2hex(random_bytes(20));
+    $scanPath=$privateDir.'/'.$scanKey.'.bin';
+    $image=imagecreatetruecolor(2,2);
+    if ($image===false) throw new RuntimeException('Could not create disposable scan image.');
+    imagefill($image,0,0,imagecolorallocate($image,20,40,60));
+    if (!imagepng($image,$scanPath)) throw new RuntimeException('Could not write disposable scan image.');
+    imagedestroy($image);
+    chmod($scanPath,0600);
+    $scanBytes=(string)file_get_contents($scanPath);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','pending')")->execute([$scanDraft,$scanKey]);
+    $scanMedia=(int)$pdo->lastInsertId();
+    $scanRegistry=new MediaScanRegistry($pdo,new PrivateMedia($root));
+    $cleanScan=['event_id'=>'clean_scan_event_0001','media_id'=>$scanMedia,'decision'=>'clean',
+        'object_sha256'=>hash('sha256',$scanBytes),'reference'=>'scanner-job-reference-0001',
+        'engine'=>'Approved Engine','engine_version'=>'1.2.3','definitions_at'=>time()-120,
+        'occurred_at'=>time()-10];
+    if (!$scanRegistry->apply('approved_scanner',$cleanScan)
+        || $scanRegistry->apply('approved_scanner',$cleanScan)) {
+        throw new RuntimeException('Signed clean scan event was not idempotent.');
+    }
+    $conflictingScan=array_replace($cleanScan,['decision'=>'infected']);
+    try {
+        $scanRegistry->apply('approved_scanner',$conflictingScan);
+        throw new RuntimeException('Conflicting scanner event ID was accepted.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Conflicting scanner event ID was accepted.') throw $e;
+    }
+    try {
+        $moderation->approveDraftImage($scanMedia,$moderatorId,
+            'Moderator must not hold publication authority.',new PrivateMedia($root));
+        throw new RuntimeException('Moderator approved a scanned image.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator approved a scanned image.') throw $e;
+    }
+    file_put_contents($scanPath,$scanBytes.'tamper');
+    try {
+        $moderation->approveDraftImage($scanMedia,(int)$valid['id'],
+            'Exact-byte mismatch must refuse this approval.',new PrivateMedia($root));
+        throw new RuntimeException('Tampered bytes passed scan-bound approval.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Tampered bytes passed scan-bound approval.') throw $e;
+    }
+    file_put_contents($scanPath,$scanBytes);
+    chmod($scanPath,0600);
+    $moderation->approveDraftImage($scanMedia,(int)$valid['id'],
+        'Current exact bytes and clean scanner evidence were reviewed.',new PrivateMedia($root));
+    $moderation->approvePerformerRecord($scanPerformer,(int)$valid['id'],
+        'Independent age and consent assertions were reviewed together.');
+    try {
+        $moderation->publishDraft($scanDraft,$moderatorId,'Controlled scanned gallery','members',
+            'Moderator must not publish this gallery.',new PrivateMedia($root));
+        throw new RuntimeException('Moderator published controlled content.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator published controlled content.') throw $e;
+    }
+    $moderation->publishDraft($scanDraft,(int)$valid['id'],'Controlled scanned gallery','members',
+        'Final owner review confirmed current scans, consent, reports and takedowns.',
+        new PrivateMedia($root));
+    $scanState=$pdo->query("SELECT status,visibility,review_status FROM ac_content WHERE id={$scanDraft}")
+        ->fetch(PDO::FETCH_ASSOC);
+    if ($scanState!==['status'=>'published','visibility'=>'members','review_status'=>'approved']
+        || !$policy->canView((int)$member['id'],$scanDraft)
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$scanDraft} AND action IN ('image_approved','performer_approved','content_published')")
+            ->fetchColumn()!==3) {
+        throw new RuntimeException('Controlled first publication did not preserve required state and audit.');
+    }
+    $infectedScan=array_replace($cleanScan,[
+        'event_id'=>'infected_scan_event_0002','decision'=>'infected',
+        'reference'=>'scanner-job-reference-0002','occurred_at'=>time(),
+    ]);
+    if (!$scanRegistry->apply('approved_scanner',$infectedScan)) {
+        throw new RuntimeException('Later infected scanner decision was not recorded.');
+    }
+    $scanState=$pdo->query("SELECT status,review_status FROM ac_content WHERE id={$scanDraft}")
+        ->fetch(PDO::FETCH_ASSOC);
+    if ($scanState!==['status'=>'quarantined','review_status'=>'pending']
+        || $pdo->query("SELECT review_status FROM ac_media WHERE id={$scanMedia}")->fetchColumn()!=='rejected'
+        || $policy->canView((int)$member['id'],$scanDraft)) {
+        throw new RuntimeException('Later infected decision failed to quarantine and revoke delivery.');
+    }
+
+    // A creator may still withdraw the submitted plan after a separately
+    // controlled first publication. Delivery must close in that same
+    // transaction before the plan becomes editable again.
+    $publishedPlan=$creators->saveDraft((int)$member['id'],null,null,
+        'Published withdrawal fixture',
+        'A mapped submitted plan used to prove that withdrawal revokes live delivery first.');
+    $textReview->submit((int)$member['id'],$publishedPlan,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Mapped published withdrawal','published','members','approved',1,1,UTC_TIMESTAMP())");
+    $publishedWithdrawalContent=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$publishedPlan,$publishedWithdrawalContent]);
+    $pdo->prepare("INSERT INTO ac_media
+        (content_id,private_storage_key,mime_type,review_status) VALUES
+        (?,?,'image/png','approved'),(?,?,'image/png','rejected')")->execute([
+            $publishedWithdrawalContent,bin2hex(random_bytes(20)),
+            $publishedWithdrawalContent,bin2hex(random_bytes(20)),
+        ]);
+    $textReview->withdraw((int)$member['id'],$publishedPlan,2);
+    $q=$pdo->prepare('SELECT status,revision FROM ac_creator_drafts WHERE id=?');
+    $q->execute([$publishedPlan]);
+    $withdrawnPublishedPlan=$q->fetch(PDO::FETCH_ASSOC);
+    $withdrawnPublishedContent=$pdo->query("SELECT status,visibility,review_status
+        FROM ac_content WHERE id={$publishedWithdrawalContent}")->fetch(PDO::FETCH_ASSOC);
+    $withdrawnMedia=$pdo->query("SELECT review_status FROM ac_media
+        WHERE content_id={$publishedWithdrawalContent} ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
+    if (!is_array($withdrawnPublishedPlan)
+        || $withdrawnPublishedPlan['status']!=='private'
+        || (int)$withdrawnPublishedPlan['revision']!==3
+        || $withdrawnPublishedContent!==[
+            'status'=>'quarantined','visibility'=>'members','review_status'=>'pending',
+        ]
+        || $withdrawnMedia!==['pending','rejected']
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$publishedWithdrawalContent} AND actor_id=".(int)$member['id']."
+                AND action='creator_plan_withdrawn'")->fetchColumn()!==1) {
+        throw new RuntimeException('Creator plan withdrawal failed to quarantine mapped publication atomically.');
+    }
+
     $moderation->submitReport((int)$member['id'],$contentId,'Possible consent concern requiring review.');
     if ($policy->canView($member['id'],$contentId)) throw new RuntimeException('Reported content still authorized.');
     $q=$pdo->prepare("SELECT status,review_status FROM ac_content WHERE id=?");
@@ -3208,7 +3364,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

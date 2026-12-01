@@ -57,6 +57,13 @@ Visual Design Studio accepts only small verified PNG/WebP/JPEG uploads under an 
 ## Member email ownership (0.8.3-dev)
 
 `ac_member_email_confirmations` stores only SHA-256 token hashes, never the plaintext link secret. Token TTL is 30 minutes, resend cooldown 5 minutes, and consuming POST requires a member-session CSRF token. A GET from an email scanner is side-effect free. Email sender address and HTTPS base URL come from a private site-operator config, not the Host header. Private content is denied if member email ownership is not confirmed. This is **not adult age/identity verification**. The native PHP mail transport and mail deliverability have NOT been tested in production.
+## m25 signed scanner and first-publication security boundary
+
+- `/webhooks/media-scan` is disabled by default, HTTPS-only, payload-bounded, HMAC-authenticated and configured only through ignored private `config/media-scan.php`. It stores a hashed provider reference, not the raw scanner payload.
+- A receipt is accepted only when its signed SHA-256 matches the locked current private file. Latest-event ordering spans providers; duplicate event IDs must be byte-semantically identical, and stale engine definitions are refused.
+- Scanner evidence never sets `approved`. Owner/admin human review is separate; moderators and members lack `content.publish`. First publication rechecks exact bytes, safe image structure, all performer evidence, reports, takedowns, creator submission, tiers and role under database locks. Every protected image response re-hashes the file against the latest clean receipt, so post-publication replacement fails closed.
+- An infected decision rejects the asset and quarantines published content. There is deliberately no automatic restore. This does not certify an engine or adapter, replace provider/legal review, or close Gate 5.
+
 ## 0.8.2-dev notes — proof of age, consent and release security
 
 - New `SignedAssertion` requires HMAC with five-minute freshness, limited canonical claims, 24h event recency and replay/out-of-order protection. The generic contract is **not a certified provider integration**; enabling requires a contracted provider and a reviewed, private adapter. No raw ID documents or biometrics are collected.

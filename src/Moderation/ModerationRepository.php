@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace AdultCore\Moderation;
 
+use AdultCore\Auth\RolePolicy;
 use AdultCore\Media\PrivateMedia;
 use PDO;
 use RuntimeException;
 use Throwable;
 
-/** Quarantine-first moderation. There is deliberately NO approve/publish endpoint. */
+/** Quarantine-first moderation with separately gated exact-evidence publication. */
 final class ModerationRepository
 {
     public function __construct(private readonly PDO $pdo) {}
@@ -179,6 +180,213 @@ final class ModerationRepository
         }
     }
 
+    /** Human approval after a current signed clean scan; never publishes alone. */
+    public function approveDraftImage(
+        int $mediaId,
+        int $actorId,
+        string $note,
+        PrivateMedia $storage,
+    ): void {
+        if ($mediaId<1) throw new RuntimeException('Invalid record ID.');
+        $note=self::validateNote($note);
+        $this->pdo->beginTransaction();
+        try {
+            $this->requirePublisher($actorId);
+            $lookup=$this->pdo->prepare('SELECT content_id FROM ac_media WHERE id=?');
+            $lookup->execute([$mediaId]);
+            $contentId=(int)$lookup->fetchColumn();
+            if ($contentId<1) throw new RuntimeException('Pending private draft image not found.');
+            $q=$this->pdo->prepare('SELECT status,visibility,review_status FROM ac_content WHERE id=? FOR UPDATE');
+            $q->execute([$contentId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            $q=$this->pdo->prepare('SELECT private_storage_key,mime_type,review_status
+                FROM ac_media WHERE id=? AND content_id=? FOR UPDATE');
+            $q->execute([$mediaId,$contentId]);
+            $media=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || !is_array($media)
+                || $content['status']!=='draft' || $content['visibility']!=='private'
+                || $content['review_status']!=='pending' || $media['review_status']!=='pending'
+                || !PrivateMedia::validMime((string)$media['mime_type'])) {
+                throw new RuntimeException('Pending private draft image not found.');
+            }
+            if (!(new MediaScanRegistry($this->pdo,$storage))->currentlyClean(
+                $mediaId,(string)$media['private_storage_key'],(string)$media['mime_type'])) {
+                throw new RuntimeException('A current signed clean scan for the exact private image is required.');
+            }
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_creator_takedown_cases
+                WHERE content_id=? AND status='open' AND active_token=1 LIMIT 1");
+            $q->execute([$contentId]);
+            if ($q->fetchColumn()) throw new RuntimeException('An open creator takedown blocks approval.');
+            $this->pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")
+                ->execute([$mediaId]);
+            $this->audit($contentId,null,$actorId,'image_approved',$note);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
+    /** Human review of independently asserted age and consent evidence. */
+    public function approvePerformerRecord(int $performerId,int $actorId,string $note): void
+    {
+        if ($performerId<1) throw new RuntimeException('Invalid performer record.');
+        $note=self::validateNote($note);
+        $this->pdo->beginTransaction();
+        try {
+            $this->requirePublisher($actorId);
+            $lookup=$this->pdo->prepare('SELECT content_id FROM ac_performer_records WHERE id=?');
+            $lookup->execute([$performerId]);
+            $contentId=(int)$lookup->fetchColumn();
+            if ($contentId<1) throw new RuntimeException('Pending performer record not found.');
+            $q=$this->pdo->prepare('SELECT status,visibility,review_status FROM ac_content WHERE id=? FOR UPDATE');
+            $q->execute([$contentId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            $q=$this->pdo->prepare('SELECT verified_at,consent_at,review_status
+                FROM ac_performer_records WHERE id=? AND content_id=? FOR UPDATE');
+            $q->execute([$performerId,$contentId]);
+            $record=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || !is_array($record)
+                || $content['status']!=='draft' || $content['visibility']!=='private'
+                || $content['review_status']!=='pending' || $record['review_status']!=='pending'
+                || $record['verified_at']===null || $record['consent_at']===null) {
+                throw new RuntimeException('Complete pending performer evidence is required.');
+            }
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_creator_takedown_cases
+                WHERE content_id=? AND status='open' AND active_token=1 LIMIT 1");
+            $q->execute([$contentId]);
+            if ($q->fetchColumn()) throw new RuntimeException('An open creator takedown blocks approval.');
+            $this->pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")
+                ->execute([$performerId]);
+            $this->audit($contentId,null,$actorId,'performer_approved',$note);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
+    /**
+     * First publication only. Quarantined/rejected content must use a later,
+     * independently reviewed restoration workflow and cannot enter here.
+     */
+    public function publishDraft(
+        int $contentId,
+        int $actorId,
+        string $expectedTitle,
+        string $visibility,
+        string $note,
+        PrivateMedia $storage,
+    ): void {
+        if ($contentId<1 || !in_array($visibility,['members','paid'],true)) {
+            throw new RuntimeException('Invalid controlled publication request.');
+        }
+        $expectedTitle=self::validateTitle($expectedTitle);
+        $note=self::validateNote($note);
+        $this->pdo->beginTransaction();
+        try {
+            $this->requirePublisher($actorId);
+            // Creator operations lock plan -> takedown case -> content. Match
+            // that order so a concurrent withdrawal/takedown cannot race the
+            // final publication checks or deadlock with this transaction.
+            $q=$this->pdo->prepare('SELECT creator_draft_id FROM ac_creator_content
+                WHERE content_id=? LIMIT 1');
+            $q->execute([$contentId]);
+            $mappedDraft=$q->fetchColumn();
+            $creatorPlan=false;
+            if ($mappedDraft!==false) {
+                $mappedDraft=(int)$mappedDraft;
+                $q=$this->pdo->prepare('SELECT status FROM ac_creator_drafts WHERE id=? FOR UPDATE');
+                $q->execute([$mappedDraft]);
+                $creatorPlan=$q->fetchColumn();
+                if ($creatorPlan===false) {
+                    throw new RuntimeException('Creator content ownership is unavailable.');
+                }
+                $q=$this->pdo->prepare("SELECT id FROM ac_creator_takedown_cases
+                    WHERE creator_draft_id=? AND status='open' AND active_token=1
+                    LIMIT 1 FOR UPDATE");
+                $q->execute([$mappedDraft]);
+                if ($q->fetchColumn()!==false) {
+                    throw new RuntimeException('An open creator takedown blocks publication.');
+                }
+            }
+            $q=$this->pdo->prepare('SELECT title,status,visibility,review_status,tier_id,
+                requires_consent,expected_performers FROM ac_content WHERE id=? FOR UPDATE');
+            $q->execute([$contentId]);
+            $content=$q->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($content) || $content['status']!=='draft'
+                || $content['visibility']!=='private' || $content['review_status']!=='pending'
+                || (int)$content['requires_consent']!==1
+                || !hash_equals((string)$content['title'],$expectedTitle)) {
+                throw new RuntimeException('Private draft changed or is not eligible for first publication.');
+            }
+            $tierId=$content['tier_id']===null?null:(int)$content['tier_id'];
+            if (($visibility==='members' && $tierId!==null)
+                || ($visibility==='paid' && $tierId===null)) {
+                throw new RuntimeException('Publication visibility does not match the draft tier.');
+            }
+            if ($tierId!==null) {
+                $tier=$this->pdo->prepare('SELECT 1 FROM ac_membership_tiers WHERE id=? AND is_active=1 LIMIT 1');
+                $tier->execute([$tierId]);
+                if (!$tier->fetchColumn()) throw new RuntimeException('An active paid tier is required for publication.');
+            }
+            $q=$this->pdo->prepare("SELECT 1 FROM ac_content_reports WHERE content_id=? AND status='open' LIMIT 1");
+            $q->execute([$contentId]);
+            if ($q->fetchColumn()) throw new RuntimeException('Open safety reports block publication.');
+            if ($creatorPlan!==false && $creatorPlan!=='submitted') {
+                throw new RuntimeException('Creator content must be submitted for moderation before publication.');
+            }
+
+            $q=$this->pdo->prepare('SELECT id,private_storage_key,mime_type,review_status
+                FROM ac_media WHERE content_id=? ORDER BY id ASC FOR UPDATE');
+            $q->execute([$contentId]);
+            $media=$q->fetchAll(PDO::FETCH_ASSOC);
+            if ($media===[] || count($media)>40) {
+                throw new RuntimeException('A controlled gallery requires 1–40 reviewed images.');
+            }
+            $scans=new MediaScanRegistry($this->pdo,$storage);
+            foreach ($media as $asset) {
+                if ($asset['review_status']!=='approved'
+                    || !PrivateMedia::validMime((string)$asset['mime_type'])
+                    || !$scans->currentlyClean((int)$asset['id'],(string)$asset['private_storage_key'],
+                        (string)$asset['mime_type'])) {
+                    throw new RuntimeException('Every gallery image requires current scan and human approval.');
+                }
+            }
+
+            $expected=(int)$content['expected_performers'];
+            if ($expected<1 || $expected>20) {
+                throw new RuntimeException('A complete declared performer roster is required.');
+            }
+            $q=$this->pdo->prepare('SELECT id,review_status,verified_at,consent_at
+                FROM ac_performer_records WHERE content_id=? ORDER BY id ASC FOR UPDATE');
+            $q->execute([$contentId]);
+            $performers=$q->fetchAll(PDO::FETCH_ASSOC);
+            $complete=count($performers)===$expected;
+            foreach ($performers as $performer) {
+                if ($performer['review_status']!=='approved'
+                    || $performer['verified_at']===null || $performer['consent_at']===null) {
+                    $complete=false;
+                    break;
+                }
+            }
+            if (!$complete) {
+                throw new RuntimeException('Every declared performer requires verified, consented human approval.');
+            }
+            $q=$this->pdo->prepare("UPDATE ac_content SET status='published',visibility=?,review_status='approved'
+                WHERE id=? AND status='draft' AND visibility='private' AND review_status='pending' AND title=?");
+            $q->execute([$visibility,$contentId,$expectedTitle]);
+            if ($q->rowCount()!==1) {
+                throw new RuntimeException('Private draft changed or is not eligible for first publication.');
+            }
+            $this->audit($contentId,null,$actorId,'content_published',$note);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
     /**
      * Stage an actual HTTP-uploaded image in a strictly private, unpublished
      * draft. Its DB record stays pending; no member/media route can serve it.
@@ -301,7 +509,13 @@ final class ModerationRepository
         if ($before!==null && $before<1) {
             throw new RuntimeException('Invalid pending image queue cursor.');
         }
-        $sql="SELECT m.id,m.content_id,c.title,m.mime_type
+        $sql="SELECT m.id,m.content_id,c.title,m.mime_type,
+            (SELECT s.decision FROM ac_media_scan_receipts s WHERE s.media_id=m.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_decision,
+            (SELECT s.definitions_at FROM ac_media_scan_receipts s WHERE s.media_id=m.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_definitions_at,
+            (SELECT s.occurred_at FROM ac_media_scan_receipts s WHERE s.media_id=m.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_occurred_at
             FROM ac_media m JOIN ac_content c ON c.id=m.content_id
             WHERE m.review_status='pending' AND c.status='draft'
                 AND c.visibility='private' AND c.review_status='pending'";
@@ -332,7 +546,13 @@ final class ModerationRepository
         $q->execute([$contentId]);
         $content=$q->fetch(PDO::FETCH_ASSOC);
         if (!is_array($content)) return null;
-        $q=$this->pdo->prepare("SELECT id,mime_type,review_status
+        $q=$this->pdo->prepare("SELECT id,mime_type,review_status,
+            (SELECT s.decision FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_decision,
+            (SELECT s.definitions_at FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_definitions_at,
+            (SELECT s.occurred_at FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_occurred_at
             FROM ac_media WHERE content_id=? ORDER BY id ASC LIMIT 80");
         $q->execute([$contentId]);
         $images=$q->fetchAll(PDO::FETCH_ASSOC);
@@ -395,6 +615,7 @@ final class ModerationRepository
                 AND p.review_status='approved' AND p.verified_at IS NOT NULL
                 AND p.consent_at IS NOT NULL) AS evidenced_performers,
             (SELECT COUNT(*) FROM ac_media m WHERE m.content_id=c.id AND m.review_status='pending') AS pending_images,
+            (SELECT COUNT(*) FROM ac_media m WHERE m.content_id=c.id AND m.review_status='approved') AS approved_images,
             (SELECT COUNT(*) FROM ac_content_reports r WHERE r.content_id=c.id AND r.status='open') AS open_reports
             FROM ac_content c";
         $q=$this->pdo->prepare($sql.($before===null?'':' WHERE c.id<?')
@@ -416,6 +637,7 @@ final class ModerationRepository
                 AND p.review_status='approved' AND p.verified_at IS NOT NULL
                 AND p.consent_at IS NOT NULL) AS evidenced_performers,
             (SELECT COUNT(*) FROM ac_media m WHERE m.content_id=c.id AND m.review_status='pending') AS pending_images,
+            (SELECT COUNT(*) FROM ac_media m WHERE m.content_id=c.id AND m.review_status='approved') AS approved_images,
             (SELECT COUNT(*) FROM ac_content_reports r WHERE r.content_id=c.id AND r.status='open') AS open_reports
             FROM ac_content c ORDER BY c.id DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -591,9 +813,20 @@ final class ModerationRepository
     private function requireModerator(int $id): void
     {
         if ($id < 1) throw new RuntimeException('Administrator privileges required.');
-        $q=$this->pdo->prepare("SELECT role FROM ac_users WHERE id=? AND status='active' LIMIT 1");
+        $q=$this->pdo->prepare("SELECT role FROM ac_users
+            WHERE id=? AND status='active' LIMIT 1 FOR UPDATE");
         $q->execute([$id]);
         if (!in_array($q->fetchColumn(), ['admin','owner','moderator'], true)) throw new RuntimeException('Administrator privileges required.');
+    }
+
+    private function requirePublisher(int $id): void
+    {
+        if ($id<1) throw new RuntimeException('Owner or administrator publication permission required.');
+        $q=$this->pdo->prepare("SELECT role FROM ac_users WHERE id=? AND status='active' LIMIT 1");
+        $q->execute([$id]);
+        if (!RolePolicy::allows((string)$q->fetchColumn(),'content.publish')) {
+            throw new RuntimeException('Owner or administrator publication permission required.');
+        }
     }
 
     private function audit(int $contentId, ?int $reportId, int $actorId, string $action, string $note): void

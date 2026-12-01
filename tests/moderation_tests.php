@@ -41,7 +41,7 @@ expect(str_contains($summary->invoke(null,['expected_performers'=>2,'recorded_pe
 expect(str_contains($summary->invoke(null,['expected_performers'=>2,'recorded_performers'=>2,'evidenced_performers'=>1]),
     'Pending evidence'), 'Missing verified consent remains pending');
 expect(str_contains($summary->invoke(null,['expected_performers'=>2,'recorded_performers'=>2,'evidenced_performers'=>2]),
-    'independent approval still required'), 'Complete local evidence cannot self-certify publication');
+    'human review complete'), 'Complete provider assertions and human review are distinguished');
 foreach (['','  ',str_repeat('a',191),"unsafe\0title"] as $title) {
     try { ModerationRepository::validateTitle($title);throw new RuntimeException('accepted'); }
     catch (RuntimeException $e) { expect($e->getMessage()!=='accepted','Bad title blocked'); }

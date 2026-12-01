@@ -23,6 +23,7 @@ use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Creator\CreatorSchema;
 use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
@@ -89,6 +90,7 @@ final class SiteHealth
             CreatorSchema::VERSION,CreatorReviewSchema::VERSION,
             CreatorFeedbackSchema::VERSION,CreatorMediaSchema::VERSION,
             CreatorTakedownSchema::VERSION,
+            MediaScanSchema::VERSION,
             DesignSchema::VERSION,
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,

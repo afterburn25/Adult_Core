@@ -1,3 +1,9 @@
+## Signed exact-byte scanning and controlled first publication (Gate 5 development)
+
+Additive m25 retains signed scanner decisions for the exact SHA-256 of each private image. Scanner evidence never approves media: a separate owner/admin human review is required for every clean image and every independently asserted performer record. First publication re-locks and re-hashes the complete gallery, then refuses incomplete consent, unsupported or stale media, open reports/takedowns, mismatched tiers, creator plans that were not submitted, and moderator/member actors. A later infected decision immediately rejects the asset and quarantines the content. No scanner is bundled or approved, quarantined content has no restore route, and video/legal/real-host acceptance remains open, so Gate 5 and all ten gates remain open. See [signed scanning and publication](docs/MEDIA_SCAN_AND_PUBLICATION.md).
+
+---
+
 ## Creator whole-content takedown cases (Gate 5 development)
 
 An enabled local creator can now request takedown of the whole moderation content record mapped to an owned, exact-revision plan. The m24 retained case ledger records the private reason and immediately moves content to quarantine in the same transaction. A current local moderator may only retain quarantine or reject the content and all associated media; there is no restore, publish or physical-delete outcome. Requests and dispositions are audited, duplicate open cases are refused, and queues/history are bounded. This is not a complete legal erasure, statutory notice/appeal, retention-policy or external SLA workflow. Gate 5 and all ten commercial gates remain open.
@@ -10,7 +16,7 @@ Creator and administrator moderation uploads now require complete PHP GD JPEG/PN
 
 ## Creator withdrawal of pending images (Gate 5 development)
 
-An enabled local creator can withdraw one of their own still-pending images from moderation. The action requires the authenticated member session, CSRF, owned plan and exact plan revision, then atomically changes only that image to rejected and appends a generic audit. The private evidence blob is retained rather than silently deleted. Withdrawal immediately removes moderator preview and any protected delivery eligibility; it never approves or publishes content. Gate 5 remains open for independent providers, approved malware scanning, controlled publication and takedown operations, real-host acceptance and external signoff.
+An enabled local creator can withdraw one of their own still-pending images from moderation. The action requires the authenticated member session, CSRF, owned plan and exact plan revision, then atomically changes only that image to rejected and appends a generic audit. The private evidence blob is retained rather than silently deleted. Withdrawal immediately removes moderator preview and any protected delivery eligibility; it never approves or publishes content. Gate 5 remains open for independent providers, an approved scanner, post-publication re-review/restoration, complete legal takedown operations, real-host acceptance and external signoff.
 
 ## Private creator image intake (Gate 5 development)
 
@@ -78,7 +84,7 @@ Authenticated moderators can now page through pending, private draft images with
 
 ## Pending performer-record review (development)
 
-Authenticated moderators can navigate older performer-roster status summaries 50 at a time, without receiving any local identity/consent approval capability. Real independent verification and release safeguards remain mandatory.
+Authenticated moderators can navigate older performer-roster status summaries 50 at a time without receiving `content.publish`; only owner/admin can perform the later m25 human-review step after both provider assertions exist. Real independent verification and release safeguards remain mandatory.
 
 ## Moderation reports across large queues (development)
 
@@ -86,7 +92,7 @@ The protected moderation dashboard now keeps open reports first while offering O
 
 ## Private moderation queue navigation (development)
 
-The authenticated local moderation dashboard now pages through private content records 50 at a time. Older drafts and rejected records remain reviewable instead of disappearing from a fixed first-page list; this provides **no approval or publication capability**, and external verification and payments remain blocked.
+The authenticated local moderation dashboard pages through private content records 50 at a time. Paging grants no authority; the later m25 approval/publication actions are separately owner/admin-, evidence-, state- and CSRF-gated. External provider and payment acceptance remains blocked.
 
 ## Find drafts and published pages (development)
 
@@ -245,7 +251,7 @@ This does **not** add automatic background removal, public adult-content uploads
 
 - `GET /` and `/p/{slug}` serve only published, escaped **plain-text** pages. Site owners can apply additive schema updates at `/admin/setup` and create/edit drafts at `/admin/pages` and `/admin/page`. Existing signed CSS themes can style these pages; arbitrary executable templates are never loaded.
 - `/join`, `/members/login`, `/members` and POST-only `/members/logout` offer **pending** member accounts with separate sessions, password hashing, CSRF and throttling. Pending signups do not unlock content. Email verification and independent age verification are NOT integrated.
-- A guarded image endpoint `/media/{id}` is present but strictly denies access without age evidence, media/content moderation approval, consent evidence (when required), and authorization. Private image storage stays outside `public/`. There is not yet an administrator upload/consent review workflow.
+- A guarded image endpoint `/media/{id}` strictly denies access without age evidence, media/content approval, consent evidence, and authorization. Private image storage stays outside `public/`. Later m23–m25 work adds controlled intake, signed-scan evidence and owner/admin first publication; no provider is bundled or certified.
 - Additive `MembershipSchema` and `MemberSchema`, test coverage for Lite+Pro job contracts and a production-readiness gate; authenticated administrators can initiate migrations on a test installation. They are not automatically enabled for existing installations.
 - HMAC Pro job **receipt** supports deduplication but performs no processing or streaming. Generic billing-event receipt remains a scaffold with no actual processor connection.
 
@@ -253,7 +259,7 @@ This does **not** add automatic background removal, public adult-content uploads
 
 - `/admin/moderation` now provides private content draft creation, an HTML-escaped report queue, quarantine/reject actions and administrator review notes. All decisions are audited in `ac_moderation_actions` after applying `/admin/setup` again.
 - `/members/report` accepts CSRF-protected member safety reports. Reporting automatically quarantines content and prevents serving associated images; closing a report does not restore access.
-- **No media upload, production verification, performer approval, or publish button exists.** No customer adult content or payments should be launched. See [`docs/MODERATION.md`](docs/MODERATION.md).
+- This historical safety-triage foundation is now extended by m23–m25 private image intake, scan-bound human review and controlled first publication. It still does **not** provide production-approved verification/scanning, restoration, video publication, legal acceptance or payment approval. No customer launch is authorized. See [`docs/MODERATION.md`](docs/MODERATION.md).
 
 ## New in 0.8.3-dev — verification and release safety foundations
 

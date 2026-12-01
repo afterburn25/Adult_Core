@@ -1,12 +1,18 @@
+## Gate 5 signed media scanning and controlled first publication — development
+
+Additive m25 stores immutable signed `clean / infected / error` decisions only after the asserted SHA-256 matches the current owner-only media bytes. A callback never approves or publishes: an active owner/admin must separately approve each currently clean image and each performer record holding both independent age and consent assertions. First publication locks the private draft, reports, takedowns, creator submission, tier, complete roster and every image; it rechecks safe file structure and exact scan digest before the single `published / approved` transition. Moderators cannot approve or publish, and a later infected result quarantines published content and revokes delivery. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, post-publication restoration/re-review, video management, legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.
+
+---
+
 ## Gate 5 creator whole-content takedown cases — development
 
-The additive m24 case ledger lets an active site-local creator request takedown only for the moderation content mapped to an owned, exact-revision plan. The request immediately quarantines that content and appends a retained audit. The moderator queue exposes only two restrictive dispositions: retain quarantine or reject the content and all media. It never restores, publishes or physically deletes evidence. Focused source checks plus disposable MySQL/MariaDB and authenticated HTTP acceptance cover ownership, stale/duplicate denial, escaped private reasons, role/CSRF enforcement, restrictive state transitions and retained history. Remaining Gate 5 work includes approved malware scanning, independent age/identity/consent providers, controlled publication, verified-performer and video/gallery lifecycle, independently reviewed legal retention/erasure/notice/appeal operations, real-host exercises and external signoff. Gate 5 remains open.
+The additive m24 case ledger lets an active site-local creator request takedown only for the moderation content mapped to an owned, exact-revision plan. The request immediately quarantines that content and appends a retained audit. The moderator queue exposes only two restrictive dispositions: retain quarantine or reject the content and all media. It never restores, publishes or physically deletes evidence. Focused source checks plus disposable MySQL/MariaDB and authenticated HTTP acceptance cover ownership, stale/duplicate denial, escaped private reasons, role/CSRF enforcement, restrictive state transitions and retained history. Remaining Gate 5 work includes approved scanner/provider acceptance, post-publication restoration/re-review, verified-performer and video/gallery lifecycle, independently reviewed legal retention/erasure/notice/appeal operations, real-host exercises and external signoff. Gate 5 remains open.
 
 ---
 
 ## Gate 5 private still-image normalization — development
 
-All private still-image intake now requires full GD JPEG/PNG/WebP support and has no original-byte pass-through. The server decodes the image, writes a new bounded representation to owner-only private storage, then rechecks MIME, dimensions, size and the strict metadata-free delivery policy. Unsupported hosts expose no upload form, while the deployment report identifies normalization as an optional capability. Remaining Gate 5 work includes an approved malware scanner, independent age/identity/consent providers, controlled publication, complete takedown operations, real-host exercises and independent signoff.
+All private still-image intake now requires full GD JPEG/PNG/WebP support and has no original-byte pass-through. The server decodes the image, writes a new bounded representation to owner-only private storage, then rechecks MIME, dimensions, size and the strict metadata-free delivery policy. Unsupported hosts expose no upload form, while the deployment report identifies normalization as an optional capability. m25 adds signed scan-bound first publication, but Gate 5 still needs a contracted approved scanner, production identity/consent providers, restoration, complete legal takedown operations, real-host exercises and independent signoff.
 
 ---
 
@@ -18,7 +24,7 @@ Creators can now withdraw an owned image while it is still pending. The transiti
 
 ## Gate 5 private creator image intake — development
 
-The site-local creator workspace now has a controlled image intake for owned editable plans. m23 maps a creator plan to one private pending moderation record; upload admission rechecks active creator/member/email state, ownership and exact revision under locks, then uses the private normalization/storage policy. The creator sees pending/rejected counts but no storage path or public URL, and suspension closes intake immediately. The route has no approval or publication transition. Remaining Gate 5 work includes approved identity/age/consent providers, approved malware scanning, controlled publication, performer lifecycle and takedown acceptance, real-host exercises and independent signoff. Gate 5 remains open.
+The site-local creator workspace now has a controlled image intake for owned editable plans. m23 maps a creator plan to one private pending moderation record; upload admission rechecks active creator/member/email state, ownership and exact revision under locks, then uses the private normalization/storage policy. The creator sees pending/rejected counts but no storage path or public URL, and suspension closes intake immediately. The intake route itself has no approval transition; m25 provides a separate owner/admin scan-bound first-publication path. Gate 5 still needs production provider/scanner acceptance, restoration, video/performer lifecycle, legal takedown acceptance, real hosts and independent signoff.
 
 ---
 
