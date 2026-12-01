@@ -127,6 +127,12 @@ foreach($products as $sku=>$identity){
     $check('Wrong domain cannot replay receipt '.$sku,LicenseState::decode($raw,$key,'evil.test',$secret,$sku,100100)===null);
     $check('Bad MAC rejected '.$sku,LicenseState::decode(str_replace('"valid"','"denied"',$raw),$key,$domain,$secret,$sku,100100)===null);
 }
+$receipt=LicenseState::encode($key,$domain,$secret,'valid',100000,100000,CajunWebClient::SKU_LITE_ONCE);
+$extra=json_decode($receipt,true,8,JSON_THROW_ON_ERROR);$extra['unsigned']='extra';
+$check('Receipt rejects fields outside signed schema',LicenseState::decode(json_encode($extra),$key,$domain,$secret,CajunWebClient::SKU_LITE_ONCE,100100)===null);
+$check('Oversized receipt rejected even with valid MAC',LicenseState::decode($receipt.str_repeat(' ',4096),$key,$domain,$secret,CajunWebClient::SKU_LITE_ONCE,100100)===null);
+$zero=LicenseState::encode($key,$domain,$secret,'valid',100000,0,CajunWebClient::SKU_LITE_ONCE);
+$check('Positive receipt requires successful authority check',LicenseState::decode($zero,$key,$domain,$secret,CajunWebClient::SKU_LITE_ONCE,100100)===null);
 $root=sys_get_temp_dir().'/ac-edition-license-'.bin2hex(random_bytes(5));
 mkdir($root);mkdir($root.'/config');mkdir($root.'/storage');
 file_put_contents($root.'/config/app-key.php','<?php return '.var_export($secret,true).';');
@@ -137,6 +143,18 @@ try{
     $manager->persistInitial($record,$secret);
     file_put_contents($root.'/storage/install-state.json',InstallationState::encode('lite',$secret));
     $check('Licensed Lite monthly can operate',$manager->status('example.test')==='valid');
+    $boundedPath=$root.'/storage/license-cache.json';
+    $boundedOriginal=file_get_contents($boundedPath);
+    $check('Bounded reader preserves exact signed receipt',LicenseState::read($boundedPath)===$boundedOriginal);
+    file_put_contents($boundedPath,str_repeat('x',4097));
+    try{$check('Oversized cache file refused before decoding',LicenseState::read($boundedPath)===null);}
+    finally{file_put_contents($boundedPath,$boundedOriginal);}
+    $alias=$root.'/storage/receipt-alias';
+    if(!link($boundedPath,$alias))throw new RuntimeException('Cannot create cache custody fixture.');
+    try{$check('Multiply linked receipt refused',LicenseState::read($boundedPath)===null&&LicenseState::read($alias)===null);}
+    finally{unlink($alias);}
+    $check('Original receipt readable after alias removal',LicenseState::read($boundedPath)===$boundedOriginal);
+
     $calls = 0;
     $issuer = new CajunWebClient(static function (string $body) use (&$calls): array {
         $calls++;
