@@ -69,7 +69,13 @@ final class CreatorVideoManifestVerifier
             ||$v['manifest_bytes']>self::MAX_MANIFEST_BYTES||!self::bytes($v['bundle_bytes'])
             ||!is_int($v['duration_ms'])||$v['duration_ms']<1||$v['duration_ms']>7200000
             ||!is_int($v['segments_per_rendition'])||$v['segments_per_rendition']<1
-            ||!is_array($v['renditions'])||!array_is_list($v['renditions'])||count($v['renditions'])!==2)return false;
+            ||!is_array($v['renditions'])||array_keys($v['renditions'])!==['low','high'])return false;
+        foreach($v['renditions'] as $rendition){
+            if(!is_array($rendition)||array_keys($rendition)!==['width','height','segments','bandwidth']
+                ||!self::dimension($rendition['width'])||!self::dimension($rendition['height'])
+                ||!is_int($rendition['segments'])||$rendition['segments']!==$v['segments_per_rendition']
+                ||!is_int($rendition['bandwidth'])||$rendition['bandwidth']<1)return false;
+        }
         return true;
     }
     private static function key(mixed $v):bool{return is_string($v)&&preg_match('/^[a-f0-9]{40}$/D',$v)===1;}
