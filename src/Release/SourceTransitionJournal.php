@@ -380,6 +380,8 @@ final class SourceTransitionJournal
                 }
                 $observed['journal_authenticated']=true;
                 $observed['previous_source_stage_verified']=true;
+                $observed['baseline_version']=$report['previous_version'];
+                $observed['candidate_version']=$report['candidate_version'];
                 $observed['journal_state']='prepared_no_source_writes';
                 $observed['journal_modified']=false;
                 $observed['source_files_changed_by_inspection']=false;

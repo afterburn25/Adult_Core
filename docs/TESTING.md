@@ -50,7 +50,7 @@ php tests/mysql_install.php
 python3 tests/mysql_http_auth.py
 ```
 
-The first test covers installation schema, first admin hash, edition persistence, signed state, installer deletion, credential verification and immediate role revocation. The second performs a real HTTP login/logout session using a temporary source copy, a disposable MySQL database, and the PHP built-in server. It covers incorrect credentials, successful login, protected admin views, logout CSRF and HTML-escaped site names.
+The first test covers installation schema, first admin hash, edition persistence, signed state, installer deletion, credential verification, immediate role revocation and the synthetic signed migration journal. That journal fixture now proves database forward verification, one-operation baseline-stage source activation to the exact candidate under retained maintenance, exact source inverse, and only then database rollback on both MySQL and MariaDB CI. It does not prove external writer/worker shutdown or storage power-loss behavior. The second performs a real HTTP login/logout session using a temporary source copy, a disposable MySQL database, and the PHP built-in server. It covers incorrect credentials, successful login, protected admin views, logout CSRF and HTML-escaped site names.
 
 GitHub Actions configures a disposable MySQL service and runs both checks when code is published. This local development container **does not include `pdo_mysql` or MySQL**; passing the unit/smoke tests does not mean real installation or login works on cPanel. Test HTTPS, rewrites, filesystem permissions, cookie settings and failure recovery on real supported hosting before release.
 

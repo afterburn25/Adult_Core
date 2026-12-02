@@ -754,6 +754,357 @@ final class MigrationActivationJournal
         }
     }
 
+    /**
+     * Advance or reverse exactly one signed source operation after every
+     * candidate migration has been freshly verified. The immutable source
+     * receipt and the authenticated migration journal remain present, so an
+     * interrupted process is recovered from the observed signed plan prefix.
+     *
+     * @return array<string,mixed>
+     */
+    public static function coordinateSource(
+        string $action,
+        string $installedRoot,
+        string $coordinationRoot,
+        #[\SensitiveParameter] string $releaseToken,
+        PDO $pdo,
+        string $previousStage,
+        string $candidateStage,
+        string $baselineZip,
+        string $baselineManifest,
+        string $baselineSignature,
+        string $candidateZip,
+        string $candidateManifest,
+        string $candidateSignature,
+        string $trustedPublicKeyPem,
+        bool $sourceServingStopped,
+        bool $databaseWritersStopped,
+        bool $proWorkersStopped
+    ): array {
+        $mutating = in_array($action, [
+            'forward-source-one', 'rollback-source-one',
+        ], true);
+        if (PHP_SAPI !== 'cli'
+            || !in_array($action, [
+                'inspect-source', 'forward-source-one', 'rollback-source-one',
+            ], true)
+            || ($mutating && (!$sourceServingStopped
+                || !$databaseWritersStopped || !$proWorkersStopped))) {
+            throw new RuntimeException(
+                'Coordinated source advancement requires explicit stopped source-serving, database-writer and Pro-worker acknowledgments.'
+            );
+        }
+        if (preg_match('/^[a-f0-9]{64}$/D', $releaseToken) !== 1
+            || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql'
+            || $pdo->inTransaction()) {
+            throw new RuntimeException(
+                'Coordinated source advancement requires an owned lease and idle MySQL connection.'
+            );
+        }
+        $root = realpath($installedRoot);
+        if ($root === false || $root === '/' || is_link($installedRoot)
+            || !is_dir($root)) {
+            throw new RuntimeException('Coordinated source site root is unsafe.');
+        }
+
+        // The source journal API authenticates the immutable receipt and
+        // classifies the exact baseline/candidate plan prefix without
+        // requiring installed source to remain at either endpoint.
+        $sourceReview = SourceTransitionJournal::review(
+            'inspect-interruption', $root, $coordinationRoot, $releaseToken,
+            $previousStage, $candidateStage,
+            $baselineZip, $baselineManifest, $baselineSignature,
+            $candidateZip, $candidateManifest, $candidateSignature,
+            $trustedPublicKeyPem
+        );
+        self::assertBaselineSourceCoordinator($previousStage);
+
+        $guard = SourceHttpRequestLock::exclusive($root);
+        $databaseLock = null;
+        try {
+            SourceUpdateMaintenance::assertOwnedMarker(
+                $root, $coordinationRoot, $releaseToken
+            );
+            $sourceJournalSha256 = self::sourceJournalDigest(
+                $root, $releaseToken, $sourceReview
+            );
+            $path = $root.self::FILE;
+            if (!file_exists($path) && !is_link($path)) {
+                throw new RuntimeException(
+                    'Migration journal is missing; source activation is not authorized.'
+                );
+            }
+            $databaseLock = ProvisioningLock::acquire($pdo);
+            $databaseLock->assertHeld();
+            self::assertWorkerQuiescent($pdo);
+            $workerRequestPresent = file_exists($root.self::WORKER_REQUEST)
+                || is_link($root.self::WORKER_REQUEST);
+            if (!$mutating && $workerRequestPresent) {
+                throw new RuntimeException(
+                    'A migration-worker request must be recovered before source activation.'
+                );
+            }
+
+            $plan = SignedCandidateDbContract::compare(
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            $protocols = $plan['candidate_migration_implementations'] ?? null;
+            $migrationIds = $plan['new_declared_migrations'] ?? null;
+            if (!is_array($protocols) || !array_is_list($protocols)
+                || $protocols === []
+                || !is_array($migrationIds) || !array_is_list($migrationIds)
+                || array_column($protocols, 'id') !== $migrationIds
+                || ($plan['migration_registry_authenticated'] ?? null) !== true
+                || ($plan['candidate_migration_methods_verified'] ?? null) !== true
+                || ($plan['candidate_migration_rollback_declared'] ?? null) !== true) {
+                throw new RuntimeException(
+                    'Signed candidate lacks a complete journaled migration protocol.'
+                );
+            }
+            $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
+            if (!is_string($database)
+                || preg_match('/^[A-Za-z0-9_]{1,64}$/D', $database) !== 1) {
+                throw new RuntimeException(
+                    'Coordinated source database selection is invalid.'
+                );
+            }
+            $canonicalPlan = [
+                'baseline_version' => $plan['baseline_version'],
+                'candidate_version' => $plan['candidate_version'],
+                'baseline_schema_revision' => $plan['baseline_schema_revision'],
+                'candidate_schema_revision' => $plan['candidate_schema_revision'],
+                'migration_protocols' => $protocols,
+            ];
+            $planSha256 = hash('sha256', json_encode(
+                $canonicalPlan, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            ));
+            $stored = self::read($path);
+            self::validateDynamicRecord(
+                $stored['data'], $releaseToken, $root, $database, $plan,
+                $migrationIds, $planSha256, $sourceJournalSha256, $pdo, true
+            );
+            if ($stored['data']['state'] !== 'all_forward_verified'
+                || $stored['data']['next_migration_index'] !== count($migrationIds)
+                || $stored['data']['database_execution_authorized'] !== true) {
+                throw new RuntimeException(
+                    'Every signed database migration must be verified before source activation.'
+                );
+            }
+            $orphanRequestRecovered = $mutating
+                ? self::clearOrphanWorkerRequest(
+                    $root, $path, $stored['data'], $releaseToken
+                ) : false;
+
+            $oldInventory = SourceArchive::verifiedInventory(
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $trustedPublicKeyPem
+            );
+            $newInventory = SourceArchive::verifiedInventory(
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            SourceStageVerifier::verify(
+                $previousStage, $baselineZip, $baselineManifest,
+                $baselineSignature, $trustedPublicKeyPem
+            );
+            SourceStageVerifier::verify(
+                $candidateStage, $candidateZip, $candidateManifest,
+                $candidateSignature, $trustedPublicKeyPem
+            );
+            if ($mutating) {
+                self::sealCandidateStage($previousStage);
+                self::sealCandidateStage($candidateStage);
+                SourceStageVerifier::verify(
+                    $previousStage, $baselineZip, $baselineManifest,
+                    $baselineSignature, $trustedPublicKeyPem
+                );
+                SourceStageVerifier::verify(
+                    $candidateStage, $candidateZip, $candidateManifest,
+                    $candidateSignature, $trustedPublicKeyPem
+                );
+                $candidateSourceInventory = array_values(array_filter(
+                    $newInventory['files'],
+                    static fn(array $file): bool => str_starts_with(
+                        $file['path'], 'src/'
+                    )
+                ));
+                if ($candidateSourceInventory === []
+                    || count($candidateSourceInventory) > 2000) {
+                    throw new RuntimeException(
+                        'Signed candidate verifier source inventory is invalid.'
+                    );
+                }
+                // Re-run every signed forward postcondition immediately
+                // before each source mutation. The durable all-forward state
+                // is necessary, but it is not treated as evidence that the
+                // live database stayed unchanged between operator commands.
+                foreach ($protocols as $protocol) {
+                    self::runWorker(
+                        $pdo, $root, $candidateStage, $database, $protocol,
+                        $candidateSourceInventory, 'verify_forward', $path,
+                        $stored['data'], $releaseToken
+                    );
+                }
+            }
+            $filePlan = ExecutableSourceRollback::filePlan(
+                $oldInventory['files'], $newInventory['files']
+            );
+            $beforeCount = $sourceReview['applied_operations_observed'] ?? null;
+            $planned = $sourceReview['planned_operations'] ?? null;
+            if (!is_int($beforeCount) || !is_int($planned)
+                || $planned !== count($filePlan)
+                || !in_array($sourceReview['observed_source_state'] ?? null, [
+                    'baseline', 'ordered_partial', 'candidate',
+                ], true)) {
+                throw new RuntimeException(
+                    'Authenticated source transition prefix is invalid.'
+                );
+            }
+
+            $changedPath = null;
+            $operationExecuted = false;
+            if ($action === 'forward-source-one') {
+                if ($beforeCount < $planned) {
+                    $changedPath = ExecutableSourceRollback::forwardOne(
+                        $root, $candidateStage,
+                        $oldInventory['files'], $newInventory['files'], $sourceReview
+                    );
+                    $operationExecuted = true;
+                }
+            } elseif ($action === 'rollback-source-one') {
+                if ($beforeCount > 0) {
+                    $changedPath = ExecutableSourceRollback::reverseOne(
+                        $root, $previousStage,
+                        $oldInventory['files'], $newInventory['files'], $sourceReview
+                    );
+                    $operationExecuted = true;
+                }
+            }
+
+            $after = $operationExecuted ? SourceUpdatePreflight::inspectInterrupted(
+                $root, $candidateStage,
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            ) : $sourceReview;
+            if ($operationExecuted) {
+                $after['baseline_version'] = $sourceReview['baseline_version'];
+                $after['candidate_version'] = $sourceReview['candidate_version'];
+            }
+            if (($after['transition_plan_sha256'] ?? null)
+                    !== ($sourceReview['transition_plan_sha256'] ?? null)
+                || !is_int($after['applied_operations_observed'] ?? null)
+                || ($operationExecuted && $after['applied_operations_observed']
+                    !== $beforeCount + ($action === 'forward-source-one' ? 1 : -1))) {
+                throw new RuntimeException(
+                    'Coordinated source prefix changed unexpectedly; retain maintenance.'
+                );
+            }
+            if ($operationExecuted) {
+                $expectedInverse = $action === 'forward-source-one'
+                    ? array_merge([$changedPath], $sourceReview['inverse_review_order'])
+                    : array_slice($sourceReview['inverse_review_order'], 1);
+                if (($after['inverse_review_order'] ?? null) !== $expectedInverse) {
+                    throw new RuntimeException(
+                        'Coordinated source inverse order changed unexpectedly; retain maintenance.'
+                    );
+                }
+            }
+
+            SourceUpdateMaintenance::assertOwnedMarker(
+                $root, $coordinationRoot, $releaseToken
+            );
+            if (!hash_equals(
+                $sourceJournalSha256,
+                self::sourceJournalDigest($root, $releaseToken, $after)
+            ) || !hash_equals($stored['bytes'], self::read($path)['bytes'])) {
+                throw new RuntimeException(
+                    'Activation journals changed during coordinated source advancement.'
+                );
+            }
+            self::validateDynamicRecord(
+                $stored['data'], $releaseToken, $root, $database, $plan,
+                $migrationIds, $planSha256, $sourceJournalSha256, $pdo, true
+            );
+            $databaseLock->assertHeld();
+
+            $sourceState = $after['observed_source_state'];
+            $candidateVerified = $sourceState === 'candidate'
+                && $after['applied_operations_observed'] === $planned;
+            $baselineVerified = $sourceState === 'baseline'
+                && $after['applied_operations_observed'] === 0;
+            return self::report(
+                'all_forward_verified', $migrationIds, $planSha256,
+                $sourceJournalSha256,
+                $stored['data']['baseline_migration_ledger_sha256'],
+                $stored['data']['baseline_table_inventory_sha256'], false,
+                count($migrationIds)
+            ) + [
+                'source_boundary_action' => $action,
+                'source_path_changed' => $changedPath,
+                'source_operation_executed_this_action' => $operationExecuted,
+                'fresh_database_forward_verifiers_completed' => $mutating,
+                'orphan_worker_request_recovered' => $orphanRequestRecovered,
+                'observed_source_state' => $sourceState,
+                'applied_source_operations' => $after['applied_operations_observed'],
+                'planned_source_operations' => $planned,
+                'candidate_source_verified' => $candidateVerified,
+                'baseline_source_verified' => $baselineVerified,
+                'source_activation_authorized_under_maintenance' => true,
+                'candidate_activated_under_maintenance' => $candidateVerified
+                    && $mutating,
+                'database_rollback_permitted' => $baselineVerified,
+                'source_transition_journal_retained' => true,
+                'migration_journal_retained' => true,
+                'maintenance_retained' => true,
+                'baseline_stage_read_only' => $mutating,
+                'candidate_stage_read_only' => $mutating,
+                'source_serving_stop_operator_acknowledged' => $mutating,
+                'database_writer_stop_operator_acknowledged' => $mutating,
+                'pro_worker_stop_operator_acknowledged' => $mutating,
+                'external_source_serving_stop_verified' => false,
+                'independent_database_writers_quiesced' => false,
+                'external_pro_workers_quiesced' => false,
+                'source_filesystem_writers_quiesced' => false,
+                'source_transition_fsync_barriers_completed' => true,
+                'power_loss_recovery_verified' => false,
+                'source_activation_authorized' => false,
+                'production_ready' => false,
+            ];
+        } finally {
+            try {
+                if ($databaseLock !== null) {
+                    $databaseLock->release();
+                }
+            } finally {
+                fclose($guard);
+            }
+        }
+    }
+
+    private static function assertBaselineSourceCoordinator(string $previousStage): void
+    {
+        $coordinator = (new \ReflectionClass(self::class))->getFileName();
+        $journal = (new \ReflectionClass(SourceTransitionJournal::class))->getFileName();
+        $executor = (new \ReflectionClass(ExecutableSourceRollback::class))->getFileName();
+        if (!is_string($coordinator) || !is_string($journal) || !is_string($executor)
+            || realpath($coordinator) !== realpath(
+                $previousStage.'/src/Release/MigrationActivationJournal.php'
+            )
+            || realpath($journal) !== realpath(
+                $previousStage.'/src/Release/SourceTransitionJournal.php'
+            )
+            || realpath($executor) !== realpath(
+                $previousStage.'/src/Release/ExecutableSourceRollback.php'
+            )) {
+            throw new RuntimeException(
+                'Source activation must run from the independently verified baseline stage.'
+            );
+        }
+    }
+
     /** @param array<string,mixed> $sourceReview */
     private static function assertSourcePlan(
         string $root,

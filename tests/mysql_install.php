@@ -3816,9 +3816,50 @@ PHP;
         // maintenance marker, source transition receipt and clean live ledger
         // before any candidate method can ever be eligible to run.
         $journalBaseline=$runtimeOld;
+        $sourceRoot=dirname(__DIR__).'/src';
+        $sourceIterator=new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($sourceRoot,FilesystemIterator::SKIP_DOTS)
+        );
+        foreach($sourceIterator as $sourceFile){
+            if(!$sourceFile->isFile()||$sourceFile->isLink())continue;
+            $relative='src/'.str_replace('\\','/',substr(
+                $sourceFile->getPathname(),strlen($sourceRoot)+1
+            ));
+            if(in_array($relative,[
+                SignedCandidateDbContract::CONTRACT_PATH,
+                SignedMigrationRegistry::REGISTRY_PATH,
+            ],true))continue;
+            $bytes=file_get_contents($sourceFile->getPathname());
+            if(!is_string($bytes)){
+                throw new RuntimeException('Cannot stage baseline recovery implementation source.');
+            }
+            $journalBaseline[$relative]=$bytes;
+        }
+        foreach([
+            'scripts/source-migration-journal.php',
+            'scripts/internal/run-disposable-migration-protocol.php',
+        ] as $recoveryScript){
+            $bytes=file_get_contents(dirname(__DIR__).'/'.$recoveryScript);
+            if(!is_string($bytes)){
+                throw new RuntimeException('Cannot stage baseline recovery CLI source.');
+            }
+            $journalBaseline[$recoveryScript]=$bytes;
+        }
         $journalBaseline[SignedCandidateDbContract::CONTRACT_PATH]=
             $dbPolicy(2,['missing_base_id']);
         $journalBaseline['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
+        foreach($journalBaseline as $relative=>$bytes){
+            if(!str_starts_with($relative,'src/'))continue;
+            $destination=$root.'/'.$relative;
+            if(!is_dir(dirname($destination))
+                &&!mkdir(dirname($destination),0755,true)){
+                throw new RuntimeException('Cannot create installed recovery source directory.');
+            }
+            if(file_put_contents($destination,$bytes)===false
+                ||!chmod($destination,0644)){
+                throw new RuntimeException('Cannot materialize installed recovery source.');
+            }
+        }
         $journalCandidate=$journalBaseline;
         $journalCandidate['VERSION']=$syntheticCandidateVersion."\n";
         $journalCandidate[SignedCandidateDbContract::CONTRACT_PATH]=
@@ -3943,6 +3984,65 @@ PHP;
                     }
                     return $command;
                 };
+                $sourceJournalCliArray=static function(
+                    string $action,bool $mutating=false,
+                    bool $sourceStopped=true,bool $writersStopped=true,
+                    bool $proStopped=true
+                ) use($journalCliInputs,$journalPreviousStage):array{
+                    $command=array_merge([
+                        PHP_BINARY,
+                        $journalPreviousStage.'/scripts/source-migration-journal.php',
+                        $action,
+                    ],$journalCliInputs);
+                    if($mutating){
+                        $command[]=$sourceStopped
+                            ?'I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED':'NOT_STOPPED';
+                        $command[]=$writersStopped
+                            ?'I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED':'NOT_STOPPED';
+                        $command[]=$proStopped
+                            ?'I_ACKNOWLEDGE_PRO_WORKERS_STOPPED':'NOT_STOPPED';
+                    }
+                    return $command;
+                };
+                $runSourceJournalCli=static function(
+                    string $action,bool $mutating=false,
+                    bool $sourceStopped=true,bool $writersStopped=true,
+                    bool $proStopped=true
+                ) use($sourceJournalCliArray,$journalToken):array{
+                    $process=proc_open($sourceJournalCliArray(
+                        $action,$mutating,$sourceStopped,$writersStopped,$proStopped
+                    ),[
+                        0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w'],
+                    ],$pipes,null,null,['bypass_shell'=>true]);
+                    if(!is_resource($process)||!isset($pipes[0],$pipes[1],$pipes[2])){
+                        throw new RuntimeException('Cannot launch coordinated source journal CLI action.');
+                    }
+                    try{
+                        if(fwrite($pipes[0],$journalToken."\n")!==65){
+                            throw new RuntimeException('Cannot authorize coordinated source journal action.');
+                        }
+                        fclose($pipes[0]);unset($pipes[0]);
+                        $stdout=stream_get_contents($pipes[1]);
+                        $stderr=stream_get_contents($pipes[2]);
+                        fclose($pipes[1]);fclose($pipes[2]);
+                        $exit=proc_close($process);$process=null;
+                    }finally{
+                        foreach($pipes??[] as $pipe){if(is_resource($pipe))fclose($pipe);}
+                        if(is_resource($process)){proc_terminate($process,9);proc_close($process);}
+                    }
+                    if($exit!==0||!is_string($stdout)){
+                        throw new RuntimeException(
+                            'Coordinated source journal CLI action failed: '.trim((string)$stderr)
+                        );
+                    }
+                    $report=json_decode($stdout,true,32,JSON_THROW_ON_ERROR);
+                    if(!is_array($report)||array_is_list($report)){
+                        throw new RuntimeException(
+                            'Coordinated source journal CLI action returned invalid evidence.'
+                        );
+                    }
+                    return $report;
+                };
                 $journalCli=implode(' ',array_map('escapeshellarg',$journalCliArray('inspect')))
                     .' < '.escapeshellarg($signedDbTmp.'/journal-token').' 2>&1';
                 $journalCliOutput=[];
@@ -3954,6 +4054,8 @@ PHP;
                         '"database_execution_authorized": false')){
                     throw new RuntimeException('Migration journal CLI did not authenticate durable intent.');
                 }
+                $rejectJournal(static fn()=>$runSourceJournalCli('inspect-source'),
+                    'Source coordination was admitted before all migrations were verified.');
                 $rejectJournal(
                     static fn()=>$advanceJournal('forward-one',false,true),
                     'Journaled migration executed without stopped source-serving acknowledgment.'
@@ -3981,6 +4083,101 @@ PHP;
                     ||$forwardInspected['next_migration_index']!==1
                     ||$forwardInspected['database_execution_authorized']!==true){
                     throw new RuntimeException('Durable forward migration state could not be reauthenticated.');
+                }
+
+                // Only the independently verified baseline-stage tool may
+                // move source after every signed migration is verified. Each
+                // operation is an fsync-backed observable plan prefix; both
+                // receipts and maintenance remain in force at both endpoints.
+                $sourceInspected=$runSourceJournalCli('inspect-source');
+                if($sourceInspected['state']!=='all_forward_verified'
+                    ||$sourceInspected['observed_source_state']!=='baseline'
+                    ||$sourceInspected['baseline_source_verified']!==true
+                    ||$sourceInspected['candidate_source_verified']!==false
+                    ||$sourceInspected['database_rollback_permitted']!==true
+                    ||$sourceInspected['source_activation_authorized_under_maintenance']!==true
+                    ||$sourceInspected['source_activation_authorized']!==false
+                    ||$sourceInspected['migration_journal_retained']!==true
+                    ||$sourceInspected['source_transition_journal_retained']!==true
+                    ||$sourceInspected['maintenance_retained']!==true
+                    ||$sourceInspected['baseline_stage_read_only']!==false
+                    ||$sourceInspected['candidate_stage_read_only']!==false
+                    ||$sourceInspected['production_ready']!==false){
+                    throw new RuntimeException('Baseline coordinated source evidence is invalid.');
+                }
+                $rejectJournal(static fn()=>MigrationActivationJournal::coordinateSource(
+                    'inspect-source',$root,$journalCoordination,$journalToken,$pdo,
+                    $journalPreviousStage,$journalCandidateStage,
+                    $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey,
+                    false,false,false
+                ),'Installed source code bypassed baseline-stage coordinator custody.');
+                $rejectJournal(
+                    static fn()=>$runSourceJournalCli(
+                        'forward-source-one',true,true,true,false
+                    ),
+                    'Coordinated source activation ignored stopped Pro-worker acknowledgment.'
+                );
+                do{
+                    $sourceForward=$runSourceJournalCli('forward-source-one',true);
+                    if($sourceForward['source_operation_executed_this_action']!==true
+                        ||!is_string($sourceForward['source_path_changed'])
+                        ||$sourceForward['fresh_database_forward_verifiers_completed']!==true
+                        ||$sourceForward['baseline_stage_read_only']!==true
+                        ||$sourceForward['candidate_stage_read_only']!==true
+                        ||$sourceForward['source_transition_fsync_barriers_completed']!==true
+                        ||$sourceForward['external_source_serving_stop_verified']!==false
+                        ||$sourceForward['independent_database_writers_quiesced']!==false
+                        ||$sourceForward['external_pro_workers_quiesced']!==false
+                        ||$sourceForward['source_filesystem_writers_quiesced']!==false){
+                        throw new RuntimeException('Coordinated source forward step evidence is invalid.');
+                    }
+                }while($sourceForward['candidate_source_verified']!==true);
+                if($sourceForward['observed_source_state']!=='candidate'
+                    ||$sourceForward['candidate_activated_under_maintenance']!==true
+                    ||$sourceForward['database_rollback_permitted']!==false
+                    ||trim((string)file_get_contents($root.'/VERSION'))!==$syntheticCandidateVersion){
+                    throw new RuntimeException('Exact candidate source was not verified under maintenance.');
+                }
+                $candidateRetry=$runSourceJournalCli('forward-source-one',true);
+                if($candidateRetry['source_operation_executed_this_action']!==false
+                    ||$candidateRetry['source_path_changed']!==null
+                    ||$candidateRetry['fresh_database_forward_verifiers_completed']!==true
+                    ||$candidateRetry['candidate_source_verified']!==true
+                    ||$candidateRetry['candidate_activated_under_maintenance']!==true){
+                    throw new RuntimeException('Candidate source endpoint retry was not idempotent.');
+                }
+                $rejectJournal(static fn()=>$advanceJournal('rollback-one'),
+                    'Database rollback began before exact baseline source restoration.');
+                $candidateSourceInspected=$runSourceJournalCli('inspect-source');
+                if($candidateSourceInspected['observed_source_state']!=='candidate'
+                    ||$candidateSourceInspected['candidate_source_verified']!==true
+                    ||$candidateSourceInspected['candidate_activated_under_maintenance']!==false
+                    ||$candidateSourceInspected['fresh_database_forward_verifiers_completed']!==false){
+                    throw new RuntimeException('Candidate source endpoint could not be reauthenticated.');
+                }
+                do{
+                    $sourceRollback=$runSourceJournalCli('rollback-source-one',true);
+                    if($sourceRollback['source_operation_executed_this_action']!==true
+                        ||!is_string($sourceRollback['source_path_changed'])
+                        ||$sourceRollback['fresh_database_forward_verifiers_completed']!==true
+                        ||$sourceRollback['source_transition_fsync_barriers_completed']!==true){
+                        throw new RuntimeException('Coordinated source rollback step evidence is invalid.');
+                    }
+                }while($sourceRollback['baseline_source_verified']!==true);
+                if($sourceRollback['observed_source_state']!=='baseline'
+                    ||$sourceRollback['database_rollback_permitted']!==true
+                    ||trim((string)file_get_contents($root.'/VERSION'))!==$baselineVersion
+                    ||!is_file($root.'/storage/.source-transition-journal')
+                    ||!is_file($root.'/storage/.source-migration-journal')){
+                    throw new RuntimeException('Exact baseline source was not restored before database rollback.');
+                }
+                $baselineRetry=$runSourceJournalCli('rollback-source-one',true);
+                if($baselineRetry['source_operation_executed_this_action']!==false
+                    ||$baselineRetry['source_path_changed']!==null
+                    ||$baselineRetry['fresh_database_forward_verifiers_completed']!==true
+                    ||$baselineRetry['baseline_source_verified']!==true
+                    ||$baselineRetry['database_rollback_permitted']!==true){
+                    throw new RuntimeException('Baseline source endpoint retry was not idempotent.');
                 }
                 $rolledBack=$advanceJournal('rollback-one');
                 if($rolledBack['state']!=='restored_baseline'

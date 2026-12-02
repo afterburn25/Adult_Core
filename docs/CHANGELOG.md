@@ -1,3 +1,13 @@
+## Coordinated migration-bearing source activation (development) — 2026-12-02
+
+- Added baseline-stage-only `inspect-source`, `forward-source-one`, and `rollback-source-one` actions to the durable migration journal CLI.
+- Source cannot move until every signed migration is freshly verified; each command applies one existing VERSION-last plan-v3 operation, completes fsync barriers, and reclassifies the exact installed prefix.
+- Both authenticated journals and maintenance remain active at the exact candidate endpoint. Database rollback is refused until the signed baseline source has been fully restored.
+- Real MySQL 8/MariaDB 10.11 coverage exercises database forward, complete source forward, reinspection, complete source inverse, and database rollback while preserving explicit false external quiescence and production fields.
+- This closes an internal Gate 9 state-machine gap only. Independent source/database/Pro-worker shutdown, storage power-loss and real-host cutover/rollback drills, safe witnessed reopen and certification remain open; all ten commercial gates remain open.
+
+---
+
 ## Signed complete release-set evidence (development) — 2026-12-02
 
 - Added deterministic `adult-core-release-set-v1` generation and detached RSA/SHA-256 signing for the complete source/install and runtime-upgrade evidence set.

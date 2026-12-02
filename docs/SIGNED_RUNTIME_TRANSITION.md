@@ -152,7 +152,27 @@ The ordinary registry review does not establish that the methods are correct, id
 
 ### Durable migration intent before execution
 
-For a migration-bearing candidate, prepare the ordinary source journal first and then use `scripts/source-migration-journal.php`. The second receipt binds that exact source-journal digest to the authenticated ordered migration protocol, baseline ledger/table inventory and selected database under the same lease/maintenance ownership plus the cooperating database mutex. It is MACed, fsynced and read back exactly; any interrupted object blocks reopen. Explicit one-operation commands persist an intent before each auto-committing worker, a committed-unverified boundary afterward and a verified index only after a fresh isolated verifier. Begin-only actions make intent a separately invocable boundary. Each child owns a distinct MySQL mutex and consumes a fixed fsynced request bound to the journal SHA and token MAC; parent-loss recovery cannot proceed while the child is connected, and afterward must authenticate/remove the orphan before verification. An intent may rerun only after the opposite verifier proves the clean starting state; a committed-unverified method is never rerun. Rollback uses the same sequence and cancellation requires exact baseline ledger/table restoration. Operator stop acknowledgments and advisory locks do not prove independent quiescence, and source activation remains false. See [MIGRATION_ACTIVATION_JOURNAL.md](MIGRATION_ACTIVATION_JOURNAL.md).
+For a migration-bearing candidate, prepare the ordinary source journal first and then use `scripts/source-migration-journal.php`. The second receipt binds that exact source-journal digest to the authenticated ordered migration protocol, baseline ledger/table inventory and selected database under the same lease/maintenance ownership plus the cooperating database mutex. It is MACed, fsynced and read back exactly; any interrupted object blocks reopen. Explicit one-operation commands persist an intent before each auto-committing worker, a committed-unverified boundary afterward and a verified index only after a fresh isolated verifier. Begin-only actions make intent a separately invocable boundary. Each child owns a distinct MySQL mutex and consumes a fixed fsynced request bound to the journal SHA and token MAC; parent-loss recovery cannot proceed while the child is connected, and afterward must authenticate/remove the orphan before verification. An intent may rerun only after the opposite verifier proves the clean starting state; a committed-unverified method is never rerun. Rollback uses the same sequence and cancellation requires exact baseline ledger/table restoration. Operator stop acknowledgments and advisory locks do not prove independent quiescence. See [MIGRATION_ACTIVATION_JOURNAL.md](MIGRATION_ACTIVATION_JOURNAL.md).
+
+### Coordinated migration-bearing source phase
+
+After the database receipt reaches exact `all_forward_verified`, invoke
+`inspect-source`, `forward-source-one`, or `rollback-source-one` through the
+baseline stage's copy of the migration-journal CLI. The coordinator verifies by
+reflection that its own implementation, the source-journal implementation and
+the executable source operator came from that authenticated immutable stage.
+It then reauthenticates both receipts, release artifacts/stages, database and
+migration prefix before applying at most one plan-v3 operation. Installed bytes
+are the durable recovery cursor: each operation completes its existing fsync
+barriers and the resulting signed prefix is independently recognized.
+
+The exact candidate is reported only as activated under retained maintenance.
+Neither receipt is deleted and serving remains unauthorized. Rollback reverses
+source to the exact baseline before any database inverse action can pass the
+ordinary baseline-source check. Explicit source-serving, database-writer and
+Pro-worker stop acknowledgments are mandatory for mutation, but independent
+quiescence fields remain false. This is an internal coordinated state machine,
+not storage power-loss, real-host cutover/reopen or Gate 9 acceptance evidence.
 
 
 ## Joined preflight under owned maintenance
