@@ -1,3 +1,9 @@
+## Gate 10 incident-response procedure — development
+
+The release package now includes `docs/INCIDENT_RESPONSE.md`: an operator procedure for security/privacy/content-safety/payment/licensing/worker/availability incidents. It defines severity, full edge containment, separate Pro supervisor/drain controls, evidence custody, provider/legal escalation, clean-host recovery, independent reopening and a minimum exercise record. The canonical release matrix records this internal deliverable but stays blocked. Remaining Gate 10 work includes site-specific contacts and authorities, independently witnessed technical/tabletop exercises on real Lite/Pro environments, security/privacy/compliance/accessibility audits and every prior gate signoff. All ten gates remain open.
+
+---
+
 ## Gate 7 authenticated guest-runtime probe — development
 
 The existing isolated WebAssembly fixture now has a CLI-only, signed-Pro-gated runtime probe using two fresh authenticated built-in challenges over the bounded local socket. A positive result proves only protocol reachability and correct authenticated results; executable package capability remains unadvertised. Remaining Gate 7 work includes independently verified VPS deployment, distinct worker identity and confinement, runtime provenance/trust review, operator activation policy and production acceptance. Gate 7 and all ten commercial gates remain open.

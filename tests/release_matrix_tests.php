@@ -75,6 +75,11 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][8]['remaining'],'General executable source activation')
     || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'
+    || !str_contains($report['workstreams'][9]['implemented'],'operator incident-response runbook')
+    || !str_contains($report['workstreams'][9]['remaining'],'independently witnessed incident-response')
+    || !str_contains($report['workstreams'][9]['remaining'],'real Lite/Pro environments')
+    || $report['workstreams'][9]['status']!=='blocked'
+    || $report['workstreams'][9]['needs_external']!==true
     || $report['open_count']!==10) {
     throw new RuntimeException('Release workstreams must distinguish merged local coverage from the open production acceptance gap.');
 }

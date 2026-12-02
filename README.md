@@ -1,3 +1,9 @@
+## Incident response runbook — Gate 10 development
+
+The unified source distribution now ships an owner/operator incident-response runbook covering severity declaration, full hosting-edge containment, Pro worker draining, evidence custody, category-specific provider escalation, clean-host recovery, independent reopen criteria and exercise records. It explicitly preserves fail-closed markers and distinguishes the dynamic PHP maintenance gate from complete host/network isolation. See `docs/INCIDENT_RESPONSE.md`. This is a prepared procedure, not proof of a real team, provider, host or auditor exercise; Gate 10 and all ten commercial gates remain open.
+
+---
+
 ## Authenticated Pro guest runtime probe — Gate 7 development
 
 A READY, currently licensed Pro installation can run the CLI-only `scripts/probe-pro-guest.php` against the fixed local guest-worker socket. It sends two fresh authenticated built-in WebAssembly challenges and reports only whether both expected results were returned. It does not run customer modules, advertise executable capability to the website or prove OS isolation. See `docs/PRO_EXTENSION_WASM.md`; independent VPS confinement, worker capability activation and trust review remain required, so Gate 7 and all ten commercial gates remain open.
