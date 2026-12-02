@@ -1,3 +1,11 @@
+## Decision: sign evidence completeness without signing authorization — 2026-12-02
+
+Separate valid artifact signatures do not prove that the source, upgrade, documentation and gate report were reviewed as one candidate. A deterministic top-level manifest therefore hashes both complete artifact quartets, required signed documentation and the exact raw ten-gate report, while carrying the authenticated source commit and canonical publisher-key fingerprint. The verifier first authenticates that manifest, then recomputes it from every supplied input; substituting even semantically equivalent matrix bytes is a different evidence set.
+
+A publisher signature is still not an owner release decision. This format can report candidate eligibility only from a structurally complete, internally consistent zero-open-gate matrix with production readiness true, and it hard-codes owner and publication authorization false. Any later authorization record must be a separate explicitly approved artifact and must not retroactively change this evidence record. Independent rebuild, key/channel custody and external acceptance remain required.
+
+---
+
 ## Decision: bind publisher bytes to a clean Git HEAD — 2026-12-02
 
 A content manifest alone cannot say which reviewed revision the publisher intended to package. The real builder therefore refuses to run outside a Git checkout or with any tracked/untracked change, then embeds exact lowercase `HEAD` as `SOURCE_COMMIT`. That file is part of the hashed ZIP inventory and the same value is a signed manifest field; verifiers require both to agree. The joint release-set receipt will not accept a legacy archive without it.

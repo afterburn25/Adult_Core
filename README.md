@@ -1,3 +1,11 @@
+## Signed complete release-set evidence — development
+
+`scripts/sign-release-set.php` creates one deterministic, detached-signed evidence record over the authenticated source/install and runtime-upgrade artifact quartets, exact clean source commit, publisher public-key fingerprint, required operator-documentation hashes and the exact raw ten-gate matrix. `scripts/verify-signed-release-set.php` authenticates the top-level signature and recomputes the complete record from the supplied evidence. Any byte change, substituted key, false readiness claim or source/upgrade mismatch fails closed.
+
+This is candidate review plumbing, not authorization. The signed manifest always records `owner_authorized: false` and `publication_authorized: false`; with the current 10 open gates it also records `candidate_ready_for_owner_authorization: false`. See `docs/RELEASE_DISTRIBUTION.md`. No artifact is published and all ten commercial gates remain open.
+
+---
+
 ## Clean-commit release provenance — development
 
 The real source/install builder now requires a Git checkout at one exact 40-character `HEAD` and refuses any tracked or untracked change before creating artifacts. It embeds `SOURCE_COMMIT`; the source inventory validates it, the detached signed source manifest binds it, and joint release-set verification reports that authenticated commit. Older synthetic source fixtures remain readable for transition compatibility, but a current release set without a signed commit marker is refused. This is local provenance binding, not proof that GitHub, a reviewer or the release owner approved the commit.

@@ -1,3 +1,9 @@
+## Current signed complete release-set boundary — 2026-12-02
+
+The separately signed source/install and runtime-upgrade quartets are now joined by one deterministic `adult-core-release-set-v1` manifest and detached RSA/SHA-256 signature. Preserve its exact source commit, pinned publisher-key fingerprint, ZIP/checksum/manifest/signature hashes, required documentation hashes and raw ten-gate matrix hash. Verification must recompute every field from the supplied evidence after authenticating the top-level signature. The signed record may report candidate eligibility only when the matrix has zero open gates and `production_ready: true`; it must always keep owner and publication authorization false. Never use it to close a gate, approve a key/channel, publish a release or replace independent review, real-host/provider evidence and explicit owner authorization.
+
+---
+
 ## Current clean source-commit release boundary — 2026-12-02
 
 Real `build-release.php` output must come from an exact clean Git `HEAD`, including no untracked files, and must embed deterministic `SOURCE_COMMIT`. Preserve its archive hash, signed-manifest field and release-set equality checks. Generic source verification may still read legacy archives without the marker for historical transition tests, but current release-set verification must refuse them. Never infer review, Git-host authenticity, owner authorization or gate closure from the self-reported commit alone.

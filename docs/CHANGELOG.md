@@ -1,3 +1,13 @@
+## Signed complete release-set evidence (development) — 2026-12-02
+
+- Added deterministic `adult-core-release-set-v1` generation and detached RSA/SHA-256 signing for the complete source/install and runtime-upgrade evidence set.
+- Bound both artifact quartets, the authenticated clean source commit, canonical publisher-key fingerprint, required documentation hashes and exact raw ten-gate matrix.
+- Added independent verification that recomputes the full record and rejects evidence changes, false readiness, altered manifests and forged signatures.
+- Kept candidate eligibility conditional on a genuinely complete matrix and made owner/publication authorization unrepresentable as true in this format.
+- Added end-to-end distribution coverage and operator documentation. Current status remains 10 open gates, production false and no owner/publication authorization.
+
+---
+
 ## Signed clean source-commit binding (development) — 2026-12-02
 
 - The real source/install builder now requires Git, an exact 40-character `HEAD` and a clean tracked/untracked tree.

@@ -7,6 +7,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 use AdultCore\Release\SourceArchive;
 use AdultCore\Release\SourceUpdatePreflight;
 use AdultCore\Release\UpgradeArchive;
+use AdultCore\Support\ReleaseMilestones;
 
 if (!class_exists(ZipArchive::class)) {
     throw new RuntimeException('Upgrade distribution tests require ext-zip.');
@@ -42,6 +43,9 @@ $sourceSignature = $dir . '/adult-core-source.manifest.sig';
 $upgrade = $dir . '/adult-core-upgrade.zip';
 $upgradeManifest = $dir . '/adult-core-upgrade.manifest.json';
 $upgradeSignature = $dir . '/adult-core-upgrade.manifest.sig';
+$matrixPath = $dir . '/release-matrix.json';
+$setManifest = $dir . '/adult-core-release-set.json';
+$setSignature = $dir . '/adult-core-release-set.sig';
 $privatePath = $dir . '/release-private.pem';
 $publicPath = $dir . '/release-public.pem';
 
@@ -135,6 +139,148 @@ try {
     $check(($set['production_ready'] ?? null) === false
         && ($set['owner_authorized'] ?? null) === false,
         'Development release-set verification cannot authorize production');
+
+    $matrixJson = json_encode(
+        ReleaseMilestones::report(),
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+    ) . "\n";
+    file_put_contents($matrixPath, $matrixJson, LOCK_EX);
+    $check($run([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $matrixPath, $publicPath, $privatePath, $setManifest, $setSignature,
+    ]) === 0, 'Top-level manifest signs the complete artifact and evidence set');
+    $signedSetLines = [];
+    $check($run([
+        PHP_BINARY, $root . '/scripts/verify-signed-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $matrixPath, $publicPath, $setManifest, $setSignature,
+    ], $signedSetLines) === 0, 'Signed top-level release set verifies independently');
+    $signedSet = json_decode(implode("\n", $signedSetLines), true, 12, JSON_THROW_ON_ERROR);
+    $check(($signedSet['artifacts_authenticated'] ?? false) === true
+        && ($signedSet['documentation_authenticated'] ?? false) === true
+        && ($signedSet['gate_evidence_authenticated'] ?? false) === true,
+        'Signed set receipt authenticates artifacts, documentation, and gate evidence');
+    $check(($signedSet['source_commit'] ?? null) === ($sourceInventory['source_commit'] ?? null),
+        'Signed set receipt exposes the authenticated source commit');
+    $check(($signedSet['open_gate_count'] ?? null) === 10
+        && ($signedSet['candidate_ready_for_owner_authorization'] ?? null) === false
+        && ($signedSet['owner_authorized'] ?? null) === false
+        && ($signedSet['publication_authorized'] ?? null) === false,
+        'Signed development evidence cannot imply candidate, owner, or publication authorization');
+
+    $repeatSetManifest = $dir . '/adult-core-release-set-repeat.json';
+    $repeatSetSignature = $dir . '/adult-core-release-set-repeat.sig';
+    $check($run([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $matrixPath, $publicPath, $privatePath, $repeatSetManifest, $repeatSetSignature,
+    ]) === 0
+        && file_get_contents($repeatSetManifest) === file_get_contents($setManifest)
+        && file_get_contents($repeatSetSignature) === file_get_contents($setSignature),
+        'Repeated complete-set signing is byte-identical');
+
+    $tamperedMatrixPath = $dir . '/tampered-release-matrix.json';
+    file_put_contents($tamperedMatrixPath, $matrixJson . " ", LOCK_EX);
+    $check($run([
+        PHP_BINARY, $root . '/scripts/verify-signed-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $tamperedMatrixPath, $publicPath, $setManifest, $setSignature,
+    ]) !== 0, 'Signed release set rejects any raw gate-evidence byte change');
+
+    $falseReady = ReleaseMilestones::report();
+    $falseReady['production_ready'] = true;
+    $falseReadyPath = $dir . '/false-ready-release-matrix.json';
+    file_put_contents($falseReadyPath, json_encode(
+        $falseReady,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+    ) . "\n", LOCK_EX);
+    $falseReadyManifest = $dir . '/false-ready-release-set.json';
+    $falseReadySignature = $dir . '/false-ready-release-set.sig';
+    $check($run([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $falseReadyPath, $publicPath, $privatePath, $falseReadyManifest, $falseReadySignature,
+    ]) !== 0 && !file_exists($falseReadyManifest) && !file_exists($falseReadySignature),
+        'Signer rejects false production readiness and leaves no outputs');
+
+    $ready = ReleaseMilestones::report();
+    $ready['production_ready'] = true;
+    $ready['open_count'] = 0;
+    foreach ($ready['workstreams'] as &$workstream) {
+        $workstream['status'] = 'accepted';
+        $workstream['remaining'] = 'No remaining acceptance work in this synthetic test fixture.';
+        $workstream['needs_external'] = false;
+    }
+    unset($workstream);
+    $readyPath = $dir . '/synthetic-ready-release-matrix.json';
+    file_put_contents($readyPath, json_encode(
+        $ready,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+    ) . "\n", LOCK_EX);
+    $readySetManifest = $dir . '/synthetic-ready-release-set.json';
+    $readySetSignature = $dir . '/synthetic-ready-release-set.sig';
+    $check($run([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $readyPath, $publicPath, $privatePath, $readySetManifest, $readySetSignature,
+    ]) === 0, 'Signer records a structurally complete synthetic zero-open matrix');
+    $readyLines = [];
+    $check($run([
+        PHP_BINARY, $root . '/scripts/verify-signed-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $readyPath, $publicPath, $readySetManifest, $readySetSignature,
+    ], $readyLines) === 0, 'Synthetic zero-open signed evidence verifies');
+    $readyReceipt = json_decode(implode("\n", $readyLines), true, 12, JSON_THROW_ON_ERROR);
+    $check(($readyReceipt['open_gate_count'] ?? null) === 0
+        && ($readyReceipt['candidate_ready_for_owner_authorization'] ?? null) === true
+        && ($readyReceipt['owner_authorized'] ?? null) === false
+        && ($readyReceipt['publication_authorized'] ?? null) === false,
+        'Even accepted synthetic evidence cannot grant owner or publication authorization');
+
+    $acceptedExternal = $ready;
+    $acceptedExternal['workstreams'][0]['needs_external'] = true;
+    $acceptedExternalPath = $dir . '/accepted-but-external-release-matrix.json';
+    file_put_contents($acceptedExternalPath, json_encode(
+        $acceptedExternal,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+    ) . "\n", LOCK_EX);
+    $acceptedExternalManifest = $dir . '/accepted-but-external-release-set.json';
+    $acceptedExternalSignature = $dir . '/accepted-but-external-release-set.sig';
+    $check($run([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $acceptedExternalPath, $publicPath, $privatePath,
+        $acceptedExternalManifest, $acceptedExternalSignature,
+    ]) !== 0 && !file_exists($acceptedExternalManifest)
+        && !file_exists($acceptedExternalSignature),
+        'Signer rejects an accepted gate that still needs external evidence');
+
+    $tamperedSetManifest = $dir . '/tampered-release-set.json';
+    file_put_contents($tamperedSetManifest, file_get_contents($setManifest) . " ", LOCK_EX);
+    $check($run([
+        PHP_BINARY, $root . '/scripts/verify-signed-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $matrixPath, $publicPath, $tamperedSetManifest, $setSignature,
+    ]) !== 0, 'Signed release set rejects a tampered top-level manifest');
+
+    $forgedSetSignature = $dir . '/forged-release-set.sig';
+    file_put_contents($forgedSetSignature, base64_encode(random_bytes(256)) . "\n", LOCK_EX);
+    $check($run([
+        PHP_BINARY, $root . '/scripts/verify-signed-release-set.php',
+        $source, $source . '.sha256', $sourceManifest, $sourceSignature,
+        $upgrade, $upgrade . '.sha256', $upgradeManifest, $upgradeSignature,
+        $matrixPath, $publicPath, $setManifest, $forgedSetSignature,
+    ]) !== 0, 'Signed release set rejects a forged top-level signature');
 
     $upgradeJson = file_get_contents($upgradeManifest);
     $upgradeSig = file_get_contents($upgradeSignature);
