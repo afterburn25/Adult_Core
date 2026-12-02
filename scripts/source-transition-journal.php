@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** CLI-only prepared source transaction journal; supports explicit restricted static steps. */
+/** CLI-only prepared source transaction journal and authenticated one-step recovery executor. */
 require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Release\SourceTransitionJournal;
@@ -10,10 +10,17 @@ use AdultCore\Release\SourceTransitionJournal;
 $rollback=($argv[1]??null)==='rollback-static-step';
 $forward=($argv[1]??null)==='forward-static-step';
 $finalize=($argv[1]??null)==='finalize-static-transition';
-$mutation=$rollback||$forward||$finalize;
-$confirmed=$mutation&&count($argv)===14&&$argv[13]==='--confirm-static-serving-stopped';
+$executableRollback=($argv[1]??null)==='rollback-executable-step';
+$executableForward=($argv[1]??null)==='forward-executable-step';
+$executableFinalize=($argv[1]??null)==='finalize-executable-transition';
+$executable=$executableRollback||$executableForward||$executableFinalize;
+$mutation=$rollback||$forward||$finalize||$executable;
+$confirmed=$executable
+    ?count($argv)===15&&$argv[13]==='--confirm-source-serving-stopped'
+        &&$argv[14]==='--confirm-manual-database-compatibility-review'
+    :$mutation&&count($argv)===14&&$argv[13]==='--confirm-static-serving-stopped';
 if (PHP_SAPI !== 'cli' || ($mutation?!$confirmed:count($argv)!==13)) {
-    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption|rollback-static-step|forward-static-step|finalize-static-transition installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem [--confirm-static-serving-stopped] < /private/lease-token\n");
+    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption|rollback-static-step|forward-static-step|finalize-static-transition|rollback-executable-step|forward-executable-step|finalize-executable-transition installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem [--confirm-static-serving-stopped | --confirm-source-serving-stopped --confirm-manual-database-compatibility-review] < /private/lease-token\n");
     exit(64);
 }
 [, $action, $root, $coord, $oldStage, $newStage, $oldZip, $oldManifestPath, $oldSigPath,
@@ -64,13 +71,16 @@ try {
     $report = SourceTransitionJournal::review(
         $action, $root, $coord, $token, $oldStage, $newStage,
         $oldZip, $oldJson, $oldSig,
-        $newZip, $newJson, $newSig, $key, $confirmed
+        $newZip, $newJson, $newSig, $key, $confirmed, $executable&&$confirmed
     );
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
-    fwrite(STDERR, $forward?"One static source forward step executed; maintenance and prepared receipt retained.\n":
+    fwrite(STDERR, $executableForward?"One executable source replacement executed; maintenance and prepared receipt retained.\n":
+        ($executableRollback?"One executable source replacement reversed; maintenance and prepared receipt retained.\n":
+        ($executableFinalize?"Exact executable candidate finalized; maintenance remains active until the operator ends it.\n":
+        ($forward?"One static source forward step executed; maintenance and prepared receipt retained.\n":
         ($rollback?"One static source inverse executed; maintenance and prepared receipt retained.\n":
         ($finalize?"Exact static candidate finalized; maintenance remains active until the operator ends it.\n":
-        "Prepared journal operation only; no source execution or rollback performed.\n")));
+        "Prepared journal operation only; no source execution or rollback performed.\n"))))));
 } catch (Throwable $error) {
     fwrite(STDERR, "Source transaction journal REFUSED: " . $error->getMessage() . "\n");
     exit(1);

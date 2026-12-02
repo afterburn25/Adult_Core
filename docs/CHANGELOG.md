@@ -1,3 +1,13 @@
+## Replacement-only executable source transition (development) — 2026-12-02
+
+- Added baseline-stage-only `forward-executable-step`, `rollback-executable-step` and `finalize-executable-transition` journal actions for atomic replacement of existing signed runtime files with VERSION committed last.
+- Reauthenticate both source archives/stages, deterministic plan, owned maintenance/lease, HMAC journal and unchanged signed database contract on every invocation; refuse additions, removals, database-sensitive paths, contract/migration changes and execution from the mutable source tree.
+- Require independent operator acknowledgments for stopped source serving and completed manual database compatibility review. Reports still mark external serving, independent DB writers, external Pro workers, independently verified schema compatibility, database migration/rollback and production readiness false.
+- Extended signed disposable integration coverage through interrupted PHP replacement, authenticated rollback, full forward/finalize/reopen and unchanged customer configuration. Added the executor to release-package required inventory.
+- This advances Gate 9 but does not close it. Durable additions/removals, migrations/DB rollback, real-host quiescence/recovery and independent certification remain missing; all ten commercial gates remain open.
+
+---
+
 ## Provider-scoped purchased MP4 production route — development — 2026-12-01
 
 - Registered the strict same-origin purchased-MP4 controller in the production front controller while keeping it empty-404 default-off behind a private exact activation record.

@@ -42,9 +42,11 @@ Creator-owned private drafts and quarantined prior publications now require an o
 
 ---
 
-## Restricted static-only source transition finalization — development
+## Replacement-only executable source transition — Gate 9 development
 
-Under an owned source-maintenance lease and explicit static-serving-stop acknowledgment, the journal can now finalize only a fully applied, independently reverified signed candidate containing restricted CSS/image changes and VERSION last. Finalization releases the authenticated prepared receipt but deliberately leaves maintenance active for an explicit operator reopen. Baseline/partial candidates, executable or database-contract changes, wrong leases and altered receipts are refused. This is not the general executable updater, database rollback, worker drain or real-host evidence required to close Gate 9; all ten gates remain open.
+The prepared journal now has a real executable replacement path in addition to its restricted static path. `forward-executable-step`, `rollback-executable-step` and `finalize-executable-transition` must run from the independently verified private baseline stage, replace exactly one existing signed runtime file atomically, keep VERSION last and retain maintenance until a separate operator reopen. They require explicit source-serving-stop and manual database-compatibility-review acknowledgments and refuse additions, removals, database-contract changes and database-sensitive source paths.
+
+This is authenticated process-interruption recovery implementation evidence, not production quiescence, power-loss certification or a migration system. The reports keep independent source serving, database writers, external Pro workers, schema compatibility, database rollback and production readiness false. New directories/files, removals, migrations, real cPanel/VPS recovery drills and independent acceptance remain open; Gate 9 and all ten commercial gates remain open. See `docs/SIGNED_RUNTIME_TRANSITION.md`.
 
 ---
 

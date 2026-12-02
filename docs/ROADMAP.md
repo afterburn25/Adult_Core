@@ -59,9 +59,11 @@ Additive m28 turns a one-time m27 claim into exact normalized MP4, thumbnail and
 
 ---
 
-## Gate 9 restricted static-only cutover — development
+## Gate 9 replacement-only executable cutover — development
 
-The source journal's existing one-operation CSS/image/VERSION forward and reverse executor can now finalize an exact complete VERSION-last candidate. Finalization independently reauthenticates both releases and stages, the deterministic plan, unchanged application/database contract, owned maintenance/lease and unmodified private receipt, then removes only that blocking receipt. Maintenance remains active until the operator explicitly ends it. Partial/baseline/executable candidates and missing static-stop acknowledgment fail closed. Disposable signed tests exercise full forward → finalize → reopen without touching customer config. General PHP/JS source activation, migrations, crash-safe database rollback, independent static/DB/worker quiescence and real-host recovery remain open; no gate closes.
+The source journal can now execute and reverse one atomic existing-file replacement at a time, including PHP/JavaScript/config-edition runtime files, while its immutable recovery code is loaded from the independently verified signed baseline stage. Both archives/stages, deterministic VERSION-last plan, owned lease/maintenance, exact HMAC journal and an unchanged signed database contract are reverified on every invocation. Additions, removals, database-sensitive paths and contract/migration changes fail closed; executable operations also require separate source-serving-stop and manual database-compatibility-review acknowledgments. Finalization releases only the journal and retains maintenance.
+
+Disposable signed coverage exercises interrupted PHP replacement → authenticated rollback → complete forward transition → finalization → explicit reopen, and proves the mutable repository/installed runtime cannot act as the recovery tool. Remaining Gate 9 work includes durable source additions/removals/directories, executable transitions with migrations, crash-safe database migration/rollback, independently proven static-serving/database-writer/Pro-worker quiescence, real cPanel/VPS drills, offsite recovery, monitoring and independent certification. Gate 9 and all ten gates remain open.
 
 ---
 
