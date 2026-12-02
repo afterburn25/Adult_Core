@@ -78,6 +78,7 @@ try {
             $expected[$record['path']] = $record['sha256'];
         }
     }
+    ksort($expected, SORT_STRING);
     if ($source->open($sourceZip, ZipArchive::RDONLY) !== true) {
         throw new RuntimeException('Signed source ZIP could not be reopened.');
     }
@@ -86,6 +87,7 @@ try {
         throw new RuntimeException('Could not open private upgrade archive.');
     }
     $zipOpen = true;
+    $zipEpoch = 315532800; // 1980-01-01T00:00:00Z (the ZIP timestamp floor).
     foreach ($expected as $name => $digest) {
         $bytes = $source->getFromName($name);
         if (!is_string($bytes) || !hash_equals($digest, hash('sha256', $bytes))) {
@@ -95,10 +97,13 @@ try {
             throw new RuntimeException('Could not add a signed runtime file to the upgrade ZIP.');
         }
         $index = $zip->locateName($name);
-        if ($index === false || !$zip->setExternalAttributesIndex(
-            $index, ZipArchive::OPSYS_UNIX, 0100644 << 16
-        )) {
-            throw new RuntimeException('Could not normalize upgrade archive permissions.');
+        if ($index === false
+            || !$zip->setCompressionIndex($index, ZipArchive::CM_STORE)
+            || !$zip->setMtimeIndex($index, $zipEpoch)
+            || !$zip->setExternalAttributesIndex(
+                $index, ZipArchive::OPSYS_UNIX, 0100644 << 16
+            )) {
+            throw new RuntimeException('Could not normalize reproducible upgrade archive metadata.');
         }
     }
     $source->close();

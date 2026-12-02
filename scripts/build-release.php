@@ -44,6 +44,11 @@ try {
         throw new RuntimeException('Could not open private release archive.');
     }
     $zipOpen = true;
+    // ZIP bytes must be a pure function of the selected source bytes. A fixed
+    // DOS-compatible timestamp, stored entries and lexical order remove host
+    // traversal order, wall-clock time and compressor variation.
+    $zipEpoch = 315532800; // 1980-01-01T00:00:00Z (the ZIP timestamp floor).
+    $inventory = [];
     $directories = ['src', 'public', 'install', 'config/editions', 'modules', 'themes', 'docs', 'scripts', 'tests', '.github', 'examples'];
     foreach ($directories as $directory) {
         if (!is_dir($root.'/'.$directory) || is_link($root.'/'.$directory)) continue;
@@ -58,29 +63,31 @@ try {
             // whole private/ paths and secret key formats remain excluded.
             if (str_contains('/'.$name.'/', '/private/') || str_contains('/'.$name.'/', '/__pycache__/')
                 || preg_match('/\.(?:pem|key|log|pyc|pyo)$/D', $name)) continue;
-            if (!$zip->addFile($entry->getPathname(), $name)) {
-                throw new RuntimeException('Could not add source release file.');
-            }
-            $index = $zip->locateName($name);
-            if ($index === false || !$zip->setExternalAttributesIndex($index, ZipArchive::OPSYS_UNIX, 0100644 << 16)) {
-                throw new RuntimeException('Could not normalize source archive permissions.');
-            }
-            $files[$name] = true;
+            $inventory[$name] = $entry->getPathname();
         }
     }
     foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
         'config/media-scan.example.php','config/creator-video-scan.example.php',
         'config/purchase-delivery.example.json'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
-            if (!$zip->addFile($root.'/'.$name, $name)) {
-                throw new RuntimeException('Could not add top-level release file.');
-            }
-            $index = $zip->locateName($name);
-            if ($index === false || !$zip->setExternalAttributesIndex($index, ZipArchive::OPSYS_UNIX, 0100644 << 16)) {
-                throw new RuntimeException('Could not normalize source archive permissions.');
-            }
-            $files[$name] = true;
+            $inventory[$name] = $root.'/'.$name;
         }
+    }
+    ksort($inventory, SORT_STRING);
+    foreach ($inventory as $name => $path) {
+        if (!$zip->addFile($path, $name)) {
+            throw new RuntimeException('Could not add source release file.');
+        }
+        $index = $zip->locateName($name);
+        if ($index === false
+            || !$zip->setCompressionIndex($index, ZipArchive::CM_STORE)
+            || !$zip->setMtimeIndex($index, $zipEpoch)
+            || !$zip->setExternalAttributesIndex(
+                $index, ZipArchive::OPSYS_UNIX, 0100644 << 16
+            )) {
+            throw new RuntimeException('Could not normalize reproducible source archive metadata.');
+        }
+        $files[$name] = true;
     }
     foreach ([
         'public/index.php', 'install/index.php',

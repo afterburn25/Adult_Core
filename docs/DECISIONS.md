@@ -1,3 +1,11 @@
+## Decision: remove ZIP metadata from the release identity — 2026-12-02
+
+An archive checksum should identify publisher bytes, not directory traversal order, source mtimes, build time or a deflate implementation. Both builders therefore write paths in lexical order with one ZIP-floor timestamp, fixed regular-file mode and `CM_STORE`. Stored entries trade a modest size increase for reproducibility across repeated supported builds and avoid compressor-version output differences. Independent archive inventory still authenticates every path and byte before publication.
+
+This is only the deterministic construction layer. An official candidate must additionally bind the exact Git commit/toolchain, retain an independent rebuild comparison, authenticate the complete release set and pass all operational gates before owner authorization.
+
+---
+
 ## Decision: derive upgrades only from an authenticated universal package — 2026-12-02
 
 A second package assembled independently from the working tree could silently diverge from the install artifact or become an unofficial Pro build. The upgrade builder therefore accepts only a complete source ZIP with a valid detached source signature and independently pinned public key, selects the established runtime allowlist from those authenticated bytes, and requires exact digest equality afterward. The upgrade has its own signed `adult-core-upgrade-v1` type so neither artifact's signature can be substituted for the other. Joint verification binds both checksum files, signatures, versions and inventories.

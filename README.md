@@ -1,3 +1,9 @@
+## Reproducible signed release archives — development
+
+The source/install and authenticated upgrade builders now sort one complete inventory and normalize every ZIP entry to a fixed timestamp, regular-file mode and uncompressed storage. Repeated independent builds from unchanged bytes therefore produce the same ZIP SHA-256 even when source filesystem mtimes differ. CI checks both the universal source package and its signed runtime-only upgrade this way. This removes wall-clock, traversal-order and compressor variability; it does not bind an artifact to an authorized Git commit or replace independent release-key/channel custody and exact-candidate review.
+
+---
+
 ## Authenticated source and upgrade release set — development
 
 Adult Core now has a distinct runtime-only upgrade artifact in addition to the universal Lite/Pro source/install ZIP. The upgrade is built only from an already authenticated source ZIP, carries its own type-bound detached manifest/signature and checksum, and must exactly equal that source package's `VERSION`, `src/**`, `public/**`, and `config/editions/**` inventory. A release-set verifier checks both signatures, both checksums, equal version and exact subset while always reporting production and owner authorization false. The full ZIP now requires a release documentation index plus system requirements, Lite/Pro comparison, configuration, administrator, member and draft 1.0 candidate notes. See `docs/RELEASE_DISTRIBUTION.md`.

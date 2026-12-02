@@ -1,3 +1,11 @@
+## Reproducible archive handoff — 2026-12-02
+
+Branch `codex/reproducible-release-archives` removes archive metadata nondeterminism from both release builders. `build-release.php` first collects and lexically sorts the complete allowlisted inventory; both builders set every entry to stored bytes, mode 0644 and the ZIP floor timestamp before closure and independent inventory verification. The source distribution test rebuilds after changing `README.md`'s filesystem mtime and requires the same ZIP SHA-256; the upgrade suite builds twice from the same authenticated source and requires byte identity. The source mtime is restored in a `finally` block.
+
+This proves deterministic construction in independent processes on the supported Linux CI toolchain. It does not yet provide independent-host rebuild custody, bind artifacts to an authorized commit, sign a top-level release-set manifest, prove live update/rollback or close a commercial gate.
+
+---
+
 ## Authenticated upgrade artifact handoff — 2026-12-02
 
 Branch `codex/release-upgrade-distribution` adds `UpgradeArchive` and offline build/sign/verify commands for a second runtime-only distribution artifact. `build-upgrade-release.php` first authenticates the universal source ZIP, copies only the signed runtime allowlist into a new private build, verifies exact subset equality, reauthenticates the source and publishes a checksum/ZIP pair without overwrite. Upgrade signatures use `adult-core-upgrade-v1`, so source and upgrade manifests cannot be confused. `verify-release-set.php` binds both signed artifacts and checksums and deliberately reports production/owner authorization false. `tests/upgrade_distribution_tests.php` covers the real builder/signers, exact subset, exclusions, overwrite, checksum/signature forgery and type confusion in Linux CI.

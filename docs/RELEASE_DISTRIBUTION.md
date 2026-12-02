@@ -7,6 +7,8 @@ Adult Core is distributed as one universal Lite/Pro product. A verified Cajun We
 
 Each ZIP must have its own SHA-256 sidecar, detached JSON manifest, and detached RSA/SHA-256 signature. The artifact-type field is signed: a source manifest cannot authenticate an upgrade and an upgrade manifest cannot authenticate a source package. Both signatures must verify against the same independently pinned release public key, and the upgrade inventory must exactly equal the runtime subset of the source inventory.
 
+Both builders use lexical path order and normalize each entry to a fixed 1980-01-01 timestamp, Unix regular-file mode 0644 and stored (uncompressed) bytes. For unchanged source bytes, separate builder processes must produce byte-identical ZIPs even when filesystem mtimes differ. The corresponding `.sha256` files differ only when the requested output basenames differ. The release tests enforce source/install and upgrade reproducibility on Linux. Final candidate acceptance still requires an independently retained rebuild on the approved toolchain and comparison with the distributed hashes.
+
 ## Development assembly workflow
 
 The following is a maintainer workflow, not owner authorization or a production deployment procedure:
