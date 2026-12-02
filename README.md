@@ -1,3 +1,9 @@
+## Creator takedown notices and appeals — Gate 5 development
+
+Resolved creator-requested whole-content takedowns now atomically retain a bounded creator-visible notice. The owning active local creator may submit one private appeal; moderators may uphold it, while only an owner/admin may grant a separate renewed review for retained content that is still quarantined and pending. A review grant changes no case, content, media, performer, entitlement or delivery state; rejected content remains ineligible, and final restoration still rechecks every existing safety boundary. See `docs/CREATOR_TAKEDOWN_APPEALS.md`. Approved jurisdictional policy, providers, real-host operations and independent acceptance remain missing, so Gate 5 and all ten commercial gates remain open.
+
+---
+
 ## Creator gallery presentation revisions — Gate 5 development
 
 Creator-owned private drafts and quarantined prior publications now require an owner/admin-retained complete presentation before first publication or restoration: every retained media record appears exactly once, positions are contiguous, exactly one cover is selected and every item has an escaped accessible description. Additive m32 retains every presentation revision and audit; adding/removing media makes the latest revision stale and member reads fail closed. This never approves media or content. See `docs/CREATOR_GALLERY_PRESENTATION.md`. Gate 5 still requires approved providers/legal operations and real-host acceptance; all ten commercial gates remain open.

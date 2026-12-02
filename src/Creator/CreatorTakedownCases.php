@@ -95,7 +95,7 @@ final class CreatorTakedownCases
     {
         if ($memberId<1) return [];
         $q=$this->pdo->prepare("SELECT t.id,t.creator_draft_id,t.content_id,t.status,
-                t.reason,t.resolution_note,t.created_at,t.resolved_at
+                t.reason,t.created_at,t.resolved_at
             FROM ac_creator_takedown_cases t
             JOIN ac_creator_drafts d ON d.id=t.creator_draft_id
             JOIN ac_creator_profiles p ON p.id=d.creator_id
@@ -158,19 +158,22 @@ final class CreatorTakedownCases
         int $moderatorId,
         string $decision,
         string $note,
+        string $notice,
     ): void {
         if ($caseId<1 || $moderatorId<1
             || !in_array($decision,['retained','rejected'],true)) {
             throw new RuntimeException('Invalid creator takedown resolution.');
         }
         $note=self::text($note,'Explain the takedown resolution in 10–500 bytes.');
+        $notice=self::noticeText($notice);
         $this->pdo->beginTransaction();
         try {
             $this->requireModerator($moderatorId);
-            $q=$this->pdo->prepare("SELECT content_id FROM ac_creator_takedown_cases
+            $q=$this->pdo->prepare("SELECT content_id,requester_id FROM ac_creator_takedown_cases
                 WHERE id=? AND status='open' AND active_token=1 FOR UPDATE");
             $q->execute([$caseId]);
-            $contentId=(int)$q->fetchColumn();
+            $case=$q->fetch(PDO::FETCH_ASSOC);
+            $contentId=is_array($case)?(int)$case['content_id']:0;
             if ($contentId<1) throw new RuntimeException('Open creator takedown case not found.');
 
             $q=$this->pdo->prepare('SELECT status FROM ac_content WHERE id=? FOR UPDATE');
@@ -200,6 +203,10 @@ final class CreatorTakedownCases
             if ($q->rowCount()!==1) {
                 throw new RuntimeException('Open creator takedown case not found.');
             }
+            $q=$this->pdo->prepare('INSERT INTO ac_creator_takedown_notices
+                (case_id,content_id,recipient_id,actor_id,outcome,summary,created_at)
+                VALUES (?,?,?,?,?,?,UTC_TIMESTAMP())');
+            $q->execute([$caseId,$contentId,(int)$case['requester_id'],$moderatorId,$decision,$notice]);
             $this->audit($contentId,$moderatorId,
                 $decision==='retained'?'creator_takedown_retained':'creator_takedown_rejected',$note);
             $this->pdo->commit();
@@ -234,6 +241,14 @@ final class CreatorTakedownCases
         if ($bytes<10 || $bytes>500 || preg_match('/[\x00-\x1F\x7F]/',$value)===1) {
             throw new RuntimeException($error);
         }
+        return $value;
+    }
+
+    private static function noticeText(string $value):string
+    {
+        $value=trim($value);$bytes=strlen($value);
+        if($bytes<10||$bytes>1000||preg_match('/[\x00-\x1F\x7F]/',$value)===1)
+            throw new RuntimeException('Explain the creator-visible notice in 10–1000 bytes.');
         return $value;
     }
 }

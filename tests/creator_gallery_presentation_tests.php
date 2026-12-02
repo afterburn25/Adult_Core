@@ -29,7 +29,8 @@ $check(CreatorGalleryPresentationSchema::VERSION==='m32_creator_gallery_presenta
     &&str_contains($schema,'creator_gallery_cover'),
     'm32 is ordered after m31 and constrains revision, position and cover uniqueness');
 $check(str_contains($service,"'content.publish'")
-    &&str_contains($service,"status IN ('open','retained')")
+    &&str_contains($service,"t.status='open'")
+    &&str_contains($service,"a.status<>'review_granted'")
     &&str_contains($service,"planStatus!=='submitted'")
     &&str_contains($service,'Gallery presentation must include every retained media record exactly once.')
     &&str_contains($service,'array_keys($positions)!==range(1,count($items))')
@@ -66,8 +67,8 @@ $check(strpos($html,'/media/8')<strpos($html,'/media/3')
     'authorized renderer preserves supplied order, cover cue and HTML escaping');
 $check(str_contains($setup,'CreatorGalleryPresentationSchema::migrate($pdo)')
     &&str_contains($health,'CreatorGalleryPresentationSchema::VERSION')
-    &&($contract['revision']??null)===11
+    &&($contract['revision']??null)===12
     &&($contract['declared_migrations'][9]??null)===CreatorGalleryPresentationSchema::VERSION,
-    'setup, health and signed revision 11 contract append m32');
+    'setup, health and current signed contract retain m32');
 
 echo "Passed {$checks} creator gallery-presentation boundary checks.\n";

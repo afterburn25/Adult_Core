@@ -118,8 +118,11 @@ final class CreatorVideoModeration
             $identity=$this->lookup($mediaId);
             $q=$this->pdo->prepare('SELECT status FROM ac_creator_drafts WHERE id=? FOR UPDATE');
             $q->execute([(int)$identity['creator_draft_id']]);$plan=$q->fetchColumn();
-            $q=$this->pdo->prepare("SELECT id FROM ac_creator_takedown_cases
-                WHERE creator_draft_id=? AND status IN ('open','retained') LIMIT 1 FOR UPDATE");
+            $q=$this->pdo->prepare("SELECT t.id FROM ac_creator_takedown_cases t
+                LEFT JOIN ac_creator_takedown_appeals a ON a.case_id=t.id
+                WHERE t.creator_draft_id=? AND (t.status='open'
+                    OR (t.status='retained' AND (a.status IS NULL OR a.status<>'review_granted')))
+                LIMIT 1 FOR UPDATE");
             $q->execute([(int)$identity['creator_draft_id']]);
             if($q->fetchColumn()!==false)
                 throw new RuntimeException('An active or retained creator takedown blocks video restoration review.');

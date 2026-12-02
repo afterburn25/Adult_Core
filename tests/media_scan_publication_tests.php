@@ -103,7 +103,8 @@ $ok(str_contains($repo,'function approveDraftImage')
     'First publication is owner/admin-only and rechecks exact safety state');
 $ok(str_contains($repo,"status='quarantined'")
     && str_contains($repo,"visibility IN ('members','paid')")
-    && str_contains($repo,"status IN ('open','retained')")
+    && str_contains($repo,"t.status='open'")
+    && str_contains($repo,"a.status<>'review_granted'")
     && str_contains($repo,'Every quarantined image requires current scan and renewed human approval.')
     && str_contains($repo,'Every declared performer requires renewed verified, consented human approval.')
     && str_contains($repo,"'content_restored'")
@@ -137,7 +138,7 @@ $ok(!file_exists($root.'/config/media-scan.php')
     'Scanner integration is disabled by default and secrets are ignored');
 $ok(str_contains($setup,'MediaScanSchema::migrate($pdo)')
     && str_contains($health,'MediaScanSchema::VERSION')
-    && ($contract['revision']??null)===11
+    && ($contract['revision']??null)===12
     && ($contract['declared_migrations']??[])=== [
         'm23_creator_private_media_intake_v1',
         'm24_creator_takedown_cases_v1',
@@ -149,6 +150,7 @@ $ok(str_contains($setup,'MediaScanSchema::migrate($pdo)')
         'm30_creator_video_delivery_registration_v1',
         'm31_creator_evidence_retention_holds_v1',
         'm32_creator_gallery_presentation_v1',
+        'm33_creator_takedown_notice_appeal_v1',
     ],'Setup, health and signed schema contract append m25');
 
 echo "Passed {$checks} signed media scan and controlled publication checks.\n";

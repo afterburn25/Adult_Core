@@ -1134,8 +1134,9 @@ final class ModerationRepository
         if (!is_string($status)) {
             throw new RuntimeException('Creator content ownership is unavailable.');
         }
-        $q=$this->pdo->prepare('SELECT id FROM ac_creator_takedown_cases
-            WHERE creator_draft_id=? ORDER BY id ASC FOR UPDATE');
+        $q=$this->pdo->prepare('SELECT t.id,a.id AS appeal_id FROM ac_creator_takedown_cases t
+            LEFT JOIN ac_creator_takedown_appeals a ON a.case_id=t.id
+            WHERE t.creator_draft_id=? ORDER BY t.id ASC FOR UPDATE');
         $q->execute([$creatorDraftId]);
         $q->fetchAll(PDO::FETCH_COLUMN);
         return $status;
@@ -1143,8 +1144,11 @@ final class ModerationRepository
 
     private function assertRestorationCasesClear(int $contentId): void
     {
-        $q=$this->pdo->prepare("SELECT status FROM ac_creator_takedown_cases
-            WHERE content_id=? AND status IN ('open','retained') ORDER BY id ASC LIMIT 1 FOR UPDATE");
+        $q=$this->pdo->prepare("SELECT t.status FROM ac_creator_takedown_cases t
+            LEFT JOIN ac_creator_takedown_appeals a ON a.case_id=t.id
+            WHERE t.content_id=? AND (t.status='open'
+                OR (t.status='retained' AND (a.status IS NULL OR a.status<>'review_granted')))
+            ORDER BY t.id ASC LIMIT 1 FOR UPDATE");
         $q->execute([$contentId]);
         if ($q->fetchColumn()!==false) {
             throw new RuntimeException('An active or retained creator takedown blocks restoration.');

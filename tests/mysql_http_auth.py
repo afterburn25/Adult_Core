@@ -285,6 +285,7 @@ def main():
                    and '<td>Local site identity</td><td>Installed</td>' in migrated_setup
                    and '<td>Private creator media intake</td><td>Installed</td>' in migrated_setup
                    and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup
+                   and '<td>Creator takedown notices and appeals</td><td>Installed</td>' in migrated_setup
                    and '<td>Signed exact-byte media scanning and controlled publication</td><td>Installed</td>' in migrated_setup)
             # Two independent staff sessions ensure a suspended-and-restored
             # moderator's OLD cookie stays revoked even without an intervening
@@ -1662,20 +1663,72 @@ def main():
             code, permissive_takedown=mod_req('/admin/moderation',{
                 'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
                 'case_id':takedown_case_id,'decision':'restored',
-                'note':'A creator takedown case must never restore content.'})
+                'note':'A creator takedown case must never restore content.',
+                'notice':'This invalid outcome must not create a creator notice.'})
             ensure('Creator takedown disposition refuses restoration',
                    code == 422 and 'Invalid creator takedown resolution.' in permissive_takedown)
             disposition='Retain quarantine; do not publish or delete the retained evidence.'
+            creator_notice='Your request was reviewed; this content remains quarantined while its evidence is retained.'
             code, _=mod_req('/admin/moderation',{
                 'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
-                'case_id':takedown_case_id,'decision':'retained','note':disposition})
+                'case_id':takedown_case_id,'decision':'retained','note':disposition,
+                'notice':creator_notice})
             ensure('Moderator can retain quarantine without restoring content',code == 303)
             code, resolved_takedown=req('/members/creator')
-            ensure('Creator sees retained disposition while content stays quarantined',
+            ensure('Creator sees retained notice but not private disposition while content stays quarantined',
                    code == 200 and f'Latest retained takedown case #{takedown_case_id} · retained' in resolved_takedown
-                   and disposition in resolved_takedown
+                   and disposition not in resolved_takedown
+                   and creator_notice in resolved_takedown
+                   and 'name="action" value="submit_takedown_appeal"' in resolved_takedown
                    and 'Content state: quarantined / pending' in resolved_takedown
                    and 'name="action" value="request_takedown"' not in resolved_takedown)
+            notice_match=re.search(r'Notice #(\d+) · case #'+re.escape(takedown_case_id),resolved_takedown)
+            ensure('Resolved takedown creates one creator-visible retained notice',notice_match is not None)
+            code, _=req('/members/creator',{
+                'csrf':'bad','action':'submit_takedown_appeal','notice_id':notice_match.group(1),
+                'statement':'Please perform a renewed site-local review while delivery remains blocked.'})
+            ensure('Creator takedown appeal requires member CSRF',code == 403)
+            appeal_statement='Please review this & <appeal> while keeping all delivery unavailable.'
+            code, _=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'submit_takedown_appeal',
+                'notice_id':notice_match.group(1),'statement':appeal_statement})
+            ensure('Creator can submit one retained takedown appeal',code == 303)
+            code, duplicate_appeal=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'submit_takedown_appeal',
+                'notice_id':notice_match.group(1),
+                'statement':'A duplicate appeal must remain unavailable after submission.'})
+            ensure('Creator cannot submit a duplicate appeal',
+                   code == 422 and 'already has an appeal' in duplicate_appeal)
+            code, appeal_queue=mod_req('/admin/moderation')
+            appeal_match=re.search(r'name="appeal_id" value="(\d+)"',appeal_queue)
+            appeal_mod_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',appeal_queue)
+            ensure('Moderator sees escaped creator appeal with restrictive response only',
+                   code == 200 and appeal_match is not None and appeal_mod_csrf is not None
+                   and 'Please review this &amp; &lt;appeal&gt;' in appeal_queue
+                   and '<appeal>' not in appeal_queue
+                   and 'Grant separate renewed review' not in appeal_queue)
+            code, denied_review_grant=mod_req('/admin/moderation',{
+                'csrf':appeal_mod_csrf.group(1),'action':'resolve_creator_takedown_appeal',
+                'appeal_id':appeal_match.group(1),'decision':'review_granted',
+                'note':'A moderator must not remove the retained-case review block.'})
+            ensure('Moderator cannot grant renewed review',
+                   code == 422 and 'Owner or administrator appeal review permission required.' in denied_review_grant)
+            code, owner_appeals=req('/admin/moderation')
+            owner_appeal_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_appeals)
+            ensure('Owner sees renewed-review option for retained quarantined content',
+                   code == 200 and owner_appeal_csrf is not None
+                   and 'Grant separate renewed review' in owner_appeals)
+            appeal_response='A separate renewed review may proceed; this response does not restore or approve content.'
+            code, _=req('/admin/moderation',{
+                'csrf':owner_appeal_csrf.group(1),'action':'resolve_creator_takedown_appeal',
+                'appeal_id':appeal_match.group(1),'decision':'review_granted','note':appeal_response})
+            ensure('Owner can grant separate renewed review without restoration',code == 303)
+            code, appealed_member=req('/members/creator')
+            ensure('Creator sees retained appeal response while content remains quarantined',
+                   code == 200 and 'review_granted' in appealed_member
+                   and appeal_response in appealed_member
+                   and 'Content state: quarantined / pending' in appealed_member
+                   and 'does not restore content' in appealed_member)
             code, closed_queue=mod_req('/admin/moderation')
             ensure('Resolved creator takedown leaves the open queue but not its audit',
                    code == 200 and f'name="case_id" value="{takedown_case_id}"' not in closed_queue
@@ -1717,6 +1770,8 @@ def main():
             ensure('Creator takedown request and disposition are both audited',
                    code == 200 and 'creator_takedown_requested' in takedown_audit
                    and 'creator_takedown_retained' in takedown_audit
+                   and 'creator_takedown_appealed' in takedown_audit
+                   and 'creator_appeal_review_granted' in takedown_audit
                    and 'creator_evidence_hold_placed' in takedown_audit
                    and 'creator_evidence_hold_released' in takedown_audit)
             code, filtered=req('/members/creator?state=private')

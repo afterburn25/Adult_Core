@@ -1,3 +1,9 @@
+## Gate 5 — creator notice and appeal evidence — 2026-12-01
+
+m33 retains one creator-visible notice per resolved creator takedown and one ownership-scoped appeal. Atomic case/notice creation, bounded private input, moderator uphold, owner/admin-only renewed-review grant, rejected-content denial, unchanged delivery state and later restoration guards are covered by focused, disposable MySQL/MariaDB, authenticated HTTP and encrypted recovery tests. Existing case backfill uses generic disposition text instead of private historical notes. This is internal evidence only: approved legal/jurisdiction policy, deadlines and service proof, provider-aware disposition/erasure, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — creator gallery presentation (development evidence)
 
 m32 retains complete creator-gallery presentation revisions with an exact media set, contiguous order, one cover and required accessible descriptions. Owner/admin save locks submitted plan, takedown, content and media state. First publication/restoration and member detail fail closed on missing/stale metadata; valid HTML follows the retained order and escapes descriptions. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved providers, legal retention/notice/appeal operations, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.

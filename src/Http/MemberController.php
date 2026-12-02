@@ -14,6 +14,8 @@ use AdultCore\Creator\CreatorMediaIntake;
 use AdultCore\Creator\CreatorMediaSchema;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorTakedownAppeals;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\PrivateVideoIntakeStorage;
@@ -510,6 +512,11 @@ final class MemberController
                 '<p>Ask your site owner to apply the retained creator takedown migration.</p>');
             return;
         }
+        if (!CreatorTakedownAppealSchema::installed($pdo)) {
+            $this->view(503,'Creator appeal setup required',
+                '<p>Ask your site owner to apply the creator takedown notice and appeal migration.</p>');
+            return;
+        }
         if (!CreatorVideoSchema::installed($pdo)) {
             $this->view(503,'Creator video setup required',
                 '<p>Ask your site owner to apply the private creator video intake migration.</p>');
@@ -519,6 +526,7 @@ final class MemberController
         $mediaIntake=new CreatorMediaIntake($pdo);
         $videoIntake=new CreatorVideoIntake($pdo);
         $takedowns=new CreatorTakedownCases($pdo);
+        $appeals=new CreatorTakedownAppeals($pdo);
         $profile=$creators->activeForMember((int)$member['id']);
         if ($profile===null) {
             $this->view(403,'Creator workspace unavailable',
@@ -543,6 +551,16 @@ final class MemberController
                     }
                     $takedowns->request((int)$member['id'],(int)$id,(int)$version,$_POST['reason']);
                     $this->redirect('/members/creator?result=takedown_requested');
+                    return;
+                }
+                if ($action==='submit_takedown_appeal') {
+                    $noticeId=filter_var($_POST['notice_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$noticeId || !is_string($_POST['statement']??null)) {
+                        throw new RuntimeException('Invalid creator takedown appeal.');
+                    }
+                    $appeals->submit((int)$member['id'],(int)$noticeId,$_POST['statement']);
+                    $this->redirect('/members/creator?result=appeal_submitted');
                     return;
                 }
                 if ($action==='withdraw_image') {
@@ -703,6 +721,11 @@ final class MemberController
                     'No creator content exists for this plan.',
                     'Creator content is already rejected.',
                     'Creator content cannot accept a takedown request.',
+                    'Invalid creator takedown appeal.',
+                    'Explain the appeal in 10–1000 bytes.',
+                    'Appealable creator takedown notice not found.',
+                    'Creator takedown notice is no longer appealable.',
+                    'This creator takedown notice already has an appeal.',
                 ];
                 $message=in_array($e->getMessage(),$allowed,true)
                     ? $e->getMessage():'Could not save your private draft.';
@@ -750,6 +773,10 @@ final class MemberController
             $html.='<p role="status">Whole-content takedown requested. Delivery was blocked immediately '
                 .'and a retained case was opened for local moderator disposition.</p>';
         }
+        if (($_GET['result']??'')==='appeal_submitted') {
+            $html.='<p role="status">Your site-local appeal was retained for review. '
+                .'Delivery remains blocked and no evidence was deleted or restored.</p>';
+        }
         $filter=$_GET['state']??'all';
         $labels=['all'=>'All plans','private'=>'Editable drafts','submitted'=>'Awaiting review',
             'changes'=>'Changes requested','rejected'=>'Rejected plans','archived'=>'Archived plans'];
@@ -763,6 +790,7 @@ final class MemberController
         $pendingMedia=$mediaIntake->pendingItems((int)$member['id']);
         $videoItems=$videoIntake->itemsForMember((int)$member['id']);
         $takedownCases=$takedowns->forMember((int)$member['id']);
+        $appealNotices=$appeals->forMember((int)$member['id']);
         $latestTakedown=[];
         foreach ($takedownCases as $case) {
             $draftId=(int)$case['creator_draft_id'];
@@ -819,10 +847,6 @@ final class MemberController
                 $html.='<p>Latest retained takedown case #'.(int)$takedown['id']
                     .' · '.self::e((string)$takedown['status'])
                     .' · Opened '.self::e((string)$takedown['created_at']).' UTC.</p>';
-                if ((string)($takedown['resolution_note']??'')!=='') {
-                    $html.='<p>Local disposition: '
-                        .self::e((string)$takedown['resolution_note']).'</p>';
-                }
             }
             if (is_array($media)
                 && in_array($media['status'],['draft','published'],true)
@@ -949,6 +973,38 @@ final class MemberController
                         .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
                         .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
                         .'<button class="button-secondary">Restore archived text plan</button></form>';
+                }
+            }
+            $html.='</article>';
+        }
+        $html.='</section><section class="panel"><h2>Creator takedown notices and appeals</h2>'
+            .'<p>Each resolved whole-content takedown has one retained creator-visible notice. You may submit '
+            .'one site-local appeal. An appeal never restores or publishes content, erases evidence, or replaces '
+            .'an approved jurisdictional/legal process.</p>';
+        if($appealNotices===[])$html.='<p>No resolved takedown notices are available.</p>';
+        foreach($appealNotices as $notice){
+            $html.='<article class="panel"><h3>Notice #'.(int)$notice['notice_id']
+                .' · case #'.(int)$notice['case_id'].'</h3><p>Outcome: '
+                .self::e((string)$notice['outcome']).' · '
+                .self::e((string)$notice['notice_created_at']).' UTC</p><p>'
+                .nl2br(self::e((string)$notice['summary'])).'</p>';
+            if($notice['appeal_id']===null){
+                $html.='<form method="post" action="/members/creator" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="submit_takedown_appeal">'
+                    .'<input type="hidden" name="notice_id" value="'.(int)$notice['notice_id'].'">'
+                    .'<label>Appeal statement (10–1000 bytes; do not attach identity documents)'
+                    .'<textarea name="statement" minlength="10" maxlength="1000" rows="4" required></textarea></label>'
+                    .'<button class="button-secondary">Submit one retained appeal</button></form>';
+            }else{
+                $html.='<p>Appeal #'.(int)$notice['appeal_id'].' · '
+                    .self::e((string)$notice['appeal_status']).' · '
+                    .self::e((string)$notice['appeal_created_at']).' UTC</p><p>'
+                    .nl2br(self::e((string)$notice['statement'])).'</p>';
+                if((string)($notice['resolution_note']??'')!==''){
+                    $html.='<p>Appeal response: '.nl2br(self::e((string)$notice['resolution_note']))
+                        .'</p><p class="muted">A review grant only removes the retained-case block on a later, '
+                        .'separately authorized renewed review; it does not restore content.</p>';
                 }
             }
             $html.='</article>';

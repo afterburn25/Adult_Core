@@ -1,3 +1,12 @@
+## Creator takedown notices and appeals — 2026-12-01
+
+- Added m33 retained creator-visible notices and one ownership-scoped appeal per resolved creator takedown case, including provenance-safe backfill notices for existing resolved cases.
+- Made notice creation atomic with the existing restrictive retained/rejected disposition. Private historical resolution notes are not copied into creator-visible backfill text.
+- Added creator submission, bounded moderation queues and responses: moderators may uphold; only owner/admin may grant separate renewed review for retained `quarantined / pending` content.
+- A review grant changes no content/media/performer/entitlement/delivery state. Rejected content remains ineligible, and later restoration still requires all independent renewed-review checks.
+- Updated setup/health, signed database contract revision 12, source inventory, focused checks, disposable MySQL/MariaDB lifecycle, authenticated HTTP acceptance and encrypted recovery parity.
+- Gate 5 and all ten gates remain open for approved jurisdictional policy, providers, real hosts and independent acceptance.
+
 ## Creator gallery presentation revisions (development) — 2026-12-01
 
 - Added m32 append-only creator gallery revisions/items with exact media-set membership, contiguous positions, one cover and required accessible descriptions.

@@ -61,6 +61,8 @@ use AdultCore\Creator\CreatorEvidenceRetentionSchema;
 use AdultCore\Creator\CreatorEvidenceRetention;
 use AdultCore\Creator\CreatorGalleryPresentationSchema;
 use AdultCore\Creator\CreatorGalleryPresentation;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
+use AdultCore\Creator\CreatorTakedownAppeals;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
@@ -1164,6 +1166,8 @@ try {
     CreatorEvidenceRetentionSchema::migrate($pdo);
     CreatorGalleryPresentationSchema::migrate($pdo);
     CreatorGalleryPresentationSchema::migrate($pdo);
+    CreatorTakedownAppealSchema::migrate($pdo);
+    CreatorTakedownAppealSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1222,6 +1226,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_gallery_revisions','ac_creator_gallery_items')")->fetchColumn()!==2) {
         throw new RuntimeException('Creator gallery-presentation ledgers were not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m33_creator_takedown_notice_appeal_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_takedown_notices','ac_creator_takedown_appeals')")->fetchColumn()!==2) {
+        throw new RuntimeException('Creator takedown notice and appeal ledgers were not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -2068,13 +2078,22 @@ try {
     }
     try {
         $takedowns->resolve($caseOne,(int)$member['id'],'retained',
-            'A member cannot perform the moderator disposition step.');
+            'A member cannot perform the moderator disposition step.',
+            'This invalid notice must not be retained for the creator.');
         throw new RuntimeException('Creator resolved their own takedown case.');
     } catch (RuntimeException $e) {
         if ($e->getMessage()==='Creator resolved their own takedown case.') throw $e;
     }
     $takedowns->resolve($caseOne,$moderatorId,'retained',
-        'Quarantine retained while the local operator completes review.');
+        'Quarantine retained while the local operator completes review.',
+        'Your request was reviewed and the content remains quarantined while the operator retains the evidence.');
+    $appeals=new CreatorTakedownAppeals($pdo);
+    $notices=$appeals->forMember((int)$member['id']);
+    if(count($notices)!==1||$notices[0]['outcome']!=='retained'
+        ||str_contains((string)$notices[0]['summary'],'local operator completes review')
+        ||$appeals->forMember((int)$secondMember['id'])!==[]) {
+        throw new RuntimeException('Creator-visible takedown notice isolation or private-note separation failed.');
+    }
     try {
         $moderatorRepo->restoreQuarantinedContent($takedownContentId,(int)$valid['id'],
             'Creator takedown content','members',
@@ -2086,10 +2105,57 @@ try {
             throw new RuntimeException('Retained creator takedown did not fail at the restoration case boundary.',0,$e);
         }
     }
+    try {
+        $appeals->submit((int)$secondMember['id'],(int)$notices[0]['notice_id'],
+            'A different creator must not appeal another creator notice.');
+        throw new RuntimeException('Foreign creator takedown appeal accepted.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Foreign creator takedown appeal accepted.')throw $e;
+    }
+    $appealOne=$appeals->submit((int)$member['id'],(int)$notices[0]['notice_id'],
+        'Please conduct a renewed review while the content remains unavailable.');
+    try {
+        $appeals->submit((int)$member['id'],(int)$notices[0]['notice_id'],
+            'A duplicate appeal must remain unavailable after the first submission.');
+        throw new RuntimeException('Duplicate creator takedown appeal accepted.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Duplicate creator takedown appeal accepted.')throw $e;
+    }
+    try {
+        $appeals->resolve($appealOne,$moderatorId,'review_granted',
+            'A moderator must not remove the retained-case review block.');
+        throw new RuntimeException('Moderator granted creator takedown renewed review.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Moderator granted creator takedown renewed review.')throw $e;
+    }
+    $appeals->resolve($appealOne,(int)$valid['id'],'review_granted',
+        'A separate renewed review may proceed; nothing is approved or restored by this response.');
+    $stateAfterAppeal=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    if(CreatorTakedownAppeals::blocksCaseStatus($pdo,$caseOne)
+        ||$stateAfterAppeal!==['status'=>'quarantined','review_status'=>'pending']) {
+        throw new RuntimeException('Review grant changed content state or kept the retained-case block active.');
+    }
     $caseTwo=$takedowns->request((int)$member['id'],$takedownDraftId,1,
         'Reject the retained content and every associated media record now.');
     $takedowns->resolve($caseTwo,(int)$valid['id'],'rejected',
-        'Content and media rejected; retained case evidence remains private.');
+        'Content and media rejected; retained case evidence remains private.',
+        'Your request was resolved by rejecting the content and keeping its evidence private.');
+    $notices=$appeals->forMember((int)$member['id']);
+    $rejectedNotice=array_values(array_filter($notices,
+        static fn(array $notice):bool=>$notice['outcome']==='rejected'))[0]??null;
+    if(!is_array($rejectedNotice))throw new RuntimeException('Rejected takedown notice was not retained.');
+    $appealTwo=$appeals->submit((int)$member['id'],(int)$rejectedNotice['notice_id'],
+        'Please review the rejected disposition while keeping delivery unavailable.');
+    try {
+        $appeals->resolve($appealTwo,(int)$valid['id'],'review_granted',
+            'Rejected content must not enter renewed review through this path.');
+        throw new RuntimeException('Rejected creator content entered renewed appeal review.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Rejected creator content entered renewed appeal review.')throw $e;
+    }
+    $appeals->resolve($appealTwo,$moderatorId,'upheld',
+        'The restrictive rejection remains in place and all retained evidence stays unavailable.');
     $state=$pdo->query("SELECT status,review_status FROM ac_content
         WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
     $mediaState=(string)$pdo->query("SELECT review_status FROM ac_media
@@ -2119,6 +2185,10 @@ try {
             WHERE content_id={$takedownContentId}")->fetchColumn()!==$reportCount
         || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_cases
             WHERE creator_draft_id={$takedownDraftId} AND active_token IS NULL")->fetchColumn()!==2
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_notices
+            WHERE content_id={$takedownContentId}")->fetchColumn()!==2
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_appeals
+            WHERE content_id={$takedownContentId} AND status IN ('review_granted','upheld')")->fetchColumn()!==2
         || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
             WHERE content_id={$takedownContentId}
               AND action IN ('creator_takedown_requested','creator_takedown_retained','creator_takedown_rejected')")
@@ -2143,7 +2213,7 @@ try {
         if ($e->getMessage()==='Duplicate creator evidence hold accepted.') throw $e;
     }
     $assessment=$retention->assessment($takedownContentId);
-    if ($assessment['active_holds']!==1 || $assessment['blocking_takedowns']<1
+    if ($assessment['active_holds']!==1 || $assessment['blocking_takedowns']!==0
         || $assessment['media_records']<1 || $assessment['erasure_permitted']!==false) {
         throw new RuntimeException('Creator evidence assessment omitted retained blockers or authorized erasure.');
     }
@@ -3769,7 +3839,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
