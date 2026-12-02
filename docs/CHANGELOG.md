@@ -1,3 +1,12 @@
+## Reproducible release ZIP construction (development) — 2026-12-02
+
+- Source/install and runtime-upgrade ZIP entries now have lexical order, fixed 1980 timestamp, regular-file mode and stored-byte compression metadata.
+- The source distribution suite changes a source-file mtime between independent builds and requires byte-identical archives.
+- The authenticated upgrade suite independently rebuilds from the same signed source and requires the same ZIP SHA-256.
+- Exact-commit binding, independent-host rebuild evidence, production signer custody, release-set authorization and real-host transition drills remain open; no gate closes.
+
+---
+
 ## Authenticated runtime upgrade distribution (development) — 2026-12-02
 
 - Added a runtime-only upgrade ZIP format containing exactly the signed universal package's `VERSION`, `src/**`, `public/**`, and `config/editions/**` subset.

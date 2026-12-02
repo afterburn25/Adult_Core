@@ -25,6 +25,25 @@ try {
     $hash=hash_file('sha256',$dest);
     $check(file_get_contents($dest.'.sha256')===$hash.'  '.basename($dest)."\n",
         'Digest matches completed release ZIP');
+    $repeat=$dir.'/adult-core-repeat.zip';
+    $repeatCommand=escapeshellarg(PHP_BINARY).' '
+        .escapeshellarg($root.'/scripts/build-release.php').' '.escapeshellarg($repeat).' 2>&1';
+    $mtime=filemtime($root.'/README.md');
+    if (!is_int($mtime)) throw new RuntimeException('Cannot inspect reproducibility fixture timestamp.');
+    try {
+        if (!touch($root.'/README.md',$mtime+120)) {
+            throw new RuntimeException('Cannot vary reproducibility fixture timestamp.');
+        }
+        $lines=[];$code=0;
+        exec($repeatCommand,$lines,$code);
+    } finally {
+        if (!touch($root.'/README.md',$mtime)) {
+            throw new RuntimeException('Cannot restore reproducibility fixture timestamp.');
+        }
+        clearstatcache(true,$root.'/README.md');
+    }
+    $check($code===0 && hash_file('sha256',$repeat)===$hash,
+        'Independent builds ignore source mtimes and produce byte-identical ZIPs');
     $zip=new ZipArchive();
     $check($zip->open($dest)===true,'Complete source ZIP can be reopened');
     foreach ([
@@ -158,6 +177,8 @@ try {
 } finally {
     @unlink($dest);
     @unlink($dest.'.sha256');
+    @unlink($dir.'/adult-core-repeat.zip');
+    @unlink($dir.'/adult-core-repeat.zip.sha256');
     @unlink($root.'/public/should-not-exist-release-test.zip');
     @unlink($root.'/public/should-not-exist-release-test.zip.sha256');
     @rmdir($dir);

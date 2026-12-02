@@ -78,6 +78,12 @@ try {
     $check(is_string($upgradeHash)
         && file_get_contents($upgrade . '.sha256') === $upgradeHash . '  ' . basename($upgrade) . "\n",
         'Upgrade checksum matches the completed ZIP');
+    $repeatUpgrade = $dir . '/adult-core-upgrade-repeat.zip';
+    $check($run([
+        PHP_BINARY, $root . '/scripts/build-upgrade-release.php',
+        $source, $sourceManifest, $sourceSignature, $publicPath, $repeatUpgrade,
+    ]) === 0 && hash_file('sha256', $repeatUpgrade) === $upgradeHash,
+        'Independent upgrades from the same signed source are byte-identical');
 
     $sourceJson = file_get_contents($sourceManifest);
     $sourceSig = file_get_contents($sourceSignature);

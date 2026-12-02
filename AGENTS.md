@@ -1,3 +1,9 @@
+## Current reproducible release archive boundary — 2026-12-02
+
+Preserve lexical path order and fixed ZIP metadata in both builders: timestamp `315532800`, Unix regular-file mode `0644`, and `ZipArchive::CM_STORE`. Repeated builds from unchanged bytes must remain byte-identical regardless of filesystem mtimes. Do not reintroduce traversal order, current timestamps or implementation-dependent compression into artifact identity. This reproducibility contract does not authorize a candidate, prove an independent rebuild, bind Git identity or close a gate.
+
+---
+
 ## Current signed source/upgrade distribution boundary — 2026-12-02
 
 The complete source/install ZIP and runtime-only upgrade ZIP are separate signed artifact types. Preserve one universal Lite/Pro source package and derive the upgrade only from its independently authenticated bytes. The upgrade inventory must remain the exact `VERSION`, `src/**`, `public/**`, and `config/editions/**` subset; never add installer, maintainer/test/docs, packages/themes, customer config/storage or a Pro-only payload. Require distinct detached manifests/signatures, checksum sidecars, the same version and exact subset verification. These artifacts never activate a site, prove predecessor/database compatibility, authorize 1.0 or close a gate. Do not commit signing keys or built release artifacts.

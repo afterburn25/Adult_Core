@@ -1,3 +1,9 @@
+## Reproducible two-artifact distribution — development
+
+Both release ZIP builders now use lexical entry order plus fixed timestamp, file mode and stored-byte metadata. The distribution and upgrade suites build each artifact in separate processes and require identical SHA-256 values; the source test also changes a source-file mtime between builds. Remaining release reproducibility work is an independently retained rebuild on the exact candidate toolchain, exact Git-commit binding, signed release-set assembly and approved key/channel custody. No gate closes from same-runner reproducibility alone.
+
+---
+
 ## Signed two-artifact distribution — development
 
 The universal source/install ZIP can now be followed by a separately signed runtime-only upgrade ZIP derived from its authenticated bytes. The signed artifact formats are distinct, and the joint verifier requires both checksums/signatures plus an exact runtime-subset relationship. The full package requires the release documentation inventory described in `docs/RELEASE_DISTRIBUTION.md`.
