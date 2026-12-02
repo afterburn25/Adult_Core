@@ -16,6 +16,10 @@ readiness false. Linux CI fixtures are adversarial verifier tests, not real
 commercial evidence. No genuine set was created and the formal matrix remains
 0/10 accepted, 10 open. The class, command and documentation are required in
 the source distribution and top-level signed documentation inventory.
+The first exact-SHA push workflow passed completely, while the duplicate PR
+workflow twice stopped advancing inside the pre-existing unbounded synthetic
+FFmpeg fixture generator. That setup process now has a 30-second deadline and
+forced direct-child termination so runner failures become terminal evidence.
 
 ---
 
