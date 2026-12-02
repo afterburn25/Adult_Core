@@ -1,6 +1,6 @@
 ## Harden isolated migration workers (development) — 2026-12-02
 
-- Require the disposable migration worker to run non-root through the root-owned Linux `setpriv` binary with no-new-privileges and all inheritable, permitted, effective, bounding and ambient capability sets empty.
+- Require the disposable migration worker to run non-root through the root-owned Linux `setpriv` binary with no-new-privileges and empty inheritable, permitted, effective and ambient capability sets; bounding-set elimination remains explicitly false.
 - Lock the complete authenticated candidate stage read-only, disable PHP process creation, file mutation, direct socket/cURL primitives, FFI, dynamic loading and URL wrappers, then permanently restrict candidate filesystem reads to that stage after the trusted prelude opens PDO.
 - The worker and synthetic candidate both assert the profile before migration SQL can execute; MySQL/MariaDB reports expose each verified boundary separately while retaining `candidate_os_sandbox_verified: false`.
 - The worker still uses the maintainer UID and the database network path. Separate-identity/network confinement, power-loss recovery, activation and independent production certification remain open; Gate 9 and all ten commercial gates remain open.

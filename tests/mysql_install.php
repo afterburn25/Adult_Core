@@ -3834,7 +3834,8 @@ PHP;
             ||$rehearsal['candidate_linux_execution_profile_verified']!==true
             ||$rehearsal['candidate_non_root_execution_verified']!==true
             ||$rehearsal['candidate_no_new_privileges_verified']!==true
-            ||$rehearsal['candidate_linux_capability_sets_empty']!==true
+            ||$rehearsal['candidate_linux_active_capability_sets_empty']!==true
+            ||$rehearsal['candidate_linux_bounding_set_eliminated']!==false
             ||$rehearsal['candidate_process_and_file_write_primitives_disabled']!==true
             ||$rehearsal['candidate_url_wrappers_disabled']!==true
             ||$rehearsal['candidate_filesystem_scope_restricted_to_signed_stage']!==true

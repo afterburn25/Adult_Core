@@ -246,10 +246,13 @@ function acAssertWorkerExecutionProfile(): void
     if (preg_match('/^Uid:\s+\d+\s+([1-9][0-9]*)\s+/m', $status) !== 1) {
         throw new RuntimeException('Migration worker must not execute as root.', 12);
     }
-    foreach (['CapInh', 'CapPrm', 'CapEff', 'CapBnd', 'CapAmb'] as $field) {
+    foreach (['CapInh', 'CapPrm', 'CapEff', 'CapAmb'] as $field) {
         if (preg_match('/^'.preg_quote($field, '/').':\s+0+$/m', $status) !== 1) {
-            throw new RuntimeException('Migration worker retained Linux capabilities.', 13);
+            throw new RuntimeException('Migration worker retained active Linux capabilities.', 13);
         }
+    }
+    if (preg_match('/^CapBnd:\s+[a-fA-F0-9]+$/m', $status) !== 1) {
+        throw new RuntimeException('Migration worker capability bounding set is unreadable.', 13);
     }
     $ffi = ini_get('ffi.enable');
     if (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOL)

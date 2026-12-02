@@ -81,7 +81,7 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][8]['implemented'],'Candidate dependencies load only in bounded Linux child processes')
     || !str_contains($report['workstreams'][8]['implemented'],'final forward worker exits')
     || !str_contains($report['workstreams'][8]['implemented'],'no-new-privileges')
-    || !str_contains($report['workstreams'][8]['implemented'],'empty capability sets')
+    || !str_contains($report['workstreams'][8]['implemented'],'empty inheritable/permitted/effective/ambient capability sets')
     || !str_contains($report['workstreams'][8]['remaining'],'Separate-identity/network confinement')
     || !str_contains($report['workstreams'][8]['remaining'],'power-loss and production crash-safe database rollback')
     || !str_contains($report['workstreams'][8]['remaining'],'migration-bearing activation')
