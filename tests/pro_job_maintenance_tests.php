@@ -51,6 +51,7 @@ try {
         '.source-transition-journal',
         '.source-migration-journal',
         '.source-migration-worker-request',
+        '.source-candidate-finalized',
         '.backup-maintenance',
         '.backup-restore-pending',
         '.edition-upgrade-pending',

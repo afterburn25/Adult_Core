@@ -183,7 +183,9 @@ final class SourceOperationLease
             || file_exists($site . '/storage/.source-migration-journal')
             || is_link($site . '/storage/.source-migration-journal')
             || file_exists($site . '/storage/.source-migration-worker-request')
-            || is_link($site . '/storage/.source-migration-worker-request')) {
+            || is_link($site . '/storage/.source-migration-worker-request')
+            || file_exists($site . '/storage/.source-candidate-finalized')
+            || is_link($site . '/storage/.source-candidate-finalized')) {
             throw new RuntimeException('End source HTTP maintenance before releasing its lease.');
         }
         $entries = scandir($path);

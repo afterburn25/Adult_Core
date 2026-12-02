@@ -5,8 +5,10 @@ receipt for a migration-bearing signed source transition. It executes exactly
 one authenticated forward or rollback boundary per command while retaining
 maintenance and both journals. After every migration is freshly verified, the
 independently verified baseline-stage copy of the same CLI can also apply or
-reverse exactly one signed source operation under maintenance. It never
-authorizes serving or removes either journal.
+reverse exactly one signed source operation under maintenance. At the exact
+candidate endpoint, separate explicitly confirmed finalization commands can
+retire the journals in a crash-resumable order while retaining a completion
+handoff, maintenance and the lease. No action authorizes serving.
 
 The command requires the private source-operation lease token on standard
 input, token-owned source HTTP maintenance, the exact authenticated source
@@ -120,6 +122,48 @@ Only after source restoration may `rollback-one` return the database to
 the migration receipt. Both source endpoints retain the source receipt and
 maintenance marker.
 
+## Exact-candidate finalization handoff
+
+`begin-candidate-finalization`, `release-candidate-source-receipt`, and
+`finalize-candidate` must also run from the independently verified previous
+stage. They require the three stop acknowledgments plus the literal
+`I_CONFIRM_EXACT_CANDIDATE_FINALIZATION`. Each invocation reacquires the local
+request and database mutexes, reauthenticates both release archives and stages,
+requires the exact complete candidate source, validates the migration journal,
+and reruns every signed database forward verifier.
+
+The durable order is:
+
+1. transition the migration journal to `candidate_finalization_intent`;
+2. atomically publish and fsync the lease-MACed
+   `storage/.source-candidate-finalized` handoff;
+3. durably remove the exact authenticated source journal;
+4. transition to `candidate_source_receipt_released`;
+5. durably remove the migration journal.
+
+The completion handoff, normal HTTP maintenance marker and private lease remain.
+The handoff blocks HTTP readiness, Pro receipt admission, lease release and
+overlapping recovery even after both journals are gone. Explicit maintenance
+exit removes the ordinary marker first and the completion handoff second. If a
+process dies between those removals, the handoff keeps the installation in
+source maintenance and the matching lease can resume the exit. A completion
+receipt is not owner, publication, source-activation or production authorization.
+
+Finalize all three boundaries in one invocation only after independent review:
+
+```sh
+php /srv/stages/previous/scripts/source-migration-journal.php finalize-candidate \
+  /srv/adult-core /srv/adult-core-coordination \
+  /srv/stages/previous /srv/stages/candidate \
+  previous.zip previous.manifest.json previous.sig \
+  candidate.zip candidate.manifest.json candidate.sig publisher.pem \
+  I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED \
+  I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED \
+  I_ACKNOWLEDGE_PRO_WORKERS_STOPPED \
+  I_CONFIRM_EXACT_CANDIDATE_FINALIZATION \
+  < /run/secrets/source-lease-token
+```
+
 Example (all detached inputs and the token file must be owner-private):
 
 ```sh
@@ -167,7 +211,7 @@ The shipped operator procedure in `PARTIAL_DDL_RECOVERY.md` requires preserved
 evidence, isolated rehearsal and two-person approval before any external repair,
 but the software cannot certify that review. No committed-unverified method is
 automatically retried. Separate OS identity/network confinement, independent
-writer/worker quiescence, storage power-loss behavior, safe externally witnessed
-maintenance exit, real cPanel/VPS restore and partial-DDL drills, and independent
+writer/worker quiescence, storage power-loss behavior, independently witnessed
+maintenance exit/cutover, real cPanel/VPS restore and partial-DDL drills, and independent
 operational certification remain unproven. The coordinated source state machine
 is internal development evidence only; Gate 9 remains open.

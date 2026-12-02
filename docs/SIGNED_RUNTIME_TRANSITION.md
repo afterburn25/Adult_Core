@@ -167,12 +167,28 @@ are the durable recovery cursor: each operation completes its existing fsync
 barriers and the resulting signed prefix is independently recognized.
 
 The exact candidate is reported only as activated under retained maintenance.
-Neither receipt is deleted and serving remains unauthorized. Rollback reverses
+Neither receipt is deleted by a source-advance action and serving remains unauthorized. Rollback reverses
 source to the exact baseline before any database inverse action can pass the
 ordinary baseline-source check. Explicit source-serving, database-writer and
 Pro-worker stop acknowledgments are mandatory for mutation, but independent
 quiescence fields remain false. This is an internal coordinated state machine,
 not storage power-loss, real-host cutover/reopen or Gate 9 acceptance evidence.
+
+### Crash-resumable exact-candidate finalization
+
+After exact candidate source and all signed database forward postconditions are
+freshly verified, the baseline-stage CLI exposes three explicit finalization
+boundaries. It persists a migration-journal intent, atomically publishes a
+lease-MACed completion handoff, durably retires the exact source journal,
+records that release, and only then retires the migration journal. The
+completion receipt, source HTTP maintenance and lease remain; it blocks normal
+readiness, Pro receipt admission, lease release and overlapping recovery.
+
+Maintenance exit removes the ordinary marker before the completion receipt.
+Loss between those steps leaves the completion receipt as a fail-closed recovery
+authority, and only the matching lease can resume. This mechanical handoff does
+not prove external source/DB/Pro/filesystem quiescence, power-loss durability,
+real-host cutover or independent acceptance and grants no serving authorization.
 
 
 ## Joined preflight under owned maintenance
