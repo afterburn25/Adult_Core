@@ -1,3 +1,9 @@
+## Creator takedown notices and appeals — 2026-12-01
+
+After m33, every retained/rejected creator takedown disposition atomically creates one bounded creator-visible notice. The owning active creator may submit one private appeal. Moderators may uphold an appeal; only owner/admin may grant a separate renewed review, and only for a retained case whose content is still `quarantined / pending`. The grant changes no case, content, media, performer, entitlement or delivery state. It only stops that retained case from blocking later renewed review; final restoration remains a distinct owner/admin transaction with all current safeguards. Rejected content cannot use the path. All text is retained, bounded, private, escaped and audited. This is not approved legal notice/counter-notice, erasure, deadline or service policy. See `docs/CREATOR_TAKEDOWN_APPEALS.md`.
+
+---
+
 ## Creator gallery presentation — 2026-12-01
 
 After m32, the protected moderation dashboard lets only active owner/admin users append a complete presentation revision for submitted creator-owned private drafts or quarantined prior publications. Every retained media record must appear once with a unique contiguous position, one cover and a bounded accessible description. The save does not approve anything. First publication/restoration and member detail refuse a missing or stale latest revision; authorized rendering follows the retained order and escapes descriptions. See `docs/CREATOR_GALLERY_PRESENTATION.md`. External provider, legal and hosted acceptance remain open.

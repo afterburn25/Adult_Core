@@ -9,6 +9,8 @@ use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorTakedownAppeals;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoSchema;
 use AdultCore\Creator\CreatorVideoJobSchema;
@@ -223,6 +225,9 @@ final class ModerationController
             if (!CreatorGalleryPresentationSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply creator gallery-presentation migrations</a> before using moderation.</p>');return;
             }
+            if (!CreatorTakedownAppealSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply creator takedown notice and appeal migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
             $videos=new CreatorVideoIntake($pdo);
             $videoJobs=new CreatorVideoJobQueue($pdo);
@@ -232,6 +237,7 @@ final class ModerationController
             $presentations=new CreatorGalleryPresentation($pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
+            $appeals=new CreatorTakedownAppeals($pdo);
             if ($method==='POST') {
                 $action=$_POST['action']??null;
                 if (!is_string($action)) throw new RuntimeException('Unknown moderation action.');
@@ -241,6 +247,13 @@ final class ModerationController
                     }
                     $takedowns->resolve(
                         self::positiveId($_POST['case_id']??null),$admin['id'],
+                        self::safeString($_POST['decision']??null),
+                        self::safeString($_POST['note']??null),
+                        self::safeString($_POST['notice']??null)
+                    );
+                } elseif ($action==='resolve_creator_takedown_appeal') {
+                    $appeals->resolve(
+                        self::positiveId($_POST['appeal_id']??null),$admin['id'],
                         self::safeString($_POST['decision']??null),
                         self::safeString($_POST['note']??null)
                     );
@@ -368,7 +381,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs,$videoReview,$videoModeration,$retention,$presentations));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$appeals,$videos,$videoJobs,$videoReview,$videoModeration,$retention,$presentations));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -467,6 +480,15 @@ final class ModerationController
                 'Creator takedown moderation permission required.',
                 'Invalid creator takedown queue cursor.',
                 'Invalid resolved creator takedown queue cursor.',
+                'Invalid creator takedown appeal resolution.',
+                'Explain the appeal resolution in 10–1000 bytes.',
+                'Open creator takedown appeal not found.',
+                'Resolved creator takedown case not found.',
+                'Only retained quarantined content can enter renewed review.',
+                'Owner or administrator appeal review permission required.',
+                'Creator takedown appeal moderation permission required.',
+                'Invalid creator takedown appeal queue cursor.',
+                'Explain the creator-visible notice in 10–1000 bytes.',
                 'Invalid creator evidence hold.',
                 'Invalid creator evidence hold release.',
                 'Explain the evidence hold in 10–500 bytes.',
@@ -539,6 +561,7 @@ final class ModerationController
         ModerationRepository $repo,
         PDO $pdo,
         ?CreatorTakedownCases $takedowns,
+        CreatorTakedownAppeals $appeals,
         CreatorVideoIntake $videos,
         CreatorVideoJobQueue $videoJobs,
         CreatorVideoReview $videoReview,
@@ -802,6 +825,8 @@ final class ModerationController
                     .'<option value="retained">Retain quarantine</option>'
                     .'<option value="rejected">Reject content and media</option></select></label>'
                     .'<label>Disposition reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<label>Creator-visible notice (10–1000 bytes; do not include private evidence)'
+                    .'<textarea name="notice" minlength="10" maxlength="1000" rows="3" required></textarea></label>'
                     .'<button class="button-secondary">Record restrictive disposition</button></form></td></tr>';
             }
             $html.='</tbody></table>';
@@ -848,6 +873,61 @@ final class ModerationController
             if ($resolvedPage['items']===[]) $html.='<p>No resolved creator takedown cases.</p>';
             $html.='</section>';
         }
+        $rawAppealCursor=$_GET['appeal_before']??null;
+        $appealBefore=$rawAppealCursor===null?null:(is_string($rawAppealCursor)
+            ?filter_var($rawAppealCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false);
+        if($appealBefore===false)throw new RuntimeException('Invalid creator takedown appeal queue cursor.');
+        $appealPage=$appeals->openQueuePage($appealBefore);
+        $html.='<section class="panel"><h2>Open creator takedown appeals</h2>'
+            .'<p>Appeals retain the original notice, creator statement and response. Upholding changes nothing. '
+            .'Only an owner/admin may grant a separate renewed review for retained quarantined content; that grant '
+            .'does not approve media, restore delivery, erase evidence or certify a legal outcome.</p>'
+            .'<table class="page-table"><thead><tr><th>Appeal</th><th>Notice and content</th>'
+            .'<th>Creator statement</th><th>Response</th></tr></thead><tbody>';
+        foreach($appealPage['items'] as $appeal){
+            $canGrant=$appeal['outcome']==='retained'&&$appeal['content_status']==='quarantined'
+                &&$appeal['review_status']==='pending'&&RolePolicy::allows($this->currentRole,'content.publish');
+            $html.='<tr><td>#'.(int)$appeal['id'].'<br>'.self::e((string)$appeal['created_at']).' UTC</td>'
+                .'<td>Case #'.(int)$appeal['case_id'].' · Notice #'.(int)$appeal['notice_id']
+                .' · '.self::e((string)$appeal['outcome']).'<br>Content #'.(int)$appeal['content_id']
+                .' · '.self::e((string)$appeal['content_status']).' / '.self::e((string)$appeal['review_status'])
+                .'<br>'.nl2br(self::e((string)$appeal['summary'])).'</td><td>'
+                .nl2br(self::e((string)$appeal['statement'])).'</td><td>'
+                .'<form method="post" action="/admin/moderation" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="action" value="resolve_creator_takedown_appeal">'
+                .'<input type="hidden" name="appeal_id" value="'.(int)$appeal['id'].'">'
+                .'<label>Outcome<select name="decision"><option value="upheld">Uphold restrictive disposition</option>'
+                .($canGrant?'<option value="review_granted">Grant separate renewed review</option>':'')
+                .'</select></label><label>Creator-visible response (10–1000 bytes)'
+                .'<textarea name="note" minlength="10" maxlength="1000" rows="3" required></textarea></label>'
+                .'<button class="button-secondary">Record appeal response</button></form></td></tr>';
+        }
+        $html.='</tbody></table>';
+        if($appealPage['next']!==null)$html.='<p><a href="/admin/moderation?appeal_before='.(int)$appealPage['next']
+            .'">Older open appeals</a></p>';
+        if($appealBefore!==null)$html.='<p><a href="/admin/moderation">Back to newest appeals</a></p>';
+        if($appealPage['items']===[])$html.='<p>No creator takedown appeal awaits review.</p>';
+        $rawAppealResolved=$_GET['appeal_resolved_before']??null;
+        $appealResolvedBefore=$rawAppealResolved===null?null:(is_string($rawAppealResolved)
+            ?filter_var($rawAppealResolved,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false);
+        if($appealResolvedBefore===false)throw new RuntimeException('Invalid creator takedown appeal queue cursor.');
+        $appealResolved=$appeals->resolvedQueuePage($appealResolvedBefore);
+        $html.='<h3>Resolved creator takedown appeals</h3><table class="page-table">'
+            .'<thead><tr><th>Appeal</th><th>Content</th><th>Outcome</th><th>Response</th></tr></thead><tbody>';
+        foreach($appealResolved['items'] as $appeal){
+            $html.='<tr><td>#'.(int)$appeal['id'].'<br>'.self::e((string)$appeal['resolved_at']).' UTC</td>'
+                .'<td>Case #'.(int)$appeal['case_id'].' · Content #'.(int)$appeal['content_id'].'<br>'
+                .self::e((string)$appeal['title']).'</td><td>'.self::e((string)$appeal['status'])
+                .' by actor #'.(int)$appeal['resolver_id'].'</td><td>'
+                .nl2br(self::e((string)$appeal['resolution_note'])).'</td></tr>';
+        }
+        $html.='</tbody></table>';
+        if($appealResolved['next']!==null)$html.='<p><a href="/admin/moderation?appeal_resolved_before='.(int)$appealResolved['next']
+            .'">Older resolved appeals</a></p>';
+        if($appealResolvedBefore!==null)$html.='<p><a href="/admin/moderation">Back to newest resolved appeals</a></p>';
+        if($appealResolved['items']===[])$html.='<p>No creator takedown appeal has been resolved.</p>';
+        $html.='</section>';
         $html.='<section class="panel"><h2>Create private content draft</h2><form method="post" action="/admin/moderation" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="new_draft">'
             .'<label for="content-title">Draft title</label><input id="content-title" name="title" maxlength="190" required>'

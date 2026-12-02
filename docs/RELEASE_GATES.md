@@ -1,3 +1,9 @@
+## Gate 5 creator takedown notice and appeal increment — 2026-12-01
+
+Additive m33 makes creator-visible notice creation atomic with a retained/rejected takedown disposition and gives the owning creator one private retained appeal. Moderators may uphold; only owner/admin may grant a separate renewed review for retained `quarantined / pending` content. The outcome cannot restore/publish, change media or delete evidence, and rejected content stays ineligible. This closes an internal notice/appeal workflow gap only. Approved jurisdictional policy, deadlines/service evidence, provider-aware disposition/erasure, contracted providers, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.
+
+---
+
 ## Creator gallery presentation is internal Gate 5 evidence — 2026-12-01
 
 Additive m32 requires a complete retained owner/admin presentation revision for creator-owned first publication/restoration and repeats the exact-set check during authorized member detail reads. Ordering, cover selection and accessible descriptions are no longer inferred from media IDs. This closes an internal gallery-operations gap only; contracted scanner/verification providers, approved legal retention/notice/appeal operations, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.

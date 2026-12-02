@@ -1,3 +1,7 @@
+## Creator takedown notice and appeal boundary — 2026-12-01
+
+m33 atomically binds one creator-visible notice to each resolved takedown and permits one appeal only from the confirmed, active local creator who owns the case. Member and moderation actions recheck authorization under locks, use CSRF-protected private no-store pages, bound text to 10–1000 bytes and escape rendering. Moderators cannot grant renewed review; owner/admin may do so only for retained `quarantined / pending` content. The outcome never changes delivery or evidence state, rejected content stays closed, and later restoration retains every independent safety check. Existing private resolution notes are not copied into backfilled notices. This is internal control evidence, not approved jurisdictional/legal or host acceptance.
+
 ## Creator gallery presentation boundary — 2026-12-01
 
 m32 presentation writes require an active owner/admin, CSRF-protected moderation route, submitted creator plan, no active/retained takedown, eligible private/quarantined state and an exact locked 1–40 media set. Positions, cover and UTF-8 descriptions are bounded and unique; revisions are append-only and audited. Publication/restoration and member reads fail closed on mismatch, and renderer output escapes descriptions. The presentation decision cannot approve media/content or bypass entitlement and per-byte authorization. This is local implementation evidence, not provider/legal/host security acceptance.

@@ -1,3 +1,9 @@
+## Current Gate 5 creator takedown notice and appeal boundary — 2026-12-01
+
+Additive m33 records one creator-visible notice for every resolved creator takedown and permits one retained owner-scoped appeal. Preserve atomic notice creation with restrictive case disposition; active local creator ownership; bounded private/escaped text; moderator-only uphold; owner/admin-only `review_granted`; and the rule that only a retained `quarantined / pending` case may enter separate renewed review. A review grant changes no case/content/media/performer/entitlement/delivery state and rejected content stays ineligible. Open/upheld retained cases remain restoration blockers. Never delete evidence, treat an appeal as restoration/publication, or claim approved jurisdictional policy. Signed DB contract revision is 12. Gate 5 and all ten commercial gates remain open.
+
+---
+
 ## Current Gate 5 creator gallery presentation boundary — 2026-12-01
 
 Additive m32 retains complete creator-owned gallery presentation revisions. Preserve active owner/admin `content.publish`, submitted-plan and no open/retained takedown checks; exact locked 1–40 media membership; contiguous positions; exactly one cover; bounded UTF-8 descriptions; append-only revisions/audit; and fail-closed publication, restoration and member-read validation. Never infer creator presentation from media IDs, silently fall back on stale metadata, mutate published presentation, or treat presentation as media/content approval. Signed DB contract revision is 11. Gate 5 and all ten commercial gates remain open.

@@ -58,8 +58,9 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU sta
     || !str_contains($report['workstreams'][4]['implemented'],'signed exact-byte scanner receipt ledger')
     || !str_contains($report['workstreams'][4]['implemented'],'fail-closed first publication')
     || !str_contains($report['workstreams'][4]['implemented'],'renewed video review')
+    || !str_contains($report['workstreams'][4]['implemented'],'site-local creator notice/appeal operations')
     || !str_contains($report['workstreams'][4]['remaining'],'independently approved malware scanner')
-    || !str_contains($report['workstreams'][4]['remaining'],'legal erasure/retention')
+    || !str_contains($report['workstreams'][4]['remaining'],'approved jurisdictional retention/notice/appeal/erasure')
     || !str_contains($report['workstreams'][5]['implemented'],'quarantine/re-review/restoration')
     || $report['workstreams'][5]['status']!=='incomplete'
     || $report['workstreams'][7]['status']!=='incomplete'

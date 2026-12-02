@@ -111,7 +111,10 @@ final class CreatorEvidenceRetention
         foreach([
             'active_holds'=>"SELECT COUNT(*) FROM ac_creator_evidence_holds WHERE content_id=? AND status='active' AND active_token=1",
             'open_reports'=>"SELECT COUNT(*) FROM ac_content_reports WHERE content_id=? AND status='open'",
-            'blocking_takedowns'=>"SELECT COUNT(*) FROM ac_creator_takedown_cases WHERE content_id=? AND status IN ('open','retained')",
+            'blocking_takedowns'=>"SELECT COUNT(*) FROM ac_creator_takedown_cases t
+                LEFT JOIN ac_creator_takedown_appeals a ON a.case_id=t.id
+                WHERE t.content_id=? AND (t.status='open'
+                    OR (t.status='retained' AND (a.status IS NULL OR a.status<>'review_granted')))",
             'media_records'=>'SELECT COUNT(*) FROM ac_media WHERE content_id=?',
             'performer_records'=>'SELECT COUNT(*) FROM ac_performer_records WHERE content_id=?',
             'video_inputs'=>'SELECT COUNT(*) FROM ac_creator_video_inputs WHERE content_id=?',

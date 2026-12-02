@@ -62,8 +62,11 @@ final class CreatorGalleryPresentation
             if($planStatus===false)throw new RuntimeException('Creator content ownership is unavailable.');
             if($planStatus!=='submitted')
                 throw new RuntimeException('Creator content must be submitted before gallery presentation.');
-            $q=$this->pdo->prepare("SELECT id FROM ac_creator_takedown_cases
-                WHERE creator_draft_id=? AND status IN ('open','retained') LIMIT 1 FOR UPDATE");
+            $q=$this->pdo->prepare("SELECT t.id FROM ac_creator_takedown_cases t
+                LEFT JOIN ac_creator_takedown_appeals a ON a.case_id=t.id
+                WHERE t.creator_draft_id=? AND (t.status='open'
+                    OR (t.status='retained' AND (a.status IS NULL OR a.status<>'review_granted')))
+                LIMIT 1 FOR UPDATE");
             $q->execute([$draftId]);
             if($q->fetchColumn()!==false)throw new RuntimeException('An active or retained creator takedown blocks gallery presentation.');
             $q=$this->pdo->prepare('SELECT status,visibility,review_status FROM ac_content WHERE id=? FOR UPDATE');

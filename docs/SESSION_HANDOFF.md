@@ -1,3 +1,11 @@
+## Gate 5 creator takedown notice/appeal handoff — 2026-12-01
+
+Branch `feat/gate5-creator-notice-appeal` adds m33 notices/appeals after m32. Every retained/rejected creator takedown disposition atomically writes one bounded creator-visible notice; migration backfill uses generic outcome text rather than private historical notes. The owning active creator may submit one appeal. Moderators may uphold; only owner/admin may grant separate renewed review for retained `quarantined / pending` content. That outcome changes no case/content/media/performer/entitlement/delivery state, while rejected content remains ineligible and final restoration retains all independent checks. Setup, health, signed DB contract revision 12, source inventory, focused tests, disposable SQL/browser lifecycle and encrypted recovery are updated. Gate 5/all ten gates remain open pending approved jurisdictional policy, providers, hosts and independent acceptance.
+
+Local evidence: focused non-database creator/media/video suites pass except package/signature suites unavailable on this Windows PHP build because ext-zip is absent. `tests/run.php` remains blocked locally by Windows symlink privilege. Disposable MySQL/MariaDB, authenticated HTTP and encrypted restore evidence must pass in GitHub CI before merge.
+
+---
+
 ## Gate 5 creator gallery presentation handoff — 2026-12-01
 
 Branch `feat/gate5-gallery-presentation` adds m32 append-only gallery revisions and items. Active owner/admin may save a complete exact-media-set order, one cover and required accessible descriptions only for a submitted creator plan whose content is a private pending draft or quarantined pending prior publication and has no open/retained takedown. Publication/restoration recheck the latest revision against the locked media set; member detail repeats the comparison and renders escaped metadata in retained order. Setup, health, signed DB contract revision 11, package inventory, focused tests, disposable MySQL/MariaDB lifecycle and encrypted recovery parity are updated. Gate 5/all ten gates remain open for providers, legal policy, hosts and independent acceptance.

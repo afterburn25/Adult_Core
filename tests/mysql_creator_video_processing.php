@@ -60,6 +60,9 @@ try{
     $pdo->exec("CREATE TABLE ac_creator_takedown_cases (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,
         status VARCHAR(20) NOT NULL,active_token TINYINT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_creator_takedown_appeals (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        case_id BIGINT UNSIGNED NOT NULL,status VARCHAR(24) NOT NULL,
+        UNIQUE KEY creator_takedown_case_appeal (case_id)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_content_reports (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         content_id BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_performer_records (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -270,7 +273,7 @@ try{
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
     foreach(['ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
-        'ac_creator_takedown_cases','ac_creator_content','ac_content_reports','ac_performer_records','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
+        'ac_creator_takedown_appeals','ac_creator_takedown_cases','ac_creator_content','ac_content_reports','ac_performer_records','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
         try{$pdo->exec("DROP TABLE IF EXISTS {$table}");}catch(Throwable){}
     $remove($root);
 }

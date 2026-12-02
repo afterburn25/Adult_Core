@@ -1,3 +1,9 @@
+## Gate 5 creator takedown notice and appeal operations — 2026-12-01
+
+Additive m33 supplies a retained site-local notice for every resolved creator takedown and one ownership-scoped appeal. Moderators may uphold; only owner/admin may grant separate renewed review for retained quarantined content, without changing case/content/media/delivery state. Rejected content stays closed and final restoration remains independently guarded. Focused, disposable SQL/HTTP and encrypted recovery evidence cover the internal lifecycle. Remaining Gate 5 work includes approved jurisdictional deadlines/notice/retention/erasure policy, provider-aware disposition, contracted scanner and verification providers, real-host exercises and independent acceptance. Gate 5 and all ten gates remain open.
+
+---
+
 ## Gate 5 creator gallery presentation — development
 
 Additive m32 retains complete owner/admin presentation revisions for creator-owned galleries: exact media set, unique contiguous order, one cover and required accessible descriptions. First publication, quarantine restoration and authorized member detail reads fail closed when the latest revision is absent or stale. Disposable MySQL/MariaDB and encrypted restore evidence cover the internal lifecycle. Remaining Gate 5 work includes contracted scanner and verification providers, approved retention/notice/appeal policy, provider-aware disposition, real-host acceptance and independent signoff. Gate 5 and all ten gates remain open.
