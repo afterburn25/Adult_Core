@@ -1683,10 +1683,42 @@ def main():
                    and f'#{takedown_case_id}' in closed_queue
                    and 'Remove this &lt;script&gt;alert(1)&lt;/script&gt;' in closed_queue
                    and disposition in closed_queue)
+            code, denied_hold=mod_req('/admin/moderation',{
+                'csrf':takedown_mod_csrf.group(1),'action':'place_creator_evidence_hold',
+                'content_id':creator_content_id,
+                'reason':'A moderator cannot impose this retained evidence hold.'})
+            ensure('Moderator cannot control creator evidence retention',
+                   code == 422 and 'Owner or administrator retention permission required.' in denied_hold)
+            code, owner_retention=req('/admin/moderation')
+            owner_retention_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_retention)
+            hold_reason='Retain this & <evidence> while external policy is reviewed.'
+            code, _=req('/admin/moderation',{
+                'csrf':owner_retention_csrf.group(1),'action':'place_creator_evidence_hold',
+                'content_id':creator_content_id,'reason':hold_reason})
+            ensure('Owner can place one explicit creator evidence hold',code == 303)
+            code, held_page=req('/admin/moderation')
+            hold_match=re.search(r'Active #(\d+)',held_page)
+            ensure('Active hold is visible with escaped private reason and no erasure action',
+                   code == 200 and hold_match is not None
+                   and 'Retain this &amp; &lt;evidence&gt;' in held_page
+                   and 'Release hold only' in held_page and 'Delete' not in held_page)
+            code, duplicate_hold=req('/admin/moderation',{
+                'csrf':owner_retention_csrf.group(1),'action':'place_creator_evidence_hold',
+                'content_id':creator_content_id,
+                'reason':'A second simultaneous evidence hold must be refused.'})
+            ensure('Duplicate active creator evidence hold is refused',
+                   code == 422 and 'Creator evidence is already on hold.' in duplicate_hold)
+            code, _=req('/admin/moderation',{
+                'csrf':owner_retention_csrf.group(1),'action':'release_creator_evidence_hold',
+                'hold_id':hold_match.group(1),
+                'note':'Release only the local hold; do not authorize evidence erasure.'})
+            ensure('Owner release retains history without exposing deletion',code == 303)
             code, takedown_audit=req('/admin/moderation?audit_content='+creator_content_id)
             ensure('Creator takedown request and disposition are both audited',
                    code == 200 and 'creator_takedown_requested' in takedown_audit
-                   and 'creator_takedown_retained' in takedown_audit)
+                   and 'creator_takedown_retained' in takedown_audit
+                   and 'creator_evidence_hold_placed' in takedown_audit
+                   and 'creator_evidence_hold_released' in takedown_audit)
             code, filtered=req('/members/creator?state=private')
             ensure('Private draft filter retains own escaped plan',
                    code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in filtered

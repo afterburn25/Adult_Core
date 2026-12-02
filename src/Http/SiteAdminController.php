@@ -17,6 +17,7 @@ use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\Website\PageRepository;
@@ -241,6 +242,7 @@ final class SiteAdminController
             CreatorVideoProcessingSchema::migrate($pdo);
             CreatorVideoReviewSchema::migrate($pdo);
             CreatorVideoRegistrationSchema::migrate($pdo);
+            CreatorEvidenceRetentionSchema::migrate($pdo);
             VerificationSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
@@ -289,6 +291,7 @@ final class SiteAdminController
             'Private Pro creator video processing attempts'=>CreatorVideoProcessingSchema::VERSION,
             'Signed creator video scans and owner review'=>CreatorVideoReviewSchema::VERSION,
             'Pending private creator video delivery registration'=>CreatorVideoRegistrationSchema::VERSION,
+            'Creator evidence-retention holds'=>CreatorEvidenceRetentionSchema::VERSION,
             'Signed verification receipts'=>VerificationSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')

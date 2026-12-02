@@ -57,6 +57,8 @@ use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorEvidenceRetention;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
@@ -1156,6 +1158,8 @@ try {
     CreatorVideoReviewSchema::migrate($pdo);
     CreatorVideoRegistrationSchema::migrate($pdo);
     CreatorVideoRegistrationSchema::migrate($pdo);
+    CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorEvidenceRetentionSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1202,6 +1206,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_video_registrations'")->fetchColumn()!==1) {
         throw new RuntimeException('Creator video delivery-registration ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m31_creator_evidence_retention_holds_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_evidence_holds'")->fetchColumn()!==1) {
+        throw new RuntimeException('Creator evidence-retention hold ledger was not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -2045,6 +2055,39 @@ try {
               AND action IN ('creator_takedown_requested','creator_takedown_retained','creator_takedown_rejected')")
             ->fetchColumn()!==4) {
         throw new RuntimeException('Restrictive creator takedown disposition or retained audit is incomplete.');
+    }
+    $retention=new CreatorEvidenceRetention($pdo);
+    try {
+        $retention->place($takedownContentId,$moderatorId,
+            'A moderator must not control creator evidence retention.');
+        throw new RuntimeException('Moderator placed a creator evidence hold.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator placed a creator evidence hold.') throw $e;
+    }
+    $holdId=$retention->place($takedownContentId,(int)$valid['id'],
+        'Retain all evidence while external policy and jurisdiction are reviewed.');
+    try {
+        $retention->place($takedownContentId,(int)$valid['id'],
+            'A duplicate active hold must be rejected transactionally.');
+        throw new RuntimeException('Duplicate creator evidence hold accepted.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Duplicate creator evidence hold accepted.') throw $e;
+    }
+    $assessment=$retention->assessment($takedownContentId);
+    if ($assessment['active_holds']!==1 || $assessment['blocking_takedowns']<1
+        || $assessment['media_records']<1 || $assessment['erasure_permitted']!==false) {
+        throw new RuntimeException('Creator evidence assessment omitted retained blockers or authorized erasure.');
+    }
+    $retention->release($holdId,(int)$valid['id'],
+        'Release this local hold only; retain history and do not authorize erasure.');
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_creator_evidence_holds
+            WHERE id={$holdId} AND status='released' AND active_token IS NULL
+                AND release_note IS NOT NULL")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$takedownContentId}
+              AND action IN ('creator_evidence_hold_placed','creator_evidence_hold_released')")->fetchColumn()!==2
+        || $retention->assessment($takedownContentId)['erasure_permitted']!==false) {
+        throw new RuntimeException('Released creator evidence hold lost history or implied erasure permission.');
     }
     $recovery = new PasswordRecovery($pdo);
     if ($recovery->issueForEmail('unknown@example.test') !== null) throw new RuntimeException('Unknown user recovery token generated.');
@@ -3629,7 +3672,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

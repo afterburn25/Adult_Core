@@ -559,3 +559,6 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Gate 5 creator evidence-retention holds — development
+
+Additive m31 introduces an owner/admin-only, creator-content-scoped evidence hold with one active hold per gallery and retained release history. Moderation can inventory current holds, reports, open/retained takedowns, media, performer records and raw video inputs, but the result always denies erasure because no approved jurisdictional retention policy or independent legal review exists. Real MySQL/MariaDB and encrypted recovery coverage preserve holds and audits. Remaining work includes approved retention schedules, notice/appeal/legal workflows, crash-safe provider-aware disposition, complete gallery asset operations and external signoff. Gate 5 and all ten gates remain open.

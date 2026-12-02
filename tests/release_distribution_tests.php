@@ -64,6 +64,7 @@ try {
         'src/Creator/CreatorVideoProcessingSchema.php','src/Creator/CreatorVideoProcessor.php',
         'src/Creator/CreatorVideoReviewSchema.php','src/Creator/SignedCreatorVideoScan.php',
         'src/Creator/CreatorVideoRegistrationSchema.php','src/Creator/CreatorVideoRegistration.php','src/Creator/CreatorVideoModeration.php',
+        'src/Creator/CreatorEvidenceRetentionSchema.php','src/Creator/CreatorEvidenceRetention.php','docs/CREATOR_EVIDENCE_RETENTION.md',
         'src/Creator/CreatorVideoManifestVerifier.php','src/Creator/CreatorVideoReview.php',
         'src/Http/CreatorVideoScanWebhookController.php',
         'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
