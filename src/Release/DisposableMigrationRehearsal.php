@@ -143,6 +143,43 @@ final class DisposableMigrationRehearsal
                 if (!hash_equals($before['sha256'], $restored['sha256'])) {
                     throw new RuntimeException('Candidate migration rollback did not restore exact disposable database state.');
                 }
+
+                // Repeat from the exact baseline, but deliberately terminate
+                // the final forward worker after its auto-committed method and
+                // ledger transition, before verify_forward can run. Recovery
+                // must use fresh authenticated rollback workers.
+                $attempted = [];
+                $lastProtocol = count($protocols) - 1;
+                foreach ($protocols as $index => $protocol) {
+                    $attempted[] = $protocol;
+                    self::runIsolatedProtocol(
+                        $installedRoot, $candidateStage, $database,
+                        $protocol, $sourceInventory,
+                        $index === $lastProtocol ? 'forward_interruption' : 'forward'
+                    );
+                    $lock->assertHeld();
+                    self::assertLedgerCount($pdo, $protocol['id'], 1);
+                    self::verifyCandidateStage($candidateStage, $sourceInventory);
+                }
+                $interrupted = self::snapshot($pdo, $database);
+                if (hash_equals($before['sha256'], $interrupted['sha256'])) {
+                    throw new RuntimeException('Interrupted migration forward boundary was not observable.');
+                }
+                foreach (array_reverse($protocols) as $protocol) {
+                    self::runIsolatedProtocol(
+                        $installedRoot, $candidateStage, $database,
+                        $protocol, $sourceInventory, 'rollback'
+                    );
+                    $lock->assertHeld();
+                    self::assertLedgerCount($pdo, $protocol['id'], 0);
+                    self::verifyCandidateStage($candidateStage, $sourceInventory);
+                }
+                $restoredAfterInterruption = self::snapshot($pdo, $database);
+                if (!hash_equals($before['sha256'], $restoredAfterInterruption['sha256'])) {
+                    throw new RuntimeException(
+                        'Fresh rollback workers did not restore exact state after forward-worker interruption.'
+                    );
+                }
             } catch (Throwable $failure) {
                 $cleanupFailure = self::rollbackAttempted(
                     $attempted, $installedRoot, $candidateStage, $database,
@@ -188,10 +225,14 @@ final class DisposableMigrationRehearsal
                 'forward_database_state_sha256' => $forward['sha256'],
                 'restored_database_state_sha256' => $restored['sha256'],
                 'exact_database_state_restored' => true,
+                'interrupted_forward_database_state_sha256' => $interrupted['sha256'],
+                'post_interruption_restored_state_sha256' => $restoredAfterInterruption['sha256'],
+                'worker_process_interruption_recovery_verified' => true,
                 'cooperating_database_lock_held_during_rehearsal' => true,
                 'disposable_migrations_executed' => true,
                 'candidate_dependency_process_isolated' => true,
                 'candidate_os_sandbox_verified' => false,
+                'power_loss_recovery_verified' => false,
                 'crash_recovery_verified' => false,
                 'independent_database_writers_quiesced' => false,
                 'source_activation_authorized' => false,
@@ -449,7 +490,8 @@ final class DisposableMigrationRehearsal
         array $sourceInventory,
         string $phase
     ): void {
-        if (!function_exists('proc_open') || !in_array($phase, ['forward', 'rollback'], true)) {
+        if (!function_exists('proc_open')
+            || !in_array($phase, ['forward', 'forward_interruption', 'rollback'], true)) {
             throw new RuntimeException('Isolated migration worker is unavailable.');
         }
         self::verifyCandidateStage($candidateStage, $sourceInventory);
@@ -537,7 +579,8 @@ final class DisposableMigrationRehearsal
             @unlink($requestPath);
         }
         self::verifyCandidateStage($candidateStage, $sourceInventory);
-        if ($exitCode !== 0) {
+        $expectedExitCode = $phase === 'forward_interruption' ? 75 : 0;
+        if ($exitCode !== $expectedExitCode) {
             throw new RuntimeException('Isolated candidate migration protocol was refused.');
         }
     }

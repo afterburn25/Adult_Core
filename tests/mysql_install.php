@@ -3814,9 +3814,13 @@ PHP;
             ||$rehearsal['exact_database_state_restored']!==true
             ||$rehearsal['baseline_database_state_sha256']!==$rehearsal['restored_database_state_sha256']
             ||$rehearsal['baseline_database_state_sha256']===$rehearsal['forward_database_state_sha256']
+            ||$rehearsal['baseline_database_state_sha256']===$rehearsal['interrupted_forward_database_state_sha256']
+            ||$rehearsal['baseline_database_state_sha256']!==$rehearsal['post_interruption_restored_state_sha256']
+            ||$rehearsal['worker_process_interruption_recovery_verified']!==true
             ||$rehearsal['disposable_migrations_executed']!==true
             ||$rehearsal['candidate_dependency_process_isolated']!==true
             ||$rehearsal['candidate_os_sandbox_verified']!==false
+            ||$rehearsal['power_loss_recovery_verified']!==false
             ||$rehearsal['crash_recovery_verified']!==false
             ||$rehearsal['independent_database_writers_quiesced']!==false
             ||$rehearsal['source_activation_authorized']!==false

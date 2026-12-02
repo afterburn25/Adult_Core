@@ -40,7 +40,7 @@ try {
         || !is_string($request['candidate_stage'] ?? null)
         || !is_string($request['database'] ?? null)
         || preg_match('/^(?:adultcore|ac)_(?:ci|test|rehearsal)(?:_[a-z0-9_]+)?$/D', $request['database']) !== 1
-        || !in_array($request['phase'] ?? null, ['forward', 'rollback'], true)
+        || !in_array($request['phase'] ?? null, ['forward', 'forward_interruption', 'rollback'], true)
         || !is_array($request['protocol'] ?? null) || array_is_list($request['protocol'])
         || !is_array($request['source_inventory'] ?? null)
         || !array_is_list($request['source_inventory'])
@@ -173,12 +173,18 @@ try {
         acAssertWorkerMethod($method);
     }
 
-    $method = $request['phase'] === 'forward' ? $protocol['forward'] : $protocol['rollback'];
-    $verify = $request['phase'] === 'forward'
+    $forwardPhase = in_array($request['phase'], ['forward', 'forward_interruption'], true);
+    $method = $forwardPhase ? $protocol['forward'] : $protocol['rollback'];
+    $verify = $forwardPhase
         ? $protocol['verify_forward'] : $protocol['verify_rollback'];
     [$class, $method]($pdo);
     acAssertWorkerIdle($pdo);
-    acAssertWorkerLedger($pdo, $protocol['id'], $request['phase'] === 'forward' ? 1 : 0);
+    acAssertWorkerLedger($pdo, $protocol['id'], $forwardPhase ? 1 : 0);
+    if ($request['phase'] === 'forward_interruption') {
+        // Deliberately disappear after the auto-committed forward boundary.
+        // The trusted parent must observe state and recover with a fresh child.
+        exit(75);
+    }
     [$class, $verify]($pdo);
     acAssertWorkerIdle($pdo);
     exit(0);
