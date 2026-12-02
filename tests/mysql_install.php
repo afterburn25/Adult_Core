@@ -3132,8 +3132,8 @@ try {
             }
             return '1'.implode('',$characters);
         };
-        foreach(['0'=>'1','0009'=>'10','9223372036854775807'=>'9223372036854775808',
-            '999999999999999999999999'=>'1000000000000000000000000'] as $input=>$expected){
+        foreach([['0','1'],['0009','10'],['9223372036854775807','9223372036854775808'],
+            ['999999999999999999999999','1000000000000000000000000']] as [$input,$expected]){
             if($incrementDecimal($input)!==$expected){
                 throw new RuntimeException('Synthetic candidate decimal increment is not overflow safe.');
             }
