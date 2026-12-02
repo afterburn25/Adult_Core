@@ -111,7 +111,7 @@ final class CreatorGalleryPresentation
     public function requireCurrent(int $contentId,array $mediaIds):array
     {
         try{
-            $q=$this->pdo->prepare('SELECT id FROM ac_creator_content WHERE content_id=? LIMIT 1');
+            $q=$this->pdo->prepare('SELECT creator_draft_id FROM ac_creator_content WHERE content_id=? LIMIT 1');
             $q->execute([$contentId]);
         }catch(PDOException $error){
             // Isolated legacy/non-creator installations can predate m23. Only
