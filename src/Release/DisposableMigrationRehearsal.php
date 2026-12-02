@@ -575,7 +575,6 @@ final class DisposableMigrationRehearsal
                 '--inh-caps=-all',
                 '--ambient-caps=-all',
                 '--bounding-set=-all',
-                '--',
                 PHP_BINARY,
                 '-d', 'allow_url_fopen=0',
                 '-d', 'allow_url_include=0',
