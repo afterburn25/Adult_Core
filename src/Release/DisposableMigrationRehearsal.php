@@ -27,6 +27,16 @@ final class DisposableMigrationRehearsal
     private const MAX_SOURCE_BYTES = 8388608;
     private const MAX_SOURCE_FILES = 2000;
     private const WORKER_TIMEOUT_SECONDS = 60;
+    private const WORKER_DISABLED_FUNCTIONS = [
+        'exec', 'system', 'passthru', 'shell_exec', 'proc_open', 'popen',
+        'pcntl_exec', 'pcntl_fork', 'dl', 'putenv', 'mail',
+        'chmod', 'chown', 'chgrp', 'unlink', 'rename', 'copy', 'mkdir',
+        'rmdir', 'touch', 'symlink', 'link', 'file_put_contents', 'tempnam',
+        'tmpfile', 'fopen', 'fsockopen', 'pfsockopen', 'stream_socket_client',
+        'stream_socket_server', 'curl_init', 'curl_exec', 'curl_multi_exec',
+        'socket_create', 'socket_create_pair', 'socket_connect', 'socket_send',
+        'socket_sendmsg', 'socket_sendto', 'socket_write',
+    ];
 
     /**
      * @return array<string,mixed>
@@ -102,6 +112,7 @@ final class DisposableMigrationRehearsal
             }
             $candidateStage = $privateDirectory.'/candidate';
             self::stageCandidateSources($candidateZip, $candidateStage, $sourceInventory);
+            self::lockCandidateStage($candidateStage);
             self::verifyCandidateStage($candidateStage, $sourceInventory);
             foreach ($entries as $entry) {
                 if (!is_array($entry) || !is_string($entry['path'] ?? null)
@@ -231,6 +242,14 @@ final class DisposableMigrationRehearsal
                 'cooperating_database_lock_held_during_rehearsal' => true,
                 'disposable_migrations_executed' => true,
                 'candidate_dependency_process_isolated' => true,
+                'candidate_linux_execution_profile_verified' => true,
+                'candidate_non_root_execution_verified' => true,
+                'candidate_no_new_privileges_verified' => true,
+                'candidate_linux_capability_sets_empty' => true,
+                'candidate_process_and_file_write_primitives_disabled' => true,
+                'candidate_url_wrappers_disabled' => true,
+                'candidate_filesystem_scope_restricted_to_signed_stage' => true,
+                'candidate_source_stage_read_only' => true,
                 'candidate_os_sandbox_verified' => false,
                 'power_loss_recovery_verified' => false,
                 'crash_recovery_verified' => false,
@@ -241,6 +260,7 @@ final class DisposableMigrationRehearsal
         } finally {
             try {
                 if (is_string($privateDirectory) && is_dir($privateDirectory)) {
+                    self::makePrivateTreeWritable($privateDirectory);
                     self::removePrivateTree($privateDirectory);
                 }
             } finally {
@@ -427,7 +447,7 @@ final class DisposableMigrationRehearsal
     {
         $root = realpath($stage);
         if ($root === false || $root !== $stage || is_link($stage) || !is_dir($root)
-            || (fileperms($root) & 0777) !== 0700) {
+            || (fileperms($root) & 0777) !== 0500) {
             throw new RuntimeException('Isolated candidate source stage is unsafe.');
         }
         $expectedFiles = [];
@@ -457,14 +477,14 @@ final class DisposableMigrationRehearsal
                 throw new RuntimeException('Isolated candidate source stage has unsafe custody.');
             }
             if ($item->isDir()) {
-                if (!isset($expectedDirectories[$relative]) || ($stat['mode'] & 0777) !== 0700) {
+                if (!isset($expectedDirectories[$relative]) || ($stat['mode'] & 0777) !== 0500) {
                     throw new RuntimeException('Isolated candidate source stage contains an unsafe directory.');
                 }
                 $observedDirectories[$relative] = true;
                 continue;
             }
             if (!$item->isFile() || !isset($expectedFiles[$relative])
-                || ($stat['nlink'] ?? 0) !== 1 || ($stat['mode'] & 0777) !== 0600
+                || ($stat['nlink'] ?? 0) !== 1 || ($stat['mode'] & 0777) !== 0400
                 || ($stat['size'] ?? 0) < 1
                 || ($stat['size'] ?? 0) > self::MAX_SOURCE_BYTES
                 || !hash_equals($expectedFiles[$relative], hash_file('sha256', $path))) {
@@ -475,6 +495,24 @@ final class DisposableMigrationRehearsal
         if (count($observedFiles) !== count($expectedFiles)
             || count($observedDirectories) !== count($expectedDirectories)) {
             throw new RuntimeException('Isolated candidate source stage is incomplete.');
+        }
+    }
+
+    private static function lockCandidateStage(string $stage): void
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($stage, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            $path = $item->getPathname();
+            if ($item->isLink() || (!$item->isFile() && !$item->isDir())
+                || !chmod($path, $item->isDir() ? 0500 : 0400)) {
+                throw new RuntimeException('Cannot lock authenticated candidate source stage read-only.');
+            }
+        }
+        if (!chmod($stage, 0500)) {
+            throw new RuntimeException('Cannot lock candidate source stage root read-only.');
         }
     }
 
@@ -494,6 +532,7 @@ final class DisposableMigrationRehearsal
             || !in_array($phase, ['forward', 'forward_interruption', 'rollback'], true)) {
             throw new RuntimeException('Isolated migration worker is unavailable.');
         }
+        $setpriv = self::trustedSetprivBinary();
         self::verifyCandidateStage($candidateStage, $sourceInventory);
         $worker = dirname(__DIR__, 2).'/scripts/internal/run-disposable-migration-protocol.php';
         if (is_link($worker) || !is_file($worker) || !is_readable($worker)) {
@@ -530,8 +569,28 @@ final class DisposableMigrationRehearsal
         $exitCode = -1;
         try {
             $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+            $command = [
+                $setpriv,
+                '--no-new-privs',
+                '--inh-caps=-all',
+                '--ambient-caps=-all',
+                '--bounding-set=-all',
+                '--',
+                PHP_BINARY,
+                '-d', 'allow_url_fopen=0',
+                '-d', 'allow_url_include=0',
+                '-d', 'enable_dl=0',
+                '-d', 'ffi.enable=0',
+                '-d', 'disable_classes=FFI',
+                '-d', 'display_errors=0',
+                '-d', 'log_errors=0',
+                '-d', 'memory_limit=128M',
+                '-d', 'disable_functions='.implode(',', self::WORKER_DISABLED_FUNCTIONS),
+                $worker,
+                $requestPath,
+            ];
             $process = proc_open(
-                [PHP_BINARY, $worker, $requestPath],
+                $command,
                 [
                     0 => ['file', $null, 'rb'],
                     1 => ['file', $null, 'ab'],
@@ -585,6 +644,20 @@ final class DisposableMigrationRehearsal
         }
     }
 
+    private static function trustedSetprivBinary(): string
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            throw new RuntimeException('Disposable migration rehearsal requires Linux worker hardening.');
+        }
+        $path = '/usr/bin/setpriv';
+        $stat = @lstat($path);
+        if (!is_array($stat) || is_link($path) || !is_file($path) || !is_executable($path)
+            || ($stat['mode'] & 0022) !== 0 || ($stat['uid'] ?? -1) !== 0) {
+            throw new RuntimeException('Trusted Linux setpriv launcher is unavailable.');
+        }
+        return $path;
+    }
+
     private static function removePrivateTree(string $path): void
     {
         foreach (new \FilesystemIterator($path, \FilesystemIterator::SKIP_DOTS) as $item) {
@@ -597,6 +670,24 @@ final class DisposableMigrationRehearsal
         }
         if (!rmdir($path)) {
             throw new RuntimeException('Cannot remove private migration rehearsal directory.');
+        }
+    }
+
+    private static function makePrivateTreeWritable(string $path): void
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            $child = $item->getPathname();
+            if ($item->isLink() || (!$item->isFile() && !$item->isDir())
+                || !chmod($child, $item->isDir() ? 0700 : 0600)) {
+                throw new RuntimeException('Cannot restore private rehearsal cleanup permissions.');
+            }
+        }
+        if (!chmod($path, 0700)) {
+            throw new RuntimeException('Cannot restore private rehearsal root permissions.');
         }
     }
 }

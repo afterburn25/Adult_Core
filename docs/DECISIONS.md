@@ -342,6 +342,12 @@ An ordinary success path does not exercise the state left when a migration proce
 
 This is deterministic child-process interruption evidence, not a claim about kernel failure, host power loss, storage durability or a production journal. Those still require externally witnessed crash injection around a migration-bearing activation protocol.
 
+## Apply a fail-closed Linux execution profile to candidate workers — 2026-12-02
+
+Process separation alone left candidate migration code running with every PHP primitive and Linux capability available to the maintainer account. The trusted parent now accepts only a root-owned, non-group-writable `/usr/bin/setpriv`, requires a non-root worker, starts it with no-new-privileges and all capability sets removed, locks the candidate stage read-only, and passes a fixed PHP profile that disables process creation, filesystem mutation, direct socket/cURL access, FFI, dynamic loading and URL wrappers. The worker verifies `/proc/self/status` and every required PHP setting before reading its request. Once the trusted prelude authenticates the private stage and opens the selected PDO connection, it irreversibly tightens `open_basedir` to that stage before loading any candidate class.
+
+This materially reduces candidate authority but is not a full OS sandbox: the process still has the maintainer UID, a live database connection and its required database network path, and PHP runtime controls are not a mount/user/network namespace. The report therefore records each hardened property while keeping `candidate_os_sandbox_verified` false. Separate execution identity, network policy and independent host certification remain required.
+
 ## Decision: a released evidence hold never authorizes erasure — 2026-12-01
 
 m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.
