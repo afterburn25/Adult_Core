@@ -3120,7 +3120,30 @@ try {
         if(!preg_match('/^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/D',$baselineVersion,$baselineParts)){
             throw new RuntimeException('Cannot derive a newer synthetic signed candidate version.');
         }
-        $syntheticCandidateVersion=$baselineParts[1].'.'.$baselineParts[2].'.'.((int)$baselineParts[3]+1).'-dev';
+        $incrementDecimal=static function(string $digits):string{
+            $digits=ltrim($digits,'0');if($digits==='')$digits='0';
+            $characters=str_split($digits);
+            for($i=count($characters)-1;$i>=0;$i--){
+                if($characters[$i]!=='9'){
+                    $characters[$i]=chr(ord($characters[$i])+1);
+                    return implode('',$characters);
+                }
+                $characters[$i]='0';
+            }
+            return '1'.implode('',$characters);
+        };
+        foreach(['0'=>'1','0009'=>'10','9223372036854775807'=>'9223372036854775808',
+            '999999999999999999999999'=>'1000000000000000000000000'] as $input=>$expected){
+            if($incrementDecimal($input)!==$expected){
+                throw new RuntimeException('Synthetic candidate decimal increment is not overflow safe.');
+            }
+        }
+        $syntheticCandidateVersion=$baselineParts[1].'.'.$baselineParts[2].'.'.
+            $incrementDecimal($baselineParts[3]).'-dev';
+        if(!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/D',$syntheticCandidateVersion)
+            ||!version_compare($syntheticCandidateVersion,$baselineVersion,'>')){
+            throw new RuntimeException('Derived signed candidate version is not strictly newer than its baseline.');
+        }
         file_put_contents($root.'/VERSION',$baselineVersion."\n");
         $dbPolicy=static function(int $revision,array $ids):string{
             return json_encode(['format'=>'adult-core-db-contract-v1',
