@@ -3,6 +3,7 @@
 - Assigned the first installable Adult Core beta version without claiming stable 1.0 or closing any commercial gate.
 - Preserved one universal Lite/Pro package and all six existing `once`/`month`/`year` Cajun Web Pro product contracts.
 - Added beta-specific release notes, staging installation instructions and guarded upgrade instructions to the signed full-package documentation inventory.
+- Preserved the exact numeric draft-release ID returned by GitHub and use that immutable identity for final metadata and asset-state verification. The first owner-dispatched attempt authenticated and fetched back all 16 private assets successfully but failed only when the release-list endpoint omitted the draft from its lookup result; that unpublished attempt remains failed evidence and is never reused or overwritten.
 - Kept live payment/provider activity, customer messaging, production deployment and public publication unauthorized. The beta exists to collect the missing owner-controlled staging and commercial-acceptance evidence.
 
 ---

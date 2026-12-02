@@ -204,8 +204,7 @@ jobs:
             echo 'The commit-qualified staging tag ref already exists; refusing reuse.' >&2
             exit 1
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-              --jq ".[] | select(.tag_name == \"$tag\") | .id" | grep -q .; then
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
             echo 'A staging draft with this bounded tag already exists; refusing replacement.' >&2
             exit 1
           fi
@@ -218,8 +217,14 @@ jobs:
           test "$(jq -r .draft "$release_json")" = true
           test "$(jq -r .prerelease "$release_json")" = true
           test "$(jq -r .target_commitish "$release_json")" = "$GITHUB_SHA"
+          test "$(jq -r .tag_name "$release_json")" = "$tag"
+          release_id="$(jq -r '.id // empty' "$release_json")"
+          case "$release_id" in
+            ''|*[!0-9]*) echo 'GitHub did not return a numeric draft release ID.' >&2; exit 1 ;;
+          esac
           gh release upload "$tag" "$out"/*
           printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          printf 'release_id=%s\n' "$release_id" >> "$GITHUB_OUTPUT"
       - name: Fetch back and verify every private draft byte
         env:
           GH_TOKEN: ${{ github.token }}
@@ -248,10 +253,19 @@ jobs:
             "$received/adult-core-1.0.0-beta.1-STAGING-PUBLIC-KEY.pem" \
             "$received/adult-core-1.0.0-beta.1.release-set.json" \
             "$received/adult-core-1.0.0-beta.1.release-set.sig"
-          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-            --jq '.[] | select(.tag_name == "${{ steps.draft.outputs.tag }}") | .id')"
-          test -n "$release_id"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq .draft)" = true
+          release_id='${{ steps.draft.outputs.release_id }}'
+          case "$release_id" in
+            ''|*[!0-9]*) echo 'The created draft release ID was not preserved safely.' >&2; exit 1 ;;
+          esac
+          release_json="$RUNNER_TEMP/adult-core-staging-fetched-draft.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > "$release_json"
+          test "$(jq -r .id "$release_json")" = "$release_id"
+          test "$(jq -r .tag_name "$release_json")" = '${{ steps.draft.outputs.tag }}'
+          test "$(jq -r .target_commitish "$release_json")" = "$GITHUB_SHA"
+          test "$(jq -r .draft "$release_json")" = true
+          test "$(jq -r .prerelease "$release_json")" = true
+          test "$(jq -r '.assets | length' "$release_json")" -eq 16
+          test "$(jq -r '[.assets[].state == "uploaded"] | all' "$release_json")" = true
           {
             echo '## Unpublished Adult Core staging draft created and verified'
             echo

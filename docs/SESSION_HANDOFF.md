@@ -4,6 +4,8 @@ This branch prepares the first matching Adult Core staging beta. It changes the 
 
 The package must be built from a clean exact commit and privately signed outside the repository. Windows cannot satisfy the repository's POSIX custody, symlink and ZipArchive release gates, so final artifact construction and verification require the existing hosted Linux workflow or another reviewed Linux release host. No live commerce, deployment or public publication is authorized, and all ten commercial gates remain open.
 
+The first owner-dispatched exact-main attempt, Actions run `46943284154`, created the unpublished draft `v1.0.0-beta.1-private-staging-845356dcba96`. Its full and upgrade archives, detached manifests, signatures, release-set evidence, documentation and checksum inventory all uploaded; all 16 downloaded bytes matched their source files, every aggregate checksum passed, and the complete signed set reverified. The run nevertheless remains **failed** because its final metadata check tried to rediscover the draft through the release-list endpoint, which returned no draft ID. The correction carries the numeric release ID directly from the successful create response, verifies that exact resource and its 16 uploaded assets, and uses a successor commit-qualified draft instead of replacing or reusing the failed draft.
+
 ---
 
 ## Authenticated commercial candidate handoff — 2026-12-02
