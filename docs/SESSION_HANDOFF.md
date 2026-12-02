@@ -1,3 +1,9 @@
+## Gate 5/6 controlled creator-video publication handoff — 2026-12-01
+
+Branch `feat/creator-video-controlled-publication` extends first publication for approved registered HLS media. The protected preflight reauthenticates the approved binding and every exact retained output; the final SQL transaction rechecks the identical media set, m30 registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. Real MySQL/FFmpeg coverage publishes the synthetic bound video only after all distinct decisions. Restoration after later quarantine is still image-only and must be extended before this workstream is complete. All ten gates remain open pending real provider/VPS and full acceptance evidence.
+
+---
+
 ## Gate 5/6 registered creator-video media moderation handoff — 2026-12-01
 
 Branch `feat/creator-video-media-moderation` adds a separate protected human moderation decision after m30 registration. Approval requires current clean scan evidence, complete exact-output verification, unchanged submitted/private state, no open safety report/takedown and an authenticated pending binding. A post-commit binding authentication failure automatically reverts the media to pending. Approval never changes parent content from draft/private/pending, publishes, grants entitlement or selects gallery visibility. Focused and real MySQL/FFmpeg coverage are updated; next is final mixed image/video publication and quarantine restoration policy. All ten gates remain open.

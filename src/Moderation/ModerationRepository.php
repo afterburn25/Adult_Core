@@ -6,6 +6,7 @@ namespace AdultCore\Moderation;
 
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Media\PrivateMedia;
+use AdultCore\Creator\CreatorVideoReview;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -361,12 +362,26 @@ final class ModerationRepository
         string $visibility,
         string $note,
         PrivateMedia $storage,
+        ?callable $videoEligible=null,
     ): void {
         if ($contentId<1 || !in_array($visibility,['members','paid'],true)) {
             throw new RuntimeException('Invalid controlled publication request.');
         }
         $expectedTitle=self::validateTitle($expectedTitle);
         $note=self::validateNote($note);
+        // Authenticate every currently attached HLS binding and exact output
+        // before entering the final SQL transaction. The transaction below
+        // then rechecks the identical media set and fresh scan state.
+        $videoReady=[];
+        $q=$this->pdo->prepare("SELECT id FROM ac_media WHERE content_id=?
+            AND mime_type='application/vnd.apple.mpegurl' ORDER BY id ASC");
+        $q->execute([$contentId]);
+        foreach($q->fetchAll(PDO::FETCH_COLUMN) as $id){
+            $id=(int)$id;
+            if($id<1||$videoEligible===null||$videoEligible($id)!==true)
+                throw new RuntimeException('Every gallery video requires current scan, binding and human approval.');
+            $videoReady[$id]=true;
+        }
         $this->pdo->beginTransaction();
         try {
             $this->requirePublisher($actorId);
@@ -421,8 +436,16 @@ final class ModerationRepository
                 throw new RuntimeException('Creator content must be submitted for moderation before publication.');
             }
 
-            $q=$this->pdo->prepare('SELECT id,private_storage_key,mime_type,review_status
-                FROM ac_media WHERE content_id=? ORDER BY id ASC FOR UPDATE');
+            $q=$this->pdo->prepare("SELECT m.id,m.private_storage_key,m.mime_type,m.review_status,
+                    r.status AS video_registration_status,a.status AS video_attempt_status,
+                    j.status AS video_job_status,s.decision,s.definitions_at,s.occurred_at
+                FROM ac_media m
+                LEFT JOIN ac_creator_video_registrations r ON r.media_id=m.id
+                LEFT JOIN ac_creator_video_job_attempts a ON a.id=r.attempt_id
+                LEFT JOIN ac_creator_video_jobs j ON j.id=a.job_id
+                LEFT JOIN ac_creator_video_scan_receipts s ON s.id=(SELECT ss.id FROM ac_creator_video_scan_receipts ss
+                    WHERE ss.attempt_id=a.id ORDER BY ss.occurred_at DESC,ss.id DESC LIMIT 1)
+                WHERE m.content_id=? ORDER BY m.id ASC FOR UPDATE");
             $q->execute([$contentId]);
             $media=$q->fetchAll(PDO::FETCH_ASSOC);
             if ($media===[] || count($media)>40) {
@@ -430,10 +453,23 @@ final class ModerationRepository
             }
             $scans=new MediaScanRegistry($this->pdo,$storage);
             foreach ($media as $asset) {
-                if ($asset['review_status']!=='approved'
-                    || !PrivateMedia::validMime((string)$asset['mime_type'])
-                    || !$scans->currentlyClean((int)$asset['id'],(string)$asset['private_storage_key'],
-                        (string)$asset['mime_type'])) {
+                if($asset['review_status']!=='approved'){
+                    throw new RuntimeException('Every gallery image requires current scan and human approval.');
+                }
+                if(PrivateMedia::validMime((string)$asset['mime_type'])){
+                    if(!$scans->currentlyClean((int)$asset['id'],(string)$asset['private_storage_key'],
+                        (string)$asset['mime_type']))
+                        throw new RuntimeException('Every gallery image requires current scan and human approval.');
+                    continue;
+                }
+                if($asset['mime_type']==='application/vnd.apple.mpegurl'
+                    &&isset($videoReady[(int)$asset['id']])
+                    &&$asset['video_registration_status']==='registered'
+                    &&$asset['video_attempt_status']==='approved'&&$asset['video_job_status']==='approved'
+                    &&CreatorVideoReview::receiptFresh($asset))continue;
+                if($asset['mime_type']==='application/vnd.apple.mpegurl')
+                    throw new RuntimeException('Every gallery video requires current scan, binding and human approval.');
+                else{
                     throw new RuntimeException('Every gallery image requires current scan and human approval.');
                 }
             }

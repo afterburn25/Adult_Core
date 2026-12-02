@@ -81,6 +81,26 @@ final class CreatorVideoModeration
         }
     }
 
+    /**
+     * Protected final-publication preflight. Reauthenticates the approved
+     * descriptor, current clean receipt and every exact retained output.
+     * It changes no state and grants no entitlement.
+     */
+    public function publicationEligible(int $mediaId):bool
+    {
+        if($mediaId<1||$this->pdo->inTransaction())return false;
+        $binding=new VideoAssetBinding($this->root,$this->pdo);
+        if(!$binding->hasApprovedBinding($mediaId))return false;
+        try{
+            $this->pdo->beginTransaction();
+            $row=$this->locked($mediaId);
+            if(!$this->approvedCurrent($row))throw new RuntimeException('Approved creator video media is unavailable.');
+            $this->assertApprovedEvidence($row);
+            $this->pdo->commit();
+            return $binding->hasApprovedBinding($mediaId);
+        }catch(Throwable){if($this->pdo->inTransaction())$this->pdo->rollBack();return false;}
+    }
+
     /** @return array{creator_draft_id:int,content_id:int} */
     private function lookup(int $mediaId):array
     {
@@ -130,6 +150,18 @@ final class CreatorVideoModeration
     {
         return $row['registration_status']==='registered'&&$row['provider']==='local'
             &&$row['media_status']==='pending'&&$row['mime_type']===self::MIME
+            &&$row['job_status']==='approved'&&$row['attempt_status']==='approved'
+            &&$row['owner_decision']==='approved'&&$row['input_status']==='authorized'
+            &&$row['plan_status']==='submitted'&&$row['content_status']==='draft'
+            &&$row['visibility']==='private'&&$row['review_status']==='pending'
+            &&(int)$row['attempt_number']===(int)$row['attempts'];
+    }
+
+    /** @param array<string,mixed> $row */
+    private function approvedCurrent(array $row):bool
+    {
+        return $row['registration_status']==='registered'&&$row['provider']==='local'
+            &&$row['media_status']==='approved'&&$row['mime_type']===self::MIME
             &&$row['job_status']==='approved'&&$row['attempt_status']==='approved'
             &&$row['owner_decision']==='approved'&&$row['input_status']==='authorized'
             &&$row['plan_status']==='submitted'&&$row['content_status']==='draft'

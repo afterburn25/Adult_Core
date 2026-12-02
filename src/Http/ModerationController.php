@@ -301,7 +301,8 @@ final class ModerationController
                         self::positiveId($_POST['content_id']??null),$admin['id'],
                         self::safeString($_POST['expected_title']??null),
                         self::safeString($_POST['visibility']??null),
-                        self::safeString($_POST['note']??null),new PrivateMedia($this->root)
+                        self::safeString($_POST['note']??null),new PrivateMedia($this->root),
+                        static fn(int $mediaId):bool=>$videoModeration->publicationEligible($mediaId)
                     );
                 } elseif ($action==='restore_quarantined_content') {
                     $repo->restoreQuarantinedContent(
@@ -368,6 +369,7 @@ final class ModerationController
                 'Creator content must be submitted for moderation before publication.',
                 'A controlled gallery requires 1–40 reviewed images.',
                 'Every gallery image requires current scan and human approval.',
+                'Every gallery video requires current scan, binding and human approval.',
                 'A complete declared performer roster is required.',
                 'Every declared performer requires verified, consented human approval.',
                 'Pending quarantined image not found.',
