@@ -3117,6 +3117,10 @@ try {
     if(!mkdir($signedDbTmp,0700))throw new RuntimeException('Cannot create isolated signed DB fixture.');
     try{
         $baselineVersion=trim((string)file_get_contents(dirname(__DIR__).'/VERSION'));
+        if(!preg_match('/^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/D',$baselineVersion,$baselineParts)){
+            throw new RuntimeException('Cannot derive a newer synthetic signed candidate version.');
+        }
+        $syntheticCandidateVersion=$baselineParts[1].'.'.$baselineParts[2].'.'.((int)$baselineParts[3]+1).'-dev';
         file_put_contents($root.'/VERSION',$baselineVersion."\n");
         $dbPolicy=static function(int $revision,array $ids):string{
             return json_encode(['format'=>'adult-core-db-contract-v1',
@@ -3135,7 +3139,7 @@ try {
             SignedCandidateDbContract::CONTRACT_PATH=>$dbPolicy(1,[]),
         ];
         $newSource=$sources;
-        $newSource['VERSION']="0.8.13-dev\n";
+        $newSource['VERSION']=$syntheticCandidateVersion."\n";
         $oldZip=$signedDbTmp.'/previous.zip';
         $newZip=$signedDbTmp.'/candidate.zip';
         $pack=static function(string $archive,array $entries):void{
@@ -3194,7 +3198,7 @@ try {
             throw new RuntimeException('Cannot prepare installed signed source fixture.');
         }
         $runtimeNew=$runtimeOld;
-        $runtimeNew['VERSION']="0.8.13-dev\n";
+        $runtimeNew['VERSION']=$syntheticCandidateVersion."\n";
         $pack($oldZip,$runtimeOld);
         $pack($newZip,$runtimeNew);
         $runtimeOldManifest=SourceArchive::manifestJson($oldZip);

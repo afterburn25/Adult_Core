@@ -4,6 +4,7 @@
 - Extended exhaustive fail-closed resolution, signed license state, administrator term display, in-place Pro upgrade, staging controls and exact-package acceptance to all six SKUs.
 - Added simulated annual activation, paid-through expiry, renewal restoration and monthly→annual→one-time replacement coverage. These tests do not contact Cajun Web Pro or prove a gateway charge.
 - Changed offline staging review semantics to six fresh v3 reports and seven controls per report; older four-SKU/v2 evidence cannot qualify this candidate.
+- Made the disposable signed-database preflight derive a synthetic next patch above the actual candidate baseline, so development suffixes such as `0.8.13-annual-license-dev` cannot make the test's fixed comparison candidate stale.
 - Commercial Gate 1 remains open pending actual Cajun Web Pro product setup, owner-approved prices/terms, monthly and annual merchant sandbox lifecycle, all-six staging validation, plan-switch acceptance and independent review. No live product, payment, message, deployment or release action was performed.
 
 ---
