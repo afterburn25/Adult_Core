@@ -1,3 +1,10 @@
+## Registered creator-video quarantine re-review and restoration (development) — 2026-12-01
+
+- Extended the existing owner/admin-only prior-publication restoration path to authenticated registered HLS.
+- Quarantine still immediately demotes every media row, so approved binding reads close. A distinct video re-review requires the current clean exact-manifest receipt, complete retained-output verification, an authenticated pending binding, submitted creator plan, no open report and no open/retained creator takedown.
+- Renewed review approves only that media and audits `quarantined_creator_video_approved` while content remains quarantined. Final restoration independently reauthenticates each approved binding and transactionally rechecks registration, terminal attempt/job, fresh scan and all existing roster/report/takedown/tier/title/visibility conditions before the sole `content_restored` transition.
+- Focused tests and the real MySQL/FFmpeg scenario cover publication → quarantine → retained-takedown refusal → renewed video review → restoration. No schema change. This closes an internal Gate 5/6 implementation gap, not a commercial gate; all ten remain open.
+
 ## Controlled creator-video first publication (development) — 2026-12-01
 
 - Extended the existing final owner/admin publication transaction to accept approved registered HLS media alongside scanned images.

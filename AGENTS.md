@@ -1,3 +1,9 @@
+## Current Gate 5/6 video quarantine restoration boundary — 2026-12-01
+
+Registered HLS now follows the same two-decision quarantine boundary as images: quarantine immediately demotes media and closes approved binding reads; active owner/admin must renew exact-manifest video approval while the parent remains quarantined; only the later locked content-restoration transaction may reopen the prior `members`/`paid` publication. Preserve current scan freshness, exact output and binding authentication, submitted creator plan, no open/retained takedown, no open report, complete performer evidence, tier/title/visibility rechecks and the distinct audits. Scanner callbacks, report closure, processing approval and media review never restore. This is internal synthetic evidence only; all ten gates remain open pending providers, real VPS/load, Safari, legal/security and commercial acceptance.
+
+---
+
 ## Current Gate 5/6 video scan/review boundary — 2026-12-01
 
 Additive m29 follows m28 with immutable signed exact-manifest scan receipts and one separate owner/admin terminal review. Preserve strict HTTPS/HMAC claims, replay conflict rejection, fresh definitions, complete manifest/output re-verification, `pending_review` separation, restrictive infected/error behavior and current-plan/content checks. An approved terminal job result is processing evidence only: do not create or approve `ac_media`, bind delivery, grant entitlement or publish. Signed DB contract revision is 8. See `docs/CREATOR_VIDEO_PROCESSING.md`. All ten gates remain open.
