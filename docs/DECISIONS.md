@@ -1,3 +1,23 @@
+## Decision: derive source recovery from the signed installed prefix — 2026-12-02
+
+A second mutable source cursor would create another crash boundary that could
+disagree with installed bytes. Migration-bearing source activation therefore
+retains the immutable source receipt and MACed migration receipt and treats the
+recognized ordered plan-v3 prefix as the recovery authority. Only the verified
+baseline-stage coordinator may apply or reverse one operation, and only after
+the database receipt proves the complete signed migration prefix. Each result is
+fsynced and independently reclassified before success is reported.
+
+The candidate endpoint deliberately keeps both journals and maintenance. On
+rollback, candidate database state stays in place until source is exactly the
+signed baseline; only then can the existing database inverse state machine run.
+Operator stop acknowledgments are prerequisites, not evidence of independent
+quiescence, so external serving/writer/worker and production authorization
+remain false. This decision closes no gate without real-host power-loss,
+quiescence, cutover/rollback and independent acceptance evidence.
+
+---
+
 ## Decision: sign evidence completeness without signing authorization — 2026-12-02
 
 Separate valid artifact signatures do not prove that the source, upgrade, documentation and gate report were reviewed as one candidate. A deterministic top-level manifest therefore hashes both complete artifact quartets, required signed documentation and the exact raw ten-gate report, while carrying the authenticated source commit and canonical publisher-key fingerprint. The verifier first authenticates that manifest, then recomputes it from every supplied input; substituting even semantically equivalent matrix bytes is a different evidence set.

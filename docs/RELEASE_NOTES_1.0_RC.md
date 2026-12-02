@@ -10,7 +10,7 @@ There is no authorized Adult Core 1.0 release candidate yet. The repository vers
 - Provider-neutral verification, billing and delivery ledgers that remain default-off until approved adapters and real acceptance exist.
 - Pro video intake/processing/review/registration/delivery foundations with supervised-worker and private-storage boundaries.
 - Signed static packages and a constrained Pro guest protocol whose production confinement is still an open gate.
-- Encrypted backup/restore, signed source/runtime transition evidence, executable rollback foundations and durable migration interruption/quarantine procedures.
+- Encrypted backup/restore, signed source/runtime transition evidence, coordinated migration-bearing source forward/inverse under retained maintenance, and durable migration interruption/quarantine procedures.
 - A full source/install ZIP plus a separately signed runtime-only upgrade ZIP derived from that exact signed source package.
 - A deterministic top-level signed evidence manifest binding both artifact quartets, exact source commit, publisher-key fingerprint, required documentation and the raw ten-gate matrix without granting owner or publication authorization.
 

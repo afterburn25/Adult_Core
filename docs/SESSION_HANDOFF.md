@@ -1,3 +1,11 @@
+## Coordinated migration-bearing source activation handoff — 2026-12-02
+
+Branch `codex/coordinated-migration-source-activation` extends `MigrationActivationJournal` with an authenticated source phase. It must run from the independently verified previous stage and accepts source advancement only from exact `all_forward_verified`. Each invocation reauthenticates both archives/stages and journals, the database identity and applied migration prefix, holds maintenance plus the local request/DB locks, applies or reverses one plan-v3 operation, and verifies the next exact prefix. VERSION remains last.
+
+The candidate endpoint is explicitly “activated under maintenance,” not serving-authorized. Both journals remain, all external quiescence fields remain false, and database rollback is refused until source returns exactly to baseline. The real MySQL/MariaDB fixture covers the complete database-forward → source-forward → source-inverse → database-rollback sequence and rejects the mutable installed/repository coordinator. Windows can lint but lacks the required OpenSSL/ZIP/PDO extensions; exact-head Linux/MySQL/MariaDB CI is authoritative. Gate 9 and all ten gates remain open for power-loss, independent writer/worker/source shutdown, real-host drills, maintenance exit and certification.
+
+---
+
 ## Signed complete release-set handoff — 2026-12-02
 
 Branch `codex/signed-release-set-manifest` adds `ReleaseSetManifest`, `scripts/sign-release-set.php` and `scripts/verify-signed-release-set.php`. The deterministic top-level record binds the source/install and runtime-upgrade ZIPs, checksum sidecars, type-specific signed manifests and signatures; the authenticated clean source commit and publisher-key fingerprint; required documentation hashes; and the exact raw `ReleaseMilestones::report()` JSON. Verification authenticates the top-level RSA/SHA-256 signature, then recomputes the record from all supplied evidence.

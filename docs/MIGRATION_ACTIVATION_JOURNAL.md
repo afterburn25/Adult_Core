@@ -3,7 +3,10 @@
 `scripts/source-migration-journal.php` creates, inspects and advances a durable
 receipt for a migration-bearing signed source transition. It executes exactly
 one authenticated forward or rollback boundary per command while retaining
-maintenance and both journals; it never activates source.
+maintenance and both journals. After every migration is freshly verified, the
+independently verified baseline-stage copy of the same CLI can also apply or
+reverse exactly one signed source operation under maintenance. It never
+authorizes serving or removes either journal.
 
 The command requires the private source-operation lease token on standard
 input, token-owned source HTTP maintenance, the exact authenticated source
@@ -81,6 +84,42 @@ admission, source-maintenance exit, lease release, backup eligibility, and
 overlapping console recovery. Management/inspection refuses the worker marker;
 only authenticated advancement recovery may remove it.
 
+## Coordinated source phase
+
+`inspect-source`, `forward-source-one`, and `rollback-source-one` must be run
+from `previous-stage/scripts/source-migration-journal.php`. Reflection pins the
+loaded migration coordinator, source journal and executable source operator to
+that independently verified baseline stage. The source commands reauthenticate
+both signed archives, the immutable source receipt, the MACed migration receipt,
+the selected database, its exact verified migration prefix, the candidate
+stage, owned maintenance, the local request lock and the cooperating database
+mutex on every invocation.
+
+Source advancement is denied unless the migration state is exactly
+`all_forward_verified`, its index equals the complete ordered migration count,
+and database execution remains authorized. Before each mutation, fresh isolated
+workers rerun every signed forward postcondition; a crash-retained verifier
+request is authenticated and recovered under the same child mutex rules before
+retry. Each command applies one existing
+plan-v3 source operation with VERSION last, completes the file and directory
+fsync barriers, and then independently recognizes the resulting exact ordered
+prefix. No second mutable source cursor is needed: after process loss the two
+authenticated journals plus installed signed bytes identify the next operation.
+The exact candidate endpoint is reported as
+`candidate_activated_under_maintenance: true`; this is not permission to serve.
+Repeating the matching forward action at the exact candidate or rollback action
+at the exact baseline reruns the fresh database verifiers and succeeds as an
+explicit no-source-write endpoint classification, so loss after the final file
+operation does not require guessing whether it committed.
+
+Rollback ordering is deliberately asymmetric. Candidate database migrations
+remain in place while source is reversed one operation at a time. Database
+rollback cannot begin until installed source is again the exact signed baseline.
+Only after source restoration may `rollback-one` return the database to
+`restored_baseline`, and only the existing cancellation rules may then remove
+the migration receipt. Both source endpoints retain the source receipt and
+maintenance marker.
+
 Example (all detached inputs and the token file must be owner-private):
 
 ```sh
@@ -106,13 +145,29 @@ php scripts/source-migration-journal.php forward-one \
   < /run/secrets/source-lease-token
 ```
 
+Advance one signed source operation only after all migrations are verified and
+the operator has separately stopped source serving, database writers and Pro
+workers:
+
+```sh
+php /srv/stages/previous/scripts/source-migration-journal.php forward-source-one \
+  /srv/adult-core /srv/adult-core-coordination \
+  /srv/stages/previous /srv/stages/candidate \
+  previous.zip previous.manifest.json previous.sig \
+  candidate.zip candidate.manifest.json candidate.sig publisher.pem \
+  I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED \
+  I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED \
+  I_ACKNOWLEDGE_PRO_WORKERS_STOPPED \
+  < /run/secrets/source-lease-token
+```
+
 This proves the repository's separate before-worker and live-child parent-loss
 boundaries plus a fail-closed partial-DDL quarantine; it does not close Gate 9.
 The shipped operator procedure in `PARTIAL_DDL_RECOVERY.md` requires preserved
 evidence, isolated rehearsal and two-person approval before any external repair,
 but the software cannot certify that review. No committed-unverified method is
-automatically retried. Separate OS
-identity/network confinement, independent writer/worker quiescence,
-coordinated source activation, storage power-loss behavior, real cPanel/VPS
-restore and partial-DDL drills, and independent operational certification remain
-unproven.
+automatically retried. Separate OS identity/network confinement, independent
+writer/worker quiescence, storage power-loss behavior, safe externally witnessed
+maintenance exit, real cPanel/VPS restore and partial-DDL drills, and independent
+operational certification remain unproven. The coordinated source state machine
+is internal development evidence only; Gate 9 remains open.
