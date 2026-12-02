@@ -13,7 +13,7 @@ There is no authorized Adult Core 1.0 release candidate yet. The repository vers
 - Encrypted backup/restore, signed source/runtime transition evidence, coordinated migration-bearing source forward/inverse, durable migration interruption/quarantine, and crash-resumable exact-candidate finalization under retained maintenance.
 - A full source/install ZIP plus a separately signed runtime-only upgrade ZIP derived from that exact signed source package.
 - A deterministic top-level signed evidence manifest binding both artifact quartets, exact source commit, publisher-key fingerprint, required documentation and the raw ten-gate matrix without granting owner or publication authorization.
-- A private ten-gate commercial acceptance verifier binding distinct policy-pinned reviewer receipts and structured evidence digests to that exact candidate while keeping owner, publication and production authorization false.
+- A private ten-gate commercial acceptance verifier binding distinct policy-pinned reviewer receipts and structured evidence digests to a candidate deterministically derived from the authenticated release set, plus one final command requiring those receipts and the signed zero-open matrix together while keeping owner, publication and production authorization false.
 
 ## Required before these notes can become final
 

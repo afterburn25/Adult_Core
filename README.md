@@ -1,6 +1,6 @@
 ## Signed ten-gate commercial acceptance set — development
 
-`scripts/verify-commercial-acceptance.php` verifies one private exact-candidate evidence set containing a separately pinned policy authority, ten distinct reviewer keys, complete signed criteria records and fresh structured evidence digests. Gate 10's certifier is necessarily independent of every prior reviewer, the publisher and the policy authority. A verified set can report readiness for an explicit owner decision but always keeps owner, publication and production authorization false.
+`scripts/derive-commercial-candidate.php` verifies the complete signed release set and deterministically derives the only candidate JSON reviewers should sign. `scripts/verify-commercial-release-candidate.php` then authenticates the source/install ZIP, upgrade ZIP, manifests, publisher signature, signed zero-open matrix and all ten private policy-pinned reviewer receipts in one fail-closed operation. The lower-level `verify-commercial-acceptance.php` remains available for receipt-set review. Gate 10's certifier is necessarily independent of every prior reviewer, the publisher and the policy authority. A verified set can report readiness for an explicit owner decision but always keeps owner, publication and production authorization false.
 
 No genuine external bundle exists in the repository: CI fixtures only test cryptography, custody and refusal boundaries. The canonical matrix therefore remains 0/10 accepted. See `docs/COMMERCIAL_ACCEPTANCE_SET.md`.
 

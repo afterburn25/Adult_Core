@@ -1,3 +1,23 @@
+## Decision: derive commercial identity and verify the final candidate end to end — 2026-12-02
+
+Manual copying of hashes from release outputs into `candidate.json` left two
+otherwise strong trust systems disconnected. Commercial candidate identity is
+now a deterministic projection of a successfully authenticated top-level
+release set. The final verifier accepts no candidate file: it reauthenticates
+the artifact quartets and publisher signature, requires a signed zero-open
+technically ready matrix, derives the exact identity internally, and then
+verifies all ten policy-pinned receipt sets against it.
+
+The identity excludes the mutable gate-status matrix so reviewers can sign one
+stable artifact candidate before change control records the resulting genuine
+acceptance. The final combined check nevertheless requires that later matrix
+and its top-level signature, preventing valid receipts from being presented
+beside a still-open canonical release record. Success remains only readiness
+for an explicit owner decision; it cannot authorize publication or production.
+No real receipts exist and the current matrix remains 0/10 accepted.
+
+---
+
 ## Decision: require one independently anchored ten-gate candidate set — 2026-12-02
 
 Individual test reports and a self-authored release matrix cannot establish that
