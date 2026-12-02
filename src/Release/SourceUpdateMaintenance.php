@@ -106,6 +106,15 @@ final class SourceUpdateMaintenance
         $storage = self::storage($root);
         $path = $storage . '/' . self::MARKER;
         if (!file_exists($path) && !is_link($path)) {
+            $completion = $root.SourceCandidateFinalizationReceipt::FILE;
+            if (file_exists($completion) || is_link($completion)) {
+                return [
+                    'schema' => 'adult-core-source-http-maintenance-v1',
+                    'status' => 'candidate_finalization_exit_recovery_required',
+                    'site_http_front_controller_blocked' => true,
+                    'ready_for_activation' => false,
+                ];
+            }
             return [
                 'schema' => 'adult-core-source-http-maintenance-v1',
                 'status' => 'inactive',
@@ -179,10 +188,21 @@ final class SourceUpdateMaintenance
         }
         $path = self::storage($root) . '/' . self::MARKER;
         $record = self::record($path, $root);
-        if ($record === null || !hash_equals(
+        $markerPresent = file_exists($path) || is_link($path);
+        $completionPath = $root.SourceCandidateFinalizationReceipt::FILE;
+        $completionPresent = file_exists($completionPath)
+            || is_link($completionPath);
+        if ($record === null) {
+            if ($markerPresent || !$completionPresent) {
+                throw new RuntimeException('Source maintenance marker is absent, damaged or belongs to another lease.');
+            }
+        } elseif (!hash_equals(
             $record['lease_token_sha256'], hash('sha256', $releaseToken)
         )) {
             throw new RuntimeException('Source maintenance marker is absent, damaged or belongs to another lease.');
+        }
+        if ($completionPresent) {
+            SourceCandidateFinalizationReceipt::inspect($root, $releaseToken);
         }
         // Do not expose the site if a higher-priority restore/upgrade/license
         // marker is still active. Finish its own recovery first.
@@ -201,8 +221,11 @@ final class SourceUpdateMaintenance
             || is_link($root . '/storage/.source-migration-worker-request')) {
             throw new RuntimeException('Orphan database migration worker request requires verified recovery before reopening.');
         }
-        if (!unlink($path)) {
+        if ($record !== null && !unlink($path)) {
             throw new RuntimeException('Could not safely remove private source maintenance marker.');
+        }
+        if ($completionPresent) {
+            SourceCandidateFinalizationReceipt::remove($root, $releaseToken);
         }
         if ((new InstallationGate($root))->status() !== InstallationGate::READY) {
             throw new RuntimeException('Source maintenance ended but installation is still blocked.');

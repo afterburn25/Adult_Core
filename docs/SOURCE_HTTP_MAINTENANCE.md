@@ -51,6 +51,17 @@ php scripts/source-operation-lease.php release \
 
 End verifies the active lease, marker version, root identity, token hash and absence of higher-priority restore/upgrade/license blockers. A corrupt/incomplete marker or missing coordination lease remains blocking and requires a separate inspected recovery process. No automatic expiry or lock deletion is provided.
 
+For a successfully finalized migration-bearing candidate, the private
+`.source-candidate-finalized` completion handoff remains after both recovery
+journals are retired. `end` authenticates that handoff with the same lease,
+removes the ordinary maintenance marker first, then removes the handoff. If the
+process dies between those steps, the handoff alone keeps InstallationGate and
+Pro admission closed, prevents lease release, and allows the same lease to
+resume `end`. During that marker-loss boundary, `status` reports
+`candidate_finalization_exit_recovery_required` rather than falsely reporting
+inactive maintenance. Never delete the handoff manually; it is not source-activation,
+publication or owner authorization.
+
 ## Security and release limits
 
 **Do not deploy code solely because HTTP maintenance is active.** This is an application front-controller gate, not an operating-system/filesystem lock or service-wide maintenance coordinator. It does not drain in-flight PHP requests, block directly served static files, pause worker queues, prevent database writes by separate commands, or guarantee atomic source activation/database rollback. The production gate remains open until worker/DB quiescence, approved migration and backup planning, live host acceptance and failure drills are complete.

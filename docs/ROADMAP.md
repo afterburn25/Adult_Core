@@ -1,16 +1,18 @@
-## Coordinated migration/source cutover — development
+## Crash-resumable candidate finalization — development
 
 The durable Gate 9 state machine now continues from exact
 `all_forward_verified` into one-operation signed source advancement using only
-the independently verified baseline-stage coordinator. The installed signed
-prefix is the recovery cursor, both journals and maintenance remain active at
-the candidate endpoint, and the rollback order restores exact baseline source
-before any database inverse is eligible.
+the independently verified baseline-stage coordinator. After the exact candidate
+endpoint is freshly reverified, a durable intent and atomic MACed completion
+handoff permit ordered source-journal then migration-journal retirement. The
+handoff retains fail-closed maintenance and makes marker-first maintenance exit
+resumable after process loss. Exact baseline source restoration still precedes
+any database inverse.
 
 Remaining Gate 9 work is operational and adversarial: independently prove
 source-serving, filesystem-writer, SQL-writer and Pro-worker quiescence; perform
-storage power-loss/fault-injection recovery; define and witness safe maintenance
-exit; execute migration, partial-DDL, backup and rollback drills on real Lite
+storage power-loss/fault-injection recovery; independently witness maintenance
+exit and cutover; execute migration, partial-DDL, backup and rollback drills on real Lite
 cPanel and Pro VPS hosts; and obtain independent certification. Gate 9 and the
 formal matrix remain open.
 

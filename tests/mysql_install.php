@@ -3987,7 +3987,7 @@ PHP;
                 $sourceJournalCliArray=static function(
                     string $action,bool $mutating=false,
                     bool $sourceStopped=true,bool $writersStopped=true,
-                    bool $proStopped=true
+                    bool $proStopped=true,bool $finalizationConfirmed=true
                 ) use($journalCliInputs,$journalPreviousStage):array{
                     $command=array_merge([
                         PHP_BINARY,
@@ -4001,16 +4001,25 @@ PHP;
                             ?'I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED':'NOT_STOPPED';
                         $command[]=$proStopped
                             ?'I_ACKNOWLEDGE_PRO_WORKERS_STOPPED':'NOT_STOPPED';
+                        if(in_array($action,[
+                            'begin-candidate-finalization',
+                            'release-candidate-source-receipt',
+                            'finalize-candidate',
+                        ],true)){
+                            $command[]=$finalizationConfirmed
+                                ?'I_CONFIRM_EXACT_CANDIDATE_FINALIZATION':'NOT_CONFIRMED';
+                        }
                     }
                     return $command;
                 };
                 $runSourceJournalCli=static function(
                     string $action,bool $mutating=false,
                     bool $sourceStopped=true,bool $writersStopped=true,
-                    bool $proStopped=true
+                    bool $proStopped=true,bool $finalizationConfirmed=true
                 ) use($sourceJournalCliArray,$journalToken):array{
                     $process=proc_open($sourceJournalCliArray(
-                        $action,$mutating,$sourceStopped,$writersStopped,$proStopped
+                        $action,$mutating,$sourceStopped,$writersStopped,$proStopped,
+                        $finalizationConfirmed
                     ),[
                         0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w'],
                     ],$pipes,null,null,['bypass_shell'=>true]);
@@ -4476,7 +4485,6 @@ PHP;
                     ||file_exists($root.'/storage/.source-migration-journal')){
                     throw new RuntimeException('Verified migration rollback cancellation failed.');
                 }
-                $pdo->exec('DROP TABLE ac_migration_journal_test_control');
                 SourceTransitionJournal::review(
                     'cancel',$root,$journalCoordination,$journalToken,
                     $journalPreviousStage,$journalCandidateStage,
@@ -4485,7 +4493,8 @@ PHP;
                 // Any unexplained journal-shaped object remains a global
                 // fail-closed maintenance blocker, even without valid JSON.
                 foreach(['.source-migration-journal',
-                    '.source-migration-worker-request'] as $recoveryMarker){
+                    '.source-migration-worker-request',
+                    '.source-candidate-finalized'] as $recoveryMarker){
                     $recoveryPath=$root.'/storage/'.$recoveryMarker;
                     file_put_contents($recoveryPath,"incomplete\n");
                     chmod($recoveryPath,0600);
@@ -4503,6 +4512,148 @@ PHP;
                     );
                     unlink($recoveryPath);
                 }
+
+                // Exercise the successful candidate path separately from the
+                // rollback-heavy recovery cases above. Finalization must
+                // durably retire the source receipt before the migration
+                // receipt, keep HTTP maintenance and the lease, and permit a
+                // distinct explicitly reviewed maintenance exit.
+                SourceTransitionJournal::review(
+                    'prepare',$root,$journalCoordination,$journalToken,
+                    $journalPreviousStage,$journalCandidateStage,
+                    $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
+                );
+                $journal('prepare',$journalToken);
+                $finalizationForward=$advanceJournal('forward-one');
+                if($finalizationForward['state']!=='all_forward_verified'){
+                    throw new RuntimeException('Candidate finalization database was not verified.');
+                }
+                do{
+                    $finalizationSource=$runSourceJournalCli('forward-source-one',true);
+                }while($finalizationSource['candidate_source_verified']!==true);
+                $rejectJournal(
+                    static fn()=>$runSourceJournalCli(
+                        'begin-candidate-finalization',true,true,true,true,false
+                    ),
+                    'Candidate finalization ignored explicit finalization confirmation.'
+                );
+                $begunFinalization=$runSourceJournalCli(
+                    'begin-candidate-finalization',true
+                );
+                if($begunFinalization['state']!=='candidate_finalization_intent'
+                    ||$begunFinalization['candidate_finalization_intent_durably_recorded']!==true
+                    ||$begunFinalization['candidate_completion_receipt_retained']!==true
+                    ||$begunFinalization['source_transition_journal_removed']!==false
+                    ||$begunFinalization['migration_journal_removed']!==false
+                    ||$begunFinalization['candidate_finalized_under_maintenance']!==false
+                    ||!is_file($root.'/storage/.source-transition-journal')
+                    ||!is_file($root.'/storage/.source-migration-journal')
+                    ||!is_file($root.'/storage/.source-candidate-finalized')){
+                    throw new RuntimeException('Candidate finalization intent boundary is invalid.');
+                }
+                $releasedSourceReceipt=$runSourceJournalCli(
+                    'release-candidate-source-receipt',true
+                );
+                if($releasedSourceReceipt['state']!=='candidate_source_receipt_released'
+                    ||$releasedSourceReceipt['source_transition_journal_removed']!==true
+                    ||$releasedSourceReceipt['migration_journal_removed']!==false
+                    ||$releasedSourceReceipt['ready_for_explicit_maintenance_exit_review']!==false
+                    ||file_exists($root.'/storage/.source-transition-journal')
+                    ||!is_file($root.'/storage/.source-migration-journal')
+                    ||!is_file($root.'/storage/.source-candidate-finalized')){
+                    throw new RuntimeException('Candidate source-receipt release boundary is invalid.');
+                }
+                $finalized=$runSourceJournalCli('finalize-candidate',true);
+                if($finalized['state']!=='candidate_finalized_under_maintenance'
+                    ||$finalized['candidate_source_verified']!==true
+                    ||$finalized['fresh_database_forward_verifiers_completed']!==true
+                    ||$finalized['candidate_finalization_intent_durably_recorded']!==true
+                    ||$finalized['candidate_completion_receipt_retained']!==true
+                    ||$finalized['source_transition_journal_removed']!==true
+                    ||$finalized['migration_journal_removed']!==true
+                    ||$finalized['candidate_finalized_under_maintenance']!==true
+                    ||$finalized['maintenance_retained']!==true
+                    ||$finalized['lease_retained']!==true
+                    ||$finalized['ready_for_explicit_maintenance_exit_review']!==true
+                    ||$finalized['external_source_serving_stop_verified']!==false
+                    ||$finalized['independent_database_writers_quiesced']!==false
+                    ||$finalized['external_pro_workers_quiesced']!==false
+                    ||$finalized['source_activation_authorized']!==false
+                    ||$finalized['owner_authorized']!==false
+                    ||$finalized['publication_authorized']!==false
+                    ||$finalized['production_ready']!==false
+                    ||file_exists($root.'/storage/.source-transition-journal')
+                    ||file_exists($root.'/storage/.source-migration-journal')
+                    ||!is_file($root.'/storage/.source-candidate-finalized')
+                    ||(new InstallationGate($root))->status()!==
+                        InstallationGate::SOURCE_UPDATE_MAINTENANCE){
+                    throw new RuntimeException('Candidate finalization evidence is invalid.');
+                }
+                if(!unlink($root.'/storage/.source-update-maintenance')
+                    ||(new InstallationGate($root))->status()!==
+                        InstallationGate::SOURCE_UPDATE_MAINTENANCE){
+                    throw new RuntimeException(
+                        'Completion receipt did not preserve maintenance after marker loss.'
+                    );
+                }
+                $markerLossStatus=SourceUpdateMaintenance::status(
+                    $root,$journalCoordination
+                );
+                if($markerLossStatus['status']!==
+                        'candidate_finalization_exit_recovery_required'
+                    ||$markerLossStatus['site_http_front_controller_blocked']!==true
+                    ||$markerLossStatus['ready_for_activation']!==false){
+                    throw new RuntimeException(
+                        'Completion-only maintenance status was not fail-closed.'
+                    );
+                }
+                $rejectJournal(
+                    static fn()=>SourceOperationLease::release(
+                        $root,$journalCoordination,$journalToken
+                    ),
+                    'Source lease released before completion-receipt recovery.'
+                );
+                SourceUpdateMaintenance::end(
+                    $root,$journalCoordination,$journalToken
+                );
+                if((new InstallationGate($root))->status()!==InstallationGate::READY
+                    ||file_exists($root.'/storage/.source-candidate-finalized')){
+                    throw new RuntimeException('Explicit post-finalization maintenance exit failed.');
+                }
+
+                // Disposable-fixture cleanup only. Product rollback after a
+                // finalized reopen requires a new authenticated transition;
+                // the test directly restores its synthetic DB and source so
+                // later independent rehearsal assertions retain their known
+                // baseline.
+                $cleanupOld=SourceArchive::verifiedInventory(
+                    $oldZip,$oldManifest,$signedOld,$publicKey
+                );
+                $cleanupNew=SourceArchive::verifiedInventory(
+                    $newZip,$newManifest,$signedNew,$publicKey
+                );
+                do{
+                    $cleanupObserved=SourceUpdatePreflight::inspectInterrupted(
+                        $root,$journalCandidateStage,
+                        $oldZip,$oldManifest,$signedOld,
+                        $newZip,$newManifest,$signedNew,$publicKey
+                    );
+                    if($cleanupObserved['applied_operations_observed']>0){
+                        \AdultCore\Release\ExecutableSourceRollback::reverseOne(
+                            $root,$journalPreviousStage,
+                            $cleanupOld['files'],$cleanupNew['files'],$cleanupObserved
+                        );
+                    }
+                }while($cleanupObserved['applied_operations_observed']>0);
+                $pdo->exec('DROP TABLE ac_signed_migration_rehearsal_fixture');
+                $pdo->exec("DELETE FROM ac_schema_migrations
+                    WHERE version='planned_next_id'");
+                $pdo->exec('DROP TABLE ac_migration_journal_test_control');
+                if(trim((string)file_get_contents($root.'/VERSION'))!==$baselineVersion
+                    ||(int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+                        WHERE version='planned_next_id'")->fetchColumn()!==0){
+                    throw new RuntimeException('Finalization fixture cleanup did not restore baseline.');
+                }
             }finally{
                 if(file_exists($root.'/storage/.source-migration-worker-request')){
                     unlink($root.'/storage/.source-migration-worker-request');
@@ -4518,7 +4669,12 @@ PHP;
                     );
                 }
                 $pdo->exec('DROP TABLE IF EXISTS ac_migration_journal_test_control');
-                SourceUpdateMaintenance::end($root,$journalCoordination,$journalToken);
+                if(file_exists($root.'/storage/.source-update-maintenance')
+                    ||is_link($root.'/storage/.source-update-maintenance')
+                    ||file_exists($root.'/storage/.source-candidate-finalized')
+                    ||is_link($root.'/storage/.source-candidate-finalized')){
+                    SourceUpdateMaintenance::end($root,$journalCoordination,$journalToken);
+                }
             }
         }finally{SourceOperationLease::release($root,$journalCoordination,$journalToken);}
 
@@ -4773,7 +4929,8 @@ PHP;
     try{$rejectEditionRecovery();}finally{fclose($operator);}
     foreach(['.license-update-pending','.backup-restore-pending',
         '.backup-maintenance','.source-update-maintenance','.source-transition-journal',
-        '.source-migration-journal','.source-migration-worker-request'] as $otherMarker){
+        '.source-migration-journal','.source-migration-worker-request',
+        '.source-candidate-finalized'] as $otherMarker){
         $other=$root.'/storage/'.$otherMarker;
         \AdultCore\Installer\AtomicFile::write($other,'disposable overlapping recovery');
         try{$rejectEditionRecovery();}finally{unlink($other);}

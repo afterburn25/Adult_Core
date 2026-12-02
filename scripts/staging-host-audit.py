@@ -35,9 +35,13 @@ PRIVATE_PATHS = (
     '/storage/.source-http-requests.lock', '/storage/.source-update-maintenance',
     '/storage/.source-transition-journal', '/storage/.source-migration-journal',
     '/storage/.source-migration-worker-request',
+    '/storage/.source-candidate-finalized',
     '/storage/.backup-maintenance',
 )
-MAX_REQUESTS = 30
+# Six public-control probes plus one bounded GET for every explicitly reviewed
+# private path. Keeping the budget derived from the immutable tuple prevents a
+# newly protected recovery receipt from silently making the audit unrunnable.
+MAX_REQUESTS = 6 + len(PRIVATE_PATHS)
 
 
 class AuditInputError(ValueError):

@@ -67,6 +67,19 @@ try{
     $check($gate->status()===InstallationGate::READY,'Signed installed fixture initially ready');
     $check(SourceUpdateMaintenance::status($site,$coord)['status']==='inactive',
         'Maintenance initially inactive and cannot claim activation readiness');
+    $completionPath=$site.'/storage/.source-candidate-finalized';
+    file_put_contents($completionPath,"incomplete\n");
+    chmod($completionPath,0600);
+    $completionOnlyStatus=SourceUpdateMaintenance::status($site,$coord);
+    $check($completionOnlyStatus['status']===
+            'candidate_finalization_exit_recovery_required'
+        &&$completionOnlyStatus['site_http_front_controller_blocked']===true
+        &&$completionOnlyStatus['ready_for_activation']===false
+        &&$gate->status()===InstallationGate::SOURCE_UPDATE_MAINTENANCE,
+        'Completion-only recovery state never reports inactive maintenance');
+    unlink($completionPath);
+    $check($gate->status()===InstallationGate::READY,
+        'Removing synthetic completion fixture restores initial ready state');
     $reject(static fn()=>SourceUpdateMaintenance::begin($site,$coord,str_repeat('0',64)),
         'Cannot begin HTTP maintenance without an owned lease');
     $check(!file_exists($site.'/storage/.source-update-maintenance'),

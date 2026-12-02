@@ -8,6 +8,9 @@ The `ProJobAdmission` policy checks local private `storage/` and these block mar
 
 - `.source-update-maintenance`
 - `.source-transition-journal` (even if the source maintenance marker is absent)
+- `.source-migration-journal`
+- `.source-migration-worker-request`
+- `.source-candidate-finalized` (the post-journal finalization handoff)
 - `.backup-maintenance`
 - `.backup-restore-pending`
 - `.edition-upgrade-pending`

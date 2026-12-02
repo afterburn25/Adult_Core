@@ -1,3 +1,25 @@
+## Decision: hand candidate completion to maintenance exit durably — 2026-12-02
+
+Exact candidate bytes and verified database postconditions are not sufficient to
+delete both recovery journals in one unrecorded step. Candidate finalization
+therefore persists a MACed migration-journal intent, atomically publishes a
+separate lease-bound completion receipt, retires the source journal, records
+that boundary, and only then retires the migration journal. Every invocation
+reauthenticates both releases/stages, installed source, journal bindings,
+database identity and every signed forward verifier from the baseline stage.
+
+The completion receipt is a handoff, not an activation authorization. It keeps
+InstallationGate, Pro admission, lease release and overlapping recovery closed
+after both journals are gone. Maintenance exit removes the ordinary marker
+first and the completion receipt second; a process lost between those steps can
+resume only with the same private lease, while the receipt still blocks serving.
+The handoff itself is atomically published from a separately fsynced temporary
+inode so loss before rename is retryable and loss after rename is inspectable.
+Operator acknowledgments do not prove external quiescence, and this supplies no
+power-loss, real-host or independent acceptance evidence. Gate 9 remains open.
+
+---
+
 ## Decision: derive source recovery from the signed installed prefix — 2026-12-02
 
 A second mutable source cursor would create another crash boundary that could

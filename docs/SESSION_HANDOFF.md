@@ -1,3 +1,18 @@
+## Crash-resumable candidate-finalization handoff — 2026-12-02
+
+Branch `codex/crash-resumable-candidate-finalization` adds baseline-stage-only
+finalization after exact candidate source and every signed DB forward verifier
+are reauthenticated. It durably records intent, atomically publishes a private
+lease-MACed completion receipt, removes the source journal, records that release,
+then removes the migration journal. Maintenance and the lease remain. Marker-first
+maintenance exit can resume from the completion receipt if the process dies
+between marker and receipt removal. The real MySQL/MariaDB fixture covers all
+three boundaries and simulated marker loss. External source/DB/Pro/filesystem
+quiescence, power-loss behavior, real-host cutover and independent acceptance
+remain false; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Coordinated migration-bearing source activation handoff — 2026-12-02
 
 Branch `codex/coordinated-migration-source-activation` extends `MigrationActivationJournal` with an authenticated source phase. It must run from the independently verified previous stage and accepts source advancement only from exact `all_forward_verified`. Each invocation reauthenticates both archives/stages and journals, the database identity and applied migration prefix, holds maintenance plus the local request/DB locks, applies or reverses one plan-v3 operation, and verifies the next exact prefix. VERSION remains last.

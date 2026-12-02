@@ -30,6 +30,8 @@ final class MigrationActivationJournal
         'rollback_intent_recorded', 'rollback_committed_unverified',
         'rollback_ambiguous_partial_ddl',
         'rollback_verified', 'restored_baseline',
+        'candidate_finalization_intent',
+        'candidate_source_receipt_released',
     ];
 
     /** @return array<string,mixed> */
@@ -1084,6 +1086,368 @@ final class MigrationActivationJournal
         }
     }
 
+    /**
+     * Retire both recovery journals in a crash-resumable order only after the
+     * exact signed candidate source and every database postcondition are
+     * freshly verified. HTTP maintenance and the private lease remain active.
+     *
+     * @return array<string,mixed>
+     */
+    public static function finalizeCandidate(
+        string $action,
+        string $installedRoot,
+        string $coordinationRoot,
+        #[\SensitiveParameter] string $releaseToken,
+        PDO $pdo,
+        string $previousStage,
+        string $candidateStage,
+        string $baselineZip,
+        string $baselineManifest,
+        string $baselineSignature,
+        string $candidateZip,
+        string $candidateManifest,
+        string $candidateSignature,
+        string $trustedPublicKeyPem,
+        bool $sourceServingStopped,
+        bool $databaseWritersStopped,
+        bool $proWorkersStopped,
+        bool $candidateFinalizationConfirmed
+    ): array {
+        if (PHP_SAPI !== 'cli' || !in_array($action, [
+            'begin-candidate-finalization',
+            'release-candidate-source-receipt',
+            'finalize-candidate',
+        ], true)
+            || !$sourceServingStopped || !$databaseWritersStopped
+            || !$proWorkersStopped || !$candidateFinalizationConfirmed) {
+            throw new RuntimeException(
+                'Candidate finalization requires explicit stopped source-serving, database-writer and Pro-worker acknowledgments plus candidate-finalization confirmation.'
+            );
+        }
+        if (preg_match('/^[a-f0-9]{64}$/D', $releaseToken) !== 1
+            || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql'
+            || $pdo->inTransaction()) {
+            throw new RuntimeException(
+                'Candidate finalization requires an owned lease and idle MySQL connection.'
+            );
+        }
+        $root = realpath($installedRoot);
+        if ($root === false || $root === '/' || is_link($installedRoot)
+            || !is_dir($root)) {
+            throw new RuntimeException('Candidate finalization site root is unsafe.');
+        }
+        self::assertBaselineSourceCoordinator($previousStage);
+
+        $guard = SourceHttpRequestLock::exclusive($root);
+        $databaseLock = null;
+        try {
+            SourceUpdateMaintenance::assertOwnedMarker(
+                $root, $coordinationRoot, $releaseToken
+            );
+            $path = $root.self::FILE;
+            if (!file_exists($path) && !is_link($path)) {
+                throw new RuntimeException(
+                    'Migration journal is missing; candidate finalization is either complete or unauthorized.'
+                );
+            }
+            $stored = self::read($path);
+            $recordSourceDigest = $stored['data']['source_transition_journal_sha256'] ?? null;
+            if (!is_string($recordSourceDigest)
+                || preg_match('/^[a-f0-9]{64}$/D', $recordSourceDigest) !== 1) {
+                throw new RuntimeException(
+                    'Candidate finalization source-journal binding is invalid.'
+                );
+            }
+
+            $databaseLock = ProvisioningLock::acquire($pdo);
+            $databaseLock->assertHeld();
+            self::assertWorkerQuiescent($pdo);
+            $plan = SignedCandidateDbContract::compare(
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            $protocols = $plan['candidate_migration_implementations'] ?? null;
+            $migrationIds = $plan['new_declared_migrations'] ?? null;
+            if (!is_array($protocols) || !array_is_list($protocols)
+                || $protocols === []
+                || !is_array($migrationIds) || !array_is_list($migrationIds)
+                || array_column($protocols, 'id') !== $migrationIds
+                || ($plan['migration_registry_authenticated'] ?? null) !== true
+                || ($plan['candidate_migration_methods_verified'] ?? null) !== true
+                || ($plan['candidate_migration_rollback_declared'] ?? null) !== true) {
+                throw new RuntimeException(
+                    'Signed candidate lacks a complete finalizable migration protocol.'
+                );
+            }
+            $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
+            if (!is_string($database)
+                || preg_match('/^[A-Za-z0-9_]{1,64}$/D', $database) !== 1) {
+                throw new RuntimeException(
+                    'Candidate finalization database selection is invalid.'
+                );
+            }
+            $canonicalPlan = [
+                'baseline_version' => $plan['baseline_version'],
+                'candidate_version' => $plan['candidate_version'],
+                'baseline_schema_revision' => $plan['baseline_schema_revision'],
+                'candidate_schema_revision' => $plan['candidate_schema_revision'],
+                'migration_protocols' => $protocols,
+            ];
+            $planSha256 = hash('sha256', json_encode(
+                $canonicalPlan, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            ));
+            self::validateDynamicRecord(
+                $stored['data'], $releaseToken, $root, $database, $plan,
+                $migrationIds, $planSha256, $recordSourceDigest, $pdo, true
+            );
+            $state = $stored['data']['state'];
+            if (!in_array($state, [
+                'all_forward_verified', 'candidate_finalization_intent',
+                'candidate_source_receipt_released',
+            ], true)) {
+                throw new RuntimeException(
+                    'Migration journal is not eligible for candidate finalization.'
+                );
+            }
+            $orphanRequestRecovered = self::clearOrphanWorkerRequest(
+                $root, $path, $stored['data'], $releaseToken
+            );
+
+            $oldInventory = SourceArchive::verifiedInventory(
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $trustedPublicKeyPem
+            );
+            $newInventory = SourceArchive::verifiedInventory(
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            SourceStageVerifier::verify(
+                $previousStage, $baselineZip, $baselineManifest,
+                $baselineSignature, $trustedPublicKeyPem
+            );
+            SourceStageVerifier::verify(
+                $candidateStage, $candidateZip, $candidateManifest,
+                $candidateSignature, $trustedPublicKeyPem
+            );
+            self::sealCandidateStage($previousStage);
+            self::sealCandidateStage($candidateStage);
+            SourceStageVerifier::verify(
+                $previousStage, $baselineZip, $baselineManifest,
+                $baselineSignature, $trustedPublicKeyPem
+            );
+            SourceStageVerifier::verify(
+                $candidateStage, $candidateZip, $candidateManifest,
+                $candidateSignature, $trustedPublicKeyPem
+            );
+
+            $observed = SourceUpdatePreflight::inspectInterrupted(
+                $root, $candidateStage,
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            $observed['baseline_version'] = $plan['baseline_version'];
+            $observed['candidate_version'] = $plan['candidate_version'];
+            $filePlan = ExecutableSourceRollback::filePlan(
+                $oldInventory['files'], $newInventory['files']
+            );
+            if (($observed['observed_source_state'] ?? null) !== 'candidate'
+                || ($observed['applied_operations_observed'] ?? null) !== count($filePlan)
+                || ($observed['planned_operations'] ?? null) !== count($filePlan)) {
+                throw new RuntimeException(
+                    'Only the complete exact signed candidate source may finalize.'
+                );
+            }
+            $expectedSourceBytes = self::expectedSourceJournalBytes(
+                $root, $releaseToken, $observed
+            );
+            if (!hash_equals($recordSourceDigest, hash('sha256', $expectedSourceBytes))) {
+                throw new RuntimeException(
+                    'Candidate finalization no longer matches its source receipt.'
+                );
+            }
+            $sourcePath = $root.'/storage/.source-transition-journal';
+            $sourcePresent = file_exists($sourcePath) || is_link($sourcePath);
+            if ($sourcePresent) {
+                $actualSourceBytes = SourceStageVerifier::inspectPrivateFile(
+                    $sourcePath, 4096, true
+                )['bytes'];
+                if (!hash_equals($expectedSourceBytes, $actualSourceBytes)) {
+                    throw new RuntimeException(
+                        'Candidate finalization source receipt changed.'
+                    );
+                }
+            } elseif ($state === 'all_forward_verified') {
+                throw new RuntimeException(
+                    'Candidate source receipt disappeared before durable finalization intent.'
+                );
+            }
+            if ($state === 'candidate_source_receipt_released' && $sourcePresent) {
+                throw new RuntimeException(
+                    'Candidate finalization state contradicts a retained source receipt.'
+                );
+            }
+            $completionPath = $root.SourceCandidateFinalizationReceipt::FILE;
+            $completionPresent = file_exists($completionPath)
+                || is_link($completionPath);
+            if ($state === 'all_forward_verified' && $completionPresent) {
+                throw new RuntimeException(
+                    'Candidate completion receipt appeared before durable finalization intent.'
+                );
+            }
+            if ($state === 'candidate_source_receipt_released'
+                && !$completionPresent) {
+                throw new RuntimeException(
+                    'Candidate source receipt was released without its completion handoff.'
+                );
+            }
+
+            $candidateSourceInventory = array_values(array_filter(
+                $newInventory['files'],
+                static fn(array $file): bool => str_starts_with(
+                    $file['path'], 'src/'
+                )
+            ));
+            if ($candidateSourceInventory === []
+                || count($candidateSourceInventory) > 2000) {
+                throw new RuntimeException(
+                    'Signed candidate finalization source inventory is invalid.'
+                );
+            }
+            foreach ($protocols as $protocol) {
+                self::runWorker(
+                    $pdo, $root, $candidateStage, $database, $protocol,
+                    $candidateSourceInventory, 'verify_forward', $path,
+                    $stored['data'], $releaseToken
+                );
+            }
+
+            $record = $stored['data'];
+            if ($state === 'all_forward_verified') {
+                $record = self::transition(
+                    $path, $record, $releaseToken,
+                    'candidate_finalization_intent', count($migrationIds), true
+                );
+                $state = 'candidate_finalization_intent';
+            }
+            $completionEvidence = [
+                'baseline_version' => $plan['baseline_version'],
+                'candidate_version' => $plan['candidate_version'],
+                'migration_plan_sha256' => $planSha256,
+                'source_transition_journal_sha256' => $recordSourceDigest,
+                'transition_plan_sha256' => $observed['transition_plan_sha256'],
+            ];
+            SourceCandidateFinalizationReceipt::publishOrInspect(
+                $root, $releaseToken, $completionEvidence
+            );
+            if ($action === 'begin-candidate-finalization') {
+                if ($state !== 'candidate_finalization_intent') {
+                    throw new RuntimeException(
+                        'Candidate finalization intent has already advanced.'
+                    );
+                }
+                return self::candidateFinalizationReport(
+                    'candidate_finalization_intent', $migrationIds,
+                    $planSha256, $recordSourceDigest, $orphanRequestRecovered,
+                    false, false, false
+                );
+            }
+            if ($state === 'candidate_finalization_intent') {
+                if (file_exists($sourcePath) || is_link($sourcePath)) {
+                    self::removeExactSourceReceipt(
+                        $sourcePath, $expectedSourceBytes
+                    );
+                }
+                $record = self::transition(
+                    $path, $record, $releaseToken,
+                    'candidate_source_receipt_released', count($migrationIds), true
+                );
+                $state = 'candidate_source_receipt_released';
+            }
+            if ($state !== 'candidate_source_receipt_released'
+                || file_exists($sourcePath) || is_link($sourcePath)) {
+                throw new RuntimeException(
+                    'Candidate source receipt release did not reach its durable recovery boundary.'
+                );
+            }
+            if ($action === 'release-candidate-source-receipt') {
+                return self::candidateFinalizationReport(
+                    'candidate_source_receipt_released', $migrationIds,
+                    $planSha256, $recordSourceDigest, $orphanRequestRecovered,
+                    true, false, false
+                );
+            }
+            self::validateDynamicRecord(
+                $record, $releaseToken, $root, $database, $plan,
+                $migrationIds, $planSha256, $recordSourceDigest, $pdo, true
+            );
+            SourceUpdateMaintenance::assertOwnedMarker(
+                $root, $coordinationRoot, $releaseToken
+            );
+            $databaseLock->assertHeld();
+            self::remove($path);
+
+            return self::candidateFinalizationReport(
+                'candidate_finalized_under_maintenance', $migrationIds,
+                $planSha256, $recordSourceDigest, $orphanRequestRecovered,
+                true, true, true
+            );
+        } finally {
+            try {
+                if ($databaseLock !== null) {
+                    $databaseLock->release();
+                }
+            } finally {
+                fclose($guard);
+            }
+        }
+    }
+
+    /** @param list<string> $migrationIds @return array<string,mixed> */
+    private static function candidateFinalizationReport(
+        string $state,
+        array $migrationIds,
+        string $planSha256,
+        string $sourceJournalSha256,
+        bool $orphanRequestRecovered,
+        bool $sourceRemoved,
+        bool $migrationRemoved,
+        bool $readyForExitReview
+    ): array {
+        return [
+            'schema' => 'adult-core-migration-activation-journal-v1',
+            'state' => $state,
+            'migration_ids' => $migrationIds,
+            'migration_plan_sha256' => $planSha256,
+            'source_transition_journal_sha256' => $sourceJournalSha256,
+            'candidate_source_verified' => true,
+            'fresh_database_forward_verifiers_completed' => true,
+            'orphan_worker_request_recovered' => $orphanRequestRecovered,
+            'candidate_finalization_intent_durably_recorded' => true,
+            'candidate_completion_receipt_retained' => true,
+            'source_transition_journal_removed' => $sourceRemoved,
+            'migration_journal_removed' => $migrationRemoved,
+            'candidate_finalized_under_maintenance' => $migrationRemoved,
+            'maintenance_retained' => true,
+            'lease_retained' => true,
+            'ready_for_explicit_maintenance_exit_review' => $readyForExitReview,
+            'source_serving_stop_operator_acknowledged' => true,
+            'database_writer_stop_operator_acknowledged' => true,
+            'pro_worker_stop_operator_acknowledged' => true,
+            'candidate_finalization_operator_confirmed' => true,
+            'external_source_serving_stop_verified' => false,
+            'independent_database_writers_quiesced' => false,
+            'external_pro_workers_quiesced' => false,
+            'source_filesystem_writers_quiesced' => false,
+            'power_loss_recovery_verified' => false,
+            'source_activation_authorized' => false,
+            'owner_authorized' => false,
+            'publication_authorized' => false,
+            'production_ready' => false,
+        ];
+    }
+
     private static function assertBaselineSourceCoordinator(string $previousStage): void
     {
         $coordinator = (new \ReflectionClass(self::class))->getFileName();
@@ -1139,6 +1503,23 @@ final class MigrationActivationJournal
         #[\SensitiveParameter] string $releaseToken,
         array $sourceReview
     ): string {
+        $expected = self::expectedSourceJournalBytes(
+            $root, $releaseToken, $sourceReview
+        );
+        $path = $root.'/storage/.source-transition-journal';
+        $actual = SourceStageVerifier::inspectPrivateFile($path, 4096, true)['bytes'];
+        if (!hash_equals($expected, $actual)) {
+            throw new RuntimeException('Source transition receipt is not bound to this migration plan.');
+        }
+        return hash('sha256', $actual);
+    }
+
+    /** @param array<string,mixed> $sourceReview */
+    private static function expectedSourceJournalBytes(
+        string $root,
+        #[\SensitiveParameter] string $releaseToken,
+        array $sourceReview
+    ): string {
         foreach (['baseline_version', 'candidate_version', 'transition_plan_sha256'] as $field) {
             if (!is_string($sourceReview[$field] ?? null)) {
                 throw new RuntimeException('Authenticated source transition report is incomplete.');
@@ -1158,12 +1539,27 @@ final class MigrationActivationJournal
         $expected = json_encode(
             $record, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
         )."\n";
-        $path = $root.'/storage/.source-transition-journal';
-        $actual = SourceStageVerifier::inspectPrivateFile($path, 4096, true)['bytes'];
-        if (!hash_equals($expected, $actual)) {
-            throw new RuntimeException('Source transition receipt is not bound to this migration plan.');
+        return $expected;
+    }
+
+    private static function removeExactSourceReceipt(
+        string $path, string $expectedBytes
+    ): void {
+        $actual = SourceStageVerifier::inspectPrivateFile(
+            $path, 4096, true
+        )['bytes'];
+        if (!hash_equals($expectedBytes, $actual)) {
+            throw new RuntimeException(
+                'Cannot remove a changed candidate source receipt.'
+            );
         }
-        return hash('sha256', $actual);
+        SourceFilesystemDurability::syncDirectory(dirname($path));
+        if (!unlink($path) || file_exists($path) || is_link($path)) {
+            throw new RuntimeException(
+                'Cannot durably release candidate source receipt.'
+            );
+        }
+        SourceFilesystemDurability::syncDirectory(dirname($path));
     }
 
     /** @param array<string,mixed> $record */
@@ -1268,6 +1664,10 @@ final class MigrationActivationJournal
             || ($state === 'restored_baseline' && ($next !== 0 || $authorized))
             || ($state === 'all_forward_verified'
                 && ($next !== count($migrationIds) || !$authorized))
+            || (in_array($state, [
+                'candidate_finalization_intent',
+                'candidate_source_receipt_released',
+            ], true) && ($next !== count($migrationIds) || !$authorized))
             || (in_array($state, [
                 'forward_intent_recorded', 'forward_committed_unverified', 'forward_verified',
                 'forward_ambiguous_partial_ddl',

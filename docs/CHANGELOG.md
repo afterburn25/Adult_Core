@@ -1,3 +1,14 @@
+## Crash-resumable candidate finalization (development) — 2026-12-02
+
+- Added three baseline-stage-only finalization boundaries after exact candidate source and all signed database forward postconditions are freshly verified.
+- A durable migration-journal intent precedes atomic publication of a lease-MACed completion handoff; the source journal is then retired before the migration journal.
+- Source HTTP maintenance, the private lease and the completion receipt remain after journal retirement. The completion receipt independently blocks HTTP/Pro admission, lease release and overlapping recovery.
+- Maintenance exit removes its ordinary marker before the completion receipt. If the process dies between those unlinks, the authenticated receipt keeps the site closed and the same lease can resume exit.
+- MySQL 8/MariaDB 10.11 coverage exercises the three boundaries, refuses missing confirmation, simulates marker-loss recovery and preserves false external-quiescence, power-loss, authorization and production fields.
+- This closes no commercial gate. Independent quiescence, storage power-loss, real-host cutover/rollback and witnessed acceptance remain required; all ten gates remain open.
+
+---
+
 ## Coordinated migration-bearing source activation (development) — 2026-12-02
 
 - Added baseline-stage-only `inspect-source`, `forward-source-one`, and `rollback-source-one` actions to the durable migration journal CLI.
