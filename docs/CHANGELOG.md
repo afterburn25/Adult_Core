@@ -3,6 +3,7 @@
 - Added a CLI-only capability probe for a READY installation with a currently valid signed Pro license. It sends two fresh MAC-authenticated fixed WebAssembly challenges through the existing bounded Unix socket and verifies opposite expected results.
 - Kept the protocol key on standard input, held the source-request lifetime guard, emitted only redacted booleans and failed closed for missing or unsafe sockets.
 - Kept `os_isolation_verified`, `production_capability_advertised` and `production_ready` false. Synthetic socket evidence does not authorize customer modules or close Gate 7; independent VPS confinement and trust review remain missing.
+- Corrected the canonical release matrix to record the merged probe and mark Gate 7 as externally dependent because independent VPS confinement and trust review cannot be supplied by repository CI.
 
 ---
 

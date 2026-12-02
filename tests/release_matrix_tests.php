@@ -67,6 +67,9 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || $report['workstreams'][5]['status']!=='incomplete'
     || $report['workstreams'][7]['status']!=='incomplete'
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')
+    || !str_contains($report['workstreams'][6]['implemented'],'two fresh authenticated fixed runtime challenges')
+    || !str_contains($report['workstreams'][6]['remaining'],'independently verified VPS deployment')
+    || $report['workstreams'][6]['needs_external']!==true
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
     || !str_contains($report['workstreams'][8]['implemented'],'finalize an independently reverified complete candidate')
     || !str_contains($report['workstreams'][8]['remaining'],'General executable source activation')
