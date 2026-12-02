@@ -17,6 +17,12 @@ classes and commands are required source-distribution entries. This is test
 evidence for linkage and refusal behavior only; no external evidence exists,
 so the canonical matrix remains 0/10 accepted and 10 open.
 
+Implementation branch `codex/authenticated-commercial-candidate` is tracked in
+PR #231. Local Windows evidence covers PHP syntax, document/source diff checks
+and the fail-closed release matrix. POSIX custody, ZipArchive packaging,
+OpenSSL signatures and the integrated generated-artifact fixture require the
+authoritative GitHub Linux workflow before merge.
+
 ---
 
 ## Ten-gate exact-candidate acceptance handoff — 2026-12-02
