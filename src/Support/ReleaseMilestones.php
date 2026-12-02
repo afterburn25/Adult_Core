@@ -61,9 +61,9 @@ final class ReleaseMilestones
             [
                 'id'=>7, 'name'=>'Executable add-on lifecycle and updates',
                 'status'=>'incomplete',
-                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80), plus explicit operator-confirmed detached archive inventory and purge, bounded signed predicate execution and settings mappings, a Pro-only WebAssembly guest ABI with authenticated replay-protected dispatch and per-generation CLI grants, local socket transport and isolated deployment templates (PRs #117–124).',
+                'implemented'=>'Signed data-only packages with edition/host/dependency constraints and separate add-on licenses; confirmed administrator update/rollback, interrupted-transition recovery, previous-generation retirement, dependency-checked removal, real multipart HTTP acceptance, and signed opt-in information-extension settings migration (PRs #71–80), plus explicit operator-confirmed detached archive inventory and purge, bounded signed predicate execution and settings mappings, a Pro-only WebAssembly guest ABI with authenticated replay-protected dispatch and per-generation CLI grants, local socket transport and isolated deployment templates (PRs #117–124). A READY signed-Pro CLI probe now verifies two fresh authenticated fixed runtime challenges while keeping OS isolation, capability advertisement and production readiness false (PR #125).',
                 'remaining'=>'General native-code plugins remain unsupported. Pro executable guest OS confinement requires independently verified VPS deployment, worker capability activation and trust review; arbitrary executable migrations remain unsupported. Bounded declarative migration and guest runtime protocol have synthetic CI acceptance, not production approval.',
-                'needs_external'=>false,
+                'needs_external'=>true,
             ],
             [
                 'id'=>8, 'name'=>'Design and member experience',
