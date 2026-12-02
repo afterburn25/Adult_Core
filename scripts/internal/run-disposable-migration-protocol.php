@@ -269,7 +269,16 @@ function acAssertWorkerExecutionProfile(): void
             throw new RuntimeException('Migration worker process/write primitive is available.', 15);
         }
     }
+    $ffiUsable = false;
     if (class_exists('FFI', false)) {
+        try {
+            FFI::cdef('int getpid(void);');
+            $ffiUsable = true;
+        } catch (Throwable) {
+            // Required: the class may remain discoverable while calls are disabled.
+        }
+    }
+    if ($ffiUsable) {
         throw new RuntimeException('Migration worker native-call bridge is available.', 16);
     }
 }

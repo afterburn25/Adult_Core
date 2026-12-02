@@ -3643,13 +3643,21 @@ final class PlannedNextMigration
         $scope=(string)ini_get('open_basedir');
         $scopeRoot=realpath($scope);
         $classRoot=realpath(__DIR__);
+        $ffiUsable=false;
+        if (class_exists('FFI',false)) {
+            try {
+                \FFI::cdef('int getpid(void);');
+                $ffiUsable=true;
+            } catch (\Throwable) {
+            }
+        }
         if ($scope==='' || !is_string($scopeRoot) || !is_string($classRoot)
             || !str_starts_with($classRoot,$scopeRoot.DIRECTORY_SEPARATOR)
             || @file_get_contents('/etc/passwd')!==false
             || function_exists('proc_open') || function_exists('exec')
             || function_exists('file_put_contents') || function_exists('chmod')
             || filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOL)
-            || class_exists('FFI',false) || is_writable(__DIR__)) {
+            || $ffiUsable || is_writable(__DIR__)) {
             throw new \RuntimeException('Synthetic migration worker confinement is incomplete.');
         }
         $pdo->exec("CREATE TABLE ac_signed_migration_rehearsal_fixture (
