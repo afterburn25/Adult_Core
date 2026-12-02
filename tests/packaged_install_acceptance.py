@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the SAME built ZIP for each of the four synthetic license grants.
+"""Install the SAME built ZIP for each of the six synthetic license grants.
 
 CI-only disposable SQL and loopback capability demo. No real issuer,
 merchant, customer records, cPanel certification or external Pro service.
@@ -20,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PRODUCTS = [
     "SOFTWARE-ADULT-CORE-LITE",
     "SOFTWARE-ADULT-CORE-LITE-MONTH",
+    "SOFTWARE-ADULT-CORE-LITE-YEAR",
     "SOFTWARE-ADULT-CORE-PRO",
     "SOFTWARE-ADULT-CORE-PRO-MONTH",
+    "SOFTWARE-ADULT-CORE-PRO-YEAR",
 ]
 
 def main():
@@ -68,7 +70,7 @@ def main():
                 results.append(result)
                 print("PASS packaged installation " + sku, flush=True)
             assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
-            print(json.dumps({"suite": "unified-package-four-skus", "package_sha256": digest,
+            print(json.dumps({"suite": "unified-package-six-skus", "package_sha256": digest,
                               "results": results, "real_issuer_verified": False,
                               "production_host_verified": False, "production_ready": False}))
         finally:

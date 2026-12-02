@@ -44,9 +44,9 @@ try {
     $gate = new InstallationGate($root);
     $check('Signed initial license site is ready', $gate->status() === InstallationGate::READY);
 
-    $once = new LicenseManager($root, $client(CajunWebClient::SKU_LITE_ONCE));
+    $once = new LicenseManager($root, $client(CajunWebClient::SKU_LITE_YEAR));
     $once->replaceLicense($key, $domain);
-    $check('Completed same-edition replacement changes term', $once->config()['sku'] === CajunWebClient::SKU_LITE_ONCE);
+    $check('Completed monthly-to-annual replacement changes term', $once->config()['sku'] === CajunWebClient::SKU_LITE_YEAR);
     $check('Successful replacement removes pending marker',
         $gate->status() === InstallationGate::READY
         && !file_exists($root.LicenseUpdateRecovery::MARKER));
@@ -85,7 +85,7 @@ try {
     $snapshot = LicenseUpdateRecovery::snapshot($oldConfig, $oldCache, $secret);
     $decoded = LicenseUpdateRecovery::decode($snapshot, $secret, 'lite');
     $check('Signed rollback snapshot preserves original key, SKU and cache',
-        $decoded['sku'] === CajunWebClient::SKU_LITE_ONCE
+        $decoded['sku'] === CajunWebClient::SKU_LITE_YEAR
         && $decoded['cache'] === $oldCache && $decoded['license_key'] === $key);
 
     $marker = $root.LicenseUpdateRecovery::MARKER;
@@ -177,7 +177,7 @@ try {
         $blocked && $gate->status() === InstallationGate::LICENSE_UPDATE_PENDING);
     chmod($marker, 0600);
 
-    $damaged = str_replace('"sku": "'.CajunWebClient::SKU_LITE_ONCE.'"',
+    $damaged = str_replace('"sku": "'.CajunWebClient::SKU_LITE_YEAR.'"',
         '"sku": "'.CajunWebClient::SKU_PRO_ONCE.'"', $snapshot);
     $check('Tamper fixture changes signed marker', $damaged !== $snapshot);
     file_put_contents($marker, $damaged);
@@ -210,8 +210,8 @@ try {
     }
 
     (new LicenseUpdateRecovery($root))->rollback();
-    $check('CLI rollback restores previous license SKU',
-        (new LicenseManager($root))->config()['sku'] === CajunWebClient::SKU_LITE_ONCE);
+    $check('CLI rollback restores previous annual license SKU',
+        (new LicenseManager($root))->config()['sku'] === CajunWebClient::SKU_LITE_YEAR);
     $check('CLI rollback restores previous signed cache', file_get_contents($cachePath) === $oldCache);
     $check('Rollback clears marker and unblocks installation gate',
         !file_exists($marker) && $gate->status() === InstallationGate::READY);
@@ -246,11 +246,11 @@ try {
     // An explicitly revoked/denied historical receipt must remain denied
     // after rollback; recovery never fabricates a positive license verdict.
     $deniedCache = LicenseState::encode($key, $domain, $secret, 'denied',
-        time(), time() - 60, CajunWebClient::SKU_LITE_ONCE);
+        time(), time() - 60, CajunWebClient::SKU_LITE_YEAR);
     file_put_contents($cachePath, $deniedCache);
     AtomicFile::write($marker, LicenseUpdateRecovery::snapshot($once->config(), $deniedCache, $secret));
     file_put_contents($cachePath, LicenseState::encode($key, $domain, $secret, 'valid',
-        time(), time(), CajunWebClient::SKU_LITE_ONCE));
+        time(), time(), CajunWebClient::SKU_LITE_YEAR));
     (new LicenseUpdateRecovery($root))->rollback();
     $check('Rollback preserves signed explicit denial rather than creating authority',
         file_get_contents($cachePath) === $deniedCache && $once->status($domain) === 'denied');

@@ -11,6 +11,7 @@ use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\PasswordRecovery;
 use AdultCore\Membership\Entitlements;
 use AdultCore\Media\PrivateMedia;
+use AdultCore\Moderation\MediaScanRegistry;
 use Throwable;
 
 /** Guarded binary delivery: user + age + entitlement + moderation + consent + private path. */
@@ -41,7 +42,16 @@ final class PrivateMediaController
                 http_response_code(403); return;
             }
             $mediaId=(int)$m[1];
-            $q=$pdo->prepare('SELECT id,content_id,private_storage_key,mime_type,review_status FROM ac_media WHERE id=? LIMIT 1');
+            $q=$pdo->prepare('SELECT id,content_id,private_storage_key,mime_type,review_status,
+                (SELECT s.decision FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                    ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_decision,
+                (SELECT s.object_sha256 FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                    ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_sha256,
+                (SELECT s.definitions_at FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                    ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_definitions_at,
+                (SELECT s.occurred_at FROM ac_media_scan_receipts s WHERE s.media_id=ac_media.id
+                    ORDER BY s.occurred_at DESC,s.id DESC LIMIT 1) AS scan_occurred_at
+                FROM ac_media WHERE id=? LIMIT 1');
             $q->execute([$mediaId]); $media=$q->fetch(\PDO::FETCH_ASSOC);
             if (!is_array($media) || $media['review_status']!=='approved'
                 || !PrivateMedia::validMime((string)$media['mime_type'])
@@ -51,6 +61,15 @@ final class PrivateMediaController
             $file=(new PrivateMedia($this->root))->locate((string)$media['private_storage_key']);
             if ($file===null || !PrivateMedia::safeToServe($file['path'], (string)$media['mime_type'], $file['bytes'])) {
                 http_response_code(404); return;
+            }
+            $current=hash_file('sha256',$file['path']);
+            if (!MediaScanRegistry::receiptFresh([
+                    'decision'=>$media['scan_decision']??null,
+                    'definitions_at'=>$media['scan_definitions_at']??null,
+                    'occurred_at'=>$media['scan_occurred_at']??null,
+                ]) || !is_string($media['scan_sha256'])
+                || !is_string($current) || !hash_equals($media['scan_sha256'],$current)) {
+                http_response_code(404);return;
             }
             // Response headers are fixed allowlisted MIME; never use untrusted filenames.
             header('Content-Type: '.$media['mime_type']);

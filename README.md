@@ -1,3 +1,97 @@
+## Authenticated Pro guest runtime probe — Gate 7 development
+
+A READY, currently licensed Pro installation can run the CLI-only `scripts/probe-pro-guest.php` against the fixed local guest-worker socket. It sends two fresh authenticated built-in WebAssembly challenges and reports only whether both expected results were returned. It does not run customer modules, advertise executable capability to the website or prove OS isolation. See `docs/PRO_EXTENSION_WASM.md`; independent VPS confinement, worker capability activation and trust review remain required, so Gate 7 and all ten commercial gates remain open.
+
+---
+
+## Installed verified-billing foundations — Gate 4 development
+
+Additive m35 now provisions the provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers through normal Admin Setup and requires them in site health. Installation remains default-off: it adds no checkout, credentials, webhook route, membership, price, refund, settlement or entitlement. See `docs/BILLING_FOUNDATIONS.md`. Gate 4 still requires an approved adult-content-compatible processor, reviewed official adapter, real payment/refund/chargeback/settlement exercises, operations and independent acceptance; all ten commercial gates remain open.
+
+---
+
+## Exact-media performer consent scope — Gate 3 development
+
+Additive m34 now requires an independently signed performer-consent grant to name the performer record's exact content and the canonical current retained-media identity set. Changed media invalidates the scope; performer review, first publication, restoration and every member delivery check fail closed until a newer provider assertion and the separate human/final decisions are completed. Legacy unscoped consent is deliberately returned to pending/quarantine during migration. This is an internal provider-neutral boundary, not a contracted provider or legal approval. See `docs/PERFORMER_CONSENT_SCOPE.md`; Gate 3 and all ten commercial gates remain open.
+
+---
+
+## Creator takedown notices and appeals — Gate 5 development
+
+Resolved creator-requested whole-content takedowns now atomically retain a bounded creator-visible notice. The owning active local creator may submit one private appeal; moderators may uphold it, while only an owner/admin may grant a separate renewed review for retained content that is still quarantined and pending. A review grant changes no case, content, media, performer, entitlement or delivery state; rejected content remains ineligible, and final restoration still rechecks every existing safety boundary. See `docs/CREATOR_TAKEDOWN_APPEALS.md`. Approved jurisdictional policy, providers, real-host operations and independent acceptance remain missing, so Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Creator gallery presentation revisions — Gate 5 development
+
+Creator-owned private drafts and quarantined prior publications now require an owner/admin-retained complete presentation before first publication or restoration: every retained media record appears exactly once, positions are contiguous, exactly one cover is selected and every item has an escaped accessible description. Additive m32 retains every presentation revision and audit; adding/removing media makes the latest revision stale and member reads fail closed. This never approves media or content. See `docs/CREATOR_GALLERY_PRESENTATION.md`. Gate 5 still requires approved providers/legal operations and real-host acceptance; all ten commercial gates remain open.
+
+---
+
+## Restricted static-only source transition finalization — development
+
+Under an owned source-maintenance lease and explicit static-serving-stop acknowledgment, the journal can now finalize only a fully applied, independently reverified signed candidate containing restricted CSS/image changes and VERSION last. Finalization releases the authenticated prepared receipt but deliberately leaves maintenance active for an explicit operator reopen. Baseline/partial candidates, executable or database-contract changes, wrong leases and altered receipts are refused. This is not the general executable updater, database rollback, worker drain or real-host evidence required to close Gate 9; all ten gates remain open.
+
+---
+
+## Creator video worker lifecycle remains local evidence — 2026-12-01
+
+Every shipped creator-video processing/recovery invocation now holds one owner-private lifetime lock. The lifecycle CLI can publish a fail-closed drain marker, report whether the cooperating local worker lock is still active, and resume only after verified local quiescence. Reviewable hardened systemd one-job service/timer examples are included for a future Pro VPS deployment. This does not stop database writers, remote processes or other job families and is not a real-VPS acceptance result. See `docs/CREATOR_VIDEO_WORKER.md`. Gate 6 and all ten commercial gates remain open.
+
+Google Drive is not a valid Adult Core media target: its current official abuse policy prohibits distributing sexually explicit material and rejects Drive as a CDN replacement. Gate 6 now records the required owner decision as selection and acceptance of a content-permitted object store; it does not propose evading provider terms.
+
+---
+
+## Creator video scan and owner-review result remains non-deliverable — 2026-12-01
+
+Additive m29 accepts a bounded HTTPS/HMAC scanner decision only for the exact authenticated m28 output manifest, re-verifying the normalized MP4, thumbnail and every HLS object before retaining an immutable receipt. A clean result advances only to `pending_review`; an active owner/admin must separately recheck the current plan, content, exact outputs and fresh clean receipt before recording a terminal processing result. Scanner infrastructure cannot approve the result, and even an approved result creates no `ac_media`, delivery, entitlement or publication. See `docs/CREATOR_VIDEO_PROCESSING.md`. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
+## Private creator video worker claims remain non-deliverable — 2026-12-01
+
+Pro owner/admin operators can queue an exact authorized creator MP4 for a console-only worker claim. Additive m27 retains the input snapshot, issues a random one-time claim token while storing only its SHA-256, and caps failed retries at three. m28 can now stage exact outputs as `pending_scan`, but there is deliberately no terminal success, `ac_media` row or publication path. See `docs/CREATOR_VIDEO_JOBS.md`. Gates 5 and 6 remain open; all ten commercial gates remain open.
+
+---
+
+## Private creator video intake remains non-deliverable — 2026-12-01
+
+Pro creator workspaces may now stage up to five retained MP4 inputs per private plan. Stable-file intake writes owner-only bytes outside `public/` and records exact SHA-256 in additive m26 without creating an `ac_media` row. Creators can withdraw pending inputs; moderators can reject; only owner/admin can authorize later processing after plan submission. Lite displays **Pro Version Only**. No worker, derived asset, preview, scan approval, performer approval, entitlement or publication is created. See `docs/CREATOR_VIDEO_INTAKE.md`. Gate 5 and Gate 6 remain open; all ten commercial gates remain open.
+
+---
+
+## Quarantined publication re-review and restoration (Gate 5 development)
+
+A previously published `members` or `paid` gallery can now return from quarantine only through a separate owner/admin restoration transaction. Every pending image needs a current exact-byte clean scan and renewed human approval; every registered HLS video needs an authenticated pending binding, a fresh clean exact-manifest receipt, complete output re-verification and a renewed media-only decision; changed performer assertions need renewed independent evidence and human approval. The parent remains quarantined through all of those reviews. The final transaction reauthenticates approved video bindings and rechecks every media registration/scan, the complete performer roster, open reports, creator-plan submission, open or retained creator takedowns, tier state, expected title/visibility and current actor permission. Moderators cannot approve or restore, rejected/private content cannot enter, and restored delivery is audited. This does not provide a production scanner, verification provider, legal appeal policy or real-host acceptance, so Gates 5/6 and all ten gates remain open.
+
+## Signed exact-byte scanning and controlled first publication (Gate 5 development)
+
+Additive m25 retains signed scanner decisions for the exact SHA-256 of each private image. Scanner evidence never approves media: a separate owner/admin human review is required for every clean image and every independently asserted performer record. First publication re-locks and re-hashes the complete gallery, then refuses incomplete consent, unsupported or stale media, open reports/takedowns, mismatched tiers, creator plans that were not submitted, and moderator/member actors. A later infected decision immediately rejects the asset and quarantines the content. A distinct fail-closed re-review path now exists for non-rejected prior publications. No scanner is bundled or approved, and video/legal/real-host acceptance remains open, so Gate 5 and all ten gates remain open. See [signed scanning and publication](docs/MEDIA_SCAN_AND_PUBLICATION.md).
+
+---
+
+## Creator whole-content takedown cases (Gate 5 development)
+
+An enabled local creator can now request takedown of the whole moderation content record mapped to an owned, exact-revision plan. The m24 retained case ledger records the private reason and immediately moves content to quarantine in the same transaction. A current local moderator may only retain quarantine or reject the content and all associated media; there is no restore, publish or physical-delete outcome. Requests and dispositions are audited, duplicate open cases are refused, and queues/history are bounded. This is not a complete legal erasure, statutory notice/appeal, retention-policy or external SLA workflow. Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Private still-image normalization (Gate 5 development)
+
+Creator and administrator moderation uploads now require complete PHP GD JPEG/PNG/WebP decode and encode support. Accepted images are decoded and re-encoded into new owner-only private bytes, then MIME, dimensions, size and strict metadata-free container policy are rechecked before the database row is written. There is no original-binary pass-through; intake is visibly unavailable when the runtime lacks the codecs. This removes embedded metadata and trailing payloads but is not antivirus, content classification, performer verification or publication approval. Gate 5 remains open.
+
+## Creator withdrawal of pending images (Gate 5 development)
+
+An enabled local creator can withdraw one of their own still-pending images from moderation. The action requires the authenticated member session, CSRF, owned plan and exact plan revision, then atomically changes only that image to rejected and appends a generic audit. The private evidence blob is retained rather than silently deleted. Withdrawal immediately removes moderator preview and any protected delivery eligibility; it never approves or publishes content. Gate 5 remains open for independent providers, an approved scanner, post-publication re-review/restoration, complete legal takedown operations, real-host acceptance and external signoff.
+
+## Private creator image intake (Gate 5 development)
+
+Locally enabled creators can now attach a JPEG, PNG or WebP image to their own editable private plan. The additive m23 ownership bridge creates a private pending moderation draft, normalizes verified images outside the public web root, and rechecks the creator grant, member state, ownership and draft revision transactionally. Creators receive counts only; local moderators can inspect or reject pending media through the existing protected moderation routes. There is no creator or moderator approval/publish action. Independent age/identity/consent verification, approved malware scanning, takedown operations and real-host acceptance remain required, so Gate 5 stays open.
+
+## Shared payment identity registry (Gate 4 development)
+
+One verified provider payment reference can now belong to exactly one immutable purchase or subscription attempt. Purchase and subscription registration claim that identity in the same database transaction, fulfillment rechecks the claim, and entitlement reads fail closed if the registry is absent or inconsistent. Existing unambiguous ledgers can be backfilled by the explicit migration; conflicting history stops for manual reconciliation. This does not provide checkout, a processor adapter, or production billing approval.
+
 ## Optional private member profile (m22 development)
 
 After the site owner applies m22 through **Admin → Setup**, signed-in local members can add a private display name from **Account → Edit your private profile**. It never becomes public or alters creator, verification, billing or adult-content permissions.
@@ -56,7 +150,7 @@ Authenticated moderators can now page through pending, private draft images with
 
 ## Pending performer-record review (development)
 
-Authenticated moderators can navigate older performer-roster status summaries 50 at a time, without receiving any local identity/consent approval capability. Real independent verification and release safeguards remain mandatory.
+Authenticated moderators can navigate older performer-roster status summaries 50 at a time without receiving `content.publish`; only owner/admin can perform the later m25 human-review step after both provider assertions exist. Real independent verification and release safeguards remain mandatory.
 
 ## Moderation reports across large queues (development)
 
@@ -64,7 +158,7 @@ The protected moderation dashboard now keeps open reports first while offering O
 
 ## Private moderation queue navigation (development)
 
-The authenticated local moderation dashboard now pages through private content records 50 at a time. Older drafts and rejected records remain reviewable instead of disappearing from a fixed first-page list; this provides **no approval or publication capability**, and external verification and payments remain blocked.
+The authenticated local moderation dashboard pages through private content records 50 at a time. Paging grants no authority; the later m25 approval/publication actions are separately owner/admin-, evidence-, state- and CSRF-gated. External provider and payment acceptance remains blocked.
 
 ## Find drafts and published pages (development)
 
@@ -144,7 +238,7 @@ Run `php scripts/deployment-preflight.php --document-root=/actual/host/document/
 
 ## Read-only Cajun Web Pro staging audit (0.8.10 development)
 
-For approved staging-only verification of already-issued Lite/Pro one-time and monthly license keys, `scripts/audit-cwp-staging.php` performs three bounded HTTPS product/domain checks without issuing a key, enrolling or cancelling a subscription, or charging anything. It requires a private key file outside the repo and explicit opt-in; see `docs/CWP_STAGING_PREFLIGHT.md`. Live Cajun Web Pro catalog onboarding and merchant sandbox acceptance are **still pending**.
+For approved staging-only verification of already-issued Lite/Pro one-time, monthly and annual license keys, `scripts/audit-cwp-staging.php` performs seven bounded HTTPS product/domain checks without issuing a key, enrolling or cancelling a subscription, or charging anything. It requires a private key file outside the repo and explicit opt-in; see `docs/CWP_STAGING_PREFLIGHT.md`. Live Cajun Web Pro catalog onboarding and merchant sandbox acceptance are **still pending**.
 
 ## New in 0.8.9-backup-ops-dev — verified backup vault and maintenance operations
 
@@ -163,19 +257,19 @@ The owner can enroll standard authenticator-app (TOTP) MFA under `/admin/securit
 
 ## Subscription licensing lifecycle tests — 0.8.6.7 development
 
-Adult_Core uses the same installer for Lite/Pro and one-time/monthly terms; the Cajun Web Pro product-specific key selects the installed edition. A new **local loopback HTTP issuer simulation** exercises all four SKUs, activation after a paid-through date, expiration, renewal/reinstatement, revoked domains, payment-service outages, cross-edition rejection, and same-edition plan changes. Run `python3 tests/cwp_subscription_contract.py`. The administrator license page explicitly warns that **changing a key does not cancel recurring billing**. No live Cajun Web Pro purchase or issuer installation was performed. See `docs/SUBSCRIPTION_ACTIVATION_TESTING.md` and `docs/CWP_CATALOG_SETUP.md`.
+Adult_Core uses the same installer for Lite/Pro and one-time/monthly/annual terms; the Cajun Web Pro product-specific key selects the installed edition and billing term. A **local loopback HTTP issuer simulation** exercises all six SKUs, activation after a paid-through date, expiration, monthly and annual renewal/reinstatement, revoked domains, payment-service outages, cross-edition rejection, and same-edition plan changes. Run `python3 tests/cwp_subscription_contract.py`. The administrator license page explicitly warns that **changing a key does not cancel recurring billing**. No live Cajun Web Pro purchase or issuer installation was performed. See `docs/SUBSCRIPTION_ACTIVATION_TESTING.md` and `docs/CWP_CATALOG_SETUP.md`.
 
 ## License health and Cajun Web Pro catalog readiness (0.8.6.6 development)
 
-Adult_Core uses a single installer with four different vendor-licensed product SKUs: Lite/Pro × one-time/monthly. An authorized site manager can open `/admin/license` and select **Check license now** to verify with Cajun Web Pro immediately, without displaying the stored key; confirmed denials block access and temporary issuer failures are distinguished from authorization. Owner-priced catalog creation, published software releases and actual subscription activation are still pending. See [Cajun Web Pro catalog setup](docs/CWP_CATALOG_SETUP.md).
+Adult_Core uses a single installer with six vendor-licensed product SKUs: Lite/Pro × one-time/monthly/annual. An authorized site manager can open `/admin/license` and select **Check license now** to verify with Cajun Web Pro immediately, without displaying the stored key; confirmed denials block access and temporary issuer failures are distinguished from authorization. Owner-priced catalog creation, published software releases and actual subscription activation are still pending. See [Cajun Web Pro catalog setup](docs/CWP_CATALOG_SETUP.md).
 
 ## Lite → Pro in-place upgrade (0.8.6.5-upgrade-dev)
 
-One Adult_Core installation remains on the original database and host; the Cajun Web Pro Pro-edition license, not a browser dropdown, authorizes the transition. An authenticated administrator opens `/admin/upgrade`, provides a separately purchased Pro one-time or monthly key, reenters their password, and confirms a verified **external** site+database backup. The site verifies the Pro agent and required host capabilities before changing the single installation's edition, cached license and signed state. No member, page, theme, moderation, or media records are migrated or deleted. Pro-only navigation remains **In development**; this is not production streaming support. Emergency rollback of an interrupted upgrade is CLI-only: `php scripts/recover-edition-upgrade.php --rollback`; the public site stays locked while the maintenance sentinel exists. This does not replace external backup/restore certification. See `docs/LITE_TO_PRO_UPGRADE.md`.
+One Adult_Core installation remains on the original database and host; the Cajun Web Pro Pro-edition license, not a browser dropdown, authorizes the transition. An authenticated administrator opens `/admin/upgrade`, provides a separately purchased Pro one-time, monthly, or annual key, reenters their password, and confirms a verified **external** site+database backup. The site verifies the Pro agent and required host capabilities before changing the single installation's edition, cached license and signed state. No member, page, theme, moderation, or media records are migrated or deleted. Pro-only navigation remains **In development**; this is not production streaming support. Emergency rollback of an interrupted upgrade is CLI-only: `php scripts/recover-edition-upgrade.php --rollback`; the public site stays locked while the maintenance sentinel exists. This does not replace external backup/restore certification. See `docs/LITE_TO_PRO_UPGRADE.md`.
 
-## 0.8.6.4-license-dev — one installer, license-selected Lite/Pro, monthly plans
+## 0.8.13-annual-license-dev — one installer, license-selected Lite/Pro, monthly and annual plans
 
-Adult_Core now uses four product-specific Cajun Web Pro SKUs (Lite/Pro × one-time/monthly), with the **key determining the installed edition** before any database creation. Pro keys require verified Pro host capability; no silent downgrade. Lite administrators see disabled Pro-only features labelled **Pro Version Only**, plus an upgrade button temporarily linking to https://cajunwebpro.com. Signed data-only modules may carry their own licensed SKU and require a separate key to activate. This adds no live payment processing; Cajun Web Pro owner catalog registration and real subscription acceptance remain pending. See [licensing guide](docs/CAJUN_WEB_PRO_LICENSING.md).
+Adult_Core recognizes six product-specific Cajun Web Pro SKUs (Lite/Pro × one-time/monthly/annual), with the **key determining the installed edition and term** before any database creation. Pro keys require verified Pro host capability; no silent downgrade. Lite administrators see disabled Pro-only features labelled **Pro Version Only**, plus an upgrade button temporarily linking to https://cajunwebpro.com. Signed data-only modules may carry their own licensed SKU and require a separate key to activate. This adds no live payment processing; Cajun Web Pro owner catalog registration and real subscription acceptance remain pending. See [licensing guide](docs/CAJUN_WEB_PRO_LICENSING.md).
 
 
 ## Cajun Web Pro mandatory licensing (0.8.6.3-license-dev)
@@ -195,7 +289,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current development version: `0.8.12-host-https-audit-dev` (not a production release).** The 0.6 public page editor and 0.7 pending member-account workflows are implemented; 0.8 restricted-media authorization is a foundation only. Milestones 0.9 through 1.0 are **not complete**. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current development version: `0.8.13-annual-license-dev` (not a production release).** The 0.6 public page editor and 0.7 pending member-account workflows are implemented; 0.8 restricted-media authorization is a foundation only. Milestones 0.9 through 1.0 are **not complete**. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 
@@ -223,7 +317,7 @@ This does **not** add automatic background removal, public adult-content uploads
 
 - `GET /` and `/p/{slug}` serve only published, escaped **plain-text** pages. Site owners can apply additive schema updates at `/admin/setup` and create/edit drafts at `/admin/pages` and `/admin/page`. Existing signed CSS themes can style these pages; arbitrary executable templates are never loaded.
 - `/join`, `/members/login`, `/members` and POST-only `/members/logout` offer **pending** member accounts with separate sessions, password hashing, CSRF and throttling. Pending signups do not unlock content. Email verification and independent age verification are NOT integrated.
-- A guarded image endpoint `/media/{id}` is present but strictly denies access without age evidence, media/content moderation approval, consent evidence (when required), and authorization. Private image storage stays outside `public/`. There is not yet an administrator upload/consent review workflow.
+- A guarded image endpoint `/media/{id}` strictly denies access without age evidence, media/content approval, consent evidence, and authorization. Private image storage stays outside `public/`. Later m23–m25 work adds controlled intake, signed-scan evidence and owner/admin first publication; no provider is bundled or certified.
 - Additive `MembershipSchema` and `MemberSchema`, test coverage for Lite+Pro job contracts and a production-readiness gate; authenticated administrators can initiate migrations on a test installation. They are not automatically enabled for existing installations.
 - HMAC Pro job **receipt** supports deduplication but performs no processing or streaming. Generic billing-event receipt remains a scaffold with no actual processor connection.
 
@@ -231,7 +325,7 @@ This does **not** add automatic background removal, public adult-content uploads
 
 - `/admin/moderation` now provides private content draft creation, an HTML-escaped report queue, quarantine/reject actions and administrator review notes. All decisions are audited in `ac_moderation_actions` after applying `/admin/setup` again.
 - `/members/report` accepts CSRF-protected member safety reports. Reporting automatically quarantines content and prevents serving associated images; closing a report does not restore access.
-- **No media upload, production verification, performer approval, or publish button exists.** No customer adult content or payments should be launched. See [`docs/MODERATION.md`](docs/MODERATION.md).
+- This historical safety-triage foundation is now extended by m23–m25 private image intake, scan-bound human review and controlled first publication. It still does **not** provide production-approved verification/scanning, restoration, video publication, legal acceptance or payment approval. No customer launch is authorized. See [`docs/MODERATION.md`](docs/MODERATION.md).
 
 ## New in 0.8.3-dev — verification and release safety foundations
 
@@ -294,3 +388,6 @@ Source commit [`bb06da70cfcfce2e18b012c139a0cf37f37980c0`](https://github.com/af
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Creator evidence-retention holds (Gate 5 development)
+
+After additive m31, an active owner/admin can place one explicit evidence hold on any creator-owned content record. The hold and later release reason remain in private history and moderation audit. A read-only assessment inventories holds, open reports, blocking takedowns, media, performers and raw video inputs, but deliberately reports external policy and jurisdiction review as unverified and erasure as unauthorized. There is no automatic retention deadline, unlink, record deletion or legal determination. See `docs/CREATOR_EVIDENCE_RETENTION.md`. Gate 5 and all ten commercial gates remain open.

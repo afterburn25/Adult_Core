@@ -30,7 +30,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, phar, zip
+          extensions: pdo_mysql, openssl, fileinfo, phar, zip, gd
           coverage: none
       - name: Lint all PHP files
         shell: bash
@@ -48,6 +48,38 @@ jobs:
           /tmp/ac-wasm-test-venv/bin/python tests/pro_extension_wasm_tests.py
       - name: Advanced foundations (themes, billing inbox, Pro jobs)
         run: php tests/advanced_tests.php
+      - name: Private creator media intake boundaries
+        run: php tests/creator_media_tests.php
+      - name: Restrictive creator takedown case lifecycle
+        run: php tests/creator_takedown_tests.php
+      - name: Creator evidence-retention hold boundaries
+        run: php tests/creator_evidence_retention_tests.php
+      - name: Creator gallery presentation revision boundaries
+        run: php tests/creator_gallery_presentation_tests.php
+      - name: Creator takedown notice and appeal boundaries
+        run: php tests/creator_takedown_appeal_tests.php
+      - name: Signed exact-byte media scanning and controlled publication
+        run: php tests/media_scan_publication_tests.php
+      - name: Private Pro creator video intake and review boundaries
+        run: php tests/creator_video_tests.php
+      - name: Private Pro creator video queue and worker claim boundaries
+        run: php tests/creator_video_job_tests.php
+      - name: Creator video worker drain and local quiescence lifecycle
+        run: php tests/creator_video_worker_lifecycle_tests.php
+      - name: Private Pro creator video processing-result boundaries
+        run: php tests/creator_video_processing_tests.php
+      - name: Signed creator video scan and owner-review boundaries
+        run: php tests/creator_video_review_tests.php
+      - name: Pending private creator video delivery registration boundaries
+        run: php tests/creator_video_registration_tests.php
+      - name: Separate registered creator video media moderation boundaries
+        run: php tests/creator_video_moderation_tests.php
+      - name: Final controlled creator video publication boundaries
+        run: php tests/creator_video_publication_tests.php
+      - name: Quarantined creator video renewed-review and restoration boundaries
+        run: php tests/creator_video_restoration_tests.php
+      - name: Private image decode and normalization
+        run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion
         run: php tests/release_distribution_tests.php
       - name: Independently signed source ZIP verification and malicious-archive rejection
@@ -56,6 +88,8 @@ jobs:
         run: php tests/signed_source_update_preview_tests.php
       - name: Private signed source staging with no live-site writes
         run: php tests/private_source_stage_tests.php
+      - name: Exact predecessor source mutation and inverse tests
+        run: php tests/rehearsal_source_mutation_tests.php
       - name: Independently verify complete private source stage and reject tampering
         run: php tests/private_source_stage_verifier_tests.php
       - name: Signed runtime transition, rollback material and independent runtime stage integrity
@@ -70,6 +104,8 @@ jobs:
         run: php tests/source_backup_evidence_tests.php
       - name: All ten release workstreams and fail-closed JSON readiness status
         run: php tests/release_matrix_tests.php
+      - name: Signed Gate 8 acceptance evidence and refusal boundaries
+        run: php tests/gate8_acceptance_tests.php
       - name: Pro envelope and release-gate tests
         run: php tests/pro_release_tests.php
       - name: Pro signed receipt lifetime locking, cross-process maintenance contention and recovery denial
@@ -86,8 +122,20 @@ jobs:
         run: php tests/pro_video_transcode_tests.php
       - name: Real FFmpeg private adaptive HLS preparation
         run: php tests/pro_video_hls_tests.php
+      - name: Real MySQL claimed creator video processing to pending scan
+        run: php tests/mysql_creator_video_processing.php
+        env:
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
       - name: Private HLS browser loader boundary tests
         run: node tests/private_hls_loader_tests.mjs
+      - name: Bounded purchased MP4 client assembly and revocation
+        run: node tests/private_mp4_download_tests.mjs
+      - name: Purchased MP4 control lifecycle and cancellation
+        run: node tests/private_mp4_controls_tests.mjs
       - name: Pro-only local and S3 private media storage boundaries
         run: php tests/pro_media_storage_tests.php
       - name: Lite shared-host / Pro VPS deployment preflight safety tests
@@ -118,6 +166,10 @@ jobs:
         run: php tests/image_metadata_tests.php
       - name: Signed verification assertions and replay protection
         run: php tests/verification_tests.php
+      - name: Performer consent exact-media scope boundaries
+        run: php tests/performer_consent_scope_tests.php
+      - name: Installed default-off billing lifecycle schema boundaries
+        run: php tests/billing_schema_tests.php
       - name: Release manifest and encrypted snapshot authentication
         run: php tests/release_security_tests.php
       - name: Encrypted portable recovery integrity and unsafe-path tests
@@ -173,7 +225,7 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
-      - name: Acceptance — install identical release ZIP with all four synthetic license grants
+      - name: Acceptance — install identical release ZIP with all six synthetic license grants
         run: python3 tests/packaged_install_acceptance.py
         env:
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
@@ -191,8 +243,37 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
-      - name: Real HTTP administrator login/logout integration test (disposable CI database)
-        run: python3 tests/mysql_http_auth.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real HTTP administrator/member and Gate 8 Chromium integration (disposable CI database)
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          node --check tests/gate8_authenticated_browser.mjs
+          python3 tests/mysql_http_auth.py
+        env:
+          AC_TEST_GATE8_BROWSER: '1'
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
+
+      - name: Gate 8 Pro license-selected browser acceptance (disposable CI database)
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          runtime_tmp="$(mktemp -d)"
+          trap 'rm -rf "$runtime_tmp"' EXIT
+          install -d -m 700 "$runtime_tmp/verified"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 8000000 --output "$runtime_tmp/release.zip" https://github.com/video-dev/hls.js/releases/download/v1.7.4/release.zip
+          python3 scripts/verify-hls-runtime.py "$runtime_tmp/release.zip" "$runtime_tmp/verified"
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          export FIREFOX_BIN="$(command -v firefox)"
+          export GECKODRIVER_BIN="$(command -v geckodriver)"
+          test -x "$FIREFOX_BIN" && test -x "$GECKODRIVER_BIN"
+          AC_HLS_JS="$runtime_tmp/verified/hls.light.min.js" python3 tests/gate8_pro_browser_acceptance.py
         env:
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
           AC_TEST_DB_HOST: 127.0.0.1
@@ -232,7 +313,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, phar, zip
+          extensions: pdo_mysql, openssl, fileinfo, phar, zip, gd
           coverage: none
       - name: MariaDB private-media and billing replay (disposable)
         env:

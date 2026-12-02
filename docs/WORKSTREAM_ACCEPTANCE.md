@@ -1,3 +1,159 @@
+## Gate 4 — installed billing lifecycle storage (development evidence) — 2026-12-01
+
+m35 provisions the existing verified-event replay ledger, global payment-identity ownership, purchase attempts, subscription contracts/periods, member cancellation requests and one-shot dispatch reservations through normal Admin Setup. Focused source-contract, disposable MySQL/MariaDB, authenticated setup, signed migration, distribution and encrypted recovery tests cover installation and replay boundaries. This is synthetic provider-neutral evidence only: no processor, checkout, real money, refund, chargeback, settlement, host exercise or independent review is included. Gate 4 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — creator notice and appeal evidence — 2026-12-01
+
+m33 retains one creator-visible notice per resolved creator takedown and one ownership-scoped appeal. Atomic case/notice creation, bounded private input, moderator uphold, owner/admin-only renewed-review grant, rejected-content denial, unchanged delivery state and later restoration guards are covered by focused, disposable MySQL/MariaDB, authenticated HTTP and encrypted recovery tests. Existing case backfill uses generic disposition text instead of private historical notes. This is internal evidence only: approved legal/jurisdiction policy, deadlines and service proof, provider-aware disposition/erasure, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — creator gallery presentation (development evidence)
+
+m32 retains complete creator-gallery presentation revisions with an exact media set, contiguous order, one cover and required accessible descriptions. Owner/admin save locks submitted plan, takedown, content and media state. First publication/restoration and member detail fail closed on missing/stale metadata; valid HTML follows the retained order and escapes descriptions. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved providers, legal retention/notice/appeal operations, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 3 — exact-media performer consent scope (development evidence)
+
+Additive m34 stores one scope row beside each signed performer-consent event. Grants must name the performer record's owning content and the canonical current retained-media identity digest; revocation remains possible after the digest becomes stale. Legacy unscoped consent is returned to pending/quarantine. Owner/admin performer review, first publication, restoration and every entitlement check require the latest grant to match the current set. This is synthetic provider-neutral state-machine evidence only. A contracted provider, official signature adapter, approved jurisdictional policy, real identity/age/consent exercises and independent audit remain absent. Gate 3 and all ten commercial gates remain OPEN.
+
+---
+
+## Gate 5/6 — controlled creator-video publication (development evidence)
+
+PRs #193–195 extend the retained m29 result through three deliberately separate decisions: m30 creates one crash-recoverable pending HLS media row and authenticated private binding; protected human media moderation rechecks the current clean exact manifest and every retained output; final first publication reauthenticates the approved binding and re-locks the identical registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. PR #198 adds equally separate post-quarantine video re-review and final restoration: quarantine closes approved binding reads immediately, renewed video approval leaves content quarantined, and only the final locked content decision reopens delivery. Real MySQL/FFmpeg CI covers the synthetic lifecycle. There is still no contracted scanner/verification/payment provider, real VPS worker/load acceptance, Safari evidence or independent legal/security signoff. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — registered creator-video media moderation (development evidence)
+
+After m30 registration, a separate protected owner/admin decision is required before the HLS media row can become approved. Approval requires a still-current clean receipt for the exact m29 manifest, unchanged private submitted-plan state, complete output re-verification, no open report/takedown and an authenticated pending binding. If binding authentication changes immediately after the decision, the media returns to pending while the parent stays private. This is synthetic implementation evidence, not provider/VPS acceptance, and it does not itself publish or grant entitlement. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — pending private creator-video registration (development evidence)
+
+Additive m30 converts only a fresh-clean, separately owner-approved m29 result into one pending HLS `ac_media` row and authenticated local private binding. The CLI workflow re-verifies the exact manifest and outputs, is idempotent across crashes, and never approves media/content, grants entitlement or publishes. Signed database contract revision 9, source ZIP inventory, MySQL/MariaDB installation, encrypted recovery and real FFmpeg coverage are accepted in CI. Human media review, controlled publication, later quarantine restoration and external provider/VPS evidence remain separate. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — signed video scan and owner terminal result (development evidence)
+
+Additive m29 admits a bounded signed scanner decision only for the exact retained m28 manifest, rejects replay conflicts and re-verifies all private outputs. Clean advances only to a separate owner/admin review; terminal approval rechecks current authorization, receipt freshness and exact bytes. No `ac_media`, storage binding, member delivery or publication is created. A contracted approved provider, pending-media registration, gallery lifecycle, retention operation and real VPS/load evidence remain absent. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — private Pro video processing results (development evidence)
+
+Additive m28 processes an exact one-time claim into normalized MP4, JPEG thumbnail and signed two-rendition HLS output. It revalidates authorization and input bytes, verifies every derived object, and retains an append-only site-authenticated manifest plus local interruption evidence. The only result state is `pending_scan`; the parent job stays processing and no delivery media exists. A contracted video scanner, separate owner review, terminal result, storage binding, gallery lifecycle and real VPS/load acceptance remain absent. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — private Pro video job claims (development evidence)
+
+Additive m27 revalidates an authorized submitted-plan input before owner/admin queueing and again before a console-only oldest-first claim. A random one-time claim token is returned while only its digest is retained; failure reporting and explicit owner requeue are capped at three attempts. Disposable SQL and encrypted recovery cover the retained state. m28 now provides processing and a pending-scan manifest, but there is still no terminal success, scanner/owner review, delivery binding or real VPS evidence. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — private Pro creator video intake (development evidence)
+
+Additive m26 retains exact raw MP4 identity in a separate non-deliverable ledger. Pro-only creator upload is bounded, copied into owner-only storage with stable-file checks and SHA-256, limited to five retained inputs, and has no HTTP byte route or `ac_media` insertion. Creator withdrawal and moderator rejection retain evidence; owner/admin processing authorization requires a submitted plan and by itself creates no worker job, derived asset, performer approval or publication. m27/m28 now add claim and pending-scan processing evidence, while scanner/owner review, delivery binding, gallery publication/restoration and VPS acceptance remain incomplete. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — quarantined publication restoration (development evidence)
+
+Only an earlier `members`/`paid` publication in `quarantined / pending` may enter restoration. Owner/admin must renew human approval for pending images against current exact-byte clean receipts, registered HLS against its authenticated binding and current exact signed processing evidence, and changed performer assertions. The final locked decision reauthenticates approved video bindings and rechecks all media registrations/scans, roster evidence, reports, creator submission, open/retained creator takedowns, tier, title, visibility and current role, then audits restoration. Moderators, private drafts, rejected content, stale scans and retained creator takedowns are refused. Disposable MySQL/MariaDB exercises image scanner-error and performer-revocation cycles; real MySQL/FFmpeg exercises video publication, quarantine, retained-takedown denial, renewed review and restoration. This is internal state-machine evidence, not an approved scanner/provider, lawful appeal/retention operation, real-host acceptance or independent signoff. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — signed exact-byte scanning and controlled first publication (development evidence)
+
+Additive m25 accepts a narrowly validated HMAC scanner assertion only over verified HTTPS and only when its SHA-256 matches the current private file. The immutable ledger rejects replay conflicts and stale decisions; callbacks cannot set an approved state. Owner/admin-only image and performer review are separate audited actions. First publication re-locks the draft and rechecks the exact file bytes, safe image policy, latest clean result, complete human-reviewed performer assertions, creator submission, reports, takedowns, tier and actor permission. Disposable MySQL/MariaDB covers tampering, role denial, publication, audit and immediate quarantine after a later infected decision. No approved scanner or real provider adapter is bundled, and restoration, videos, legal operations and hosted acceptance remain incomplete. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — creator whole-content takedown cases (development evidence)
+
+Additive m24 records creator-owned whole-content cases and atomically quarantines mapped content on a CSRF- and revision-protected request. The database enforces one open case per plan. Moderator disposition can only retain quarantine or reject content/media; source checks ensure there is no restore, publish or delete branch. Disposable MySQL/MariaDB and authenticated HTTP acceptance cover ownership, stale and duplicate denial, escaped reasons, role enforcement, immediate delivery restriction and retained audits. This is not an independently reviewed legal erasure/retention, statutory notice/appeal or response-SLA operation, and it lacks real-host/external acceptance. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — private still-image normalization (development evidence)
+
+Both moderation-admin and creator-owned upload paths now require complete GD JPEG/PNG/WebP decode/encode support and store only newly encoded bytes. Focused codec tests feed valid images carrying PNG text, JPEG EXIF and WebP EXIF payloads, require preserved pixels/dimensions with the payload absent, and re-run the strict delivery policy against the output. Malformed inputs and occupied destinations fail closed; runtime capability reporting withholds forms when codecs are incomplete. m25 later adds signed scan-bound first publication, but normalization alone is not an approved scanner, provider verification, real-host evidence or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — creator pending-image withdrawal (development evidence)
+
+Real multipart/HTTP acceptance now continues through creator-owned withdrawal: invalid CSRF, stale plan revision, unrelated media ID and replay are refused; a valid withdrawal changes only pending→rejected, revokes moderator preview, retains the private record/blob and appends `creator_image_withdrawn`. Source boundaries confirm no deletion or publication path. This improves creator control and auditability but is not a complete takedown operation, erasure/retention policy, external provider workflow or real-host acceptance. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — private creator image intake (development evidence)
+
+An additive m23 ownership bridge connects an owned private creator plan to exactly one private pending moderation draft. Real multipart HTTP acceptance covers valid private staging, member CSRF, normalized private output, moderator-only inspection, anonymous 404, and immediate denial after creator suspension. Intake itself remains pending-only; m25 later adds a separate owner/admin scan-bound first-publication transaction. This is meaningful internal evidence, but not acceptance of independent age/identity/consent providers, an approved scanner, restoration/legal operations, real hosts or independent review. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 4 shared payment identity — development evidence
+
+The provider-neutral purchase and subscription ledgers now claim each `(provider,payment_ref)` in one shared registry and in the same transaction as the immutable product attempt. Cross-product reuse, orphan claims after failed registration, missing registry claims during entitlement reads and ambiguous historical backfill are fail-closed. Disposable MySQL/MariaDB tests exercise these boundaries. This is stronger local ledger integrity, not an approved payment processor, checkout, official webhook adapter, reconciliation service, or real refund/chargeback acceptance; Gate 4 remains open.
+
+---
+
+## Gate 8 — seek and Lite edition denial (development)
+
+The installed Firefox fixture seeks to five seconds of the generated eight-second pattern and requires decoded media and advancing playback after resumption. A disposable Lite gallery with an approved HLS metadata candidate but no playable Pro binding checks that the eligible member still sees authorized images, no video control, and empty 404 responses for the candidate playlist and segment routes. This is metadata-only negative coverage, not proof of a bound asset migrated to Lite. CI, actual Safari, and real-host review remain outstanding.
+
+---
+
+## Gate 8 — paid tier access lifecycle (development)
+
+The installed Pro synthetic pattern fixture now checks the same authenticated member session through missing membership, locally active membership, expiry, tier disablement, cancellation and renewed eligibility. Each denied state must hide the catalog entry and refuse the actual gallery, HLS master and segment. Each eligible state must restore the gallery and exact registered segment bytes. The browser checks run against the restored paid-tier fixture before consent withdrawal. This is deliberately local synthetic SQL acceptance: it does not implement or certify a payment processor, verified purchase, refund, chargeback or settlement. CI and independently witnessed provider acceptance remain pending.
+
+---
+
+## Gate 8 — installed Firefox playback (development)
+
+The disposable Pro fixture also drives a real headless Firefox through its local W3C WebDriver before Chromium withdraws consent. It checks the actual authenticated PHP gallery, responsive player, initial absence of source, explicit preparation and focus, and decodes the generated H.264 test pattern with the pinned runtime. CI requires Firefox and geckodriver; no external browser service is used. This is a development acceptance candidate, not Safari, actual VPS or independent production certification.
+
+---
+
+## Gate 8 — installed Pro synthetic playback (development)
+
+An isolated disposable Pro installation with the exact pinned runtime generates eight seconds of geometric H.264 test patterns via FFmpeg. A test-only CLI scoped to the fresh loopback CI installation binds the sealed private HLS inventory and normalized MP4 through the real binding API. Synthetic member/consent records are strictly fixtures, not provider evidence. Chromium opens the real authenticated gallery, explicitly prepares the player, checks focus and responsive geometry, then decodes frames from actual authorized PHP delivery. The Chromium fixture holds a subsequent real segment request at the browser network boundary until frames decode, withdraws synthetic consent through the isolated CLI while playback is active, then releases the original request unchanged. It requires actual PHP HTTP 404, paused playback, cleared source and terminal unavailable status. Subsequent gallery, playlist and segment denial is checked independently. This cannot recall bytes already delivered to the browser. Firefox/Safari on actual hosts, real provider and merchant acceptance remain open. CI verification is pending.
+
+---
+
+## Gate 8 — installed Pro runtime custody (development)
+
+The disposable license-selected Pro HTTP fixture now provisions the exact pinned HLS.js distribution outside public/, checks administrator-only and logged-out denial, authenticated exact-byte response and private/no-store/same-origin headers, rejects same-length tampering and nonprivate file modes, and checks that a pending member still receives an empty library. This tests actual installed application runtime delivery, not video entitlement or full browser playback. CI and real-host acceptance remain outstanding.
+
+---
+
+## Gate 8 — Pro edition browser parity (development)
+
+The dedicated disposable Pro fixture installs from the same application through the universal installer using a synthetic Pro SKU and an authenticated loopback capability agent, despite a misleading Lite hint. It verifies the persisted edition and actual Pro administrator navigation, applies additive setup through HTTP, publishes a synthetic home page and reuses the real Chromium editor persistence test. No production issuer, external VPS, approved payment provider or live media certification is claimed. This is pending CI acceptance.
+
+---
+
+## Gate 8 — browser editor persistence (development)
+
+The disposable authenticated Chromium test now adds text and columns through the actual front-end editor and saves through its PHP form. A separate scenario uploads a synthetic private PNG through the existing HTTP fixture, then inserts it through the actual image library, exercises browser mouse-driven pointer capture for placement and resizing, saves and reloads the SQL-backed draft, and checks that the private image remains inaccessible publicly. These tests are CI candidates, not a real-host Lite/Pro acceptance or production certification.
+
+---
+
+## Gate 8 — authenticated browser acceptance (development)
+
+The disposable MySQL HTTP integration optionally runs `AC_TEST_GATE8_BROWSER=1` using Node 22 and local Chromium. It navigates actual authenticated account, creator workspace and owner tier routes at 320, 390, 768 and 1280 pixels, checks real headings, form labels, member overflow, private draft filtering, anonymous refusal and keyboard activation of the shared skip link. Synthetic session cookies are passed privately over stdin to a fresh browser profile, never logged. All main landmarks are explicitly programmatically focusable. This covers real application rendering on a disposable loopback Lite installation, not real cPanel/VPS hosting, Pro purchase/playback, Firefox/Safari or a manual accessibility audit. Production Gate 8 remains open.
+
+---
+
 ## Fail-closed commercial release authorization (development)
 
 `ReleaseReadiness::productionReady()` explicitly denies authorization until independent external signoff verification is implemented; an accidentally empty checklist cannot approve launch. `scripts/release-check.php` now requires CLI execution, rejects unexpected arguments, and reports an empty checklist as blocked. Regression coverage checks both CLI outputs, unsupported arguments and an isolated empty-checklist fixture. This is a release-control hardening change, not external acceptance or production authorization; all ten workstreams remain open.
@@ -186,7 +342,7 @@ The website page builder now links to a private `/admin/page/preview?id=ID` endp
 
 New private, unreviewed draft actions support title edits, preparation of future tier assignments and **individual pending-image rejection**. Moderator and admin authorization, CSRF, locked draft/asset status checks and stale-edit rejection remain mandatory. Rejection removes preview eligibility but retains protected file records for lawful review; it does not delete evidence. Moderators may read an escaped, bounded decision history for a selected content ID, and may choose pending drafts by name for staging/roster setup.
 
-The membership catalog UI `/admin/tiers` creates and renames names and stable IDs only. All new catalog rows start `is_active=0` to avoid accidental paid entitlement authorization. Draft tier assignment is preparatory and **does not** switch visibility, approve the draft, create a member subscription, confirm payment or charge a card. Only approved adult-content merchant integration and separately reviewed provider fulfillment could justify future activation. The four Cajun Web Pro *software license SKUs* and the one Lite/Pro installer are unrelated and unchanged.
+The membership catalog UI `/admin/tiers` creates and renames names and stable IDs only. All new catalog rows start `is_active=0` to avoid accidental paid entitlement authorization. Draft tier assignment is preparatory and **does not** switch visibility, approve the draft, create a member subscription, confirm payment or charge a card. Only approved adult-content merchant integration and separately reviewed provider fulfillment could justify future activation. The six Cajun Web Pro *software license SKUs* and the one Lite/Pro installer are unrelated and unchanged.
 
 Workstreams #3, #4, #5, #8 and #10 remain open. Do not count these interface and local test contracts as production payment, identity/consent, content-publication or real-host acceptance.
 
@@ -194,13 +350,13 @@ Workstreams #3, #4, #5, #8 and #10 remain open. Do not count these interface and
 
 ## Legacy image-byte and metadata audit safeguard (development only)
 
-Member gallery bytes, moderator draft previews and public decorative images now undergo an additional MIME, size and conservative metadata-container verification at delivery. This protects against old image records that were written before upload screening existed, but it does not turn synthetic approvals into genuine entitlement or legal consent. Operators can request a non-mutating, privacy-preserving scan with `php scripts/audit-private-media.php --metadata --json`. The opt-in scan reviews at most 100 existing media files / 64 MiB, and reports `metadata_rejected` or `metadata_truncated` rather than exposing private filenames or silently deleting media. An incomplete scan is not a green release signal. Workstreams #3, #5, #9 and #10 remain open for real providers, full rights/retention lifecycle, safe re-encoding/malware scanning, actual host permission testing and independent certification.
+Member gallery bytes, moderator draft previews and public decorative images now undergo an additional MIME, size and conservative metadata-container verification at delivery. This protects against old image records that were written before upload screening existed, but it does not turn synthetic approvals into genuine entitlement or legal consent. Operators can request a non-mutating, privacy-preserving scan with `php scripts/audit-private-media.php --metadata --json`. The opt-in scan reviews at most 100 existing media files / 64 MiB, and reports `metadata_rejected` or `metadata_truncated` rather than exposing private filenames or silently deleting media. An incomplete scan is not a green release signal. Workstreams #3, #5, #9 and #10 remain open for real providers, full rights/retention lifecycle, approved malware/content scanning, actual host permission testing and independent certification.
 
 ---
 
-## Metadata-bearing image intake protection — development only
+## Metadata-bearing image intake protection — development history
 
-The private-draft and Design Studio HTTP image upload paths now reject common EXIF/GPS/XMP/ICC text and unsupported PNG/JPEG/WebP metadata/container structures before storing bytes. Image content is **not** transcoded or scrubbed: callers must submit a metadata-free export. Privacy-sensitive sidecars or alternative channels are not exhaustively eliminated. Private storage symlinks are refused during upload/lookup/delivery. Unit and HTTP fixtures exercise these denials, but the production acceptance obligations in workstreams #5 and #10 **remain open**, including server-supported safe media re-encoding and malware scanning, independent provider/performer rights review, real host permission audits and lawful data-retention procedures.
+The original private-draft and Design Studio HTTP image upload paths rejected common EXIF/GPS/XMP/ICC text and unsupported PNG/JPEG/WebP metadata/container structures before storage. Private creator/moderation intake now supersedes that original behavior with mandatory decode/re-encode normalization; Design Studio decorative assets retain the conservative reject policy because they have a separate public-asset lifecycle. Delivery still rechecks strict containers, and private storage symlinks remain refused. Privacy-sensitive sidecars or alternative channels are not exhaustively eliminated. Workstreams #5 and #10 remain open for approved malware/content scanning, independent provider/performer rights review, real-host permission audits and lawful retention procedures.
 
 ---
 
@@ -219,11 +375,11 @@ Both intentionally exit nonzero while production is not certified. Never bypass 
 
 | # | Workstream | Development progress | Acceptance evidence still needed |
 |---|---|---|---|
-| 1 | Cajun Web Pro software sales/licensing | Four exact license SKUs, one installer, domain-bound edition checks and local subscription simulations | Owner-approved catalog products/pricing, real staging entitlements, sandbox checkout/renewal/cancel/failure, correct domain/SKU rejections |
+| 1 | Cajun Web Pro software sales/licensing | Six exact license SKUs, one installer, domain-bound edition/term checks and local monthly/annual subscription simulations | Owner-approved catalog products/pricing, six real staging entitlements, monthly and annual sandbox checkout/renewal/cancel/failure/restoration/switching, correct domain/SKU rejections |
 | 2 | Lite cPanel and Pro VPS | Capability-aware browser installer, CLI host preflight and HTTPS private-path checks | Two real isolated disposable hosts, actual DNS/TLS/Apache document root and installed Lite/Pro, Pro background service proof, failed-host rejection |
 | 3 | Identity and performer consent | Signed assertion contract, private hashed evidence receipts, default-deny performer roster and admin evidence summary | Contracted age/identity provider integration, performer consent and records policy, actual provider lifecycle, jurisdictional legal review |
 | 4 | Member billing | Verified-event inbox and conflict-replay-denying MySQL test; paid access policy defaults to deny | Approved processor, provider-specific signed webhooks, active subscriptions, renewal, refund, dispute, chargeback, settlement and cancellation |
-| 5 | Private creator content | Quarantined draft/report/moderation foundation, admin-only pending draft image uploads and moderator-only review previews, protected media, entitled member library and guarded gallery detail with per-image authorization | Controlled uploader, permissioned review/publish/takedown, full content state lifecycle, media scanning and lawful verification |
+| 5 | Private creator content | Controlled private creator/admin image/video intake, normalization/processing, signed exact-evidence scanner ledgers, separate owner/admin review, fail-closed first publication and quarantine restoration, retained takedowns, protected media and entitled gallery delivery | Contracted approved scanner/provider acceptance, complete gallery/evidence retention lifecycle, lawful retention/notice/appeal operations and real-host acceptance |
 | 6 | Pro video/streaming | Narrow signed HMAC jobs, replay-conflict protected receipt and agent preflight | Production FFmpeg worker/queues, secure segmented playback, live streaming, authorization expiration, VPS load/soak tests |
 | 7 | Add-ons and updates | Signed data-only packages, edition compatibility, paid module recovery and non-mutating signed update compatibility preview | Trusted execution API/sandbox design, signed version updates with tested rollback and migration compatibility |
 | 8 | Design and member UX | Responsive admin, design studio, draft pages, member accounts and private library | Complete page builder, tier/creator dashboard, usable mobile/accessibility and cross-browser acceptance |
@@ -275,7 +431,7 @@ The audit is deliberately **non-mutating** and fails with a nonzero exit code if
 
 ## Commercial acceptance snapshot — 2026-11-29 (development only)
 
-The release workstream matrix reflects merged code and **does not** promote any launch gate to passed. Recent Gate 1/2 changes include four-product CWP staging audit evidence freshness, strict HTTPS credential admission behind proxies, private installer file/lock custody and real Apache hidden-source denials. All four product grants remain synthetic; real issuer catalog, customer payments and hosting are **not accepted**.
+The release workstream matrix reflects code-side development and **does not** promote any launch gate to passed. Gate 1 now requires six-product CWP staging audit v3 evidence, while Gate 2 retains strict HTTPS credential admission behind proxies, private installer file/lock custody and real Apache hidden-source denials. All six product grants remain synthetic; real issuer catalog, customer payments and hosting are **not accepted**.
 
 Gate 6 now includes private signed receipt replay/audit reads pinned to a stable single-link inode and a single-link local Pro worker/source-maintenance barrier (PRs #97–98). These are tested local process boundaries, **not** proof of external FFmpeg, SQL writers or remote-node shutdown. Gate 7 includes merged data-only package retirement/removal HTTP tests, dependency contracts and signed information-extension settings migration (PRs #76–80). Arbitrary executable PHP add-ons remain unsupported until independently isolated, reviewed and certified.
 
@@ -283,4 +439,13 @@ Gate 6 also includes the later verified private Pro video binding and internal e
 
 Gate 9 includes separately authenticated signed ZIPs, exact installed-source file/directory custody, private staging, offline full and partial interruption rehearsals with exact inverse validation (PRs #89–93), owner-private secret publication, and encrypted archive hardlink/parent custody enforced at the common stream boundary (PRs #94–96). These tests never perform live source activation; an in-process interrupted rehearsal is not a real power-loss recovery drill. Signed database contract review is not SQL migration rollback, and a private backup is not proof of offsite replication.
 
-**External acceptance remains mandatory:** one genuine CWP staging key for each of the four products and negative controls; live Lite cPanel and Pro VPS host tests; approved payment and age/performer identity providers; independent security/privacy/compliance/accessibility review; real-host encrypted restore drill and offsite recovery key; complete source/DB/worker quiescence and crash-safe cutover/rollback; and explicit owner release approval. The matrix and \`scripts/release-check.php\` intentionally remain fail-closed at **10/10 open**.
+**External acceptance remains mandatory:** one genuine CWP staging key for each of the six products and negative controls; monthly and annual sandbox lifecycle and plan-switch evidence; live Lite cPanel and Pro VPS host tests; approved payment and age/performer identity providers; independent security/privacy/compliance/accessibility review; real-host encrypted restore drill and offsite recovery key; complete source/DB/worker quiescence and crash-safe cutover/rollback; and explicit owner release approval. The matrix and \`scripts/release-check.php\` intentionally remain fail-closed at **10/10 open**.
+
+## Gate 6 worker lifecycle and storage-policy evidence — 2026-12-01
+
+The shipped creator-video CLI now has a stable owner-private lifetime lock, a durable fail-closed drain marker/status/resume command and reviewable hardened systemd one-job service/timer templates. Synthetic tests prove that drain request does not falsely report an active job as stopped, new cooperating invocations are refused, quiescence requires lock release and invalid markers cannot be resumed. This is a local application boundary only; the report permanently denies queued-job drain, DB quiescence, external-worker quiescence and production readiness. A real restricted VPS deployment with monitoring, crash/forced-stop drills, load measurements and independent FFmpeg/source/DB coordination remains mandatory.
+
+The default-off buyer-scoped purchase/refund/chargeback ledger and bounded verified MP4 range controller are existing implementation evidence, not a live checkout or registered production route. Gate 6 still needs an approved payment adapter and real download acceptance. Google Drive cannot be accepted for this product under its current sexually-explicit-content and CDN policies; the owner must select and contractually validate a content-permitted object store. No commercial gate is promoted: **10/10 remain open**.
+## Gate 5 — creator evidence-retention holds (development evidence)
+
+Additive m31 records one active owner/admin hold per creator-owned content record and retains release history plus transition audits. The protected moderation UI exposes the explicit hold boundary, while a read-only inventory counts holds, reports, blocking takedowns, media, performers and raw video inputs. It can never authorize erasure: external policy and jurisdictional review remain false. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved legal policy, notice/appeal handling, provider-aware crash-safe disposition and external acceptance remain absent. Gate 5 remains OPEN; all ten gates remain OPEN.

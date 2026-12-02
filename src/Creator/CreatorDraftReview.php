@@ -10,8 +10,9 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Local text-only creator draft handoff: submit, request changes, reject.
- * IMPORTANT: no "approve", no publish, no media, no age or consent flags.
+ * Local creator draft handoff: submit, withdraw, request changes, reject.
+ * IMPORTANT: no "approve" or publish transition and no age/consent flags.
+ * Withdrawal may only make mapped published content more restrictive.
  */
 final class CreatorDraftReview
 {
@@ -73,7 +74,9 @@ final class CreatorDraftReview
     }
 
     /**
-     * Withdraw an undecided private submission for further editing.
+     * Withdraw an undecided submission for further editing. If a separately
+     * approved mapped gallery was published while the plan remained submitted,
+     * quarantine it first so editable text cannot diverge from live content.
      * This never deletes audit/evidence and cannot undo moderator decisions.
      */
     public function withdraw(int $memberId,int $draftId,int $expectedRevision): void
@@ -102,6 +105,28 @@ final class CreatorDraftReview
             }
             if ((int)$draft['revision']!==$expectedRevision) {
                 throw new RuntimeException('Draft changed; reload your workspace.');
+            }
+            if (CreatorMediaSchema::installed($this->pdo)) {
+                $q=$this->pdo->prepare('SELECT c.id,c.status FROM ac_creator_content x
+                    JOIN ac_content c ON c.id=x.content_id
+                    WHERE x.creator_draft_id=? LIMIT 1 FOR UPDATE');
+                $q->execute([$draftId]);
+                $content=$q->fetch(PDO::FETCH_ASSOC);
+                if (is_array($content) && $content['status']==='published') {
+                    $contentId=(int)$content['id'];
+                    $this->pdo->prepare("UPDATE ac_content
+                        SET status='quarantined',review_status='pending' WHERE id=?")
+                        ->execute([$contentId]);
+                    $this->pdo->prepare("UPDATE ac_media SET review_status='pending'
+                        WHERE content_id=? AND review_status<>'rejected'")
+                        ->execute([$contentId]);
+                    $this->pdo->prepare('INSERT INTO ac_moderation_actions
+                        (content_id,report_id,actor_id,action,note,created_at)
+                        VALUES (?,NULL,?,?,?,UTC_TIMESTAMP())')->execute([
+                            $contentId,$memberId,'creator_plan_withdrawn',
+                            'Creator withdrew the submitted plan; mapped publication was quarantined for re-review.',
+                        ]);
+                }
             }
             $this->pdo->prepare("UPDATE ac_creator_drafts SET
                 status='private',review_note='',revision=revision+1,

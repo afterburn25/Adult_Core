@@ -98,7 +98,7 @@ final class SourceTransitionRehearsal
             // Only runtime files, never web installer, customer config, modules
             // or the original signed stages, enter the disposable copy.
             foreach ($prior as $path => $sha) {
-                self::copySigned($old . '/' . $path, $scratch, $path, $sha, false);
+                self::copySigned($old . '/' . $path, $scratch, $path, $sha, null);
             }
             self::verifyInventory($scratch, $prior);
             $applied = [];
@@ -114,14 +114,14 @@ final class SourceTransitionRehearsal
                         || is_link($scratch . '/' . $path)) {
                         throw new RuntimeException('Source rehearsal addition conflicts with baseline.');
                     }
-                    self::copySigned($new . '/' . $path, $scratch, $path, $next[$path], false);
+                    self::copySigned($new . '/' . $path, $scratch, $path, $next[$path], null);
                 } elseif ($operation['operation'] === 'replace') {
                     if (!isset($prior[$path])
                         || !hash_equals($prior[$path], (string)$operation['before_sha256'])) {
                         throw new RuntimeException('Source rehearsal replacement differs from baseline.');
                     }
                     self::verifyFile($scratch . '/' . $path, $prior[$path]);
-                    self::copySigned($new . '/' . $path, $scratch, $path, $next[$path], true);
+                    self::copySigned($new . '/' . $path, $scratch, $path, $next[$path], $prior[$path]);
                 } else {
                     throw new RuntimeException('Unexpected signed source operation.');
                 }
@@ -154,13 +154,11 @@ final class SourceTransitionRehearsal
                 self::verifyFile($scratch . '/' . $path, $next[$path]);
                 if ($operation['inverse'] === 'remove_added_file'
                     && !isset($prior[$path]) && $operation['operation'] === 'add') {
-                    if (!unlink($scratch . '/' . $path)) {
-                        throw new RuntimeException('Cannot remove added rehearsal source.');
-                    }
+                    RehearsalSourceMutation::remove($scratch,$path,$next[$path]);
                     self::pruneEmptyDirectories($scratch, dirname($scratch . '/' . $path));
                 } elseif ($operation['inverse'] === 'restore_baseline_file'
                     && $operation['operation'] === 'replace' && isset($prior[$path])) {
-                    self::copySigned($old . '/' . $path, $scratch, $path, $prior[$path], true);
+                    self::copySigned($old . '/' . $path, $scratch, $path, $prior[$path], $next[$path]);
                 } else {
                     throw new RuntimeException('Rehearsal rollback inverse is inconsistent.');
                 }
@@ -263,15 +261,15 @@ final class SourceTransitionRehearsal
             if (!chmod($scratch,0700)) throw new RuntimeException('Cannot secure recovery rehearsal.');
             foreach ($mixed as $path=>$sha) {
                 $stage = in_array($path,$inverse,true) ? $new : $old;
-                self::copySigned($stage.'/'.$path,$scratch,$path,$sha,false);
+                self::copySigned($stage.'/'.$path,$scratch,$path,$sha,null);
             }
             self::verifyInventory($scratch,$mixed);
             foreach ($inverse as $path) {
                 self::verifyFile($scratch.'/'.$path,$next[$path]);
                 if (isset($prior[$path])) {
-                    self::copySigned($old.'/'.$path,$scratch,$path,$prior[$path],true);
+                    self::copySigned($old.'/'.$path,$scratch,$path,$prior[$path],$next[$path]);
                 } else {
-                    if (!unlink($scratch.'/'.$path)) throw new RuntimeException('Cannot reverse disposable addition.');
+                    RehearsalSourceMutation::remove($scratch,$path,$next[$path]);
                     self::pruneEmptyDirectories($scratch,dirname($scratch.'/'.$path));
                 }
             }
@@ -312,47 +310,9 @@ final class SourceTransitionRehearsal
     }
 
     private static function copySigned(
-        string $source, string $root, string $relative, string $expected, bool $replace
+        string $source, string $root, string $relative, string $expected, ?string $before
     ): void {
-        $sourceData = SourceStageVerifier::inspectPrivateFile($source, SourceArchive::MAX_ENTRY_BYTES);
-        if (!hash_equals($expected, $sourceData['sha256'])) {
-            throw new RuntimeException('Source stage changed before rehearsal copy.');
-        }
-        $parts = explode('/', $relative);
-        $name = array_pop($parts);
-        $destinationParent = $root;
-        foreach ($parts as $part) {
-            $destinationParent .= '/' . $part;
-            if (!is_dir($destinationParent)) {
-                if (file_exists($destinationParent) || is_link($destinationParent)
-                    || !@mkdir($destinationParent, 0700)) {
-                    throw new RuntimeException('Rehearsal directory conflicts with signed path.');
-                }
-            }
-            if (is_link($destinationParent)) {
-                throw new RuntimeException('Rehearsal directory became a symlink.');
-            }
-        }
-        $dest = $destinationParent . '/' . $name;
-        if ((!$replace && (file_exists($dest) || is_link($dest)))
-            || ($replace && (!is_file($dest) || is_link($dest)))) {
-            throw new RuntimeException('Rehearsal destination is not in the expected state.');
-        }
-        $temporary = $destinationParent . '/.ac-rehearsal-' . bin2hex(random_bytes(12));
-        try {
-            if (!copy($source, $temporary) || !chmod($temporary, 0600)) {
-                throw new RuntimeException('Cannot copy source into disposable rehearsal.');
-            }
-            self::verifyFile($temporary, $expected);
-            if (!rename($temporary, $dest)) {
-                throw new RuntimeException('Cannot commit disposable source copy.');
-            }
-        } finally {
-            if (file_exists($temporary) || is_link($temporary)) @unlink($temporary);
-        }
-        self::verifyFile($dest, $expected);
-        // The stage must still hold the same signed bytes after copying.
-        self::verifyFile($source, $expected);
+        RehearsalSourceMutation::write($source,$root,$relative,$expected,$before);
     }
 
     /** @param array<string,string> $expected */

@@ -737,6 +737,8 @@ try {
             &&hash_file('sha256',$firstTarget)===$byPath[$first]['after_sha256']
             &&file_get_contents($journalPath)===$original,
             'Authenticated recovery rehearsal reverses only disposable copy and verifies baseline');
+        $reject(static fn()=>\AdultCore\Release\SourceTransitionJournal::review('rollback-static-step',$installed,$coord,$token,$previousStage,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted,true),'Executable transition cannot use static rollback');
+        $reject(static fn()=>\AdultCore\Release\SourceTransitionJournal::review('forward-static-step',$installed,$coord,$token,$previousStage,$stage,$baseline,$oldJson,$oldSig,$candidate,$newJson,$newSig,$trusted,true),'Executable transition cannot use static forward step');
         $reject(static fn()=>$journal('cancel',$token),'Partially changed source cannot cancel prepared journal');
         $reject(static fn()=>$journal('inspect-interruption',str_repeat('0',64)),'Wrong lease cannot inspect recovery');
         file_put_contents($journalPath,'broken');
@@ -765,6 +767,101 @@ try {
     \AdultCore\Release\SourceOperationLease::release($installed,$coord,$token);
     $check(file_get_contents($installed.'/VERSION')===$oldVersion&&file_get_contents($installed.'/config/license.php')===$customerBefore,'Journal lifecycle never changes runtime or license');
 
+    // A separate signed candidate changes only existing public assets and
+    // VERSION; no PHP or database-contract changes are permitted.
+    $staticZip=$tmp.'/static-next.zip';copy($baseline,$staticZip);
+    $zip=new ZipArchive();if($zip->open($staticZip)!==true)throw new RuntimeException('Static fixture ZIP missing.');
+    $zip->addFromString('VERSION',"0.8.12-static-dev\n");
+    $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->addFromString('public/assets/preflight-new.css','/* static addition */');
+    $zip->setExternalAttributesName('public/assets/preflight-new.css',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->addFromString('public/assets/style.css','/* changed static fixture */');
+    $zip->setExternalAttributesName('public/assets/style.css',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->close();
+    $staticJson=SourceArchive::manifestJson($staticZip);
+    openssl_sign($staticJson,$staticSigBytes,$key,OPENSSL_ALGO_SHA256);
+    $staticSig=base64_encode($staticSigBytes);$staticStage=$tmp.'/static-stage';
+    SourceStage::prepare($installed,$staticZip,$staticJson,$staticSig,$trusted,$staticStage);
+    $staticLease=\AdultCore\Release\SourceOperationLease::acquire($installed,$coord);
+    $staticToken=$staticLease['release_token'];
+    \AdultCore\Release\SourceUpdateMaintenance::begin($installed,$coord,$staticToken);
+    $staticJournal=static fn(string $action,bool $confirm=false)=>\AdultCore\Release\SourceTransitionJournal::review(
+        $action,$installed,$coord,$staticToken,$previousStage,$staticStage,$baseline,$oldJson,$oldSig,
+        $staticZip,$staticJson,$staticSig,$trusted,$confirm
+    );
+    $staticJournal('prepare');
+    $staticReceipt=file_get_contents($journalPath);
+    $reject(static fn()=>$staticJournal('forward-static-step'),'No forward step without explicit static-serving stop acknowledgment');
+    foreach(['public/assets/preflight-new.css','public/assets/style.css','VERSION'] as $index=>$expected){
+        $step=$staticJournal('forward-static-step',true);
+        $check($step['applied_path']===$expected&&$step['applied_operations_observed']===$index+1
+            &&$step['journal_authenticated']===true&&$step['read_only']===false
+            &&$step['ready_for_activation']===false&&$step['maintenance_retained']===true
+            &&hash_file('sha256',$installed.'/'.$expected)===hash_file('sha256',$staticStage.'/'.$expected)
+            &&file_get_contents($journalPath)===$staticReceipt,
+            'One exact forward operation per invocation with VERSION last');
+    }
+    $reject(static fn()=>$staticJournal('forward-static-step',true),'Completed candidate cannot apply another step');
+    $reject(static fn()=>$staticJournal('cancel'),'Candidate cannot cancel prepared receipt');
+    $reject(static fn()=>\AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$staticToken),'Fully applied candidate remains blocked until separately verified recovery');
+    $reject(static fn()=>$staticJournal('rollback-static-step'),'No rollback without explicit static-serving stop acknowledgment');
+    $check($staticJournal('inspect-interruption')['observed_source_state']==='candidate','Fully applied signed static transition recognized');
+    foreach(['VERSION','public/assets/style.css','public/assets/preflight-new.css'] as $index=>$expected){
+        $step=$staticJournal('rollback-static-step',true);
+        $check($step['reversed_path']===$expected&&$step['applied_operations_observed']===2-$index
+            &&$step['maintenance_retained']===true&&file_get_contents($journalPath)===$staticReceipt,
+            'One exact inverse per invocation, receipt and maintenance retained');
+    }
+    $check($staticJournal('inspect-interruption')['observed_source_state']==='baseline'
+        &&file_get_contents($installed.'/VERSION')===$oldVersion
+        &&!file_exists($installed.'/public/assets/preflight-new.css')
+        &&hash_file('sha256',$installed.'/public/assets/style.css')===hash_file('sha256',$previousStage.'/public/assets/style.css')
+        &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Static rollback restores all baseline bytes without touching customer config');
+    $staticJournal('cancel');
+    \AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$staticToken);
+    \AdultCore\Release\SourceOperationLease::release($installed,$coord,$staticToken);
+
+    // Repeat the exact static-only transition and finalize only after the
+    // complete candidate (including VERSION last) is independently observed.
+    $finalLease=\AdultCore\Release\SourceOperationLease::acquire($installed,$coord);
+    $finalToken=$finalLease['release_token'];
+    \AdultCore\Release\SourceUpdateMaintenance::begin($installed,$coord,$finalToken);
+    $finalJournal=static fn(string $action,bool $confirm=false)=>\AdultCore\Release\SourceTransitionJournal::review(
+        $action,$installed,$coord,$finalToken,$previousStage,$staticStage,$baseline,$oldJson,$oldSig,
+        $staticZip,$staticJson,$staticSig,$trusted,$confirm
+    );
+    $finalJournal('prepare');
+    $reject(static fn()=>$finalJournal('finalize-static-transition',true),
+        'Baseline cannot finalize as the candidate');
+    foreach(['public/assets/preflight-new.css','public/assets/style.css','VERSION'] as $expected)
+        $check($finalJournal('forward-static-step',true)['applied_path']===$expected,
+            'Second static transition follows the same authenticated order');
+    $reject(static fn()=>$finalJournal('finalize-static-transition'),
+        'Finalization requires explicit static-serving stop acknowledgment');
+    $reject(static fn()=>\AdultCore\Release\SourceTransitionJournal::review(
+        'finalize-static-transition',$installed,$coord,str_repeat('0',64),$previousStage,$staticStage,
+        $baseline,$oldJson,$oldSig,$staticZip,$staticJson,$staticSig,$trusted,true
+    ),'Wrong lease cannot finalize complete candidate');
+    $finalized=$finalJournal('finalize-static-transition',true);
+    $check($finalized['static_transition_finalized']===true
+        &&$finalized['observed_source_state']==='candidate'
+        &&$finalized['candidate_source_verified']===true
+        &&$finalized['prepared_receipt_retained']===false
+        &&$finalized['maintenance_retained']===true
+        &&$finalized['database_migrations_executed']===false
+        &&$finalized['database_rollback_verified']===false
+        &&$finalized['production_ready']===false
+        &&!file_exists($journalPath)
+        &&(new \AdultCore\Installer\InstallationGate($installed))->status()===\AdultCore\Installer\InstallationGate::SOURCE_UPDATE_MAINTENANCE,
+        'Complete exact static candidate alone releases receipt while maintenance remains fail closed');
+    \AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$finalToken);
+    \AdultCore\Release\SourceOperationLease::release($installed,$coord,$finalToken);
+    $check(file_get_contents($installed.'/VERSION')==="0.8.12-static-dev\n"
+        &&hash_file('sha256',$installed.'/public/assets/style.css')===hash_file('sha256',$staticStage.'/public/assets/style.css')
+        &&hash_file('sha256',$installed.'/public/assets/preflight-new.css')===hash_file('sha256',$staticStage.'/public/assets/preflight-new.css')
+        &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Finalized static-only source can reopen without touching customer configuration');
     echo "Passed {$checks} signed runtime source, rollback material and private staging verification checks.\n";
 } finally {
     $remove($tmp);

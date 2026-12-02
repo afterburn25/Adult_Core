@@ -10,6 +10,21 @@ final class HostInspector
     {
     }
 
+    /** Pro media custody requires a real, owner-only, writable storage root. */
+    public static function privateProStorageReady(string $root): bool
+    {
+        $storage = $root.'/storage';
+        clearstatcache(true, $storage);
+        $info = @lstat($storage);
+        $canonical = realpath($storage);
+        $public = realpath($root.'/public');
+        return is_array($info) && ($info['mode'] & 0170000) === 0040000
+            && ($info['mode'] & 0077) === 0 && ($info['mode'] & 0700) === 0700
+            && $canonical !== false && $public !== false
+            && $canonical !== $public && !str_starts_with($canonical,$public.'/')
+            && is_writable($storage);
+    }
+
     /**
      * @return array{capabilities: list<string>, checks: list<array{name: string, pass: bool, detail: string}>}
      */
@@ -30,6 +45,9 @@ final class HostInspector
         $check('openssl', 'OpenSSL extension', extension_loaded('openssl'), 'Required for secure cryptographic operations.');
         $check('fileinfo', 'Fileinfo extension', extension_loaded('fileinfo'), 'Required for media-type checks.');
         $check('sessions', 'PHP session extension', extension_loaded('session'), 'Required for the browser installer and user sessions.');
+        $check('image_normalization', 'GD JPEG/PNG/WebP image normalization',
+            \AdultCore\Media\PrivateMedia::normalizationAvailable(),
+            'Optional for private still-image intake; uploads stay disabled when complete decode/re-encode support is absent.');
         $check('phar_zip', 'PHP Phar ZIP archive support', class_exists(\PharData::class) && extension_loaded('phar'), 'Optional for installing signed add-on/theme ZIPs; does not block the core installation.');
 
         // Writable is not sufficient: a symlinked private directory can route

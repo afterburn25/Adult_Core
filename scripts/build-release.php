@@ -68,7 +68,8 @@ try {
             $files[$name] = true;
         }
     }
-    foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION'] as $name) {
+    foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
+        'config/media-scan.example.php','config/creator-video-scan.example.php'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             if (!$zip->addFile($root.'/'.$name, $name)) {
                 throw new RuntimeException('Could not add top-level release file.');
@@ -85,7 +86,7 @@ try {
         'src/Capability/PublicRootSafety.php', 'src/Membership/MemberLibrary.php',
         'src/Membership/TierCatalog.php', 'src/Http/TierController.php',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Http/StaffController.php',
-        'public/assets/page-editor.js', 'public/assets/private-hls-loader.js',
+        'public/assets/page-editor.js', 'public/assets/private-hls-loader.js', 'public/assets/private-hls-player.js', 'public/assets/private-hls-member.js', 'src/Pro/HlsBrowserRuntime.php',
         'src/Member/MemberDirectory.php',
         'src/Member/MemberSafetySchema.php','src/Member/LocalMemberSafety.php',
         'src/Member/MemberPasswordChange.php','src/Member/MemberSessionRevocation.php',
@@ -100,18 +101,35 @@ try {
         'src/Creator/CreatorSchema.php','src/Creator/LocalCreators.php',
         'src/Creator/CreatorReviewSchema.php','src/Creator/CreatorDraftReview.php',
         'src/Creator/CreatorFeedbackSchema.php','src/Creator/CreatorFeedbackHistory.php',
+        'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
+        'src/Creator/CreatorTakedownSchema.php','src/Creator/CreatorTakedownCases.php',
+        'src/Creator/CreatorVideoSchema.php','src/Creator/CreatorVideoIntake.php','src/Creator/PrivateVideoIntakeStorage.php',
+        'src/Creator/CreatorVideoJobSchema.php','src/Creator/CreatorVideoJobQueue.php',
+        'src/Creator/CreatorVideoWorkerLifecycle.php',
+        'src/Creator/CreatorVideoProcessingSchema.php','src/Creator/CreatorVideoProcessor.php',
+        'src/Creator/CreatorVideoReviewSchema.php','src/Creator/SignedCreatorVideoScan.php',
+        'src/Creator/CreatorVideoRegistrationSchema.php','src/Creator/CreatorVideoRegistration.php','src/Creator/CreatorVideoModeration.php',
+        'src/Creator/CreatorEvidenceRetentionSchema.php','src/Creator/CreatorEvidenceRetention.php',
+        'src/Creator/CreatorVideoManifestVerifier.php','src/Creator/CreatorVideoReview.php',
+        'src/Http/CreatorVideoScanWebhookController.php',
+        'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
+        'src/Moderation/MediaScanRegistry.php','src/Http/MediaScanWebhookController.php',
+        'config/media-scan.example.php','config/creator-video-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md','docs/CREATOR_EVIDENCE_RETENTION.md',
+        'docs/CREATOR_VIDEO_INTAKE.md','docs/CREATOR_VIDEO_JOBS.md','docs/CREATOR_VIDEO_PROCESSING.md',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php',
         'src/Membership/MemberSubscriptionSummary.php',
         'src/Moderation/ModerationRepository.php','src/Licensing/LicenseManager.php',
         'src/Support/ReleaseReadiness.php', 'src/Support/ReleaseMilestones.php', 'src/Package/AdminInfoExtension.php', 'src/Package/ExtensionPredicate.php', 'src/Package/ProGuestPackage.php', 'src/Package/ProGuestProtocol.php', 'src/Package/ProGuestSocketTransport.php', 'src/Package/ProGuestCapabilityProbe.php', 'scripts/probe-pro-guest.php', 'examples/pro-guest/adult-core-guest.socket', 'examples/pro-guest/adult-core-guest-instance.service.template', 'scripts/pro-extension-wasm-worker.py', 'src/Package/DependencyVersions.php',
-        'src/Release/SourceArchive.php', 'src/Release/SourceDelta.php', 'src/Release/SourceStage.php', 'src/Release/SourceStageVerifier.php', 'src/Release/SourceUpdatePreflight.php', 'src/Release/SourceRollbackReadiness.php', 'src/Release/SourceTransitionJournal.php', 'src/Release/SourceTransitionRehearsal.php', 'src/Release/RuntimeSourceStage.php', 'src/Release/RuntimeSourceStageVerifier.php', 'src/Release/SourceOperationLease.php', 'src/Release/SourceUpdateMaintenance.php', 'src/Release/SourceHttpRequestLock.php', 'src/Release/BackupMaintenanceAdmission.php', 'src/Release/SourceBackupEvidence.php', 'src/Release/InstalledMigrationLedger.php', 'src/Release/SignedCandidateDbContract.php', 'src/Release/SourceMaintenanceDatabaseEvidence.php', 'src/Release/ConsoleRecoveryGuard.php', 'src/Database/ProvisioningLock.php', 'src/Database/release-schema-contract.json', 'src/Release/SignedManifest.php',
-        'scripts/preview-source-update.php', 'scripts/stage-source-release.php', 'scripts/verify-source-stage.php', 'scripts/preflight-source-transition.php', 'scripts/check-source-rollback-material.php', 'scripts/source-transition-journal.php', 'scripts/rehearse-source-transition.php', 'scripts/stage-runtime-source.php', 'scripts/verify-runtime-stage.php', 'scripts/source-operation-lease.php', 'scripts/source-http-maintenance.php', 'scripts/check-update-backup.php', 'scripts/check-installed-migrations.php', 'scripts/check-source-maintenance-db.php', 'scripts/review-candidate-schema.php', 'scripts/audit-pro-job-inbox.php', 'scripts/check-pro-source-receipts.php', 'scripts/resolve-pro-interrupted-job.php',
+        'src/Release/SourceArchive.php', 'src/Release/SourceDelta.php', 'src/Release/SourceStage.php', 'src/Release/SourceStageVerifier.php', 'src/Release/SourceUpdatePreflight.php', 'src/Release/SourceRollbackReadiness.php', 'src/Release/SourceTransitionJournal.php', 'src/Release/SourceTransitionRehearsal.php', 'src/Release/RehearsalSourceMutation.php', 'src/Release/StaticSourceRollback.php', 'src/Release/RuntimeSourceStage.php', 'src/Release/RuntimeSourceStageVerifier.php', 'src/Release/SourceOperationLease.php', 'src/Release/SourceUpdateMaintenance.php', 'src/Release/SourceHttpRequestLock.php', 'src/Release/BackupMaintenanceAdmission.php', 'src/Release/SourceBackupEvidence.php', 'src/Release/InstalledMigrationLedger.php', 'src/Release/SignedCandidateDbContract.php', 'src/Release/SourceMaintenanceDatabaseEvidence.php', 'src/Release/ConsoleRecoveryGuard.php', 'src/Database/ProvisioningLock.php', 'src/Database/release-schema-contract.json', 'src/Release/SignedManifest.php',
+        'scripts/preview-source-update.php', 'scripts/stage-source-release.php', 'scripts/verify-source-stage.php', 'scripts/preflight-source-transition.php', 'scripts/check-source-rollback-material.php', 'scripts/source-transition-journal.php', 'scripts/rehearse-source-transition.php', 'scripts/stage-runtime-source.php', 'scripts/verify-runtime-stage.php', 'scripts/source-operation-lease.php', 'scripts/source-http-maintenance.php', 'scripts/check-update-backup.php', 'scripts/check-maintenance-backup.php', 'scripts/check-installed-migrations.php', 'scripts/check-source-maintenance-db.php', 'scripts/review-candidate-schema.php', 'scripts/audit-pro-job-inbox.php', 'scripts/check-pro-source-receipts.php', 'scripts/resolve-pro-interrupted-job.php', 'scripts/process-creator-video.php', 'scripts/creator-video-worker-lifecycle.php', 'scripts/register-creator-video.php',
+        'examples/pro-worker/adult-core-creator-video.service','examples/pro-worker/adult-core-creator-video.timer','docs/CREATOR_VIDEO_WORKER.md',
         'scripts/sign-source-release.php', 'scripts/verify-source-release.php', 'scripts/recover-package-update.php', 'scripts/package-archives.php',
         'scripts/audit-cwp-staging.php', 'scripts/review-cwp-staging-reports.php', 'src/Licensing/CwpStagingAudit.php',
-        'scripts/staging-host-audit.py', 'scripts/deployment-preflight.php', 'src/Capability/DeploymentPreflight.php',
+        'scripts/staging-host-audit.py', 'scripts/verify-hls-runtime.py', 'scripts/deployment-preflight.php', 'src/Capability/DeploymentPreflight.php',
         'src/Billing/WebhookInbox.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
         'src/Media/PrivateMediaAudit.php', 'src/Media/ImageMetadataPolicy.php',
+        'src/Media/ImageNormalizer.php',
         'scripts/audit-private-media.php',
         'src/Verification/VerificationRegistry.php',
         'config/editions/lite.json', 'config/editions/pro.json',

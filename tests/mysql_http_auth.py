@@ -135,8 +135,11 @@ def main():
             ensure('Licensed admin configuration accessible', code == 200 and 'SOFTWARE-ADULT-CORE' in license_page)
             ensure('License key is never shown on admin page', 'ABCD-EF12-3456-7890' not in license_page)
             ensure('License replacement makes billing cancellation responsibilities explicit',
-                   'does not cancel an existing monthly subscription' in license_page
+                   'does not cancel an existing monthly or annual subscription' in license_page
                    and 'temporary link to the main site' in license_page)
+            ensure('Annual license term and recurring-billing boundary are shown to administrators',
+                   'Annual subscription' in license_page
+                   and 'Renewals, the paid-through date, cancellation and failed-payment recovery are managed exclusively by Cajun Web Pro' in license_page)
             license_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"', license_page)
             ensure('License changes require CSRF', license_csrf is not None)
             ensure('Manual issuer check is a separate CSRF-protected POST',
@@ -282,7 +285,13 @@ def main():
                    and '<td>Page revision protection</td><td>Installed</td>' in migrated_setup
                    and '<td>Page navigation settings</td><td>Installed</td>' in migrated_setup
                    and '<td>Private page revision history</td><td>Installed</td>' in migrated_setup
-                   and '<td>Local site identity</td><td>Installed</td>' in migrated_setup)
+                   and '<td>Local site identity</td><td>Installed</td>' in migrated_setup
+                   and '<td>Private creator media intake</td><td>Installed</td>' in migrated_setup
+                   and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup
+                   and '<td>Creator takedown notices and appeals</td><td>Installed</td>' in migrated_setup
+                   and '<td>Exact-media performer consent scopes</td><td>Installed</td>' in migrated_setup
+                   and '<td>Verified billing lifecycle storage</td><td>Installed</td>' in migrated_setup
+                   and '<td>Signed exact-byte media scanning and controlled publication</td><td>Installed</td>' in migrated_setup)
             # Two independent staff sessions ensure a suspended-and-restored
             # moderator's OLD cookie stays revoked even without an intervening
             # HTTP request while the database account was suspended.
@@ -885,6 +894,24 @@ def main():
                    and 'action="/admin/design?frontend=1"' in themed)
             code, _, cache, _=req_binary('/admin/design?frontend=1')
             ensure('Front-end workspace is private and not cacheable',code==200 and 'no-store' in cache)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                editor_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': editor_cookies, 'mode': 'editor'}),
+                    text=True, cwd=root, timeout=120, check=True)
+                code,themed=req('/admin/design?frontend=1')
+                ensure('Browser draft persisted to actual HTTP editor',
+                       code==200 and 'Gate8 browser private draft' in themed)
+                status,_,browser_live=anonymous('/')
+                ensure('Browser-created draft stays private',
+                       status==200 and 'Gate8 browser private draft' not in browser_live)
             layout_revision=re.search(r'name="layout_revision" value="(\d+)"',themed)
             ensure('Themed editor includes saved revision',layout_revision is not None)
             rev=int(layout_revision.group(1))
@@ -1071,6 +1098,21 @@ def main():
             ensure('Approved selected image served', code == 200 and 'PNG' in public_image)
             code, old_image = req('/design/asset/'+private_id)
             ensure('Old private image stays inaccessible', code == 404)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                image_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': image_cookies,
+                                      'mode': 'image-editor', 'assetId': private_id}),
+                    text=True, cwd=root, timeout=120, check=True)
+                code, _=req('/design/asset/'+private_id)
+                ensure('Private design image remains inaccessible after browser draft save',code==404)
             # Authenticated moderation: new content remains draft/private.
             code, moderation = req('/admin/moderation')
             ensure('Admin moderation queue available', code == 200 and 'Create unpublished draft' in moderation)
@@ -1181,23 +1223,21 @@ def main():
             ensure('Pending media upload requires valid admin CSRF', code == 403)
             code, _ = upload_draft(moderation_token.group(1), b'<?php echo "unsafe";')
             ensure('Pending media upload rejects non-image payload bytes', code == 422)
-            # Metadata-bearing uploaded PNGs must fail before the private
-            # storage move or media-row insertion, even for an authenticated moderator.
+            # Metadata-bearing PNGs are decoded and re-encoded before private
+            # storage; no original container bytes may pass through.
             privacy_png = sample_png()
             privacy_chunk = (struct.pack('>I', len(b'GPSComment=private')) + b'tEXt'
                              + b'GPSComment=private'
                              + struct.pack('>I', zlib.crc32(b'tEXtGPSComment=private') & 0xffffffff))
             privacy_png = privacy_png[:33] + privacy_chunk + privacy_png[33:]
             code, _ = upload_draft(moderation_token.group(1), privacy_png)
-            ensure('Private draft upload refuses PNG location/text metadata',
-                   code == 422 and 'Image contains metadata or an unsupported image structure.' in _)
-            code, _ = upload_draft(moderation_token.group(1), sample_png())
-            ensure('Valid draft image is staged privately without approval', code == 303)
+            ensure('Private draft upload normalizes metadata-bearing PNG without approval',
+                   code == 303)
             code, moderation = req('/admin/moderation')
             ensure('Admin queue shows image pending rather than approved',
                    code == 200 and 'Pending images' in moderation
                    and re.search(r'<td>'+re.escape(draft_id)
-                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending</td>',moderation,
+                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending / 0 approved</td>',moderation,
                        flags=re.DOTALL) is not None)
             pending_media_id=subprocess.check_output(
                 php_fixture+['draft-media-id',draft_id],cwd=root,text=True).strip()
@@ -1228,7 +1268,9 @@ def main():
             ensure('Moderator can privately inspect pending image with no-store headers',
                    code == 200 and preview_type.startswith('image/png')
                    and 'no-store' in preview_cache
-                   and private_preview.startswith(b'\x89PNG\r\n\x1a\n'))
+                   and private_preview.startswith(b'\x89PNG\r\n\x1a\n')
+                   and b'GPSComment=private' not in private_preview
+                   and private_preview != privacy_png)
             # Reject another staged image independently, without deleting its
             # private evidence or affecting this still-pending image.
             code, _ = upload_draft(moderation_token.group(1), sample_png())
@@ -1281,7 +1323,7 @@ def main():
             code, moderation=req('/admin/moderation')
             ensure('Only one image remains pending in draft queue',
                    code == 200 and re.search(r'<td>'+re.escape(draft_id)
-                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending</td>',moderation,
+                       +r'</td><td>Hidden safety demo</td>.*?<td>1 pending / 0 approved</td>',moderation,
                        flags=re.DOTALL) is not None)
             code, _, _, missing_preview = req_binary('/admin/moderation/image/99999999')
             ensure('Unknown draft-image preview is unavailable',
@@ -1380,6 +1422,25 @@ def main():
             ensure('Member portal has only this account subscription records',
                    'Membership records' in portal
                    and 'No membership records are linked to this account.' in portal)
+            # Lite never serves the optional browser runtime, even with a
+            # signed-in local member and a plausible-looking private file.
+            runtime_dir=root/'storage/hls-runtime'
+            runtime_dir.mkdir(mode=0o700)
+            runtime_file=runtime_dir/'hls.light.min.js'
+            runtime_file.write_bytes(b'x'*388933)
+            runtime_file.chmod(0o600)
+            try:
+                code,ctype,cache,body=req_binary('/members/hls-runtime.js')
+                ensure('Authenticated Lite runtime route returns no script bytes',
+                       code==404 and body==b'' and 'no-store' in cache)
+                code,_=req('/members/hls-runtime.js',{'action':'activate'})
+                ensure('Runtime route rejects POST',code==405)
+                code,portal=req('/members')
+                ensure('Lite member portal does not load optional runtime',
+                       code==200 and '/members/hls-runtime.js' not in portal)
+            finally:
+                runtime_file.unlink()
+                runtime_dir.rmdir()
             # Local owner controls creator tools on THIS installation.
             # No creator application, public approval or vendor signup exists.
             code, creator_admin = req('/admin/creators')
@@ -1442,6 +1503,282 @@ def main():
             ensure('Creator dashboard shows own draft counts and quota',
                    'Workspace overview' in creator_home and '1 of 50 private plan slots used' in creator_home
                    and 'Editable drafts (1)' in creator_home)
+            creator_draft_id=private_id_match.group(1)
+            ensure('Private creator draft offers pending image intake only after it exists',
+                   'enctype="multipart/form-data"' in creator_home
+                   and 'name="action" value="upload_image"' in creator_home
+                   and 'name="creator_image"' in creator_home
+                   and 'Normalize and store privately for moderation' in creator_home)
+            def upload_creator_image(csrf_value, data, revision='1'):
+                boundary='ACCreatorPrivateImageBoundary'
+                fields=[('csrf',csrf_value),('action','upload_image'),
+                        ('draft_id',creator_draft_id),('revision',revision)]
+                parts=[]
+                for field,value in fields:
+                    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; '
+                                  f'name="{field}"\r\n\r\n{value}\r\n').encode())
+                parts.append((f'--{boundary}\r\nContent-Disposition: form-data; '
+                              'name="creator_image"; filename="creator-pending.png"\r\n'
+                              'Content-Type: image/png\r\n\r\n').encode()+data+b'\r\n')
+                parts.append(f'--{boundary}--\r\n'.encode())
+                request=urllib.request.Request(
+                    f'http://127.0.0.1:{port}/members/creator',data=b''.join(parts),
+                    headers={'Content-Type':f'multipart/form-data; boundary={boundary}'})
+                try: response=opener.open(request,timeout=HTTP_TIMEOUT)
+                except urllib.error.HTTPError as err: response=err
+                with response:
+                    return response.status,response.read().decode('utf-8',errors='replace')
+            code, _=upload_creator_image('bad-csrf',sample_png())
+            ensure('Creator image intake requires member CSRF',code == 403)
+            creator_metadata=b'CreatorGPS=private'
+            creator_chunk=(struct.pack('>I',len(creator_metadata))+b'tEXt'+creator_metadata
+                           +struct.pack('>I',zlib.crc32(b'tEXt'+creator_metadata)&0xffffffff))
+            clean_creator_png=sample_png()
+            creator_metadata_png=clean_creator_png[:33]+creator_chunk+clean_creator_png[33:]
+            code, _=upload_creator_image(
+                creator_csrf.group(1),creator_metadata_png)
+            ensure('Creator image intake normalizes embedded private metadata',code == 303)
+            code, creator_home=req('/members/creator')
+            creator_content_match=re.search(r'Private media moderation record #(\d+)',creator_home)
+            ensure('Creator sees pending counts without storage paths or a public image URL',
+                   code == 200 and creator_content_match is not None
+                   and '1 pending' in creator_home and '/media/' not in creator_home
+                   and 'Nothing was approved or published.' not in creator_home)
+            creator_content_id=creator_content_match.group(1)
+            creator_media_id=subprocess.check_output(
+                php_fixture+['draft-media-id',creator_content_id],cwd=root,text=True).strip()
+            ensure('Creator image has a private pending database record',
+                   re.fullmatch(r'[1-9][0-9]*',creator_media_id) is not None)
+            code, creator_moderation=mod_req('/admin/moderation/draft/'+creator_content_id)
+            ensure('Moderator can inspect creator-owned pending media with no publish action',
+                   code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in creator_moderation
+                   and f'href="/admin/moderation/image/{creator_media_id}"' in creator_moderation
+                   and 'approve" type="submit"' not in creator_moderation
+                   and 'private_storage_key' not in creator_moderation)
+            code, creator_preview_type, creator_preview_cache, creator_preview=req_binary(
+                '/admin/moderation/image/'+creator_media_id)
+            ensure('Creator image preview contains normalized bytes only',
+                   code == 200 and creator_preview_type.startswith('image/png')
+                   and 'no-store' in creator_preview_cache
+                   and creator_metadata not in creator_preview
+                   and creator_preview != creator_metadata_png)
+            status,_,public_creator_media=anonymous('/media/'+creator_media_id)
+            ensure('Creator pending media is denied to an anonymous request',
+                   status in (403,404) and public_creator_media == '')
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                # Transfer only disposable loopback session cookies to a fresh
+                # Chromium profile over stdin; never print the values.
+                fixture_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': fixture_cookies}),
+                    text=True, cwd=root, timeout=120, check=True)
+            ensure('Creator workspace offers withdrawal only for the owned pending image',
+                   f'name="media_id" value="{creator_media_id}"' in creator_home
+                   and 'name="action" value="withdraw_image"' in creator_home
+                   and 'Withdraw pending image' in creator_home)
+            code, _=req('/members/creator',{
+                'csrf':'bad','action':'withdraw_image','draft_id':creator_draft_id,
+                'media_id':creator_media_id,'revision':'1'})
+            ensure('Creator image withdrawal requires member CSRF',code == 403)
+            code, stale_withdrawal=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':creator_media_id,'revision':'999'})
+            ensure('Creator image withdrawal rejects a stale plan revision',
+                   code == 422 and 'Draft changed; reload your workspace.' in stale_withdrawal)
+            code, foreign_media=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':'999999999','revision':'1'})
+            ensure('Creator cannot withdraw an unrelated media identifier',
+                   code == 422 and 'Pending private creator image not found.' in foreign_media)
+            code, _=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':creator_media_id,'revision':'1'})
+            ensure('Creator can withdraw one owned pending image without deletion',code == 303)
+            code, withdrawn_media=req('/members/creator?result=image_withdrawn')
+            ensure('Withdrawal is visible as retained rejected evidence with no replay form',
+                   code == 200 and '0 pending' in withdrawn_media and '1 rejected' in withdrawn_media
+                   and 'private evidence record was retained' in withdrawn_media
+                   and f'name="media_id" value="{creator_media_id}"' not in withdrawn_media)
+            code, replay_withdrawal=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'withdraw_image',
+                'draft_id':creator_draft_id,'media_id':creator_media_id,'revision':'1'})
+            ensure('Creator image withdrawal replay is refused',
+                   code == 422 and 'Pending private creator image not found.' in replay_withdrawal)
+            code, _, _, withdrawn_preview=req_binary('/admin/moderation/image/'+creator_media_id)
+            ensure('Withdrawn creator image loses moderator preview immediately',
+                   code == 404 and not withdrawn_preview.startswith(b'\x89PNG'))
+            code, withdrawn_detail=mod_req('/admin/moderation/draft/'+creator_content_id)
+            ensure('Moderator detail retains rejected record but no preview link',
+                   code == 200 and 'rejected' in withdrawn_detail
+                   and f'href="/admin/moderation/image/{creator_media_id}"' not in withdrawn_detail)
+            code, withdrawal_audit=req('/admin/moderation?audit_content='+creator_content_id)
+            ensure('Creator withdrawal appends a generic retained moderation audit',
+                   code == 200 and 'creator_image_withdrawn' in withdrawal_audit
+                   and 'Creator withdrew a pending image' in withdrawal_audit)
+            code, takedown_ready=req('/members/creator')
+            ensure('Creator-owned content offers an immediate retained takedown case',
+                   code == 200 and 'name="action" value="request_takedown"' in takedown_ready
+                   and 'Request immediate whole-content takedown' in takedown_ready
+                   and 'does not delete files, publish content, or complete' in takedown_ready)
+            code, _=req('/members/creator',{
+                'csrf':'bad','action':'request_takedown','draft_id':creator_draft_id,
+                'revision':'1','reason':'Remove all delivery of this creator-owned content.'})
+            ensure('Whole-content creator takedown requires member CSRF',code == 403)
+            code, stale_takedown=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'request_takedown',
+                'draft_id':creator_draft_id,'revision':'999',
+                'reason':'Remove all delivery of this creator-owned content.'})
+            ensure('Whole-content creator takedown rejects stale plan ownership state',
+                   code == 422 and 'Draft changed; reload your workspace.' in stale_takedown)
+            takedown_reason='Remove this <script>alert(1)</script> creator-owned content everywhere.'
+            code, _=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'request_takedown',
+                'draft_id':creator_draft_id,'revision':'1','reason':takedown_reason})
+            ensure('Creator whole-content request immediately enters retained review',code == 303)
+            code, takedown_open=req('/members/creator?result=takedown_requested')
+            case_match=re.search(r'Latest retained takedown case #(\d+) · open',takedown_open)
+            ensure('Creator sees an open private case and quarantined delivery state',
+                   code == 200 and case_match is not None
+                   and 'Content state: quarantined / pending' in takedown_open
+                   and 'Delivery was blocked immediately' in takedown_open
+                   and 'name="action" value="request_takedown"' not in takedown_open)
+            takedown_case_id=case_match.group(1)
+            code, mod_takedowns=mod_req('/admin/moderation')
+            takedown_mod_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',mod_takedowns)
+            ensure('Moderator queue shows escaped private reason and restrictive outcomes only',
+                   code == 200 and takedown_mod_csrf is not None
+                   and f'name="case_id" value="{takedown_case_id}"' in mod_takedowns
+                   and 'Remove this &lt;script&gt;alert(1)&lt;/script&gt;' in mod_takedowns
+                   and '<script>alert(1)</script>' not in mod_takedowns
+                   and 'Retain quarantine' in mod_takedowns
+                   and 'Reject content and media' in mod_takedowns
+                   and 'Restore' not in mod_takedowns)
+            code, _=mod_req('/admin/moderation',{
+                'csrf':'bad','action':'resolve_creator_takedown',
+                'case_id':takedown_case_id,'decision':'retained',
+                'note':'Retain local quarantine while review is completed.'})
+            ensure('Creator takedown disposition requires moderator CSRF',code == 403)
+            code, permissive_takedown=mod_req('/admin/moderation',{
+                'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
+                'case_id':takedown_case_id,'decision':'restored',
+                'note':'A creator takedown case must never restore content.',
+                'notice':'This invalid outcome must not create a creator notice.'})
+            ensure('Creator takedown disposition refuses restoration',
+                   code == 422 and 'Invalid creator takedown resolution.' in permissive_takedown)
+            disposition='Retain quarantine; do not publish or delete the retained evidence.'
+            creator_notice='Your request was reviewed; this content remains quarantined while its evidence is retained.'
+            code, _=mod_req('/admin/moderation',{
+                'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
+                'case_id':takedown_case_id,'decision':'retained','note':disposition,
+                'notice':creator_notice})
+            ensure('Moderator can retain quarantine without restoring content',code == 303)
+            code, resolved_takedown=req('/members/creator')
+            ensure('Creator sees retained notice but not private disposition while content stays quarantined',
+                   code == 200 and f'Latest retained takedown case #{takedown_case_id} · retained' in resolved_takedown
+                   and disposition not in resolved_takedown
+                   and creator_notice in resolved_takedown
+                   and 'name="action" value="submit_takedown_appeal"' in resolved_takedown
+                   and 'Content state: quarantined / pending' in resolved_takedown
+                   and 'name="action" value="request_takedown"' not in resolved_takedown)
+            notice_match=re.search(r'Notice #(\d+) · case #'+re.escape(takedown_case_id),resolved_takedown)
+            ensure('Resolved takedown creates one creator-visible retained notice',notice_match is not None)
+            code, _=req('/members/creator',{
+                'csrf':'bad','action':'submit_takedown_appeal','notice_id':notice_match.group(1),
+                'statement':'Please perform a renewed site-local review while delivery remains blocked.'})
+            ensure('Creator takedown appeal requires member CSRF',code == 403)
+            appeal_statement='Please review this & <appeal> while keeping all delivery unavailable.'
+            code, _=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'submit_takedown_appeal',
+                'notice_id':notice_match.group(1),'statement':appeal_statement})
+            ensure('Creator can submit one retained takedown appeal',code == 303)
+            code, duplicate_appeal=req('/members/creator',{
+                'csrf':creator_csrf.group(1),'action':'submit_takedown_appeal',
+                'notice_id':notice_match.group(1),
+                'statement':'A duplicate appeal must remain unavailable after submission.'})
+            ensure('Creator cannot submit a duplicate appeal',
+                   code == 422 and 'already has an appeal' in duplicate_appeal)
+            code, appeal_queue=mod_req('/admin/moderation')
+            appeal_match=re.search(r'name="appeal_id" value="(\d+)"',appeal_queue)
+            appeal_mod_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',appeal_queue)
+            ensure('Moderator sees escaped creator appeal with restrictive response only',
+                   code == 200 and appeal_match is not None and appeal_mod_csrf is not None
+                   and 'Please review this &amp; &lt;appeal&gt;' in appeal_queue
+                   and '<appeal>' not in appeal_queue
+                   and 'Grant separate renewed review' not in appeal_queue)
+            code, denied_review_grant=mod_req('/admin/moderation',{
+                'csrf':appeal_mod_csrf.group(1),'action':'resolve_creator_takedown_appeal',
+                'appeal_id':appeal_match.group(1),'decision':'review_granted',
+                'note':'A moderator must not remove the retained-case review block.'})
+            ensure('Moderator cannot grant renewed review',
+                   code == 422 and 'Owner or administrator appeal review permission required.' in denied_review_grant)
+            code, owner_appeals=req('/admin/moderation')
+            owner_appeal_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_appeals)
+            ensure('Owner sees renewed-review option for retained quarantined content',
+                   code == 200 and owner_appeal_csrf is not None
+                   and 'Grant separate renewed review' in owner_appeals)
+            appeal_response='A separate renewed review may proceed; this response does not restore or approve content.'
+            code, _=req('/admin/moderation',{
+                'csrf':owner_appeal_csrf.group(1),'action':'resolve_creator_takedown_appeal',
+                'appeal_id':appeal_match.group(1),'decision':'review_granted','note':appeal_response})
+            ensure('Owner can grant separate renewed review without restoration',code == 303)
+            code, appealed_member=req('/members/creator')
+            ensure('Creator sees retained appeal response while content remains quarantined',
+                   code == 200 and 'review_granted' in appealed_member
+                   and appeal_response in appealed_member
+                   and 'Content state: quarantined / pending' in appealed_member
+                   and 'does not restore content' in appealed_member)
+            code, closed_queue=mod_req('/admin/moderation')
+            ensure('Resolved creator takedown leaves the open queue but not its audit',
+                   code == 200 and f'name="case_id" value="{takedown_case_id}"' not in closed_queue
+                   and 'Resolved creator takedowns' in closed_queue
+                   and f'#{takedown_case_id}' in closed_queue
+                   and 'Remove this &lt;script&gt;alert(1)&lt;/script&gt;' in closed_queue
+                   and disposition in closed_queue)
+            code, denied_hold=mod_req('/admin/moderation',{
+                'csrf':takedown_mod_csrf.group(1),'action':'place_creator_evidence_hold',
+                'content_id':creator_content_id,
+                'reason':'A moderator cannot impose this retained evidence hold.'})
+            ensure('Moderator cannot control creator evidence retention',
+                   code == 422 and 'Owner or administrator retention permission required.' in denied_hold)
+            code, owner_retention=req('/admin/moderation')
+            owner_retention_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_retention)
+            hold_reason='Retain this & <evidence> while external policy is reviewed.'
+            code, _=req('/admin/moderation',{
+                'csrf':owner_retention_csrf.group(1),'action':'place_creator_evidence_hold',
+                'content_id':creator_content_id,'reason':hold_reason})
+            ensure('Owner can place one explicit creator evidence hold',code == 303)
+            code, held_page=req('/admin/moderation')
+            hold_match=re.search(r'Active #(\d+)',held_page)
+            ensure('Active hold is visible with escaped private reason and no erasure action',
+                   code == 200 and hold_match is not None
+                   and 'Retain this &amp; &lt;evidence&gt;' in held_page
+                   and 'Release hold only' in held_page and 'Delete' not in held_page)
+            code, duplicate_hold=req('/admin/moderation',{
+                'csrf':owner_retention_csrf.group(1),'action':'place_creator_evidence_hold',
+                'content_id':creator_content_id,
+                'reason':'A second simultaneous evidence hold must be refused.'})
+            ensure('Duplicate active creator evidence hold is refused',
+                   code == 422 and 'Creator evidence is already on hold.' in duplicate_hold)
+            code, _=req('/admin/moderation',{
+                'csrf':owner_retention_csrf.group(1),'action':'release_creator_evidence_hold',
+                'hold_id':hold_match.group(1),
+                'note':'Release only the local hold; do not authorize evidence erasure.'})
+            ensure('Owner release retains history without exposing deletion',code == 303)
+            code, takedown_audit=req('/admin/moderation?audit_content='+creator_content_id)
+            ensure('Creator takedown request and disposition are both audited',
+                   code == 200 and 'creator_takedown_requested' in takedown_audit
+                   and 'creator_takedown_retained' in takedown_audit
+                   and 'creator_takedown_appealed' in takedown_audit
+                   and 'creator_appeal_review_granted' in takedown_audit
+                   and 'creator_evidence_hold_placed' in takedown_audit
+                   and 'creator_evidence_hold_released' in takedown_audit)
             code, filtered=req('/members/creator?state=private')
             ensure('Private draft filter retains own escaped plan',
                    code == 200 and 'Private &lt;b&gt;clip&lt;/b&gt;' in filtered
@@ -1452,7 +1789,6 @@ def main():
                    and 'Private &lt;b&gt;clip&lt;/b&gt;' not in empty_filter)
             code, invalid_filter=req('/members/creator?state=unknown')
             ensure('Unknown workspace filter fails closed', code == 422)
-            creator_draft_id=private_id_match.group(1)
             code, stale=req('/members/creator',{
                 'csrf':creator_csrf.group(1),'action':'save_draft',
                 'draft_id':creator_draft_id,'revision':'999',
@@ -1504,6 +1840,8 @@ def main():
                 'draft_id':'','revision':'','title':'Attempt while suspended',
                 'summary':'Suspended creator cannot save another private draft.'})
             ensure('Suspended creator cannot write new drafts',code == 403)
+            code, _=upload_creator_image(creator_csrf.group(1),sample_png(),revision='2')
+            ensure('Suspended creator immediately loses private media intake',code == 403)
             code, stale_status=req('/admin/creators',{
                 'csrf':creator_token.group(1),'action':'restore',
                 'creator_id':creator_id,'revision':'1'})
@@ -2550,6 +2888,27 @@ def main():
                    code == 200 and content_type.startswith('image/png')
                    and 'no-store' in cache_control
                    and png_bytes.startswith(b'\x89PNG\r\n\x1a\n'))
+            replaced_id=subprocess.check_output(
+                php_fixture+['replace-gallery-bytes'],cwd=root,text=True).strip()
+            ensure('Disposable safe replacement targeted the protected image',replaced_id==media_id)
+            code, _, _, replaced_bytes=req_binary('/media/'+media_id)
+            ensure('Safe but unscanned replacement bytes are denied on every delivery',
+                   code==404 and replaced_bytes==b'')
+            restored_id=subprocess.check_output(
+                php_fixture+['restore-gallery-bytes'],cwd=root,text=True).strip()
+            code, restored_type, _, restored_bytes=req_binary('/media/'+media_id)
+            ensure('Restored exact scanned bytes recover protected delivery',
+                   restored_id==media_id and code==200 and restored_type.startswith('image/png')
+                   and restored_bytes==png_bytes)
+            lite_video_id=subprocess.check_output(php_fixture+['stage-lite-hls'],cwd=root,text=True).strip()
+            ensure('Disposable Lite HLS metadata staged',re.fullmatch(r'[1-9][0-9]*',lite_video_id) is not None)
+            code, lite_gallery=req('/members/library/'+gallery_id)
+            ensure('Active entitled Lite member sees image but no Pro video control',
+                   code==200 and f'src="/media/{media_id}"' in lite_gallery
+                   and 'data-private-hls' not in lite_gallery and '/video/'+lite_video_id+'/' not in lite_gallery)
+            for relative in ('master.m3u8','low/index.m3u8','low/seg-00000.ts'):
+                code, _, cache, body=req_binary('/video/'+lite_video_id+'/'+relative)
+                ensure('Lite HLS candidate refuses private delivery',code==404 and body==b'' and 'no-store' in cache)
             code, _, _, pending_image_bytes = req_binary('/media/'+pending_media_id)
             ensure('Even verified active members cannot retrieve unreviewed draft images',
                    code == 404 and not pending_image_bytes.startswith(b'\x89PNG'))

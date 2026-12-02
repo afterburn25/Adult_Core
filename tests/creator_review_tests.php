@@ -60,6 +60,14 @@ $assert(str_contains($source,"'withdrawn'")
     && str_contains($source,"status='private'")
     && str_contains($member,"$"."action==='withdraw_review'"),
     'Only the creator can withdraw an undecided submission without deleting audit events');
+$withdrawSource=explode('public function withdraw(', $source, 2)[1]??'';
+$withdrawSource=explode('public function queue(', $withdrawSource, 2)[0]??'';
+$assert(str_contains($withdrawSource,'CreatorMediaSchema::installed')
+    && str_contains($withdrawSource,"SET status='quarantined',review_status='pending'")
+    && str_contains($withdrawSource,"review_status='pending'")
+    && str_contains($withdrawSource,"'creator_plan_withdrawn'")
+    && !str_contains($withdrawSource,"SET status='published'"),
+    'Withdrawal atomically quarantines an already-published mapped gallery and reopens no delivery path');
 $assert(str_contains($member,"$"."action==='submit_review'")
     && str_contains($member,'MemberSession::csrfValid')
     && str_contains($member,'CreatorReviewSchema::VERSION'),

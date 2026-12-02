@@ -46,7 +46,11 @@ final class EditionUpgrade
             : (is_string($_SERVER['DOCUMENT_ROOT'] ?? null) ? $_SERVER['DOCUMENT_ROOT'] : null);
         $caps = $this->capabilities !== null ? ($this->capabilities)() : (new HostInspector($this->root))->inspect($docroot)['capabilities'];
         if (!is_array($caps) || !array_is_list($caps)) throw new RuntimeException('Host capability inspection unavailable.');
-        return (new EditionSelector($this->root . '/config/editions'))->missing('pro', $caps);
+        $missing = (new EditionSelector($this->root . '/config/editions'))->missing('pro', $caps);
+        if (!HostInspector::privateProStorageReady($this->root)) {
+            $missing[] = 'pro_private_storage_permissions';
+        }
+        return $missing;
     }
 
     /**
@@ -81,7 +85,11 @@ final class EditionUpgrade
         if ($record['edition'] !== 'pro') {
             throw new RuntimeException('Only a Cajun Web Pro Pro-edition license can upgrade this installation.');
         }
-        if (!in_array($record['sku'], [CajunWebClient::SKU_PRO_ONCE, CajunWebClient::SKU_PRO_MONTH], true)) {
+        if (!in_array($record['sku'], [
+            CajunWebClient::SKU_PRO_ONCE,
+            CajunWebClient::SKU_PRO_MONTH,
+            CajunWebClient::SKU_PRO_YEAR,
+        ], true)) {
             throw new RuntimeException('Unrecognized Pro product.');
         }
         return ['edition' => 'pro', 'term' => $record['term'], 'sku' => $record['sku'], 'domain' => $domain];

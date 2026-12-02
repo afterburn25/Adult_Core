@@ -10,6 +10,15 @@ use AdultCore\Creator\CreatorDraftReview;
 use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
+use AdultCore\Creator\CreatorMediaIntake;
+use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownCases;
+use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorTakedownAppeals;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
+use AdultCore\Creator\CreatorVideoIntake;
+use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\PrivateVideoIntakeStorage;
 use AdultCore\Creator\LocalCreators;
 use AdultCore\Database\Connection;
 use AdultCore\Installer\InstallInput;
@@ -27,6 +36,7 @@ use AdultCore\Member\EmailDelivery;
 use AdultCore\Member\MemberSession;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Media\PrivateMedia;
 use AdultCore\Membership\MemberLibrary;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Pro\PrivateVideoAccess;
@@ -41,7 +51,7 @@ use Throwable;
 /** Registration and private account shell. Content is NEVER unlocked based on signup alone. */
 final class MemberController
 {
-    public function __construct(private readonly string $root) {}
+    public function __construct(private readonly string $root,private readonly bool $enableVerifiedBilling=false) {}
 
     public function handle(string $path, string $method): void
     {
@@ -72,6 +82,21 @@ final class MemberController
                 $this->view(503,'Setup required','<p>Apply the latest member security migration from /admin/setup.</p>'); return;
             }
             $accounts = new MemberAccounts($pdo);
+            if ($path === '/members/subscriptions/cancel') {
+                if (!$this->enableVerifiedBilling) { $this->view(404,'Not found','<p>Page not found.</p>'); return; }
+                if ($method!=='POST') { $this->denyMethod('POST'); return; }
+                $member=$this->member($accounts);
+                if ($member===null) { $this->redirect('/members/login'); return; }
+                if (!MemberSession::csrfValid($_POST['csrf']??null)) {
+                    $this->view(403,'Invalid token','<p>Reload your account and retry.</p>'); return;
+                }
+                $contract=$_POST['contract']??null;$generation=MemberSession::generation();
+                if(!is_string($contract)||preg_match('/^[1-9][0-9]{0,17}$/D',$contract)!==1||$generation===null
+                    ||!(new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true))->request((int)$member['id'],$generation,(int)$contract)){
+                    $this->view(404,'Request unavailable','<p>Unable to submit this request.</p>');return;
+                }
+                $this->redirect('/members');return;
+            }
             if ($path === '/members/recover' || $path === '/members/recover/reset') {
                 $this->recovery($pdo, $path, $method);
                 return;
@@ -117,6 +142,20 @@ final class MemberController
                 $this->revokeDevices($pdo,$method,$accounts);
                 return;
             }
+            if ($path === '/members/hls-runtime.js') {
+                if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
+                $member=$this->member($accounts);
+                $manager=new LicenseManager($this->root);
+                $license=$manager->config();
+                $runtime=$member!==null&&($license['edition']??null)==='pro'
+                    &&$manager->status()==='valid'
+                    ?\AdultCore\Pro\HlsBrowserRuntime::read($this->root):null;
+                if($runtime===null){http_response_code(404);return;}
+                header('Content-Type: application/javascript; charset=UTF-8');
+                header('Cross-Origin-Resource-Policy: same-origin');
+                header('Content-Length: '.strlen($runtime));
+                echo $runtime;return;
+            }
             if ($path === '/members/profile') {
                 $this->profile($pdo,$method,$accounts);
                 return;
@@ -158,7 +197,17 @@ final class MemberController
                     // same external response: no gallery metadata disclosure.
                     $this->view(404,'Not found','<p>Gallery unavailable.</p>'); return;
                 }
-                $this->view(200, 'Private gallery', MemberLibrary::renderDetail($gallery));
+                $hasVideo=false;
+                foreach($gallery['media'] as $asset)if($asset['mime_type']==='application/vnd.apple.mpegurl')$hasVideo=true;
+                $localPlayer=$hasVideo&&($licensed['edition']??null)==='pro'
+                    &&\AdultCore\Pro\HlsBrowserRuntime::read($this->root)!==null;
+                if($localPlayer){
+                    // Only this authorized gallery needs local MSE and same-origin fetch.
+                    header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+                    echo Layout::member('Private gallery',MemberLibrary::renderDetail($gallery,true),true);
+                }else{
+                    $this->view(200,'Private gallery',MemberLibrary::renderDetail($gallery));
+                }
                 return;
             }
             if ($path === '/members/library') {
@@ -191,6 +240,12 @@ final class MemberController
                     . '<p>Email address: <strong>' . ($confirmed ? 'confirmed' : 'unconfirmed') . '</strong>. <a href="/members/email">Email settings</a></p>'
                     . '<p>Private content and paid access remain unavailable until independent age verification, content approval, and payment integrations have been completed.</p>'
                     . $subscriptionView
+                    . ($this->enableVerifiedBilling
+                        ? \AdultCore\Membership\VerifiedSubscriptionSummary::render(
+                            (new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo,true))->forMember((int)$member['id']),null,true)
+                            . \AdultCore\Billing\SubscriptionCancellationRequests::render(
+                                (new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true))->forMember((int)$member['id']),MemberSession::csrf(),true)
+                        : '')
                     . '<p><a href="/members/library">View your private library</a></p>'
                     . (MemberProfileSchema::installed($pdo)
                         ? '<p>Private display name: <strong>'.self::e(($profileText['display_name']??'')!=='' ? $profileText['display_name'] : 'Not set')
@@ -415,9 +470,9 @@ final class MemberController
     }
 
     /**
-     * Text-only drafts on the current customer's own website. A creator has
-     * to be enabled by the local site owner; there is no self-application,
-     * creator approval or publication endpoint.
+     * Private planning and pending image intake on this customer's website.
+     * A creator has to be enabled by the local site owner; there is no
+     * self-application, creator approval or publication endpoint.
      */
     private function creatorWorkspace(PDO $pdo,string $method,MemberAccounts $accounts): void
     {
@@ -447,7 +502,31 @@ final class MemberController
                 '<p>Ask your site owner to apply the private feedback history migration.</p>');
             return;
         }
+        if (!CreatorMediaSchema::installed($pdo)) {
+            $this->view(503,'Creator media setup required',
+                '<p>Ask your site owner to apply the private creator media migration.</p>');
+            return;
+        }
+        if (!CreatorTakedownSchema::installed($pdo)) {
+            $this->view(503,'Creator takedown setup required',
+                '<p>Ask your site owner to apply the retained creator takedown migration.</p>');
+            return;
+        }
+        if (!CreatorTakedownAppealSchema::installed($pdo)) {
+            $this->view(503,'Creator appeal setup required',
+                '<p>Ask your site owner to apply the creator takedown notice and appeal migration.</p>');
+            return;
+        }
+        if (!CreatorVideoSchema::installed($pdo)) {
+            $this->view(503,'Creator video setup required',
+                '<p>Ask your site owner to apply the private creator video intake migration.</p>');
+            return;
+        }
         $creators=new LocalCreators($pdo);
+        $mediaIntake=new CreatorMediaIntake($pdo);
+        $videoIntake=new CreatorVideoIntake($pdo);
+        $takedowns=new CreatorTakedownCases($pdo);
+        $appeals=new CreatorTakedownAppeals($pdo);
         $profile=$creators->activeForMember((int)$member['id']);
         if ($profile===null) {
             $this->view(403,'Creator workspace unavailable',
@@ -462,6 +541,91 @@ final class MemberController
             }
             try {
                 $action=$_POST['action']??null;
+                if ($action==='request_takedown') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$id || !$version || !is_string($_POST['reason']??null)) {
+                        throw new RuntimeException('Invalid creator takedown request.');
+                    }
+                    $takedowns->request((int)$member['id'],(int)$id,(int)$version,$_POST['reason']);
+                    $this->redirect('/members/creator?result=takedown_requested');
+                    return;
+                }
+                if ($action==='submit_takedown_appeal') {
+                    $noticeId=filter_var($_POST['notice_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$noticeId || !is_string($_POST['statement']??null)) {
+                        throw new RuntimeException('Invalid creator takedown appeal.');
+                    }
+                    $appeals->submit((int)$member['id'],(int)$noticeId,$_POST['statement']);
+                    $this->redirect('/members/creator?result=appeal_submitted');
+                    return;
+                }
+                if ($action==='withdraw_image') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $mediaId=filter_var($_POST['media_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$id || !$mediaId || !$version) {
+                        throw new RuntimeException('Invalid private creator image withdrawal.');
+                    }
+                    $mediaIntake->withdrawImage((int)$member['id'],(int)$id,
+                        (int)$mediaId,(int)$version);
+                    $this->redirect('/members/creator?result=image_withdrawn');
+                    return;
+                }
+                if ($action==='withdraw_video') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $videoId=filter_var($_POST['video_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    if (!$id || !$videoId || !$version) {
+                        throw new RuntimeException('Invalid private creator video withdrawal.');
+                    }
+                    $videoIntake->withdraw((int)$member['id'],(int)$id,(int)$videoId,(int)$version);
+                    $this->redirect('/members/creator?result=video_withdrawn');
+                    return;
+                }
+                if ($action==='upload_image') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $upload=$_FILES['creator_image']??null;
+                    if (!$id || !$version || !is_array($upload)
+                        || ($upload['error']??null)!==UPLOAD_ERR_OK
+                        || !is_string($upload['tmp_name']??null)
+                        || !is_uploaded_file($upload['tmp_name'])) {
+                        throw new RuntimeException('Choose an uploaded JPEG, PNG or WebP image.');
+                    }
+                    $mediaIntake->attachImage((int)$member['id'],(int)$id,(int)$version,
+                        $upload['tmp_name'],true,new PrivateMedia($this->root));
+                    $this->redirect('/members/creator?result=image_staged');
+                    return;
+                }
+                if ($action==='upload_video') {
+                    $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $version=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                        ['options'=>['min_range'=>1]]);
+                    $upload=$_FILES['creator_video']??null;
+                    if (!$id || !$version || !is_array($upload)
+                        || ($upload['error']??null)!==UPLOAD_ERR_OK
+                        || !is_string($upload['tmp_name']??null)
+                        || !is_uploaded_file($upload['tmp_name'])) {
+                        throw new RuntimeException('Choose an MP4 video within the 256 MiB intake limit.');
+                    }
+                    $videoIntake->attach((int)$member['id'],(int)$id,(int)$version,
+                        $upload['tmp_name'],true,new PrivateVideoIntakeStorage($this->root));
+                    $this->redirect('/members/creator?result=video_staged');
+                    return;
+                }
                 if ($action==='archive_draft' || $action==='restore_draft') {
                     $id=filter_var($_POST['draft_id']??null,FILTER_VALIDATE_INT,
                         ['options'=>['min_range'=>1]]);
@@ -525,6 +689,43 @@ final class MemberController
                     'Only undecided submitted plans can be withdrawn.',
                     'Invalid private draft archive action.',
                     'Only unsent private plans can be archived or restored.',
+                    'Choose an uploaded JPEG, PNG or WebP image.',
+                    'Invalid private creator image upload.',
+                    'Only editable private plans accept media.',
+                    'Creator media draft is no longer accepting uploads.',
+                    'Creator media draft is no longer accepting withdrawals.',
+                    'Invalid private creator image withdrawal.',
+                    'Pending private creator image not found.',
+                    'Private creator image limit reached.','Image type not allowed.',
+                    'Invalid or oversized image upload.','Image type or dimensions not allowed.',
+                    'Secure image normalization is unavailable on this host.',
+                    'Image dimensions exceed the safe normalization limit.',
+                    'Image could not be decoded for safe normalization.',
+                    'Normalized private image failed verification.','Private storage unavailable.',
+                    'Pro creator video intake is unavailable.',
+                    'Invalid private creator video upload.',
+                    'Choose an MP4 video within the 256 MiB intake limit.',
+                    'Private Pro video storage unavailable.',
+                    'Private video upload could not be read.',
+                    'Private video upload changed before intake.',
+                    'Private video key generation failed.','Private video upload read failed.',
+                    'Private video upload write failed.',
+                    'Private video upload failed stable-file verification.',
+                    'Only editable private plans accept video inputs.',
+                    'Private creator video limit reached.',
+                    'Invalid private creator video withdrawal.',
+                    'Pending private creator video not found.',
+                    'Invalid creator takedown request.',
+                    'Explain the takedown request in 10–500 bytes.',
+                    'A takedown request is already open for this content.',
+                    'No creator content exists for this plan.',
+                    'Creator content is already rejected.',
+                    'Creator content cannot accept a takedown request.',
+                    'Invalid creator takedown appeal.',
+                    'Explain the appeal in 10–1000 bytes.',
+                    'Appealable creator takedown notice not found.',
+                    'Creator takedown notice is no longer appealable.',
+                    'This creator takedown notice already has an appeal.',
                 ];
                 $message=in_array($e->getMessage(),$allowed,true)
                     ? $e->getMessage():'Could not save your private draft.';
@@ -534,10 +735,10 @@ final class MemberController
             }
         }
         $html='<p class="intro">Welcome to your private creator workspace on THIS independently '
-            .'hosted website. Text-only planning drafts remain in your authenticated '
-            .'account and cannot be viewed through any public URL. '
-            .'No uploads, publishing, paid access, creator certification or independent '
-            .'age/performer consent verification is enabled here.</p>';
+            .'hosted website. Planning drafts and image intake remain private to your account '
+            .'and the local moderation team. Uploaded JPEG, PNG or WebP images are stored outside '
+            .'the public web root as pending evidence. No upload approves performers, publishes '
+            .'content, grants paid access or substitutes for independent age/consent verification.</p>';
         if (($_GET['result']??'')==='saved') {
             $html.='<p role="status">Private planning draft saved. Nothing was published.</p>';
         }
@@ -545,11 +746,36 @@ final class MemberController
             $html.='<p role="status">Your text plan was submitted for private local review. Nothing was published.</p>';
         }
         if (($_GET['result']??'')==='withdrawn') {
-            $html.='<p role="status">Your text plan was withdrawn before review. It is editable and still private.</p>';
+            $html.='<p role="status">Your text plan was withdrawn before review and is editable again. '
+                .'If it had mapped published content, delivery was quarantined for re-review first.</p>';
         }
         if (($_GET['result']??'')==='archived') {
             $html.='<p role="status">Your private draft archive state was saved. '
                 .'Plans and numeric audit history are retained.</p>';
+        }
+        if (($_GET['result']??'')==='image_staged') {
+            $html.='<p role="status">Image normalized and stored privately for local moderation. '
+                .'Nothing was approved or published.</p>';
+        }
+        if (($_GET['result']??'')==='image_withdrawn') {
+            $html.='<p role="status">Pending image withdrawn from review. '
+                .'The private evidence record was retained; nothing was published.</p>';
+        }
+        if (($_GET['result']??'')==='video_staged') {
+            $html.='<p role="status">MP4 stored as a private Pro processing input. '
+                .'No playable media, processing authorization or publication was created.</p>';
+        }
+        if (($_GET['result']??'')==='video_withdrawn') {
+            $html.='<p role="status">Pending video input withdrawn. The private bytes and audit record '
+                .'were retained; no processing or publication occurred.</p>';
+        }
+        if (($_GET['result']??'')==='takedown_requested') {
+            $html.='<p role="status">Whole-content takedown requested. Delivery was blocked immediately '
+                .'and a retained case was opened for local moderator disposition.</p>';
+        }
+        if (($_GET['result']??'')==='appeal_submitted') {
+            $html.='<p role="status">Your site-local appeal was retained for review. '
+                .'Delivery remains blocked and no evidence was deleted or restored.</p>';
         }
         $filter=$_GET['state']??'all';
         $labels=['all'=>'All plans','private'=>'Editable drafts','submitted'=>'Awaiting review',
@@ -560,6 +786,16 @@ final class MemberController
         }
         // Derive counts and filters from the same bounded member-scoped read.
         $drafts=$creators->ownDrafts((int)$member['id']);
+        $mediaSummaries=$mediaIntake->summaries((int)$member['id']);
+        $pendingMedia=$mediaIntake->pendingItems((int)$member['id']);
+        $videoItems=$videoIntake->itemsForMember((int)$member['id']);
+        $takedownCases=$takedowns->forMember((int)$member['id']);
+        $appealNotices=$appeals->forMember((int)$member['id']);
+        $latestTakedown=[];
+        foreach ($takedownCases as $case) {
+            $draftId=(int)$case['creator_draft_id'];
+            if (!isset($latestTakedown[$draftId])) $latestTakedown[$draftId]=$case;
+        }
         $counts=array_fill_keys(array_keys($labels),0);
         foreach($drafts as $draft){
             if(isset($counts[$draft['status']])&&$draft['status']!=='all'){
@@ -599,6 +835,93 @@ final class MemberController
             $editable=in_array($status,['private','changes'],true);
             $html.='<article class="panel"><h3>'.self::e((string)$draft['title']).'</h3>'
                 .'<p>Status: '.self::e($status).' (always unpublished).</p>';
+            $media=$mediaSummaries[(int)$draft['id']]??null;
+            if (is_array($media)) {
+                $html.='<p>Private media moderation record #'.(int)$media['content_id']
+                    .' · '.(int)$media['pending'].' pending · '.(int)$media['rejected'].' rejected'
+                    .' · Content state: '.self::e((string)$media['status']).' / '
+                    .self::e((string)$media['review_status']).'.</p>';
+            }
+            $takedown=$latestTakedown[(int)$draft['id']]??null;
+            if (is_array($takedown)) {
+                $html.='<p>Latest retained takedown case #'.(int)$takedown['id']
+                    .' · '.self::e((string)$takedown['status'])
+                    .' · Opened '.self::e((string)$takedown['created_at']).' UTC.</p>';
+            }
+            if (is_array($media)
+                && in_array($media['status'],['draft','published'],true)
+                && (!is_array($takedown) || $takedown['status']!=='open')) {
+                $html.='<form method="post" action="/members/creator" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="request_takedown">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<label>Whole-content takedown reason (10–500 bytes; do not include identity documents)'
+                    .'<textarea name="reason" minlength="10" maxlength="500" rows="3" required></textarea></label>'
+                    .'<p class="muted">Submitting blocks delivery immediately and retains a private case '
+                    .'and evidence for local moderation. It does not delete files, publish content, or complete '
+                    .'a legal erasure process.</p>'
+                    .'<button class="button-secondary">Request immediate whole-content takedown</button></form>';
+            }
+            foreach ($pendingMedia[(int)$draft['id']]??[] as $pendingImage) {
+                $html.='<form method="post" action="/members/creator" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="withdraw_image">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="media_id" value="'.(int)$pendingImage['media_id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<p>Pending image #'.(int)$pendingImage['media_id'].' ('
+                    .self::e((string)$pendingImage['mime_type']).'). Withdrawal prevents review '
+                    .'or delivery but retains the private evidence record for audit.</p>'
+                    .'<button class="button-secondary">Withdraw pending image</button></form>';
+            }
+            foreach ($videoItems[(int)$draft['id']]??[] as $video) {
+                $html.='<p>Private video input #'.(int)$video['id'].' · '
+                    .number_format(((int)$video['bytes'])/1048576,1).' MiB · '
+                    .self::e((string)$video['status']).'. This raw input has no delivery route.</p>';
+                if ($video['status']==='pending') {
+                    $html.='<form method="post" action="/members/creator" class="install-form">'
+                        .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                        .'<input type="hidden" name="action" value="withdraw_video">'
+                        .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                        .'<input type="hidden" name="video_id" value="'.(int)$video['id'].'">'
+                        .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                        .'<button class="button-secondary">Withdraw pending video input</button></form>';
+                }
+            }
+            $mediaAccepting=$status==='private'
+                && (!is_array($media)
+                    || ($media['status']==='draft' && $media['review_status']==='pending'));
+            if ($mediaAccepting && PrivateMedia::normalizationAvailable()) {
+                $html.='<form method="post" action="/members/creator" enctype="multipart/form-data" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="upload_image">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<label>Pending private image<input type="file" name="creator_image" '
+                    .'accept="image/jpeg,image/png,image/webp" required></label>'
+                    .'<p class="muted">Maximum 8 MiB / 12 megapixels. The server fully decodes and re-encodes '
+                    .'the image before private storage, removing metadata and trailing payloads. This is not antivirus. '
+                    .'The moderation team can review or reject it, but cannot publish it from this intake.</p>'
+                    .'<button class="button-secondary">Normalize and store privately for moderation</button></form>';
+            } elseif ($mediaAccepting) {
+                $html.='<p role="status">Private image intake is unavailable because this PHP runtime lacks full GD JPEG/PNG/WebP normalization support.</p>';
+            }
+            if ($mediaAccepting && $videoIntake->proAvailable()) {
+                $html.='<form method="post" action="/members/creator" enctype="multipart/form-data" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="upload_video">'
+                    .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
+                    .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
+                    .'<label>Private Pro MP4 input<input type="file" name="creator_video" accept="video/mp4" required></label>'
+                    .'<p class="muted">Maximum 256 MiB and five retained inputs per plan. The raw file stays '
+                    .'outside the public root and cannot play. Staff review only authorizes a later bounded worker; '
+                    .'it does not approve performers or publish content.</p>'
+                    .'<button class="button-secondary">Store private video input for review</button></form>';
+            } elseif ($mediaAccepting) {
+                $html.='<p class="muted"><strong>Pro Version Only:</strong> private creator video intake is disabled '
+                    .'on this Lite installation. Image and text planning remain available.</p>';
+            }
             if ((string)($draft['review_note']??'')!=='') {
                 $html.='<p>Private moderator feedback: '.nl2br(self::e((string)$draft['review_note'])).'</p>';
             }
@@ -650,6 +973,38 @@ final class MemberController
                         .'<input type="hidden" name="draft_id" value="'.(int)$draft['id'].'">'
                         .'<input type="hidden" name="revision" value="'.(int)$draft['revision'].'">'
                         .'<button class="button-secondary">Restore archived text plan</button></form>';
+                }
+            }
+            $html.='</article>';
+        }
+        $html.='</section><section class="panel"><h2>Creator takedown notices and appeals</h2>'
+            .'<p>Each resolved whole-content takedown has one retained creator-visible notice. You may submit '
+            .'one site-local appeal. An appeal never restores or publishes content, erases evidence, or replaces '
+            .'an approved jurisdictional/legal process.</p>';
+        if($appealNotices===[])$html.='<p>No resolved takedown notices are available.</p>';
+        foreach($appealNotices as $notice){
+            $html.='<article class="panel"><h3>Notice #'.(int)$notice['notice_id']
+                .' · case #'.(int)$notice['case_id'].'</h3><p>Outcome: '
+                .self::e((string)$notice['outcome']).' · '
+                .self::e((string)$notice['notice_created_at']).' UTC</p><p>'
+                .nl2br(self::e((string)$notice['summary'])).'</p>';
+            if($notice['appeal_id']===null){
+                $html.='<form method="post" action="/members/creator" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.self::e(MemberSession::csrf()).'">'
+                    .'<input type="hidden" name="action" value="submit_takedown_appeal">'
+                    .'<input type="hidden" name="notice_id" value="'.(int)$notice['notice_id'].'">'
+                    .'<label>Appeal statement (10–1000 bytes; do not attach identity documents)'
+                    .'<textarea name="statement" minlength="10" maxlength="1000" rows="4" required></textarea></label>'
+                    .'<button class="button-secondary">Submit one retained appeal</button></form>';
+            }else{
+                $html.='<p>Appeal #'.(int)$notice['appeal_id'].' · '
+                    .self::e((string)$notice['appeal_status']).' · '
+                    .self::e((string)$notice['appeal_created_at']).' UTC</p><p>'
+                    .nl2br(self::e((string)$notice['statement'])).'</p>';
+                if((string)($notice['resolution_note']??'')!==''){
+                    $html.='<p>Appeal response: '.nl2br(self::e((string)$notice['resolution_note']))
+                        .'</p><p class="muted">A review grant only removes the retained-case block on a later, '
+                        .'separately authorized renewed review; it does not restore content.</p>';
                 }
             }
             $html.='</article>';

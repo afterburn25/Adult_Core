@@ -13,9 +13,11 @@ $n=0;
 $check=function(string $name,bool $passed)use(&$n):void{if(!$passed)throw new RuntimeException('Licensing test failed: '.$name);$n++;};
 $key='ABCD-EF12-3456-7890';$domain='example.test';$secret=str_repeat('a',64);
 $products=CajunWebClient::products();
-$check('Four exact product variants',count($products)===4);
+$check('Six exact product variants',count($products)===6);
 $check('Monthly Lite and Pro are distinct',CajunWebClient::identity(CajunWebClient::SKU_LITE_MONTH)['term']==='month'
     && CajunWebClient::identity(CajunWebClient::SKU_PRO_MONTH)['edition']==='pro');
+$check('Annual Lite and Pro are distinct',CajunWebClient::identity(CajunWebClient::SKU_LITE_YEAR)['term']==='year'
+    && CajunWebClient::identity(CajunWebClient::SKU_PRO_YEAR)['edition']==='pro');
 $check('Legacy single-product key no longer selects an edition',CajunWebClient::identity('SOFTWARE-ADULT-CORE')===null);
 $made=static fn(string $sku):CajunWebClient=>new CajunWebClient(static function(string $payload)use($sku):array{
     $r=json_decode($payload,true,8,JSON_THROW_ON_ERROR);
@@ -92,9 +94,11 @@ $duplicate = new CajunWebClient(static function (string $body) use (&$probes): a
     ], JSON_THROW_ON_ERROR)];
 });
 try { $duplicate->resolve($key, $domain); $ambiguous = false; }
-catch (RuntimeException $error) { $ambiguous = str_contains($error->getMessage(), 'multiple editions'); }
+catch (RuntimeException $error) { $ambiguous = str_contains($error->getMessage(), 'multiple products'); }
 $check('Ambiguous multiple authorized SKUs fail closed', $ambiguous);
-$check('Ambiguous key stops discovery as soon as second authorization is found', $probes === array_slice(array_keys($products), 0, 3));
+$proOnPosition=array_search(CajunWebClient::SKU_PRO_ONCE,array_keys($products),true);
+$check('Ambiguous key stops discovery as soon as second authorization is found',
+    is_int($proOnPosition)&&$probes===array_slice(array_keys($products),0,$proOnPosition+1));
 $probeCount = 0;
 $single = new CajunWebClient(static function (string $body) use (&$probeCount): array {
     $probeCount++;
@@ -104,7 +108,7 @@ $single = new CajunWebClient(static function (string $body) use (&$probeCount): 
     ], JSON_THROW_ON_ERROR)];
 });
 $check('Unambiguous Lite resolution succeeds', $single->resolve($key, $domain)['edition'] === 'lite');
-$check('Successful discovery still checks four SKUs', $probeCount === 4);
+$check('Successful discovery still checks six SKUs', $probeCount === 6);
 $network = new CajunWebClient(static function (string $body): array {
     $sku = json_decode($body, true, 8, JSON_THROW_ON_ERROR)['product_id'] ?? '';
     if ($sku === CajunWebClient::SKU_PRO_MONTH) throw new RuntimeException('Simulated transport outage');
@@ -127,6 +131,12 @@ foreach($products as $sku=>$identity){
     $check('Wrong domain cannot replay receipt '.$sku,LicenseState::decode($raw,$key,'evil.test',$secret,$sku,100100)===null);
     $check('Bad MAC rejected '.$sku,LicenseState::decode(str_replace('"valid"','"denied"',$raw),$key,$domain,$secret,$sku,100100)===null);
 }
+$receipt=LicenseState::encode($key,$domain,$secret,'valid',100000,100000,CajunWebClient::SKU_LITE_ONCE);
+$extra=json_decode($receipt,true,8,JSON_THROW_ON_ERROR);$extra['unsigned']='extra';
+$check('Receipt rejects fields outside signed schema',LicenseState::decode(json_encode($extra),$key,$domain,$secret,CajunWebClient::SKU_LITE_ONCE,100100)===null);
+$check('Oversized receipt rejected even with valid MAC',LicenseState::decode($receipt.str_repeat(' ',4096),$key,$domain,$secret,CajunWebClient::SKU_LITE_ONCE,100100)===null);
+$zero=LicenseState::encode($key,$domain,$secret,'valid',100000,0,CajunWebClient::SKU_LITE_ONCE);
+$check('Positive receipt requires successful authority check',LicenseState::decode($zero,$key,$domain,$secret,CajunWebClient::SKU_LITE_ONCE,100100)===null);
 $root=sys_get_temp_dir().'/ac-edition-license-'.bin2hex(random_bytes(5));
 mkdir($root);mkdir($root.'/config');mkdir($root.'/storage');
 file_put_contents($root.'/config/app-key.php','<?php return '.var_export($secret,true).';');
@@ -137,6 +147,18 @@ try{
     $manager->persistInitial($record,$secret);
     file_put_contents($root.'/storage/install-state.json',InstallationState::encode('lite',$secret));
     $check('Licensed Lite monthly can operate',$manager->status('example.test')==='valid');
+    $boundedPath=$root.'/storage/license-cache.json';
+    $boundedOriginal=file_get_contents($boundedPath);
+    $check('Bounded reader preserves exact signed receipt',LicenseState::read($boundedPath)===$boundedOriginal);
+    file_put_contents($boundedPath,str_repeat('x',4097));
+    try{$check('Oversized cache file refused before decoding',LicenseState::read($boundedPath)===null);}
+    finally{file_put_contents($boundedPath,$boundedOriginal);}
+    $alias=$root.'/storage/receipt-alias';
+    if(!link($boundedPath,$alias))throw new RuntimeException('Cannot create cache custody fixture.');
+    try{$check('Multiply linked receipt refused',LicenseState::read($boundedPath)===null&&LicenseState::read($alias)===null);}
+    finally{unlink($alias);}
+    $check('Original receipt readable after alias removal',LicenseState::read($boundedPath)===$boundedOriginal);
+
     $calls = 0;
     $issuer = new CajunWebClient(static function (string $body) use (&$calls): array {
         $calls++;
@@ -155,6 +177,33 @@ try{
         && $temporarilyUnavailable->lastAuthorityResponse()==='transient');
     $check('Temporary failure does not replace positive receipt', $manager->status('example.test')==='valid');
 
+    // A signed configuration may change during an outbound refresh (e.g.
+    // an independent operator recovery). Simulate only local synthetic keys,
+    // without contacting an issuer or weakening the actual replacement lock.
+    $licenseFile=$root.'/config/license.php';
+    $originalConfig=file_get_contents($licenseFile);
+    $originalCache=file_get_contents($root.'/storage/license-cache.json');
+    $changedRecord=$record;
+    $changedRecord['license_key']='BEEF-1234-5678-9012';
+    $changedCode='<?php return '.var_export($changedRecord,true).';';
+    foreach(['true','false'] as $answer){
+        $racing=new LicenseManager($root,new CajunWebClient(static function(string $payload)use($licenseFile,$changedCode,$answer):array{
+            file_put_contents($licenseFile,$changedCode);
+            if(function_exists('opcache_invalidate'))@opcache_invalidate($licenseFile,true);
+            return ['status'=>200,'body'=>'{"authorized":'.$answer.'}'];
+        }));
+        try{
+            $check('Changed license during refresh rejects old issuer result '.$answer,
+                $racing->status($domain,true)==='unavailable'&&$racing->lastAuthorityResponse()===null);
+            $check('Changed license cannot overwrite cache '.$answer,
+                file_get_contents($root.'/storage/license-cache.json')===$originalCache);
+        }finally{
+            file_put_contents($licenseFile,$originalConfig);
+            if(function_exists('opcache_invalidate'))@opcache_invalidate($licenseFile,true);
+        }
+    }
+
+
     $check('Site remains host locked to domain',$manager->status('other.example')==='domain_mismatch');
     foreach (['example.test:80', 'WWW.EXAMPLE.TEST:443', 'example.test:65535'] as $allowedHost) {
         $check('Runtime license accepts normalized hostname with valid port '.$allowedHost,
@@ -169,11 +218,20 @@ try{
     }
 
     $check('Private config uses resolved edition',$manager->config()['sku']===CajunWebClient::SKU_LITE_MONTH);
-    try{(new LicenseManager($root,$made(CajunWebClient::SKU_PRO_MONTH)))->replaceLicense($key,$domain);$ok=false;}catch(RuntimeException){$ok=true;}
+    try{(new LicenseManager($root,$made(CajunWebClient::SKU_PRO_YEAR)))->replaceLicense($key,$domain);$ok=false;}catch(RuntimeException){$ok=true;}
     $check('Admin replacement cannot change Lite to Pro without migration',$ok);
     $check('Wrong-edition replacement preserves config',$manager->config()['sku']===CajunWebClient::SKU_LITE_MONTH);
+    $annualManager=new LicenseManager($root,$made(CajunWebClient::SKU_LITE_YEAR));
+    $annualManager->replaceLicense($key,$domain);
+    $check('Same-edition monthly to annual replacement remains authorized',
+        $annualManager->config()['term']==='year'&&$annualManager->status($domain)==='valid');
+    $oneTimeManager=new LicenseManager($root,$made(CajunWebClient::SKU_LITE_ONCE));
+    $oneTimeManager->replaceLicense($key,$domain);
+    $check('Same-edition annual to one-time replacement remains authorized',
+        $oneTimeManager->config()['term']==='once'&&$oneTimeManager->status($domain)==='valid');
     $manager->replaceLicense($key,$domain);
-    $check('Same-edition key replacement remains authorized',$manager->status($domain)==='valid');
+    $check('Same-edition one-time to monthly replacement remains authorized',
+        $manager->config()['term']==='month'&&$manager->status($domain)==='valid');
     // A cache path changed to a symlink must block the entire replacement,
     // not allow a new config to be written before the cache update fails.
     $cachePath = $root.'/storage/license-cache.json';

@@ -6,6 +6,7 @@
 /.env.*
 /.phpunit.cache/
 /.DS_Store
+__pycache__/
 
 /config/database.php
 /config/app-key.php
@@ -17,6 +18,8 @@
 
 # External verification service secrets (configure privately)
 /config/verification.php
+/config/media-scan.php
+/config/creator-video-scan.php
 
 # Private shared-host email transport settings
 /config/email.php

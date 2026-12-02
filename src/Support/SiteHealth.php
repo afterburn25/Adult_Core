@@ -23,12 +23,25 @@ use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Creator\CreatorSchema;
 use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
+use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoProcessingSchema;
+use AdultCore\Creator\CreatorVideoReviewSchema;
+use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
+use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Billing\BillingSchema;
 use PDO;
 
 /**
@@ -85,10 +98,23 @@ final class SiteHealth
             MemberSafetySchema::VERSION,MemberProfileSchema::VERSION,
             MembershipSchema::VERSION,ModerationSchema::VERSION,
             CreatorSchema::VERSION,CreatorReviewSchema::VERSION,
-            CreatorFeedbackSchema::VERSION,DesignSchema::VERSION,
+            CreatorFeedbackSchema::VERSION,CreatorMediaSchema::VERSION,
+            CreatorTakedownSchema::VERSION,
+            MediaScanSchema::VERSION,
+            CreatorVideoSchema::VERSION,
+            CreatorVideoJobSchema::VERSION,
+            CreatorVideoProcessingSchema::VERSION,
+            CreatorVideoReviewSchema::VERSION,
+            CreatorVideoRegistrationSchema::VERSION,
+            CreatorEvidenceRetentionSchema::VERSION,
+            CreatorGalleryPresentationSchema::VERSION,
+            CreatorTakedownAppealSchema::VERSION,
+            DesignSchema::VERSION,
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,
             VerificationSchema::VERSION,
+            PerformerConsentScopeSchema::VERSION,
+            BillingSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);

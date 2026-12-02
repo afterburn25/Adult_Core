@@ -1,3 +1,68 @@
+## Gate 7 remains open after authenticated guest runtime probing — 2026-12-01
+
+The CLI-only Pro probe can verify that the configured local guest worker returned two correct MAC-authenticated built-in challenge results while the site was READY and currently licensed Pro. It never advertises executable capability or proves OS confinement, runtime trust, operator activation, package authorization or production deployment. Independent VPS isolation and security acceptance remain absent. Gate 7 and all ten commercial gates remain OPEN.
+
+---
+
+## Gate 1 remains open for six-SKU monthly and annual licensing — 2026-12-01
+
+Adult_Core code now recognizes Lite/Pro × one-time/monthly/annual while preserving one package and all four prior SKU identities. This is local contract and simulator progress only. Gate 1 still requires owner-configured Cajun Web Pro products and prices, six real staging grants, exact SKU/domain negatives, monthly and annual sandbox checkout/renewal/failure/cancellation/paid-through restoration, safe plan switching, same-package install/upgrade evidence and independent commercial/security review. No live product, charge, message, deployment or publication is authorized. All ten commercial gates remain OPEN.
+---
+
+## Installed billing lifecycle storage is internal Gate 4 evidence — 2026-12-01
+
+m35 installs the existing provider-neutral verified-event, payment-identity, purchase, subscription and cancellation ledgers through normal setup and includes them in health, signed migration, package and recovery evidence. It remains default-off and creates no processor connection, checkout, price, membership or entitlement. An approved adult-content-compatible processor, reviewed official adapter, real refund/chargeback/settlement/reconciliation exercises, real-host acceptance and independent signoff remain absent. Gate 4 and all ten commercial gates remain OPEN.
+
+---
+
+## Gate 5 creator takedown notice and appeal increment — 2026-12-01
+
+Additive m33 makes creator-visible notice creation atomic with a retained/rejected takedown disposition and gives the owning creator one private retained appeal. Moderators may uphold; only owner/admin may grant a separate renewed review for retained `quarantined / pending` content. The outcome cannot restore/publish, change media or delete evidence, and rejected content stays ineligible. This closes an internal notice/appeal workflow gap only. Approved jurisdictional policy, deadlines/service evidence, provider-aware disposition/erasure, contracted providers, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.
+
+---
+
+## Exact-media performer consent scope is internal Gate 3 evidence — 2026-12-01
+
+m34 binds a new signed performer-consent grant to its exact content and current retained media identity set. Human performer approval, first publication, restoration and member delivery all repeat that comparison; changed media fails closed. Legacy unscoped consent is not backfilled as valid. This is provider-neutral implementation evidence, not provider authenticity, lawful consent, jurisdictional policy or independent acceptance. Gate 3 and all ten commercial gates remain OPEN.
+
+---
+
+## Creator gallery presentation is internal Gate 5 evidence — 2026-12-01
+
+Additive m32 requires a complete retained owner/admin presentation revision for creator-owned first publication/restoration and repeats the exact-set check during authorized member detail reads. Ordering, cover selection and accessible descriptions are no longer inferred from media IDs. This closes an internal gallery-operations gap only; contracted scanner/verification providers, approved legal retention/notice/appeal operations, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.
+
+---
+
+## Creator video scan/review terminal result is not delivery acceptance — 2026-12-01
+
+Additive m29 now binds signed, immutable scanner evidence to the exact authenticated m28 output manifest and requires a separate owner/admin action for terminal processing approval. The site re-verifies normalized MP4, thumbnail and every HLS object at both boundaries; scanner callbacks cannot approve, and terminal approval creates no `ac_media`, binding, entitlement or publication. This advances internal Gates 5/6 evidence but lacks a contracted approved scanner, real media registration/gallery lifecycle and production VPS acceptance. All ten commercial gates remain OPEN.
+
+---
+
+## Private creator video processing remains pending review — 2026-12-01
+
+Additive m28 now produces and exactly manifests normalized MP4, thumbnail and signed HLS outputs for an m27 claim, with an idle-lock stale recovery path. The only staged state is `pending_scan`; the parent claim is not successful, and no `ac_media`, scanner verdict, human approval, delivery binding or publication exists. This is meaningful internal Gate 5/6 progress but closes neither gate. All ten commercial gates remain OPEN.
+
+---
+
+## Private creator video claims are not processing acceptance — 2026-12-01
+
+Additive m27 provides owner-controlled exact-input queueing, console-only one-time claims and bounded failed-job retry evidence. m28 now produces retained `pending_scan` derived assets, but no successful terminal result, scanner approval, delivery binding or production worker acceptance exists. This advances Gates 5/6 internally but closes neither; all ten commercial gates remain OPEN.
+
+---
+
+## Private creator video intake is not video publication — 2026-12-01
+
+Additive m26 gives Pro creator plans a retained raw MP4 intake and staff processing-authorization queue. Exact bytes stay owner-only outside `public/`; m26 itself creates no `ac_media`, worker execution, entitlement or publication result. m28 now stages pending-scan HLS/MP4 output. Lite keeps the feature visible and disabled. Gate 5 still needs complete reviewed-video/gallery/legal/provider acceptance; Gate 6 still needs protected streaming/download integration and real VPS evidence. All ten gates remain OPEN.
+
+---
+
+## Quarantined publication restoration remains fail-closed — 2026-12-01
+
+Previously published member/paid galleries may now be restored only after owner/admin renewed exact-image and changed-performer review plus a final transaction that rechecks scans, evidence, reports, creator submission, open/retained takedowns, tiers and actor permission. Rejected/private records and moderators remain excluded; every transition is audited. This closes an internal Gate 5 implementation gap but is not external scanner/provider, legal, hosting or independent acceptance. All ten commercial gates remain OPEN.
+
+---
+
 ## Cooperative backup marker entry/exit locks source HTTP and signed Pro receipt writers — 2026-11-22
 
 New `src/Release/BackupMaintenanceAdmission.php` holds exclusive nonblocking `SourceHttpRequestLock` around ready-site backup marker creation and verified removal. It refuses if active dynamic PHP request or signed Pro receipt writer holds a shared lock; creates owner-only `storage/.backup-maintenance` marker with flush/fsync; retains damaged/replaced markers for manual recovery; does not claim Pro worker/DB writer quiescence. `scripts/backup-job.php` now calls `begin()`/`finish()`, still requires operator pause confirmations. Extended `tests/source_http_maintenance_tests.php` covers in-flight denial, Pro receipt intake while marker active, damaged marker and safe finish. ZIP release required inventory now includes the guard. Docs `docs/BACKUP_OPERATIONS.md`. All ten production workstreams remain OPEN.
@@ -135,7 +200,7 @@ The member password-recovery security increment is implemented, but does NOT clo
 
 - `0.6` **alpha**: additive `ac_pages` schema, safe plain-text editor, draft/published page lifecycle, published public pages with HTML escaping, header/navigation; selected signed theme CSS applied. Only the application core's trusted template code renders content. No arbitrary uploaded PHP/JavaScript.
 - `0.7` **alpha**: separate member sessions, CSRF, password hashing and rate limiting, registration and login. All new accounts are `pending`. No age verification is inferred from registration; there is no self-approval route.
-- `0.8` **foundation + safety-triage prototype**: additive private content tables, default-deny `Entitlements`, moderation and consent evidence predicates, private image key and storage logic, guarded `/media/{id}` endpoint. Quarantine/report/admin rejection are now present; no content upload or moderation approval workflow or end-to-end consent verification; do not use for public adult media.
+- `0.8` **foundation + safety workflow**: additive private content tables, default-deny entitlements, normalized private creator/admin image intake, signed exact-byte scan receipts, separate owner/admin review, guarded first publication, quarantine/report/takedown controls and protected delivery. No scanner or identity/consent provider is bundled or certified; restoration, video and legal operations remain incomplete. Do not use as externally accepted production adult media.
 - `0.9` **foundation inherited from 0.5**: verified-event inbox and HMAC utility. No approved processor, checkout, recurring billing, refunds, settlement reconciliation or payment webhook endpoint.
 - `0.10` **foundation**: signed HMAC job envelopes, replay-safe private Pro job receipt with narrow payloads. No FFmpeg worker, VPS provisioning, streaming or WebSocket runtime.
 - `1.0` **release gate**: `ReleaseReadiness` and `scripts/release-check.php` intentionally block claims of a certified production release.
@@ -158,8 +223,9 @@ The member password-recovery security increment is implemented, but does NOT clo
 `php tests/site_member_tests.php`  
 `php tests/pro_release_tests.php`  
 `php tests/moderation_tests.php`  
+`php tests/media_scan_publication_tests.php`
 `python3 tests/http_smoke.py`  
 
 For disposable MySQL CI, see `docs/TESTING.md`. Testing a localhost PHP development server is not proof of Apache/cPanel compatibility.
 
-Never add payments or adult uploads until the relevant requirements are implemented and independently verified.
+Never launch customer payments or adult media until every relevant gate is implemented and independently verified.

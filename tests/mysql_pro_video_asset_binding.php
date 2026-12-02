@@ -10,6 +10,7 @@ use AdultCore\Pro\PrivateVideoDelivery;
 use AdultCore\Release\SourceHttpRequestLock;
 use AdultCore\Licensing\CajunWebClient;
 use AdultCore\Licensing\LicenseState;
+use AdultCore\Verification\PerformerConsentScope;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
     throw new RuntimeException('Disposable database confirmation required.');
@@ -47,14 +48,24 @@ try{
     $pdo->exec("CREATE TABLE ac_users (id BIGINT UNSIGNED PRIMARY KEY,
         role VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,
+        title VARCHAR(190) NOT NULL,
         status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,
         tier_id BIGINT UNSIGNED NULL,review_status VARCHAR(20) NOT NULL,
         requires_consent TINYINT NOT NULL,expected_performers INT NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_content_reports (content_id BIGINT UNSIGNED NOT NULL,
         status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
-    $pdo->exec("CREATE TABLE ac_performer_records (content_id BIGINT UNSIGNED NOT NULL,
+    $pdo->exec("CREATE TABLE ac_performer_records (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,content_id BIGINT UNSIGNED NOT NULL,
         review_status VARCHAR(20) NOT NULL,
         verified_at DATETIME NULL,consent_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_schema_migrations (version VARCHAR(100) PRIMARY KEY,applied_at DATETIME NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m34_performer_consent_media_scope_v1',UTC_TIMESTAMP())");
+    $pdo->exec("CREATE TABLE ac_verification_receipts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        provider VARCHAR(40) NOT NULL,event_id VARCHAR(120) NOT NULL,claim_type VARCHAR(32) NOT NULL,
+        subject_id BIGINT UNSIGNED NOT NULL,decision VARCHAR(16) NOT NULL,reference_sha256 CHAR(64) NOT NULL,
+        occurred_at DATETIME NOT NULL,received_at DATETIME NOT NULL,UNIQUE KEY provider_event(provider,event_id)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_performer_consent_scopes (receipt_id BIGINT UNSIGNED PRIMARY KEY,
+        performer_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,
+        media_set_sha256 CHAR(64) NULL,created_at DATETIME NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_member_email_confirmations (
         user_id BIGINT UNSIGNED NOT NULL,confirmed_at DATETIME NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_age_verifications (
@@ -99,15 +110,81 @@ try{
     $memberId=17;$generation=4;
     $pdo->exec("INSERT INTO ac_users VALUES (17,'member','active')");
     $pdo->exec("INSERT INTO ac_content VALUES
-        (42,'published','members',NULL,'approved',1,1)");
-    $pdo->exec("INSERT INTO ac_performer_records VALUES
+        (42,'Fixture <video>','published','members',NULL,'approved',1,1)");
+    $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at) VALUES
         (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $performerId=(int)$pdo->lastInsertId();
+    $scopePerformer=static function(int $performer,string $event)use($pdo):void{
+        $scope=PerformerConsentScope::digestForContent($pdo,42);
+        if(!is_string($scope))throw new RuntimeException('Synthetic binding consent scope unavailable.');
+        $pdo->prepare("INSERT INTO ac_verification_receipts
+            (provider,event_id,claim_type,subject_id,decision,reference_sha256,occurred_at,received_at)
+            VALUES ('synthetic',?,'performer_consent',?,'verified',?,UTC_TIMESTAMP(),UTC_TIMESTAMP())")
+            ->execute([$event,$performer,hash('sha256',$event)]);
+        $receipt=(int)$pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO ac_performer_consent_scopes
+            (receipt_id,performer_id,content_id,media_set_sha256,created_at)
+            VALUES (?,?,42,?,UTC_TIMESTAMP())")->execute([$receipt,$performer,$scope]);
+    };
+    $scopePerformer($performerId,'binding_scope_0001');
     $pdo->exec("INSERT INTO ac_member_email_confirmations VALUES
         (17,UTC_TIMESTAMP())");
     $pdo->exec("INSERT INTO ac_age_verifications VALUES
         (17,UTC_TIMESTAMP(),NULL)");
     $pdo->exec("INSERT INTO ac_member_password_resets VALUES
         (17,4)");
+
+    // Exercise one-time purchase authorization in the same real SQL safety
+    // fixture. The production HTTP controllers remain opted out.
+    $pdo->exec("UPDATE ac_content SET visibility='purchase' WHERE id=42");
+    $defaultPolicy=new \AdultCore\Membership\Entitlements($pdo);
+    $purchasePolicy=new \AdultCore\Membership\Entitlements($pdo,true);
+    $check(!$purchasePolicy->canView(17,42),'Unprovisioned purchase ledger denies access');
+    \AdultCore\Billing\WebhookInbox::migrate($pdo);
+    \AdultCore\Billing\PurchaseLifecycle::migrate($pdo);
+    $purchase=new \AdultCore\Billing\PurchaseLifecycle($pdo);
+    $purchase->register('sandbox','fixture-order','fixture-payment',17,42,1299,'USD');
+    $check(!$purchasePolicy->canView(17,42),'Pending purchase denies access');
+    $purchase->applyVerified('sandbox','fixture-confirm','payment.confirmed',hash('sha256','fixture-confirm'),
+        'fixture-order','fixture-payment',1299,'USD');
+    $check($purchasePolicy->canView(17,42)&&!$defaultPolicy->canView(17,42),
+        'Only explicitly opted-in internal policy recognizes confirmed purchase');
+    $check(!$purchase->hasPaidPurchase(18,42)&&!$purchase->hasPaidPurchase(17,43),
+        'Purchase cannot be transferred across member or content identity');
+    $pdo->beginTransaction();
+    try{
+        $check(!$purchasePolicy->canView(17,42),'Stale transaction snapshot cannot authorize purchase');
+    }finally{$pdo->rollBack();}
+    $pdo->exec("UPDATE ac_age_verifications SET expires_at=UTC_TIMESTAMP() WHERE user_id=17");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass expired age verification');
+    $pdo->exec("UPDATE ac_age_verifications SET expires_at=NULL WHERE user_id=17");
+    $pdo->exec("UPDATE ac_member_email_confirmations SET confirmed_at=NULL WHERE user_id=17");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass email verification');
+    $pdo->exec("UPDATE ac_member_email_confirmations SET confirmed_at=UTC_TIMESTAMP() WHERE user_id=17");
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=42");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass withdrawn performer consent');
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=42");
+    $pdo->exec("UPDATE ac_content SET requires_consent=0 WHERE id=42");
+    $check(!$purchasePolicy->canView(17,42),'Purchase policy requires explicit consent coverage');
+    $pdo->exec("UPDATE ac_content SET requires_consent=1 WHERE id=42");
+    $pdo->exec("INSERT INTO ac_content_reports VALUES (42,'open')");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass open safety report');
+    $pdo->exec("DELETE FROM ac_content_reports WHERE content_id=42");
+    $pdo->exec("UPDATE ac_content SET review_status='pending' WHERE id=42");
+    $check(!$purchasePolicy->canView(17,42),'Paid purchase cannot bypass pending moderation');
+    $pdo->exec("UPDATE ac_content SET review_status='approved' WHERE id=42");
+    $pdo->exec("UPDATE ac_content SET tier_id=5 WHERE id=42");
+    $check(!$purchasePolicy->canView(17,42),'Mixed purchase and membership tier configuration denies');
+    $pdo->exec("UPDATE ac_content SET tier_id=NULL WHERE id=42");
+    $check($purchasePolicy->canView(17,42),'All independent prerequisites restored');
+    $purchase->applyVerified('sandbox','fixture-refund','payment.refunded',hash('sha256','fixture-refund'),
+        'fixture-order','fixture-payment',1299,'USD');
+    $check(!$purchasePolicy->canView(17,42),'Refund removes purchase authorization immediately');
+    $purchase->applyVerified('sandbox','fixture-late-confirm','payment.confirmed',hash('sha256','fixture-late-confirm'),
+        'fixture-order','fixture-payment',1299,'USD');
+    $check(!$purchasePolicy->canView(17,42),'Late confirmation never restores refunded access');
+    $pdo->exec("UPDATE ac_content SET visibility='members' WHERE id=42");
+    $check($defaultPolicy->canView(17,42),'Existing member-only policy remains unchanged');
 
     $binding=new VideoAssetBinding($root,$pdo);
     $register=static fn()=> $binding->register($id,'local',$download,strlen($mp4),$digest,$manifestBytes);
@@ -194,7 +271,10 @@ try{
     $pdo->exec("INSERT INTO ac_age_verifications VALUES (17,UTC_TIMESTAMP(),NULL)");
     $pdo->exec("DELETE FROM ac_performer_records WHERE content_id=42");
     $denyDelivery('Withdrawn performer consent blocks video');
-    $pdo->exec("INSERT INTO ac_performer_records VALUES (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at)
+        VALUES (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $performerId=(int)$pdo->lastInsertId();
+    $scopePerformer($performerId,'binding_scope_0002');
     $pdo->exec("INSERT INTO ac_content_reports VALUES (42,'open')");
     $denyDelivery('Open abuse report blocks video');
     $pdo->exec("DELETE FROM ac_content_reports");
@@ -244,6 +324,137 @@ try{
     $segment=$httpRequest('/video/'.$id.'/low/seg-00000.ts');
     $check($segment===['code'=>200,'bytes'=>str_repeat("\x47",188)],
         'Authenticated HTTP controller emits exact private HLS segment bytes');
+    // Internal opt-in only: HTTP controller remains default-off even with a
+    // confirmed synthetic purchase and a fully registered approved asset.
+    $pdo->exec("UPDATE ac_content SET visibility='purchase' WHERE id=42");
+    $purchase->register('sandbox','video-order','video-payment',17,42,1499,'USD');
+    $purchasedDelivery=new PrivateVideoDelivery($root,$pdo,true);
+    $purchaseEmissions=[];
+    $purchaseEmit=static function(string $bytes,string $mime)use(&$purchaseEmissions):void{
+        $purchaseEmissions[]=[$bytes,$mime];
+    };
+    $deliverPurchase=static fn()=>$purchasedDelivery->deliverHls($url,$memberId,$generation,$purchaseEmit);
+    $defaultLibrary=new \AdultCore\Membership\MemberLibrary($pdo);
+    $purchaseLibrary=new \AdultCore\Membership\MemberLibrary($pdo,true);
+    $videoPolicy=new \AdultCore\Pro\PrivateVideoAccess($pdo,true);
+    $eligible=static fn(int $asset):bool=>$videoPolicy->authorize($memberId,$generation,$asset,true)!==null
+        &&$binding->hasApprovedBinding($asset);
+    $check($purchaseLibrary->visible(17)===[]&&$purchaseLibrary->detail(17,42,$eligible)===null,
+        'Pending purchase exposes no library metadata');
+    $reject($deliverPurchase,'Pending one-time purchase cannot emit a playlist');
+    $check($purchaseEmissions===[],'Pending purchase emitted no bytes');
+    $purchase->applyVerified('sandbox','video-confirm','payment.confirmed',hash('sha256','video-confirm'),
+        'video-order','video-payment',1499,'USD');
+    $owned=$purchaseLibrary->visible(17);
+    $check($owned===[['id'=>42,'title'=>'Fixture <video>','visibility'=>'purchase']],
+        'Opted-in library lists only authorized purchase metadata');
+    $check($defaultLibrary->visible(17)===[]&&$defaultLibrary->detail(17,42,$eligible)===null,
+        'Existing member HTTP library remains default-off');
+    $check($purchaseLibrary->visible(18)===[]&&$purchaseLibrary->detail(18,42,$eligible)===null,
+        'Unrelated member cannot discover purchase metadata');
+    $pdo->exec("INSERT INTO ac_users VALUES (19,'admin','active')");
+    $check($purchaseLibrary->visible(19)===[]&&$purchaseLibrary->detail(19,42,$eligible)===null,
+        'Administrator role is not a purchase entitlement');
+    $pdo->exec("DELETE FROM ac_users WHERE id=19");
+    $detail=$purchaseLibrary->detail(17,42,$eligible);
+    $check(is_array($detail)&&$detail['media']===[['id'=>$id,'mime_type'=>'application/vnd.apple.mpegurl']],
+        'Purchased detail includes only approved Pro binding metadata');
+    $withoutBinding=$purchaseLibrary->detail(17,42);
+    $check(is_array($withoutBinding)&&$withoutBinding['media']===[],
+        'No trusted Pro callback means no purchased playable media');
+    $html=\AdultCore\Membership\MemberLibrary::renderDetail($detail,true,true);
+    $listHtml=\AdultCore\Membership\MemberLibrary::render($owned,true);
+    $check(str_contains($html,'Fixture &lt;video&gt;')&&str_contains($html,'data-private-hls="/video/'.$id.'/master.m3u8"')
+        &&!str_contains($html,$bundle)&&!str_contains($html,$download)&&!str_contains($html,'/downloads/')
+        &&str_contains($listHtml,'One-time purchase')&&!str_contains($listHtml,'Fixture <video>'),
+        'Purchased gallery escapes titles and exposes no storage keys or premature download links');
+    $check(!str_contains(\AdultCore\Membership\MemberLibrary::render($owned),'Fixture'),
+        'Default renderer does not disclose purchased titles');
+    $reject(static fn()=>\AdultCore\Membership\MemberLibrary::renderDetail($detail,true),
+        'Default detail renderer refuses purchase metadata');
+    $deliverPurchase();
+    $check($purchaseEmissions===[[$master,'application/vnd.apple.mpegurl']],
+        'Opted-in purchased video emits exact registered playlist');
+    $check($httpRequest($url)===['code'=>404,'bytes'=>''],
+        'Public-facing HTTP controller remains default-off for purchases');
+    $purchasedDelivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$purchaseEmit);
+    $check($purchaseEmissions[1]===[str_repeat("\x47",188),'video/mp2t'],
+        'Opted-in purchased video emits verified segment bytes');
+    $reject(static fn()=>$purchasedDelivery->deliverHls($url,$memberId,$generation+1,$purchaseEmit),
+        'Paid purchase does not bypass session generation');
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=42");
+    $reject($deliverPurchase,'Paid purchase does not bypass withdrawn performer consent');
+    $pdo->exec("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=42");
+    $rangeEmissions=[];
+    $rangeEmit=static function(string $bytes,int $offset,int $total,string $sha256)use(&$rangeEmissions):void{
+        $rangeEmissions[]=[$bytes,$offset,$total,$sha256];
+    };
+    $start=VideoAssetBinding::CHUNK-4;$end=VideoAssetBinding::CHUNK+3;
+    $deliverRange=static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit);
+    $reject(static fn()=>$delivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit),
+        'Default-off delivery cannot expose purchased MP4 bytes');
+    // Direct controller acceptance; no actual production route is registered.
+    $downloadController=new \AdultCore\Http\PrivateDownloadController($root,true);
+    $disabledDownloadController=new \AdultCore\Http\PrivateDownloadController($root);
+    $downloadPath='/downloads/'.$id.'/video.mp4';
+    $httpDownload=static function(string $method='GET',?string $range=null,bool $enabled=true,bool $conditional=false)
+        use($downloadController,$disabledDownloadController,$downloadPath):array{
+        if($range!==null)$_SERVER['HTTP_RANGE']=$range;
+        else unset($_SERVER['HTTP_RANGE']);
+        if($conditional)$_SERVER['HTTP_IF_RANGE']='"fixture"';
+        else unset($_SERVER['HTTP_IF_RANGE']);
+        http_response_code(200);ob_start();
+        try{
+            ($enabled?$downloadController:$disabledDownloadController)->handle($downloadPath,$method);
+            return ['code'=>http_response_code(),'bytes'=>(string)ob_get_contents()];
+        }finally{
+            ob_end_clean();
+            if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
+            unset($_SERVER['HTTP_RANGE'],$_SERVER['HTTP_IF_RANGE']);
+        }
+    };
+    $header='bytes='.$start.'-'.$end;
+    $check($httpDownload('GET',$header)===['code'=>206,'bytes'=>substr($mp4,$start,8)],
+        'Opted-in controller returns verified purchased MP4 range');
+    $check($httpDownload('GET',$header,false)===['code'=>404,'bytes'=>''],
+        'Default-off controller denies paid purchase');
+    $check($httpDownload('GET',null)===['code'=>404,'bytes'=>''],
+        'No range cannot trigger a full-object response');
+    $check($httpDownload('GET',$header,true,true)===['code'=>404,'bytes'=>''],
+        'Conditional request emits no bytes');
+    $check($httpDownload('HEAD',$header)===['code'=>405,'bytes'=>''],
+        'HEAD cannot disclose purchased object size');
+    $check($httpDownload('GET','bytes=0-1,4-5')===['code'=>404,'bytes'=>''],
+        'Multiple ranges denied without bytes');
+    $check($httpDownload('GET','bytes='.strlen($mp4).'-'.strlen($mp4))===['code'=>404,'bytes'=>''],
+        'Out-of-object range does not disclose object size in a 416');
+    $deliverRange();
+    $check($rangeEmissions===[[substr($mp4,$start,8),$start,strlen($mp4),$digest]],
+        'Purchased cross-chunk range returns exact verified bytes and bounds');
+    $reject(static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,0,VideoAssetBinding::CHUNK,$rangeEmit),
+        'Oversized range refused');
+    $reject(static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,strlen($mp4),strlen($mp4),$rangeEmit),
+        'Out-of-object range refused');
+    $write($dir.'/'.$download.'.mp4',substr($mp4,0,-1).'Z');
+    $reject($deliverRange,'Corrupted intersecting chunk outside selected bytes still denies range');
+    $write($dir.'/'.$download.'.mp4',$mp4);
+    $check(count($rangeEmissions)===1,'Denied ranges never emit partial bytes or metadata');
+    $purchase->applyVerified('sandbox','video-chargeback','payment.chargeback',hash('sha256','video-chargeback'),
+        'video-order','video-payment',1499,'USD');
+    $reject($deliverPurchase,'Chargeback immediately denies purchased playlist');
+    $reject(static fn()=>$purchasedDelivery->deliverHls('/video/'.$id.'/low/seg-00000.ts',$memberId,$generation,$purchaseEmit),
+        'Chargeback immediately denies purchased segment');
+    $check(count($purchaseEmissions)===2,'All negative purchased delivery cases emitted no additional bytes');
+    $check($purchaseLibrary->visible(17)===[]&&$purchaseLibrary->detail(17,42,$eligible)===null,
+        'Chargeback removes purchased gallery title and detail immediately');
+    $reject($deliverRange,'Chargeback immediately denies MP4 range');
+    $check($httpDownload('GET',$header)===['code'=>404,'bytes'=>''],
+        'Chargeback immediately denies purchased download controller');
+    $check(count($rangeEmissions)===1,'Chargeback range emits nothing');
+    $pdo->exec("UPDATE ac_content SET visibility='members' WHERE id=42");
+    $check($httpRequest($url)===['code'=>200,'bytes'=>$master],
+        'Existing members-only HTTP video remains unchanged');
+    $reject($deliverRange,'Member-only playback access does not authorize purchased downloads');
     $head=$httpRequest($url,'HEAD');
     $check($head===['code'=>405,'bytes'=>''],
         'HEAD never exposes a protected HLS response');
@@ -300,7 +511,9 @@ try{
     // Drop all synthetic membership/age/consent tables before the next
     // disposable MySQL/MariaDB acceptance job uses this connection.
     foreach ([
+        'ac_purchase_intents','ac_payment_identities','ac_billing_events',
         'ac_member_password_resets','ac_age_verifications',
+        'ac_performer_consent_scopes','ac_verification_receipts','ac_schema_migrations',
         'ac_member_email_confirmations','ac_performer_records',
         'ac_content_reports','ac_content','ac_users',
         'ac_media','ac_installations',

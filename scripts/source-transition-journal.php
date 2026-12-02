@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
-/** CLI-only prepared source transaction journal; never applies source changes. */
+/** CLI-only prepared source transaction journal; supports explicit restricted static steps. */
 require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Release\SourceTransitionJournal;
 
-if (PHP_SAPI !== 'cli' || count($argv) !== 13) {
-    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
+$rollback=($argv[1]??null)==='rollback-static-step';
+$forward=($argv[1]??null)==='forward-static-step';
+$finalize=($argv[1]??null)==='finalize-static-transition';
+$mutation=$rollback||$forward||$finalize;
+$confirmed=$mutation&&count($argv)===14&&$argv[13]==='--confirm-static-serving-stopped';
+if (PHP_SAPI !== 'cli' || ($mutation?!$confirmed:count($argv)!==13)) {
+    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption|rollback-static-step|forward-static-step|finalize-static-transition installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem [--confirm-static-serving-stopped] < /private/lease-token\n");
     exit(64);
 }
 [, $action, $root, $coord, $oldStage, $newStage, $oldZip, $oldManifestPath, $oldSigPath,
@@ -53,15 +58,19 @@ try {
     $newJson = $readBounded($newManifestPath, 262144);
     $newSig = $readBounded($newSigPath, 8192);
     $key = $readBounded($keyPath, 8192);
-    $token=trim((string)stream_get_contents(STDIN,80));
-    if (preg_match('/^[a-f0-9]{64}$/D',$token)!==1) throw new RuntimeException('Lease token required via STDIN.');
+    $raw=stream_get_contents(STDIN,66);
+    if (!is_string($raw)||!feof(STDIN)||!preg_match('/^([a-f0-9]{64})\n?$/D',$raw,$match)) throw new RuntimeException('Lease token required via STDIN.');
+    $token=$match[1];
     $report = SourceTransitionJournal::review(
         $action, $root, $coord, $token, $oldStage, $newStage,
         $oldZip, $oldJson, $oldSig,
-        $newZip, $newJson, $newSig, $key
+        $newZip, $newJson, $newSig, $key, $confirmed
     );
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
-    fwrite(STDERR, "Prepared journal operation only; no source execution or rollback performed.\n");
+    fwrite(STDERR, $forward?"One static source forward step executed; maintenance and prepared receipt retained.\n":
+        ($rollback?"One static source inverse executed; maintenance and prepared receipt retained.\n":
+        ($finalize?"Exact static candidate finalized; maintenance remains active until the operator ends it.\n":
+        "Prepared journal operation only; no source execution or rollback performed.\n")));
 } catch (Throwable $error) {
     fwrite(STDERR, "Source transaction journal REFUSED: " . $error->getMessage() . "\n");
     exit(1);

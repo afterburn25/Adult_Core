@@ -85,7 +85,7 @@ final class InstalledMigrationLedger
         }
 
         $records = $pdo->query(
-            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY version LIMIT '.(self::MAX_MIGRATIONS + 1)
+            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY BINARY version LIMIT '.(self::MAX_MIGRATIONS + 1)
         )->fetchAll(PDO::FETCH_ASSOC);
         if (count($records) > self::MAX_MIGRATIONS) {
             throw new RuntimeException('Installed migration ledger exceeds safe audit bounds.');

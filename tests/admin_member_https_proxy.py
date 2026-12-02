@@ -34,6 +34,7 @@ def main():
             "if($path==='/media/1'){(new \\AdultCore\\Http\\PrivateMediaController($root))->handle($path,'GET');return true;}\n"
             "if(str_starts_with($path,'/video/')){(new \\AdultCore\\Http\\PrivateVideoController($root))->handle($path,$_SERVER['REQUEST_METHOD']);return true;}\n"
             "if($path==='/webhooks/verification'){(new \\AdultCore\\Http\\VerificationWebhookController($root))->handle('POST');return true;}\n"
+            "if($path==='/webhooks/media-scan'){(new \\AdultCore\\Http\\MediaScanWebhookController($root))->handle('POST');return true;}\n"
             "http_response_code(404);echo 'not found';return true;\n",
             encoding="utf-8",
         )
@@ -73,6 +74,7 @@ def main():
                 ("/media/1", "", "GET"),
                 ("/video/1/master.m3u8", "", "GET"),
                 ("/webhooks/verification", "secure transport required", "POST"),
+                ("/webhooks/media-scan", "secure transport required", "POST"),
             ):
                 for host in ("staging.example.test", "localhost.attacker.example", "127.0.0.1.attacker.example"):
                     status, body = get(path, {

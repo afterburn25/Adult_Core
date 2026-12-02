@@ -21,8 +21,36 @@ final class PrivateVideoDelivery
 {
     public function __construct(
         private readonly string $root,
-        private readonly PDO $pdo
+        private readonly PDO $pdo,
+        private readonly bool $allowVerifiedPurchases = false,
+        private readonly bool $requireVerifiedSubscriptions = false
     ) {}
+
+    /**
+     * Internal purchase-only range delivery. No HTTP route or header parser.
+     * A trusted caller supplies an inclusive range and authenticated session.
+     * @param callable(string,int,int,string):void $emit bytes, offset, total bytes, signed object SHA-256
+     */
+    public function deliverPurchasedRange(int $assetId,int $memberId,int $sessionGeneration,
+        int $start,int $end,callable $emit):void
+    {
+        if(!$this->allowVerifiedPurchases||$assetId<1||$memberId<1||$sessionGeneration<0
+            ||$start<0||$end<$start||$end-$start>=VideoAssetBinding::CHUNK)
+            throw new RuntimeException('Invalid or disabled purchased download request.');
+        $guard=ProWorkerExecutionGuard::enter($this->root);
+        try {
+            if((new LicenseManager($this->root))->status()!=='valid')
+                throw new RuntimeException('Current Pro license required for download.');
+            $policy=new PrivateVideoAccess($this->pdo,true,$this->requireVerifiedSubscriptions);
+            $first=$policy->authorize($memberId,$sessionGeneration,$assetId,true);
+            if($first===null)throw new RuntimeException('Purchased download not authorized.');
+            $file=(new VideoAssetBinding($this->root,$this->pdo))->readDownloadRange($assetId,$start,$end);
+            if($policy->authorize($memberId,$sessionGeneration,$assetId,true)!==$first
+                ||(new LicenseManager($this->root))->status()!=='valid')
+                throw new RuntimeException('Purchased download authorization changed.');
+            $emit($file['bytes'],$file['offset'],$file['total_bytes'],$file['sha256']);
+        } finally { fclose($guard); }
+    }
 
     /**
      * @param callable(string,string):void $emit Trusted, server-owned emitter
@@ -42,7 +70,7 @@ final class PrivateVideoDelivery
             if ((new LicenseManager($this->root))->status() !== 'valid') {
                 throw new RuntimeException('Current Pro license required for private video delivery.');
             }
-            $policy = new PrivateVideoAccess($this->pdo);
+            $policy = new PrivateVideoAccess($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions);
             $first = $policy->authorize($memberId, $sessionGeneration, $request['asset_id']);
             if ($first === null) {
                 throw new RuntimeException('Member video entitlement, age or consent was not verified.');

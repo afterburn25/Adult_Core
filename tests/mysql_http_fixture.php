@@ -9,13 +9,19 @@ use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallService;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
+use AdultCore\Verification\PerformerConsentScope;
+use AdultCore\Verification\VerificationRegistry;
 
 if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
     fwrite(STDERR, "Refusing fixture: explicit disposable database confirmation is required.\n");
     exit(2);
 }
 $action = $argv[1] ?? '';
-if (!in_array($action, ['setup', 'cleanup', 'issue-email', 'issue-recovery', 'stage-gallery', 'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator', 'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
+if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery',
+    'stage-gallery', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
+    'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
+    'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
+    'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -251,7 +257,7 @@ if ($action === 'draft-media-id') {
         throw new RuntimeException('Invalid disposable draft identifier.');
     }
     $q=$pdo->prepare("SELECT m.id FROM ac_media m JOIN ac_content c ON c.id=m.content_id
-        WHERE c.id=? AND c.title='Hidden safety demo' AND c.status='draft'
+        WHERE c.id=? AND c.status='draft'
           AND c.visibility='private' AND m.review_status='pending'
         ORDER BY m.id DESC LIMIT 1");
     $q->execute([(int)$draft]);
@@ -279,9 +285,10 @@ if ($action === 'stage-gallery') {
         VALUES ('Approved local fixture album','published','members','approved',1,1,UTC_TIMESTAMP())");
     $contentId=(int)$pdo->lastInsertId();
     $pdo->prepare("INSERT INTO ac_performer_records
-        (content_id,private_record_key,verified_at,consent_at,review_status)
-        VALUES (?,'disposable-performer-record',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'approved')")
+        (content_id,private_record_key,verified_at,review_status)
+        VALUES (?,'disposable-performer-record',UTC_TIMESTAMP(),'pending')")
         ->execute([$contentId]);
+    $performerId=(int)$pdo->lastInsertId();
     $key=bin2hex(random_bytes(20));
     $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
     if (!is_string($png) || strlen($png)<10) throw new RuntimeException('Invalid disposable PNG.');
@@ -298,6 +305,23 @@ if ($action === 'stage-gallery') {
         (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'image/png','approved')")->execute([$contentId,$key]);
     $mediaId=(int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO ac_media_scan_receipts
+        (media_id,provider,event_id,decision,object_sha256,reference_sha256,
+         engine,engine_version,definitions_at,occurred_at,received_at)
+        VALUES (?,'http_fixture','http_fixture_scan_0001','clean',?,?,
+            'Fixture Engine','1.0',UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())")
+        ->execute([$mediaId,hash('sha256',$png),hash('sha256','http-fixture-scan-reference')]);
+    $scope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($scope)||(new VerificationRegistry($pdo))->apply('http_fixture',[
+        'event_id'=>'http_fixture_consent_0001','claim_type'=>'performer_consent',
+        'subject_id'=>$performerId,'decision'=>'verified','reference'=>'http-fixture-consent-reference',
+        'occurred_at'=>time(),'content_id'=>$contentId,'media_set_sha256'=>$scope])!==true)
+        throw new RuntimeException('Disposable exact-media consent scope failed.');
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")
+        ->execute([$performerId]);
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")
+        ->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")->execute([$mediaId]);
     // Separate synthetic, inactive tier and active record: dashboard can
     // display the locally stored status, but entitlement remains denied.
     $pdo->exec("INSERT INTO ac_membership_tiers (name,is_active) VALUES ('Staged fixture membership',0)");
@@ -306,6 +330,56 @@ if ($action === 'stage-gallery') {
         VALUES (?,?,'active',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY),
                     DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))")->execute([$member,$fixtureTier]);
     echo $contentId.':'.$mediaId;
+    exit;
+}
+if ($action === 'stage-lite-hls') {
+    // Metadata-only negative fixture, not a playable/bound asset.
+    if ($host!=='127.0.0.1'||$name!=='adultcore_ci'
+        ||$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite')
+        throw new RuntimeException('Disposable Lite SQL required.');
+    $q=$pdo->query("SELECT id FROM ac_content WHERE title='Approved local fixture album' AND status='published'");
+    $id=(int)$q->fetchColumn();
+    if($id<1||$q->fetch())throw new RuntimeException('Expected one fixture gallery.');
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'application/vnd.apple.mpegurl','approved')")->execute([$id,bin2hex(random_bytes(20))]);
+    $videoId=(int)$pdo->lastInsertId();
+    $q=$pdo->prepare('SELECT id FROM ac_performer_records WHERE content_id=? LIMIT 2');
+    $q->execute([$id]);$performers=$q->fetchAll(PDO::FETCH_COLUMN);
+    if(count($performers)!==1)throw new RuntimeException('Expected one fixture performer.');
+    $scope=PerformerConsentScope::digestForContent($pdo,$id);
+    if(!is_string($scope)||(new VerificationRegistry($pdo))->apply('http_fixture',[
+        'event_id'=>'http_fixture_consent_0002','claim_type'=>'performer_consent',
+        'subject_id'=>(int)$performers[0],'decision'=>'verified','reference'=>'http-fixture-consent-reference-2',
+        'occurred_at'=>time()+1,'content_id'=>$id,'media_set_sha256'=>$scope])!==true)
+        throw new RuntimeException('Disposable expanded media consent scope failed.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$id]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([(int)$performers[0]]);
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE content_id=?")->execute([$id]);
+    echo $videoId;
+    exit;
+}
+if ($action === 'replace-gallery-bytes' || $action === 'restore-gallery-bytes') {
+    $q=$pdo->query("SELECT m.id,m.private_storage_key FROM ac_media m
+        JOIN ac_content c ON c.id=m.content_id
+        WHERE c.title='Approved local fixture album' AND m.mime_type='image/png'
+        ORDER BY m.id ASC LIMIT 1");
+    $media=$q->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($media)) throw new RuntimeException('Disposable gallery image missing.');
+    $path=dirname(__DIR__).'/storage/private-media/'.$media['private_storage_key'].'.bin';
+    if ($action==='replace-gallery-bytes') {
+        $image=imagecreatetruecolor(1,1);
+        if ($image===false) throw new RuntimeException('Disposable replacement image failed.');
+        imagefill($image,0,0,imagecolorallocate($image,220,20,40));
+        if (!imagepng($image,$path)) throw new RuntimeException('Disposable replacement image failed.');
+        imagedestroy($image);
+    } else {
+        $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
+        if (!is_string($png) || file_put_contents($path,$png,LOCK_EX)!==strlen($png)) {
+            throw new RuntimeException('Disposable gallery restoration failed.');
+        }
+    }
+    chmod($path,0600);
+    echo (int)$media['id'];
     exit;
 }
 if ($action === 'revoke-gallery') {
@@ -326,7 +400,7 @@ if ($action === 'revoke-gallery') {
     exit;
 }
 if ($action === 'cleanup') {
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+foreach (['ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     echo "Disposable HTTP test database cleared.\n";
@@ -334,20 +408,29 @@ if ($action === 'cleanup') {
 }
 Schema::assertFresh($pdo);
 $root = dirname(__DIR__);
+$proFixture=$action==='setup-pro';
+if ($proFixture && ($host!=='127.0.0.1'||$name!=='adultcore_ci'
+    ||!in_array($port,[3306,3307],true))) {
+    throw new RuntimeException('Pro browser fixture requires local disposable CI database.');
+}
+$sku=$proFixture?\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE:\AdultCore\Licensing\CajunWebClient::SKU_LITE_YEAR;
 (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
-        static function (string $body): array {
+        static function (string $body) use ($sku): array {
             $payload = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
             if (!in_array(($payload['product_id'] ?? null), array_keys(\AdultCore\Licensing\CajunWebClient::products()), true)
                 || ($payload['license_key'] ?? null) !== 'ABCD-EF12-3456-7890'
                 || ($payload['domain'] ?? null) !== '127.0.0.1') throw new RuntimeException('Test license validation contract mismatch.');
-            return ['status' => 200, 'body' => (($payload['product_id'] ?? '') === \AdultCore\Licensing\CajunWebClient::SKU_LITE_ONCE ? '{"authorized":true}' : '{"authorized":false}')];
+            return ['status' => 200, 'body' => (($payload['product_id'] ?? '') === $sku ? '{"authorized":true}' : '{"authorized":false}')];
         }
     )))->install([
     'license_key' => 'ABCD-EF12-3456-7890', 'license_domain' => '127.0.0.1',
     'db_host' => $host, 'db_port' => $port, 'db_name' => $name,
     'db_user' => $user, 'db_password' => $pass, 'site_name' => 'HTTP Fixture <script>alert(1)</script>',
     'admin_email' => 'owner@example.test', 'admin_password' => 'strong-example-admin-password',
-], 'lite');
+], 'lite'); // Intentionally misleading legacy hint: the licensed SKU must select Pro.
+if ((string)$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!==($proFixture?'pro':'lite')) {
+    throw new RuntimeException('Fixture did not install the licensed edition.');
+}
 if (!is_dir($root . '/install') || !is_file($root . '/install/index.php')) {
     throw new RuntimeException('Installer fixture missing.');
 }

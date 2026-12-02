@@ -1,3 +1,54 @@
+## Authenticated Pro guest probe boundary — 2026-12-01
+
+The guest probe is CLI-only, requires a READY site and current signed Pro license, reads a distinct 64-hex protocol key from standard input and holds the normal source-request lifetime guard. Two fresh MAC-authenticated fixed modules with different expected results prevent a single hard-coded response from qualifying. The report contains no key, response, module or path data and catches transport/runtime failure as an unavailable result. A successful result proves only authenticated protocol reachability. It does not attest the socket owner, worker UID, filesystem/network isolation, runtime provenance, customer-package safety or production capability; all those claims remain false pending independent VPS review.
+
+---
+
+## Six-SKU annual licensing security boundary — 2026-12-01
+
+Annual support adds two exact product identities; it does not add payment handling to Adult_Core. Exhaustive install-time resolution must receive conclusive answers for all six products and reject ambiguity, transient competitors, wrong domain, expired paid-through state and cross-edition replacement. Existing signed key/SKU/domain receipts remain unchanged. An annual key receives the same hourly validation, explicit-denial behavior and bounded outage grace as monthly and one-time keys. Replacing an installed key cannot cancel the old subscription, and simulator/staging-report success is not gateway, merchant or production evidence. Real monthly/annual failure, cancellation, restoration and plan-switch acceptance remain Gate 1 blockers.
+---
+
+## Creator takedown notice and appeal boundary — 2026-12-01
+
+m33 atomically binds one creator-visible notice to each resolved takedown and permits one appeal only from the confirmed, active local creator who owns the case. Member and moderation actions recheck authorization under locks, use CSRF-protected private no-store pages, bound text to 10–1000 bytes and escape rendering. Moderators cannot grant renewed review; owner/admin may do so only for retained `quarantined / pending` content. The outcome never changes delivery or evidence state, rejected content stays closed, and later restoration retains every independent safety check. Existing private resolution notes are not copied into backfilled notices. This is internal control evidence, not approved jurisdictional/legal or host acceptance.
+
+## Creator gallery presentation boundary — 2026-12-01
+
+m32 presentation writes require an active owner/admin, CSRF-protected moderation route, submitted creator plan, no active/retained takedown, eligible private/quarantined state and an exact locked 1–40 media set. Positions, cover and UTF-8 descriptions are bounded and unique; revisions are append-only and audited. Publication/restoration and member reads fail closed on mismatch, and renderer output escapes descriptions. The presentation decision cannot approve media/content or bypass entitlement and per-byte authorization. This is local implementation evidence, not provider/legal/host security acceptance.
+
+---
+
+## Creator video scan/review boundary — 2026-12-01
+
+The m29 callback is absent/disabled by default, accepts only verified HTTPS and an 8 KiB HMAC assertion window, hashes rather than stores provider references, and rejects stale/conflicting events. Receipt admission and owner approval each reauthenticate the site-HMAC manifest, normalized/thumbnail hashes and every HLS inventory object. Only owner/admin `content.publish` permission can record terminal approval, and current Pro/private/submitted state is rechecked under database locks. This is local protocol evidence, not approval of a real scanner contract, codec sandboxing, legal content review, delivery registration or production VPS security.
+
+---
+
+## Creator video processing-result boundary — 2026-12-01
+
+The local m28 processor holds the signed Pro lifetime guard plus a private per-job nonblocking lock, uses fixed FFmpeg argument vectors, generates fresh random output keys and rechecks exact raw and derived bytes before retaining a site-HMAC manifest. Every HLS object is authenticated against the signed bundle inventory. Stale recovery is CLI-only, owner/admin-authorized, requires the same idle job lock and a claim older than 30 minutes. Interrupted outputs remain owner-only and unregistered. This is cooperative local-host containment, not an OS sandbox, malware verdict, approved worker service, remote-node drain or production VPS certification; no result is deliverable or published.
+
+---
+
+## Creator video claim-token boundary — 2026-12-01
+
+Only active owner/admin actors may queue, and both queue and claim revalidate the exact private MP4 plus current database ownership and authorization state. Claims are console-only and return a random 256-bit token once; only its SHA-256 is retained, comparisons are constant-time, and retries stop after three claims. There is no success or publication transition, so a leaked/forged worker result cannot manufacture approved media through m27. This is not process sandboxing or production worker security acceptance.
+
+---
+
+## Raw creator video custody boundary — 2026-12-01
+
+Pro MP4 intake requires `is_uploaded_file`, strict size/MIME/`ftyp` checks, an exclusive owner-only destination, streaming SHA-256, stable source/destination identity checks and a retained database record. Raw input keys and paths are never rendered and there is no HTTP route for their bytes. The input is not `ac_media`; review authorization is not publication. This reduces accidental exposure but does not sandbox codecs, scan video, certify FFmpeg, validate every container structure, establish retention law, or replace real VPS/security acceptance.
+
+---
+
+## Quarantined publication restoration boundary — 2026-12-01
+
+No external callback or report resolution can restore delivery. Only active owner/admin actors may renew human approval for current exact-byte clean images and complete performer assertions, then request a separate atomic restoration of previously published member/paid content. The transaction rejects private/rejected records, changed title/visibility, open reports, open or retained creator takedowns, unsubmitted creator plans, inactive tiers, stale/tampered scans and incomplete evidence. Moderation previews remain authenticated, private and no-store. This is defense-in-depth state control, not provider, legal or production security certification.
+
+---
+
 ## Read-only licensing staging diagnostic (0.8.10)
 
 No customer license key appears on a command line, HTTP page, program output or CI fixture. Operator-supplied files must be private and outside the checkout. The audit permits only HTTPS Cajun Web Pro API endpoints; redirect/foreign hosts are refused, production host requires explicit secondary opt-in, and only three product/domain validation requests are made. This is a diagnostic, not proof of subscription renewal or financial settlement. Do not run on live customer accounts without owner authorization.
@@ -57,6 +108,13 @@ Visual Design Studio accepts only small verified PNG/WebP/JPEG uploads under an 
 ## Member email ownership (0.8.3-dev)
 
 `ac_member_email_confirmations` stores only SHA-256 token hashes, never the plaintext link secret. Token TTL is 30 minutes, resend cooldown 5 minutes, and consuming POST requires a member-session CSRF token. A GET from an email scanner is side-effect free. Email sender address and HTTPS base URL come from a private site-operator config, not the Host header. Private content is denied if member email ownership is not confirmed. This is **not adult age/identity verification**. The native PHP mail transport and mail deliverability have NOT been tested in production.
+## m25 signed scanner and first-publication security boundary
+
+- `/webhooks/media-scan` is disabled by default, HTTPS-only, payload-bounded, HMAC-authenticated and configured only through ignored private `config/media-scan.php`. It stores a hashed provider reference, not the raw scanner payload.
+- A receipt is accepted only when its signed SHA-256 matches the locked current private file. Latest-event ordering spans providers; duplicate event IDs must be byte-semantically identical, and stale engine definitions are refused.
+- Scanner evidence never sets `approved`. Owner/admin human review is separate; moderators and members lack `content.publish`. First publication rechecks exact bytes, safe image structure, all performer evidence, reports, takedowns, creator submission, tiers and role under database locks. Every protected image response re-hashes the file against the latest clean receipt, so post-publication replacement fails closed.
+- An infected decision rejects the asset and quarantines published content. There is deliberately no automatic restore. This does not certify an engine or adapter, replace provider/legal review, or close Gate 5.
+
 ## 0.8.2-dev notes — proof of age, consent and release security
 
 - New `SignedAssertion` requires HMAC with five-minute freshness, limited canonical claims, 24h event recency and replay/out-of-order protection. The generic contract is **not a certified provider integration**; enabling requires a contracted provider and a reviewed, private adapter. No raw ID documents or biometrics are collected.

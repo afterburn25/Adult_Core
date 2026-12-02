@@ -33,6 +33,20 @@ for(const url of ['https://foreign.test'+path,origin+'/video/43/master.m3u8',
 }
 assert.ok((await load(origin+path,{rangeStart:0,rangeEnd:100})).error);
 assert.equal(calls,1);
+const segment=globalThis.AdultCorePrivateHls.createLoader(origin,path,async(url,options)=>{
+    const r=await fetcher(url,options);
+    r.headers.set('content-type','video/mp2t');
+    return r;
+});
+const seg=await new Promise(resolve=>{
+    const l=new segment();let progressed=false;
+    l.load({url:origin+'/video/42/low/seg-00000.ts',responseType:'arraybuffer',rangeStart:0,rangeEnd:0},{timeout:1000},{
+        onProgress:(stats,context,data)=>{progressed=data instanceof ArrayBuffer;},
+        onSuccess:(result,stats)=>{l.destroy();resolve({progressed,aborted:stats.aborted,data:result.data});},
+        onError:error=>resolve({error}),onTimeout:()=>resolve({timeout:true})
+    });
+});
+assert.ok(seg.progressed&&seg.data instanceof ArrayBuffer&&!seg.aborted);
 const redirected=globalThis.AdultCorePrivateHls.createLoader(origin,path,async(url,options)=>({...await fetcher(url,options),redirected:true}));
 assert.ok((await load(origin+path,{},redirected)).error);
 const oversized=globalThis.AdultCorePrivateHls.createLoader(origin,path,async(url,options)=>{

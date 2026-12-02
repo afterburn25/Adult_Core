@@ -153,7 +153,7 @@ final class Layout
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
             . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
-            . '<main id="main-content" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
+            . '<main id="main-content" tabindex="-1" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
                 . '<strong>ADMIN PREVIEW — SAVED PAGE</strong> · This is not the live website.'
                 . ' Draft pages remain unpublished. <a href="/admin/pages">Return to pages</a></div></div>' : '')
@@ -167,15 +167,20 @@ final class Layout
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
-    public static function member(string $title, string $content): string
+    public static function member(string $title, string $content,bool $localPlayer=false): string
     {
         return self::head($title, 'member-site')
             . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
-            . '<main id="main-content" class="auth-main"><div class="auth-panel">'
+            . '<main id="main-content" tabindex="-1" class="auth-main"><div class="auth-panel">'
             . '<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
             . '<h1>' . self::escape($title) . '</h1>' . $content
             . '</div><p class="auth-aside">A private space, handled with care.</p></main>'
-            . '<footer class="auth-footer">Adult Core · Self-hosted membership</footer></div></body></html>';
+            . '<footer class="auth-footer">Adult Core · Self-hosted membership</footer></div>'
+            . ($localPlayer?'<script defer src="/members/hls-runtime.js" integrity="'.\AdultCore\Pro\HlsBrowserRuntime::integrity().'"></script>'
+                .'<script defer src="/assets/private-hls-loader.js"></script>'
+                .'<script defer src="/assets/private-hls-player.js"></script>'
+                .'<script defer src="/assets/private-hls-member.js"></script>':'')
+            . '</body></html>';
     }
 
     public static function guest(string $title, string $content): string
@@ -183,7 +188,7 @@ final class Layout
         return self::head($title, 'admin-guest')
             . '<div class="auth-frame"><header class="auth-header">' . self::brand(true)
             . '<a href="/" class="auth-back">← View website</a></header>'
-            . '<main id="main-content" class="auth-main admin-auth"><div class="auth-panel">'
+            . '<main id="main-content" tabindex="-1" class="auth-main admin-auth"><div class="auth-panel">'
             . '<div class="auth-ornament" aria-hidden="true">✦</div>' . $content
             . '</div><p class="auth-aside">Authorized administrators only · Protected access</p></main>'
             . '<footer class="auth-footer">Adult Core · Secure administration</footer></div></body></html>';
@@ -262,7 +267,7 @@ final class Layout
             . '<div class="admin-workspace"><header class="admin-topbar"><div class="admin-breadcrumb">Workspace <span>/</span> <strong>' . self::escape($title) . '</strong></div>'
             . '<div class="admin-toolbar"><span class="toolbar-status"><span class="status-light"></span> Secure workspace</span>'
             . '<a class="btn btn-topbar" href="/" target="_blank" rel="noopener noreferrer">View site ' . self::icon('external') . '</a></div></header>'
-            . '<main id="main-content" class="admin-main">' . $content . '</main>'
+            . '<main id="main-content" tabindex="-1" class="admin-main">' . $content . '</main>'
             . '<footer class="admin-footer"><span>Adult Core <span class="footer-divider">/</span> Creator control center</span><span>Self-hosted · Development build</span></footer>'
             . '</div></div></body></html>';
     }

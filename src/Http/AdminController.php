@@ -24,7 +24,7 @@ use Throwable;
 /** M3 secure login and read-only admin dashboard, routed only after InstallationGate::READY. */
 final class AdminController
 {
-    public function __construct(private readonly string $root)
+    public function __construct(private readonly string $root,private readonly bool $enableBillingOperations=false)
     {
     }
 
@@ -138,6 +138,21 @@ final class AdminController
         }
         if ($path === '/admin/staff') {
             (new StaffController($this->root))->handle($method,$admin);
+            return;
+        }
+        if ($path === '/admin/billing') {
+            if (!$this->enableBillingOperations) {
+                $this->error(404,'Not found','Page not found.');return;
+            }
+            if (!in_array($admin['role'],['owner','admin'],true)) {
+                $this->error(403,'Access denied','Billing operations require a site administrator.');return;
+            }
+            if ($method!=='GET') {$this->methodNotAllowed('GET');return;}
+            try{
+                $summary=(new \AdultCore\Billing\BillingOperationsSummary(Connection::open($this->root),true))->forOwner((int)$admin['id']);
+                if($summary===null){$this->error(503,'Billing unavailable','Billing records are unavailable.');return;}
+                $this->page('Billing operations',\AdultCore\Billing\BillingOperationsSummary::render($summary,true));
+            }catch(Throwable){$this->error(503,'Billing unavailable','Billing records are unavailable.');}
             return;
         }
         if ($path === '/admin/tiers') {
@@ -265,8 +280,13 @@ final class AdminController
                 default => 'No new issuer verdict was obtained. Check the registered domain or try again.',
             }) . '</p>')
             . '<p><strong>Licensed edition:</strong> ' . self::escape(strtoupper((string)($saved['edition'] ?? 'Unknown'))) . '</p>'
-            . '<p><strong>Billing term:</strong> ' . self::escape(($saved['term'] ?? '') === 'month' ? 'Monthly subscription' : 'One-time / unconfigured') . '</p>'
-            . (($saved['term'] ?? '') === 'month'
+            . '<p><strong>Billing term:</strong> ' . self::escape(match ($saved['term'] ?? '') {
+                'month' => 'Monthly subscription',
+                'year' => 'Annual subscription',
+                'once' => 'One-time',
+                default => 'Unconfigured',
+            }) . '</p>'
+            . (in_array(($saved['term'] ?? ''), ['month', 'year'], true)
                 ? '<p class="muted"><strong>Subscription billing:</strong> Renewals, the paid-through date, cancellation and failed-payment recovery are managed exclusively by Cajun Web Pro. This application receives only an authorized/denied verdict; it does not know your next charge date.</p>'
                 : '')
             . '<p><strong>Product SKU:</strong> ' . self::escape((string)($saved['sku'] ?? 'not configured')) . '</p>'
@@ -282,7 +302,7 @@ final class AdminController
             . '<label for="license-key">License key</label><input id="license-key" name="license_key" type="password" required autocomplete="off" maxlength="255">'
             . '<label for="license-domain">Registered domain</label><input id="license-domain" name="license_domain" required maxlength="253" value="' . self::escape($domain) . '">'
             . '<button type="submit" class="install-button">Validate and save license</button></form>'
-            . '<p class="muted">Replacing a key here cannot change Lite into Pro. To preserve your existing website, use the <a href="/admin/upgrade">verified Lite-to-Pro upgrade</a> with a purchased Pro license. <strong>Replacing or changing the installed key does not cancel an existing monthly subscription or stop recurring charges.</strong> Manage billing and cancellation directly at <a href="https://cajunwebpro.com" target="_blank" rel="noopener noreferrer">Cajun Web Pro</a> (temporary link to the main site).</p></section>';
+            . '<p class="muted">Replacing a key here cannot change Lite into Pro. To preserve your existing website, use the <a href="/admin/upgrade">verified Lite-to-Pro upgrade</a> with a purchased Pro license. <strong>Replacing or changing the installed key does not cancel an existing monthly or annual subscription or stop recurring charges.</strong> Manage billing and cancellation directly at <a href="https://cajunwebpro.com" target="_blank" rel="noopener noreferrer">Cajun Web Pro</a> (temporary link to the main site).</p></section>';
         $this->page('License activation', $content);
     }
 

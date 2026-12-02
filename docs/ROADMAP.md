@@ -1,3 +1,124 @@
+## Gate 7 authenticated guest-runtime probe — development
+
+The existing isolated WebAssembly fixture now has a CLI-only, signed-Pro-gated runtime probe using two fresh authenticated built-in challenges over the bounded local socket. A positive result proves only protocol reachability and correct authenticated results; executable package capability remains unadvertised. Remaining Gate 7 work includes independently verified VPS deployment, distinct worker identity and confinement, runtime provenance/trust review, operator activation policy and production acceptance. Gate 7 and all ten commercial gates remain open.
+
+---
+
+## Commercial Gate 1 annual licensing expansion — development
+
+The single Adult_Core package now has six exact planned Cajun Web Pro contracts: Lite/Pro × one-time/monthly/annual. Code-side resolution, signed local state, same-edition term replacement, administrator presentation, staging audit and package-matrix work were merged through PR #197. Remaining Gate 1 work is external and cross-repository: generic future-product policy attachment, variant/shared-release relationships, safe month/year/once switching, monthly and annual sandbox payment lifecycle, six real staging keys, package/install/upgrade evidence and independent security/commercial acceptance. Do not create live products, invent prices, charge cards, send customers, deploy or claim Gate 1 closed from simulator evidence.
+---
+
+## Gate 4 installed billing lifecycle storage — 2026-12-01
+
+Additive m35 makes the existing provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers part of normal Admin Setup, site health, signed database-contract review, distribution and recovery tests. The storage is deliberately default-off and grants nothing by installation. Remaining Gate 4 work is external and operational: select an approved adult-content-compatible processor, review its official signed adapter, implement checkout/customer authentication, exercise sandbox and production refunds/chargebacks/settlement/reconciliation, validate real hosts and obtain independent acceptance. Gate 4 and all ten gates remain open.
+
+---
+
+## Gate 5 creator takedown notice and appeal operations — 2026-12-01
+
+Additive m33 supplies a retained site-local notice for every resolved creator takedown and one ownership-scoped appeal. Moderators may uphold; only owner/admin may grant separate renewed review for retained quarantined content, without changing case/content/media/delivery state. Rejected content stays closed and final restoration remains independently guarded. Focused, disposable SQL/HTTP and encrypted recovery evidence cover the internal lifecycle. Remaining Gate 5 work includes approved jurisdictional deadlines/notice/retention/erasure policy, provider-aware disposition, contracted scanner and verification providers, real-host exercises and independent acceptance. Gate 5 and all ten gates remain open.
+
+---
+
+## Gate 5 creator gallery presentation — development
+
+Additive m32 retains complete owner/admin presentation revisions for creator-owned galleries: exact media set, unique contiguous order, one cover and required accessible descriptions. First publication, quarantine restoration and authorized member detail reads fail closed when the latest revision is absent or stale. Disposable MySQL/MariaDB and encrypted restore evidence cover the internal lifecycle. Remaining Gate 5 work includes contracted scanner and verification providers, approved retention/notice/appeal policy, provider-aware disposition, real-host acceptance and independent signoff. Gate 5 and all ten gates remain open.
+
+---
+
+## Gate 5/6 registered video quarantine restoration — development
+
+An already published registered HLS asset now fails closed when ordinary moderation or a report quarantines its parent: media returns to pending and authenticated approved-binding reads stop. A separate owner/admin re-review must reauthenticate the pending binding, current clean exact-manifest receipt and every retained output while refusing open reports and open/retained creator takedowns. That decision cannot restore content. Only the later locked restoration transaction may return the unchanged prior `members`/`paid` publication after rechecking the approved binding, m30 registration, terminal attempt/job, scan, complete performer roster, creator submission, reports, takedowns, tier, title and visibility. Remaining Gate 5/6 work is external: contracted scanner/verification providers, evidence retention/legal operations, production VPS worker/load/monitoring, Safari and real-host cross-browser acceptance, purchased-video download/payment lifecycle and independent signoff. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
+## Gate 5/6 signed creator video scan and owner review — development
+
+Additive m29 binds a contracted scanner assertion to the exact authenticated m28 output manifest, rechecks every retained object, rejects conflicting replay and separates a fresh clean receipt from an owner/admin terminal review. Approved means only that this processing attempt passed those two boundaries; no delivery media, gallery approval, entitlement or publication is created. Next work is private `ac_media` registration and authenticated binding, gallery publication/restoration integration, evidence-aware retention and real Pro VPS/load acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
+## Gate 5/6 private creator video processing results — development
+
+Additive m28 turns a one-time m27 claim into exact normalized MP4, thumbnail and signed HLS outputs with an append-only, site-authenticated manifest. A local per-job lock and explicit stale recovery prevent cooperating processors from racing and preserve interrupted evidence. The result stops at `pending_scan` and the parent job deliberately remains processing. Next work is a contracted video-scanner adapter and separate owner review, then delivery binding, gallery publication/restoration integration, retention cleanup and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
+## Gate 9 restricted static-only cutover — development
+
+The source journal's existing one-operation CSS/image/VERSION forward and reverse executor can now finalize an exact complete VERSION-last candidate. Finalization independently reauthenticates both releases and stages, the deterministic plan, unchanged application/database contract, owned maintenance/lease and unmodified private receipt, then removes only that blocking receipt. Maintenance remains active until the operator explicitly ends it. Partial/baseline/executable candidates and missing static-stop acknowledgment fail closed. Disposable signed tests exercise full forward → finalize → reopen without touching customer config. General PHP/JS source activation, migrations, crash-safe database rollback, independent static/DB/worker quiescence and real-host recovery remain open; no gate closes.
+
+---
+
+## Gate 6 local creator-video supervisor/drain boundary — development
+
+The one-job creator-video processor now owns a stable private lifetime lock across claim, FFmpeg, retained output publication and failure settlement. `scripts/creator-video-worker-lifecycle.php` creates a verified drain marker, distinguishes requested drain from lock-proven local quiescence, refuses unsafe marker removal and never reports queued jobs, SQL writers, external workers or production readiness as cleared. Hardened systemd service/timer examples provide a reviewable deployment starting point. CI tests active-drain races, idempotence, tamper refusal and CLI status. Real systemd/VPS operation, monitoring, forced-stop recovery, load/resource evidence, independent FFmpeg isolation review and complete DB/source/worker coordination remain open; no gate closes.
+
+The requested Google Drive integration is a requirements conflict, not an implementation backlog: current official Google Drive policy prohibits sexually explicit distribution and use as a CDN replacement. The owner must select a storage vendor whose contract permits the intended content and delivery, then provide real provider/security/load evidence. The existing private local/S3-compatible boundary does not certify any vendor account.
+
+---
+
+## Gate 5/6 private creator video worker claims — development
+
+Additive m27 queues only an exact authorized Pro input and issues a console-only, one-time-token worker claim with bounded failure/requeue evidence. It cannot report success or create delivery media. m28 now consumes that claim into exact `pending_scan` outputs with interruption recovery; remaining work is scanner/human review, terminal result, private delivery binding and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
+## Gate 5/6 private creator video intake — development
+
+Pro creator workspaces now accept a bounded MP4 only into a retained, non-deliverable m26 input ledger. The stable owner-only copy records exact SHA-256, never creates `ac_media`, and has no HTTP byte route. Creator withdrawal and moderator rejection retain evidence; only owner/admin may authorize later processing after plan submission. Lite shows the unavailable Pro feature without hiding it. Remaining work includes claimed worker processing, failure/cancellation recovery, exact derived-asset scanning and binding, thumbnail/gallery management, publication/restoration integration, storage retention and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.
+
+---
+
+## Gate 3 exact-media performer consent scope — development
+
+Additive m34 retains the content and canonical retained-media identity digest attached to every new provider consent decision. Unscoped legacy consent is fail-closed during migration. A media-set change invalidates human performer approval, first publication/restoration and all member delivery until a newer signed assertion matches and the independent review steps run again. This closes an internal scope-binding gap only. Gate 3 remains open for a contracted independently reviewed provider and official adapter, approved jurisdictional consent/withdrawal/retention rules, verified member age/identity flows, real-host exercises and independent audit; all ten gates remain open.
+
+---
+
+## Gate 5 quarantined publication restoration — development
+
+Previously published member/paid galleries now have a distinct restoration workflow after a scan error/change, member report, performer assertion change or ordinary quarantine. Owner/admin must separately reapprove each pending exact image against a current clean receipt, each registered video against its authenticated binding and exact signed processing evidence, and each changed performer record after both assertions return; the final transaction rechecks the full gallery, exact evidence, complete roster, reports, creator submission, active/retained takedowns, tiers and actor. Private drafts, rejected content, moderators and retained creator takedowns cannot enter. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, complete gallery/evidence retention operations, independently reviewed legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.
+
+---
+
+## Gate 5 signed media scanning and controlled first publication — development
+
+Additive m25 stores immutable signed `clean / infected / error` decisions only after the asserted SHA-256 matches the current owner-only media bytes. A callback never approves or publishes: an active owner/admin must separately approve each currently clean image and each performer record holding both independent age and consent assertions. First publication locks the private draft, reports, takedowns, creator submission, tier, complete roster and every image; it rechecks safe file structure and exact scan digest before the single `published / approved` transition. Moderators cannot approve or publish, and a later infected result quarantines published content and revokes delivery. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, post-publication restoration/re-review, video management, legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.
+
+---
+
+## Gate 5 creator whole-content takedown cases — development
+
+The additive m24 case ledger lets an active site-local creator request takedown only for the moderation content mapped to an owned, exact-revision plan. The request immediately quarantines that content and appends a retained audit. The moderator queue exposes only two restrictive dispositions: retain quarantine or reject the content and all media. It never restores, publishes or physically deletes evidence. Focused source checks plus disposable MySQL/MariaDB and authenticated HTTP acceptance cover ownership, stale/duplicate denial, escaped private reasons, role/CSRF enforcement, restrictive state transitions and retained history. Remaining Gate 5 work includes approved scanner/provider acceptance, post-publication restoration/re-review, verified-performer and video/gallery lifecycle, independently reviewed legal retention/erasure/notice/appeal operations, real-host exercises and external signoff. Gate 5 remains open.
+
+---
+
+## Gate 5 private still-image normalization — development
+
+All private still-image intake now requires full GD JPEG/PNG/WebP support and has no original-byte pass-through. The server decodes the image, writes a new bounded representation to owner-only private storage, then rechecks MIME, dimensions, size and the strict metadata-free delivery policy. Unsupported hosts expose no upload form, while the deployment report identifies normalization as an optional capability. m25 adds signed scan-bound first publication, but Gate 5 still needs a contracted approved scanner, production identity/consent providers, restoration, complete legal takedown operations, real-host exercises and independent signoff.
+
+---
+
+## Gate 5 creator pending-image withdrawal — development
+
+Creators can now withdraw an owned image while it is still pending. The transition is CSRF and revision protected, rechecks active account/creator ownership under locks, moves only the selected image to rejected, retains private evidence, appends a generic moderation audit and removes preview/delivery eligibility. It works independently of the plan's text-review state and has no approval/publication transition. Remaining Gate 5 work still includes independent identity/age/consent providers, approved malware scanning, complete publication and takedown case operations, real-host exercises and independent signoff.
+
+---
+
+## Gate 5 private creator image intake — development
+
+The site-local creator workspace now has a controlled image intake for owned editable plans. m23 maps a creator plan to one private pending moderation record; upload admission rechecks active creator/member/email state, ownership and exact revision under locks, then uses the private normalization/storage policy. The creator sees pending/rejected counts but no storage path or public URL, and suspension closes intake immediately. The intake route itself has no approval transition; m25 provides a separate owner/admin scan-bound first-publication path. Gate 5 still needs production provider/scanner acceptance, restoration, video/performer lifecycle, legal takedown acceptance, real hosts and independent signoff.
+
+---
+
+## Shared purchase/subscription payment identity (Gate 4 development)
+
+The internal purchase and subscription ledgers now share `ac_payment_identities`, keyed by provider plus payment reference. Registration claims the payment in the same transaction as the product attempt; conflicting cross-product reuse rolls back, verified fulfillment rechecks the immutable claim, and paid-access predicates require the matching registry row. An explicit quiesced migration backfills only unambiguous historical records and refuses conflicts for manual reconciliation. Disposable MySQL/MariaDB coverage includes cross-product collision, rollback, provider namespaces, backfill and missing-claim denial. Approved processor checkout, official webhook verification, settlement, refund/chargeback operations and live acceptance remain open.
+
+---
+
 ## Bounded database maintenance inventory evidence (development)
 
 Read-only installed migration audits now limit database result sets at the query boundary (maximum plus one for overflow detection), and hash the sorted Adult Core InnoDB table names without disclosing them. Token-owned maintenance compares both migration and table-inventory fingerprints across its two scans; equal-count table substitutions no longer appear identical. Disposable MySQL/MariaDB tests cover a same-count table rename and restored inventory, and verify CLI evidence parity. The source lease parameter is marked sensitive. This is not a full schema digest, transaction drain, or database rollback; all ten release gates remain open.
@@ -473,3 +594,6 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Gate 5 creator evidence-retention holds — development
+
+Additive m31 introduces an owner/admin-only, creator-content-scoped evidence hold with one active hold per gallery and retained release history. Moderation can inventory current holds, reports, open/retained takedowns, media, performer records and raw video inputs, but the result always denies erasure because no approved jurisdictional retention policy or independent legal review exists. Real MySQL/MariaDB and encrypted recovery coverage preserve holds and audits. Remaining work includes approved retention schedules, notice/appeal/legal workflows, crash-safe provider-aware disposition, complete gallery asset operations and external signoff. Gate 5 and all ten gates remain open.

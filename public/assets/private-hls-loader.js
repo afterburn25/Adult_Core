@@ -29,7 +29,9 @@
                 let route;
                 try {
                     route = resolve(context.url);
-                    if (context.rangeStart != null || context.rangeEnd != null) throw new Error('Ranges unavailable');
+                    // HLS.js 1.7.4 initializes non-ranged fragments to 0/0.
+                    if ((context.rangeStart != null && context.rangeStart !== 0) ||
+                        (context.rangeEnd != null && context.rangeEnd !== 0)) throw new Error('Ranges unavailable');
                     if (context.responseType !== (route.segment ? 'arraybuffer' : 'text')) throw new Error('Wrong response type');
                 } catch (_) {
                     this.done = true;
@@ -54,6 +56,13 @@
                     const cap = route.segment ? 8388608 : 16384;
                     const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
                     const expected = route.segment ? 'video/mp2t' : 'application/vnd.apple.mpegurl';
+                    if ([401,403,404].includes(response.status)){
+                        this.done=true;clearTimeout(this.timer);this.controller.abort();
+                        if(typeof root.dispatchEvent==='function'&&typeof root.CustomEvent==='function')
+                            root.dispatchEvent(new root.CustomEvent('adultcore-private-video-denied',{detail:{assetId:id}}));
+                        callbacks.onError({code:response.status,text:'Private media unavailable'},context,null,this.stats);
+                        return;
+                    }
                     if (response.status !== 200 || response.url !== route.url || response.redirected || mime !== expected || !response.body)
                         throw new Error('Private video unavailable');
                     const length = response.headers.get('content-length');
@@ -78,11 +87,14 @@
                     let offset=0;
                     for(const chunk of chunks) {bytes.set(chunk,offset);offset+=chunk.byteLength;}
                     const data = route.segment ? bytes.buffer : new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-                    this.stats.loaded=total;this.stats.total=total;this.stats.chunkCount=chunks.length;
+                    this.stats.loaded=total;this.stats.total=total;this.stats.chunkCount=0;
                     this.stats.loading.end=performance.now();
                     this.stats.bwEstimate=total*8000/Math.max(1,this.stats.loading.end-this.stats.loading.start);
                     if(this.done) return;
                     this.done=true;clearTimeout(this.timer);
+                    // The runtime consumes the fragment through its progress callback.
+                    // Emit only complete, validated segment bytes (never partial data).
+                    if(route.segment && callbacks.onProgress) callbacks.onProgress(this.stats,context,data,response);
                     callbacks.onSuccess({url:route.url,data,code:200},this.stats,context,null);
                 } catch (_) {
                     if(this.done) return;
@@ -91,6 +103,7 @@
                 }
             }
             abort() {
+                if(this.done)return;
                 this.stats.aborted=true;this.done=true;clearTimeout(this.timer);
                 if(this.controller) this.controller.abort();
             }

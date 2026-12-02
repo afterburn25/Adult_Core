@@ -38,20 +38,39 @@ if ($report['workstreams'][0]['status']!=='external_acceptance_pending'
 }
 // Current implementation reports must not hide merged CI evidence or
 // confuse local safety checks with external commercial signoff.
-if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU staging audit')
+if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU staging audit')
     || !str_contains($report['workstreams'][1]['implemented'],'proxy-loopback refusal')
+    || !str_contains($report['workstreams'][2]['implemented'],'exact retained-media consent scopes')
+    || !str_contains($report['workstreams'][2]['remaining'],'official adapter')
     || !str_contains($report['workstreams'][5]['implemented'],'signed receipt audit')
     || !str_contains($report['workstreams'][5]['implemented'],'native authorized Pro member-gallery player')
-    || !str_contains($report['workstreams'][5]['remaining'],'individual purchased-video payment/refund entitlements')
+    || !str_contains($report['workstreams'][5]['implemented'],'fail-closed drain marker')
+    || !str_contains($report['workstreams'][5]['implemented'],'bounded verified MP4 range')
+    || !str_contains($report['workstreams'][5]['remaining'],'approved payment/refund provider activation')
+    || !str_contains($report['workstreams'][5]['remaining'],'policy-incompatible Google Drive')
     || !str_contains($report['workstreams'][5]['remaining'],'real VPS streaming/load acceptance')
     || !str_contains($report['workstreams'][7]['implemented'],'native Pro-only HLS gallery controls')
     || !str_contains($report['workstreams'][7]['remaining'],'audited cross-browser HLS playback')
+    || !str_contains($report['workstreams'][7]['implemented'],'installed Chromium/Firefox HLS playback')
+    || !str_contains($report['workstreams'][7]['implemented'],'synthetic paid-tier access lifecycle')
+    || !str_contains($report['workstreams'][7]['remaining'],'provider-authenticated purchase/refund/chargeback')
+    || $report['workstreams'][7]['needs_external']!==true
+    || !str_contains($report['workstreams'][3]['implemented'],'synthetic memberships')
+    || !str_contains($report['workstreams'][4]['implemented'],'immediate quarantine')
+    || !str_contains($report['workstreams'][4]['implemented'],'signed exact-byte scanner receipt ledger')
+    || !str_contains($report['workstreams'][4]['implemented'],'fail-closed first publication')
+    || !str_contains($report['workstreams'][4]['implemented'],'renewed video review')
+    || !str_contains($report['workstreams'][4]['implemented'],'site-local creator notice/appeal operations')
+    || !str_contains($report['workstreams'][4]['remaining'],'independently approved malware scanner')
+    || !str_contains($report['workstreams'][4]['remaining'],'approved jurisdictional retention/notice/appeal/erasure')
+    || !str_contains($report['workstreams'][5]['implemented'],'quarantine/re-review/restoration')
     || $report['workstreams'][5]['status']!=='incomplete'
     || $report['workstreams'][7]['status']!=='incomplete'
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
-    || !str_contains($report['workstreams'][8]['remaining'],'Actual atomic live source activation')
-    || !str_contains($report['workstreams'][8]['remaining'],'independent writer/Pro worker quiescence')
+    || !str_contains($report['workstreams'][8]['implemented'],'finalize an independently reverified complete candidate')
+    || !str_contains($report['workstreams'][8]['remaining'],'General executable source activation')
+    || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'
     || $report['open_count']!==10) {
     throw new RuntimeException('Release workstreams must distinguish merged local coverage from the open production acceptance gap.');

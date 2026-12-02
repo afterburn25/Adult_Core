@@ -47,6 +47,23 @@ try {
         'Browser installer host inspector accepts safe bundled public layout');
     ensure(count($fresh['external_verification_required']) >= 5, 'Manual checks persist even on local pass');
     ensure(!isset($fresh['license_key']), 'No key in report');
+    ensure(row($tool->inspect($base.'/public','pro','preinstall'),'pro_private_storage_permissions')['pass'],
+        'Pro preflight accepts owner-only private storage');
+    chmod($base.'/storage',0755);
+    clearstatcache(true,$base.'/storage');
+    try {
+        $proStorage=$tool->inspect($base.'/public','pro','preinstall');
+        ensure(!row($proStorage,'pro_private_storage_permissions')['pass']&&$proStorage['result']==='blocked',
+            'Pro preflight refuses readable storage before media binding');
+        $liteStorage=$tool->inspect($base.'/public','lite','preinstall');
+        ensure(row($liteStorage,'host_application_storage_writable')['pass']
+            &&!in_array('pro_private_storage_permissions',array_column($liteStorage['checks'],'id'),true),
+            'Pro-specific storage check does not change Lite preflight');
+    } finally {
+        chmod($base.'/storage',0700);
+        clearstatcache(true,$base.'/storage');
+    }
+
 
     foreach (['storage' => 'host_application_storage_writable',
               'config' => 'host_private_configuration_directory_writable'] as $directory => $checkId) {
@@ -206,7 +223,7 @@ try {
     file_put_contents($base . '/public/.htaccess', $apache);
     file_put_contents($base . '/config/license.php', '<?php return '. var_export([
         'license_key' => 'FAKE-TEST-KEY-0001', 'domain' => 'staging.example.test',
-        'sku' => CajunWebClient::SKU_LITE_MONTH,
+        'sku' => CajunWebClient::SKU_LITE_YEAR,
     ], true) . ';');
     $existing = $tool->inspect($base . '/public', 'lite', 'preinstall');
     ensure(!row($existing,'fresh_private_state')['pass'], 'Preinstall refuses existing license state');
@@ -226,7 +243,7 @@ try {
     rmdir($base . '/install');
     $installed = $tool->inspect($base . '/public', 'lite', 'installed');
     ensure(row($installed,'installation_gate')['pass'], 'Signed, cleaned-up installation recognized');
-    ensure(row($installed,'signed_edition_matches')['pass'], 'Locally sealed monthly Lite SKU recognized');
+    ensure(row($installed,'signed_edition_matches')['pass'], 'Locally sealed annual Lite SKU recognized');
     ensure(row($installed,'private_installation_file_permissions')['pass'],
         'Installed fixture has all private generated files owner-only');
     foreach ($privateFiles as $relative) {

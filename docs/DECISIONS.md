@@ -1,3 +1,108 @@
+## Decision: authenticate guest reachability without advertising executable capability — 2026-12-01
+
+The operator needs a bounded way to distinguish an unavailable guest worker from one that can complete the authenticated local protocol, but that observation must not become a production capability grant. The CLI probe therefore requires a READY site and current signed Pro license, reads the separate protocol key only from standard input, and sends two fresh built-in challenges with different expected results through the fixed socket. Its report is deliberately redacted and keeps OS isolation, capability advertisement and production readiness false. Customer modules, package registry state and HTTP host inspection are untouched. Only independent VPS confinement and trust review may advance the Gate 7 production decision.
+
+---
+
+## ADR — six exact Adult_Core products over generic Cajun Web Pro cadence — 2026-12-01
+
+Keep Adult_Core explicit and Cajun Web Pro generic. Adult_Core recognizes only Lite/Pro × one-time/monthly/annual product-bound SKUs because it must derive a trusted edition and term before database work. Cajun Web Pro owns reusable `once`/`month`/`year` software-product cadence, configured prices, subscription consent, paid-through entitlement and renewal state for present and future software. Do not parse SKU suffixes, duplicate issuer/payment logic, create separate installers or silently mutate existing licenses. Same-edition key replacement may change plan but does not cancel prior billing; cross-edition changes still require the guarded in-place upgrade. A future true plan switch must retain source/target products, paid-through rights and terminal predecessor billing evidence.
+---
+
+## Decision: install provider-neutral billing storage without activating commerce — 2026-12-01
+
+Billing replay, ownership, purchase, subscription and cancellation invariants cannot be operationally exercised if their tables exist only in isolated tests. m35 therefore provisions the existing ledgers through normal Admin Setup and makes their migration marker part of site health and the signed database contract. The migration deliberately does not create a route, credential, price, membership or entitlement: only a separately reviewed provider adapter may authenticate external evidence and invoke trusted projections. Ambiguous cancellation dispatch remains reserved for reconciliation rather than automatic retry. This advances Gate 4 installation evidence without selecting a processor or claiming financial acceptance.
+
+---
+
+## Decision: performer consent is scoped to retained media identity, not only a performer row — 2026-12-01
+
+A generic consent timestamp cannot prove which content/media a performer authorized. m34 therefore requires provider-signed `content_id` plus a domain-separated digest over every retained media identity for a consent grant. Revocation requires the content but not a digest, so changed media cannot prevent withdrawal. The site stores only the digest and hashed provider reference, never raw documents or storage identities in the receipt. Legacy unscoped timestamps are fail-closed rather than backfilled. Human approval, publication, restoration and delivery repeat the current comparison. Exact-byte scanner/video integrity remains independent: consent scope never substitutes for malware, byte, identity or legal review. This advances the provider-neutral state machine without claiming a contracted provider or lawful policy.
+
+---
+
+## Decision: keep a favorable creator appeal separate from restoration — 2026-12-01
+
+A site-local appeal is not permission to publish or a legal determination. m33 therefore records immutable creator-visible notices and one retained appeal without modifying the original case or any content/media state. Moderators may uphold an appeal, but only owner/admin may grant a separate renewed review, and only while a retained case remains `quarantined / pending`. Blocking queries recognize that exact terminal outcome; every media, performer, plan, report, tier, presentation and final restoration check still runs later. Rejected content cannot use the path. Existing private resolution notes are not republished during backfill. This makes appeal review operationally meaningful without conflating it with restoration, erasure or approved jurisdictional policy.
+
+## Decision: creator gallery presentation is a retained approval prerequisite — 2026-12-01
+
+Gallery order, cover selection and accessible descriptions affect what entitled members receive, so creator-owned publication must not infer them from database insertion order. m32 stores complete append-only owner/admin revisions. A revision covers the exact retained media set, uses positions 1..N, selects exactly one cover and requires bounded UTF-8 descriptions. Adding/removing media makes the revision stale. First publication/restoration recheck it inside the locked media transaction; member detail repeats the check and fails closed. Presentation metadata never changes media review or content state, and published content is not mutable through this path. This separates customer-facing presentation from scanner/provider and final safety decisions while preserving review history.
+
+---
+
+## Decision: quarantined registered video needs two renewed decisions — 2026-12-01
+
+Quarantine must immediately demote registered HLS media to pending so all approved binding and member-delivery reads fail. Reopening the prior publication is deliberately not one operation: an active owner/admin first renews only the media decision against the authenticated pending binding, fresh clean exact-manifest receipt and fully reverified retained outputs; the parent remains `quarantined / pending`. A later owner/admin content decision reauthenticates the approved binding outside the SQL transaction, then locks and rechecks registration, terminal processing state, scan freshness and the existing performer/report/takedown/tier/title/visibility conditions before restoration. Report closure, scan callbacks, processing review and renewed media approval cannot publish. This preserves immediate revocation and separates technical media evidence from the final safety decision; it does not substitute for external scanner/provider, legal or host acceptance.
+
+---
+
+## Decision: scanner evidence and owner result are separate, and neither publishes — 2026-12-01
+
+m29 accepts only a signed assertion naming the exact retained m28 manifest hash. The site reauthenticates that manifest and every output before retaining the immutable scanner receipt. Clean scan changes only `pending_scan` to `pending_review`; an active owner/admin separately repeats current authorization and exact-output checks before an approved or rejected terminal processing result. Infected results fail closed, error results return to scan pending, and conflicting event replay is refused. Terminal approval remains outside `ac_media`, delivery and gallery publication so infrastructure evidence cannot unlock customers.
+
+---
+
+## Decision: processing output is retained pending evidence, not worker success — 2026-12-01
+
+m28 gives each claimed attempt fresh derived-output keys, re-verifies normalized MP4, thumbnail and every signed HLS object, and retains a site-HMAC canonical manifest. The attempt may enter only `pending_scan`; the parent job remains `processing`. A worker cannot create `ac_media`, approve its own output, grant delivery or publish. Failed and stale attempts remain append-only and their partial private outputs are not automatically deleted because ownership cannot be safely guessed after a crash. A later transition must bind an exact scanner receipt and separate owner review before recording terminal success.
+
+---
+
+## Decision: worker claims cannot assert processing success — 2026-12-01
+
+m27 separates queue/claim evidence from future processing results. An owner/admin may queue only a rehashed authorized Pro input; a console worker receives a one-time token and can currently report only failure. The token itself is never persisted, retries are capped at three, and there is no `done` state. A future success transition must first bind exact derived manifests, scans and human review, preventing an infrastructure claim from becoming media approval or publication.
+
+---
+
+## Decision: raw creator video is a retained input, never a delivery media row — 2026-12-01
+
+Creator MP4 uploads are recorded in a separate m26 ledger and owner-only Pro workspace. They do not enter `ac_media` until a future processing workflow has produced and independently validated exact derived assets. Withdrawal and rejection retain bytes/evidence. Only owner/admin may authorize later processing after plan submission, and that authorization cannot approve performers or publish. This prevents raw unprocessed video from accidentally satisfying existing gallery/entitlement predicates while allowing Gate 5/6 work to proceed incrementally.
+
+---
+
+## ADR — Restoration is a new decision, never report closure or callback behavior — 2026-12-01
+
+Restore only an earlier member/paid publication that remains quarantined and pending. A scanner callback, provider callback, report disposition or creator-takedown disposition must never restore automatically. Require active owner/admin permission, renewed human approval for every pending exact image and changed performer record, and a final locked recheck of all scans, roster evidence, reports, creator-plan submission, open/retained takedowns, tiers, title and visibility. Retained creator takedowns deliberately remain quarantined; rejected and private content have no restoration branch. Preserve the original visibility and append a distinct audit. This internal control does not establish provider, legal or hosted acceptance.
+
+---
+
+## ADR — Scanner evidence and first publication are separate authorities — 2026-12-01
+
+Accept a scanner result only through a disabled-by-default, HTTPS/HMAC adapter and only when its signed SHA-256 matches the current locked private file. Retain immutable decisions and make the latest cross-provider event govern. A clean result returns media to pending; it never approves or publishes. Give only active owner/admin roles the separate `content.publish` permission. Require human approval for each currently clean image and each performer record with both independent assertions, then recheck the entire draft, exact bytes, safe container, roster, reports, takedowns, creator submission, tier and actor in the first-publication transaction. Refuse quarantined/rejected restoration in this path. A later infected result must reject the asset and quarantine delivery. If the creator later withdraws the still-submitted mapped plan, quarantine the publication and return non-rejected media to pending in the withdrawal transaction before reopening editing. This architecture does not certify a scanner/provider or satisfy legal/host acceptance.
+
+---
+
+## ADR — Creator takedowns are immediate, retained, and monotonic — 2026-12-01
+
+Treat a creator whole-content takedown as a restrictive case, never as an approval or reversible publication control. Require the active confirmed local creator, owned content bridge and exact plan revision under locks; retain the bounded private reason and quarantine content in the same transaction. Enforce one open case per plan in the database. A current moderator may only retain quarantine or reject content and media, with resolver/note/audit evidence. Do not offer restore, publish or silent physical deletion. The retained ledger supports local operational review but is not a legally approved erasure/retention, notice, appeal or response-SLA program; external policy and acceptance remain mandatory.
+
+---
+
+## ADR — Private still images have no original-binary storage path — 2026-12-01
+
+Require complete GD JPEG/PNG/WebP decoding and encoding for administrator and creator moderation intake. Treat the uploaded container as untrusted input: bound its size and decoded dimensions, decode it, write a fresh same-format representation into owner-only private storage, flush it, and independently recheck the stored MIME, dimensions, byte limit and strict metadata-free container policy. Do not fall back to moving original bytes when codecs are absent; withhold the upload form and report the optional host capability instead. Re-encoding removes metadata and trailing polyglot payloads but is explicitly not antivirus, content classification, identity/consent verification or publishing authority.
+
+---
+
+## ADR — Creator withdrawal rejects but retains pending evidence — 2026-12-01
+
+A creator-requested withdrawal is a state transition, not physical erasure. Permit only the active local creator who owns the revision-matched plan to move one still-pending mapped image to rejected. Lock the same private content/media records used by moderator rejection, append a generic audit, and immediately deny preview/delivery. Retain the private blob because silent deletion would destroy moderation, incident and potential legal-retention evidence; a future independently reviewed retention/erasure policy must govern physical removal. Withdrawal grants no approval or publication authority and does not substitute for a complete takedown case workflow.
+
+---
+
+## ADR — Creator media uses a private moderation ownership bridge — 2026-12-01
+
+A creator plan remains the authoritative creator-owned planning record. When its owner first stages an image, create one separately governed `ac_content` draft and bind it through a unique foreign-key bridge; do not turn all text plans into content records and do not give creators moderation transitions. Require an active local creator grant, confirmed member email, nonsuspended member, owned private plan, exact revision, CSRF and a real HTTP upload. Store only through `PrivateMedia`, begin content/media as private pending, retain a generic numeric audit, and expose counts—not storage keys or public media URLs—to the creator. Suspension must serialize ahead of writes. Approval/publication stays absent until independent age/identity/consent and operational acceptance exist. Gate 5 remains open.
+
+---
+
+## ADR — Provider payment references are globally single-purpose per installation (2026-12-01)
+
+A verified provider payment reference may fund exactly one immutable Adult Core product attempt within its provider namespace. Purchases and subscription periods therefore share `ac_payment_identities` rather than relying only on separate table-local unique keys. The claim is inserted in the same transaction as registration; verified projections and read-only paid predicates require the exact kind and target. A missing or mismatched claim denies access. Explicit migration may backfill only unambiguous existing ledgers while application writers are quiesced; any cross-product historical collision requires manual reconciliation and must not be hidden with `INSERT IGNORE`. This invariant does not authenticate callbacks, perform checkout, settle funds or substitute for an approved adult-content processor.
+
+---
+
 ## Bounded database maintenance inventory evidence (development)
 
 Read-only installed migration audits now limit database result sets at the query boundary (maximum plus one for overflow detection), and hash the sorted Adult Core InnoDB table names without disclosing them. Token-owned maintenance compares both migration and table-inventory fingerprints across its two scans; equal-count table substitutions no longer appear identical. Disposable MySQL/MariaDB tests cover a same-count table rename and restored inventory, and verify CLI evidence parity. The source lease parameter is marked sensitive. This is not a full schema digest, transaction drain, or database rollback; all ten release gates remain open.
@@ -170,3 +275,16 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+
+## Cooperative creator-video worker drain and content-permitted storage — 2026-12-01
+
+Creator video processing remains a supervised one-job CLI rather than an in-process web daemon. Each invocation owns a stable private lifetime lock; a separately durable drain marker blocks later cooperating invocations. Drain request is deliberately non-destructive: an already active FFmpeg attempt must settle or be independently reconciled, and only subsequent observation of a free lock can report local quiescence. Marker corruption blocks resume. This makes the future systemd stop/maintenance sequence inspectable without pretending a filesystem lock controls SQL writers, other worker implementations or remote nodes.
+
+Google Drive will not be implemented as an Adult Core adult-media store or CDN workaround. The official policy reviewed on 2026-12-01 prohibited distribution of sexually explicit material and said Drive is not a replacement CDN. The commercial requirement is corrected to an owner-selected provider whose contract permits the content and delivery model, followed by real credential, security, recovery and load acceptance. Existing S3-compatible code is only a private read boundary, not vendor approval.
+
+## Finalize only an exact restricted static candidate — 2026-12-01
+
+The prepared source journal may be released on the candidate side only for the narrow static allowlist already enforced by `StaticSourceRollback`: flat CSS/images and VERSION, no removed source, executable code, config or database-contract review. VERSION is the final forward operation, so a complete candidate observation is the commit point. Finalization redoes archive/stage/plan/lease/maintenance/receipt checks and leaves maintenance active, making reopen a separate operator decision. Partial states remain rollback-capable and journal-blocked. This is intentionally not generalized to application code until crash-safe database migration/rollback and independently proven writer/worker drain exist.
+## Decision: a released evidence hold never authorizes erasure — 2026-12-01
+
+m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.

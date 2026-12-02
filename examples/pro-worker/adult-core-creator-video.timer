@@ -1,0 +1,13 @@
+[Unit]
+Description=Poll the Adult Core creator video queue
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=30s
+RandomizedDelaySec=5s
+AccuracySec=1s
+Persistent=no
+Unit=adult-core-creator-video.service
+
+[Install]
+WantedBy=timers.target

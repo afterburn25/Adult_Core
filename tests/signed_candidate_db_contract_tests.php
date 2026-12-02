@@ -118,6 +118,47 @@ try{
         &&$report['changed_php_application_files_count']===1,
         'Any new PHP application code requires manual SQL compatibility review');
 
+    // Public and installer PHP can execute SQL without a src/ change.
+    foreach (['public/index.php', 'public/router.php', 'install/index.php'] as $entry) {
+        $modified=$newFiles;
+        $modified[$entry]='<?php // changed entry point';
+        $writeZip($newZip,$modified);
+        $signed=SourceArchive::manifestJson($newZip);
+        $report=SignedCandidateDbContract::compare(
+            $oldZip,$oldManifest,$oldSignature,
+            $newZip,$signed,$sign($signed),$pub);
+        $check($report['manual_database_compatibility_review_required']===true
+            &&$report['changed_php_application_files_count']===1
+            &&$report['source_activation_authorized']===false,
+            'Changed or added entry point requires manual review: '.$entry);
+    }
+
+    $oldWithRouter=$baseFiles;
+    $oldWithRouter['public/router.php']='<?php // old router';
+    $writeZip($oldZip,$oldWithRouter);
+    $oldRouterManifest=SourceArchive::manifestJson($oldZip);
+    $writeZip($newZip,$newFiles);
+    $signed=SourceArchive::manifestJson($newZip);
+    $report=SignedCandidateDbContract::compare(
+        $oldZip,$oldRouterManifest,$sign($oldRouterManifest),
+        $newZip,$signed,$sign($signed),$pub);
+    $check($report['manual_database_compatibility_review_required']===true
+        &&$report['changed_php_application_files_count']===1,
+        'Removing a public PHP router requires manual review');
+    $writeZip($oldZip,$baseFiles);
+
+    $modified=$newFiles;
+    $modified['public/.htaccess']="Options -Indexes\nRewriteEngine On";
+    $writeZip($newZip,$modified);
+    $signed=SourceArchive::manifestJson($newZip);
+    $report=SignedCandidateDbContract::compare(
+        $oldZip,$oldManifest,$oldSignature,
+        $newZip,$signed,$sign($signed),$pub);
+    $check($report['manual_database_compatibility_review_required']===true
+        &&in_array('public/.htaccess',$report['db_sensitive_source_changes'],true)
+        &&$report['changed_php_application_files_count']===0,
+        'Changed public routing configuration requires manual review');
+
     $modified=$newFiles;
     $modified['src/Website/PageSchema.php']='<?php // schema DDL may change';
     $writeZip($newZip,$modified);
@@ -225,7 +266,22 @@ try{
         'Forged candidate publisher signature refused');
 
     $check(json_decode((string)file_get_contents($repo.'/src/Database/release-schema-contract.json'),true)
-        ===json_decode($contract(1),true),'Tests did not modify real source schema contract');
+        ===json_decode($contract(14,[
+            'm23_creator_private_media_intake_v1',
+            'm24_creator_takedown_cases_v1',
+            'm25_signed_media_scan_publication_v1',
+            'm26_creator_private_video_intake_v1',
+            'm27_creator_video_job_claims_v1',
+            'm28_creator_video_processing_results_v1',
+            'm29_creator_video_scan_review_v1',
+            'm30_creator_video_delivery_registration_v1',
+            'm31_creator_evidence_retention_holds_v1',
+            'm32_creator_gallery_presentation_v1',
+            'm33_creator_takedown_notice_appeal_v1',
+            'm34_performer_consent_media_scope_v1',
+            'm35_verified_billing_lifecycle_v1',
+        ]),true),
+        'Tests did not modify real source schema contract');
     echo "Passed {$passed} signed database migration contract review tests.\n";
 }finally{
     $cleanup($tmp);

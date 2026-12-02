@@ -48,6 +48,22 @@ use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
 use AdultCore\Creator\CreatorFeedbackHistory;
 use AdultCore\Creator\CreatorDraftReview;
+use AdultCore\Creator\CreatorMediaSchema;
+use AdultCore\Creator\CreatorTakedownSchema;
+use AdultCore\Creator\CreatorTakedownCases;
+use AdultCore\Creator\CreatorVideoSchema;
+use AdultCore\Creator\CreatorVideoIntake;
+use AdultCore\Creator\CreatorVideoJobSchema;
+use AdultCore\Creator\CreatorVideoProcessingSchema;
+use AdultCore\Creator\CreatorVideoReviewSchema;
+use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorEvidenceRetention;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorGalleryPresentation;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
+use AdultCore\Creator\CreatorTakedownAppeals;
+use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
@@ -59,8 +75,14 @@ use AdultCore\Membership\MemberLibrary;
 use AdultCore\Membership\TierCatalog;
 use AdultCore\Membership\MemberSubscriptionSummary;
 use AdultCore\Moderation\ModerationSchema;
+use AdultCore\Moderation\MediaScanSchema;
+use AdultCore\Moderation\MediaScanRegistry;
+use AdultCore\Media\PrivateMedia;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\VerificationRegistry;
+use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Verification\PerformerConsentScope;
+use AdultCore\Billing\BillingSchema;
 use AdultCore\Moderation\ModerationRepository;
 
 if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
@@ -180,7 +202,7 @@ try {
         )))->install($inputs, 'lite');
         throw new RuntimeException('Duplicate vendor product grants were accepted.');
     } catch (RuntimeException $error) {
-        if (!str_contains($error->getMessage(), 'multiple editions')) throw $error;
+        if (!str_contains($error->getMessage(), 'multiple products')) throw $error;
     }
     Schema::assertFresh($pdo);
     if (is_file($root.'/config/license.php') || is_file($root.'/storage/install-state.json')) {
@@ -188,7 +210,7 @@ try {
     }
 
     // Mixed success and temporary issuer failure must not create any schema.
-    // Product uniqueness is unverified until all four SKU checks complete.
+    // Product uniqueness is unverified until all six SKU checks complete.
     try {
         (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
             static function (string $body): array {
@@ -212,6 +234,8 @@ try {
     }
 
     // A Pro key cannot silently install Lite just because the host lacks a Pro agent.
+    chmod($root.'/storage',0755);
+    clearstatcache(true,$root.'/storage');
     try {
         (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
             static function(string $body): array {
@@ -222,7 +246,8 @@ try {
         )))->install($inputs, 'lite');
         throw new RuntimeException('Pro license was allowed to downgrade to Lite.');
     } catch (RuntimeException $error) {
-        if (!str_contains($error->getMessage(), 'lacks required capabilities:')) throw $error;
+        if (!str_contains($error->getMessage(), 'lacks required capabilities:')
+            || !str_contains($error->getMessage(), 'pro_private_storage_permissions')) throw $error;
     }
     Schema::assertFresh($pdo); // A Pro license on Lite capabilities must leave no tables.
 
@@ -1124,6 +1149,93 @@ try {
     }
     ModerationSchema::migrate($pdo);
     ModerationSchema::migrate($pdo);
+    CreatorMediaSchema::migrate($pdo);
+    CreatorMediaSchema::migrate($pdo);
+    CreatorTakedownSchema::migrate($pdo);
+    CreatorTakedownSchema::migrate($pdo);
+    MediaScanSchema::migrate($pdo);
+    MediaScanSchema::migrate($pdo);
+    CreatorVideoSchema::migrate($pdo);
+    CreatorVideoSchema::migrate($pdo);
+    CreatorVideoJobSchema::migrate($pdo);
+    CreatorVideoJobSchema::migrate($pdo);
+    CreatorVideoProcessingSchema::migrate($pdo);
+    CreatorVideoProcessingSchema::migrate($pdo);
+    CreatorVideoReviewSchema::migrate($pdo);
+    CreatorVideoReviewSchema::migrate($pdo);
+    CreatorVideoRegistrationSchema::migrate($pdo);
+    CreatorVideoRegistrationSchema::migrate($pdo);
+    CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);
+    CreatorTakedownAppealSchema::migrate($pdo);
+    CreatorTakedownAppealSchema::migrate($pdo);
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
+        throw new RuntimeException('Private creator media ownership bridge was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m24_creator_takedown_cases_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_takedown_cases'")->fetchColumn()!==1) {
+        throw new RuntimeException('Retained creator takedown case ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m25_signed_media_scan_publication_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_media_scan_receipts'")->fetchColumn()!==1) {
+        throw new RuntimeException('Signed media scan ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m26_creator_private_video_intake_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_video_inputs'")->fetchColumn()!==1) {
+        throw new RuntimeException('Private creator video intake ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m27_creator_video_job_claims_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_video_jobs'")->fetchColumn()!==1) {
+        throw new RuntimeException('Private creator video job ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m28_creator_video_processing_results_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_video_job_attempts'")->fetchColumn()!==1) {
+        throw new RuntimeException('Private creator video processing-attempt ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m29_creator_video_scan_review_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_video_scan_receipts','ac_creator_video_reviews')")->fetchColumn()!==2) {
+        throw new RuntimeException('Creator video scan and owner-review ledgers were not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m30_creator_video_delivery_registration_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_video_registrations'")->fetchColumn()!==1) {
+        throw new RuntimeException('Creator video delivery-registration ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m31_creator_evidence_retention_holds_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_creator_evidence_holds'")->fetchColumn()!==1) {
+        throw new RuntimeException('Creator evidence-retention hold ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m32_creator_gallery_presentation_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_gallery_revisions','ac_creator_gallery_items')")->fetchColumn()!==2) {
+        throw new RuntimeException('Creator gallery-presentation ledgers were not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m33_creator_takedown_notice_appeal_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_takedown_notices','ac_creator_takedown_appeals')")->fetchColumn()!==2) {
+        throw new RuntimeException('Creator takedown notice and appeal ledgers were not installed idempotently.');
+    }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
     $q=$pdo->prepare('SELECT status,visibility,review_status FROM ac_content WHERE id=?');
@@ -1140,6 +1252,22 @@ try {
     }
     VerificationSchema::migrate($pdo);
     VerificationSchema::migrate($pdo);
+    PerformerConsentScopeSchema::migrate($pdo);
+    PerformerConsentScopeSchema::migrate($pdo);
+    if((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m34_performer_consent_media_scope_v1'")->fetchColumn()!==1
+        ||(int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_performer_consent_scopes'")->fetchColumn()!==1)
+        throw new RuntimeException('Performer exact-media consent scope ledger was not installed idempotently.');
+    BillingSchema::migrate($pdo);
+    BillingSchema::migrate($pdo);
+    if((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m35_verified_billing_lifecycle_v1'")->fetchColumn()!==1
+        ||(int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN
+            ('ac_billing_events','ac_purchase_intents','ac_payment_identities','ac_billing_subscriptions',
+             'ac_billing_subscription_periods','ac_subscription_cancellation_requests','ac_cancellation_dispatch')")->fetchColumn()!==7)
+        throw new RuntimeException('Verified billing lifecycle storage was not installed idempotently.');
     $accounts = new MemberAccounts($pdo);
     $accounts->register('newmember@example.test', 'long-example-passphrase');
     $member = $accounts->verify('newmember@example.test', 'long-example-passphrase');
@@ -1750,6 +1878,375 @@ try {
     if ((int)$pdo->query('SELECT COUNT(*) FROM ac_content')->fetchColumn()!==$beforeContent) {
         throw new RuntimeException('Private moderation queue paging affected public content.');
     }
+    // Pro creator video review is a retained processing-input state machine,
+    // separate from ac_media and all publication/delivery predicates.
+    $videoDraftId=$creators->saveDraft((int)$member['id'],null,null,
+        'Private video processing fixture','A retained private MP4 processing review fixture with no delivery route.');
+    $textReview->submit((int)$member['id'],$videoDraftId,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Private video input content','draft','private','pending',1,0,UTC_TIMESTAMP())");
+    $videoInputContent=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$videoDraftId,$videoInputContent]);
+    $addVideo=$pdo->prepare("INSERT INTO ac_creator_video_inputs
+        (creator_draft_id,content_id,input_key,input_sha256,input_bytes,status,created_at)
+        VALUES (?,?,?,?,?,'pending',UTC_TIMESTAMP())");
+    $videoIds=[];$videoBodies=[];
+    foreach (['reject','authorize','withdraw','tamper'] as $index=>$kind) {
+        $videoBodies[$kind]="\0\0\0\x18ftypisom".str_repeat(chr(65+$index),11988+$index);
+        $addVideo->execute([$videoDraftId,$videoInputContent,str_repeat(dechex($index+1),40),
+            hash('sha256',$videoBodies[$kind]),strlen($videoBodies[$kind])]);
+        $videoIds[$kind]=(int)$pdo->lastInsertId();
+    }
+    $videoWork=$root.'/storage/pro-video-work';
+    if (!is_dir($videoWork) && !mkdir($videoWork,0700)) {
+        throw new RuntimeException('Could not create disposable private video workspace.');
+    }
+    chmod($videoWork,0700);
+    file_put_contents($videoWork.'/'.str_repeat('2',40).'.mp4',$videoBodies['authorize']);
+    file_put_contents($videoWork.'/'.str_repeat('4',40).'.mp4',$videoBodies['tamper'].'changed');
+    chmod($videoWork.'/'.str_repeat('2',40).'.mp4',0600);
+    chmod($videoWork.'/'.str_repeat('4',40).'.mp4',0600);
+    $videoIntake=new CreatorVideoIntake($pdo);
+    $videoStorage=new \AdultCore\Creator\PrivateVideoIntakeStorage($root);
+    try {
+        $videoIntake->review($videoIds['authorize'],$moderatorId,'authorized',
+            'A moderator must not authorize private video processing.',$videoStorage);
+        throw new RuntimeException('Moderator authorized creator video processing.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator authorized creator video processing.') throw $e;
+    }
+    $videoIntake->review($videoIds['reject'],$moderatorId,'rejected',
+        'Reject this retained input without deleting private evidence.',$videoStorage);
+    $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
+    $videoIntake->review($videoIds['authorize'],(int)$valid['id'],'authorized',
+        'Authorize only later bounded private processing; do not publish.',$videoStorage);
+    $videoJobs=new CreatorVideoJobQueue($pdo);
+    $queueable=$videoJobs->queueablePage()['items'];
+    if(count($queueable)!==1||(int)$queueable[0]['id']!==$videoIds['authorize']
+        ||($queueable[0]['job_status']??null)!==null) {
+        throw new RuntimeException('Authorized creator video was not visible in the protected job queue.');
+    }
+    try {
+        $videoJobs->queue($videoIds['authorize'],$moderatorId,$videoStorage);
+        throw new RuntimeException('Moderator queued an authorized creator video.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator queued an authorized creator video.') throw $e;
+    }
+    $videoJobId=$videoJobs->queue($videoIds['authorize'],(int)$valid['id'],$videoStorage);
+    $claim=$videoJobs->claimNext($videoStorage);
+    if(!is_array($claim)||(int)$claim['job_id']!==$videoJobId
+        ||(int)$claim['video_input_id']!==$videoIds['authorize']
+        ||$claim['input_sha256']!==hash('sha256',$videoBodies['authorize'])) {
+        throw new RuntimeException('Exact creator video worker claim was not issued.');
+    }
+    try {
+        $videoJobs->fail($videoJobId,str_repeat('0',64),'A forged claim token must not resolve this processing job.');
+        throw new RuntimeException('Forged creator video claim token resolved a job.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Forged creator video claim token resolved a job.') throw $e;
+    }
+    $videoJobs->fail($videoJobId,$claim['claim_token'],'Synthetic processing failure retained for bounded retry testing.');
+    for($attempt=2;$attempt<=3;++$attempt){
+        if($videoJobs->queue($videoIds['authorize'],(int)$valid['id'],$videoStorage)!==$videoJobId)
+            throw new RuntimeException('Creator video retry replaced the retained job identity.');
+        $retry=$videoJobs->claimNext($videoStorage);
+        if(!is_array($retry)||$retry['claim_token']===$claim['claim_token'])
+            throw new RuntimeException('Creator video retry did not issue a fresh one-time claim token.');
+        $videoJobs->fail($videoJobId,$retry['claim_token'],'Synthetic bounded processing failure number '.$attempt.' retained.');
+        $claim=$retry;
+    }
+    try {
+        $videoJobs->queue($videoIds['authorize'],(int)$valid['id'],$videoStorage);
+        throw new RuntimeException('Creator video retry exceeded the three-claim limit.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Creator video retry exceeded the three-claim limit.') throw $e;
+    }
+    $videoJob=$pdo->query("SELECT status,attempts,claim_token_sha256,failure_note
+        FROM ac_creator_video_jobs WHERE id={$videoJobId}")->fetch(PDO::FETCH_ASSOC);
+    if(!is_array($videoJob)||$videoJob['status']!=='failed'||(int)$videoJob['attempts']!==3
+        ||!is_string($videoJob['claim_token_sha256'])||strlen($videoJob['claim_token_sha256'])!==64
+        ||str_contains((string)$videoJob['failure_note'],$claim['claim_token'])
+        ||(int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE content_id={$videoInputContent}")->fetchColumn()!==0) {
+        throw new RuntimeException('Creator video failure lifecycle exposed a token or created delivery media.');
+    }
+    try {
+        $videoIntake->review($videoIds['tamper'],(int)$valid['id'],'authorized',
+            'Changed bytes must not receive processing authorization.',$videoStorage);
+        throw new RuntimeException('Changed creator video input was authorized.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Changed creator video input was authorized.') throw $e;
+    }
+    $videoIntake->review($videoIds['tamper'],$moderatorId,'rejected',
+        'Reject the changed retained input without processing.',$videoStorage);
+    $pdo->exec("UPDATE ac_installations SET edition='lite' WHERE id=1");
+    $videoIntake->withdraw((int)$member['id'],$videoDraftId,$videoIds['withdraw'],2);
+    $states=$pdo->query("SELECT status FROM ac_creator_video_inputs
+        WHERE creator_draft_id={$videoDraftId} ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+    if ($states!==['rejected','authorized','withdrawn','rejected']
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE content_id={$videoInputContent}")->fetchColumn()!==0
+        || $videoIntake->pendingPage()['items']!==[]) {
+        throw new RuntimeException('Creator video review created delivery media or incorrect retained states.');
+    }
+    // Creator gallery presentation is an append-only, exact-media-set owner
+    // decision. It controls display order/cover/descriptions but never review.
+    $galleryDraftId=$creators->saveDraft((int)$member['id'],null,null,
+        'Gallery presentation fixture','A complete creator gallery presentation revision fixture.');
+    $textReview->submit((int)$member['id'],$galleryDraftId,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Creator presentation content','draft','private','pending',1,1,UTC_TIMESTAMP())");
+    $galleryContentId=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$galleryDraftId,$galleryContentId]);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','pending'),(?,?,'image/jpeg','approved')")->execute([
+            $galleryContentId,bin2hex(random_bytes(20)),$galleryContentId,bin2hex(random_bytes(20)),
+        ]);
+    $galleryMedia=array_map('intval',$pdo->query("SELECT id FROM ac_media
+        WHERE content_id={$galleryContentId} ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN));
+    $galleryPresentation=new CreatorGalleryPresentation($pdo);
+    try{
+        $galleryPresentation->save($galleryContentId,$moderatorId,[
+            ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'First protected scene'],
+            ['media_id'=>$galleryMedia[1],'position'=>2,'description'=>'Second protected scene'],
+        ],$galleryMedia[0],'Moderator must not control creator presentation.');
+        throw new RuntimeException('Moderator saved a creator gallery presentation.');
+    }catch(RuntimeException $e){if($e->getMessage()==='Moderator saved a creator gallery presentation.')throw $e;}
+    try{
+        $galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+            ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'Incomplete protected scene'],
+        ],$galleryMedia[0],'Incomplete media set must be refused.');
+        throw new RuntimeException('Incomplete gallery presentation was saved.');
+    }catch(RuntimeException $e){if($e->getMessage()==='Incomplete gallery presentation was saved.')throw $e;}
+    $revisionOne=$galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+        ['media_id'=>$galleryMedia[1],'position'=>1,'description'=>'Cover <scene> & context'],
+        ['media_id'=>$galleryMedia[0],'position'=>2,'description'=>'Following protected scene'],
+    ],$galleryMedia[1],'Owner selected complete order, cover and accessible descriptions.');
+    $current=$galleryPresentation->requireCurrent($galleryContentId,$galleryMedia);
+    $revisionTwo=$galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+        ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'Revised opening protected scene'],
+        ['media_id'=>$galleryMedia[1],'position'=>2,'description'=>'Revised cover context scene'],
+    ],$galleryMedia[1],'Owner retained a second complete presentation revision.');
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/webp','pending')")->execute([$galleryContentId,bin2hex(random_bytes(20))]);
+    $galleryMedia[]=(int)$pdo->lastInsertId();$staleRefused=false;
+    try{$galleryPresentation->requireCurrent($galleryContentId,$galleryMedia);}
+    catch(RuntimeException $e){$staleRefused=$e->getMessage()==='Creator gallery presentation is incomplete or stale.';}
+    $revisionThree=$galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+        ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'Complete first protected scene'],
+        ['media_id'=>$galleryMedia[1],'position'=>2,'description'=>'Complete selected cover scene'],
+        ['media_id'=>$galleryMedia[2],'position'=>3,'description'=>'Complete final protected scene'],
+    ],$galleryMedia[1],'Owner updated the presentation after the exact media set changed.');
+    if($revisionOne!==1||$revisionTwo!==2||$revisionThree!==3||!$staleRefused
+        ||array_column($current,'media_id')!==[$galleryMedia[1],$galleryMedia[0]]
+        ||!$current[0]['is_cover']||$current[0]['description']!=='Cover <scene> & context'
+        ||(int)$pdo->query("SELECT COUNT(*) FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId}")->fetchColumn()!==3
+        ||(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE content_id={$galleryContentId}
+            AND action='creator_gallery_layout_saved'")->fetchColumn()!==3) {
+        throw new RuntimeException('Creator gallery presentation did not preserve exact ordered revision history.');
+    }
+    // Creator-owned whole-content takedown is immediate and can only move
+    // toward retained quarantine or irreversible rejection.
+    $takedownDraftId=$creators->saveDraft((int)$member['id'],null,null,
+        'Whole-content takedown fixture',
+        'A private ownership-matched plan used for restrictive takedown testing.');
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Creator takedown content','published','members','approved',1,0,UTC_TIMESTAMP())");
+    $takedownContentId=(int)$pdo->lastInsertId();
+    $q=$pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())');
+    $q->execute([$takedownDraftId,$takedownContentId]);
+    $q=$pdo->prepare("INSERT INTO ac_media
+        (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,'disposable-takedown-media','image/png','pending')");
+    $q->execute([$takedownContentId]);
+    $takedowns=new CreatorTakedownCases($pdo);
+    foreach ([
+        static fn()=> $takedowns->request((int)$secondMember['id'],$takedownDraftId,1,
+            'A different creator must not control this linked content.'),
+        static fn()=> $takedowns->request((int)$member['id'],$takedownDraftId,99,
+            'A stale plan revision must not open a takedown case.'),
+    ] as $invalidTakedown) {
+        try {
+            $invalidTakedown();
+            throw new RuntimeException('Unauthorized or stale creator takedown request accepted.');
+        } catch (RuntimeException $e) {
+            if ($e->getMessage()==='Unauthorized or stale creator takedown request accepted.') throw $e;
+        }
+    }
+    $caseOne=$takedowns->request((int)$member['id'],$takedownDraftId,1,
+        'Remove this whole creator-owned content from every delivery path.');
+    $state=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    if ($caseOne<1 || $state!==['status'=>'quarantined','review_status'=>'pending']
+        || count($takedowns->forMember((int)$member['id']))<1
+        || $takedowns->forMember((int)$secondMember['id'])!==[]) {
+        throw new RuntimeException('Creator takedown did not immediately quarantine or isolate the retained case.');
+    }
+    try {
+        $takedowns->request((int)$member['id'],$takedownDraftId,1,
+            'A duplicate open case must be refused without changing state.');
+        throw new RuntimeException('Duplicate open creator takedown case accepted.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Duplicate open creator takedown case accepted.') throw $e;
+    }
+    try {
+        $takedowns->resolve($caseOne,(int)$member['id'],'retained',
+            'A member cannot perform the moderator disposition step.',
+            'This invalid notice must not be retained for the creator.');
+        throw new RuntimeException('Creator resolved their own takedown case.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Creator resolved their own takedown case.') throw $e;
+    }
+    $takedowns->resolve($caseOne,$moderatorId,'retained',
+        'Quarantine retained while the local operator completes review.',
+        'Your request was reviewed and the content remains quarantined while the operator retains the evidence.');
+    $appeals=new CreatorTakedownAppeals($pdo);
+    $notices=$appeals->forMember((int)$member['id']);
+    if(count($notices)!==1||$notices[0]['outcome']!=='retained'
+        ||str_contains((string)$notices[0]['summary'],'local operator completes review')
+        ||$appeals->forMember((int)$secondMember['id'])!==[]) {
+        throw new RuntimeException('Creator-visible takedown notice isolation or private-note separation failed.');
+    }
+    try {
+        $moderatorRepo->restoreQuarantinedContent($takedownContentId,(int)$valid['id'],
+            'Creator takedown content','members',
+            'A retained creator takedown must keep delivery quarantined.',new PrivateMedia($root));
+        throw new RuntimeException('Retained creator takedown allowed restoration.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Retained creator takedown allowed restoration.') throw $e;
+        if ($e->getMessage()!=='An active or retained creator takedown blocks restoration.') {
+            throw new RuntimeException('Retained creator takedown did not fail at the restoration case boundary.',0,$e);
+        }
+    }
+    try {
+        $appeals->submit((int)$secondMember['id'],(int)$notices[0]['notice_id'],
+            'A different creator must not appeal another creator notice.');
+        throw new RuntimeException('Foreign creator takedown appeal accepted.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Foreign creator takedown appeal accepted.')throw $e;
+    }
+    $appealOne=$appeals->submit((int)$member['id'],(int)$notices[0]['notice_id'],
+        'Please conduct a renewed review while the content remains unavailable.');
+    try {
+        $appeals->submit((int)$member['id'],(int)$notices[0]['notice_id'],
+            'A duplicate appeal must remain unavailable after the first submission.');
+        throw new RuntimeException('Duplicate creator takedown appeal accepted.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Duplicate creator takedown appeal accepted.')throw $e;
+    }
+    try {
+        $appeals->resolve($appealOne,$moderatorId,'review_granted',
+            'A moderator must not remove the retained-case review block.');
+        throw new RuntimeException('Moderator granted creator takedown renewed review.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Moderator granted creator takedown renewed review.')throw $e;
+    }
+    $appeals->resolve($appealOne,(int)$valid['id'],'review_granted',
+        'A separate renewed review may proceed; nothing is approved or restored by this response.');
+    $stateAfterAppeal=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    if(CreatorTakedownAppeals::blocksCaseStatus($pdo,$caseOne)
+        ||$stateAfterAppeal!==['status'=>'quarantined','review_status'=>'pending']) {
+        throw new RuntimeException('Review grant changed content state or kept the retained-case block active.');
+    }
+    $caseTwo=$takedowns->request((int)$member['id'],$takedownDraftId,1,
+        'Reject the retained content and every associated media record now.');
+    $takedowns->resolve($caseTwo,(int)$valid['id'],'rejected',
+        'Content and media rejected; retained case evidence remains private.',
+        'Your request was resolved by rejecting the content and keeping its evidence private.');
+    $notices=$appeals->forMember((int)$member['id']);
+    $rejectedNotice=array_values(array_filter($notices,
+        static fn(array $notice):bool=>$notice['outcome']==='rejected'))[0]??null;
+    if(!is_array($rejectedNotice))throw new RuntimeException('Rejected takedown notice was not retained.');
+    $appealTwo=$appeals->submit((int)$member['id'],(int)$rejectedNotice['notice_id'],
+        'Please review the rejected disposition while keeping delivery unavailable.');
+    try {
+        $appeals->resolve($appealTwo,(int)$valid['id'],'review_granted',
+            'Rejected content must not enter renewed review through this path.');
+        throw new RuntimeException('Rejected creator content entered renewed appeal review.');
+    } catch (RuntimeException $e) {
+        if($e->getMessage()==='Rejected creator content entered renewed appeal review.')throw $e;
+    }
+    $appeals->resolve($appealTwo,$moderatorId,'upheld',
+        'The restrictive rejection remains in place and all retained evidence stays unavailable.');
+    $state=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    $mediaState=(string)$pdo->query("SELECT review_status FROM ac_media
+        WHERE content_id={$takedownContentId}")->fetchColumn();
+    $openPage=$takedowns->openQueuePage();
+    $resolvedPage=$takedowns->resolvedQueuePage();
+    try {
+        $moderatorRepo->moderateContent($takedownContentId,$moderatorId,'quarantine',
+            'A rejected takedown must never be restored to quarantine.');
+        throw new RuntimeException('Rejected creator takedown was restored to quarantine.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Rejected creator takedown was restored to quarantine.') throw $e;
+    }
+    $reportCount=(int)$pdo->query("SELECT COUNT(*) FROM ac_content_reports
+        WHERE content_id={$takedownContentId}")->fetchColumn();
+    $moderatorRepo->submitReport((int)$member['id'],$takedownContentId,
+        'A member report must not revive rejected creator takedown evidence.');
+    $state=$pdo->query("SELECT status,review_status FROM ac_content
+        WHERE id={$takedownContentId}")->fetch(PDO::FETCH_ASSOC);
+    $mediaState=(string)$pdo->query("SELECT review_status FROM ac_media
+        WHERE content_id={$takedownContentId}")->fetchColumn();
+    if ($state!==['status'=>'rejected','review_status'=>'rejected']
+        || $mediaState!=='rejected' || $openPage['items']!==[]
+        || count($resolvedPage['items'])!==2
+        || array_column($resolvedPage['items'],'status')!==['rejected','retained']
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_content_reports
+            WHERE content_id={$takedownContentId}")->fetchColumn()!==$reportCount
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_cases
+            WHERE creator_draft_id={$takedownDraftId} AND active_token IS NULL")->fetchColumn()!==2
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_notices
+            WHERE content_id={$takedownContentId}")->fetchColumn()!==2
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_takedown_appeals
+            WHERE content_id={$takedownContentId} AND status IN ('review_granted','upheld')")->fetchColumn()!==2
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$takedownContentId}
+              AND action IN ('creator_takedown_requested','creator_takedown_retained','creator_takedown_rejected')")
+            ->fetchColumn()!==4) {
+        throw new RuntimeException('Restrictive creator takedown disposition or retained audit is incomplete.');
+    }
+    $retention=new CreatorEvidenceRetention($pdo);
+    try {
+        $retention->place($takedownContentId,$moderatorId,
+            'A moderator must not control creator evidence retention.');
+        throw new RuntimeException('Moderator placed a creator evidence hold.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator placed a creator evidence hold.') throw $e;
+    }
+    $holdId=$retention->place($takedownContentId,(int)$valid['id'],
+        'Retain all evidence while external policy and jurisdiction are reviewed.');
+    try {
+        $retention->place($takedownContentId,(int)$valid['id'],
+            'A duplicate active hold must be rejected transactionally.');
+        throw new RuntimeException('Duplicate creator evidence hold accepted.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Duplicate creator evidence hold accepted.') throw $e;
+    }
+    $assessment=$retention->assessment($takedownContentId);
+    if ($assessment['active_holds']!==1 || $assessment['blocking_takedowns']!==0
+        || $assessment['media_records']<1 || $assessment['erasure_permitted']!==false) {
+        throw new RuntimeException('Creator evidence assessment omitted retained blockers or authorized erasure.');
+    }
+    $retention->release($holdId,(int)$valid['id'],
+        'Release this local hold only; retain history and do not authorize erasure.');
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_creator_evidence_holds
+            WHERE id={$holdId} AND status='released' AND active_token IS NULL
+                AND release_note IS NOT NULL")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$takedownContentId}
+              AND action IN ('creator_evidence_hold_placed','creator_evidence_hold_released')")->fetchColumn()!==2
+        || $retention->assessment($takedownContentId)['erasure_permitted']!==false) {
+        throw new RuntimeException('Released creator evidence hold lost history or implied erasure permission.');
+    }
     $recovery = new PasswordRecovery($pdo);
     if ($recovery->issueForEmail('unknown@example.test') !== null) throw new RuntimeException('Unknown user recovery token generated.');
     if ($recovery->issueForEmail('owner@example.test') !== null) throw new RuntimeException('Admin recovery exposed through member route.');
@@ -1812,8 +2309,17 @@ try {
     if ($library->visible((int)$member['id']) !== []) {
         throw new RuntimeException('Missing performer consent exposed a library title.');
     }
-    $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,consent_at,review_status) VALUES (?,'test-fixture',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'approved')")
+    $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,review_status) VALUES (?,'test-fixture',UTC_TIMESTAMP(),'pending')")
         ->execute([$contentId]);
+    $performerId=(int)$pdo->lastInsertId();
+    $emptyScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($emptyScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event001','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-1','occurred_at'=>time()-9,
+        'content_id'=>$contentId,'media_set_sha256'=>$emptyScope]))
+        throw new RuntimeException('Exact-media performer consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     if (!$policy->canView($member['id'],$contentId)) throw new RuntimeException('Approved test fixture was denied.');
 
     // Synthetic registration only, no bytes or production consent supplied.
@@ -1826,6 +2332,14 @@ try {
     $videoAsset=(int)$pdo->lastInsertId();
     $authorizeVideo=static fn()=>$videoAccess->authorize($videoMember,$videoGeneration,$videoAsset);
     if($authorizeVideo()!==null)throw new RuntimeException('Pending video exposed private metadata.');
+    $videoScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($videoScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event002','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-2','occurred_at'=>time()-8,
+        'content_id'=>$contentId,'media_set_sha256'=>$videoScope]))
+        throw new RuntimeException('Changed media set did not require a new performer consent scope.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")->execute([$videoAsset]);
     if($authorizeVideo()!==['content_id'=>$contentId,'bundle_key'=>$videoKey]
         ||$videoAccess->authorize($videoMember,$videoGeneration+1,$videoAsset)!==null
@@ -1868,6 +2382,165 @@ try {
         ->execute([$videoMember,$videoTier]);
     $videoMembership=(int)$pdo->lastInsertId();
     if($authorizeVideo()===null)throw new RuntimeException('Authorized synthetic paid video fixture denied.');
+    // Verified billing is an explicit replacement policy, never a fallback
+    // to the old local membership row. Use only synthetic invoice receipts.
+    $strictPolicy=new Entitlements($pdo,false,true);
+    $strictLibrary=new MemberLibrary($pdo,false,true);
+    $strictVideo=new \AdultCore\Pro\PrivateVideoAccess($pdo,false,true);
+    $strictFilter=static fn(int $asset):bool=>$strictVideo->authorize($videoMember,$videoGeneration,$asset)!==null;
+    if($strictPolicy->canView($videoMember,$contentId)||$strictLibrary->detail($videoMember,$contentId,$strictFilter)!==null
+        ||$strictFilter($videoAsset))throw new RuntimeException('Unprovisioned verified billing fell back to a local membership.');
+    \AdultCore\Billing\WebhookInbox::migrate($pdo);
+    \AdultCore\Billing\SubscriptionLifecycle::migrate($pdo);
+    try{
+        $billing=new \AdultCore\Billing\SubscriptionLifecycle($pdo);
+        $billing->register('sandbox','fixture-subscription',$videoMember,$videoTier,999,'USD');
+        $from=gmdate('Y-m-d H:i:s',time()-3600);$until=gmdate('Y-m-d H:i:s',time()+3600);
+        $billing->registerPeriod('sandbox','fixture-subscription','fixture-invoice',$from,$until);
+        if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset))
+            throw new RuntimeException('Pending verified period unlocked paid content.');
+        $event=static fn(string $id,string $type)=>$billing->applyVerifiedPeriod('sandbox',$id,'subscription.payment.'.$type,
+            hash('sha256',$id),'fixture-subscription','fixture-invoice',$from,$until,999,'USD');
+        $event('fixture-confirm','confirmed');
+        $history=new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo,true);
+        $disabledHistory=new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo);
+        $rows=$history->forMember($videoMember);
+        if(!is_array($rows)||count($rows)!==1||$rows[0]['payment_state']!=='paid'
+            ||array_key_exists('payment_ref',$rows[0])||array_key_exists('subscription_ref',$rows[0])
+            ||$disabledHistory->forMember($videoMember)!==null||$history->forMember(999999999)!==[])
+            throw new RuntimeException('Verified subscription history isolation failed.');
+        $historyHtml=\AdultCore\Membership\VerifiedSubscriptionSummary::render($rows,null,true);
+        if(!str_contains($historyHtml,'Within verified paid period')
+            ||str_contains($historyHtml,'fixture-invoice')||str_contains($historyHtml,'fixture-subscription')
+            ||\AdultCore\Membership\VerifiedSubscriptionSummary::render($rows)!=='')
+            throw new RuntimeException('Verified subscription summary rendering exposed provider identity or enabled default.');
+        $pdo->beginTransaction();
+        try{if($history->forMember($videoMember)!==null)throw new RuntimeException('Stale billing snapshot disclosed history.');}
+        finally{$pdo->rollBack();}
+
+        if(!$strictPolicy->canView($videoMember,$contentId)||!$strictFilter($videoAsset)
+            ||!$hasVideo($strictLibrary->detail($videoMember,$contentId,$strictFilter))
+            ||!in_array($contentId,array_column($strictLibrary->visible($videoMember),'id'),true))
+            throw new RuntimeException('Verified paid period did not authorize current gallery and video.');
+        $pdo->prepare("UPDATE ac_membership_tiers SET is_active=0 WHERE id=?")->execute([$videoTier]);
+        if($strictFilter($videoAsset))throw new RuntimeException('Disabled tier retained verified video access.');
+        $pdo->prepare("UPDATE ac_membership_tiers SET is_active=1 WHERE id=?")->execute([$videoTier]);
+        $pdo->prepare("UPDATE ac_performer_records SET consent_at=NULL WHERE content_id=?")->execute([$contentId]);
+        if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset))
+            throw new RuntimeException('Verified payment bypassed revoked consent.');
+        $pdo->prepare("UPDATE ac_performer_records SET consent_at=UTC_TIMESTAMP() WHERE content_id=?")->execute([$contentId]);
+        \AdultCore\Billing\SubscriptionCancellationRequests::migrate($pdo);
+        $requests=new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true);
+        $requestRows=$requests->forMember($videoMember);
+        if(!is_array($requestRows)||count($requestRows)!==1)throw new RuntimeException('Missing cancellation contract.');
+        $contract=(int)$requestRows[0]['id'];
+        $csrf=str_repeat('a',64);
+        $form=\AdultCore\Billing\SubscriptionCancellationRequests::render($requestRows,$csrf,true);
+        if(!str_contains($form,'Request end-of-term cancellation')||!str_contains($form,$csrf)
+            ||\AdultCore\Billing\SubscriptionCancellationRequests::render($requestRows,$csrf)!=='')
+            throw new RuntimeException('Cancellation form boundary invalid.');
+        if($requests->request(999999999,0,$contract)||$requests->request($videoMember,$videoGeneration+1,$contract)
+            ||(new \AdultCore\Billing\SubscriptionCancellationRequests($pdo))->request($videoMember,$videoGeneration,$contract))
+            throw new RuntimeException('Unauthorized cancellation request accepted.');
+        if(!$requests->request($videoMember,$videoGeneration,$contract)||!$requests->request($videoMember,$videoGeneration,$contract)
+            ||(int)$pdo->query('SELECT COUNT(*) FROM ac_subscription_cancellation_requests')->fetchColumn()!==1)
+            throw new RuntimeException('Cancellation request not idempotent.');
+        if(!$strictPolicy->canView($videoMember,$contentId)||$requests->forMember(999999999)!==[])
+            throw new RuntimeException('Unconfirmed request changed access or leaked account records.');
+        $pendingForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
+        if(!str_contains($pendingForm,'awaiting provider confirmation')||str_contains($pendingForm,'<form'))
+            throw new RuntimeException('Pending cancellation displayed as confirmed or repeatable action.');
+        \AdultCore\Billing\CancellationDispatch::migrate($pdo);
+        $dispatch=new \AdultCore\Billing\CancellationDispatch($pdo,true);
+        if((new \AdultCore\Billing\CancellationDispatch($pdo))->reserve($contract,'sandbox')!==null
+            ||$dispatch->reserve($contract,'wrong_provider')!==null
+            ||$dispatch->reserve(999999999,'sandbox')!==null)
+            throw new RuntimeException('Unauthorized cancellation dispatch reserved.');
+        $reservation=$dispatch->reserve($contract,'sandbox');
+        if(!is_array($reservation)||$reservation['subscription_ref']!=='fixture-subscription'
+            ||preg_match('/^[a-f0-9]{64}$/D',$reservation['idempotency_key'])!==1
+            ||$dispatch->reserve($contract,'sandbox')!==null)
+            throw new RuntimeException('Cancellation dispatch reservation not durable and unique.');
+        if($dispatch->complete($contract,str_repeat('0',64),true)
+            ||!$dispatch->complete($contract,$reservation['idempotency_key'],false)
+            ||$dispatch->complete($contract,$reservation['idempotency_key'],true)
+            ||$dispatch->reserve($contract,'sandbox')!==null)
+            throw new RuntimeException('Uncertain cancellation dispatch incorrectly retried or rewritten.');
+        if(!$strictPolicy->canView($videoMember,$contentId)
+            ||!str_contains(\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true),
+                'awaiting provider confirmation'))
+            throw new RuntimeException('Transport outcome changed access or confirmed cancellation.');
+        $reconciliation=new \AdultCore\Billing\CancellationReconciliation($pdo,true);
+        $queue=$reconciliation->unresolved('sandbox');
+        if(!is_array($queue)||count($queue['items'])!==1||$queue['next']!==null
+            ||$queue['items'][0]['contract_id']!==$contract
+            ||$queue['items'][0]['status']!=='uncertain_needs_reconciliation'
+            ||array_key_exists('dispatch_key',$queue['items'][0])
+            ||array_key_exists('subscription_ref',$queue['items'][0])
+            ||$reconciliation->unresolved('wrong_provider')['items']!==[]
+            ||$reconciliation->unresolved('sandbox',$contract)['items']!==[]
+            ||$reconciliation->unresolved('sandbox',0,101)!==null
+            ||(new \AdultCore\Billing\CancellationReconciliation($pdo))->unresolved('sandbox')!==null)
+            throw new RuntimeException('Cancellation reconciliation queue scope invalid.');
+        $operations=new \AdultCore\Billing\BillingOperationsSummary($pdo,true);
+        $overview=$operations->forOwner((int)$valid['id']);
+        if(!is_array($overview)||$overview['subscriptions']['open']!==1
+            ||$overview['periods']['paid']!==1||$overview['requests']['uncertain']!==1
+            ||$operations->forOwner($videoMember)!==null||$operations->forOwner($moderatorId)!==null
+            ||(new \AdultCore\Billing\BillingOperationsSummary($pdo))->forOwner((int)$valid['id'])!==null)
+            throw new RuntimeException('Billing operations counts or role scope invalid.');
+        $opsHtml=\AdultCore\Billing\BillingOperationsSummary::render($overview,true);
+        if(!str_contains($opsHtml,'Uncertain — reconciliation required')
+            ||str_contains($opsHtml,'fixture-subscription')||str_contains($opsHtml,$reservation['idempotency_key']))
+            throw new RuntimeException('Billing operations disclosed private provider identity.');
+        $identity=$reconciliation->identity($contract,'sandbox');
+        if(!is_array($identity)||$identity['subscription_ref']!=='fixture-subscription'
+            ||$identity['dispatch_key']!==$reservation['idempotency_key']
+            ||$reconciliation->identity($contract,'wrong_provider')!==null)
+            throw new RuntimeException('Private reconciliation identity mismatch.');
+        $confirm=static fn(string $key,string $subscription)=>$reconciliation->confirmEndOfTerm(
+            $contract,'sandbox',$key,$subscription,'fixture-nonrenewing',hash('sha256','fixture-nonrenewing'),
+            'fixture-invoice',$from,$until);
+        foreach([[str_repeat('0',64),'fixture-subscription'],[$identity['dispatch_key'],'other-subscription']] as [$badKey,$badSubscription]){
+            $refused=false;
+            try{$confirm($badKey,$badSubscription);}catch(RuntimeException){$refused=true;}
+            if(!$refused)throw new RuntimeException('Wrong reconciliation identity accepted.');
+        }
+        if(!$strictPolicy->canView($videoMember,$contentId)||count($reconciliation->unresolved('sandbox')['items'])!==1)
+            throw new RuntimeException('Invalid reconciliation changed contract state.');
+        if(!$confirm($identity['dispatch_key'],$identity['subscription_ref'])
+            ||!$confirm($identity['dispatch_key'],$identity['subscription_ref'])
+            ||$reconciliation->unresolved('sandbox')['items']!==[]
+            ||$dispatch->reserve($contract,'sandbox')!==null)
+            throw new RuntimeException('Verified reconciliation did not resolve durable request idempotently.');
+
+        $confirmedForm=\AdultCore\Billing\SubscriptionCancellationRequests::render($requests->forMember($videoMember),$csrf,true);
+        if(!str_contains($confirmedForm,'Nonrenewal recorded')||!$strictPolicy->canView($videoMember,$contentId))
+            throw new RuntimeException('Provider confirmed nonrenewal did not preserve paid term.');
+        $event('fixture-refund','refunded');
+        $overview=$operations->forOwner((int)$valid['id']);
+        if($overview['subscriptions']['nonrenewing']!==1||$overview['periods']['refunded']!==1
+            ||$overview['requests']['uncertain']!==0)
+            throw new RuntimeException('Billing operations did not reflect verified reconciliation and refund.');
+
+        $refundHtml=\AdultCore\Membership\VerifiedSubscriptionSummary::render($history->forMember($videoMember),null,true);
+        if(!str_contains($refundHtml,'Refund recorded')||str_contains($refundHtml,'Within verified paid period'))
+            throw new RuntimeException('Refund status was not reflected in private billing history.');
+
+        if($strictPolicy->canView($videoMember,$contentId)||$strictFilter($videoAsset)
+            ||$strictLibrary->detail($videoMember,$contentId,$strictFilter)!==null
+            ||in_array($contentId,array_column($strictLibrary->visible($videoMember),'id'),true))
+            throw new RuntimeException('Refund failed to remove verified paid gallery access.');
+        if($authorizeVideo()===null)throw new RuntimeException('Legacy local membership behavior changed.');
+    }finally{
+        $pdo->exec('DELETE FROM ac_cancellation_dispatch');
+        $pdo->exec('DELETE FROM ac_subscription_cancellation_requests');
+        $pdo->exec('DELETE FROM ac_billing_subscription_periods');
+        $pdo->exec('DELETE FROM ac_billing_subscriptions');
+        $pdo->exec('DELETE FROM ac_purchase_intents');
+        $pdo->exec('DELETE FROM ac_payment_identities');
+        $pdo->exec('DELETE FROM ac_billing_events');
+    }
     $pdo->prepare("UPDATE ac_memberships SET status='cancelled' WHERE id=?")->execute([$videoMembership]);
     if($authorizeVideo()!==null)throw new RuntimeException('Cancelled membership retained video authorization.');
     $pdo->prepare("UPDATE ac_content SET visibility='members',tier_id=NULL WHERE id=?")->execute([$contentId]);
@@ -1882,6 +2555,16 @@ try {
     if($authorizeVideo()===null)throw new RuntimeException('Restored approved test fixture denied.');
     $pdo->prepare("DELETE FROM ac_media WHERE id=?")->execute([$videoAsset]);
     if($authorizeVideo()!==null)throw new RuntimeException('Removed video record retained access.');
+    if($policy->canView($member['id'],$contentId))
+        throw new RuntimeException('Removed media retained stale performer consent.');
+    $reducedScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($reducedScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event002b','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-2b','occurred_at'=>time()-7,
+        'content_id'=>$contentId,'media_set_sha256'=>$reducedScope]))
+        throw new RuntimeException('Reduced media set consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     $imagePage=(new ModerationRepository($pdo))->pendingDraftImagesPage();
     if (!is_array($imagePage['items']) || $imagePage['next']!==null) {
         throw new RuntimeException('Pending image queue page structure invalid.');
@@ -1952,6 +2635,19 @@ try {
         VALUES (?,?,'image/jpeg','pending')")->execute([$contentId,str_repeat('d',40)]);
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'text/html','approved')")->execute([$contentId,str_repeat('e',40)]);
+    $unsupportedMedia=(int)$pdo->lastInsertId();
+    if($policy->canView($member['id'],$contentId))
+        throw new RuntimeException('Changed media set retained stale performer consent.');
+    $expandedScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($expandedScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event003','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-3','occurred_at'=>time()-6,
+        'content_id'=>$contentId,'media_set_sha256'=>$expandedScope]))
+        throw new RuntimeException('Expanded media set consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id IN (?,?)")
+        ->execute([$approvedMedia,$unsupportedMedia]);
     $detail=$library->detail((int)$member['id'], $contentId);
     if (!is_array($detail) || count($detail['media'])!==1
         || $detail['media'][0]['id']!==$approvedMedia
@@ -1978,7 +2674,9 @@ try {
 
     // Asserted evidence alone does not set review_status='approved' or re-publish content.
     $performerId=(int)$pdo->query('SELECT id FROM ac_performer_records LIMIT 1')->fetchColumn();
-    $revoke=['event_id'=>'evidence_revoke_001','claim_type'=>'performer_consent','subject_id'=>$performerId,'decision'=>'revoked','reference'=>'provider-evidence-record-1','occurred_at'=>time()];
+    $revoke=['event_id'=>'evidence_revoke_001','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'revoked','reference'=>'provider-evidence-record-1','occurred_at'=>time(),
+        'content_id'=>$contentId];
     if (!$registry->apply('approved_test', $revoke) || $registry->apply('approved_test', $revoke)) throw new RuntimeException('Provider replay accepted.');
     if ($policy->canView($member['id'],$contentId)) throw new RuntimeException('Revoked consent remained authorized.');
     if ($library->detail((int)$member['id'],$contentId)!==null) {
@@ -1989,7 +2687,8 @@ try {
     if ($record['consent_at'] !== null || $record['review_status'] !== 'pending') throw new RuntimeException('Revocation did not invalidate approval.');
     try {
         $registry->apply('approved_test', ['event_id'=>'older_verify_001','claim_type'=>'performer_consent',
-            'subject_id'=>$performerId,'decision'=>'verified','reference'=>'provider-evidence-record-1','occurred_at'=>time()-10]);
+            'subject_id'=>$performerId,'decision'=>'verified','reference'=>'provider-evidence-record-1',
+            'occurred_at'=>time()-10,'content_id'=>$contentId,'media_set_sha256'=>$expandedScope]);
         throw new RuntimeException('Stale provider event overrode revocation.');
     } catch (RuntimeException $e) {
         if ($e->getMessage()==='Stale provider event overrode revocation.') throw $e;
@@ -2083,6 +2782,275 @@ try {
     if ($draftRow['status']!=='draft' || $draftRow['visibility']!=='private' || $draftRow['review_status']!=='pending') {
         throw new RuntimeException('New content draft was published.');
     }
+
+    // Signed scanner evidence is tied to exact bytes, remains separate from
+    // human review, and is rechecked transactionally at first publication.
+    $scanDraft=$moderation->createDraft('Controlled scanned gallery',(int)$valid['id']);
+    $scanPlan=$creators->saveDraft((int)$member['id'],null,null,
+        'Controlled scanned gallery plan','A submitted creator plan for exact presentation and publication testing.');
+    $textReview->submit((int)$member['id'],$scanPlan,1);
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$scanPlan,$scanDraft]);
+    $scanPerformers=$moderation->declarePerformers($scanDraft,(int)$valid['id'],1);
+    $scanPerformer=$scanPerformers[0];
+    $performerAge=['event_id'=>'scanpub_perf_age_001','claim_type'=>'performer_age',
+        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-age-ref',
+        'occurred_at'=>time()-20];
+    if (!$registry->apply('approved_test',$performerAge))
+        throw new RuntimeException('Independent performer age assertion was not recorded for controlled publication.');
+    $privateDir=$root.'/storage/private-media';
+    if (!is_dir($privateDir) && !mkdir($privateDir,0700,true)) {
+        throw new RuntimeException('Could not create disposable private media directory.');
+    }
+    chmod($privateDir,0700);
+    $scanKey=bin2hex(random_bytes(20));
+    $scanPath=$privateDir.'/'.$scanKey.'.bin';
+    $image=imagecreatetruecolor(2,2);
+    if ($image===false) throw new RuntimeException('Could not create disposable scan image.');
+    imagefill($image,0,0,imagecolorallocate($image,20,40,60));
+    if (!imagepng($image,$scanPath)) throw new RuntimeException('Could not write disposable scan image.');
+    imagedestroy($image);
+    chmod($scanPath,0600);
+    $scanBytes=(string)file_get_contents($scanPath);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','pending')")->execute([$scanDraft,$scanKey]);
+    $scanMedia=(int)$pdo->lastInsertId();
+    $scanScope=PerformerConsentScope::digestForContent($pdo,$scanDraft);
+    $performerConsent=['event_id'=>'scanpub_perf_consent_001','claim_type'=>'performer_consent',
+        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-consent-ref',
+        'occurred_at'=>time()-19,'content_id'=>$scanDraft,'media_set_sha256'=>$scanScope];
+    if(!is_string($scanScope)||!$registry->apply('approved_test',$performerConsent))
+        throw new RuntimeException('Exact-media performer consent was not recorded for controlled publication.');
+    $scanRegistry=new MediaScanRegistry($pdo,new PrivateMedia($root));
+    $cleanScan=['event_id'=>'clean_scan_event_0001','media_id'=>$scanMedia,'decision'=>'clean',
+        'object_sha256'=>hash('sha256',$scanBytes),'reference'=>'scanner-job-reference-0001',
+        'engine'=>'Approved Engine','engine_version'=>'1.2.3','definitions_at'=>time()-120,
+        'occurred_at'=>time()-10];
+    if (!$scanRegistry->apply('approved_scanner',$cleanScan)
+        || $scanRegistry->apply('approved_scanner',$cleanScan)) {
+        throw new RuntimeException('Signed clean scan event was not idempotent.');
+    }
+    $conflictingScan=array_replace($cleanScan,['decision'=>'infected']);
+    try {
+        $scanRegistry->apply('approved_scanner',$conflictingScan);
+        throw new RuntimeException('Conflicting scanner event ID was accepted.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Conflicting scanner event ID was accepted.') throw $e;
+    }
+    try {
+        $moderation->approveDraftImage($scanMedia,$moderatorId,
+            'Moderator must not hold publication authority.',new PrivateMedia($root));
+        throw new RuntimeException('Moderator approved a scanned image.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator approved a scanned image.') throw $e;
+    }
+    file_put_contents($scanPath,$scanBytes.'tamper');
+    try {
+        $moderation->approveDraftImage($scanMedia,(int)$valid['id'],
+            'Exact-byte mismatch must refuse this approval.',new PrivateMedia($root));
+        throw new RuntimeException('Tampered bytes passed scan-bound approval.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Tampered bytes passed scan-bound approval.') throw $e;
+    }
+    file_put_contents($scanPath,$scanBytes);
+    chmod($scanPath,0600);
+    $moderation->approveDraftImage($scanMedia,(int)$valid['id'],
+        'Current exact bytes and clean scanner evidence were reviewed.',new PrivateMedia($root));
+    $moderation->approvePerformerRecord($scanPerformer,(int)$valid['id'],
+        'Independent age and consent assertions were reviewed together.');
+    try {
+        $moderation->publishDraft($scanDraft,$moderatorId,'Controlled scanned gallery','members',
+            'Moderator must not publish this gallery.',new PrivateMedia($root));
+        throw new RuntimeException('Moderator published controlled content.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator published controlled content.') throw $e;
+    }
+    $missingCreatorPresentationRefused=false;
+    try {
+        $moderation->publishDraft($scanDraft,(int)$valid['id'],'Controlled scanned gallery','members',
+            'Creator publication must wait for its complete presentation.',new PrivateMedia($root));
+    } catch (RuntimeException $e) {
+        $missingCreatorPresentationRefused=$e->getMessage()==='Creator gallery presentation is incomplete or stale.';
+    }
+    if(!$missingCreatorPresentationRefused)
+        throw new RuntimeException('Creator gallery did not fail closed on missing presentation.');
+    (new CreatorGalleryPresentation($pdo))->save($scanDraft,(int)$valid['id'],[[
+        'media_id'=>$scanMedia,'position'=>1,'description'=>'Controlled <cover> & protected scene',
+    ]],$scanMedia,'Owner selected the exact creator gallery presentation before publication.');
+    $moderation->publishDraft($scanDraft,(int)$valid['id'],'Controlled scanned gallery','members',
+        'Final owner review confirmed current scans, consent, reports and takedowns.',
+        new PrivateMedia($root));
+    $scanState=$pdo->query("SELECT status,visibility,review_status FROM ac_content WHERE id={$scanDraft}")
+        ->fetch(PDO::FETCH_ASSOC);
+    if ($scanState!==['status'=>'published','visibility'=>'members','review_status'=>'approved']
+        || !$policy->canView((int)$member['id'],$scanDraft)
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$scanDraft} AND action IN ('image_approved','performer_approved','creator_gallery_layout_saved','content_published')")
+            ->fetchColumn()!==4) {
+        throw new RuntimeException('Controlled first publication did not preserve required state and audit.');
+    }
+    $creatorDetail=(new MemberLibrary($pdo))->detail((int)$member['id'],$scanDraft);
+    $creatorHtml=is_array($creatorDetail)?MemberLibrary::renderDetail($creatorDetail):'';
+    if(!is_array($creatorDetail)||$creatorDetail['media']!==[[
+            'id'=>$scanMedia,'mime_type'=>'image/png',
+            'description'=>'Controlled <cover> & protected scene','is_cover'=>true,
+        ]]
+        ||!str_contains($creatorHtml,'Controlled &lt;cover&gt; &amp; protected scene')
+        ||str_contains($creatorHtml,'Controlled <cover>')) {
+        throw new RuntimeException('Authorized creator gallery did not retain ordered escaped presentation metadata.');
+    }
+
+    // A scanner error closes delivery but is not irreversible. Restoration
+    // requires a newer clean result, renewed owner review and a separate final
+    // atomic decision; neither a callback nor a moderator can restore it.
+    $errorScan=array_replace($cleanScan,[
+        'event_id'=>'error_scan_event_0002','decision'=>'error',
+        'reference'=>'scanner-job-reference-0002','occurred_at'=>time()-8,
+    ]);
+    if (!$scanRegistry->apply('approved_scanner',$errorScan)) {
+        throw new RuntimeException('Later scanner error was not recorded.');
+    }
+    $scanState=$pdo->query("SELECT status,review_status FROM ac_content WHERE id={$scanDraft}")
+        ->fetch(PDO::FETCH_ASSOC);
+    $restorationQueue=$moderation->pendingRestorationImagesPage();
+    if ($scanState!==['status'=>'quarantined','review_status'=>'pending']
+        || $pdo->query("SELECT review_status FROM ac_media WHERE id={$scanMedia}")->fetchColumn()!=='pending'
+        || $policy->canView((int)$member['id'],$scanDraft)
+        || !in_array($scanMedia,array_map(static fn(array $row): int=>(int)$row['id'],
+            $restorationQueue['items']),true)) {
+        throw new RuntimeException('Scanner error did not create a closed restoration review state.');
+    }
+    try {
+        $moderation->restoreQuarantinedContent($scanDraft,(int)$valid['id'],
+            'Controlled scanned gallery','members','Restore must wait for new clean review.',
+            new PrivateMedia($root));
+        throw new RuntimeException('Quarantined content restored without a new clean approval.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Quarantined content restored without a new clean approval.') throw $e;
+    }
+    $renewedClean=array_replace($cleanScan,[
+        'event_id'=>'clean_scan_event_0003','reference'=>'scanner-job-reference-0003',
+        'definitions_at'=>time()-60,'occurred_at'=>time()-7,
+    ]);
+    if (!$scanRegistry->apply('approved_scanner',$renewedClean)) {
+        throw new RuntimeException('New clean scanner decision was not recorded for restoration.');
+    }
+    try {
+        $moderation->approveQuarantinedImage($scanMedia,$moderatorId,
+            'Moderator must not approve restoration evidence.',new PrivateMedia($root));
+        throw new RuntimeException('Moderator approved a quarantined image.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator approved a quarantined image.') throw $e;
+    }
+    $moderation->approveQuarantinedImage($scanMedia,(int)$valid['id'],
+        'New clean exact bytes were independently reviewed for restoration.',new PrivateMedia($root));
+    try {
+        $moderation->restoreQuarantinedContent($scanDraft,$moderatorId,
+            'Controlled scanned gallery','members','Moderator must not restore publication.',
+            new PrivateMedia($root));
+        throw new RuntimeException('Moderator restored quarantined content.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Moderator restored quarantined content.') throw $e;
+    }
+    $moderation->restoreQuarantinedContent($scanDraft,(int)$valid['id'],
+        'Controlled scanned gallery','members',
+        'Owner confirmed the scanner-error restoration review was complete.',new PrivateMedia($root));
+    if (!$policy->canView((int)$member['id'],$scanDraft)) {
+        throw new RuntimeException('Complete scanner-error restoration did not reopen authorized delivery.');
+    }
+
+    // New performer evidence invalidates both prior performer approval and all
+    // media approval. Both must be renewed before a second restoration.
+    $consentRevoke=['event_id'=>'scanpub_consent_revoke_002','claim_type'=>'performer_consent',
+        'subject_id'=>$scanPerformer,'decision'=>'revoked','reference'=>'scanpub-consent-revoke-ref',
+        'occurred_at'=>time()-6,'content_id'=>$scanDraft];
+    if (!$registry->apply('approved_test',$consentRevoke)) {
+        throw new RuntimeException('Performer consent revocation was not recorded for restoration review.');
+    }
+    try {
+        $moderation->approveQuarantinedPerformerRecord($scanPerformer,(int)$valid['id'],
+            'Revoked evidence must not pass human re-review.');
+        throw new RuntimeException('Revoked performer evidence was approved for restoration.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='Revoked performer evidence was approved for restoration.') throw $e;
+    }
+    $consentReverified=array_replace($consentRevoke,[
+        'event_id'=>'scanpub_consent_verify_003','decision'=>'verified',
+        'reference'=>'scanpub-consent-verify-ref','occurred_at'=>time()-5,
+        'media_set_sha256'=>$scanScope,
+    ]);
+    if (!$registry->apply('approved_test',$consentReverified)) {
+        throw new RuntimeException('Renewed performer consent was not recorded.');
+    }
+    $moderation->approveQuarantinedPerformerRecord($scanPerformer,(int)$valid['id'],
+        'Renewed independent performer consent was reviewed for restoration.');
+    $moderation->approveQuarantinedImage($scanMedia,(int)$valid['id'],
+        'Exact clean image bytes were re-reviewed after performer evidence changed.',new PrivateMedia($root));
+    $moderation->restoreQuarantinedContent($scanDraft,(int)$valid['id'],
+        'Controlled scanned gallery','members',
+        'Owner confirmed renewed performer and media review before restoration.',new PrivateMedia($root));
+    if (!$policy->canView((int)$member['id'],$scanDraft)
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$scanDraft} AND action='content_restored'")->fetchColumn()!==2) {
+        throw new RuntimeException('Performer-evidence restoration was not independently audited and reopened.');
+    }
+    $infectedScan=array_replace($cleanScan,[
+        'event_id'=>'infected_scan_event_0004','decision'=>'infected',
+        'reference'=>'scanner-job-reference-0004','occurred_at'=>time()-1,
+    ]);
+    if (!$scanRegistry->apply('approved_scanner',$infectedScan)) {
+        throw new RuntimeException('Later infected scanner decision was not recorded.');
+    }
+    $scanState=$pdo->query("SELECT status,review_status FROM ac_content WHERE id={$scanDraft}")
+        ->fetch(PDO::FETCH_ASSOC);
+    if ($scanState!==['status'=>'quarantined','review_status'=>'pending']
+        || $pdo->query("SELECT review_status FROM ac_media WHERE id={$scanMedia}")->fetchColumn()!=='rejected'
+        || $policy->canView((int)$member['id'],$scanDraft)) {
+        throw new RuntimeException('Later infected decision failed to quarantine and revoke delivery.');
+    }
+
+    // A creator may still withdraw the submitted plan after a separately
+    // controlled first publication. Delivery must close in that same
+    // transaction before the plan becomes editable again.
+    $publishedPlan=$creators->saveDraft((int)$member['id'],null,null,
+        'Published withdrawal fixture',
+        'A mapped submitted plan used to prove that withdrawal revokes live delivery first.');
+    $textReview->submit((int)$member['id'],$publishedPlan,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Mapped published withdrawal','published','members','approved',1,1,UTC_TIMESTAMP())");
+    $publishedWithdrawalContent=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$publishedPlan,$publishedWithdrawalContent]);
+    $pdo->prepare("INSERT INTO ac_media
+        (content_id,private_storage_key,mime_type,review_status) VALUES
+        (?,?,'image/png','approved'),(?,?,'image/png','rejected')")->execute([
+            $publishedWithdrawalContent,bin2hex(random_bytes(20)),
+            $publishedWithdrawalContent,bin2hex(random_bytes(20)),
+        ]);
+    $textReview->withdraw((int)$member['id'],$publishedPlan,2);
+    $q=$pdo->prepare('SELECT status,revision FROM ac_creator_drafts WHERE id=?');
+    $q->execute([$publishedPlan]);
+    $withdrawnPublishedPlan=$q->fetch(PDO::FETCH_ASSOC);
+    $withdrawnPublishedContent=$pdo->query("SELECT status,visibility,review_status
+        FROM ac_content WHERE id={$publishedWithdrawalContent}")->fetch(PDO::FETCH_ASSOC);
+    $withdrawnMedia=$pdo->query("SELECT review_status FROM ac_media
+        WHERE content_id={$publishedWithdrawalContent} ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
+    if (!is_array($withdrawnPublishedPlan)
+        || $withdrawnPublishedPlan['status']!=='private'
+        || (int)$withdrawnPublishedPlan['revision']!==3
+        || $withdrawnPublishedContent!==[
+            'status'=>'quarantined','visibility'=>'members','review_status'=>'pending',
+        ]
+        || $withdrawnMedia!==['pending','rejected']
+        || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
+            WHERE content_id={$publishedWithdrawalContent} AND actor_id=".(int)$member['id']."
+                AND action='creator_plan_withdrawn'")->fetchColumn()!==1) {
+        throw new RuntimeException('Creator plan withdrawal failed to quarantine mapped publication atomically.');
+    }
+
     $moderation->submitReport((int)$member['id'],$contentId,'Possible consent concern requiring review.');
     if ($policy->canView($member['id'],$contentId)) throw new RuntimeException('Reported content still authorized.');
     $q=$pdo->prepare("SELECT status,review_status FROM ac_content WHERE id=?");
@@ -2424,6 +3392,33 @@ try {
     if(!mkdir($signedDbTmp,0700))throw new RuntimeException('Cannot create isolated signed DB fixture.');
     try{
         $baselineVersion=trim((string)file_get_contents(dirname(__DIR__).'/VERSION'));
+        if(!preg_match('/^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/D',$baselineVersion,$baselineParts)){
+            throw new RuntimeException('Cannot derive a newer synthetic signed candidate version.');
+        }
+        $incrementDecimal=static function(string $digits):string{
+            $digits=ltrim($digits,'0');if($digits==='')$digits='0';
+            $characters=str_split($digits);
+            for($i=count($characters)-1;$i>=0;$i--){
+                if($characters[$i]!=='9'){
+                    $characters[$i]=chr(ord($characters[$i])+1);
+                    return implode('',$characters);
+                }
+                $characters[$i]='0';
+            }
+            return '1'.implode('',$characters);
+        };
+        foreach([['0','1'],['0009','10'],['9223372036854775807','9223372036854775808'],
+            ['999999999999999999999999','1000000000000000000000000']] as [$input,$expected]){
+            if($incrementDecimal($input)!==$expected){
+                throw new RuntimeException('Synthetic candidate decimal increment is not overflow safe.');
+            }
+        }
+        $syntheticCandidateVersion=$baselineParts[1].'.'.$baselineParts[2].'.'.
+            $incrementDecimal($baselineParts[3]).'-dev';
+        if(!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/D',$syntheticCandidateVersion)
+            ||!version_compare($syntheticCandidateVersion,$baselineVersion,'>')){
+            throw new RuntimeException('Derived signed candidate version is not strictly newer than its baseline.');
+        }
         file_put_contents($root.'/VERSION',$baselineVersion."\n");
         $dbPolicy=static function(int $revision,array $ids):string{
             return json_encode(['format'=>'adult-core-db-contract-v1',
@@ -2442,7 +3437,7 @@ try {
             SignedCandidateDbContract::CONTRACT_PATH=>$dbPolicy(1,[]),
         ];
         $newSource=$sources;
-        $newSource['VERSION']="0.8.13-dev\n";
+        $newSource['VERSION']=$syntheticCandidateVersion."\n";
         $oldZip=$signedDbTmp.'/previous.zip';
         $newZip=$signedDbTmp.'/candidate.zip';
         $pack=static function(string $archive,array $entries):void{
@@ -2501,7 +3496,7 @@ try {
             throw new RuntimeException('Cannot prepare installed signed source fixture.');
         }
         $runtimeNew=$runtimeOld;
-        $runtimeNew['VERSION']="0.8.13-dev\n";
+        $runtimeNew['VERSION']=$syntheticCandidateVersion."\n";
         $pack($oldZip,$runtimeOld);
         $pack($newZip,$runtimeNew);
         $runtimeOldManifest=SourceArchive::manifestJson($oldZip);
@@ -2558,6 +3553,54 @@ try {
             ||!str_contains(implode("\n",$combinedOutput),'"ready_for_activation": false')){
             throw new RuntimeException('Opt-in installed database CLI check failed.');
         }
+        $joinedCoord=$signedDbTmp.'/coordination';
+        if(!mkdir($joinedCoord,0700)||!chmod($root.'/storage',0700))
+            throw new RuntimeException('Cannot prepare joined maintenance fixture.');
+        $joinedLease=SourceOperationLease::acquire($root,$joinedCoord);
+        $joinedToken=$joinedLease['release_token'];
+        $maintenanceReview=static fn(string $token)=>SourceUpdatePreflight::inspectDuringMaintenance(
+            $root,$joinedCoord,$token,$stage,$oldZip,$runtimeOldManifest,$runtimeOldSig,
+            $newZip,$runtimeNewManifest,$runtimeNewSig,$publicKey,$pdo
+        );
+        $denyMaintenance=static function(callable $fn):void{
+            try{$fn();}catch(RuntimeException){return;}
+            throw new RuntimeException('Invalid joined maintenance preflight was accepted.');
+        };
+        try{
+            $denyMaintenance(static fn()=>$maintenanceReview($joinedToken));
+            SourceUpdateMaintenance::begin($root,$joinedCoord,$joinedToken);
+            try{
+                $denyMaintenance(static fn()=>$maintenanceReview(str_repeat('0',64)));
+                $other=Connection::open($root);
+                $busy=\AdultCore\Database\ProvisioningLock::acquire($other);
+                try{
+                    $denyMaintenance(static fn()=>$maintenanceReview($joinedToken));
+                    $busy->assertHeld();
+                }finally{$busy->release();}
+                $report=$maintenanceReview($joinedToken);
+                if($report['signed_source_maintenance_owner_verified']!==true
+                    ||$report['cooperating_local_guard_exclusive_at_scan']!==true
+                    ||$report['cooperating_database_lock_held_at_scan']!==true
+                    ||$report['transition_plan_sha256']!==$joined['transition_plan_sha256']
+                    ||$report['installed_migration_ledger_sha256']!==$migrationDigest
+                    ||$report['ready_for_activation']!==false
+                    ||$report['production_ready']!==false
+                    ||$report['database_writers_quiesced']!==false)
+                    throw new RuntimeException('Joined maintenance report is inconsistent.');
+                $tokenPath=$signedDbTmp.'/lease-token';
+                file_put_contents($tokenPath,$joinedToken."\n");
+                chmod($tokenPath,0600);
+                $combinedOutput=[];
+                exec($combinedCommand.' --verify-maintenance-db '.escapeshellarg($joinedCoord)
+                    .' < '.escapeshellarg($tokenPath).' 2>&1',$combinedOutput,$combinedExit);
+                unlink($tokenPath);
+                if($combinedExit!==0||!str_contains(implode("\n",$combinedOutput),
+                    '"cooperating_database_lock_held_at_scan": true'))
+                    throw new RuntimeException('Joined maintenance CLI failed.');
+                $available=\AdultCore\Database\ProvisioningLock::acquire($other);
+                $available->release();
+            }finally{SourceUpdateMaintenance::end($root,$joinedCoord,$joinedToken);}
+        }finally{SourceOperationLease::release($root,$joinedCoord,$joinedToken);}
         // A valid signed source cannot mask an inconsistent actual database.
         $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1");
         try{
@@ -2638,6 +3681,7 @@ try {
         }
     }finally{
         // Clean only synthetic source and private stage entries owned by this test.
+        if(is_file($root.'/VERSION'))unlink($root.'/VERSION');
         foreach(['src/Support/Autoload.php','src/Database/release-schema-contract.json'] as $item){
             if(is_file($root.'/'.$item))unlink($root.'/'.$item);
         }
@@ -2657,13 +3701,13 @@ try {
 
     // Upgrade the original installation in place, preserving real MySQL content,
     // themes, members and moderation history, with fault-injected rollback first.
-    $proKey='PRO-MONTH-2026-TEST';
+    $proKey='PRO-YEAR-2026-TEST';
     $proClient=new \AdultCore\Licensing\CajunWebClient(
         static function(string $request)use($proKey):array{
             $payload=json_decode($request,true,8,JSON_THROW_ON_ERROR);
             $allowed=($payload['license_key']??null)===$proKey
                 &&($payload['domain']??null)==='127.0.0.1'
-                &&($payload['product_id']??null)===\AdultCore\Licensing\CajunWebClient::SKU_PRO_MONTH;
+                &&($payload['product_id']??null)===\AdultCore\Licensing\CajunWebClient::SKU_PRO_YEAR;
             return ['status'=>200,'body'=>json_encode(['authorized'=>$allowed],JSON_THROW_ON_ERROR)];
         }
     );
@@ -2673,6 +3717,27 @@ try {
         ->manifest('pro')['required_capabilities'];
     $capabilityProbe=static fn():array=>$capabilities;
     $normalUpgrade=new \AdultCore\Licensing\EditionUpgrade($root,$proClient,$capabilityProbe);
+    $priorUpgradeState=file_get_contents($root.'/storage/install-state.json');
+    chmod($root.'/storage',0755);
+    try {
+        if(!in_array('pro_private_storage_permissions',$normalUpgrade->prerequisites(),true))
+            throw new RuntimeException('Unsafe Pro upgrade storage prerequisite missing.');
+        try {
+            $normalUpgrade->upgrade($proKey,'127.0.0.1');
+            throw new RuntimeException('Unsafe storage allowed Pro upgrade.');
+        } catch (RuntimeException $error) {
+            if(!str_contains($error->getMessage(),'pro_private_storage_permissions'))throw $error;
+        }
+        if($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+            ||file_get_contents($root.'/storage/install-state.json')!==$priorUpgradeState
+            ||file_exists($root.'/storage/.edition-upgrade-pending')
+            ||file_exists($root.'/storage/.edition-upgrade-backup'))
+            throw new RuntimeException('Refused unsafe-storage upgrade altered installed state.');
+    } finally {
+        chmod($root.'/storage',0700);
+        clearstatcache(true,$root.'/storage');
+    }
+
     $beforeCount=(int)$pdo->query('SELECT COUNT(*) FROM ac_users')->fetchColumn();
     $beforeTitle=(string)$pdo->query("SELECT title FROM ac_pages WHERE slug='about'")->fetchColumn();
     $beforeTheme=(string)$pdo->query('SELECT theme_key FROM ac_design_settings WHERE id=1')->fetchColumn();
@@ -2771,7 +3836,7 @@ try {
     $newLicense=(new \AdultCore\Licensing\LicenseManager($root))->config();
     if ($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'
         || ($newLicense['edition']??null)!=='pro'
-        || ($newLicense['term']??null)!=='month'
+        || ($newLicense['term']??null)!=='year'
         || (new InstallationGate($root))->status()!==InstallationGate::READY
         || is_file($root.'/storage/.edition-upgrade-pending')
         || is_dir($root.'/storage/.edition-upgrade-backup')) {
@@ -2866,11 +3931,19 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');
     @rmdir($root.'/config/editions');
+    if (isset($scanPath) && is_string($scanPath)) @unlink($scanPath);
+    if (isset($privateDir) && is_string($privateDir)) @rmdir($privateDir);
+    if (isset($videoWork) && is_string($videoWork) && is_dir($videoWork)) {
+        foreach (glob($videoWork.'/*') ?: [] as $videoFile) {
+            if (is_file($videoFile) && !is_link($videoFile)) @unlink($videoFile);
+        }
+        @rmdir($videoWork);
+    }
     foreach (['index.php','router.php','.htaccess'] as $webFile) {
         @unlink($root . '/public/' . $webFile);
     }

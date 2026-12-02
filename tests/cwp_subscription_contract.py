@@ -18,10 +18,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "cwp_subscription_client.php"
 LITE_ONCE = "SOFTWARE-ADULT-CORE-LITE"
 LITE_MONTH = "SOFTWARE-ADULT-CORE-LITE-MONTH"
+LITE_YEAR = "SOFTWARE-ADULT-CORE-LITE-YEAR"
 PRO_ONCE = "SOFTWARE-ADULT-CORE-PRO"
 PRO_MONTH = "SOFTWARE-ADULT-CORE-PRO-MONTH"
+PRO_YEAR = "SOFTWARE-ADULT-CORE-PRO-YEAR"
 PRODUCTS = {LITE_ONCE: ("lite", "once"), LITE_MONTH: ("lite", "month"),
-            PRO_ONCE: ("pro", "once"), PRO_MONTH: ("pro", "month")}
+            LITE_YEAR: ("lite", "year"), PRO_ONCE: ("pro", "once"),
+            PRO_MONTH: ("pro", "month"), PRO_YEAR: ("pro", "year")}
 DOMAIN = "example.test"
 
 
@@ -121,11 +124,12 @@ def run():
             future = time.time() + 31 * 86400
             for i, (sku, identity) in enumerate(PRODUCTS.items()):
                 key = f"TEST-EDITION-KEY-{i + 1:02d}"
-                issuer.grant(key, sku, future if identity[1] == "month" else None)
+                issuer.grant(key, sku, future if identity[1] in {"month", "year"} else None)
                 result = call("resolve", temp / f"resolve-{i}", key)
                 ensure(f"Verified {sku} resolves correct edition", result ==
                        {"edition": identity[0], "term": identity[1], "sku": sku})
-                ensure("Apex hostname normalized in simulator", all(host == DOMAIN for _, host in issuer.requests[-4:]))
+                ensure("Apex hostname normalized in simulator",
+                       all(host == DOMAIN for _, host in issuer.requests[-len(PRODUCTS):]))
                 result = call("resolve", temp / f"wrong-domain-{i}", key, "other.example")
                 ensure("Correct key on wrong domain does not authorize", result is None)
 
@@ -181,16 +185,58 @@ def run():
             ensure("Vendor recovery restores site only on positive confirmation",
                    call("force", monthly_root, monthly)["status"] == "valid")
 
+            annual = "TEST-SUBSCRIPTION-LITE-ANNUAL"
+            annual_root = temp / "annual-site"
+            issuer.grant(annual, LITE_YEAR, time.time() - 1)
+            call("init", annual_root, annual, ok=False)
+            ensure("Expired initial annual purchase cannot write a license",
+                   not (annual_root / "config/license.php").exists())
+            issuer.products[annual]["paid_through"] = time.time() + 366 * 86400
+            result = call("init", annual_root, annual)
+            ensure("Verified annual paid term chooses Lite without browser edition parameter",
+                   result == {"sku": LITE_YEAR, "edition": "lite", "term": "year"})
+            issuer.products[annual]["cancelled_at_period_end"] = True
+            ensure("Cancelled annual subscription stays authorized until paid-through time",
+                   call("force", annual_root, annual)["status"] == "valid")
+            issuer.products[annual]["paid_through"] = time.time() - 60
+            ensure("Expired annual paid-through period causes definite denial",
+                   call("force", annual_root, annual)["status"] == "denied")
+            issuer.products[annual]["paid_through"] = time.time() + 366 * 86400
+            restored_annual = call("force", annual_root, annual)
+            ensure("Verified annual renewal restores the paid-through entitlement",
+                   restored_annual["status"] == "valid" and restored_annual["issuer"] == "valid")
+            issuer.products[annual]["active"] = False
+            ensure("Issuer revocation blocks an annual license during its paid-through term",
+                   call("force", annual_root, annual)["status"] == "denied")
+            issuer.mode = "503"
+            denied_annual_outage = call("force", annual_root, annual)
+            ensure("Issuer outage cannot turn confirmed annual revocation into grace",
+                   denied_annual_outage["status"] == "denied" and denied_annual_outage["issuer"] == "transient")
+            issuer.mode = "normal"
+            issuer.products[annual]["active"] = True
+            ensure("Annual license restoration requires fresh positive issuer confirmation",
+                   call("force", annual_root, annual)["status"] == "valid")
+            issuer.mode = "503"
+            annual_grace = call("force", annual_root, annual)
+            ensure("Temporary issuer outage preserves a verified annual paid-through entitlement",
+                   annual_grace["status"] == "valid" and annual_grace["issuer"] == "transient")
+            issuer.mode = "normal"
+
             count = len(issuer.requests)
             wrong = call("wronghost", monthly_root, monthly)
             ensure("Wrong HTTP Host blocked before contacting the issuer",
                    wrong["status"] == "domain_mismatch" and len(issuer.requests) == count)
 
             # Same-edition plan changes are allowed only with a product-bound license.
+            annual_switch_key = "TEST-LITE-ANNUAL-SWITCH"
+            issuer.grant(annual_switch_key, LITE_YEAR, time.time() + 366 * 86400)
+            changed = call("replace", monthly_root, annual_switch_key)
+            ensure("Same edition monthly to annual retains installation", changed ==
+                   {"sku": LITE_YEAR, "edition": "lite", "term": "year"})
             once_key = "TEST-LITE-ONE-TIME"
             issuer.grant(once_key, LITE_ONCE)
             changed = call("replace", monthly_root, once_key)
-            ensure("Same edition monthly to one-time retains installation", changed ==
+            ensure("Same edition annual to one-time retains installation", changed ==
                    {"sku": LITE_ONCE, "edition": "lite", "term": "once"})
             ensure("Replaced key has its own signed authorization", call("status", monthly_root, once_key)["status"] == "valid")
             pro_key = "TEST-PRO-UPGRADE"

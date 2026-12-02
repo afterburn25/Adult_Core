@@ -1,3 +1,80 @@
+## Current Gate 7 authenticated Pro guest probe boundary — 2026-12-01
+
+`scripts/probe-pro-guest.php` may challenge only the fixed local Pro guest socket from a READY installation with a currently valid signed Pro license. Preserve the private protocol key on standard input, two fresh MAC-authenticated fixed WebAssembly challenges, redacted boolean-only report, shared source-request guard and fail-closed missing/unsafe socket behavior. `authenticated_runtime_verified` proves only that the configured worker returned both expected authenticated results. It never proves OS/UID/network/filesystem isolation, customer-module authorization, package capability activation, deployment safety or production readiness. Keep capability advertisement and Gate 7 closed until independently verified VPS confinement and trust review exist. All ten commercial gates remain open.
+
+---
+
+## Current commercial Gate 1 licensing boundary — 2026-12-01
+
+Adult_Core uses one universal package and recognizes exactly six product-bound Cajun Web Pro contracts: Lite/Pro × `once`/`month`/`year`. Preserve every existing SKU, key, signed receipt, installation, domain and database row. The verified key selects edition and term; never infer either from a suffix, price, host type or browser input. Annual billing remains generic Cajun Web Pro software-commerce behavior, not Adult_Core payment code. Same-edition key replacement may change term but never cancels the predecessor subscription; Lite→Pro remains the guarded edition-upgrade workflow. Keep real monthly and annual checkout, renewal, failed-payment, cancellation, paid-through restoration, switching and six-key staging acceptance open under Gate 1 until separately authorized merchant/host evidence exists. No price, live product, charge, message, deployment or second package is authorized.
+---
+
+## Current Gate 4 installed billing lifecycle boundary — 2026-12-01
+
+Additive m35 installs the existing provider-neutral billing ledgers through normal Admin Setup: verified-event replay protection, payment-identity ownership, one-time purchase attempts, subscription contracts/periods, member cancellation requests and cancellation dispatch reservations. Preserve default-off behavior, authenticated provider evidence before projection, fail-closed entitlements, irreversible terminal failures and reconciliation after ambiguous dispatch. Never add browser-callable trusted projections, embed processor credentials, enable checkout, or claim processor/financial acceptance. Signed DB contract revision is 14. Gate 4 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 3 exact-media performer consent boundary — 2026-12-01
+
+Additive m34 binds every new verified performer-consent assertion to its existing performer record, exact owning content and canonical current retained-media identity set. Preserve provider-signed scope, cross-provider monotonic ordering, content/performer match, revocation without a stale digest, fail-closed legacy migration, separate human approval and repeated publication/restoration/delivery checks. Never expose private storage identities or raw evidence, treat scope as byte scanning, self-issue provider consent, or claim legal/provider acceptance. Signed DB contract revision is 13. Gate 3 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 5 creator takedown notice and appeal boundary — 2026-12-01
+
+Additive m33 records one creator-visible notice for every resolved creator takedown and permits one retained owner-scoped appeal. Preserve atomic notice creation with restrictive case disposition; active local creator ownership; bounded private/escaped text; moderator-only uphold; owner/admin-only `review_granted`; and the rule that only a retained `quarantined / pending` case may enter separate renewed review. A review grant changes no case/content/media/performer/entitlement/delivery state and rejected content stays ineligible. Open/upheld retained cases remain restoration blockers. Never delete evidence, treat an appeal as restoration/publication, or claim approved jurisdictional policy. Signed DB contract revision is 12. Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 5 creator gallery presentation boundary — 2026-12-01
+
+Additive m32 retains complete creator-owned gallery presentation revisions. Preserve active owner/admin `content.publish`, submitted-plan and no open/retained takedown checks; exact locked 1–40 media membership; contiguous positions; exactly one cover; bounded UTF-8 descriptions; append-only revisions/audit; and fail-closed publication, restoration and member-read validation. Never infer creator presentation from media IDs, silently fall back on stale metadata, mutate published presentation, or treat presentation as media/content approval. Signed DB contract revision is 11. Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 9 static-only finalization boundary — 2026-12-01
+
+`finalize-static-transition` is permitted only after the existing restricted static executor has produced the exact signed complete candidate with VERSION last. Preserve reauthentication of both archives/stages, deterministic plan, unchanged application/database contract, owned lease/maintenance and exact prepared receipt. Finalization removes only the journal; maintenance must remain until explicit operator end. Never expand this path to PHP, JavaScript, config, removals or schema-sensitive changes, and never claim DB rollback, external serving/worker quiescence or production readiness. All ten gates remain open.
+
+---
+
+## Current Gate 6 creator-video supervisor/drain boundary — 2026-12-01
+
+All shipped creator-video processing and stale recovery must retain `CreatorVideoWorkerLifecycle::begin()` across the complete operation. Preserve the stable owner-private lock, fail-closed verified drain marker and the distinction between `drain_requested` and lock-proven `local_worker_quiesced`. Never report queued jobs, DB writers, other Pro workers, remote nodes or production readiness as quiesced. Do not delete/replace the persistent lock. Resume may remove only a valid marker while the lifetime lock is free. The systemd examples are templates requiring real VPS review and acceptance. Google Drive remains disallowed for this adult-media use under its current policy; require a content-permitted provider. All ten gates remain open.
+
+---
+
+## Current Gate 5/6 video quarantine restoration boundary — 2026-12-01
+
+Registered HLS now follows the same two-decision quarantine boundary as images: quarantine immediately demotes media and closes approved binding reads; active owner/admin must renew exact-manifest video approval while the parent remains quarantined; only the later locked content-restoration transaction may reopen the prior `members`/`paid` publication. Preserve current scan freshness, exact output and binding authentication, submitted creator plan, no open/retained takedown, no open report, complete performer evidence, tier/title/visibility rechecks and the distinct audits. Scanner callbacks, report closure, processing approval and media review never restore. This is internal synthetic evidence only; all ten gates remain open pending providers, real VPS/load, Safari, legal/security and commercial acceptance.
+
+---
+
+## Current Gate 5/6 video scan/review boundary — 2026-12-01
+
+Additive m29 follows m28 with immutable signed exact-manifest scan receipts and one separate owner/admin terminal review. Preserve strict HTTPS/HMAC claims, replay conflict rejection, fresh definitions, complete manifest/output re-verification, `pending_review` separation, restrictive infected/error behavior and current-plan/content checks. An approved terminal job result is processing evidence only: do not create or approve `ac_media`, bind delivery, grant entitlement or publish. Signed DB contract revision is 8. See `docs/CREATOR_VIDEO_PROCESSING.md`. All ten gates remain open.
+
+---
+
+## Current Gate 5/6 video worker-claim boundary — 2026-12-01
+
+Additive m27 introduces `ac_creator_video_jobs` after m26. Only active owner/admin actors may queue an exact still-authorized, submitted-plan Pro input. Claims are CLI-only, oldest-first, one-time-token bound and capped at three attempts; persisted rows contain only the token SHA-256. m28 retains exact outputs and m29 can record a scan-bound owner-reviewed terminal processing result. No job creates `ac_media`, entitlement or publication. Signed DB contract revision is 8. All ten gates remain open.
+
+---
+
+## Current Gate 5/6 video intake boundary — 2026-12-01
+
+Additive m26 introduces `ac_creator_video_inputs` and Pro-only creator MP4 intake. Treat these rows and `storage/pro-video-work/{key}.mp4` as retained raw inputs, never playable `ac_media`. `authorized` permits only a private m27 worker claim; it is not approval or publication. Lite must keep the visible disabled **Pro Version Only** state. Preserve the five-input retained cap, creator ownership/revision locks, owner/admin processing authorization, submitted-plan requirement, no raw-byte HTTP route, release contract revision 8, packaging inventory and encrypted restore coverage. See `docs/CREATOR_VIDEO_INTAKE.md`. All ten gates remain open.
+
+---
+
+## Quarantined publication restoration remains a separate guarded decision — 2026-12-01
+
+`ModerationRepository` may restore only a previously published `members`/`paid` record from `quarantined / pending`. Keep renewed exact-byte clean image approval, changed performer-evidence approval and final restoration separate. Only active owner/admin actors hold `content.publish`; callbacks, moderators, report closure and takedown dispositions never restore. The final transaction must recheck all scans/media, the complete performer roster, reports, creator submission, open/retained creator takedowns, tier, title and visibility. Retained creator takedowns, rejected content and private drafts have no restoration path. Keep focused and disposable MySQL/MariaDB tests current and never treat this as external scanner/provider, legal, host or commercial acceptance. All ten gates remain OPEN.
+
+---
+
 ## Cooperative backup marker entry/exit locks source HTTP and signed Pro receipt writers — 2026-11-22
 
 New `src/Release/BackupMaintenanceAdmission.php` holds exclusive nonblocking `SourceHttpRequestLock` around ready-site backup marker creation and verified removal. It refuses if active dynamic PHP request or signed Pro receipt writer holds a shared lock; creates owner-only `storage/.backup-maintenance` marker with flush/fsync; retains damaged/replaced markers for manual recovery; does not claim Pro worker/DB writer quiescence. `scripts/backup-job.php` now calls `begin()`/`finish()`, still requires operator pause confirmations. Extended `tests/source_http_maintenance_tests.php` covers in-flight denial, Pro receipt intake while marker active, damaged marker and safe finish. ZIP release required inventory now includes the guard. Docs `docs/BACKUP_OPERATIONS.md`. All ten production workstreams remain OPEN.
@@ -453,3 +530,6 @@ Read `docs/ROADMAP.md` and `docs/SESSION_HANDOFF.md` first. New theme CSS, membe
 **0.8.6.1-design-dev note:** Keep `ThemeCatalog::THEMES` at the four original IDs; never duplicate existing themes to show reference mockups. A theme can have no hero cutout. Background and gallery imagery in concept mockups is NOT automatically licensed or included in the live website. Do not expose private Design Studio images, remove installation locks, or weaken the member-media authorization gate.
 
 **0.8.6.3-license-dev:** Cajun Web Pro is the sole license authority (see `docs/CAJUN_WEB_PRO_LICENSING.md`). `SOFTWARE-ADULT-CORE` must be registered as a software product in Cajun_Web before real activation. Never ship `config/license.php` or `storage/license-cache.json`, never create a second license service. Tests use in-process fake vendor responses; real vendor API/hosted authorization remains unverified. Installation gates still run before the license guard, and loss of a valid license cannot unlock any feature route.
+## Current Gate 5 creator evidence-retention boundary — 2026-12-01
+
+Additive m31 records one active owner/admin evidence hold per creator-owned content record and retains every released hold plus moderation audit. Preserve the `content.publish` authority check, creator ownership lock, append-retained release history and the read-only blocker inventory. `assessment()` must always report external policy/jurisdiction unverified and erasure unauthorized. Never add an unlink/delete path or interpret hold release as deletion permission without approved legal policy, independent review and complete crash-safe storage operations. Signed DB contract revision is 10. Gate 5 and all ten gates remain open.

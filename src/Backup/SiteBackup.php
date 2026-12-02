@@ -23,7 +23,7 @@ final class SiteBackup
     private const MAX_FILES=50000;
     private const MAX_BYTES=20 * 1024 * 1024 * 1024;
     private const CHUNK=65536;
-    private const ALLOWED_CONFIG=['app-key.php','license.php','email.php','verification.php','pro-agent-secret.php'];
+    private const ALLOWED_CONFIG=['app-key.php','license.php','email.php','verification.php','media-scan.php','creator-video-scan.php','pro-agent-secret.php'];
 
     public function __construct(private readonly string $root) {}
 

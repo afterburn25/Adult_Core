@@ -63,7 +63,7 @@ final class SignedCandidateDbContract
         $applicationChanged = [];
         foreach ($newFiles as $path => $hash) {
             if (!isset($oldFiles[$path]) || !hash_equals($oldFiles[$path], $hash)) {
-                if (str_starts_with($path, 'src/') && str_ends_with($path, '.php')) {
+                if (self::applicationPhp($path)) {
                     $applicationChanged[] = $path;
                 }
                 if (self::dbSensitive($path)) $dbSensitive[] = $path;
@@ -73,7 +73,7 @@ final class SignedCandidateDbContract
             if (!isset($newFiles[$path])) {
                 // Removal of a PHP migration or schema implementation is
                 // inherently unsafe, even if its contract was not revised.
-                if (str_starts_with($path, 'src/') && str_ends_with($path, '.php')) {
+                if (self::applicationPhp($path)) {
                     $applicationChanged[] = $path;
                 }
                 if (self::dbSensitive($path)) $dbSensitive[] = $path;
@@ -142,7 +142,7 @@ final class SignedCandidateDbContract
         // count. An overlapping writer could otherwise edit an applied_at
         // timestamp or replace one ID while the read-only checks are running.
         $records = $pdo->query(
-            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY version'
+            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY BINARY version LIMIT 501'
         )->fetchAll(PDO::FETCH_ASSOC);
         if (!is_array($records) || count($records) !== $ledger['migration_records_verified']) {
             throw new RuntimeException('Installed migration ledger changed during review.');
@@ -247,9 +247,17 @@ final class SignedCandidateDbContract
         return $map;
     }
 
+    // Include the public front controller/router and installer: these can
+    // execute database operations without changing any src/ PHP file.
+    private static function applicationPhp(string $path): bool
+    {
+        return preg_match('#^(?:src|public|install)/.*\\.php$#iD', $path) === 1;
+    }
+
     private static function dbSensitive(string $path): bool
     {
-        return str_starts_with($path, 'src/Database/')
+        return $path === 'public/.htaccess'
+            || str_starts_with($path, 'src/Database/')
             || (str_starts_with($path, 'src/')
                 && preg_match('/(?:Schema|Migration|Migrator)\.php$/D', $path) === 1)
             || in_array($path, [

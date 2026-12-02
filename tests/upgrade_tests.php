@@ -15,7 +15,7 @@ $check = static function (bool $passed, string $name) use (&$tests):void {
     $tests++;
 };
 $root = sys_get_temp_dir().'/adultcore-upgrade-unit-'.bin2hex(random_bytes(6));
-mkdir($root); mkdir($root.'/storage'); mkdir($root.'/config'); mkdir($root.'/config/editions');mkdir($root.'/public');
+mkdir($root); mkdir($root.'/storage',0700); mkdir($root.'/config'); mkdir($root.'/config/editions');mkdir($root.'/public');
 foreach (['lite','pro'] as $ed) copy(dirname(__DIR__).'/config/editions/'.$ed.'.json',$root.'/config/editions/'.$ed.'.json');
 $secret=str_repeat('e',64);
 file_put_contents($root.'/config/app-key.php','<?php return '.var_export($secret,true).';');
@@ -33,6 +33,10 @@ try {
     $check(in_array('pro_agent',$upgrade->prerequisites(),true),'Missing verified Pro agent prevents upgrade');
     $ready = new EditionUpgrade($root,null,static fn():array=>$pro);
     $check($ready->prerequisites()===[],'Verified Pro capabilities satisfy the manifest');
+    chmod($root.'/storage',0755);
+    $check(in_array('pro_private_storage_permissions',$ready->prerequisites(),true),'Unsafe storage blocks upgrade despite verified agent capabilities');
+    chmod($root.'/storage',0700);
+    $check($ready->prerequisites()===[],'Restored owner-only storage satisfies upgrade prerequisites');
     $check((new InstallationGate($root))->status()===InstallationGate::READY,'Valid signed Lite state remains ready');
     file_put_contents($root.'/storage/.edition-upgrade-pending','test interruption');
     $check((new InstallationGate($root))->status()===InstallationGate::EDITION_UPGRADE_PENDING,

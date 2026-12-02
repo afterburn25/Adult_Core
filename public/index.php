@@ -236,6 +236,17 @@ if ($path === '/webhooks/verification') {
     exit;
 }
 
+// Exact-byte malware scan decisions are disabled until a private contracted
+// scanner adapter is configured. They never approve or publish media alone.
+if ($path === '/webhooks/media-scan') {
+    (new \AdultCore\Http\MediaScanWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
+if ($path === '/webhooks/creator-video-scan') {
+    (new \AdultCore\Http\CreatorVideoScanWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
+
 // Licensed Pro HLS requests require a fresh member session, verified
 // performer/age/entitlement policy and authenticated private video bytes.
 // This is not a shareable media URL; each segment is checked independently.
@@ -251,7 +262,7 @@ if (str_starts_with($path, '/media/')) {
 }
 
 // Public member entry points are session-isolated from administrator login.
-if (in_array($path, ['/join', '/members', '/members/library', '/members/login', '/members/logout', '/members/report', '/members/creator', '/members/email', '/members/email/confirm', '/members/recover', '/members/recover/reset', '/members/password', '/members/sessions', '/members/profile'], true)
+if (in_array($path, ['/join', '/members', '/members/library', '/members/login', '/members/logout', '/members/report', '/members/creator', '/members/email', '/members/email/confirm', '/members/recover', '/members/recover/reset', '/members/password', '/members/sessions', '/members/profile', '/members/hls-runtime.js'], true)
     || str_starts_with($path, '/members/library/')) {
     (new \AdultCore\Http\MemberController($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     exit;
