@@ -1,3 +1,21 @@
+## Gate 5/6 — controlled creator-video publication (development evidence)
+
+PRs #193–195 extend the retained m29 result through three deliberately separate decisions: m30 creates one crash-recoverable pending HLS media row and authenticated private binding; protected human media moderation rechecks the current clean exact manifest and every retained output; final first publication reauthenticates the approved binding and re-locks the identical registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. Real MySQL/FFmpeg CI covers the complete synthetic path and both MySQL/MariaDB matrices, browser acceptance, installation and encrypted recovery remain green. Quarantine restoration is still image-only, and there is no contracted scanner/verification/payment provider, real VPS worker/load acceptance, Safari evidence or independent legal/security signoff. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — registered creator-video media moderation (development evidence)
+
+After m30 registration, a separate protected owner/admin decision is required before the HLS media row can become approved. Approval requires a still-current clean receipt for the exact m29 manifest, unchanged private submitted-plan state, complete output re-verification, no open report/takedown and an authenticated pending binding. If binding authentication changes immediately after the decision, the media returns to pending while the parent stays private. This is synthetic implementation evidence, not provider/VPS acceptance, and it does not itself publish or grant entitlement. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5/6 — pending private creator-video registration (development evidence)
+
+Additive m30 converts only a fresh-clean, separately owner-approved m29 result into one pending HLS `ac_media` row and authenticated local private binding. The CLI workflow re-verifies the exact manifest and outputs, is idempotent across crashes, and never approves media/content, grants entitlement or publishes. Signed database contract revision 9, source ZIP inventory, MySQL/MariaDB installation, encrypted recovery and real FFmpeg coverage are accepted in CI. Human media review, controlled publication, later quarantine restoration and external provider/VPS evidence remain separate. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5/6 — signed video scan and owner terminal result (development evidence)
 
 Additive m29 admits a bounded signed scanner decision only for the exact retained m28 manifest, rejects replay conflicts and re-verifies all private outputs. Clean advances only to a separate owner/admin review; terminal approval rechecks current authorization, receipt freshness and exact bytes. No `ac_media`, storage binding, member delivery or publication is created. A contracted approved provider, pending-media registration, gallery lifecycle, retention operation and real VPS/load evidence remain absent. Gate 5 and Gate 6 remain OPEN; all ten gates remain OPEN.
