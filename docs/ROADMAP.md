@@ -1,6 +1,14 @@
+## Signed complete candidate evidence record — development
+
+The release workflow now produces a deterministic top-level manifest and detached signature that bind both authenticated artifact quartets, exact clean source commit, publisher-key fingerprint, required documentation and the raw ten-workstream report. Verification rebuilds the record from the supplied bytes and rejects altered evidence or inconsistent readiness. The format deliberately cannot grant owner or publication authorization.
+
+Remaining release-control work includes an independently retained exact-candidate rebuild, approved production signing-key and publication-channel custody, a matrix backed by genuine evidence for all ten accepted gates, the authorized 1.0 version commit, and explicit owner authorization. The current matrix remains 0/10 accepted, so this increment closes no gate.
+
+---
+
 ## Signed clean-commit provenance — development
 
-Current full source builds require a clean Git checkout, embed exact `HEAD` as `SOURCE_COMMIT`, and carry it through source signature and release-set verification. This closes the ambiguous “which commit produced these bytes?” code-path gap. Remaining provenance work is independent rebuild/reviewer custody, an authenticated top-level candidate/evidence manifest, approved signing key/channel policy, the authorized 1.0 version commit and owner authorization. No gate closes from self-reported clean Git state alone.
+Current full source builds require a clean Git checkout, embed exact `HEAD` as `SOURCE_COMMIT`, and carry it through source signature and release-set verification. This closes the ambiguous “which commit produced these bytes?” code-path gap. The top-level signed evidence manifest now binds that commit; remaining provenance work is independent rebuild/reviewer custody, approved signing key/channel policy, the authorized 1.0 version commit and owner authorization. No gate closes from self-reported clean Git state alone.
 
 ---
 

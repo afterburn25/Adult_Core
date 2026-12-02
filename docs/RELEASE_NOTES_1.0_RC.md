@@ -12,9 +12,10 @@ There is no authorized Adult Core 1.0 release candidate yet. The repository vers
 - Signed static packages and a constrained Pro guest protocol whose production confinement is still an open gate.
 - Encrypted backup/restore, signed source/runtime transition evidence, executable rollback foundations and durable migration interruption/quarantine procedures.
 - A full source/install ZIP plus a separately signed runtime-only upgrade ZIP derived from that exact signed source package.
+- A deterministic top-level signed evidence manifest binding both artifact quartets, exact source commit, publisher-key fingerprint, required documentation and the raw ten-gate matrix without granting owner or publication authorization.
 
 ## Required before these notes can become final
 
 The exact candidate must have 10/10 accepted gate receipts in `docs/RELEASE_GATES.md`, real Lite and Pro host evidence, approved provider and merchant lifecycles, independent legal/security/accessibility/operations review, complete backup/update/rollback drills, public-key custody and release-channel approval, and explicit release-owner authorization. Until then, do not rename the development version to `1.0.0`, publish the artifacts, enable live commerce or providers, or describe the software as production-ready.
 
-Detailed development history remains in `docs/CHANGELOG.md`; the final note must cite the authorized commit, artifact hashes, signed manifests, acceptance receipt identities, supported upgrade baseline and known limitations.
+Detailed development history remains in `docs/CHANGELOG.md`; the final note must cite the authorized commit, artifact hashes, artifact and top-level signed manifests, acceptance receipt identities, supported upgrade baseline and known limitations.

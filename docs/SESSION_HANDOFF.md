@@ -1,3 +1,11 @@
+## Signed complete release-set handoff — 2026-12-02
+
+Branch `codex/signed-release-set-manifest` adds `ReleaseSetManifest`, `scripts/sign-release-set.php` and `scripts/verify-signed-release-set.php`. The deterministic top-level record binds the source/install and runtime-upgrade ZIPs, checksum sidecars, type-specific signed manifests and signatures; the authenticated clean source commit and publisher-key fingerprint; required documentation hashes; and the exact raw `ReleaseMilestones::report()` JSON. Verification authenticates the top-level RSA/SHA-256 signature, then recomputes the record from all supplied evidence.
+
+Matrix validation requires exactly ten ordered, substantive workstream rows and consistent open/readiness totals. The record may expose candidate eligibility only for zero open gates with production readiness true, and it always records owner/publication authorization false. Distribution coverage exercises deterministic repeat signing, altered raw matrix bytes, false readiness, changed manifest and forged signature. Operator commands are in `docs/RELEASE_DISTRIBUTION.md`. This is not gate closure: the current report remains 10 open and production false.
+
+---
+
 ## Clean source-commit binding handoff — 2026-12-02
 
 Branch `codex/release-source-commit-binding` makes the real source builder run `git rev-parse --verify HEAD` and require an empty porcelain status including untracked files before any private build directory is created. It writes that exact lowercase commit plus newline as deterministic `SOURCE_COMMIT`, requires it in builder inventory and rechecks it through `SourceArchive`. The signed source manifest exposes the same commit; `verifiedInventory()` requires exact top-level/archive agreement. `verify-release-set.php` now refuses legacy no-commit archives and reports the authenticated commit.

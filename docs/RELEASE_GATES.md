@@ -1,3 +1,9 @@
+## Signed release-set evidence does not close a gate — 2026-12-02
+
+The complete source/install and runtime-upgrade artifact quartets, required documentation, exact source commit and current ten-workstream report can now be authenticated as one immutable evidence set. The top-level verifier rejects altered inputs and inconsistent readiness, and its format cannot assert owner or publication authorization. This improves candidate custody only; it supplies none of the missing provider, merchant, legal, host, browser, operational or independent-review evidence. The authoritative matrix remains 0/10 accepted, 10 open and `production_ready: false`.
+
+---
+
 ## Gate 6 route-registration gap is implemented but Gate 6 remains open — 2026-12-01
 
 The real Pro front controller now registers a strict same-origin purchased-MP4 byte-range route and authorized purchase galleries load local bounded download controls. A missing or unsafe owner-private provider-scoped activation record makes the route and gallery indistinguishable from absent. Synthetic installed acceptance covers pending, paid, refund, retry and chargeback state, exact headers/bytes, anonymous and malformed requests, then removal of the activation record. This closes only the production-route wiring gap. There is still no approved processor/adapter, real purchase/refund/settlement evidence, content-permitted production storage, independently accepted VPS drain/load/security, Safari/real-host download evidence or owner signoff. Gates 4, 6, 8 and all ten commercial gates remain OPEN.

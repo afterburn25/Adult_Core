@@ -1,3 +1,9 @@
+## Cross-gate signed candidate evidence — development — 2026-12-02
+
+A deterministic top-level detached signature now binds both authenticated release artifacts, their sidecars/manifests/signatures, exact source commit, publisher-key fingerprint, required documentation and the raw ten-workstream matrix. This prevents an assembled review bundle from silently mixing revisions or changing its readiness report. It does not create any missing acceptance evidence and cannot grant owner/publication authorization. All ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 — provider-scoped purchased MP4 route (development evidence) — 2026-12-01
 
 The shipped front controller now contains the canonical protected MP4 range route. It activates only from an owner-private exact record naming one provider namespace; purchased library/detail discovery, controls and every range use that same provider-scoped paid predicate. Focused policy and client tests plus disposable MySQL/MariaDB and installed Pro browser acceptance cover default-off behavior, provider mismatch, pending/paid/refund/retry/chargeback revocation, malformed range denial, exact bytes/headers and removal of the activation record. Release packaging includes the disabled example and runtime files but excludes the site activation record.
