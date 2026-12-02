@@ -22,6 +22,7 @@ use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallationState;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Media\PrivateMedia;
+use AdultCore\Verification\PerformerConsentScope;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
     throw new RuntimeException('Disposable database confirmation required.');
@@ -68,6 +69,13 @@ try{
     $pdo->exec("CREATE TABLE ac_performer_records (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         content_id BIGINT UNSIGNED NOT NULL,review_status VARCHAR(20) NOT NULL,
         verified_at DATETIME NULL,consent_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_verification_receipts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        provider VARCHAR(40) NOT NULL,event_id VARCHAR(120) NOT NULL,claim_type VARCHAR(32) NOT NULL,
+        subject_id BIGINT UNSIGNED NOT NULL,decision VARCHAR(16) NOT NULL,reference_sha256 CHAR(64) NOT NULL,
+        occurred_at DATETIME NOT NULL,received_at DATETIME NOT NULL,UNIQUE KEY provider_event(provider,event_id)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_performer_consent_scopes (receipt_id BIGINT UNSIGNED PRIMARY KEY,
+        performer_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,
+        media_set_sha256 CHAR(64) NULL,created_at DATETIME NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_creator_video_inputs (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,input_key CHAR(40) NOT NULL,
         input_sha256 CHAR(64) NOT NULL,input_bytes BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
@@ -83,6 +91,7 @@ try{
     $pdo->exec("INSERT INTO ac_content VALUES (21,'Synthetic processor fixture','draft','private','pending',NULL,1,1)");
     $pdo->exec("INSERT INTO ac_creator_content VALUES (11,21)");
     $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m26_creator_private_video_intake_v1',UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m34_performer_consent_media_scope_v1',UTC_TIMESTAMP())");
     CreatorVideoJobSchema::migrate($pdo);CreatorVideoProcessingSchema::migrate($pdo);
     CreatorVideoReviewSchema::migrate($pdo);CreatorVideoReviewSchema::migrate($pdo);
     CreatorVideoRegistrationSchema::migrate($pdo);CreatorVideoRegistrationSchema::migrate($pdo);
@@ -208,6 +217,17 @@ try{
         'Explicit stale recovery fails the claim but retains unregistered partial evidence');
     $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at)
         VALUES (21,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $performerId=(int)$pdo->lastInsertId();
+    $consentScope=PerformerConsentScope::digestForContent($pdo,21);
+    if(!is_string($consentScope))throw new RuntimeException('Synthetic video consent scope unavailable.');
+    $pdo->prepare("INSERT INTO ac_verification_receipts
+        (provider,event_id,claim_type,subject_id,decision,reference_sha256,occurred_at,received_at)
+        VALUES ('synthetic','video_scope_0001','performer_consent',?,'verified',?,UTC_TIMESTAMP(),UTC_TIMESTAMP())")
+        ->execute([$performerId,hash('sha256','synthetic-video-consent')]);
+    $receiptId=(int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO ac_performer_consent_scopes
+        (receipt_id,performer_id,content_id,media_set_sha256,created_at)
+        VALUES (?,?,21,?,UTC_TIMESTAMP())")->execute([$receiptId,$performerId,$consentScope]);
     $missingPresentationRefused=false;
     try{(new ModerationRepository($pdo))->publishDraft(21,7,'Synthetic processor fixture','members',
         'Publication must wait for an exact retained gallery presentation.',new PrivateMedia($root),
@@ -273,6 +293,7 @@ try{
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
     foreach(['ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
+        'ac_performer_consent_scopes','ac_verification_receipts',
         'ac_creator_takedown_appeals','ac_creator_takedown_cases','ac_creator_content','ac_content_reports','ac_performer_records','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
         try{$pdo->exec("DROP TABLE IF EXISTS {$table}");}catch(Throwable){}
     $remove($root);

@@ -28,13 +28,15 @@ POST JSON (max 8 KiB) to `/webhooks/verification`, with `X-AC-Timestamp: <Unix s
 - `decision`: `verified` or `revoked`; use revocations to immediately remove prior assertions and re-quarantine affected media.
 - `occurred_at`: provider event UNIX time, no more than one day old or five minutes in the future. Events are applied only if newer than the last event for that subject and claim type; duplicate event IDs are idempotent. Provider reference is stored as SHA-256 only.
 
-**Do not send real identity documents in webhooks or HTTP logs.** Subject-specific consent must include an independent binding to the exact content/media, and authorization for all depicted people. The draft protocol above is not sufficient to prove that binding yet.
+For `performer_consent / verified`, the signed JSON additionally requires `content_id` and `media_set_sha256`; for `performer_consent / revoked`, it additionally requires `content_id` only. See [PERFORMER_CONSENT_SCOPE.md](PERFORMER_CONSENT_SCOPE.md). Member-age and performer-age claims reject these extra scope fields.
+
+**Do not send real identity documents in webhooks or HTTP logs.** m34 binds an independently asserted performer consent decision to the current retained media identities, but it does not establish vendor authenticity or legal sufficiency. A contracted adapter must ensure the actual provider reviewed that exact scope and authorization for every depicted person.
 
 ## Fail-closed semantics
 
 `VerificationSchema` adds `ac_verification_receipts` and `ac_content.expected_performers` via additive `/admin/setup` migration. An unknown expected performer count (0) or mismatch with fully approved performer records **denies protected media access**. New roster records begin pending. Verification callbacks do **not** activate members, approve content, approve performer records, or publish media. m25 adds a separate owner/admin human-review step and fail-closed first-publication transaction; neither can manufacture missing provider assertions.
 
-Age assertion revocation removes the prior `ac_age_verifications` row; performer assertion changes reset record review status to `pending`, invalidate media review, and quarantine already published content. Moderation reports remain independent blockers. The m25 first-publication flow consumes these assertions only after separate review; real adult deployment still requires contracted providers, legal review and external acceptance.
+Age assertion revocation removes the prior `ac_age_verifications` row; performer assertion changes reset record review status to `pending`, invalidate media review, and quarantine already published content. m34 additionally requires a current exact-media consent scope during human approval, publication, restoration and every delivery authorization. Moderation reports remain independent blockers. The m25 first-publication flow consumes these assertions only after separate review; real adult deployment still requires contracted providers, legal review and external acceptance.
 
 ## Tests
 

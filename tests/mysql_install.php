@@ -80,6 +80,8 @@ use AdultCore\Moderation\MediaScanRegistry;
 use AdultCore\Media\PrivateMedia;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\VerificationRegistry;
+use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Verification\PerformerConsentScope;
 use AdultCore\Moderation\ModerationRepository;
 
 if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
@@ -1249,6 +1251,13 @@ try {
     }
     VerificationSchema::migrate($pdo);
     VerificationSchema::migrate($pdo);
+    PerformerConsentScopeSchema::migrate($pdo);
+    PerformerConsentScopeSchema::migrate($pdo);
+    if((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m34_performer_consent_media_scope_v1'")->fetchColumn()!==1
+        ||(int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_performer_consent_scopes'")->fetchColumn()!==1)
+        throw new RuntimeException('Performer exact-media consent scope ledger was not installed idempotently.');
     $accounts = new MemberAccounts($pdo);
     $accounts->register('newmember@example.test', 'long-example-passphrase');
     $member = $accounts->verify('newmember@example.test', 'long-example-passphrase');
@@ -2290,8 +2299,17 @@ try {
     if ($library->visible((int)$member['id']) !== []) {
         throw new RuntimeException('Missing performer consent exposed a library title.');
     }
-    $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,consent_at,review_status) VALUES (?,'test-fixture',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'approved')")
+    $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,review_status) VALUES (?,'test-fixture',UTC_TIMESTAMP(),'pending')")
         ->execute([$contentId]);
+    $performerId=(int)$pdo->lastInsertId();
+    $emptyScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($emptyScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event001','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-1','occurred_at'=>time()-9,
+        'content_id'=>$contentId,'media_set_sha256'=>$emptyScope]))
+        throw new RuntimeException('Exact-media performer consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     if (!$policy->canView($member['id'],$contentId)) throw new RuntimeException('Approved test fixture was denied.');
 
     // Synthetic registration only, no bytes or production consent supplied.
@@ -2304,6 +2322,14 @@ try {
     $videoAsset=(int)$pdo->lastInsertId();
     $authorizeVideo=static fn()=>$videoAccess->authorize($videoMember,$videoGeneration,$videoAsset);
     if($authorizeVideo()!==null)throw new RuntimeException('Pending video exposed private metadata.');
+    $videoScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($videoScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event002','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-2','occurred_at'=>time()-8,
+        'content_id'=>$contentId,'media_set_sha256'=>$videoScope]))
+        throw new RuntimeException('Changed media set did not require a new performer consent scope.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")->execute([$videoAsset]);
     if($authorizeVideo()!==['content_id'=>$contentId,'bundle_key'=>$videoKey]
         ||$videoAccess->authorize($videoMember,$videoGeneration+1,$videoAsset)!==null
@@ -2518,6 +2544,16 @@ try {
     if($authorizeVideo()===null)throw new RuntimeException('Restored approved test fixture denied.');
     $pdo->prepare("DELETE FROM ac_media WHERE id=?")->execute([$videoAsset]);
     if($authorizeVideo()!==null)throw new RuntimeException('Removed video record retained access.');
+    if($policy->canView($member['id'],$contentId))
+        throw new RuntimeException('Removed media retained stale performer consent.');
+    $reducedScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($reducedScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event002b','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-2b','occurred_at'=>time()-7,
+        'content_id'=>$contentId,'media_set_sha256'=>$reducedScope]))
+        throw new RuntimeException('Reduced media set consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     $imagePage=(new ModerationRepository($pdo))->pendingDraftImagesPage();
     if (!is_array($imagePage['items']) || $imagePage['next']!==null) {
         throw new RuntimeException('Pending image queue page structure invalid.');
@@ -2588,6 +2624,19 @@ try {
         VALUES (?,?,'image/jpeg','pending')")->execute([$contentId,str_repeat('d',40)]);
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'text/html','approved')")->execute([$contentId,str_repeat('e',40)]);
+    $unsupportedMedia=(int)$pdo->lastInsertId();
+    if($policy->canView($member['id'],$contentId))
+        throw new RuntimeException('Changed media set retained stale performer consent.');
+    $expandedScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($expandedScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event003','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-3','occurred_at'=>time()-6,
+        'content_id'=>$contentId,'media_set_sha256'=>$expandedScope]))
+        throw new RuntimeException('Expanded media set consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id IN (?,?)")
+        ->execute([$approvedMedia,$unsupportedMedia]);
     $detail=$library->detail((int)$member['id'], $contentId);
     if (!is_array($detail) || count($detail['media'])!==1
         || $detail['media'][0]['id']!==$approvedMedia
@@ -2614,7 +2663,9 @@ try {
 
     // Asserted evidence alone does not set review_status='approved' or re-publish content.
     $performerId=(int)$pdo->query('SELECT id FROM ac_performer_records LIMIT 1')->fetchColumn();
-    $revoke=['event_id'=>'evidence_revoke_001','claim_type'=>'performer_consent','subject_id'=>$performerId,'decision'=>'revoked','reference'=>'provider-evidence-record-1','occurred_at'=>time()];
+    $revoke=['event_id'=>'evidence_revoke_001','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'revoked','reference'=>'provider-evidence-record-1','occurred_at'=>time(),
+        'content_id'=>$contentId];
     if (!$registry->apply('approved_test', $revoke) || $registry->apply('approved_test', $revoke)) throw new RuntimeException('Provider replay accepted.');
     if ($policy->canView($member['id'],$contentId)) throw new RuntimeException('Revoked consent remained authorized.');
     if ($library->detail((int)$member['id'],$contentId)!==null) {
@@ -2625,7 +2676,8 @@ try {
     if ($record['consent_at'] !== null || $record['review_status'] !== 'pending') throw new RuntimeException('Revocation did not invalidate approval.');
     try {
         $registry->apply('approved_test', ['event_id'=>'older_verify_001','claim_type'=>'performer_consent',
-            'subject_id'=>$performerId,'decision'=>'verified','reference'=>'provider-evidence-record-1','occurred_at'=>time()-10]);
+            'subject_id'=>$performerId,'decision'=>'verified','reference'=>'provider-evidence-record-1',
+            'occurred_at'=>time()-10,'content_id'=>$contentId,'media_set_sha256'=>$expandedScope]);
         throw new RuntimeException('Stale provider event overrode revocation.');
     } catch (RuntimeException $e) {
         if ($e->getMessage()==='Stale provider event overrode revocation.') throw $e;
@@ -2734,13 +2786,8 @@ try {
     $performerAge=['event_id'=>'scanpub_perf_age_001','claim_type'=>'performer_age',
         'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-age-ref',
         'occurred_at'=>time()-20];
-    $performerConsent=['event_id'=>'scanpub_perf_consent_001','claim_type'=>'performer_consent',
-        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-consent-ref',
-        'occurred_at'=>time()-19];
-    if (!$registry->apply('approved_test',$performerAge)
-        || !$registry->apply('approved_test',$performerConsent)) {
-        throw new RuntimeException('Independent performer assertions were not recorded for controlled publication.');
-    }
+    if (!$registry->apply('approved_test',$performerAge))
+        throw new RuntimeException('Independent performer age assertion was not recorded for controlled publication.');
     $privateDir=$root.'/storage/private-media';
     if (!is_dir($privateDir) && !mkdir($privateDir,0700,true)) {
         throw new RuntimeException('Could not create disposable private media directory.');
@@ -2758,6 +2805,12 @@ try {
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'image/png','pending')")->execute([$scanDraft,$scanKey]);
     $scanMedia=(int)$pdo->lastInsertId();
+    $scanScope=PerformerConsentScope::digestForContent($pdo,$scanDraft);
+    $performerConsent=['event_id'=>'scanpub_perf_consent_001','claim_type'=>'performer_consent',
+        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-consent-ref',
+        'occurred_at'=>time()-19,'content_id'=>$scanDraft,'media_set_sha256'=>$scanScope];
+    if(!is_string($scanScope)||!$registry->apply('approved_test',$performerConsent))
+        throw new RuntimeException('Exact-media performer consent was not recorded for controlled publication.');
     $scanRegistry=new MediaScanRegistry($pdo,new PrivateMedia($root));
     $cleanScan=['event_id'=>'clean_scan_event_0001','media_id'=>$scanMedia,'decision'=>'clean',
         'object_sha256'=>hash('sha256',$scanBytes),'reference'=>'scanner-job-reference-0001',
@@ -2900,7 +2953,7 @@ try {
     // media approval. Both must be renewed before a second restoration.
     $consentRevoke=['event_id'=>'scanpub_consent_revoke_002','claim_type'=>'performer_consent',
         'subject_id'=>$scanPerformer,'decision'=>'revoked','reference'=>'scanpub-consent-revoke-ref',
-        'occurred_at'=>time()-6];
+        'occurred_at'=>time()-6,'content_id'=>$scanDraft];
     if (!$registry->apply('approved_test',$consentRevoke)) {
         throw new RuntimeException('Performer consent revocation was not recorded for restoration review.');
     }
@@ -2914,6 +2967,7 @@ try {
     $consentReverified=array_replace($consentRevoke,[
         'event_id'=>'scanpub_consent_verify_003','decision'=>'verified',
         'reference'=>'scanpub-consent-verify-ref','occurred_at'=>time()-5,
+        'media_set_sha256'=>$scanScope,
     ]);
     if (!$registry->apply('approved_test',$consentReverified)) {
         throw new RuntimeException('Renewed performer consent was not recorded.');
@@ -3839,7 +3893,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

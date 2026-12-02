@@ -1,3 +1,10 @@
+## Exact-media performer consent scope — Gate 3 development — 2026-12-01
+
+- Added m34 `ac_performer_consent_scopes` and signed contract revision 13. A consent grant now includes its exact owning content and current canonical retained-media identity digest; a revocation stays available without a stale digest.
+- Legacy generic consent is deliberately not promoted: setup clears its active timestamp/human approval and quarantines affected published content/media pending new provider evidence and later independent decisions.
+- Performer approval, first publication, restoration and every member entitlement read now fail closed when current media identities differ from the latest verified scope.
+- Added focused signing/scope checks and extended disposable MySQL/MariaDB, HTTP, video, distribution and recovery fixtures. No real provider, legal policy, host or independent acceptance is claimed; Gate 3 and all ten gates remain open.
+
 ## Creator takedown notices and appeals — 2026-12-01
 
 - Added m33 retained creator-visible notices and one ownership-scoped appeal per resolved creator takedown case, including provenance-safe backfill notices for existing resolved cases.

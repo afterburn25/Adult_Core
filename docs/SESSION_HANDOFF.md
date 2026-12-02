@@ -1,3 +1,11 @@
+## Gate 3 exact-media performer consent scope handoff — 2026-12-01
+
+Branch `feat/gate3-performer-consent-scope` adds m34 after the original verification ledger and current m33 contract. New `performer_consent / verified` claims require the exact owning `content_id` and canonical current retained-media identity digest; revocation remains content-bound without requiring a stale digest. Migration does not bless legacy generic consent: it resets consent/human review and quarantines affected published content/media. Registry replay comparison retains scope atomically. Performer approval, publication, restoration and Entitlements all fail closed on absent/stale scope. Signed DB contract revision 13, setup/health, package inventory, focused tests and disposable fixtures are updated. Gate 3/all ten gates remain open for a contracted independently reviewed provider/official adapter, approved jurisdictional consent/withdrawal/retention policy, verified identity/age flows, real hosts and independent acceptance.
+
+Local evidence: `tests/verification_tests.php`, `tests/performer_consent_scope_tests.php` and related source-contract suites pass. The Windows host cannot run the symlink-dependent aggregate suite and lacks ext-zip; disposable MySQL/MariaDB, HTTP/video and package/signature evidence must pass in GitHub CI before merge.
+
+---
+
 ## Gate 5 creator takedown notice/appeal handoff — 2026-12-01
 
 Branch `feat/gate5-creator-notice-appeal` adds m33 notices/appeals after m32. Every retained/rejected creator takedown disposition atomically writes one bounded creator-visible notice; migration backfill uses generic outcome text rather than private historical notes. The owning active creator may submit one appeal. Moderators may uphold; only owner/admin may grant separate renewed review for retained `quarantined / pending` content. That outcome changes no case/content/media/performer/entitlement/delivery state, while rejected content remains ineligible and final restoration retains all independent checks. Setup, health, signed DB contract revision 12, source inventory, focused tests, disposable SQL/browser lifecycle and encrypted recovery are updated. Gate 5/all ten gates remain open pending approved jurisdictional policy, providers, hosts and independent acceptance.

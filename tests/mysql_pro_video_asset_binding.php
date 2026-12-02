@@ -10,6 +10,7 @@ use AdultCore\Pro\PrivateVideoDelivery;
 use AdultCore\Release\SourceHttpRequestLock;
 use AdultCore\Licensing\CajunWebClient;
 use AdultCore\Licensing\LicenseState;
+use AdultCore\Verification\PerformerConsentScope;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
     throw new RuntimeException('Disposable database confirmation required.');
@@ -53,9 +54,18 @@ try{
         requires_consent TINYINT NOT NULL,expected_performers INT NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_content_reports (content_id BIGINT UNSIGNED NOT NULL,
         status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
-    $pdo->exec("CREATE TABLE ac_performer_records (content_id BIGINT UNSIGNED NOT NULL,
+    $pdo->exec("CREATE TABLE ac_performer_records (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,content_id BIGINT UNSIGNED NOT NULL,
         review_status VARCHAR(20) NOT NULL,
         verified_at DATETIME NULL,consent_at DATETIME NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_schema_migrations (version VARCHAR(100) PRIMARY KEY,applied_at DATETIME NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m34_performer_consent_media_scope_v1',UTC_TIMESTAMP())");
+    $pdo->exec("CREATE TABLE ac_verification_receipts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        provider VARCHAR(40) NOT NULL,event_id VARCHAR(120) NOT NULL,claim_type VARCHAR(32) NOT NULL,
+        subject_id BIGINT UNSIGNED NOT NULL,decision VARCHAR(16) NOT NULL,reference_sha256 CHAR(64) NOT NULL,
+        occurred_at DATETIME NOT NULL,received_at DATETIME NOT NULL,UNIQUE KEY provider_event(provider,event_id)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_performer_consent_scopes (receipt_id BIGINT UNSIGNED PRIMARY KEY,
+        performer_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,
+        media_set_sha256 CHAR(64) NULL,created_at DATETIME NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_member_email_confirmations (
         user_id BIGINT UNSIGNED NOT NULL,confirmed_at DATETIME NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_age_verifications (
@@ -101,8 +111,22 @@ try{
     $pdo->exec("INSERT INTO ac_users VALUES (17,'member','active')");
     $pdo->exec("INSERT INTO ac_content VALUES
         (42,'Fixture <video>','published','members',NULL,'approved',1,1)");
-    $pdo->exec("INSERT INTO ac_performer_records VALUES
+    $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at) VALUES
         (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $performerId=(int)$pdo->lastInsertId();
+    $scopePerformer=static function(int $performer,string $event)use($pdo):void{
+        $scope=PerformerConsentScope::digestForContent($pdo,42);
+        if(!is_string($scope))throw new RuntimeException('Synthetic binding consent scope unavailable.');
+        $pdo->prepare("INSERT INTO ac_verification_receipts
+            (provider,event_id,claim_type,subject_id,decision,reference_sha256,occurred_at,received_at)
+            VALUES ('synthetic',?,'performer_consent',?,'verified',?,UTC_TIMESTAMP(),UTC_TIMESTAMP())")
+            ->execute([$event,$performer,hash('sha256',$event)]);
+        $receipt=(int)$pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO ac_performer_consent_scopes
+            (receipt_id,performer_id,content_id,media_set_sha256,created_at)
+            VALUES (?,?,42,?,UTC_TIMESTAMP())")->execute([$receipt,$performer,$scope]);
+    };
+    $scopePerformer($performerId,'binding_scope_0001');
     $pdo->exec("INSERT INTO ac_member_email_confirmations VALUES
         (17,UTC_TIMESTAMP())");
     $pdo->exec("INSERT INTO ac_age_verifications VALUES
@@ -247,7 +271,10 @@ try{
     $pdo->exec("INSERT INTO ac_age_verifications VALUES (17,UTC_TIMESTAMP(),NULL)");
     $pdo->exec("DELETE FROM ac_performer_records WHERE content_id=42");
     $denyDelivery('Withdrawn performer consent blocks video');
-    $pdo->exec("INSERT INTO ac_performer_records VALUES (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at)
+        VALUES (42,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $performerId=(int)$pdo->lastInsertId();
+    $scopePerformer($performerId,'binding_scope_0002');
     $pdo->exec("INSERT INTO ac_content_reports VALUES (42,'open')");
     $denyDelivery('Open abuse report blocks video');
     $pdo->exec("DELETE FROM ac_content_reports");
@@ -486,6 +513,7 @@ try{
     foreach ([
         'ac_purchase_intents','ac_payment_identities','ac_billing_events',
         'ac_member_password_resets','ac_age_verifications',
+        'ac_performer_consent_scopes','ac_verification_receipts','ac_schema_migrations',
         'ac_member_email_confirmations','ac_performer_records',
         'ac_content_reports','ac_content','ac_users',
         'ac_media','ac_installations',

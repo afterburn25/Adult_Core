@@ -74,8 +74,8 @@ $check(str_contains($member,'name="action" value="submit_takedown_appeal"')
 
 $check(str_contains($setup,'CreatorTakedownAppealSchema::migrate($pdo)')
     &&str_contains($health,'CreatorTakedownAppealSchema::VERSION')
-    &&($contract['revision']??null)===12
+    &&($contract['revision']??null)===13
     &&($contract['declared_migrations'][10]??null)===CreatorTakedownAppealSchema::VERSION,
-    'setup, health and signed database contract revision 12 append m33');
+    'setup, health and current signed database contract retain m33');
 
 echo "Passed {$checks} creator takedown notice and appeal boundary checks.\n";

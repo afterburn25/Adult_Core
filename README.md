@@ -1,3 +1,9 @@
+## Exact-media performer consent scope — Gate 3 development
+
+Additive m34 now requires an independently signed performer-consent grant to name the performer record's exact content and the canonical current retained-media identity set. Changed media invalidates the scope; performer review, first publication, restoration and every member delivery check fail closed until a newer provider assertion and the separate human/final decisions are completed. Legacy unscoped consent is deliberately returned to pending/quarantine during migration. This is an internal provider-neutral boundary, not a contracted provider or legal approval. See `docs/PERFORMER_CONSENT_SCOPE.md`; Gate 3 and all ten commercial gates remain open.
+
+---
+
 ## Creator takedown notices and appeals — Gate 5 development
 
 Resolved creator-requested whole-content takedowns now atomically retain a bounded creator-visible notice. The owning active local creator may submit one private appeal; moderators may uphold it, while only an owner/admin may grant a separate renewed review for retained content that is still quarantined and pending. A review grant changes no case, content, media, performer, entitlement or delivery state; rejected content remains ineligible, and final restoration still rechecks every existing safety boundary. See `docs/CREATOR_TAKEDOWN_APPEALS.md`. Approved jurisdictional policy, providers, real-host operations and independent acceptance remain missing, so Gate 5 and all ten commercial gates remain open.

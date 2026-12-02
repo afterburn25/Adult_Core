@@ -40,6 +40,8 @@ if ($report['workstreams'][0]['status']!=='external_acceptance_pending'
 // confuse local safety checks with external commercial signoff.
 if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU staging audit')
     || !str_contains($report['workstreams'][1]['implemented'],'proxy-loopback refusal')
+    || !str_contains($report['workstreams'][2]['implemented'],'exact retained-media consent scopes')
+    || !str_contains($report['workstreams'][2]['remaining'],'official adapter')
     || !str_contains($report['workstreams'][5]['implemented'],'signed receipt audit')
     || !str_contains($report['workstreams'][5]['implemented'],'native authorized Pro member-gallery player')
     || !str_contains($report['workstreams'][5]['implemented'],'fail-closed drain marker')

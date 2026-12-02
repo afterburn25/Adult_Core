@@ -33,8 +33,8 @@ final class ReleaseMilestones
             [
                 'id'=>3, 'name'=>'Age verification and performer consent',
                 'status'=>'incomplete',
-                'implemented'=>'Signed verification event format, replay-resistant receipt storage, default-deny performer roster and consent predicates.',
-                'remaining'=>'Contracted real provider, verified age/identity flows, jurisdiction policies, independent consent/record retention audit.',
+                'implemented'=>'Signed verification event format, replay-resistant receipt storage, default-deny performer roster and consent predicates, plus exact retained-media consent scopes that are rechecked for human approval, publication, restoration and delivery.',
+                'remaining'=>'Contracted independently reviewed provider and official adapter, verified member age/identity flows, approved jurisdictional consent/withdrawal/retention policy, real-host exercises and independent consent/record audit.',
                 'needs_external'=>true,
             ],
             [

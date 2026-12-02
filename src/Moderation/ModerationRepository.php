@@ -8,6 +8,7 @@ use AdultCore\Auth\RolePolicy;
 use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Media\PrivateMedia;
 use AdultCore\Creator\CreatorVideoReview;
+use AdultCore\Verification\PerformerConsentScope;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -254,6 +255,8 @@ final class ModerationRepository
                 || $record['verified_at']===null || $record['consent_at']===null) {
                 throw new RuntimeException('Complete pending performer evidence is required.');
             }
+            if(!PerformerConsentScope::performerCovered($this->pdo,$performerId,$contentId))
+                throw new RuntimeException('Performer consent does not cover the current media set.');
             $q=$this->pdo->prepare("SELECT 1 FROM ac_creator_takedown_cases
                 WHERE content_id=? AND status='open' AND active_token=1 LIMIT 1");
             $q->execute([$contentId]);
@@ -341,6 +344,8 @@ final class ModerationRepository
                 || $record['verified_at']===null || $record['consent_at']===null) {
                 throw new RuntimeException('Complete pending quarantined performer evidence is required.');
             }
+            if(!PerformerConsentScope::performerCovered($this->pdo,$performerId,$contentId))
+                throw new RuntimeException('Performer consent does not cover the current media set.');
             $this->assertRestorationCasesClear($contentId);
             $this->pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")
                 ->execute([$performerId]);
@@ -497,6 +502,8 @@ final class ModerationRepository
             if (!$complete) {
                 throw new RuntimeException('Every declared performer requires verified, consented human approval.');
             }
+            if(!PerformerConsentScope::contentCovered($this->pdo,$contentId))
+                throw new RuntimeException('Every declared performer consent must cover the current media set.');
             $q=$this->pdo->prepare("UPDATE ac_content SET status='published',visibility=?,review_status='approved'
                 WHERE id=? AND status='draft' AND visibility='private' AND review_status='pending' AND title=?");
             $q->execute([$visibility,$contentId,$expectedTitle]);
@@ -628,6 +635,8 @@ final class ModerationRepository
             if (!$complete) {
                 throw new RuntimeException('Every declared performer requires renewed verified, consented human approval.');
             }
+            if(!PerformerConsentScope::contentCovered($this->pdo,$contentId))
+                throw new RuntimeException('Every renewed performer consent must cover the current media set.');
             $q=$this->pdo->prepare("UPDATE ac_content SET status='published',review_status='approved'
                 WHERE id=? AND status='quarantined' AND visibility=? AND review_status='pending' AND title=?");
             $q->execute([$contentId,$expectedVisibility,$expectedTitle]);

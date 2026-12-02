@@ -10,6 +10,7 @@ use AdultCore\Database\Connection;
 use AdultCore\Creator\CreatorTakedownCases;
 use AdultCore\Creator\CreatorTakedownSchema;
 use AdultCore\Creator\CreatorTakedownAppeals;
+use AdultCore\Verification\PerformerConsentScope;
 use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Creator\CreatorVideoIntake;
 use AdultCore\Creator\CreatorVideoSchema;
@@ -114,7 +115,8 @@ final class ModerationController
             return;
         }
         try {
-            $record=(new ModerationRepository(Connection::open($this->root)))
+            $pdo=Connection::open($this->root);
+            $record=(new ModerationRepository($pdo))
                 ->privateDraftDetail((int)$match[1]);
             if ($record===null) {
                 $this->render(404,'Not found','<p>Private draft unavailable.</p>');
@@ -157,10 +159,13 @@ final class ModerationController
             $html.='</ul></section><section class="panel"><h2>Performer evidence status</h2>'
                 .'<p>These are review-state indicators only, never proof of independent consent.</p><ul>';
             foreach ($record['performers'] as $performer) {
+                $scopeCurrent=PerformerConsentScope::performerCovered(
+                    $pdo,(int)$performer['id'],(int)$record['content']['id']);
                 $html.='<li>Record #'.(int)$performer['id'].' · '
                     .self::e((string)$performer['review_status'])
                     .' · Identity: '.($performer['verified_at']===null?'Pending':'Assertion recorded')
                     .' · Consent: '.($performer['consent_at']===null?'Pending':'Assertion recorded')
+                    .' · Media scope: '.($scopeCurrent?'Current':'Missing or stale')
                     .'</li>';
             }
             $html.='</ul></section><section class="panel"><h2>Private decision history</h2>'
@@ -406,6 +411,7 @@ final class ModerationController
                 'An open creator takedown blocks approval.',
                 'Invalid performer record.','Pending performer record not found.',
                 'Complete pending performer evidence is required.',
+                'Performer consent does not cover the current media set.',
                 'Owner or administrator publication permission required.',
                 'Invalid controlled publication request.',
                 'Private draft changed or is not eligible for first publication.',
@@ -421,6 +427,7 @@ final class ModerationController
                 'Every gallery video requires current scan, binding and human approval.',
                 'A complete declared performer roster is required.',
                 'Every declared performer requires verified, consented human approval.',
+                'Every declared performer consent must cover the current media set.',
                 'Pending quarantined image not found.',
                 'Pending quarantined performer record not found.',
                 'Complete pending quarantined performer evidence is required.',
@@ -432,6 +439,7 @@ final class ModerationController
                 'Open safety reports block restoration.',
                 'Every quarantined image requires current scan and renewed human approval.',
                 'Every declared performer requires renewed verified, consented human approval.',
+                'Every renewed performer consent must cover the current media set.',
                 'An active or retained creator takedown blocks restoration.',
                 'Invalid restoration image queue cursor.',
                 'Invalid private video review.',
@@ -1148,9 +1156,11 @@ final class ModerationController
             .'<table class="page-table"><thead><tr><th>Record ID</th><th>Content ID</th><th>Identity</th><th>Consent</th><th>Review</th><th>Human approval</th></tr></thead><tbody>';
         foreach ($performers['items'] as $record) {
             $performerId=(int)$record['id'];
-            $html.='<tr><td>'.$performerId.'</td><td>'.(int)$record['content_id'].'</td><td>'.($record['verified_at']===null?'Pending':'Assertion received').'</td><td>'.($record['consent_at']===null?'Pending':'Assertion received').'</td><td>'.self::e((string)$record['review_status']).'</td><td>';
+            $scopeCurrent=PerformerConsentScope::performerCovered($pdo,$performerId,(int)$record['content_id']);
+            $html.='<tr><td>'.$performerId.'</td><td>'.(int)$record['content_id'].'</td><td>'.($record['verified_at']===null?'Pending':'Assertion received').'</td><td>'.($record['consent_at']===null?'Pending':'Assertion received').' · '.($scopeCurrent?'Scope current':'Scope missing/stale').'</td><td>'.self::e((string)$record['review_status']).'</td><td>';
             if ($record['review_status']==='pending' && $record['verified_at']!==null
                 && $record['consent_at']!==null
+                && $scopeCurrent
                 && RolePolicy::allows($this->currentRole,'content.publish')) {
                 $performerAction=$record['content_status']==='quarantined'
                     && in_array($record['content_visibility'],['members','paid'],true)

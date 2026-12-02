@@ -40,6 +40,7 @@ use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
+use AdultCore\Verification\PerformerConsentScopeSchema;
 use PDO;
 
 /**
@@ -111,6 +112,7 @@ final class SiteHealth
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,
             VerificationSchema::VERSION,
+            PerformerConsentScopeSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);
