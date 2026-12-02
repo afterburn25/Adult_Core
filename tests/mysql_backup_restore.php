@@ -398,9 +398,9 @@ try{
         && $beforeFeedback[1]['decision']==='changes',
         'Revision-bound private feedback snapshots exist before encrypted backup');
     verifyRecovery(is_array($beforeCreatorRecovery)
-        && count($beforeCreatorRecovery['drafts'])===3
-        && count($beforeCreatorRecovery['events'])===6
-        && count($review->queue($ownerId))===1,
+        && count($beforeCreatorRecovery['drafts'])===4
+        && count($beforeCreatorRecovery['events'])===7
+        && count($review->queue($ownerId))===2,
         'Local creator private text states and numeric review event history seeded');
     $localSafety=new LocalMemberSafety($pdo);
     verifyRecovery($localSafety->change($ownerId,$memberId,'suspend','pending',
