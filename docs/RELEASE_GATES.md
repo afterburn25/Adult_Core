@@ -1,3 +1,8 @@
+## Gate 1 remains open for six-SKU monthly and annual licensing — 2026-12-01
+
+Adult_Core code now recognizes Lite/Pro × one-time/monthly/annual while preserving one package and all four prior SKU identities. This is local contract and simulator progress only. Gate 1 still requires owner-configured Cajun Web Pro products and prices, six real staging grants, exact SKU/domain negatives, monthly and annual sandbox checkout/renewal/failure/cancellation/paid-through restoration, safe plan switching, same-package install/upgrade evidence and independent commercial/security review. No live product, charge, message, deployment or publication is authorized. All ten commercial gates remain OPEN.
+---
+
 ## Installed billing lifecycle storage is internal Gate 4 evidence — 2026-12-01
 
 m35 installs the existing provider-neutral verified-event, payment-identity, purchase, subscription and cancellation ledgers through normal setup and includes them in health, signed migration, package and recovery evidence. It remains default-off and creates no processor connection, checkout, price, membership or entitlement. An approved adult-content-compatible processor, reviewed official adapter, real refund/chargeback/settlement/reconciliation exercises, real-host acceptance and independent signoff remain absent. Gate 4 and all ten commercial gates remain OPEN.

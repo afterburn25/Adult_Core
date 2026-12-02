@@ -1,3 +1,8 @@
+## ADR — six exact Adult_Core products over generic Cajun Web Pro cadence — 2026-12-01
+
+Keep Adult_Core explicit and Cajun Web Pro generic. Adult_Core recognizes only Lite/Pro × one-time/monthly/annual product-bound SKUs because it must derive a trusted edition and term before database work. Cajun Web Pro owns reusable `once`/`month`/`year` software-product cadence, configured prices, subscription consent, paid-through entitlement and renewal state for present and future software. Do not parse SKU suffixes, duplicate issuer/payment logic, create separate installers or silently mutate existing licenses. Same-edition key replacement may change plan but does not cancel prior billing; cross-edition changes still require the guarded in-place upgrade. A future true plan switch must retain source/target products, paid-through rights and terminal predecessor billing evidence.
+---
+
 ## Decision: install provider-neutral billing storage without activating commerce — 2026-12-01
 
 Billing replay, ownership, purchase, subscription and cancellation invariants cannot be operationally exercised if their tables exist only in isolated tests. m35 therefore provisions the existing ledgers through normal Admin Setup and makes their migration marker part of site health and the signed database contract. The migration deliberately does not create a route, credential, price, membership or entitlement: only a separately reviewed provider adapter may authenticate external evidence and invoke trusted projections. Ambiguous cancellation dispatch remains reserved for reconciliation rather than automatic retry. This advances Gate 4 installation evidence without selecting a processor or claiming financial acceptance.

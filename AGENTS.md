@@ -1,3 +1,8 @@
+## Current commercial Gate 1 licensing boundary — 2026-12-01
+
+Adult_Core uses one universal package and recognizes exactly six product-bound Cajun Web Pro contracts: Lite/Pro × `once`/`month`/`year`. Preserve every existing SKU, key, signed receipt, installation, domain and database row. The verified key selects edition and term; never infer either from a suffix, price, host type or browser input. Annual billing remains generic Cajun Web Pro software-commerce behavior, not Adult_Core payment code. Same-edition key replacement may change term but never cancels the predecessor subscription; Lite→Pro remains the guarded edition-upgrade workflow. Keep real monthly and annual checkout, renewal, failed-payment, cancellation, paid-through restoration, switching and six-key staging acceptance open under Gate 1 until separately authorized merchant/host evidence exists. No price, live product, charge, message, deployment or second package is authorized.
+---
+
 ## Current Gate 4 installed billing lifecycle boundary — 2026-12-01
 
 Additive m35 installs the existing provider-neutral billing ledgers through normal Admin Setup: verified-event replay protection, payment-identity ownership, one-time purchase attempts, subscription contracts/periods, member cancellation requests and cancellation dispatch reservations. Preserve default-off behavior, authenticated provider evidence before projection, fail-closed entitlements, irreversible terminal failures and reconciliation after ambiguous dispatch. Never add browser-callable trusted projections, embed processor credentials, enable checkout, or claim processor/financial acceptance. Signed DB contract revision is 14. Gate 4 and all ten commercial gates remain open.

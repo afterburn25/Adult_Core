@@ -1,3 +1,8 @@
+## Commercial Gate 1 annual licensing expansion — development
+
+The single Adult_Core package now has six exact planned Cajun Web Pro contracts: Lite/Pro × one-time/monthly/annual. Code-side resolution, signed local state, same-edition term replacement, administrator presentation, staging audit and package-matrix work are in progress on `codex/gate1-adult-core-six-skus-20261201`. Remaining Gate 1 work is external and cross-repository: generic future-product policy attachment, variant/shared-release relationships, safe month/year/once switching, monthly and annual sandbox payment lifecycle, six real staging keys, package/install/upgrade evidence and independent security/commercial acceptance. Do not create live products, invent prices, charge cards, send customers, deploy or claim Gate 1 closed from simulator evidence.
+---
+
 ## Gate 4 installed billing lifecycle storage — 2026-12-01
 
 Additive m35 makes the existing provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers part of normal Admin Setup, site health, signed database-contract review, distribution and recovery tests. The storage is deliberately default-off and grants nothing by installation. Remaining Gate 4 work is external and operational: select an approved adult-content-compatible processor, review its official signed adapter, implement checkout/customer authentication, exercise sandbox and production refunds/chargebacks/settlement/reconciliation, validate real hosts and obtain independent acceptance. Gate 4 and all ten gates remain open.

@@ -202,7 +202,7 @@ try {
         )))->install($inputs, 'lite');
         throw new RuntimeException('Duplicate vendor product grants were accepted.');
     } catch (RuntimeException $error) {
-        if (!str_contains($error->getMessage(), 'multiple editions')) throw $error;
+        if (!str_contains($error->getMessage(), 'multiple products')) throw $error;
     }
     Schema::assertFresh($pdo);
     if (is_file($root.'/config/license.php') || is_file($root.'/storage/install-state.json')) {
@@ -210,7 +210,7 @@ try {
     }
 
     // Mixed success and temporary issuer failure must not create any schema.
-    // Product uniqueness is unverified until all four SKU checks complete.
+    // Product uniqueness is unverified until all six SKU checks complete.
     try {
         (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
             static function (string $body): array {
@@ -3392,6 +3392,33 @@ try {
     if(!mkdir($signedDbTmp,0700))throw new RuntimeException('Cannot create isolated signed DB fixture.');
     try{
         $baselineVersion=trim((string)file_get_contents(dirname(__DIR__).'/VERSION'));
+        if(!preg_match('/^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/D',$baselineVersion,$baselineParts)){
+            throw new RuntimeException('Cannot derive a newer synthetic signed candidate version.');
+        }
+        $incrementDecimal=static function(string $digits):string{
+            $digits=ltrim($digits,'0');if($digits==='')$digits='0';
+            $characters=str_split($digits);
+            for($i=count($characters)-1;$i>=0;$i--){
+                if($characters[$i]!=='9'){
+                    $characters[$i]=chr(ord($characters[$i])+1);
+                    return implode('',$characters);
+                }
+                $characters[$i]='0';
+            }
+            return '1'.implode('',$characters);
+        };
+        foreach([['0','1'],['0009','10'],['9223372036854775807','9223372036854775808'],
+            ['999999999999999999999999','1000000000000000000000000']] as [$input,$expected]){
+            if($incrementDecimal($input)!==$expected){
+                throw new RuntimeException('Synthetic candidate decimal increment is not overflow safe.');
+            }
+        }
+        $syntheticCandidateVersion=$baselineParts[1].'.'.$baselineParts[2].'.'.
+            $incrementDecimal($baselineParts[3]).'-dev';
+        if(!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/D',$syntheticCandidateVersion)
+            ||!version_compare($syntheticCandidateVersion,$baselineVersion,'>')){
+            throw new RuntimeException('Derived signed candidate version is not strictly newer than its baseline.');
+        }
         file_put_contents($root.'/VERSION',$baselineVersion."\n");
         $dbPolicy=static function(int $revision,array $ids):string{
             return json_encode(['format'=>'adult-core-db-contract-v1',
@@ -3410,7 +3437,7 @@ try {
             SignedCandidateDbContract::CONTRACT_PATH=>$dbPolicy(1,[]),
         ];
         $newSource=$sources;
-        $newSource['VERSION']="0.8.13-dev\n";
+        $newSource['VERSION']=$syntheticCandidateVersion."\n";
         $oldZip=$signedDbTmp.'/previous.zip';
         $newZip=$signedDbTmp.'/candidate.zip';
         $pack=static function(string $archive,array $entries):void{
@@ -3469,7 +3496,7 @@ try {
             throw new RuntimeException('Cannot prepare installed signed source fixture.');
         }
         $runtimeNew=$runtimeOld;
-        $runtimeNew['VERSION']="0.8.13-dev\n";
+        $runtimeNew['VERSION']=$syntheticCandidateVersion."\n";
         $pack($oldZip,$runtimeOld);
         $pack($newZip,$runtimeNew);
         $runtimeOldManifest=SourceArchive::manifestJson($oldZip);
@@ -3674,13 +3701,13 @@ try {
 
     // Upgrade the original installation in place, preserving real MySQL content,
     // themes, members and moderation history, with fault-injected rollback first.
-    $proKey='PRO-MONTH-2026-TEST';
+    $proKey='PRO-YEAR-2026-TEST';
     $proClient=new \AdultCore\Licensing\CajunWebClient(
         static function(string $request)use($proKey):array{
             $payload=json_decode($request,true,8,JSON_THROW_ON_ERROR);
             $allowed=($payload['license_key']??null)===$proKey
                 &&($payload['domain']??null)==='127.0.0.1'
-                &&($payload['product_id']??null)===\AdultCore\Licensing\CajunWebClient::SKU_PRO_MONTH;
+                &&($payload['product_id']??null)===\AdultCore\Licensing\CajunWebClient::SKU_PRO_YEAR;
             return ['status'=>200,'body'=>json_encode(['authorized'=>$allowed],JSON_THROW_ON_ERROR)];
         }
     );
@@ -3809,7 +3836,7 @@ try {
     $newLicense=(new \AdultCore\Licensing\LicenseManager($root))->config();
     if ($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'
         || ($newLicense['edition']??null)!=='pro'
-        || ($newLicense['term']??null)!=='month'
+        || ($newLicense['term']??null)!=='year'
         || (new InstallationGate($root))->status()!==InstallationGate::READY
         || is_file($root.'/storage/.edition-upgrade-pending')
         || is_dir($root.'/storage/.edition-upgrade-backup')) {

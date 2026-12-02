@@ -135,8 +135,11 @@ def main():
             ensure('Licensed admin configuration accessible', code == 200 and 'SOFTWARE-ADULT-CORE' in license_page)
             ensure('License key is never shown on admin page', 'ABCD-EF12-3456-7890' not in license_page)
             ensure('License replacement makes billing cancellation responsibilities explicit',
-                   'does not cancel an existing monthly subscription' in license_page
+                   'does not cancel an existing monthly or annual subscription' in license_page
                    and 'temporary link to the main site' in license_page)
+            ensure('Annual license term and recurring-billing boundary are shown to administrators',
+                   'Annual subscription' in license_page
+                   and 'Renewals, the paid-through date, cancellation and failed-payment recovery are managed exclusively by Cajun Web Pro' in license_page)
             license_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"', license_page)
             ensure('License changes require CSRF', license_csrf is not None)
             ensure('Manual issuer check is a separate CSRF-protected POST',

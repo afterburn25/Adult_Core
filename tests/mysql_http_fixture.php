@@ -413,7 +413,7 @@ if ($proFixture && ($host!=='127.0.0.1'||$name!=='adultcore_ci'
     ||!in_array($port,[3306,3307],true))) {
     throw new RuntimeException('Pro browser fixture requires local disposable CI database.');
 }
-$sku=$proFixture?\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE:\AdultCore\Licensing\CajunWebClient::SKU_LITE_ONCE;
+$sku=$proFixture?\AdultCore\Licensing\CajunWebClient::SKU_PRO_ONCE:\AdultCore\Licensing\CajunWebClient::SKU_LITE_YEAR;
 (new InstallService($root, new \AdultCore\Licensing\CajunWebClient(
         static function (string $body) use ($sku): array {
             $payload = json_decode($body, true, 8, JSON_THROW_ON_ERROR);

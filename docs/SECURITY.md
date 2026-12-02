@@ -1,3 +1,8 @@
+## Six-SKU annual licensing security boundary — 2026-12-01
+
+Annual support adds two exact product identities; it does not add payment handling to Adult_Core. Exhaustive install-time resolution must receive conclusive answers for all six products and reject ambiguity, transient competitors, wrong domain, expired paid-through state and cross-edition replacement. Existing signed key/SKU/domain receipts remain unchanged. An annual key receives the same hourly validation, explicit-denial behavior and bounded outage grace as monthly and one-time keys. Replacing an installed key cannot cancel the old subscription, and simulator/staging-report success is not gateway, merchant or production evidence. Real monthly/annual failure, cancellation, restoration and plan-switch acceptance remain Gate 1 blockers.
+---
+
 ## Creator takedown notice and appeal boundary — 2026-12-01
 
 m33 atomically binds one creator-visible notice to each resolved takedown and permits one appeal only from the confirmed, active local creator who owns the case. Member and moderation actions recheck authorization under locks, use CSRF-protected private no-store pages, bound text to 10–1000 bytes and escape rendering. Moderators cannot grant renewed review; owner/admin may do so only for retained `quarantined / pending` content. The outcome never changes delivery or evidence state, rejected content stays closed, and later restoration retains every independent safety check. Existing private resolution notes are not copied into backfilled notices. This is internal control evidence, not approved jurisdictional/legal or host acceptance.

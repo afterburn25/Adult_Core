@@ -41,15 +41,19 @@ final class CwpStagingAudit
      */
     public static function summarizeReports(array $reports): array
     {
-        if (count($reports)>4 || !array_is_list($reports)) throw new InvalidArgumentException('Supply up to four distinct audit reports.');
         $products=CajunWebClient::products();
+        $productCount=count($products);
+        $expectedCalls=$productCount+1;
+        if (count($reports)>$productCount || !array_is_list($reports)) {
+            throw new InvalidArgumentException('Supply no more than one distinct audit report per recognized product.');
+        }
         $bySku=[];
         foreach ($reports as $report) {
             if (!is_array($report) || count($report)!==7
                 || !is_string($report['sku']??null)
                 || !isset($products[$report['sku']])
                 || isset($bySku[$report['sku']])
-                || ($report['api_calls']??null)!==5) {
+                || ($report['api_calls']??null)!==$expectedCalls) {
                 throw new InvalidArgumentException('Malformed or duplicate audit report.');
             }
             // Locally generated timestamps cannot authenticate the issuer,
@@ -75,7 +79,7 @@ final class CwpStagingAudit
             $checks=$report['checks'];
             $other=$checks['other_products']??null;
             $expectedOther=array_diff_key($products,[$sku=>true]);
-            if (!is_array($other) || count($other)!==3 || array_diff_key($other,$expectedOther)!==[]
+            if (!is_array($other) || count($other)!==($productCount-1) || array_diff_key($other,$expectedOther)!==[]
                 || array_diff_key($expectedOther,$other)!==[]) {
                 throw new InvalidArgumentException('Missing or invalid competing SKU controls.');
             }
@@ -95,11 +99,11 @@ final class CwpStagingAudit
         $outcomes=[];
         foreach ($products as $sku=>$identity) $outcomes[$sku]=$bySku[$sku]??'missing';
         return [
-            'schema'=>'cwp-staging-report-review-v2',
+            'schema'=>'cwp-staging-report-review-v3',
             'products'=>$outcomes,
-            'all_reports_recent'=>count($bySku)===4,
+            'all_reports_recent'=>count($bySku)===$productCount,
             'issuer_time_authenticated'=>false,
-            'all_reported_checks_passed'=>count($bySku)===4&&!in_array('failed',$outcomes,true)&&!in_array('inconclusive',$outcomes,true),
+            'all_reported_checks_passed'=>count($bySku)===$productCount&&!in_array('failed',$outcomes,true)&&!in_array('inconclusive',$outcomes,true),
             'issuer_evidence_authenticated'=>false,
             'billing_lifecycle_verified'=>false,
             'production_ready'=>false,
@@ -164,21 +168,21 @@ final class CwpStagingAudit
     }
 
     /**
-     * Five bounded read-only validations, never a card charge or customer mutation.
+     * Seven bounded read-only validations, never a card charge or customer mutation.
      * Caller must ensure the negative domain is not independently licensed.
      * @return array{outcome:string,sku:string,edition:string,term:string,checked_at:string,checks:array<string,mixed>,api_calls:int}
      */
     public static function run(CajunWebClient $client, #[\SensitiveParameter] string $key, string $domain, string $sku): array
     {
         $identity = CajunWebClient::identity($sku);
-        if ($identity === null) throw new InvalidArgumentException('Choose one of the four Adult_Core license products.');
+        if ($identity === null) throw new InvalidArgumentException('Choose one of the six Adult_Core license products.');
         $domain = CajunWebClient::domain($domain);
         if ($domain === self::NEGATIVE_DOMAIN) throw new InvalidArgumentException('The requested domain must not be the negative-test domain.');
         $key = CajunWebClient::key($key);
         // A single negative cross-product check is insufficient: the key
-        // might also be granted one of the two other Lite/Pro products.
-        // Check all four exact SKUs and the independent domain-negative control.
-        // Five bounded calls fit the issuer's ten-per-minute/IP default limit
+        // might also be granted one of the other Lite/Pro products.
+        // Check all six exact SKUs and the independent domain-negative control.
+        // Seven bounded calls fit the issuer's ten-per-minute/IP default limit
         // when operators avoid concurrent or repeated audit invocations.
         $checks = ['correct_product_domain' => $client->validate($key, $domain, $sku)];
         $otherProducts = [];

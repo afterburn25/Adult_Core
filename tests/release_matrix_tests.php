@@ -38,7 +38,7 @@ if ($report['workstreams'][0]['status']!=='external_acceptance_pending'
 }
 // Current implementation reports must not hide merged CI evidence or
 // confuse local safety checks with external commercial signoff.
-if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU staging audit')
+if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU staging audit')
     || !str_contains($report['workstreams'][1]['implemented'],'proxy-loopback refusal')
     || !str_contains($report['workstreams'][2]['implemented'],'exact retained-media consent scopes')
     || !str_contains($report['workstreams'][2]['remaining'],'official adapter')
