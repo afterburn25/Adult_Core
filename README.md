@@ -42,11 +42,11 @@ Creator-owned private drafts and quarantined prior publications now require an o
 
 ---
 
-## Same-topology executable file lifecycle — Gate 9 development
+## Managed executable file and directory lifecycle — Gate 9 development
 
-The prepared journal now has an executable add/replace/remove path in addition to its restricted static path. `forward-executable-step`, `rollback-executable-step` and `finalize-executable-transition` must run from the independently verified private baseline stage, perform exactly one signed runtime file operation, keep VERSION last and retain maintenance until a separate operator reopen. File additions/removals are accepted only when the old and new signed runtime directory sets are identical; new or retired directories fail closed. The actions require explicit source-serving-stop and manual database-compatibility-review acknowledgments and refuse database-contract changes and database-sensitive source paths.
+The prepared journal has an executable add/replace/remove path in addition to its restricted static path. `forward-executable-step`, `rollback-executable-step` and `finalize-executable-transition` must run from the independently verified private baseline stage and perform exactly one plan-v3 operation: create managed directories parent-first, add/replace files, remove files, retire empty directories child-first, then commit VERSION last. Rollback follows the exact inverse order. Managed directories use fixed mode 0755, safe parent ownership and the source-owner POSIX process identity. Maintenance remains active until a separate operator reopen. The actions require explicit source-serving-stop and manual database-compatibility-review acknowledgments and refuse database-contract changes and database-sensitive source paths.
 
-This is authenticated process-interruption recovery implementation evidence, not production quiescence, power-loss certification or a migration system. The reports keep independent source/filesystem serving, database writers, external Pro workers, schema compatibility, database rollback and production readiness false. Directory lifecycle, migrations, real cPanel/VPS recovery drills and independent acceptance remain open; Gate 9 and all ten commercial gates remain open. See `docs/SIGNED_RUNTIME_TRANSITION.md`.
+This is authenticated process-interruption recovery implementation evidence, not production quiescence, power-loss certification or a migration system. Reports keep independent source/filesystem serving, database writers, external Pro workers, schema compatibility, database rollback and production readiness false. Migration-bearing activation, real cPanel/VPS recovery drills and independent acceptance remain open; Gate 9 and all ten commercial gates remain open. See `docs/SIGNED_RUNTIME_TRANSITION.md`.
 
 ---
 

@@ -152,14 +152,16 @@ try {
     $plan=$report['transition_plan'];
     $ops=$plan['operations'];
     $byPath=array_column($ops,null,'path');
-    $check($plan['schema']==='adult-core-source-transition-plan-v2'
+    $check($plan['schema']==='adult-core-source-transition-plan-v3'
         &&$plan['execution_authorized']===false
         &&$plan['baseline_manifest_sha256']===hash('sha256',$oldJson)
         &&$plan['candidate_manifest_sha256']===hash('sha256',$newJson),
         'Plan binds both independently signed manifests and grants no execution');
     $oldHashes=array_column($previous['files'],'sha256','path');
     $newHashes=array_column(SourceArchive::verifiedInventory($candidate,$newJson,$newSig,$trusted)['files'],'sha256','path');
-    $check(count($ops)===count($report['would_add'])+count($report['would_replace'])+count($report['would_remove'])
+    $check(count($ops)===count($report['would_add'])+count($report['would_replace'])
+            +count($report['would_remove'])+count($report['would_create_directories'])
+            +count($report['would_remove_directories'])
         &&$byPath['public/assets/preflight-new.css']['operation']==='add'
         &&$byPath['public/assets/preflight-new.css']['before_sha256']===null
         &&$byPath['public/assets/preflight-new.css']['after_sha256']===$newHashes['public/assets/preflight-new.css']
@@ -972,9 +974,8 @@ try {
         &&file_get_contents($installed.'/config/license.php')===$customerBefore,
         'Finalized executable replacement reopens only after explicit maintenance end and preserves customer config');
 
-    // Directory ownership and mode have no signed lifecycle representation
-    // yet, so even a valid signed candidate must fail closed before execution
-    // when it introduces a runtime directory.
+    // The v3 plan represents managed directory creation explicitly, with the
+    // fixed protocol mode and inverse bound ahead of its first file addition.
     $topologyZip=$tmp.'/new-directory-candidate.zip';copy($executableZip,$topologyZip);
     $zip=new ZipArchive();
     if($zip->open($topologyZip)!==true)throw new RuntimeException('Topology fixture ZIP missing.');
@@ -987,10 +988,19 @@ try {
     openssl_sign($topologyJson,$topologySigBytes,$key,OPENSSL_ALGO_SHA256);
     $topologySig=base64_encode($topologySigBytes);$topologyStage=$tmp.'/topology-stage';
     SourceStage::prepare($installed,$topologyZip,$topologyJson,$topologySig,$trusted,$topologyStage);
-    $reject(static fn()=>SourceUpdatePreflight::inspect(
+    $topologyPreflight=SourceUpdatePreflight::inspect(
         $installed,$topologyStage,$executableZip,$execJson,$execSig,
         $topologyZip,$topologyJson,$topologySig,$trusted
-    ),'Signed executable candidate cannot introduce unauthenticated directory lifecycle');
+    );
+    $topologyOperations=array_column($topologyPreflight['transition_plan']['operations'],null,'path');
+    $check($topologyPreflight['would_create_directories']===['src/NewTopology']
+        &&$topologyPreflight['would_remove_directories']===[]
+        &&$topologyOperations['src/NewTopology']['operation']==='create_directory'
+        &&$topologyOperations['src/NewTopology']['directory_mode']===0755
+        &&$topologyOperations['src/NewTopology']['inverse']==='remove_created_directory'
+        &&array_search('src/NewTopology',$topologyPreflight['transition_plan']['rollback_order'],true)
+            >array_search('src/NewTopology/Example.php',$topologyPreflight['transition_plan']['rollback_order'],true),
+        'Plan v3 binds managed directory creation before its file and reverses file first');
 
     // File additions and removals are durable only under identical signed
     // directory topology. Exercise an interrupted mixed lifecycle prefix,
@@ -1019,7 +1029,7 @@ try {
         &&$lifecycleOperations['src/Support/SiteHealth.php']['operation']==='remove'
         &&$lifecycleOperations['src/Support/SiteHealth.php']['after_sha256']===null
         &&$lifecycleOperations['src/Support/SiteHealth.php']['inverse']==='restore_removed_file',
-        'Plan v2 binds exact signed file addition, removal and removed-file inverse');
+        'Plan v3 binds exact signed file addition, removal and removed-file inverse');
     $lifecycleRecovery=SourceRollbackReadiness::inspect(
         $installed,$execStage,$lifecycleStage,$executableZip,$execJson,$execSig,
         $lifecycleZip,$lifecycleJson,$lifecycleSig,$trusted
@@ -1116,6 +1126,200 @@ try {
         &&!file_exists($installed.'/src/Support/SiteHealth.php')
         &&file_get_contents($installed.'/config/license.php')===$customerBefore,
         'Finalized file lifecycle reopens only after explicit maintenance end and preserves customer config');
+
+    // Build a signed baseline with one protocol-owned directory, then move to
+    // a candidate that creates a different directory and retires the old one.
+    // This exercises real journal prefixes, rollback and VERSION-last commit.
+    $directoryBaselineZip=$tmp.'/directory-baseline.zip';copy($lifecycleZip,$directoryBaselineZip);
+    $legacyBytes="<?php\n\ndeclare(strict_types=1);\n\nfinal class RetiredDirectoryFixture {}\n";
+    $zip=new ZipArchive();
+    if($zip->open($directoryBaselineZip)!==true)throw new RuntimeException('Directory baseline ZIP missing.');
+    $zip->addFromString('src/RetireFixture/Legacy.php',$legacyBytes);
+    $zip->setExternalAttributesName('src/RetireFixture/Legacy.php',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->close();
+    $directoryBaselineJson=SourceArchive::manifestJson($directoryBaselineZip);
+    openssl_sign($directoryBaselineJson,$directoryBaselineSigBytes,$key,OPENSSL_ALGO_SHA256);
+    $directoryBaselineSig=base64_encode($directoryBaselineSigBytes);
+    $directoryBaselineStage=$tmp.'/directory-baseline-stage';
+    SourceStage::prepare($installed,$directoryBaselineZip,$directoryBaselineJson,
+        $directoryBaselineSig,$trusted,$directoryBaselineStage);
+    if(!mkdir($installed.'/src/RetireFixture',0755)||!chmod($installed.'/src/RetireFixture',0755)
+        ||file_put_contents($installed.'/src/RetireFixture/Legacy.php',$legacyBytes)!==strlen($legacyBytes)
+        ||!chmod($installed.'/src/RetireFixture/Legacy.php',0644))
+        throw new RuntimeException('Cannot construct installed directory lifecycle baseline.');
+
+    $directoryCandidateZip=$tmp.'/directory-candidate.zip';copy($directoryBaselineZip,$directoryCandidateZip);
+    $createdBytes="<?php\n\ndeclare(strict_types=1);\n\nfinal class CreatedDirectoryFixture {}\n";
+    $zip=new ZipArchive();
+    if($zip->open($directoryCandidateZip)!==true)throw new RuntimeException('Directory candidate ZIP missing.');
+    $zip->addFromString('VERSION',"0.8.15-directory-dev\n");
+    $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
+    if(!$zip->deleteName('src/RetireFixture/Legacy.php'))
+        throw new RuntimeException('Directory retirement fixture missing.');
+    $zip->addFromString('src/CreatedFixture/Added.php',$createdBytes);
+    $zip->setExternalAttributesName('src/CreatedFixture/Added.php',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->close();
+    $directoryCandidateJson=SourceArchive::manifestJson($directoryCandidateZip);
+    openssl_sign($directoryCandidateJson,$directoryCandidateSigBytes,$key,OPENSSL_ALGO_SHA256);
+    $directoryCandidateSig=base64_encode($directoryCandidateSigBytes);
+    $directoryCandidateStage=$tmp.'/directory-candidate-stage';
+    SourceStage::prepare($installed,$directoryCandidateZip,$directoryCandidateJson,
+        $directoryCandidateSig,$trusted,$directoryCandidateStage);
+
+    $directoryPreflight=SourceUpdatePreflight::inspect(
+        $installed,$directoryCandidateStage,
+        $directoryBaselineZip,$directoryBaselineJson,$directoryBaselineSig,
+        $directoryCandidateZip,$directoryCandidateJson,$directoryCandidateSig,$trusted
+    );
+    $directoryPlan=$directoryPreflight['transition_plan'];
+    $directoryOperations=array_column($directoryPlan['operations'],null,'path');
+    $directoryOrder=array_column($directoryPlan['operations'],'path');
+    $check($directoryPlan['schema']==='adult-core-source-transition-plan-v3'
+        &&$directoryPreflight['would_create_directories']===['src/CreatedFixture']
+        &&$directoryPreflight['would_remove_directories']===['src/RetireFixture']
+        &&$directoryOrder===['src/CreatedFixture','src/CreatedFixture/Added.php',
+            'src/RetireFixture/Legacy.php','src/RetireFixture','VERSION']
+        &&$directoryOperations['src/CreatedFixture']['inverse']==='remove_created_directory'
+        &&$directoryOperations['src/RetireFixture']['inverse']==='restore_removed_directory'
+        &&$directoryOperations['src/CreatedFixture']['directory_mode']===0755
+        &&$directoryOperations['src/RetireFixture']['directory_mode']===0755,
+        'Plan v3 orders directory creation parent-first, retirement child-first and VERSION last');
+    $directoryReadiness=SourceRollbackReadiness::inspect(
+        $installed,$directoryBaselineStage,$directoryCandidateStage,
+        $directoryBaselineZip,$directoryBaselineJson,$directoryBaselineSig,
+        $directoryCandidateZip,$directoryCandidateJson,$directoryCandidateSig,$trusted
+    );
+    $check($directoryReadiness['runtime_directory_creations']===1
+        &&$directoryReadiness['runtime_directory_removals']===1
+        &&$directoryReadiness['transition_plan_sha256']===$directoryPreflight['transition_plan_sha256'],
+        'Rollback readiness binds one managed directory creation and retirement');
+    $directoryRehearsal=SourceTransitionRehearsal::inspect(
+        $installed,$directoryBaselineStage,$directoryCandidateStage,
+        $directoryBaselineZip,$directoryBaselineJson,$directoryBaselineSig,
+        $directoryCandidateZip,$directoryCandidateJson,$directoryCandidateSig,$trusted
+    );
+    $directoryCreateInterruption=SourceTransitionRehearsal::inspect(
+        $installed,$directoryBaselineStage,$directoryCandidateStage,
+        $directoryBaselineZip,$directoryBaselineJson,$directoryBaselineSig,
+        $directoryCandidateZip,$directoryCandidateJson,$directoryCandidateSig,$trusted,1
+    );
+    $directoryRetireInterruption=SourceTransitionRehearsal::inspect(
+        $installed,$directoryBaselineStage,$directoryCandidateStage,
+        $directoryBaselineZip,$directoryBaselineJson,$directoryBaselineSig,
+        $directoryCandidateZip,$directoryCandidateJson,$directoryCandidateSig,$trusted,3
+    );
+    $check($directoryRehearsal['forward_operations']===5
+        &&$directoryRehearsal['inverse_operations']===5
+        &&$directoryRehearsal['baseline_source_restored']===true
+        &&$directoryCreateInterruption['interrupted_after_operations']===1
+        &&$directoryCreateInterruption['baseline_source_restored']===true
+        &&$directoryRetireInterruption['interrupted_after_operations']===3
+        &&$directoryRetireInterruption['baseline_source_restored']===true,
+        'Disposable rehearsal reverses complete and interrupted directory lifecycle prefixes');
+
+    $directoryBaselineManifestPath=$tmp.'/directory-baseline.manifest.json';
+    $directoryBaselineSigPath=$tmp.'/directory-baseline.sig';
+    $directoryCandidateManifestPath=$tmp.'/directory-candidate.manifest.json';
+    $directoryCandidateSigPath=$tmp.'/directory-candidate.sig';
+    file_put_contents($directoryBaselineManifestPath,$directoryBaselineJson);chmod($directoryBaselineManifestPath,0600);
+    file_put_contents($directoryBaselineSigPath,$directoryBaselineSig);chmod($directoryBaselineSigPath,0600);
+    file_put_contents($directoryCandidateManifestPath,$directoryCandidateJson);chmod($directoryCandidateManifestPath,0600);
+    file_put_contents($directoryCandidateSigPath,$directoryCandidateSig);chmod($directoryCandidateSigPath,0600);
+    $directoryLease=\AdultCore\Release\SourceOperationLease::acquire($installed,$coord);
+    $directoryToken=$directoryLease['release_token'];
+    \AdultCore\Release\SourceUpdateMaintenance::begin($installed,$coord,$directoryToken);
+    $directoryTokenPath=$tmp.'/directory-token';
+    file_put_contents($directoryTokenPath,$directoryToken);chmod($directoryTokenPath,0600);
+    $directoryCli=static function(string $action,bool $confirm=false) use(
+        $directoryBaselineStage,$installed,$coord,$directoryCandidateStage,
+        $directoryBaselineZip,$directoryBaselineManifestPath,$directoryBaselineSigPath,
+        $directoryCandidateZip,$directoryCandidateManifestPath,$directoryCandidateSigPath,
+        $pubPath,$directoryTokenPath
+    ):array{
+        $arguments=[
+            $action,$installed,$coord,$directoryBaselineStage,$directoryCandidateStage,
+            $directoryBaselineZip,$directoryBaselineManifestPath,$directoryBaselineSigPath,
+            $directoryCandidateZip,$directoryCandidateManifestPath,$directoryCandidateSigPath,$pubPath,
+        ];
+        if($confirm){
+            $arguments[]='--confirm-source-serving-stopped';
+            $arguments[]='--confirm-manual-database-compatibility-review';
+        }
+        $command=escapeshellarg(PHP_BINARY).' '
+            .escapeshellarg($directoryBaselineStage.'/scripts/source-transition-journal.php').' '
+            .implode(' ',array_map('escapeshellarg',$arguments))
+            .' < '.escapeshellarg($directoryTokenPath).' 2>&1';
+        $lines=[];$exit=0;exec($command,$lines,$exit);
+        return [$exit,implode("\n",$lines)];
+    };
+    [$directoryExit,$directoryOutput]=$directoryCli('prepare');
+    $check($directoryExit===0&&str_contains($directoryOutput,'"state": "prepared_no_source_writes"'),
+        'Signed baseline-stage CLI prepares directory lifecycle journal');
+    $directoryReceipt=file_get_contents($journalPath);
+    foreach(array_slice($directoryOrder,0,4) as $index=>$expected){
+        [$directoryExit,$directoryOutput]=$directoryCli('forward-executable-step',true);
+        $check($directoryExit===0
+            &&str_contains($directoryOutput,'"applied_path": "'.$expected.'"')
+            &&str_contains($directoryOutput,'"source_directory_creations": 1')
+            &&str_contains($directoryOutput,'"source_directory_removals": 1')
+            &&str_contains($directoryOutput,'"signed_directory_topology_unchanged": false')
+            &&str_contains($directoryOutput,'"source_filesystem_writers_quiesced": false')
+            &&file_get_contents($journalPath)===$directoryReceipt,
+            'One signed directory lifecycle operation executes at step '.($index+1));
+        if($index===0){
+            $check(is_dir($installed.'/src/CreatedFixture')
+                &&(fileperms($installed.'/src/CreatedFixture')&07777)===0755
+                &&!file_exists($installed.'/src/CreatedFixture/Added.php')
+                &&str_contains($directoryCli('inspect-interruption')[1],'"applied_operations_observed": 1'),
+                'Empty created directory is a durable ordered transition prefix');
+        }
+        if($index===2){
+            $check(is_dir($installed.'/src/RetireFixture')
+                &&!file_exists($installed.'/src/RetireFixture/Legacy.php')
+                &&str_contains($directoryCli('inspect-interruption')[1],'"applied_operations_observed": 3'),
+                'Empty retired directory remains classifiable before its explicit removal');
+        }
+    }
+    $check(!file_exists($installed.'/src/RetireFixture')
+        &&is_file($installed.'/src/CreatedFixture/Added.php'),
+        'Forward prefix creates candidate directory bytes and retires baseline directory');
+    foreach(array_reverse(array_slice($directoryOrder,0,4)) as $expected){
+        [$directoryExit,$directoryOutput]=$directoryCli('rollback-executable-step',true);
+        $check($directoryExit===0&&str_contains($directoryOutput,'"reversed_path": "'.$expected.'"'),
+            'Directory lifecycle inverse restores signed prior state for '.$expected);
+    }
+    $check(!file_exists($installed.'/src/CreatedFixture')
+        &&is_dir($installed.'/src/RetireFixture')
+        &&(fileperms($installed.'/src/RetireFixture')&07777)===0755
+        &&hash_file('sha256',$installed.'/src/RetireFixture/Legacy.php')
+            ===hash_file('sha256',$directoryBaselineStage.'/src/RetireFixture/Legacy.php')
+        &&file_get_contents($installed.'/VERSION')==="0.8.14-lifecycle-dev\n"
+        &&file_get_contents($journalPath)===$directoryReceipt,
+        'Directory rollback restores baseline directory mode and bytes and retains receipt');
+    foreach($directoryOrder as $expected){
+        [$directoryExit,$directoryOutput]=$directoryCli('forward-executable-step',true);
+        $check($directoryExit===0&&str_contains($directoryOutput,'"applied_path": "'.$expected.'"'),
+            'Complete directory lifecycle follows signed ordering through '.$expected);
+    }
+    [$directoryExit,$directoryOutput]=$directoryCli('finalize-executable-transition',true);
+    $check($directoryExit===0
+        &&str_contains($directoryOutput,'"executable_transition_finalized": true')
+        &&str_contains($directoryOutput,'"signed_directory_topology_unchanged": false')
+        &&str_contains($directoryOutput,'"source_directory_creations": 1')
+        &&str_contains($directoryOutput,'"source_directory_removals": 1')
+        &&str_contains($directoryOutput,'"source_filesystem_writers_quiesced": false')
+        &&!file_exists($journalPath),
+        'Exact signed directory lifecycle candidate finalizes without overstating writer evidence');
+    \AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$directoryToken);
+    \AdultCore\Release\SourceOperationLease::release($installed,$coord,$directoryToken);
+    $check(file_get_contents($installed.'/VERSION')==="0.8.15-directory-dev\n"
+        &&is_dir($installed.'/src/CreatedFixture')
+        &&(fileperms($installed.'/src/CreatedFixture')&07777)===0755
+        &&hash_file('sha256',$installed.'/src/CreatedFixture/Added.php')
+            ===hash_file('sha256',$directoryCandidateStage.'/src/CreatedFixture/Added.php')
+        &&!file_exists($installed.'/src/RetireFixture')
+        &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Finalized directory lifecycle reopens only after maintenance end and preserves customer config');
     echo "Passed {$checks} signed runtime source, rollback material and private staging verification checks.\n";
 } finally {
     $remove($tmp);

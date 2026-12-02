@@ -13,6 +13,47 @@ use RuntimeException;
  */
 final class RehearsalSourceMutation
 {
+    private static function directory(string $root,string $relative,bool $mustExist):string
+    {
+        if(realpath($root)!==$root||$root==='/'||is_link($root)
+            ||(fileperms($root)&0777)!==0700
+            ||!preg_match('#^(?:src|public|config/editions)(?:/[A-Za-z0-9_.-]+)+$#D',$relative))
+            throw new RuntimeException('Private rehearsal directory destination required.');
+        $path=$root.'/'.$relative;$parent=dirname($path);
+        if(realpath($parent)!==$parent||is_link($parent)||!is_dir($parent)
+            ||(fileperms($parent)&0777)!==0700)
+            throw new RuntimeException('Unsafe rehearsal directory parent.');
+        clearstatcache(true,$path);
+        if($mustExist&&(realpath($path)!==$path||is_link($path)||!is_dir($path)
+            ||(fileperms($path)&0777)!==0700))
+            throw new RuntimeException('Managed rehearsal directory is missing or unsafe.');
+        if(!$mustExist&&(file_exists($path)||is_link($path)))
+            throw new RuntimeException('Rehearsal directory addition conflicts with existing path.');
+        return $path;
+    }
+
+    public static function createDirectory(string $root,string $relative):void
+    {
+        $path=self::directory($root,$relative,false);
+        $mask=umask(0077);
+        try{$created=@mkdir($path,0700);}finally{umask($mask);}
+        if(!$created||realpath($path)!==$path||(fileperms($path)&0777)!==0700)
+            throw new RuntimeException('Cannot create managed rehearsal directory.');
+    }
+
+    public static function removeDirectory(string $root,string $relative):void
+    {
+        $path=self::directory($root,$relative,true);
+        $entries = @scandir($path);
+        if (!is_array($entries)
+            || array_values(array_diff($entries, ['.', '..'])) !== []
+            || !@rmdir($path))
+            throw new RuntimeException('Cannot remove managed empty rehearsal directory.');
+        clearstatcache(true,$path);
+        if(file_exists($path)||is_link($path))
+            throw new RuntimeException('Removed rehearsal directory remains present.');
+    }
+
     private static function destination(string $root,string $relative,bool $create):string
     {
         if(realpath($root)!==$root||$root==='/'||is_link($root)

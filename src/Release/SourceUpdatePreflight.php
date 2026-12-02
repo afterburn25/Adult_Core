@@ -139,12 +139,11 @@ final class SourceUpdatePreflight
                 $removed[] = $relative;
             }
         }
-        // File lifecycle changes are recoverable only while the authenticated
-        // runtime directory topology remains identical. Directory creation,
-        // mode custody and retirement require their own signed operation plan.
-        if (self::runtimeDirectories($previous) !== self::runtimeDirectories($next)) {
-            throw new RuntimeException('Candidate would change signed runtime directory topology.');
-        }
+        $previousDirectories = self::runtimeDirectories($previous);
+        $nextDirectories = self::runtimeDirectories($next);
+        $createdDirectories = array_values(array_diff($nextDirectories, $previousDirectories));
+        $removedDirectories = array_values(array_diff($previousDirectories, $nextDirectories));
+        self::assertDirectoryLifecycleReady($root, $createdDirectories, $removedDirectories);
 
         // Explicit opt-in: compare the already authenticated source baseline
         // against the signed LIVE installed edition and SELECT-only SQL ledger.
@@ -164,7 +163,8 @@ final class SourceUpdatePreflight
 
         $plan = self::transitionPlan($baseline['version'], $candidate['version'],
             hash('sha256', $baselineManifest), hash('sha256', $candidateManifest),
-            $previous, $next, $added, $changed, $removed);
+            $previous, $next, $added, $changed, $removed,
+            $createdDirectories, $removedDirectories);
         return [
             'schema' => 'adult-core-signed-runtime-preflight-v1',
             'read_only' => true,
@@ -194,6 +194,8 @@ final class SourceUpdatePreflight
             'would_add' => $added,
             'would_replace' => $changed,
             'would_remove' => $removed,
+            'would_create_directories' => $createdDirectories,
+            'would_remove_directories' => $removedDirectories,
             'unchanged_count' => $unchanged,
             'transition_plan' => $plan,
             'transition_plan_sha256' => hash('sha256', json_encode(
@@ -301,12 +303,14 @@ final class SourceUpdatePreflight
         foreach ($old as $path => $digest) {
             if (isset($new[$path]) && !hash_equals($digest, $new[$path])) $changed[] = $path;
         }
-        if (self::runtimeDirectories($old) !== self::runtimeDirectories($new)) {
-            throw new RuntimeException('Recovery plan does not support runtime directory topology changes.');
-        }
+        $oldDirectories = self::runtimeDirectories($old);
+        $newDirectories = self::runtimeDirectories($new);
+        $createdDirectories = array_values(array_diff($newDirectories, $oldDirectories));
+        $removedDirectories = array_values(array_diff($oldDirectories, $newDirectories));
         $plan = self::transitionPlan($baseline['version'], $candidate['version'],
             hash('sha256', $baselineManifest), hash('sha256', $candidateManifest),
-            $old, $new, $added, $changed, $removed);
+            $old, $new, $added, $changed, $removed,
+            $createdDirectories, $removedDirectories);
         $actual = [];
         $total = 0;
         $union = $old + $new;
@@ -332,14 +336,24 @@ final class SourceUpdatePreflight
             $actual[$relative] = $digest;
         }
         self::rejectUnmanagedRuntime($root, $union);
+        $directoryState = self::inspectDirectoryTransitionState(
+            $root, array_values(array_unique(array_merge($oldDirectories, $newDirectories))),
+            $createdDirectories, $removedDirectories
+        );
         $applied = [];
         $gap = false;
         foreach ($plan['operations'] as $operation) {
             $path = $operation['path'];
-            $isAfter = $operation['operation'] === 'remove'
-                ? !isset($actual[$path])
-                : isset($actual[$path]) && is_string($operation['after_sha256'])
+            if ($operation['operation'] === 'create_directory') {
+                $isAfter = isset($directoryState[$path]);
+            } elseif ($operation['operation'] === 'remove_directory') {
+                $isAfter = !isset($directoryState[$path]);
+            } elseif ($operation['operation'] === 'remove') {
+                $isAfter = !isset($actual[$path]);
+            } else {
+                $isAfter = isset($actual[$path]) && is_string($operation['after_sha256'])
                     && hash_equals($operation['after_sha256'], $actual[$path]);
+            }
             if (!$isAfter) {
                 $gap = true;
             } elseif ($gap) {
@@ -373,36 +387,16 @@ final class SourceUpdatePreflight
     private static function transitionPlan(
         string $oldVersion, string $newVersion, string $oldManifestHash,
         string $newManifestHash, array $old, array $new,
-        array $added, array $changed, array $removed
+        array $added, array $changed, array $removed,
+        array $createdDirectories, array $removedDirectories
     ): array {
-        // Publish additions/replacements before removals so an unchanged
-        // signed directory topology never becomes temporarily empty. Rollback
-        // reverses this order and therefore restores removals before deleting
-        // additions. VERSION is always the final commit marker.
-        $paths = array_merge($added, $changed);
-        sort($paths, SORT_STRING);
-        // VERSION is a final source commit marker, not a transaction lock.
-        $paths = array_values(array_filter($paths, static fn(string $path): bool => $path !== 'VERSION'));
-        if (!in_array('VERSION', $changed, true)) {
-            throw new RuntimeException('Signed transition must replace its version marker.');
-        }
-        sort($removed, SORT_STRING);
-        $paths = array_merge($paths, $removed, ['VERSION']);
-        $operations = [];
-        foreach ($paths as $path) {
-            $before = $old[$path] ?? null;
-            $after = $new[$path] ?? null;
-            $operations[] = [
-                'path' => $path,
-                'operation' => $before === null ? 'add' : ($after === null ? 'remove' : 'replace'),
-                'before_sha256' => $before,
-                'after_sha256' => $after,
-                'inverse' => $before === null ? 'remove_added_file'
-                    : ($after === null ? 'restore_removed_file' : 'restore_baseline_file'),
-            ];
-        }
+        $operations = self::buildOperations(
+            $old, $new, $added, $changed, $removed,
+            $createdDirectories, $removedDirectories
+        );
+        $paths = array_column($operations, 'path');
         return [
-            'schema' => 'adult-core-source-transition-plan-v2',
+            'schema' => 'adult-core-source-transition-plan-v3',
             'baseline_version' => $oldVersion,
             'candidate_version' => $newVersion,
             'baseline_manifest_sha256' => $oldManifestHash,
@@ -412,6 +406,90 @@ final class SourceUpdatePreflight
             'source_only' => true,
             'execution_authorized' => false,
         ];
+    }
+
+    /**
+     * The executable journal and read-only plan must use one ordering source.
+     * @param list<array{path:string,sha256:string}> $oldRecords
+     * @param list<array{path:string,sha256:string}> $newRecords
+     * @return list<array<string,mixed>>
+     */
+    public static function executableOperations(array $oldRecords, array $newRecords): array
+    {
+        $old = self::runtimeMap($oldRecords);
+        $new = self::runtimeMap($newRecords);
+        $added = array_keys(array_diff_key($new, $old));
+        $removed = array_keys(array_diff_key($old, $new));
+        $changed = [];
+        foreach ($old as $path => $digest) {
+            if (isset($new[$path]) && !hash_equals($digest, $new[$path])) $changed[] = $path;
+        }
+        $oldDirectories = self::runtimeDirectories($old);
+        $newDirectories = self::runtimeDirectories($new);
+        return self::buildOperations(
+            $old, $new, $added, $changed, $removed,
+            array_values(array_diff($newDirectories, $oldDirectories)),
+            array_values(array_diff($oldDirectories, $newDirectories))
+        );
+    }
+
+    /** @return list<array<string,mixed>> */
+    private static function buildOperations(
+        array $old, array $new, array $added, array $changed, array $removed,
+        array $createdDirectories, array $removedDirectories
+    ): array {
+        if (!in_array('VERSION', $changed, true)) {
+            throw new RuntimeException('Signed transition must replace its version marker.');
+        }
+        $byDepth = static fn(string $left, string $right): int =>
+            (substr_count($left, '/') <=> substr_count($right, '/')) ?: strcmp($left, $right);
+        usort($createdDirectories, $byDepth); // parents first
+        usort($removedDirectories, static fn(string $left, string $right): int =>
+            (substr_count($right, '/') <=> substr_count($left, '/')) ?: strcmp($left, $right));
+        $filePaths = array_merge($added, $changed);
+        sort($filePaths, SORT_STRING);
+        $filePaths = array_values(array_filter(
+            $filePaths, static fn(string $path): bool => $path !== 'VERSION'
+        ));
+        sort($removed, SORT_STRING);
+        $operations = [];
+        foreach ($createdDirectories as $path) {
+            $operations[] = [
+                'path'=>$path, 'operation'=>'create_directory',
+                'before_sha256'=>null, 'after_sha256'=>null,
+                'directory_mode'=>0755, 'inverse'=>'remove_created_directory',
+            ];
+        }
+        foreach ($filePaths as $path) {
+            $before = $old[$path] ?? null;
+            $after = $new[$path] ?? null;
+            $operations[] = [
+                'path'=>$path, 'operation'=>$before === null ? 'add' : 'replace',
+                'before_sha256'=>$before, 'after_sha256'=>$after,
+                'directory_mode'=>null,
+                'inverse'=>$before === null ? 'remove_added_file' : 'restore_baseline_file',
+            ];
+        }
+        foreach ($removed as $path) {
+            $operations[] = [
+                'path'=>$path, 'operation'=>'remove',
+                'before_sha256'=>$old[$path], 'after_sha256'=>null,
+                'directory_mode'=>null, 'inverse'=>'restore_removed_file',
+            ];
+        }
+        foreach ($removedDirectories as $path) {
+            $operations[] = [
+                'path'=>$path, 'operation'=>'remove_directory',
+                'before_sha256'=>null, 'after_sha256'=>null,
+                'directory_mode'=>0755, 'inverse'=>'restore_removed_directory',
+            ];
+        }
+        $operations[] = [
+            'path'=>'VERSION', 'operation'=>'replace',
+            'before_sha256'=>$old['VERSION'], 'after_sha256'=>$new['VERSION'],
+            'directory_mode'=>null, 'inverse'=>'restore_baseline_file',
+        ];
+        return $operations;
     }
 
     /**
@@ -516,6 +594,97 @@ final class SourceUpdatePreflight
         $out = array_keys($directories);
         sort($out, SORT_STRING);
         return $out;
+    }
+
+    /** @param list<string> $created @param list<string> $removed */
+    private static function assertDirectoryLifecycleReady(
+        string $root, array $created, array $removed
+    ): void {
+        foreach ($removed as $relative) {
+            $metadata = self::inspectManagedDirectory($root, $relative, true);
+            self::assertDirectoryProcessOwner($metadata);
+        }
+        foreach ($created as $relative) {
+            $target = $root.'/'.$relative;
+            clearstatcache(true, $target);
+            if (file_exists($target) || is_link($target)) {
+                throw new RuntimeException('New signed runtime directory conflicts with installed data.');
+            }
+            $parent = dirname($target);
+            while (!file_exists($parent) && !is_link($parent) && $parent !== $root) {
+                $parent = dirname($parent);
+            }
+            if ($parent === $root || !str_starts_with($parent, $root.'/')) {
+                throw new RuntimeException('New runtime directory has no managed parent.');
+            }
+            $metadata = self::inspectSafeDirectory($parent);
+            self::assertDirectoryProcessOwner($metadata);
+        }
+    }
+
+    /**
+     * @param list<string> $allDirectories
+     * @param list<string> $created
+     * @param list<string> $removed
+     * @return array<string,true>
+     */
+    private static function inspectDirectoryTransitionState(
+        string $root, array $allDirectories, array $created, array $removed
+    ): array {
+        $managed = array_fill_keys(array_merge($created, $removed), true);
+        $present = [];
+        foreach ($allDirectories as $relative) {
+            $path = $root.'/'.$relative;
+            clearstatcache(true, $path);
+            if (is_link($path)) {
+                throw new RuntimeException('Recovery runtime directory is a symlink.');
+            }
+            if (!file_exists($path)) continue;
+            if (!is_dir($path) || realpath($path) !== $path) {
+                throw new RuntimeException('Recovery runtime directory is unsafe.');
+            }
+            if (isset($managed[$relative])) self::inspectManagedDirectory($root, $relative, true);
+            $present[$relative] = true;
+        }
+        return $present;
+    }
+
+    private static function inspectManagedDirectory(
+        string $root, string $relative, bool $requireProtocolMode
+    ): array {
+        $path = $root.'/'.$relative;
+        if (!str_starts_with($path, $root.'/') || realpath($path) !== $path || is_link($path)) {
+            throw new RuntimeException('Managed runtime directory is missing or unsafe.');
+        }
+        $metadata = self::inspectSafeDirectory($path);
+        $parent = dirname($path);
+        $parentMetadata = self::inspectSafeDirectory($parent);
+        if ($metadata['uid'] !== $parentMetadata['uid'] || $metadata['gid'] !== $parentMetadata['gid']
+            || ($requireProtocolMode && ($metadata['mode'] & 07777) !== 0755)) {
+            throw new RuntimeException('Managed runtime directory ownership or mode is unsupported.');
+        }
+        return $metadata;
+    }
+
+    private static function inspectSafeDirectory(string $path): array
+    {
+        clearstatcache(true, $path);
+        $metadata = @lstat($path);
+        if (!is_array($metadata) || realpath($path) !== $path
+            || ($metadata['mode'] & 0170000) !== 0040000
+            || ($metadata['mode'] & 0022) !== 0
+            || (($metadata['mode'] & 07000) !== 0)) {
+            throw new RuntimeException('Runtime directory custody is unsafe.');
+        }
+        return $metadata;
+    }
+
+    private static function assertDirectoryProcessOwner(array $metadata): void
+    {
+        if (!function_exists('posix_geteuid') || !function_exists('posix_getegid')
+            || posix_geteuid() !== $metadata['uid'] || posix_getegid() !== $metadata['gid']) {
+            throw new RuntimeException('Directory lifecycle requires the source owner process identity.');
+        }
     }
 
     /**

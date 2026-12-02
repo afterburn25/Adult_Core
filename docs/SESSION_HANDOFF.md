@@ -1463,6 +1463,12 @@ Transition plan v2 and the baseline-stage executable journal now represent signe
 
 The disposable signed fixture covers a mixed add/remove prefix, exact rollback, repeat full transition, finalization and explicit reopen while preserving customer configuration. Reports distinguish `replacement_only_transition: false`, record addition/removal counts and keep `source_filesystem_writers_quiesced: false`. Authoritative Linux CI is still required. Directory lifecycle, migrations/database rollback, independent source/filesystem/DB/worker quiescence, real-host recovery and certification remain open; Gate 9 and all ten commercial gates remain open.
 
+## 2026-12-02 — Managed runtime directory lifecycle
+
+Transition plan v3 derives directory creation/retirement from the two authenticated runtime file inventories. Forward execution creates new directories parent-first, applies file additions/replacements/removals, retires empty directories child-first and commits VERSION last; rollback is the exact reverse. Each managed directory is a real, nonlinked mode-0755 directory whose uid/gid matches its safe parent, and live execution requires the source-owner POSIX identity. Interrupted inspection now classifies empty created directories and empty not-yet-retired directories as exact plan prefixes.
+
+The baseline-stage executor, readiness report and disposable rehearsal all carry the same operation list. The signed integration fixture constructs a protocol-owned baseline directory, creates a candidate directory, removes/retires the baseline directory, checks both empty-directory interruption boundaries, rolls all four pre-VERSION operations back, repeats the five-operation transition, finalizes and reopens while preserving customer configuration. Reports expose directory creation/removal counts, set `signed_directory_topology_unchanged: false` and retain `source_filesystem_writers_quiesced: false`. Windows lacks ext-zip, so authoritative Linux CI is required. This does not certify power-loss durability, independent writer/worker drain, migrations/database rollback or real-host recovery; Gate 9 and all ten commercial gates remain open.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.

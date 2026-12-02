@@ -159,9 +159,9 @@ The offline `scripts/check-source-rollback-material.php` command validates three
 
 ---
 
-## Same-topology executable file lifecycle recovery — 2026-12-02
+## Managed executable file and directory lifecycle recovery — 2026-12-02
 
-The Gate 9 journal can now add, replace, remove and reverse one executable runtime file at a time while loading its recovery implementation from an independently authenticated private baseline stage, with VERSION last and the HMAC receipt retained through partial states. Add/remove execution is limited to releases with identical authenticated runtime directory topology; new or retired directories fail closed. It also refuses database-sensitive paths and database-contract/migration changes, requires separate stopped-serving and manual-compatibility-review acknowledgments, and keeps maintenance active after finalization. Synthetic signed interruption/rollback/finalization coverage is internal evidence only. External source/filesystem writers, SQL writers, Pro workers, schema compatibility, database migration/rollback, real-host recovery and independent certification remain unproven, so Gate 9 and all ten commercial gates remain OPEN.
+The Gate 9 journal can add, replace, remove and reverse one executable runtime file or managed-directory operation at a time while loading its recovery implementation from an independently authenticated private baseline stage. Plan v3 creates mode-0755 source-owner directories parent-first, retires empty protocol directories child-first and keeps VERSION last; the HMAC receipt survives every partial state. It refuses unsafe ownership/mode, occupied additions, nonempty retirement, database-sensitive paths and database-contract/migration changes, requires separate stopped-serving and manual-compatibility-review acknowledgments, and keeps maintenance active after finalization. Synthetic signed interruption/rollback/finalization coverage is internal process-interruption evidence only. External source/filesystem writers, SQL writers, Pro workers, power-loss durability, schema compatibility, database migration/rollback, real-host recovery and independent certification remain unproven, so Gate 9 and all ten commercial gates remain OPEN.
 
 ---
 

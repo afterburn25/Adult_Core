@@ -79,6 +79,8 @@ final class SourceRollbackReadiness
             'runtime_changes' => count($preflight['would_replace']),
             'runtime_additions' => count($preflight['would_add']),
             'runtime_removals' => count($preflight['would_remove']),
+            'runtime_directory_creations' => count($preflight['would_create_directories']),
+            'runtime_directory_removals' => count($preflight['would_remove_directories']),
             'transition_plan_sha256' => $preflight['transition_plan_sha256'],
             'installer_excluded' => true,
             'ready_for_activation' => false,

@@ -10,10 +10,11 @@ use RuntimeException;
  * Persistent PREPARED transaction receipt for an unchanged signed baseline.
  * Explicit static steps can mutate a restricted signed runtime prefix. An
  * immutable, independently verified baseline-stage tool may also add, replace
- * or remove an executable runtime file one operation at a time when signed
- * directory topology and database contract are unchanged. An eligible candidate may finalize and
- * release the receipt while maintenance remains held. Cancellation requires
- * fresh verification of the same baseline, both stages and exact plan.
+ * or remove executable runtime files and fixed-protocol managed directories
+ * one operation at a time when the signed database contract is unchanged. An
+ * eligible candidate may finalize and release the receipt while maintenance
+ * remains held. Cancellation requires fresh verification of the same baseline,
+ * both stages and exact plan.
  */
 final class SourceTransitionJournal
 {
@@ -144,6 +145,11 @@ final class SourceTransitionJournal
                         static fn(array $operation):bool=>$operation['operation']==='add'));
                     $removalCount=count(array_filter($filePlan,
                         static fn(array $operation):bool=>$operation['operation']==='remove'));
+                    $directoryCreationCount=count(array_filter($filePlan,
+                        static fn(array $operation):bool=>$operation['operation']==='create_directory'));
+                    $directoryRemovalCount=count(array_filter($filePlan,
+                        static fn(array $operation):bool=>$operation['operation']==='remove_directory'));
+                    $directoryTopologyUnchanged=$directoryCreationCount===0&&$directoryRemovalCount===0;
                     if ($action==='finalize-executable-transition') {
                         if(($observed['observed_source_state']??null)!=='candidate'
                             ||!is_int($observed['applied_operations_observed']??null)
@@ -162,9 +168,11 @@ final class SourceTransitionJournal
                             'executable_transition_finalized'=>true,
                             'candidate_source_verified'=>true,
                             'replacement_only_transition'=>$replacementOnly,
-                            'signed_directory_topology_unchanged'=>true,
+                            'signed_directory_topology_unchanged'=>$directoryTopologyUnchanged,
                             'source_file_additions'=>$additionCount,
                             'source_file_removals'=>$removalCount,
+                            'source_directory_creations'=>$directoryCreationCount,
+                            'source_directory_removals'=>$directoryRemovalCount,
                             'source_filesystem_writers_quiesced'=>false,
                             'publisher_signed_database_contract_unchanged'=>true,
                             'database_sensitive_source_changes'=>[],
@@ -200,9 +208,11 @@ final class SourceTransitionJournal
                         return $after+[
                             'forward_executable_step_executed'=>true,'applied_path'=>$applied,
                             'replacement_only_transition'=>$replacementOnly,
-                            'signed_directory_topology_unchanged'=>true,
+                            'signed_directory_topology_unchanged'=>$directoryTopologyUnchanged,
                             'source_file_additions'=>$additionCount,
                             'source_file_removals'=>$removalCount,
+                            'source_directory_creations'=>$directoryCreationCount,
+                            'source_directory_removals'=>$directoryRemovalCount,
                             'source_filesystem_writers_quiesced'=>false,
                             'publisher_signed_database_contract_unchanged'=>true,
                             'database_sensitive_source_changes'=>$dbReview['db_sensitive_source_changes'],
@@ -233,9 +243,11 @@ final class SourceTransitionJournal
                         return $after+[
                             'rollback_executable_step_executed'=>true,'reversed_path'=>$reversed,
                             'replacement_only_transition'=>$replacementOnly,
-                            'signed_directory_topology_unchanged'=>true,
+                            'signed_directory_topology_unchanged'=>$directoryTopologyUnchanged,
                             'source_file_additions'=>$additionCount,
                             'source_file_removals'=>$removalCount,
+                            'source_directory_creations'=>$directoryCreationCount,
+                            'source_directory_removals'=>$directoryRemovalCount,
                             'source_filesystem_writers_quiesced'=>false,
                             'publisher_signed_database_contract_unchanged'=>true,
                             'database_sensitive_source_changes'=>$dbReview['db_sensitive_source_changes'],
