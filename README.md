@@ -1,3 +1,11 @@
+## Authenticated source and upgrade release set — development
+
+Adult Core now has a distinct runtime-only upgrade artifact in addition to the universal Lite/Pro source/install ZIP. The upgrade is built only from an already authenticated source ZIP, carries its own type-bound detached manifest/signature and checksum, and must exactly equal that source package's `VERSION`, `src/**`, `public/**`, and `config/editions/**` inventory. A release-set verifier checks both signatures, both checksums, equal version and exact subset while always reporting production and owner authorization false. The full ZIP now requires a release documentation index plus system requirements, Lite/Pro comparison, configuration, administrator, member and draft 1.0 candidate notes. See `docs/RELEASE_DISTRIBUTION.md`.
+
+This completes a code-side distribution increment, not a 1.0 candidate or a safe live update. No private signing key is stored, no artifact is published, and real update/rollback drills plus all ten acceptance gates remain open.
+
+---
+
 ## Provider-scoped purchased MP4 route — Gate 6 development
 
 The Pro front controller now registers `/downloads/{asset}/video.mp4`, but the route returns an empty no-store 404 until an owner-private, exact `config/purchase-delivery.json` selects one reviewed provider namespace. An entitled purchased gallery then loads local prepare/cancel/save controls; each bounded byte range independently rechecks the current member session, signed Pro license, exact provider-scoped paid state, age/performer consent, moderation/reports and authenticated media binding before emitting bytes. Refunds and chargebacks remove the gallery and revoke the next range. See `docs/PRO_MEDIA_STORAGE.md`.

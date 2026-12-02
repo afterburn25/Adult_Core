@@ -1,3 +1,13 @@
+## Authenticated runtime upgrade distribution (development) — 2026-12-02
+
+- Added a runtime-only upgrade ZIP format containing exactly the signed universal package's `VERSION`, `src/**`, `public/**`, and `config/editions/**` subset.
+- Added offline upgrade build/sign/verify commands and joint release-set verification with separate artifact types, detached signatures, SHA-256 sidecars and exact source/upgrade relationship checks.
+- Added refusal coverage for non-runtime files, type confusion, forged signatures/checksums, tampering and overwrite; added the suite to Linux CI.
+- Added the release distribution index, system requirements, Lite/Pro comparison, configuration reference, administrator/member guides and draft 1.0 candidate notes to the required full-package inventory.
+- No artifact was signed with a production key or published. Production readiness, owner authorization, real-host update/rollback acceptance and all ten gates remain open.
+
+---
+
 ## Partial-DDL quarantine and verifier-only reclassification (development) — 2026-12-02
 
 - When fresh forward and rollback verifiers both refuse, the authenticated migration journal now durably records a direction-specific `*_ambiguous_partial_ddl` state instead of leaving an implicit intent state.
