@@ -9,9 +9,9 @@ use RuntimeException;
 /**
  * Persistent PREPARED transaction receipt for an unchanged signed baseline.
  * Explicit static steps can mutate a restricted signed runtime prefix. An
- * immutable, independently verified baseline-stage tool may also replace an
- * executable runtime one atomic operation at a time when the signed database
- * contract is unchanged. A fully verified eligible candidate may finalize and
+ * immutable, independently verified baseline-stage tool may also add, replace
+ * or remove an executable runtime file one operation at a time when signed
+ * directory topology and database contract are unchanged. An eligible candidate may finalize and
  * release the receipt while maintenance remains held. Cancellation requires
  * fresh verification of the same baseline, both stages and exact plan.
  */
@@ -135,15 +135,21 @@ final class SourceTransitionJournal
                     $newInventory=SourceArchive::verifiedInventory($newZip,$newManifest,$newSignature,$trustedKey);
                     $dbReview=self::assertExecutableContract($oldZip,$oldManifest,$oldSignature,
                         $newZip,$newManifest,$newSignature,$trustedKey);
-                    $replacementPlan=ExecutableSourceRollback::replacementPlan(
+                    $filePlan=ExecutableSourceRollback::filePlan(
                         $oldInventory['files'],$newInventory['files']
                     );
+                    $replacementOnly=count(array_filter($filePlan,
+                        static fn(array $operation):bool=>$operation['operation']!=='replace'))===0;
+                    $additionCount=count(array_filter($filePlan,
+                        static fn(array $operation):bool=>$operation['operation']==='add'));
+                    $removalCount=count(array_filter($filePlan,
+                        static fn(array $operation):bool=>$operation['operation']==='remove'));
                     if ($action==='finalize-executable-transition') {
                         if(($observed['observed_source_state']??null)!=='candidate'
                             ||!is_int($observed['applied_operations_observed']??null)
                             ||!is_int($observed['planned_operations']??null)
                             ||$observed['applied_operations_observed']!==$observed['planned_operations']
-                            ||$observed['planned_operations']!==count($replacementPlan))
+                            ||$observed['planned_operations']!==count($filePlan))
                             throw new RuntimeException('Only the complete exact signed executable candidate may finalize.');
                         SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
                         if(!hash_equals($bytes,SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes']))
@@ -155,7 +161,11 @@ final class SourceTransitionJournal
                         return $observed+[
                             'executable_transition_finalized'=>true,
                             'candidate_source_verified'=>true,
-                            'replacement_only_transition'=>true,
+                            'replacement_only_transition'=>$replacementOnly,
+                            'signed_directory_topology_unchanged'=>true,
+                            'source_file_additions'=>$additionCount,
+                            'source_file_removals'=>$removalCount,
+                            'source_filesystem_writers_quiesced'=>false,
                             'publisher_signed_database_contract_unchanged'=>true,
                             'database_sensitive_source_changes'=>[],
                             'interrupted_before_version_commit'=>false,
@@ -189,7 +199,11 @@ final class SourceTransitionJournal
                         $after['read_only']=false;
                         return $after+[
                             'forward_executable_step_executed'=>true,'applied_path'=>$applied,
-                            'replacement_only_transition'=>true,
+                            'replacement_only_transition'=>$replacementOnly,
+                            'signed_directory_topology_unchanged'=>true,
+                            'source_file_additions'=>$additionCount,
+                            'source_file_removals'=>$removalCount,
+                            'source_filesystem_writers_quiesced'=>false,
                             'publisher_signed_database_contract_unchanged'=>true,
                             'database_sensitive_source_changes'=>$dbReview['db_sensitive_source_changes'],
                             'prepared_receipt_retained'=>true,'maintenance_retained'=>true,
@@ -218,7 +232,11 @@ final class SourceTransitionJournal
                         $after['read_only']=false;
                         return $after+[
                             'rollback_executable_step_executed'=>true,'reversed_path'=>$reversed,
-                            'replacement_only_transition'=>true,
+                            'replacement_only_transition'=>$replacementOnly,
+                            'signed_directory_topology_unchanged'=>true,
+                            'source_file_additions'=>$additionCount,
+                            'source_file_removals'=>$removalCount,
+                            'source_filesystem_writers_quiesced'=>false,
                             'publisher_signed_database_contract_unchanged'=>true,
                             'database_sensitive_source_changes'=>$dbReview['db_sensitive_source_changes'],
                             'prepared_receipt_retained'=>true,'maintenance_retained'=>true,

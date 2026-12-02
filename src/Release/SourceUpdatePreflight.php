@@ -119,6 +119,7 @@ final class SourceUpdatePreflight
 
         $added = [];
         $changed = [];
+        $removed = [];
         $unchanged = 0;
         foreach ($next as $relative => $digest) {
             if (!isset($previous[$relative])) {
@@ -133,12 +134,16 @@ final class SourceUpdatePreflight
                 ++$unchanged;
             }
         }
-        // File removals require separate, audited migration and rollback
-        // handling. Never silently ignore an old executable.
         foreach ($previous as $relative => $_) {
             if (!isset($next[$relative])) {
-                throw new RuntimeException('Candidate would remove an installed source file.');
+                $removed[] = $relative;
             }
+        }
+        // File lifecycle changes are recoverable only while the authenticated
+        // runtime directory topology remains identical. Directory creation,
+        // mode custody and retirement require their own signed operation plan.
+        if (self::runtimeDirectories($previous) !== self::runtimeDirectories($next)) {
+            throw new RuntimeException('Candidate would change signed runtime directory topology.');
         }
 
         // Explicit opt-in: compare the already authenticated source baseline
@@ -159,7 +164,7 @@ final class SourceUpdatePreflight
 
         $plan = self::transitionPlan($baseline['version'], $candidate['version'],
             hash('sha256', $baselineManifest), hash('sha256', $candidateManifest),
-            $previous, $next, $added, $changed);
+            $previous, $next, $added, $changed, $removed);
         return [
             'schema' => 'adult-core-signed-runtime-preflight-v1',
             'read_only' => true,
@@ -188,6 +193,7 @@ final class SourceUpdatePreflight
             'installer_excluded' => true,
             'would_add' => $added,
             'would_replace' => $changed,
+            'would_remove' => $removed,
             'unchanged_count' => $unchanged,
             'transition_plan' => $plan,
             'transition_plan_sha256' => hash('sha256', json_encode(
@@ -289,23 +295,25 @@ final class SourceUpdatePreflight
         }
         $old = self::runtimeMap($baseline['files']);
         $new = self::runtimeMap($candidate['files']);
-        if (array_diff_key($old, $new) !== []) {
-            throw new RuntimeException('Recovery plan does not support source removals.');
-        }
         $added = array_keys(array_diff_key($new, $old));
+        $removed = array_keys(array_diff_key($old, $new));
         $changed = [];
         foreach ($old as $path => $digest) {
-            if (!hash_equals($digest, $new[$path])) $changed[] = $path;
+            if (isset($new[$path]) && !hash_equals($digest, $new[$path])) $changed[] = $path;
+        }
+        if (self::runtimeDirectories($old) !== self::runtimeDirectories($new)) {
+            throw new RuntimeException('Recovery plan does not support runtime directory topology changes.');
         }
         $plan = self::transitionPlan($baseline['version'], $candidate['version'],
             hash('sha256', $baselineManifest), hash('sha256', $candidateManifest),
-            $old, $new, $added, $changed);
+            $old, $new, $added, $changed, $removed);
         $actual = [];
         $total = 0;
-        foreach ($new as $relative => $expected) {
+        $union = $old + $new;
+        foreach ($union as $relative => $_) {
             $path = self::regularFile($root, $relative);
             if ($path === null) {
-                if (isset($old[$relative])) {
+                if (isset($old[$relative], $new[$relative])) {
                     throw new RuntimeException('Recovery inspection found missing baseline source.');
                 }
                 continue;
@@ -316,18 +324,22 @@ final class SourceUpdatePreflight
             }
             $total += $observed['size'];
             $digest = $observed['sha256'];
-            if (!hash_equals($expected, $digest)
-                && (!isset($old[$relative]) || !hash_equals($old[$relative], $digest))) {
+            $matchesNew = isset($new[$relative]) && hash_equals($new[$relative], $digest);
+            $matchesOld = isset($old[$relative]) && hash_equals($old[$relative], $digest);
+            if (!$matchesNew && !$matchesOld) {
                 throw new RuntimeException('Recovery runtime includes bytes from neither signed release.');
             }
             $actual[$relative] = $digest;
         }
-        self::rejectUnmanagedRuntime($root, $actual);
+        self::rejectUnmanagedRuntime($root, $union);
         $applied = [];
         $gap = false;
         foreach ($plan['operations'] as $operation) {
             $path = $operation['path'];
-            $isAfter = isset($actual[$path]) && hash_equals($operation['after_sha256'], $actual[$path]);
+            $isAfter = $operation['operation'] === 'remove'
+                ? !isset($actual[$path])
+                : isset($actual[$path]) && is_string($operation['after_sha256'])
+                    && hash_equals($operation['after_sha256'], $actual[$path]);
             if (!$isAfter) {
                 $gap = true;
             } elseif ($gap) {
@@ -360,8 +372,13 @@ final class SourceUpdatePreflight
      */
     private static function transitionPlan(
         string $oldVersion, string $newVersion, string $oldManifestHash,
-        string $newManifestHash, array $old, array $new, array $added, array $changed
+        string $newManifestHash, array $old, array $new,
+        array $added, array $changed, array $removed
     ): array {
+        // Publish additions/replacements before removals so an unchanged
+        // signed directory topology never becomes temporarily empty. Rollback
+        // reverses this order and therefore restores removals before deleting
+        // additions. VERSION is always the final commit marker.
         $paths = array_merge($added, $changed);
         sort($paths, SORT_STRING);
         // VERSION is a final source commit marker, not a transaction lock.
@@ -369,20 +386,23 @@ final class SourceUpdatePreflight
         if (!in_array('VERSION', $changed, true)) {
             throw new RuntimeException('Signed transition must replace its version marker.');
         }
-        $paths[] = 'VERSION';
+        sort($removed, SORT_STRING);
+        $paths = array_merge($paths, $removed, ['VERSION']);
         $operations = [];
         foreach ($paths as $path) {
             $before = $old[$path] ?? null;
+            $after = $new[$path] ?? null;
             $operations[] = [
                 'path' => $path,
-                'operation' => $before === null ? 'add' : 'replace',
+                'operation' => $before === null ? 'add' : ($after === null ? 'remove' : 'replace'),
                 'before_sha256' => $before,
-                'after_sha256' => $new[$path],
-                'inverse' => $before === null ? 'remove_added_file' : 'restore_baseline_file',
+                'after_sha256' => $after,
+                'inverse' => $before === null ? 'remove_added_file'
+                    : ($after === null ? 'restore_removed_file' : 'restore_baseline_file'),
             ];
         }
         return [
-            'schema' => 'adult-core-source-transition-plan-v1',
+            'schema' => 'adult-core-source-transition-plan-v2',
             'baseline_version' => $oldVersion,
             'candidate_version' => $newVersion,
             'baseline_manifest_sha256' => $oldManifestHash,
@@ -478,6 +498,24 @@ final class SourceUpdatePreflight
             }
         }
         return $map;
+    }
+
+    /** @param array<string,string> $files @return list<string> */
+    private static function runtimeDirectories(array $files): array
+    {
+        $directories = [];
+        foreach (array_keys($files) as $relative) {
+            $parts = explode('/', $relative);
+            array_pop($parts);
+            $prefix = [];
+            foreach ($parts as $part) {
+                $prefix[] = $part;
+                $directories[implode('/', $prefix)] = true;
+            }
+        }
+        $out = array_keys($directories);
+        sort($out, SORT_STRING);
+        return $out;
     }
 
     /**
