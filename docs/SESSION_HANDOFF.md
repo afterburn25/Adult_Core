@@ -1475,6 +1475,12 @@ The baseline-stage executor, readiness report and disposable rehearsal all carry
 
 The current package records all m23–m35 implementations as historical forward-only entries. Release inventory, signed contract tests, installed MySQL review and runtime preflight now carry registry evidence. This is implementation identity, not semantic or execution evidence: `migration_execution_ready`, `migrations_executed`, database rollback and production readiness remain false. Next work is a disposable real-MySQL/MariaDB forward/verify/rollback/verify rehearsal bound to the same signed plan. Gate 9 and all ten commercial gates remain open.
 
+## 2026-12-02 — Authenticated disposable migration behavior rehearsal
+
+`DisposableMigrationRehearsal` reauthenticates the installed baseline, candidate archives, append-only registry and exact candidate implementation before intentionally loading candidate PHP. It refuses without the exact disposable confirmation or a selected database outside the `adultcore_/ac_` CI/test/rehearsal namespace, verifies the real installed ledger, holds the existing database-scoped cooperating provisioning mutex, enforces public-static `(PDO): void` methods and exact candidate ledger transitions, and executes forward/verify followed by reverse rollback/verify. A bounded digest covers every table/view definition, every bounded table row, triggers, routines and events; forward must change it and rollback must restore it exactly.
+
+`tests/mysql_install.php` now creates a synthetic independently signed candidate that adds a real table and ledger record, verifies them, removes both and proves exact state restoration on MySQL 8 and MariaDB 10.11. Wrong confirmation refuses before loading source. This is not linked to live source activation: candidate dependencies still share the maintainer PHP process, unrelated SQL writers can ignore the advisory lock, and crash/power-loss recovery, independent quiescence, real-host rollback and production authorization remain false. Gate 9 and all ten commercial gates remain open.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.

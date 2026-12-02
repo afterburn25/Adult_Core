@@ -1,3 +1,12 @@
+## Authenticated disposable migration behavior rehearsal (development) — 2026-12-02
+
+- Added a maintainer-only rehearsal that reauthenticates the installed baseline, signed candidate plan and exact candidate implementation source before executing a new migration protocol on a confirmed disposable MySQL/MariaDB database.
+- Rehearsal requires a restricted CI/test/rehearsal database name, the existing cooperating database mutex, exact public-static `(PDO): void` method signatures, signed-ledger transitions, forward and rollback verification, and an exact bounded schema/data/object state inverse.
+- Real MySQL 8 and MariaDB 10.11 integration now execute a synthetic signed table-and-ledger migration and prove exact rollback; wrong confirmation fails before candidate code loads.
+- Candidate dependency loading is not process-isolated, the advisory mutex does not stop unrelated writers, and no crash, source activation, real-host or production rollback evidence is claimed. Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Signed migration implementation and rollback binding (development) — 2026-12-02
 
 - Added a signed migration registry that binds every declared migration ID to an immutable implementation path, class, canonical-LF source SHA-256 and forward method while the archive manifest authenticates exact packaged bytes.
