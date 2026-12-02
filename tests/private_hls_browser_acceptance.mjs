@@ -14,6 +14,7 @@ const revoke=process.env.AC_HLS_REVOKE==='1';
 const firefox=process.env.AC_HLS_BROWSER==='firefox';
 let segmentCount=0;
 const token='ac_synthetic_session=fixture';
+const delay=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
 try {
     mkdirSync(join(dir,'low'));
     const ff=spawnSync('/usr/bin/ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi',
@@ -92,11 +93,28 @@ try {
 }finally{
     if(browser&&browser.pid){
         // Terminate only this fixture's dedicated process group, including children.
+        const exited=browser.exitCode!==null||browser.signalCode!==null
+            ?Promise.resolve(true)
+            :new Promise(resolve=>browser.once('exit',()=>resolve(true)));
         try{process.kill(-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}
-        await new Promise(resolve=>setTimeout(resolve,500));
+        await delay(500);
         try{process.kill(-browser.pid,'SIGKILL');}catch(error){if(error.code!=='ESRCH')throw error;}
-        await new Promise(resolve=>{if(browser.exitCode!==null||browser.signalCode!==null)resolve();else browser.once('exit',resolve);});
+        const observed=await Promise.race([exited,delay(5000).then(()=>false)]);
+        if(!observed){
+            // A browser wrapper must not hold the finite acceptance job open
+            // after its entire isolated process group received SIGKILL.
+            browser.unref();
+            console.error('Browser cleanup exit was not observed within 5 seconds.');
+        }
     }
-    if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+    if(server){
+        const closed=new Promise(resolve=>server.close(()=>resolve(true)));
+        server.closeAllConnections();
+        const observed=await Promise.race([closed,delay(5000).then(()=>false)]);
+        if(!observed){
+            server.unref();
+            console.error('Fixture HTTP server cleanup was not observed within 5 seconds.');
+        }
+    }
     rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});
 }
