@@ -18,6 +18,7 @@ final class ProJobAdmission
     private const BLOCKING_MARKERS = [
         '.source-update-maintenance',
         '.source-transition-journal',
+        '.source-migration-journal',
         '.backup-maintenance',
         '.backup-restore-pending',
         '.edition-upgrade-pending',

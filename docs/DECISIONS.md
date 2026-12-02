@@ -1,3 +1,9 @@
+## Decision: persist migration intent before any auto-committing DDL — 2026-12-02
+
+MySQL DDL may commit outside the caller's transaction, so an operator acknowledgment or in-memory coordinator cannot be the recovery authority. A migration-bearing source transition must first publish an owner-MACed, fsynced receipt that binds the exact authenticated source journal, signed ordered protocol, clean ledger and database identity under the existing maintenance and provisioning locks. Any unexplained receipt blocks reopen and other recovery paths. The initial state is intentionally non-executable and can be cancelled only while the signed candidate IDs remain absent. A future executor must durably change the journal to an explicit in-progress state before launching a migration worker, then use fresh bound verification to classify recovery. This avoids claiming that ledger absence alone proves no partial DDL. The current receipt is prerequisite evidence, not activation or crash-recovery certification.
+
+---
+
 ## Decision: register purchased delivery but keep provider trust owner-private — 2026-12-01
 
 Test-only front-controller injection could verify the range primitive but could not prove that the shipped site contained the intended route, gallery controls or revocation behavior. The production front controller therefore registers one fixed same-origin MP4 path. Activation is not a browser/admin toggle: a strict owner-private record names one reviewed provider namespace and the ledger query must match it exactly. Missing, malformed, linked, public or mutable records leave both purchased gallery discovery and download delivery off. Every request remains a bounded single range and repeats current session, license, payment, consent, moderation and binding authorization around exact-byte verification. The browser assembles only a complete verified object in memory after explicit user action and retains no partial download.
@@ -268,7 +274,7 @@ The private key reader and offline report reviewer reject multiply linked files,
 
 ## Expanded external HTTPS staging controls (development)
 
-The bounded 27-request staging audit now checks direct access to the private installer PHP entrypoint, both edition configuration files, and three private source/backup maintenance state files. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
+The bounded 29-request staging audit now checks direct access to the private installer PHP entrypoint, both edition configuration files, and five private source/backup maintenance or recovery state files, including both signed transition journals. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
 
 ## Prepared source journal custody and bounded detached inputs (development)
 

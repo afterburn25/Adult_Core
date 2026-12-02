@@ -49,6 +49,7 @@ try {
     foreach ([
         '.source-update-maintenance',
         '.source-transition-journal',
+        '.source-migration-journal',
         '.backup-maintenance',
         '.backup-restore-pending',
         '.edition-upgrade-pending',
