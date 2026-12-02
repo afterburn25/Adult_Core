@@ -645,7 +645,9 @@ final class DisposableMigrationRehearsal
                     'Isolated migration worker execution profile was refused (invariant '.$exitCode.').'
                 );
             }
-            throw new RuntimeException('Isolated candidate migration protocol was refused.');
+            throw new RuntimeException(
+                'Isolated candidate migration protocol was refused (status '.$exitCode.').'
+            );
         }
     }
 
