@@ -1,3 +1,9 @@
+## Decision: creator gallery presentation is a retained approval prerequisite — 2026-12-01
+
+Gallery order, cover selection and accessible descriptions affect what entitled members receive, so creator-owned publication must not infer them from database insertion order. m32 stores complete append-only owner/admin revisions. A revision covers the exact retained media set, uses positions 1..N, selects exactly one cover and requires bounded UTF-8 descriptions. Adding/removing media makes the revision stale. First publication/restoration recheck it inside the locked media transaction; member detail repeats the check and fails closed. Presentation metadata never changes media review or content state, and published content is not mutable through this path. This separates customer-facing presentation from scanner/provider and final safety decisions while preserving review history.
+
+---
+
 ## Decision: quarantined registered video needs two renewed decisions — 2026-12-01
 
 Quarantine must immediately demote registered HLS media to pending so all approved binding and member-delivery reads fail. Reopening the prior publication is deliberately not one operation: an active owner/admin first renews only the media decision against the authenticated pending binding, fresh clean exact-manifest receipt and fully reverified retained outputs; the parent remains `quarantined / pending`. A later owner/admin content decision reauthenticates the approved binding outside the SQL transaction, then locks and rechecks registration, terminal processing state, scan freshness and the existing performer/report/takedown/tier/title/visibility conditions before restoration. Report closure, scan callbacks, processing review and renewed media approval cannot publish. This preserves immediate revocation and separates technical media evidence from the final safety decision; it does not substitute for external scanner/provider, legal or host acceptance.

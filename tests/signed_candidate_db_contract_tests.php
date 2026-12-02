@@ -266,7 +266,7 @@ try{
         'Forged candidate publisher signature refused');
 
     $check(json_decode((string)file_get_contents($repo.'/src/Database/release-schema-contract.json'),true)
-        ===json_decode($contract(10,[
+        ===json_decode($contract(11,[
             'm23_creator_private_media_intake_v1',
             'm24_creator_takedown_cases_v1',
             'm25_signed_media_scan_publication_v1',
@@ -276,6 +276,7 @@ try{
             'm29_creator_video_scan_review_v1',
             'm30_creator_video_delivery_registration_v1',
             'm31_creator_evidence_retention_holds_v1',
+            'm32_creator_gallery_presentation_v1',
         ]),true),
         'Tests did not modify real source schema contract');
     echo "Passed {$passed} signed database migration contract review tests.\n";

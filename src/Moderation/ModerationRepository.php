@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Moderation;
 
 use AdultCore\Auth\RolePolicy;
+use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Media\PrivateMedia;
 use AdultCore\Creator\CreatorVideoReview;
 use PDO;
@@ -473,6 +474,9 @@ final class ModerationRepository
                     throw new RuntimeException('Every gallery image requires current scan and human approval.');
                 }
             }
+            (new CreatorGalleryPresentation($this->pdo))->requireCurrent(
+                $contentId,array_map(static fn(array $asset):int=>(int)$asset['id'],$media)
+            );
 
             $expected=(int)$content['expected_performers'];
             if ($expected<1 || $expected>20) {
@@ -602,6 +606,9 @@ final class ModerationRepository
                     throw new RuntimeException('Every quarantined video requires current scan, renewed approval and binding.');
                 throw new RuntimeException('Unsupported quarantined media prevents restoration.');
             }
+            (new CreatorGalleryPresentation($this->pdo))->requireCurrent(
+                $contentId,array_map(static fn(array $asset):int=>(int)$asset['id'],$media)
+            );
             $expected=(int)$content['expected_performers'];
             if ($expected<1 || $expected>20) {
                 throw new RuntimeException('A complete declared performer roster is required.');

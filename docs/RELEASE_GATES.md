@@ -1,3 +1,9 @@
+## Creator gallery presentation is internal Gate 5 evidence — 2026-12-01
+
+Additive m32 requires a complete retained owner/admin presentation revision for creator-owned first publication/restoration and repeats the exact-set check during authorized member detail reads. Ordering, cover selection and accessible descriptions are no longer inferred from media IDs. This closes an internal gallery-operations gap only; contracted scanner/verification providers, approved legal retention/notice/appeal operations, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.
+
+---
+
 ## Creator video scan/review terminal result is not delivery acceptance — 2026-12-01
 
 Additive m29 now binds signed, immutable scanner evidence to the exact authenticated m28 output manifest and requires a separate owner/admin action for terminal processing approval. The site re-verifies normalized MP4, thumbnail and every HLS object at both boundaries; scanner callbacks cannot approve, and terminal approval creates no `ac_media`, binding, entitlement or publication. This advances internal Gates 5/6 evidence but lacks a contracted approved scanner, real media registration/gallery lifecycle and production VPS acceptance. All ten commercial gates remain OPEN.

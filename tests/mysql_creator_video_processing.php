@@ -13,6 +13,9 @@ use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistration;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
 use AdultCore\Creator\CreatorVideoModeration;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Pro\VideoAssetBinding;
 use AdultCore\Creator\PrivateVideoIntakeStorage;
 use AdultCore\Database\Schema;
@@ -80,6 +83,8 @@ try{
     CreatorVideoJobSchema::migrate($pdo);CreatorVideoProcessingSchema::migrate($pdo);
     CreatorVideoReviewSchema::migrate($pdo);CreatorVideoReviewSchema::migrate($pdo);
     CreatorVideoRegistrationSchema::migrate($pdo);CreatorVideoRegistrationSchema::migrate($pdo);
+    CreatorEvidenceRetentionSchema::migrate($pdo);CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);CreatorGalleryPresentationSchema::migrate($pdo);
 
     $inputKey=str_repeat('a',40);$source=$root.'/storage/pro-video-work/'.$inputKey.'.mp4';
     $mask=umask(0077);
@@ -200,6 +205,17 @@ try{
         'Explicit stale recovery fails the claim but retains unregistered partial evidence');
     $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at)
         VALUES (21,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $missingPresentationRefused=false;
+    try{(new ModerationRepository($pdo))->publishDraft(21,7,'Synthetic processor fixture','members',
+        'Publication must wait for an exact retained gallery presentation.',new PrivateMedia($root),
+        static fn(int $mediaId):bool=>$videoModeration->publicationEligible($mediaId));}
+    catch(RuntimeException $e){$missingPresentationRefused=$e->getMessage()==='Creator gallery presentation is incomplete or stale.';}
+    $presentation=(new CreatorGalleryPresentation($pdo))->save(21,7,[[
+        'media_id'=>$registered['media_id'],'position'=>1,
+        'description'=>'Synthetic protected video presentation',
+    ]],$registered['media_id'],'Owner selected the complete presentation before final publication.');
+    $check($missingPresentationRefused&&$presentation===1,
+        'Creator publication refuses missing presentation and accepts one complete retained owner revision');
     (new ModerationRepository($pdo))->publishDraft(21,7,'Synthetic processor fixture','members',
         'Owner completed the final transactional synthetic video publication review.',new PrivateMedia($root),
         static fn(int $mediaId):bool=>$videoModeration->publicationEligible($mediaId));
@@ -253,7 +269,7 @@ try{
         'Final restoration transaction rechecks the same video evidence and alone reopens published delivery');
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
-    foreach(['ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
+    foreach(['ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
         'ac_creator_takedown_cases','ac_creator_content','ac_content_reports','ac_performer_records','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
         try{$pdo->exec("DROP TABLE IF EXISTS {$table}");}catch(Throwable){}
     $remove($root);

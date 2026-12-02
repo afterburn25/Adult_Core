@@ -1,3 +1,11 @@
+## Creator gallery presentation revisions (development) — 2026-12-01
+
+- Added m32 append-only creator gallery revisions/items with exact media-set membership, contiguous positions, one cover and required accessible descriptions.
+- Added owner/admin moderation controls that lock submitted plan, takedown, content and media state and retain a private revision reason plus generic audit.
+- First publication/restoration and authorized member detail now fail closed when the latest creator presentation is absent, malformed or stale; valid member HTML uses retained order and escaped descriptions.
+- Updated setup/health, signed database contract revision 11, source inventory, focused checks, real disposable MySQL/MariaDB lifecycle and encrypted recovery coverage.
+- No provider/legal/host acceptance is implied. Gate 5 and all ten commercial gates remain open.
+
 ## Restricted static-only source finalization (development) — 2026-12-01
 
 - Added `finalize-static-transition` after the existing one-step signed static forward/reverse executor.

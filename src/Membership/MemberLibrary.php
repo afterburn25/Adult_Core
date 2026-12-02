@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdultCore\Membership;
 
+use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Media\PrivateMedia;
 use PDO;
 use RuntimeException;
@@ -68,7 +69,7 @@ final class MemberLibrary
      * each request (including any intervening revocation or safety report).
      *
      * @param (callable(int):bool)|null $videoEligible Trusted Pro-only binding + member policy callback
-     * @return array{id:int,title:string,visibility:string,media:list<array{id:int,mime_type:string}>}|null
+     * @return array{id:int,title:string,visibility:string,media:list<array{id:int,mime_type:string,description?:string,is_cover?:bool}>}|null
      */
     public function detail(int $memberId, int $contentId, ?callable $videoEligible = null): ?array
     {
@@ -83,22 +84,35 @@ final class MemberLibrary
             || !in_array($record['visibility'] ?? null, $this->allowedVisibilities(), true)) return null;
 
         $assets = $this->pdo->prepare("SELECT id,mime_type FROM ac_media
-            WHERE content_id=? AND review_status='approved' ORDER BY id ASC LIMIT 24");
+            WHERE content_id=? AND review_status='approved' ORDER BY id ASC LIMIT 40");
         $assets->execute([$contentId]);
-        $media=[];
+        $media=[];$raw=[];
         while (($asset=$assets->fetch(PDO::FETCH_ASSOC))!==false) {
             $mime=$asset['mime_type'] ?? null;
             $id=(int)($asset['id'] ?? 0);
             if ($id < 1 || !is_string($mime)) continue;
             if (PrivateMedia::validMime($mime) && $record['visibility']!=='purchase'
                 && !($this->requireVerifiedSubscriptions && $record['visibility']==='paid')) {
-                $media[]=['id'=>$id,'mime_type'=>$mime];
+                $raw[$id]=['id'=>$id,'mime_type'=>$mime];
             } elseif ($mime === 'application/vnd.apple.mpegurl' && $videoEligible !== null
                 && $videoEligible($id) === true) {
                 // A Pro-only trusted callback must authenticate the binding
                 // and recheck member, age, consent and content policy.
                 // An unbound, Lite or revoked video never enters the view.
-                $media[]=['id'=>$id,'mime_type'=>$mime];
+                $raw[$id]=['id'=>$id,'mime_type'=>$mime];
+            }
+        }
+        try{
+            $presentation=(new CreatorGalleryPresentation($this->pdo))
+                ->requireCurrent($contentId,array_keys($raw));
+        }catch(RuntimeException){return null;}
+        if($presentation===[]){
+            $media=array_values($raw);
+        }else{
+            foreach($presentation as $item){
+                $asset=$raw[$item['media_id']]??null;
+                if(!is_array($asset))return null;
+                $media[]=$asset+['description'=>$item['description'],'is_cover'=>$item['is_cover']];
             }
         }
         // Purchase images are deliberately not listed: their HTTP policy is
@@ -142,11 +156,21 @@ final class MemberLibrary
             foreach ($assets as $asset) {
                 $mediaId=$asset['id'] ?? null;
                 $mime=$asset['mime_type'] ?? null;
-                if (!is_int($mediaId) || $mediaId < 1 || !is_string($mime)) continue;
+                $description=$asset['description']??(
+                    is_string($mime)&&PrivateMedia::validMime($mime)
+                        ?'Protected gallery image':'Protected gallery video'
+                );
+                $isCover=($asset['is_cover']??false)===true;
+                if (!is_int($mediaId) || $mediaId < 1 || !is_string($mime)
+                    ||!is_string($description)||$description==='') continue;
+                $safeDescription=htmlspecialchars($description,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+                $coverLabel=$isCover?'<span class="gallery-cover-label">Cover</span> ':'';
                 if (PrivateMedia::validMime($mime) && !$purchased) {
                     // The image route rechecks all entitlements before bytes.
-                    $html.='<img src="/media/'.$mediaId.'" alt="Protected gallery image"'
-                        .' loading="lazy" decoding="async" width="480">';
+                    $html.='<figure class="member-library-image">'
+                        .'<img src="/media/'.$mediaId.'" alt="'.$safeDescription.'"'
+                        .' loading="lazy" decoding="async" width="480">'
+                        .'<figcaption>'.$coverLabel.$safeDescription.'</figcaption></figure>';
                 } elseif ($mime === 'application/vnd.apple.mpegurl') {
                     // Native HLS is available on supporting browsers (e.g.
                     // Safari); no third-party scripts, auto-play, provider
@@ -155,18 +179,20 @@ final class MemberLibrary
                     if($localPlayer){
                         $html.='<figure class="member-library-video" data-private-hls="/video/'.$mediaId.'/master.m3u8">'
                             .'<video id="private-video-'.$mediaId.'" controls playsinline preload="none" width="480" tabindex="0"'
-                            .' aria-label="Protected gallery video" aria-describedby="private-video-status-'.$mediaId.'"></video>'
+                            .' aria-label="'.$safeDescription.'" aria-describedby="private-video-status-'.$mediaId.'"></video>'
                             .'<figcaption><button class="button-secondary" type="button" aria-controls="private-video-'.$mediaId.'" disabled>Prepare private video</button>'
+                            .'<p>'.$coverLabel.$safeDescription.'</p>'
                             .'<p id="private-video-status-'.$mediaId.'" role="status" aria-live="polite" aria-atomic="true">Local player requires JavaScript.</p></figcaption></figure>';
                         continue;
                     }
                     $html.='<figure class="member-library-video">'
                         .'<video controls playsinline preload="none" width="480"'
-                        .' aria-label="Protected gallery video">'
+                        .' aria-label="'.$safeDescription.'">'
                         .'<source src="/video/'.$mediaId.'/master.m3u8"'
                         .' type="application/vnd.apple.mpegurl">'
                         .'Your browser does not support protected video playback.'
-                        .'</video><figcaption>Private video · Native HLS-compatible browser required</figcaption></figure>';
+                        .'</video><figcaption>'.$coverLabel.$safeDescription
+                        .' · Private video · Native HLS-compatible browser required</figcaption></figure>';
                 }
             }
             $html.='</div>';

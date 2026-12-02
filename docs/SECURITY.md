@@ -1,3 +1,9 @@
+## Creator gallery presentation boundary — 2026-12-01
+
+m32 presentation writes require an active owner/admin, CSRF-protected moderation route, submitted creator plan, no active/retained takedown, eligible private/quarantined state and an exact locked 1–40 media set. Positions, cover and UTF-8 descriptions are bounded and unique; revisions are append-only and audited. Publication/restoration and member reads fail closed on mismatch, and renderer output escapes descriptions. The presentation decision cannot approve media/content or bypass entitlement and per-byte authorization. This is local implementation evidence, not provider/legal/host security acceptance.
+
+---
+
 ## Creator video scan/review boundary — 2026-12-01
 
 The m29 callback is absent/disabled by default, accepts only verified HTTPS and an 8 KiB HMAC assertion window, hashes rather than stores provider references, and rejects stale/conflicting events. Receipt admission and owner approval each reauthenticate the site-HMAC manifest, normalized/thumbnail hashes and every HLS inventory object. Only owner/admin `content.publish` permission can record terminal approval, and current Pro/private/submitted state is rechecked under database locks. This is local protocol evidence, not approval of a real scanner contract, codec sandboxing, legal content review, delivery registration or production VPS security.

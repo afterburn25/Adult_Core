@@ -20,6 +20,8 @@ use AdultCore\Creator\CreatorVideoModeration;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Creator\CreatorEvidenceRetention;
 use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorGalleryPresentation;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanRegistry;
@@ -218,12 +220,16 @@ final class ModerationController
             if (!CreatorEvidenceRetentionSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply creator evidence-retention migrations</a> before using moderation.</p>');return;
             }
+            if (!CreatorGalleryPresentationSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply creator gallery-presentation migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
             $videos=new CreatorVideoIntake($pdo);
             $videoJobs=new CreatorVideoJobQueue($pdo);
             $videoReview=new CreatorVideoReview($this->root,$pdo);
             $videoModeration=new CreatorVideoModeration($this->root,$pdo);
             $retention=new CreatorEvidenceRetention($pdo);
+            $presentations=new CreatorGalleryPresentation($pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
             if ($method==='POST') {
@@ -246,6 +252,13 @@ final class ModerationController
                 } elseif ($action==='release_creator_evidence_hold') {
                     $retention->release(
                         self::positiveId($_POST['hold_id']??null),$admin['id'],
+                        self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='save_creator_gallery_presentation') {
+                    $presentations->save(
+                        self::positiveId($_POST['content_id']??null),$admin['id'],
+                        self::galleryItems($_POST['position']??null,$_POST['description']??null),
+                        self::positiveId($_POST['cover_media_id']??null),
                         self::safeString($_POST['note']??null)
                     );
                 } elseif ($action==='review_creator_video') {
@@ -355,7 +368,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs,$videoReview,$videoModeration,$retention));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs,$videoReview,$videoModeration,$retention,$presentations));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -388,6 +401,7 @@ final class ModerationController
                 'Open safety reports block publication.',
                 'An open creator takedown blocks publication.',
                 'Creator content ownership is unavailable.',
+                'Creator content must be submitted before gallery presentation.',
                 'Creator content must be submitted for moderation before publication.',
                 'A controlled gallery requires 1–40 reviewed images.',
                 'Every gallery image requires current scan and human approval.',
@@ -461,6 +475,19 @@ final class ModerationController
                 'Creator evidence is already on hold.',
                 'Active creator evidence hold not found.',
                 'Owner or administrator retention permission required.',
+                'Invalid creator gallery presentation.',
+                'Invalid creator gallery presentation item.',
+                'Explain the gallery presentation change in 10–500 bytes.',
+                'A creator gallery presentation requires 1–40 media items.',
+                'Every gallery item requires a 3–240 byte accessible description.',
+                'Gallery positions must be unique and contiguous.',
+                'Choose exactly one cover from the complete gallery.',
+                'Owner or administrator gallery presentation permission required.',
+                'Creator content ownership is unavailable.',
+                'An active or retained creator takedown blocks gallery presentation.',
+                'Only a private draft or quarantined publication can change gallery presentation.',
+                'Gallery presentation must include every retained media record exactly once.',
+                'Creator gallery presentation is incomplete or stale.',
             ]);
             $message=in_array($e->getMessage(),$allowed,true)?$e->getMessage():'Could not complete the review action.';
             $this->render(422,'Moderation error','<p>'.self::e($message).'</p><p><a href="/admin/moderation">Return to moderation</a>.</p>');
@@ -490,6 +517,24 @@ final class ModerationController
         return $value;
     }
 
+    /** @return list<array{media_id:int,position:int,description:string}> */
+    private static function galleryItems(mixed $positions,mixed $descriptions):array
+    {
+        if(!is_array($positions)||!is_array($descriptions)||$positions===[]
+            ||array_keys($positions)!==array_keys($descriptions))
+            throw new RuntimeException('Invalid creator gallery presentation item.');
+        $items=[];
+        foreach($positions as $rawMediaId=>$rawPosition){
+            $mediaId=filter_var($rawMediaId,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $position=filter_var($rawPosition,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>40]]);
+            $description=$descriptions[$rawMediaId]??null;
+            if(!is_int($mediaId)||!is_int($position)||!is_string($description))
+                throw new RuntimeException('Invalid creator gallery presentation item.');
+            $items[]=['media_id'=>$mediaId,'position'=>$position,'description'=>$description];
+        }
+        return $items;
+    }
+
     private function dashboard(
         ModerationRepository $repo,
         PDO $pdo,
@@ -499,6 +544,7 @@ final class ModerationController
         CreatorVideoReview $videoReview,
         CreatorVideoModeration $videoModeration,
         CreatorEvidenceRetention $retention,
+        CreatorGalleryPresentation $presentations,
     ): string
     {
         $tiers=(new TierCatalog($pdo))->all();
@@ -521,7 +567,7 @@ final class ModerationController
             $draftOptions.=$option;
             if ((int)$draft['expected_performers']===0) $rosterOptions.=$option;
         }
-        $html='<p class="intro">Private content can reach first publication only after exact-byte signed clean scans, independent performer assertions, separate owner/admin human approvals, and a final transactional recheck. Scanner callbacks never approve or publish. Quarantined content has no restore path here.</p>';
+        $html='<p class="intro">Private content can reach first publication only after exact-byte signed clean scans, independent performer assertions, a complete retained gallery presentation, separate owner/admin human approvals, and a final transactional recheck. Scanner callbacks never approve or publish; quarantined publications use a separate re-review and restoration decision.</p>';
         if (($_GET['result']??'')==='saved') $html.='<p role="status">Moderation action recorded.</p>';
         $html.='<section class="panel"><h2>Creator evidence-retention holds</h2>'
             .'<p>An active hold is an explicit local instruction to retain all related evidence. Releasing a hold keeps its history and does not authorize erasure; external policy and jurisdictional review remain mandatory.</p>'
@@ -554,6 +600,40 @@ final class ModerationController
             $html.='</td></tr>';
         }
         $html.='</tbody></table></section>';
+        $html.='<section class="panel"><h2>Creator gallery presentation</h2>'
+            .'<p>Every retained media record must receive one unique position, an accessible description and exactly one cover selection. Saving appends a revision; it never approves media or publishes/restores content. Publication and member delivery fail closed if the latest revision no longer matches the exact gallery.</p>';
+        foreach($presentations->reviewPage() as $gallery){
+            $contentId=(int)$gallery['content_id'];$media=$gallery['media'];
+            $html.='<section class="subpanel"><h3>#'.$contentId.' — '.self::e((string)$gallery['title']).'</h3>'
+                .'<p>'.self::e((string)$gallery['status']).' / '.self::e((string)$gallery['review_status'])
+                .' · Latest presentation revision: '.($gallery['revision_number']===null?'none':(int)$gallery['revision_number']).'</p>';
+            if(!is_array($media)||$media===[]){
+                $html.='<p>No retained media records are available for presentation.</p></section>';continue;
+            }
+            if(!RolePolicy::allows($this->currentRole,'content.publish')){
+                $html.='<p>Owner/admin permission required to save presentation metadata.</p></section>';continue;
+            }
+            $latest=[];
+            foreach($gallery['latest_items'] as $item)$latest[(int)$item['media_id']]=$item;
+            $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                .'<input type="hidden" name="action" value="save_creator_gallery_presentation">'
+                .'<input type="hidden" name="content_id" value="'.$contentId.'"><ol>';
+            foreach($media as $index=>$asset){
+                $mediaId=(int)$asset['id'];$saved=$latest[$mediaId]??null;
+                $position=is_array($saved)?(int)$saved['display_position']:$index+1;
+                $description=is_array($saved)?(string)$saved['description']:'';
+                $cover=is_array($saved)?(int)$saved['cover_token']===1:($gallery['revision_number']===null&&$index===0);
+                $html.='<li><strong>Media #'.$mediaId.'</strong> · '.self::e((string)$asset['mime_type'])
+                    .' · '.self::e((string)$asset['review_status'])
+                    .'<label>Position<input type="number" name="position['.$mediaId.']" min="1" max="'.count($media).'" value="'.$position.'" required></label>'
+                    .'<label>Accessible description<input name="description['.$mediaId.']" minlength="3" maxlength="240" value="'.self::e($description).'" required></label>'
+                    .'<label><input type="radio" name="cover_media_id" value="'.$mediaId.'"'.($cover?' checked':'').' required> Use as cover</label></li>';
+            }
+            $html.='</ol><label>Revision reason<input name="note" minlength="10" maxlength="500" required></label>'
+                .'<button class="button-secondary">Append complete presentation revision</button></form></section>';
+        }
+        $html.='</section>';
         $rawVideoCursor=$_GET['video_before']??null;
         $videoBefore=$rawVideoCursor===null?null:(is_string($rawVideoCursor)
             ? filter_var($rawVideoCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) : false);
