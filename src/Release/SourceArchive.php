@@ -29,7 +29,7 @@ final class SourceArchive
     ];
 
     /**
-     * @return array{version:string, files:list<array{path:string,sha256:string}>}
+     * @return array{version:string,source_commit:?string,files:list<array{path:string,sha256:string}>}
      */
     public static function inventory(string $archivePath): array
     {
@@ -115,12 +115,25 @@ final class SourceArchive
             if (!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/D', $version)) {
                 throw new RuntimeException('Release ZIP version is invalid.');
             }
+            $sourceCommit = null;
+            if (isset($files['SOURCE_COMMIT'])) {
+                $commitBytes = $zip->getFromName('SOURCE_COMMIT');
+                if (!is_string($commitBytes)
+                    || !preg_match('/^[a-f0-9]{40}\n$/D', $commitBytes)) {
+                    throw new RuntimeException('Release ZIP source commit is invalid.');
+                }
+                $sourceCommit = substr($commitBytes, 0, 40);
+            }
             ksort($files, SORT_STRING);
             $records = [];
             foreach ($files as $path => $sha256) {
                 $records[] = ['path' => $path, 'sha256' => $sha256];
             }
-            return ['version' => $version, 'files' => $records];
+            return [
+                'version' => $version,
+                'source_commit' => $sourceCommit,
+                'files' => $records,
+            ];
         } finally {
             $zip->close();
         }
@@ -129,11 +142,23 @@ final class SourceArchive
     public static function manifestJson(string $archivePath): string
     {
         $inventory = self::inventory($archivePath);
-        return json_encode([
+        $manifest = [
             'format' => 'adult-core-release-v1',
             'version' => $inventory['version'],
             'files' => $inventory['files'],
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        ];
+        if ($inventory['source_commit'] !== null) {
+            $manifest = [
+                'format' => $manifest['format'],
+                'version' => $manifest['version'],
+                'source_commit' => $inventory['source_commit'],
+                'files' => $manifest['files'],
+            ];
+        }
+        return json_encode(
+            $manifest,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        ) . "\n";
     }
 
     /**
@@ -149,7 +174,7 @@ final class SourceArchive
         return self::verifiedInventory($archivePath, $signedManifestJson, $signatureBase64, $trustedPublicKeyPem)['version'];
     }
 
-    /** @return array{version:string,files:list<array{path:string,sha256:string}>} */
+    /** @return array{version:string,source_commit:?string,files:list<array{path:string,sha256:string}>} */
     public static function verifiedInventory(
         string $archivePath,
         string $signedManifestJson,
@@ -160,6 +185,7 @@ final class SourceArchive
         $signed = SignedManifest::verify($signedManifestJson, trim($signatureBase64), $trustedPublicKeyPem);
         $actual = self::inventory($archivePath);
         if ($signed['version'] !== $actual['version']
+            || ($signed['source_commit'] ?? null) !== $actual['source_commit']
             || count($signed['files']) !== count($actual['files'])) {
             throw new RuntimeException('Signed release does not match ZIP inventory.');
         }

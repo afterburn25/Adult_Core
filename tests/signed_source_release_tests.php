@@ -67,6 +67,27 @@ try {
         'Trusted signature verifies every file of a complete Lite/Pro source ZIP');
     $check(count(json_decode($json, true, 12, JSON_THROW_ON_ERROR)['files']) === count($required),
         'Manifest includes the complete archive, not just selected files');
+    $boundCommit = str_repeat('a', 40);
+    $makeZip($required + ['SOURCE_COMMIT' => $boundCommit . "\n"]);
+    $boundJson = SourceArchive::manifestJson($zipPath);
+    $boundData = json_decode($boundJson, true, 12, JSON_THROW_ON_ERROR);
+    $check(($boundData['source_commit'] ?? null) === $boundCommit
+        && SourceArchive::verifiedInventory(
+            $zipPath, $boundJson, $sign($boundJson), $public
+        )['source_commit'] === $boundCommit,
+        'Signed source manifest binds an optional exact Git commit marker');
+    $wrongCommit = $boundData;
+    $wrongCommit['source_commit'] = str_repeat('b', 40);
+    $wrongCommitJson = json_encode(
+        $wrongCommit, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+    ) . "\n";
+    $reject(static fn() => SourceArchive::verify(
+        $zipPath, $wrongCommitJson, $sign($wrongCommitJson), $public
+    ), 'Authentically signed but mismatched source commit rejected');
+    $makeZip($required + ['SOURCE_COMMIT' => "not-a-commit\n"]);
+    $reject(static fn() => SourceArchive::inventory($zipPath),
+        'Malformed source commit marker rejected');
+    $makeZip($required);
     $reject(static fn() => SourceArchive::verify($zipPath, $json . ' ', $signature, $public),
         'Changed signed manifest bytes rejected');
     $reject(static fn() => SourceArchive::verify($zipPath, $json, base64_encode(random_bytes(256)), $public),
@@ -223,8 +244,10 @@ try {
     $check($buildCode === 0 && is_file($fullZip), 'Complete source ZIP builds successfully');
     $fullInventory = SourceArchive::inventory($fullZip);
     $check(count($fullInventory['files']) > 150
-        && $fullInventory['version'] === trim((string) file_get_contents($root . '/VERSION')),
-        'Real source ZIP has expected project version and complete file inventory');
+        && $fullInventory['version'] === trim((string) file_get_contents($root . '/VERSION'))
+        && is_string($fullInventory['source_commit'])
+        && preg_match('/^[a-f0-9]{40}$/D', $fullInventory['source_commit']) === 1,
+        'Real source ZIP has project version, exact commit and complete file inventory');
     $fullManifest = SourceArchive::manifestJson($fullZip);
     $check(SourceArchive::verify($fullZip, $fullManifest, $sign($fullManifest), $public)
         === $fullInventory['version'],

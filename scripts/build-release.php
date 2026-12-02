@@ -25,6 +25,24 @@ if ($parent === false || $source === false || $dest[0] !== '/'
     fwrite(STDERR, "Choose new ZIP and checksum destinations outside the Adult_Core source and web root.\n");
     exit(2);
 }
+// Bind the real distribution to one clean Git commit. Never label modified or
+// untracked publisher bytes as if they came from HEAD.
+$gitBase = 'git -C ' . escapeshellarg($source);
+$gitLines = [];
+$gitCode = 0;
+exec($gitBase . ' rev-parse --verify HEAD 2>&1', $gitLines, $gitCode);
+$sourceCommit = $gitCode === 0 && count($gitLines) === 1 ? trim($gitLines[0]) : '';
+if (!preg_match('/^[a-f0-9]{40}$/D', $sourceCommit)) {
+    fwrite(STDERR, "Release builds require an exact Git commit checkout.\n");
+    exit(2);
+}
+$gitLines = [];
+$gitCode = 0;
+exec($gitBase . ' status --porcelain=v1 --untracked-files=all 2>&1', $gitLines, $gitCode);
+if ($gitCode !== 0 || $gitLines !== []) {
+    fwrite(STDERR, "Release builds require a clean tracked and untracked source tree.\n");
+    exit(2);
+}
 // Construct the pair in a fresh private sibling directory. Publish via
 // exclusive hard links on the same filesystem; never truncate a prior build.
 $work = $parent.'/.ac-release-build-'.bin2hex(random_bytes(16));
@@ -34,6 +52,7 @@ if (!@mkdir($work,0700)) {
 }
 $tempZip = $work.'/package.zip';
 $tempHash = $work.'/package.sha256';
+$commitFile = $work.'/source-commit';
 $zip = new ZipArchive();
 $zipOpen = false;
 $published = [];
@@ -73,6 +92,12 @@ try {
             $inventory[$name] = $root.'/'.$name;
         }
     }
+    $commitBytes = $sourceCommit . "\n";
+    if (file_put_contents($commitFile, $commitBytes, LOCK_EX) !== strlen($commitBytes)
+        || !chmod($commitFile, 0600)) {
+        throw new RuntimeException('Could not create private source-commit binding.');
+    }
+    $inventory['SOURCE_COMMIT'] = $commitFile;
     ksort($inventory, SORT_STRING);
     foreach ($inventory as $name => $path) {
         if (!$zip->addFile($path, $name)) {
@@ -145,6 +170,7 @@ try {
         'docs/LITE_PRO_COMPARISON.md', 'docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md', 'docs/MEMBER_GUIDE.md',
         'docs/RELEASE_NOTES_1.0_RC.md',
+        'SOURCE_COMMIT',
         'VERSION',
     ] as $required) {
         if (!isset($files[$required])) {
@@ -160,6 +186,9 @@ try {
     $verified = \AdultCore\Release\SourceArchive::inventory($tempZip);
     if ($verified['version'] !== trim((string)file_get_contents($root.'/VERSION'))) {
         throw new RuntimeException('Built source archive version does not match source tree.');
+    }
+    if (($verified['source_commit'] ?? null) !== $sourceCommit) {
+        throw new RuntimeException('Built source archive commit does not match clean source tree.');
     }
     $hash = hash_file('sha256', $tempZip);
     if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)) {
@@ -190,6 +219,7 @@ try {
 } finally {
     @unlink($tempZip);
     @unlink($tempHash);
+    @unlink($commitFile);
     @rmdir($work);
 }
 if (!empty($failed)) exit(1);

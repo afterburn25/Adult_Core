@@ -55,9 +55,14 @@ try {
         $upgradeZip, $upgradeManifest, $upgradeSignature, $public
     );
     UpgradeArchive::assertExactSourceSubset($source, $upgrade);
+    if (!is_string($source['source_commit'] ?? null)
+        || !preg_match('/^[a-f0-9]{40}$/D', $source['source_commit'])) {
+        throw new RuntimeException('Release set lacks an authenticated source commit.');
+    }
     echo json_encode([
         'schema' => 'adult-core-release-set-verification-v1',
         'version' => $source['version'],
+        'source_commit' => $source['source_commit'],
         'source_checksum_verified' => true,
         'source_signature_verified' => true,
         'upgrade_checksum_verified' => true,

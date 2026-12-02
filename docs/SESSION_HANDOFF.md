@@ -1,3 +1,11 @@
+## Clean source-commit binding handoff — 2026-12-02
+
+Branch `codex/release-source-commit-binding` makes the real source builder run `git rev-parse --verify HEAD` and require an empty porcelain status including untracked files before any private build directory is created. It writes that exact lowercase commit plus newline as deterministic `SOURCE_COMMIT`, requires it in builder inventory and rechecks it through `SourceArchive`. The signed source manifest exposes the same commit; `verifiedInventory()` requires exact top-level/archive agreement. `verify-release-set.php` now refuses legacy no-commit archives and reports the authenticated commit.
+
+Synthetic historical archive fixtures remain compatible because `SOURCE_COMMIT` is optional at the generic source-verifier layer. Focused tests cover valid binding, malformed marker, an authentically re-signed mismatch, real builder HEAD equality, dirty/untracked refusal and release-set receipt propagation. This does not authenticate the Git host/reviewer, create a top-level candidate authorization manifest or close a gate.
+
+---
+
 ## Reproducible archive handoff — 2026-12-02
 
 Branch `codex/reproducible-release-archives` removes archive metadata nondeterminism from both release builders. `build-release.php` first collects and lexically sorts the complete allowlisted inventory; both builders set every entry to stored bytes, mode 0644 and the ZIP floor timestamp before closure and independent inventory verification. The source distribution test rebuilds after changing `README.md`'s filesystem mtime and requires the same ZIP SHA-256; the upgrade suite builds twice from the same authenticated source and requires byte identity. The source mtime is restored in a `finally` block.

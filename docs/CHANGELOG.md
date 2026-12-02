@@ -1,3 +1,13 @@
+## Signed clean source-commit binding (development) — 2026-12-02
+
+- The real source/install builder now requires Git, an exact 40-character `HEAD` and a clean tracked/untracked tree.
+- Added deterministic `SOURCE_COMMIT` to built archives and the signed source manifest; verification rejects malformed or authentically signed mismatched commit claims.
+- Joint release-set verification now requires and reports the authenticated source commit.
+- Preserved generic verification compatibility for historical synthetic source archives without a marker.
+- Independent reviewer/rebuild custody, top-level candidate evidence signing, approved release keys/channel, 1.0 owner authorization and all ten gate acceptances remain open.
+
+---
+
 ## Reproducible release ZIP construction (development) — 2026-12-02
 
 - Source/install and runtime-upgrade ZIP entries now have lexical order, fixed 1980 timestamp, regular-file mode and stored-byte compression metadata.

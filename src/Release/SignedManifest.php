@@ -55,6 +55,12 @@ final class SignedManifest
             || !is_array($manifest['files']??null) || count($manifest['files'])<1 || count($manifest['files'])>2000) {
             throw new RuntimeException('Invalid release manifest.');
         }
+        if (array_key_exists('source_commit', $manifest)
+            && ($expectedFormat !== 'adult-core-release-v1'
+                || !is_string($manifest['source_commit'])
+                || !preg_match('/^[a-f0-9]{40}$/D', $manifest['source_commit']))) {
+            throw new RuntimeException('Invalid release manifest source commit.');
+        }
         $seen=[];
         $pathTree=[];
         foreach ($manifest['files'] as $record) {
