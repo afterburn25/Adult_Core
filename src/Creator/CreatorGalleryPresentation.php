@@ -6,6 +6,7 @@ namespace AdultCore\Creator;
 
 use AdultCore\Auth\RolePolicy;
 use PDO;
+use PDOException;
 use RuntimeException;
 use Throwable;
 
@@ -109,8 +110,16 @@ final class CreatorGalleryPresentation
      */
     public function requireCurrent(int $contentId,array $mediaIds):array
     {
-        $q=$this->pdo->prepare('SELECT id FROM ac_creator_content WHERE content_id=? LIMIT 1');
-        $q->execute([$contentId]);
+        try{
+            $q=$this->pdo->prepare('SELECT id FROM ac_creator_content WHERE content_id=? LIMIT 1');
+            $q->execute([$contentId]);
+        }catch(PDOException $error){
+            // Isolated legacy/non-creator installations can predate m23. Only
+            // a genuinely absent ownership table means there can be no mapped
+            // creator gallery; every other SQL failure remains fail-closed.
+            if((string)$error->getCode()==='42S02')return [];
+            throw $error;
+        }
         if($q->fetchColumn()===false)return [];
         $q=$this->pdo->prepare('SELECT id FROM ac_creator_gallery_revisions
             WHERE content_id=? ORDER BY revision_number DESC LIMIT 1');

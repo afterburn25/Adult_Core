@@ -37,6 +37,7 @@ $check(str_contains($service,"'content.publish'")
     'owner save is exact-set, contiguous, takedown-safe and append-audited');
 $check(str_contains($service,'function requireCurrent')
     &&str_contains($service,'$coverCount!==1')
+    &&str_contains($service,"getCode()==='42S02'")
     &&str_contains($repo,'->requireCurrent(')
     &&substr_count($repo,'->requireCurrent(')>=2,
     'first publication and restoration both require the latest exact presentation');
