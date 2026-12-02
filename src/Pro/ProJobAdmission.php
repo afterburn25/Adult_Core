@@ -19,6 +19,7 @@ final class ProJobAdmission
         '.source-update-maintenance',
         '.source-transition-journal',
         '.source-migration-journal',
+        '.source-migration-worker-request',
         '.backup-maintenance',
         '.backup-restore-pending',
         '.edition-upgrade-pending',

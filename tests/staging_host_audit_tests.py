@@ -111,7 +111,7 @@ def main():
         check('Pass ' + phase, result['outcome']=='passed')
         check('All mandatory controls passed ' + phase, result['blockers']==0 and result['inconclusive']==0)
         check('Pinned IP on each request ' + phase, all(call[:2] == ('staging.example.org','8.8.8.8') for call in calls))
-        check('No extra requests ' + phase, len(calls) == result['requests'] == 29)
+        check('No extra requests ' + phase, len(calls) == result['requests'] == 30)
         check('All private paths included ' + phase, set(module.PRIVATE_PATHS).issubset({row[2] for row in calls}))
         check('Hidden metadata and versioned PHP probes included ' + phase,
               {'/.git/config', '/.svn/entries', '/assets/.git/config',
@@ -120,6 +120,7 @@ def main():
               {'/install/index.php', '/config/editions/lite.json', '/config/editions/pro.json',
                '/storage/.source-http-requests.lock', '/storage/.source-update-maintenance',
                '/storage/.source-transition-journal', '/storage/.source-migration-journal',
+               '/storage/.source-migration-worker-request',
                '/storage/.backup-maintenance'}.issubset({row[2] for row in calls}))
         check('No keys or private response bodies ' + phase, 'license_key' not in json.dumps(result))
         check('SSL/TLS external still required ' + phase, bool(result['limitations']))
@@ -191,7 +192,7 @@ def main():
             result = module.audit('https://staging.example.org','preinstall',
                                   fetch=local_fixture_http,resolver=resolver)
             check('Real PHP development server preinstall route contract', result['outcome']=='passed')
-            check('Real PHP development server all private probes pass', result['requests']==29)
+            check('Real PHP development server all private probes pass', result['requests']==30)
         finally:
             server.terminate()
             try:

@@ -10,15 +10,15 @@ use AdultCore\Release\MigrationActivationJournal;
 
 $management = ['prepare', 'inspect', 'cancel'];
 $advancement = [
-    'forward-one', 'recover-forward', 'abort-forward',
-    'rollback-one', 'recover-rollback',
+    'begin-forward', 'forward-one', 'recover-forward', 'abort-forward',
+    'begin-rollback', 'rollback-one', 'recover-rollback',
 ];
 $action = $argv[1] ?? null;
 if (PHP_SAPI !== 'cli'
     || (!in_array($action, $management, true) && !in_array($action, $advancement, true))
     || (in_array($action, $management, true) ? count($argv) !== 13 : count($argv) !== 15)) {
     fwrite(STDERR, "Usage: php scripts/source-migration-journal.php prepare|inspect|cancel installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
-    fwrite(STDERR, "   or: php scripts/source-migration-journal.php forward-one|recover-forward|abort-forward|rollback-one|recover-rollback installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED < /private/lease-token\n");
+    fwrite(STDERR, "   or: php scripts/source-migration-journal.php begin-forward|forward-one|recover-forward|abort-forward|begin-rollback|rollback-one|recover-rollback installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED < /private/lease-token\n");
     exit(64);
 }
 

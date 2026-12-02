@@ -34,7 +34,7 @@ final class ConsoleRecoveryGuard
                 '.edition-upgrade-pending', '.license-update-pending',
                 '.backup-restore-pending', '.backup-maintenance',
                 '.source-update-maintenance', '.source-transition-journal',
-                '.source-migration-journal',
+                '.source-migration-journal', '.source-migration-worker-request',
             ] as $marker) {
                 $path = $root . '/storage/' . $marker;
                 clearstatcache(true, $path);

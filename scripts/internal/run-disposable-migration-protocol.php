@@ -15,6 +15,7 @@ declare(strict_types=1);
 const AC_WORKER_MAX_REQUEST_BYTES = 2097152;
 const AC_WORKER_MAX_FILES = 2000;
 const AC_WORKER_MAX_SOURCE_BYTES = 8388608;
+const AC_JOURNALED_WORKER_LOCK = 'adult_core_journaled_migration_worker_v1';
 const AC_WORKER_DISABLED_FUNCTIONS = [
     'exec', 'system', 'passthru', 'shell_exec', 'proc_open', 'popen',
     'pcntl_exec', 'pcntl_fork', 'dl', 'putenv', 'mail',
@@ -83,9 +84,9 @@ try {
             || preg_match('/^[a-f0-9]{64}$/D', $request['authorization_mac']) !== 1) {
             throw new RuntimeException('Invalid journaled worker authorization.');
         }
-        $token = stream_get_contents(STDIN, 66);
-        if (!is_string($token) || !feof(STDIN)
-            || preg_match('/^([a-f0-9]{64})\n?$/D', $token, $tokenMatch) !== 1) {
+        $token = fgets(STDIN, 66);
+        if (!is_string($token)
+            || preg_match('/^([a-f0-9]{64})\n$/D', $token, $tokenMatch) !== 1) {
             throw new RuntimeException('Journaled worker token is unavailable.');
         }
         $authorized = $request;
@@ -239,6 +240,35 @@ try {
     );
     if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== $database || $pdo->inTransaction()) {
         throw new RuntimeException('Worker database selection is invalid.');
+    }
+    if ($journaled) {
+        $workerLock = $pdo->prepare('SELECT GET_LOCK(?, 0)');
+        $workerLock->execute([AC_JOURNALED_WORKER_LOCK]);
+        $workerLockAcquired = $workerLock->fetchColumn();
+        $workerLock->closeCursor();
+        if ((string) $workerLockAcquired !== '1') {
+            throw new RuntimeException('Journaled migration worker mutex is unavailable.');
+        }
+        $workerLockOwner = $pdo->prepare(
+            'SELECT IS_USED_LOCK(?) = CONNECTION_ID()'
+        );
+        $workerLockOwner->execute([AC_JOURNALED_WORKER_LOCK]);
+        $workerLockHeld = $workerLockOwner->fetchColumn();
+        $workerLockOwner->closeCursor();
+        if ((string) $workerLockHeld !== '1') {
+            throw new RuntimeException('Journaled migration worker mutex ownership was lost.');
+        }
+        unset($workerLock, $workerLockAcquired, $workerLockOwner, $workerLockHeld);
+        $ready = "AC_JOURNALED_WORKER_READY\n";
+        if (fwrite(STDOUT, $ready) !== strlen($ready) || !fflush(STDOUT)) {
+            throw new RuntimeException('Journaled migration worker readiness cannot be reported.');
+        }
+        $go = fgets(STDIN, 4);
+        $tail = stream_get_contents(STDIN, 1);
+        if ($go !== "GO\n" || $tail !== '' || !feof(STDIN)) {
+            throw new RuntimeException('Journaled migration parent did not release the ready worker.');
+        }
+        unset($ready, $go, $tail);
     }
     unset($config);
 
