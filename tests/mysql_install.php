@@ -2544,6 +2544,16 @@ try {
     if($authorizeVideo()===null)throw new RuntimeException('Restored approved test fixture denied.');
     $pdo->prepare("DELETE FROM ac_media WHERE id=?")->execute([$videoAsset]);
     if($authorizeVideo()!==null)throw new RuntimeException('Removed video record retained access.');
+    if($policy->canView($member['id'],$contentId))
+        throw new RuntimeException('Removed media retained stale performer consent.');
+    $reducedScope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($reducedScope)||!$registry->apply('approved_test',[
+        'event_id'=>'consent_scope_event002b','claim_type'=>'performer_consent','subject_id'=>$performerId,
+        'decision'=>'verified','reference'=>'provider-evidence-record-2b','occurred_at'=>time()-7,
+        'content_id'=>$contentId,'media_set_sha256'=>$reducedScope]))
+        throw new RuntimeException('Reduced media set consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     $imagePage=(new ModerationRepository($pdo))->pendingDraftImagesPage();
     if (!is_array($imagePage['items']) || $imagePage['next']!==null) {
         throw new RuntimeException('Pending image queue page structure invalid.');
@@ -2620,7 +2630,7 @@ try {
     $expandedScope=PerformerConsentScope::digestForContent($pdo,$contentId);
     if(!is_string($expandedScope)||!$registry->apply('approved_test',[
         'event_id'=>'consent_scope_event003','claim_type'=>'performer_consent','subject_id'=>$performerId,
-        'decision'=>'verified','reference'=>'provider-evidence-record-3','occurred_at'=>time()-7,
+        'decision'=>'verified','reference'=>'provider-evidence-record-3','occurred_at'=>time()-6,
         'content_id'=>$contentId,'media_set_sha256'=>$expandedScope]))
         throw new RuntimeException('Expanded media set consent scope was not recorded.');
     $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
