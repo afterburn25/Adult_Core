@@ -1,3 +1,9 @@
+## Gate 10 incident-response runbook handoff — 2026-12-01
+
+Branch `codex/gate10-incident-runbook-20261201` adds `docs/INCIDENT_RESPONSE.md` to the required unified release inventory. The runbook covers severity declaration, trusted out-of-band command, hosting-edge containment, evidence custody/digests, Pro supervisor stop plus application drain, private-media/consent/payment/source/worker/ransomware paths, clean-host recovery, independent reopen criteria, notifications and witnessed exercise records. `ReleaseMilestones` now distinguishes the shipped procedure from missing site-specific contacts, real Lite/Pro drills and independent audits; Gate 10 remains blocked and the checker still returns ten open gates. Validate lint, release matrix, source inventory/diff, and exact-head Linux/MySQL/MariaDB/browser CI. Windows lacks ext-zip and cannot execute the distribution suite locally.
+
+---
+
 ## Gate 7 authenticated guest probe handoff — 2026-12-01
 
 PR #125 adds `ProGuestCapabilityProbe` and `scripts/probe-pro-guest.php` on top of the existing authenticated WebAssembly worker/socket protocol. The CLI requires an absolute installed root, READY state, current signed Pro license and the separate 64-hex protocol key on standard input. It holds the source HTTP lifetime guard and sends two fresh fixed challenges with opposite expected results. The redacted report may set only `authenticated_runtime_verified`; OS isolation, production capability advertisement and production readiness remain false. Synthetic real-socket tests cover success plus missing/unsafe socket refusal. Gate 7 remains open for independently verified VPS confinement, runtime provenance, capability activation policy and trust review.

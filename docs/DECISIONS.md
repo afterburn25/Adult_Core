@@ -1,3 +1,9 @@
+## Decision: incident recovery is a new trust decision, not an availability shortcut — 2026-12-01
+
+A written runbook is useful only if it preserves the application's fail-closed boundaries during pressure. The shipped procedure therefore requires hosting-edge isolation when disclosure/source compromise is possible, because the local source-maintenance marker covers cooperating dynamic PHP only. It keeps unexplained markers and original evidence, separates Pro supervisor stop from the bounded application drain, routes provider/legal decisions to named external authorities and rebuilds on a clean host rather than declaring an in-place repair trusted. Publication, payments, licensing and workers reopen separately after category-specific reconciliation and independent review. The repository never stores site contacts/secrets and the document cannot count as an exercised incident control; Gate 10 still requires site-specific completion, real Lite/Pro drills and independent audit.
+
+---
+
 ## Decision: authenticate guest reachability without advertising executable capability — 2026-12-01
 
 The operator needs a bounded way to distinguish an unavailable guest worker from one that can complete the authenticated local protocol, but that observation must not become a production capability grant. The CLI probe therefore requires a READY site and current signed Pro license, reads the separate protocol key only from standard input, and sends two fresh built-in challenges with different expected results through the fixed socket. Its report is deliberately redacted and keeps OS isolation, capability advertisement and production readiness false. Customer modules, package registry state and HTTP host inspection are untouched. Only independent VPS confinement and trust review may advance the Gate 7 production decision.

@@ -1,3 +1,9 @@
+## Current Gate 10 incident-response boundary — 2026-12-01
+
+`docs/INCIDENT_RESPONSE.md` is the shipped pre-production operator procedure for security, privacy, content-safety, payment, licensing, worker and availability incidents. Preserve full hosting-edge containment, fail-closed maintenance/recovery markers, separate Pro supervisor stop plus local drain, evidence custody, clean-host recovery, category-specific reconciliation and independent reopen approval. Never treat dynamic source maintenance as a full network block, delete unexplained markers/evidence, repair a suspected host in place, embed site contacts/secrets in Git, let recovery bypass publication/payment/license gates, or claim the document was exercised. Gate 10 and all ten commercial gates remain open until site-specific contacts/authorities, real Lite/Pro drills and independent audits/signoffs exist.
+
+---
+
 ## Current Gate 7 authenticated Pro guest probe boundary — 2026-12-01
 
 `scripts/probe-pro-guest.php` may challenge only the fixed local Pro guest socket from a READY installation with a currently valid signed Pro license. Preserve the private protocol key on standard input, two fresh MAC-authenticated fixed WebAssembly challenges, redacted boolean-only report, shared source-request guard and fail-closed missing/unsafe socket behavior. `authenticated_runtime_verified` proves only that the configured worker returned both expected authenticated results. It never proves OS/UID/network/filesystem isolation, customer-module authorization, package capability activation, deployment safety or production readiness. Keep capability advertisement and Gate 7 closed until independently verified VPS confinement and trust review exist. All ten commercial gates remain open.

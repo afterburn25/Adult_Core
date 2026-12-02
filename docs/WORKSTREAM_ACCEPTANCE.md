@@ -383,8 +383,8 @@ Both intentionally exit nonzero while production is not certified. Never bypass 
 | 6 | Pro video/streaming | Narrow signed HMAC jobs, replay-conflict protected receipt and agent preflight | Production FFmpeg worker/queues, secure segmented playback, live streaming, authorization expiration, VPS load/soak tests |
 | 7 | Add-ons and updates | Signed data-only packages, edition compatibility, paid module recovery and non-mutating signed update compatibility preview | Trusted execution API/sandbox design, signed version updates with tested rollback and migration compatibility |
 | 8 | Design and member UX | Responsive admin, design studio, draft pages, member accounts and private library | Complete page builder, tier/creator dashboard, usable mobile/accessibility and cross-browser acceptance |
-| 9 | Operations and disaster recovery | Authenticated encrypted archive/vault, CLI restore fixture, host preflight, source ZIP checksums, read-only private-media integrity audit and maintenance gates | Real cPanel/VPS restore drills, monitoring, incident response, offsite retention, tested source/package updates |
-| 10 | Security, compliance, release | Automated regressions, ten-workstream blocker CLI and fail-closed readiness checker | Independent security assessment, privacy/consent/legal review, accessibility, performance, incident and support signoff |
+| 9 | Operations and disaster recovery | Authenticated encrypted archive/vault, CLI restore fixture, host preflight, source ZIP checksums, read-only private-media integrity audit and maintenance gates | Real cPanel/VPS restore and incident-response drills, monitoring, offsite retention, tested source/package updates |
+| 10 | Security, compliance, release | Automated regressions, ten-workstream blocker CLI, fail-closed readiness checker and shipped incident-response procedure | Completed site-specific incident authorities, independently witnessed Lite/Pro response/recovery exercises, independent security assessment, privacy/consent/legal review, accessibility, performance and support signoff |
 
 ## Operator-controlled actions
 
@@ -396,7 +396,7 @@ For **#3 and #4**, record the chosen contracted third-party providers and review
 
 For **#5 through #8**, continue implementation in small reviewable commits with executable tests. The private library is text-only for permitted records; the signed add-on update form performs a **preflight only** and cannot replace packages. No creator upload, external verification, adult membership checkout or executable third-party add-on capability is implied. No publication or billing is enabled by this matrix.
 
-For **#10**, require independent, documented acceptance of the other nine tracks and the controls in [RELEASE_GATES.md](RELEASE_GATES.md). Keep the release checker nonzero until those gates have verifiable signoffs and production incident-recovery procedures.
+For **#10**, complete the protected site-specific roles and contacts outside Git, then independently exercise [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) on the exact candidate and actual Lite/Pro hosting classes. Require documented acceptance of the other nine tracks and the controls in [RELEASE_GATES.md](RELEASE_GATES.md). Keep the release checker nonzero until those gates have verifiable signoffs and witnessed production incident-recovery evidence.
 
 ## Required safety rules
 

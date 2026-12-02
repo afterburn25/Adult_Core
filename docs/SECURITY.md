@@ -1,3 +1,9 @@
+## Incident-response trust boundary — 2026-12-01
+
+The shipped runbook requires complete hosting-edge isolation for suspected disclosure or source compromise; Adult Core's local source-maintenance marker blocks cooperating dynamic PHP but not static files, copied private trees, object-store URLs, remote nodes or independent services. Pro containment requires both supervisor shutdown and the bounded local worker drain, and neither certifies database/remote-worker quiescence. Preserve unexplained markers and original evidence, use protected copies, rebuild on a clean host, rotate affected credentials from a trusted environment and reconcile consent/moderation/payment/license state before separate reopen decisions. `docs/INCIDENT_RESPONSE.md` contains no site contacts or secrets and is not proof of an exercised response. Real Lite/Pro drills and independent security/privacy/compliance review remain open.
+
+---
+
 ## Authenticated Pro guest probe boundary — 2026-12-01
 
 The guest probe is CLI-only, requires a READY site and current signed Pro license, reads a distinct 64-hex protocol key from standard input and holds the normal source-request lifetime guard. Two fresh MAC-authenticated fixed modules with different expected results prevent a single hard-coded response from qualifying. The report contains no key, response, module or path data and catches transport/runtime failure as an unavailable result. A successful result proves only authenticated protocol reachability. It does not attest the socket owner, worker UID, filesystem/network isolation, runtime provenance, customer-package safety or production capability; all those claims remain false pending independent VPS review.

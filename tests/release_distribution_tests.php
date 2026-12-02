@@ -79,7 +79,7 @@ try {
         'src/Verification/VerificationRegistry.php','src/Verification/PerformerConsentScopeSchema.php',
         'src/Verification/PerformerConsentScope.php','docs/PERFORMER_CONSENT_SCOPE.md','src/Installer/InstallService.php',
         'src/Capability/PublicRootSafety.php','public/.htaccess',
-        'docs/WORKSTREAM_ACCEPTANCE.md','config/editions/lite.json',
+        'docs/WORKSTREAM_ACCEPTANCE.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
         'config/editions/pro.json','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);

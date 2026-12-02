@@ -1,3 +1,11 @@
+## Gate 10 incident-response runbook — development — 2026-12-01
+
+- Added a shipped operator runbook for severity declaration, trusted command, complete edge containment, Pro worker drain, evidence custody and category-specific privacy/content/payment/source/worker response.
+- Documented clean-host recovery, provider/legal notification decisions, independent reopening criteria and minimum witnessed technical/tabletop exercise evidence.
+- Required the runbook in the unified release ZIP and updated the canonical release matrix without changing the fail-closed result: site-specific contacts, real Lite/Pro exercises, independent audits and all prior gates remain open.
+
+---
+
 ## Authenticated Pro guest runtime probe — Gate 7 development — 2026-12-01
 
 - Added a CLI-only capability probe for a READY installation with a currently valid signed Pro license. It sends two fresh MAC-authenticated fixed WebAssembly challenges through the existing bounded Unix socket and verifies opposite expected results.

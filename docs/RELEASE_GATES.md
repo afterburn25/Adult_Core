@@ -1,3 +1,9 @@
+## Gate 10 incident-response runbook remains unexercised — 2026-12-01
+
+The unified release now ships a fail-closed operator procedure for incident declaration, complete edge containment, Pro drain, evidence custody, provider/legal escalation, clean-host recovery, independent reopening and exercise records. This closes a documentation gap only. Site-specific contacts and authorities, real Lite/Pro technical and tabletop exercises, independent security/privacy/compliance/accessibility audits and all prior gate signoffs remain absent. Gate 10 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 7 remains open after authenticated guest runtime probing — 2026-12-01
 
 The CLI-only Pro probe can verify that the configured local guest worker returned two correct MAC-authenticated built-in challenge results while the site was READY and currently licensed Pro. It never advertises executable capability or proves OS confinement, runtime trust, operator activation, package authorization or production deployment. Independent VPS isolation and security acceptance remain absent. Gate 7 and all ten commercial gates remain OPEN.
