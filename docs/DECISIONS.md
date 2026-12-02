@@ -1,6 +1,14 @@
+## Decision: persist every migration method boundary before trusting its result — 2026-12-02
+
+MySQL auto-committing DDL creates two distinct unknown windows: after an intent is durable but before the parent knows whether the worker ran, and after the method returns but before its outcome is independently verified. The migration journal therefore advances only by atomic, token-MACed replacements: forward or rollback intent first, committed-unverified next, then a verified index only after a fresh signed-stage worker. Recovery never retries ambiguous forward DDL or interprets a missing ledger row as proof that no partial schema change occurred. An operator may explicitly invoke the authenticated inverse, while a rollback interruption remains fail-closed until its verifier succeeds. The worker request itself is bound to the exact journal digest and the candidate stage is sealed read-only.
+
+This state machine is repository recovery machinery, not evidence that unrelated database writers, source serving or Pro workers stopped. It does not coordinate source activation and does not prove storage behavior under power loss, so Gate 9 remains open for real-host quiescence, crash/power-loss drills and independent certification.
+
+---
+
 ## Decision: persist migration intent before any auto-committing DDL — 2026-12-02
 
-MySQL DDL may commit outside the caller's transaction, so an operator acknowledgment or in-memory coordinator cannot be the recovery authority. A migration-bearing source transition must first publish an owner-MACed, fsynced receipt that binds the exact authenticated source journal, signed ordered protocol, clean ledger and database identity under the existing maintenance and provisioning locks. Any unexplained receipt blocks reopen and other recovery paths. The initial state is intentionally non-executable and can be cancelled only while the signed candidate IDs remain absent. A future executor must durably change the journal to an explicit in-progress state before launching a migration worker, then use fresh bound verification to classify recovery. This avoids claiming that ledger absence alone proves no partial DDL. The current receipt is prerequisite evidence, not activation or crash-recovery certification.
+MySQL DDL may commit outside the caller's transaction, so an operator acknowledgment or in-memory coordinator cannot be the recovery authority. A migration-bearing source transition must first publish an owner-MACed, fsynced receipt that binds the exact authenticated source journal, signed ordered protocol, clean ledger and database identity under the existing maintenance and provisioning locks. Any unexplained receipt blocks reopen and other recovery paths. The initial state is intentionally non-executable and can be cancelled only while the signed candidate IDs remain absent. The later executor durably changes that receipt before launching each migration worker and uses fresh bound verification to classify recovery. This avoids claiming that ledger absence alone proves no partial DDL. The receipt remains prerequisite evidence rather than source activation or power-loss certification.
 
 ---
 

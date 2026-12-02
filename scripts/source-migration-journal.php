@@ -8,9 +8,17 @@ require dirname(__DIR__).'/src/Support/Autoload.php';
 use AdultCore\Database\Connection;
 use AdultCore\Release\MigrationActivationJournal;
 
-if (PHP_SAPI !== 'cli' || count($argv) !== 13
-    || !in_array($argv[1] ?? null, ['prepare', 'inspect', 'cancel'], true)) {
+$management = ['prepare', 'inspect', 'cancel'];
+$advancement = [
+    'forward-one', 'recover-forward', 'abort-forward',
+    'rollback-one', 'recover-rollback',
+];
+$action = $argv[1] ?? null;
+if (PHP_SAPI !== 'cli'
+    || (!in_array($action, $management, true) && !in_array($action, $advancement, true))
+    || (in_array($action, $management, true) ? count($argv) !== 13 : count($argv) !== 15)) {
     fwrite(STDERR, "Usage: php scripts/source-migration-journal.php prepare|inspect|cancel installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
+    fwrite(STDERR, "   or: php scripts/source-migration-journal.php forward-one|recover-forward|abort-forward|rollback-one|recover-rollback installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED < /private/lease-token\n");
     exit(64);
 }
 
@@ -69,18 +77,31 @@ try {
         || preg_match('/^([a-f0-9]{64})\n?$/D', $raw, $match) !== 1) {
         throw new RuntimeException('Lease token required via STDIN.');
     }
-    $report = MigrationActivationJournal::manage(
-        $action, $root, $coordination, $match[1], Connection::open($root),
-        $previousStage, $candidateStage,
-        $baselineZip, $baselineManifest, $baselineSignature,
-        $candidateZip, $candidateManifest, $candidateSignature, $trustedKey
-    );
+    if (in_array($action, $advancement, true)) {
+        $report = MigrationActivationJournal::advance(
+            $action, $root, $coordination, $match[1], Connection::open($root),
+            $previousStage, $candidateStage,
+            $baselineZip, $baselineManifest, $baselineSignature,
+            $candidateZip, $candidateManifest, $candidateSignature, $trustedKey,
+            ($argv[13] ?? null) === 'I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED',
+            ($argv[14] ?? null) === 'I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED'
+        );
+    } else {
+        $report = MigrationActivationJournal::manage(
+            $action, $root, $coordination, $match[1], Connection::open($root),
+            $previousStage, $candidateStage,
+            $baselineZip, $baselineManifest, $baselineSignature,
+            $candidateZip, $candidateManifest, $candidateSignature, $trustedKey
+        );
+    }
     echo json_encode(
         $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
     ), "\n";
     fwrite(STDERR, $action === 'cancel'
         ? "Clean migration intent cancelled; source maintenance and source journal remain active.\n"
-        : "Durable migration intent only; no candidate PHP or SQL executed and no source activation authorized.\n");
+        : (in_array($action, $advancement, true)
+            ? "One durable migration boundary advanced; maintenance and both journals remain active, and source activation is not authorized.\n"
+            : "Durable migration intent only; no candidate PHP or SQL executed and no source activation authorized.\n"));
 } catch (Throwable $error) {
     fwrite(STDERR, 'Source migration journal REFUSED: '.$error->getMessage()."\n");
     exit(1);

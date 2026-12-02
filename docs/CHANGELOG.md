@@ -1,3 +1,13 @@
+## Durable journaled migration advancement (development) — 2026-12-02
+
+- Added one-operation `forward-one`, `recover-forward`, `abort-forward`, `rollback-one` and `recover-rollback` actions under the existing owned source lease, maintenance barrier, source journal and cooperating database mutex.
+- Every candidate method is preceded by an atomically replaced, mode-0600, token-MACed and fsynced intent state; a committed-unverified state precedes a separately launched fresh verification worker, and only verified ledger prefixes advance the durable index.
+- Bound each non-root Linux worker request to the exact journal SHA-256 and lease-token MAC, sealed the complete authenticated candidate stage read-only, and kept candidate dependencies out of the trusted parent.
+- Real MySQL/MariaDB integration advances the signed fixture forward, reauthenticates the applied journal prefix, rolls it back and requires exact baseline ledger/table-inventory restoration before cancellation.
+- Source activation, independent writer/worker quiescence, complete OS confinement, all interruption windows, power-loss behavior and real-host certification remain open; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Durable signed migration intent before DDL (development) — 2026-12-02
 
 - Added a mode-0600, MAC-authenticated and fsynced migration activation journal that binds the exact source-transition receipt, signed ordered migration protocol, clean installed ledger, table inventory and selected database while the owned maintenance barrier and cooperating database mutex are held.

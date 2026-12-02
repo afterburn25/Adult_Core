@@ -11,16 +11,21 @@ use RuntimeException;
 /**
  * Durable intent receipt for a signed, migration-bearing source transition.
  *
- * This class deliberately does not execute candidate PHP or SQL. It records
- * the exact authenticated plan and clean installed ledger while the existing
- * source lease, HTTP maintenance barrier, source-transition journal and
- * cooperating database mutex are all held. A future executor must advance
- * this receipt durably before invoking any auto-committing migration method.
+ * Preparation records the exact authenticated plan and clean installed ledger
+ * while the source lease, HTTP maintenance barrier, source-transition journal
+ * and cooperating database mutex are held. Explicit one-operation advancement
+ * persists every intent/result boundary around isolated candidate workers.
  */
 final class MigrationActivationJournal
 {
     private const FILE = '/storage/.source-migration-journal';
     private const LIMIT = 4096;
+    private const DYNAMIC_STATES = [
+        'forward_intent_recorded', 'forward_committed_unverified',
+        'forward_verified', 'all_forward_verified',
+        'rollback_intent_recorded', 'rollback_committed_unverified',
+        'rollback_verified', 'restored_baseline',
+    ];
 
     /** @return array<string,mixed> */
     public static function manage(
@@ -86,6 +91,78 @@ final class MigrationActivationJournal
 
             $databaseLock = ProvisioningLock::acquire($pdo);
             $databaseLock->assertHeld();
+            $stored = $present ? self::read($path) : null;
+            if (is_array($stored)
+                && ($stored['data']['state'] ?? null) !== 'prepared_no_database_writes') {
+                $plan = SignedCandidateDbContract::compare(
+                    $baselineZip, $baselineManifest, $baselineSignature,
+                    $candidateZip, $candidateManifest, $candidateSignature,
+                    $trustedPublicKeyPem
+                );
+                $protocols = $plan['candidate_migration_implementations'] ?? null;
+                $migrationIds = $plan['new_declared_migrations'] ?? null;
+                if (!is_array($protocols) || !array_is_list($protocols) || $protocols === []
+                    || !is_array($migrationIds) || !array_is_list($migrationIds)
+                    || array_column($protocols, 'id') !== $migrationIds
+                    || ($plan['migration_registry_authenticated'] ?? null) !== true
+                    || ($plan['candidate_migration_methods_verified'] ?? null) !== true
+                    || ($plan['candidate_migration_rollback_declared'] ?? null) !== true) {
+                    throw new RuntimeException('Signed candidate migration protocol changed during recovery.');
+                }
+                $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
+                if (!is_string($database) || $database === '' || strlen($database) > 64) {
+                    throw new RuntimeException('Migration journal database selection is invalid.');
+                }
+                $ledger = InstalledMigrationLedger::inspect($root, $pdo);
+                $canonicalPlan = [
+                    'baseline_version' => $plan['baseline_version'],
+                    'candidate_version' => $plan['candidate_version'],
+                    'baseline_schema_revision' => $plan['baseline_schema_revision'],
+                    'candidate_schema_revision' => $plan['candidate_schema_revision'],
+                    'migration_protocols' => $protocols,
+                ];
+                $planSha256 = hash('sha256', json_encode(
+                    $canonicalPlan, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+                ));
+                self::validateDynamicRecord(
+                    $stored['data'], $releaseToken, $root, $database, $plan,
+                    $migrationIds, $planSha256, $sourceJournalSha256, $pdo
+                );
+                $state = $stored['data']['state'];
+                if ($action === 'cancel') {
+                    if ($state !== 'restored_baseline'
+                        || $stored['data']['next_migration_index'] !== 0
+                        || !hash_equals(
+                            $stored['data']['baseline_migration_ledger_sha256'],
+                            $ledger['migration_ledger_sha256']
+                        )
+                        || !hash_equals(
+                            $stored['data']['baseline_table_inventory_sha256'],
+                            $ledger['innodb_table_inventory_sha256']
+                        )) {
+                        throw new RuntimeException(
+                            'Only a freshly verified baseline migration journal may be cancelled.'
+                        );
+                    }
+                    self::unsealCandidateStage($candidateStage);
+                    SourceStageVerifier::verify(
+                        $candidateStage, $candidateZip, $candidateManifest,
+                        $candidateSignature, $trustedPublicKeyPem
+                    );
+                    self::remove($path);
+                }
+                SourceUpdateMaintenance::assertOwnedMarker(
+                    $root, $coordinationRoot, $releaseToken
+                );
+                $databaseLock->assertHeld();
+                return self::report(
+                    $action === 'cancel' ? 'cancelled_after_verified_rollback' : $state,
+                    $migrationIds, $planSha256, $sourceJournalSha256,
+                    $stored['data']['baseline_migration_ledger_sha256'],
+                    $stored['data']['baseline_table_inventory_sha256'],
+                    $action === 'cancel', $stored['data']['next_migration_index']
+                );
+            }
             $plan = SignedCandidateDbContract::inspectInstalled(
                 $root, $pdo,
                 $baselineZip, $baselineManifest, $baselineSignature,
@@ -131,10 +208,6 @@ final class MigrationActivationJournal
                 $canonicalPlan, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
             ));
 
-            $stored = null;
-            if ($present) {
-                $stored = self::read($path);
-            }
             $createdUtc = $action === 'prepare'
                 ? gmdate('Y-m-d\TH:i:s\Z')
                 : self::createdUtc($stored);
@@ -220,6 +293,279 @@ final class MigrationActivationJournal
                 'source_activation_authorized' => false,
                 'power_loss_recovery_verified' => false,
                 'production_ready' => false,
+            ];
+        } finally {
+            try {
+                if ($databaseLock !== null) {
+                    $databaseLock->release();
+                }
+            } finally {
+                fclose($guard);
+            }
+        }
+    }
+
+    /**
+     * Advance exactly one authenticated migration boundary, or classify one
+     * interrupted boundary in a fresh isolated worker. Source activation is
+     * deliberately outside this API.
+     * @return array<string,mixed>
+     */
+    public static function advance(
+        string $action,
+        string $installedRoot,
+        string $coordinationRoot,
+        #[\SensitiveParameter] string $releaseToken,
+        PDO $pdo,
+        string $previousStage,
+        string $candidateStage,
+        string $baselineZip,
+        string $baselineManifest,
+        string $baselineSignature,
+        string $candidateZip,
+        string $candidateManifest,
+        string $candidateSignature,
+        string $trustedPublicKeyPem,
+        bool $sourceServingStopped,
+        bool $databaseWritersStopped
+    ): array {
+        if (PHP_SAPI !== 'cli'
+            || !in_array($action, [
+                'forward-one', 'recover-forward', 'abort-forward',
+                'rollback-one', 'recover-rollback',
+            ], true)
+            || !$sourceServingStopped || !$databaseWritersStopped) {
+            throw new RuntimeException(
+                'Journaled migration advancement requires explicit stopped source-serving and database-writer acknowledgments.'
+            );
+        }
+        if (preg_match('/^[a-f0-9]{64}$/D', $releaseToken) !== 1
+            || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql'
+            || $pdo->inTransaction()) {
+            throw new RuntimeException('Journaled migration advancement requires an owned lease and idle MySQL connection.');
+        }
+        $root = realpath($installedRoot);
+        if ($root === false || $root === '/' || is_link($installedRoot) || !is_dir($root)) {
+            throw new RuntimeException('Journaled migration site root is unsafe.');
+        }
+        $sourceReview = SourceTransitionJournal::review(
+            'inspect', $root, $coordinationRoot, $releaseToken,
+            $previousStage, $candidateStage,
+            $baselineZip, $baselineManifest, $baselineSignature,
+            $candidateZip, $candidateManifest, $candidateSignature,
+            $trustedPublicKeyPem
+        );
+        $guard = SourceHttpRequestLock::exclusive($root);
+        $databaseLock = null;
+        try {
+            SourceUpdateMaintenance::assertOwnedMarker(
+                $root, $coordinationRoot, $releaseToken
+            );
+            self::assertSourcePlan(
+                $root, $previousStage, $candidateStage,
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem, $sourceReview
+            );
+            $sourceJournalSha256 = self::sourceJournalDigest(
+                $root, $releaseToken, $sourceReview
+            );
+            $path = $root.self::FILE;
+            if (!file_exists($path) && !is_link($path)) {
+                throw new RuntimeException('Migration journal is missing; no automatic execution recovery.');
+            }
+            $databaseLock = ProvisioningLock::acquire($pdo);
+            $databaseLock->assertHeld();
+            $plan = SignedCandidateDbContract::compare(
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            $protocols = $plan['candidate_migration_implementations'] ?? null;
+            $migrationIds = $plan['new_declared_migrations'] ?? null;
+            if (!is_array($protocols) || !array_is_list($protocols) || $protocols === []
+                || !is_array($migrationIds) || !array_is_list($migrationIds)
+                || array_column($protocols, 'id') !== $migrationIds
+                || ($plan['migration_registry_authenticated'] ?? null) !== true
+                || ($plan['candidate_migration_methods_verified'] ?? null) !== true
+                || ($plan['candidate_migration_rollback_declared'] ?? null) !== true) {
+                throw new RuntimeException('Signed candidate lacks a complete journaled migration protocol.');
+            }
+            $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
+            if (!is_string($database)
+                || preg_match('/^[A-Za-z0-9_]{1,64}$/D', $database) !== 1) {
+                throw new RuntimeException('Journaled migration database selection is invalid.');
+            }
+            $canonicalPlan = [
+                'baseline_version' => $plan['baseline_version'],
+                'candidate_version' => $plan['candidate_version'],
+                'baseline_schema_revision' => $plan['baseline_schema_revision'],
+                'candidate_schema_revision' => $plan['candidate_schema_revision'],
+                'migration_protocols' => $protocols,
+            ];
+            $planSha256 = hash('sha256', json_encode(
+                $canonicalPlan, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            ));
+            $stored = self::read($path);
+            self::validateDynamicRecord(
+                $stored['data'], $releaseToken, $root, $database, $plan,
+                $migrationIds, $planSha256, $sourceJournalSha256, $pdo, true
+            );
+            $inventory = SourceArchive::verifiedInventory(
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem
+            );
+            $sourceInventory = array_values(array_filter(
+                $inventory['files'],
+                static fn(array $file): bool => str_starts_with($file['path'], 'src/')
+            ));
+            if ($sourceInventory === [] || count($sourceInventory) > 2000) {
+                throw new RuntimeException('Signed candidate worker source inventory is invalid.');
+            }
+            SourceStageVerifier::verify(
+                $candidateStage, $candidateZip, $candidateManifest,
+                $candidateSignature, $trustedPublicKeyPem
+            );
+            self::sealCandidateStage($candidateStage);
+            SourceStageVerifier::verify(
+                $candidateStage, $candidateZip, $candidateManifest,
+                $candidateSignature, $trustedPublicKeyPem
+            );
+
+            $record = $stored['data'];
+            $state = $record['state'];
+            $next = $record['next_migration_index'];
+            $protocol = null;
+            $finalState = null;
+            $finalNext = $next;
+
+            if ($action === 'forward-one') {
+                if (!in_array($state, [
+                    'prepared_no_database_writes', 'forward_verified', 'rollback_verified',
+                ], true) || $next >= count($protocols)) {
+                    throw new RuntimeException('No clean next migration is eligible for forward advancement.');
+                }
+                $protocol = $protocols[$next];
+                $record = self::transition($path, $record, $releaseToken,
+                    'forward_intent_recorded', $next, true);
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'forward_interruption', $path, $record, $releaseToken
+                );
+                $record = self::transition($path, $record, $releaseToken,
+                    'forward_committed_unverified', $next, true);
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'verify_forward', $path, $record, $releaseToken
+                );
+                $finalNext = $next + 1;
+                $finalState = $finalNext === count($protocols)
+                    ? 'all_forward_verified' : 'forward_verified';
+            } elseif ($action === 'recover-forward') {
+                if (!in_array($state, [
+                    'forward_intent_recorded', 'forward_committed_unverified',
+                ], true) || $next >= count($protocols)) {
+                    throw new RuntimeException('No interrupted forward migration is eligible for classification.');
+                }
+                $protocol = $protocols[$next];
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'verify_forward', $path, $record, $releaseToken
+                );
+                $finalNext = $next + 1;
+                $finalState = $finalNext === count($protocols)
+                    ? 'all_forward_verified' : 'forward_verified';
+            } elseif ($action === 'abort-forward') {
+                if (!in_array($state, [
+                    'forward_intent_recorded', 'forward_committed_unverified',
+                ], true) || $next >= count($protocols)) {
+                    throw new RuntimeException('No interrupted forward migration is eligible for authenticated rollback.');
+                }
+                $protocol = $protocols[$next];
+                $record = self::transition($path, $record, $releaseToken,
+                    'rollback_intent_recorded', $next + 1, true);
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'rollback_interruption', $path, $record, $releaseToken
+                );
+                $record = self::transition($path, $record, $releaseToken,
+                    'rollback_committed_unverified', $next + 1, true);
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'verify_rollback', $path, $record, $releaseToken
+                );
+                $finalNext = $next;
+                $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
+            } elseif ($action === 'rollback-one') {
+                if (!in_array($state, [
+                    'all_forward_verified', 'forward_verified', 'rollback_verified',
+                ], true) || $next < 1) {
+                    throw new RuntimeException('No verified migration is eligible for rollback advancement.');
+                }
+                $protocol = $protocols[$next - 1];
+                $record = self::transition($path, $record, $releaseToken,
+                    'rollback_intent_recorded', $next, true);
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'rollback_interruption', $path, $record, $releaseToken
+                );
+                $record = self::transition($path, $record, $releaseToken,
+                    'rollback_committed_unverified', $next, true);
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'verify_rollback', $path, $record, $releaseToken
+                );
+                $finalNext = $next - 1;
+                $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
+            } else {
+                if (!in_array($state, [
+                    'rollback_intent_recorded', 'rollback_committed_unverified',
+                ], true) || $next < 1) {
+                    throw new RuntimeException('No interrupted rollback is eligible for classification.');
+                }
+                $protocol = $protocols[$next - 1];
+                self::runWorker(
+                    $root, $candidateStage, $database, $protocol, $sourceInventory,
+                    'verify_rollback', $path, $record, $releaseToken
+                );
+                $finalNext = $next - 1;
+                $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
+            }
+
+            $record = self::transition(
+                $path, $record, $releaseToken, $finalState, $finalNext,
+                $finalState !== 'restored_baseline'
+            );
+            self::validateDynamicRecord(
+                $record, $releaseToken, $root, $database, $plan,
+                $migrationIds, $planSha256, $sourceJournalSha256, $pdo, true
+            );
+            SourceStageVerifier::verify(
+                $candidateStage, $candidateZip, $candidateManifest,
+                $candidateSignature, $trustedPublicKeyPem
+            );
+            SourceUpdateMaintenance::assertOwnedMarker(
+                $root, $coordinationRoot, $releaseToken
+            );
+            self::assertSourcePlan(
+                $root, $previousStage, $candidateStage,
+                $baselineZip, $baselineManifest, $baselineSignature,
+                $candidateZip, $candidateManifest, $candidateSignature,
+                $trustedPublicKeyPem, $sourceReview
+            );
+            $databaseLock->assertHeld();
+            return self::report(
+                $finalState, $migrationIds, $planSha256, $sourceJournalSha256,
+                $record['baseline_migration_ledger_sha256'],
+                $record['baseline_table_inventory_sha256'], false, $finalNext
+            ) + [
+                'migration_boundary_action' => $action,
+                'migration_id' => $protocol['id'],
+                'fresh_isolated_verifier_completed' => true,
+                'source_serving_stop_operator_acknowledged' => true,
+                'database_writer_stop_operator_acknowledged' => true,
+                'candidate_stage_read_only' => true,
+                'database_migrations_executed' => true,
             ];
         } finally {
             try {
@@ -334,6 +680,464 @@ final class MigrationActivationJournal
             throw new RuntimeException('Migration journal creation time is invalid.');
         }
         return $created;
+    }
+
+    /**
+     * @param array<string,mixed> $record
+     * @param array<string,mixed> $plan
+     * @param list<string> $migrationIds
+     */
+    private static function validateDynamicRecord(
+        array $record,
+        #[\SensitiveParameter] string $releaseToken,
+        string $root,
+        string $database,
+        array $plan,
+        array $migrationIds,
+        string $planSha256,
+        string $sourceJournalSha256,
+        PDO $pdo,
+        bool $allowPrepared = false
+    ): void {
+        $state = $record['state'] ?? null;
+        $next = $record['next_migration_index'] ?? null;
+        $authorized = $record['database_execution_authorized'] ?? null;
+        $allowed = self::DYNAMIC_STATES;
+        if ($allowPrepared) {
+            $allowed[] = 'prepared_no_database_writes';
+        }
+        $withoutMac = $record;
+        $ownerMac = $withoutMac['owner_mac'] ?? null;
+        unset($withoutMac['owner_mac']);
+        if (($record['schema'] ?? null) !== 'adult-core-migration-activation-journal-v1'
+            || !is_string($state) || !in_array($state, $allowed, true)
+            || !is_int($next) || $next < 0 || $next > count($migrationIds)
+            || !is_bool($authorized)
+            || !is_string($ownerMac)
+            || preg_match('/^[a-f0-9]{64}$/D', $ownerMac) !== 1
+            || !hash_equals(self::mac($withoutMac, $releaseToken), $ownerMac)
+            || ($record['site_sha256'] ?? null) !== hash('sha256', $root)
+            || ($record['database_name_sha256'] ?? null) !== hash('sha256', $database)
+            || ($record['baseline_version'] ?? null) !== ($plan['baseline_version'] ?? null)
+            || ($record['candidate_version'] ?? null) !== ($plan['candidate_version'] ?? null)
+            || ($record['baseline_schema_revision'] ?? null) !== ($plan['baseline_schema_revision'] ?? null)
+            || ($record['candidate_schema_revision'] ?? null) !== ($plan['candidate_schema_revision'] ?? null)
+            || ($record['migration_count'] ?? null) !== count($migrationIds)
+            || ($record['migration_ids_sha256'] ?? null) !== hash('sha256', json_encode(
+                $migrationIds, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            ))
+            || ($record['migration_plan_sha256'] ?? null) !== $planSha256
+            || ($record['source_transition_journal_sha256'] ?? null) !== $sourceJournalSha256
+            || !is_string($record['baseline_migration_ledger_sha256'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/D', $record['baseline_migration_ledger_sha256']) !== 1
+            || !is_string($record['baseline_table_inventory_sha256'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/D', $record['baseline_table_inventory_sha256']) !== 1
+            || !is_string($record['created_utc'] ?? null)
+            || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $record['created_utc']) !== 1) {
+            throw new RuntimeException('Migration journal no longer matches its signed plan, database or owner.');
+        }
+        if (($state === 'prepared_no_database_writes'
+                && ($next !== 0 || $authorized))
+            || ($state === 'restored_baseline' && ($next !== 0 || $authorized))
+            || ($state === 'all_forward_verified'
+                && ($next !== count($migrationIds) || !$authorized))
+            || (in_array($state, [
+                'forward_intent_recorded', 'forward_committed_unverified', 'forward_verified',
+                'rollback_intent_recorded', 'rollback_committed_unverified', 'rollback_verified',
+            ], true) && !$authorized)
+            || ($state === 'forward_verified' && ($next < 1 || $next >= count($migrationIds)))
+            || ($state === 'rollback_verified' && ($next < 1 || $next >= count($migrationIds)))
+            || (str_starts_with($state, 'forward_')
+                && $state !== 'forward_verified' && $next >= count($migrationIds))
+            || (str_starts_with($state, 'rollback_')
+                && $state !== 'rollback_verified' && $next < 1)) {
+            throw new RuntimeException('Migration journal state transition is invalid.');
+        }
+        if (in_array($state, ['prepared_no_database_writes', 'restored_baseline'], true)) {
+            $ledger = InstalledMigrationLedger::inspect($root, $pdo);
+            if (!hash_equals(
+                $record['baseline_migration_ledger_sha256'],
+                $ledger['migration_ledger_sha256']
+            ) || !hash_equals(
+                $record['baseline_table_inventory_sha256'],
+                $ledger['innodb_table_inventory_sha256']
+            )) {
+                throw new RuntimeException('Migration journal baseline evidence changed.');
+            }
+        }
+        $allLedgerRows = $pdo->query(
+            'SELECT version, applied_at FROM ac_schema_migrations ORDER BY BINARY version LIMIT 501'
+        )->fetchAll(PDO::FETCH_ASSOC);
+        if (!is_array($allLedgerRows) || count($allLedgerRows) > 500) {
+            throw new RuntimeException('Migration journal ledger exceeds safe recovery bounds.');
+        }
+        $baselineRows = [];
+        foreach ($allLedgerRows as $row) {
+            $version = $row['version'] ?? null;
+            $applied = $row['applied_at'] ?? null;
+            if (!is_string($version) || !is_string($applied)) {
+                throw new RuntimeException('Migration journal ledger changed during recovery review.');
+            }
+            if (!in_array($version, $migrationIds, true)) {
+                $baselineRows[] = [$version, $applied];
+            }
+        }
+        if (!hash_equals(
+            $record['baseline_migration_ledger_sha256'],
+            hash('sha256', json_encode(
+                $baselineRows, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            ))
+        )) {
+            throw new RuntimeException('Non-candidate migration ledger changed during journal execution.');
+        }
+
+        $ambiguousForward = in_array($state, [
+            'forward_intent_recorded', 'forward_committed_unverified',
+        ], true);
+        $ambiguousRollback = in_array($state, [
+            'rollback_intent_recorded', 'rollback_committed_unverified',
+        ], true);
+        foreach ($migrationIds as $index => $id) {
+            $statement = $pdo->prepare(
+                'SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?'
+            );
+            $statement->execute([$id]);
+            $count = (int) $statement->fetchColumn();
+            if ($count < 0 || $count > 1) {
+                throw new RuntimeException('Candidate migration ledger multiplicity is invalid.');
+            }
+            if ($ambiguousForward) {
+                $valid = $index < $next ? $count === 1
+                    : ($index === $next ? in_array($count, [0, 1], true) : $count === 0);
+            } elseif ($ambiguousRollback) {
+                $target = $next - 1;
+                $valid = $index < $target ? $count === 1
+                    : ($index === $target ? in_array($count, [0, 1], true) : $count === 0);
+            } else {
+                $valid = $index < $next ? $count === 1 : $count === 0;
+            }
+            if (!$valid) {
+                throw new RuntimeException('Candidate migration ledger contradicts the durable journal prefix.');
+            }
+        }
+    }
+
+    /** @param list<string> $migrationIds @return array<string,mixed> */
+    private static function report(
+        string $state,
+        array $migrationIds,
+        string $planSha256,
+        string $sourceJournalSha256,
+        string $baselineLedgerSha256,
+        string $baselineTableSha256,
+        bool $removed,
+        int $next
+    ): array {
+        $rolledBack = in_array($state, [
+            'rollback_verified', 'restored_baseline',
+            'cancelled_after_verified_rollback',
+        ], true);
+        $executed = !in_array($state, [
+            'prepared_no_database_writes', 'cancelled_without_database_writes',
+        ], true);
+        return [
+            'schema' => 'adult-core-migration-activation-journal-v1',
+            'state' => $state,
+            'migration_ids' => $migrationIds,
+            'next_migration_index' => $next,
+            'migration_plan_sha256' => $planSha256,
+            'source_transition_journal_sha256' => $sourceJournalSha256,
+            'baseline_migration_ledger_sha256' => $baselineLedgerSha256,
+            'baseline_table_inventory_sha256' => $baselineTableSha256,
+            'source_transition_journal_authenticated' => true,
+            'signed_migration_plan_authenticated' => true,
+            'owned_source_maintenance_verified' => true,
+            'cooperating_database_lock_held' => true,
+            'migration_intent_durably_recorded' => !$removed,
+            'migration_journal_removed' => $removed,
+            'database_migrations_executed' => $executed,
+            'database_execution_authorized' => !$removed
+                && !in_array($state, ['restored_baseline'], true),
+            'database_rollback_verified' => $rolledBack,
+            'independent_database_writers_quiesced' => false,
+            'source_activation_authorized' => false,
+            'power_loss_recovery_verified' => false,
+            'production_ready' => false,
+        ];
+    }
+
+    /** @param array<string,mixed> $record @return array<string,mixed> */
+    private static function transition(
+        string $path,
+        array $record,
+        #[\SensitiveParameter] string $releaseToken,
+        string $state,
+        int $next,
+        bool $authorized
+    ): array {
+        if (!in_array($state, self::DYNAMIC_STATES, true)) {
+            throw new RuntimeException('Unknown migration journal transition.');
+        }
+        $record['state'] = $state;
+        $record['next_migration_index'] = $next;
+        $record['database_execution_authorized'] = $authorized;
+        unset($record['owner_mac']);
+        $record['owner_mac'] = self::mac($record, $releaseToken);
+        $bytes = json_encode(
+            $record, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        )."\n";
+        self::replace($path, $bytes);
+        return $record;
+    }
+
+    private static function replace(string $path, string $bytes): void
+    {
+        $pending = $path.'.pending';
+        if (file_exists($pending) || is_link($pending)) {
+            throw new RuntimeException('Unexplained pending migration journal update requires recovery.');
+        }
+        SourceFilesystemDurability::syncDirectory(dirname($path));
+        $mask = umask(0077);
+        try {
+            $handle = @fopen($pending, 'x+b');
+        } finally {
+            umask($mask);
+        }
+        if (!is_resource($handle)) {
+            throw new RuntimeException('Cannot create pending migration journal update.');
+        }
+        try {
+            if (!chmod($pending, 0600) || fwrite($handle, $bytes) !== strlen($bytes)
+                || !fflush($handle) || !fsync($handle)) {
+                throw new RuntimeException('Incomplete pending migration journal retained for recovery.');
+            }
+        } finally {
+            fclose($handle);
+        }
+        if (!rename($pending, $path)) {
+            throw new RuntimeException('Cannot atomically publish migration journal transition.');
+        }
+        SourceFilesystemDurability::syncDirectory(dirname($path));
+        if (!hash_equals($bytes, self::read($path)['bytes'])) {
+            throw new RuntimeException('Migration journal changed after durable transition publication.');
+        }
+    }
+
+    private static function remove(string $path): void
+    {
+        SourceFilesystemDurability::syncDirectory(dirname($path));
+        if (!unlink($path) || file_exists($path) || is_link($path)) {
+            throw new RuntimeException('Cannot remove verified migration journal.');
+        }
+        SourceFilesystemDurability::syncDirectory(dirname($path));
+    }
+
+    private static function sealCandidateStage(string $stage): void
+    {
+        $root = realpath($stage);
+        if ($root === false || $root !== $stage || is_link($stage) || !is_dir($root)) {
+            throw new RuntimeException('Candidate migration stage is unsafe.');
+        }
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            $path = $item->getPathname();
+            if ($item->isLink() || (!$item->isFile() && !$item->isDir())
+                || !chmod($path, $item->isDir() ? 0500 : 0400)) {
+                throw new RuntimeException('Cannot seal authenticated candidate stage read-only.');
+            }
+        }
+        if (!chmod($root, 0500)) {
+            throw new RuntimeException('Cannot seal candidate stage root read-only.');
+        }
+    }
+
+    private static function unsealCandidateStage(string $stage): void
+    {
+        $root = realpath($stage);
+        if ($root === false || $root !== $stage || is_link($stage) || !is_dir($root)) {
+            throw new RuntimeException('Candidate migration stage is unsafe.');
+        }
+        if (!chmod($root, 0700)) {
+            throw new RuntimeException('Cannot reopen candidate stage root for controlled cleanup.');
+        }
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($iterator as $item) {
+            $path = $item->getPathname();
+            if ($item->isLink() || (!$item->isFile() && !$item->isDir())
+                || !chmod($path, $item->isDir() ? 0700 : 0600)) {
+                throw new RuntimeException('Cannot reopen authenticated candidate stage safely.');
+            }
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $protocol
+     * @param list<array{path:string,sha256:string}> $sourceInventory
+     * @param array<string,mixed> $record
+     */
+    private static function runWorker(
+        string $root,
+        string $candidateStage,
+        string $database,
+        array $protocol,
+        array $sourceInventory,
+        string $phase,
+        string $journalPath,
+        array $record,
+        #[\SensitiveParameter] string $releaseToken
+    ): void {
+        if (!function_exists('proc_open')
+            || !in_array($phase, [
+                'forward_interruption', 'verify_forward',
+                'rollback_interruption', 'verify_rollback',
+            ], true)) {
+            throw new RuntimeException('Journaled isolated migration worker is unavailable.');
+        }
+        if (PHP_OS_FAMILY !== 'Linux') {
+            throw new RuntimeException('Journaled migration worker requires Linux hardening.');
+        }
+        $setpriv = '/usr/bin/setpriv';
+        $setprivStat = @lstat($setpriv);
+        if (!is_array($setprivStat) || is_link($setpriv) || !is_file($setpriv)
+            || !is_executable($setpriv) || ($setprivStat['mode'] & 0022) !== 0
+            || ($setprivStat['uid'] ?? -1) !== 0) {
+            throw new RuntimeException('Trusted Linux setpriv launcher is unavailable.');
+        }
+        $worker = dirname(__DIR__, 2).'/scripts/internal/run-disposable-migration-protocol.php';
+        if (is_link($worker) || !is_file($worker) || !is_readable($worker)) {
+            throw new RuntimeException('Trusted journaled migration worker is unavailable.');
+        }
+        $journalBytes = self::read($journalPath)['bytes'];
+        $expectedBytes = json_encode(
+            $record, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        )."\n";
+        if (!hash_equals($expectedBytes, $journalBytes)) {
+            throw new RuntimeException('Migration journal changed before worker launch.');
+        }
+        $request = [
+            'format' => 'adult-core-journaled-migration-worker-v1',
+            'installed_root' => $root,
+            'candidate_stage' => $candidateStage,
+            'database' => $database,
+            'phase' => $phase,
+            'protocol' => $protocol,
+            'source_inventory' => $sourceInventory,
+            'journal_sha256' => hash('sha256', $journalBytes),
+        ];
+        $request['authorization_mac'] = hash_hmac('sha256', json_encode(
+            $request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        ), hex2bin($releaseToken));
+        $bytes = json_encode(
+            $request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        )."\n";
+        $requestPath = dirname($candidateStage).'/journal-worker-request-'
+            .bin2hex(random_bytes(8)).'.json';
+        if (file_put_contents($requestPath, $bytes, LOCK_EX) !== strlen($bytes)
+            || !chmod($requestPath, 0600)) {
+            throw new RuntimeException('Cannot publish private journaled migration request.');
+        }
+        clearstatcache(true, $requestPath);
+        $requestStat = @lstat($requestPath);
+        if (!is_array($requestStat) || is_link($requestPath)
+            || ($requestStat['mode'] & 0777) !== 0600
+            || ($requestStat['nlink'] ?? 0) !== 1
+            || ($requestStat['size'] ?? 0) !== strlen($bytes)) {
+            @unlink($requestPath);
+            throw new RuntimeException('Private journaled migration request custody is unsafe.');
+        }
+        $process = null;
+        $exitCode = -1;
+        try {
+            $command = [
+                $setpriv, '--no-new-privs', '--inh-caps=-all', '--ambient-caps=-all',
+                PHP_BINARY,
+                '-d', 'allow_url_fopen=0', '-d', 'allow_url_include=0',
+                '-d', 'enable_dl=0', '-d', 'ffi.enable=0',
+                '-d', 'disable_classes=FFI', '-d', 'display_errors=0',
+                '-d', 'log_errors=0', '-d', 'memory_limit=128M',
+                '-d', 'disable_functions='.implode(',', [
+                    'exec','system','passthru','shell_exec','proc_open','popen',
+                    'pcntl_exec','pcntl_fork','dl','putenv','mail','chmod','chown',
+                    'chgrp','unlink','rename','copy','mkdir','rmdir','touch','symlink',
+                    'link','file_put_contents','tempnam','tmpfile','fopen','fsockopen',
+                    'pfsockopen','stream_socket_client','stream_socket_server','curl_init',
+                    'curl_exec','curl_multi_exec','socket_create','socket_create_pair',
+                    'socket_connect','socket_send','socket_sendmsg','socket_sendto','socket_write',
+                ]),
+                $worker, $requestPath,
+            ];
+            $null = '/dev/null';
+            $process = proc_open($command, [
+                0 => ['pipe', 'r'],
+                1 => ['file', $null, 'ab'],
+                2 => ['file', $null, 'ab'],
+            ], $pipes, null, null, ['bypass_shell' => true]);
+            if (!is_resource($process) || !isset($pipes[0]) || !is_resource($pipes[0])) {
+                throw new RuntimeException('Cannot start journaled migration worker.');
+            }
+            if (fwrite($pipes[0], $releaseToken."\n") !== 65) {
+                throw new RuntimeException('Cannot authorize journaled migration worker.');
+            }
+            fclose($pipes[0]);
+            unset($pipes[0]);
+            $deadline = microtime(true) + 60;
+            do {
+                $status = proc_get_status($process);
+                if (!is_array($status)) {
+                    throw new RuntimeException('Cannot inspect journaled migration worker.');
+                }
+                if (!$status['running']) {
+                    $exitCode = (int) $status['exitcode'];
+                    break;
+                }
+                if (microtime(true) >= $deadline) {
+                    proc_terminate($process);
+                    usleep(250000);
+                    $status = proc_get_status($process);
+                    if (is_array($status) && $status['running']) {
+                        proc_terminate($process, 9);
+                    }
+                    throw new RuntimeException('Journaled migration worker exceeded its time bound.');
+                }
+                usleep(50000);
+            } while (true);
+            $closed = proc_close($process);
+            $process = null;
+            if ($exitCode < 0) {
+                $exitCode = $closed;
+            }
+        } finally {
+            if (isset($pipes[0]) && is_resource($pipes[0])) {
+                fclose($pipes[0]);
+            }
+            if (is_resource($process)) {
+                proc_terminate($process, 9);
+                proc_close($process);
+            }
+            @unlink($requestPath);
+        }
+        if (!hash_equals($journalBytes, self::read($journalPath)['bytes'])) {
+            throw new RuntimeException('Migration journal changed while isolated worker ran.');
+        }
+        $expected = in_array($phase, [
+            'forward_interruption', 'rollback_interruption',
+        ], true) ? ($phase === 'forward_interruption' ? 75 : 76) : 0;
+        if ($exitCode !== $expected) {
+            if ($exitCode >= 10 && $exitCode <= 16) {
+                throw new RuntimeException(
+                    'Journaled migration worker execution profile was refused (invariant '.$exitCode.').'
+                );
+            }
+            throw new RuntimeException(
+                'Journaled candidate migration protocol was refused (status '.$exitCode.').'
+            );
+        }
     }
 
     private static function create(string $path, string $bytes): void
