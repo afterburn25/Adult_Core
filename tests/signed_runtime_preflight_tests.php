@@ -862,6 +862,115 @@ try {
         &&hash_file('sha256',$installed.'/public/assets/preflight-new.css')===hash_file('sha256',$staticStage.'/public/assets/preflight-new.css')
         &&file_get_contents($installed.'/config/license.php')===$customerBefore,
         'Finalized static-only source can reopen without touching customer configuration');
+
+    // A no-migration executable candidate may replace existing runtime files
+    // only. The recovery process itself must execute from the independently
+    // signed baseline stage, never from the source tree being replaced.
+    $executableZip=$tmp.'/executable-next.zip';copy($staticZip,$executableZip);
+    $zip=new ZipArchive();
+    if($zip->open($executableZip)!==true)throw new RuntimeException('Executable fixture ZIP missing.');
+    $zip->addFromString('VERSION',"0.8.13-executable-dev\n");
+    $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $execAutoload=$zip->getFromName('src/Support/Autoload.php');
+    if(!is_string($execAutoload))throw new RuntimeException('Executable fixture autoloader missing.');
+    $zip->addFromString('src/Support/Autoload.php',$execAutoload."\n// signed executable replacement fixture\n");
+    $zip->setExternalAttributesName('src/Support/Autoload.php',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->close();
+    $execJson=SourceArchive::manifestJson($executableZip);
+    openssl_sign($execJson,$execSigBytes,$key,OPENSSL_ALGO_SHA256);
+    $execSig=base64_encode($execSigBytes);
+    $execStage=$tmp.'/executable-stage';
+    SourceStage::prepare($installed,$executableZip,$execJson,$execSig,$trusted,$execStage);
+    $staticManifestPath=$tmp.'/static.manifest.json';
+    $staticSigPath=$tmp.'/static.sig';
+    $execManifestPath=$tmp.'/executable.manifest.json';
+    $execSigPath=$tmp.'/executable.sig';
+    foreach([
+        $staticManifestPath=>$staticJson,$staticSigPath=>$staticSig,
+        $execManifestPath=>$execJson,$execSigPath=>$execSig,
+    ] as $path=>$contents){file_put_contents($path,$contents);chmod($path,0600);}
+
+    $execLease=\AdultCore\Release\SourceOperationLease::acquire($installed,$coord);
+    $execToken=$execLease['release_token'];
+    \AdultCore\Release\SourceUpdateMaintenance::begin($installed,$coord,$execToken);
+    $execTokenPath=$tmp.'/executable-token';
+    file_put_contents($execTokenPath,$execToken);chmod($execTokenPath,0600);
+    $executableCli=static function(string $action,bool $confirm=false) use(
+        $staticStage,$installed,$coord,$execStage,$staticZip,$staticManifestPath,$staticSigPath,
+        $executableZip,$execManifestPath,$execSigPath,$pubPath,$execTokenPath
+    ):array{
+        $arguments=[
+            $action,$installed,$coord,$staticStage,$execStage,$staticZip,$staticManifestPath,$staticSigPath,
+            $executableZip,$execManifestPath,$execSigPath,$pubPath,
+        ];
+        if($confirm){
+            $arguments[]='--confirm-source-serving-stopped';
+            $arguments[]='--confirm-manual-database-compatibility-review';
+        }
+        $command=escapeshellarg(PHP_BINARY).' '
+            .escapeshellarg($staticStage.'/scripts/source-transition-journal.php').' '
+            .implode(' ',array_map('escapeshellarg',$arguments))
+            .' < '.escapeshellarg($execTokenPath).' 2>&1';
+        $lines=[];$exit=0;exec($command,$lines,$exit);
+        return [$exit,implode("\n",$lines)];
+    };
+    [$execExit,$execOutput]=$executableCli('prepare');
+    $check($execExit===0&&str_contains($execOutput,'"state": "prepared_no_source_writes"'),
+        'Signed baseline-stage CLI prepares executable replacement journal');
+    $execReceipt=file_get_contents($journalPath);
+    $reject(static fn()=>\AdultCore\Release\SourceTransitionJournal::review(
+        'forward-executable-step',$installed,$coord,$execToken,$staticStage,$execStage,
+        $staticZip,$staticJson,$staticSig,$executableZip,$execJson,$execSig,$trusted,true,true
+    ),'Mutable repository runtime cannot execute baseline-stage recovery');
+    [$execExit,$execOutput]=$executableCli('forward-executable-step');
+    $check($execExit===64&&!str_contains($execOutput,$execToken),
+        'Executable replacement requires explicit stopped source-serving acknowledgment');
+    [$execExit,$execOutput]=$executableCli('forward-executable-step',true);
+    $check($execExit===0
+        &&str_contains($execOutput,'"forward_executable_step_executed": true')
+        &&str_contains($execOutput,'"applied_path": "src/Support/Autoload.php"')
+        &&str_contains($execOutput,'"external_source_serving_stop_verified": false')
+        &&hash_file('sha256',$installed.'/src/Support/Autoload.php')===hash_file('sha256',$execStage.'/src/Support/Autoload.php')
+        &&file_get_contents($journalPath)===$execReceipt,
+        'Immutable baseline tool applies one exact executable replacement and retains recovery state');
+    [$execExit,$execOutput]=$executableCli('inspect-interruption');
+    $check($execExit===0&&str_contains($execOutput,'"observed_source_state": "ordered_partial"')
+        &&str_contains($execOutput,'"applied_operations_observed": 1'),
+        'Baseline-stage inspection recognizes interrupted executable prefix');
+    [$execExit,$execOutput]=$executableCli('rollback-executable-step',true);
+    $check($execExit===0
+        &&str_contains($execOutput,'"rollback_executable_step_executed": true')
+        &&str_contains($execOutput,'"reversed_path": "src/Support/Autoload.php"')
+        &&hash_file('sha256',$installed.'/src/Support/Autoload.php')===hash_file('sha256',$staticStage.'/src/Support/Autoload.php')
+        &&file_get_contents($journalPath)===$execReceipt,
+        'Authenticated executable inverse restores the exact signed baseline after interruption');
+    foreach(['src/Support/Autoload.php','VERSION'] as $expected){
+        [$execExit,$execOutput]=$executableCli('forward-executable-step',true);
+        $check($execExit===0&&str_contains($execOutput,'"applied_path": "'.$expected.'"'),
+            'Executable transition follows deterministic replacement order with VERSION last');
+    }
+    [$execExit,$execOutput]=$executableCli('finalize-executable-transition');
+    $check($execExit===64,'Executable finalization requires explicit stopped source-serving acknowledgment');
+    [$execExit,$execOutput]=$executableCli('finalize-executable-transition',true);
+    $check($execExit===0
+        &&str_contains($execOutput,'"executable_transition_finalized": true')
+        &&str_contains($execOutput,'"replacement_only_transition": true')
+        &&str_contains($execOutput,'"publisher_signed_database_contract_unchanged": true')
+        &&str_contains($execOutput,'"manual_database_compatibility_review_operator_acknowledged": true')
+        &&str_contains($execOutput,'"independent_database_compatibility_review_verified": false')
+        &&str_contains($execOutput,'"independent_database_writers_stopped": false')
+        &&str_contains($execOutput,'"external_pro_workers_quiesced": false')
+        &&str_contains($execOutput,'"candidate_schema_compatibility_verified": false')
+        &&str_contains($execOutput,'"production_ready": false')
+        &&!file_exists($journalPath)
+        &&(new \AdultCore\Installer\InstallationGate($installed))->status()===\AdultCore\Installer\InstallationGate::SOURCE_UPDATE_MAINTENANCE,
+        'Exact executable candidate finalizes without overstating database, worker or host evidence');
+    \AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$execToken);
+    \AdultCore\Release\SourceOperationLease::release($installed,$coord,$execToken);
+    $check(file_get_contents($installed.'/VERSION')==="0.8.13-executable-dev\n"
+        &&hash_file('sha256',$installed.'/src/Support/Autoload.php')===hash_file('sha256',$execStage.'/src/Support/Autoload.php')
+        &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Finalized executable replacement reopens only after explicit maintenance end and preserves customer config');
     echo "Passed {$checks} signed runtime source, rollback material and private staging verification checks.\n";
 } finally {
     $remove($tmp);

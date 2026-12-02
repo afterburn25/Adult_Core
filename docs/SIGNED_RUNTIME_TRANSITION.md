@@ -138,6 +138,12 @@ Use the journal CLI action `rehearse-interruption` with the same signed inputs a
 
 The explicit `forward-static-step` and `rollback-static-step` actions mutate only signed flat CSS/image assets and VERSION under owned maintenance and an operator acknowledgment that static serving is stopped. After the exact complete VERSION-last candidate is observed, `finalize-static-transition` repeats all signed inventory, plan, stage, lease, maintenance, journal and unchanged application/database-contract checks before removing the prepared receipt. It never ends maintenance or releases the lease itself. This path refuses PHP, JavaScript, config, removed paths and schema-sensitive candidates and always reports database migration/rollback, independent serving/worker quiescence and production readiness false. See `docs/SIGNED_SOURCE_UPDATE_PREVIEW.md`.
 
+### Replacement-only executable transition
+
+`forward-executable-step`, `rollback-executable-step` and `finalize-executable-transition` use the same prepared receipt and signed inputs but must be invoked through the `scripts/source-transition-journal.php` copy inside the independently verified **previous** full-source stage. The journal verifies by reflection that its own class and `ExecutableSourceRollback` were loaded from that stage, so a partial install cannot replace its future recovery behavior. Each invocation reauthenticates both ZIPs/stages and the exact plan, obtains the exclusive cooperating local request guard and atomically replaces one existing runtime file from private same-filesystem staging. VERSION is last. An interruption before or after rename is therefore recognized as the exact signed prefix and can be reversed one operation at a time.
+
+The executable path requires `--confirm-source-serving-stopped --confirm-manual-database-compatibility-review`. It accepts only identical old/new runtime path sets, an unchanged signed database contract and no database-sensitive source paths. New or removed files/directories, declared migrations and schema-sensitive source are refused. The manual-review and serving-stop flags record operator acknowledgments; they do not prove external static/PHP shutdown, independent SQL writer drain, Pro-worker quiescence or schema compatibility. Finalization removes only the journal and leaves maintenance active. Every report keeps those independent facts, database migration/rollback and production readiness false.
+
 
 ## Joined preflight under owned maintenance
 

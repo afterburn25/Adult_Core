@@ -1451,6 +1451,12 @@ PR #199 merged as `699960cfd6944bd7597d2dc6a7f33b53c044f6d4`. Exact merged main 
 
 `tests/signed_runtime_preflight_tests.php` repeats a complete static transition, rejects premature/unauthorized finalization, finalizes the VERSION-last candidate, ends maintenance/releases the lease and verifies candidate static bytes plus unchanged customer configuration. Local execution requires ext-zip/OpenSSL and therefore awaits GitHub CI in this environment. General executable updates, database migration/rollback, independent serving/DB/worker quiescence, real-host drill and Gate 9 remain open; formal status stays 0/10 closed.
 
+## 2026-12-02 — Replacement-only executable source transition
+
+`ExecutableSourceRollback` and three new journal actions provide a real PHP/JavaScript/config-edition replacement path without executing from a partially changed install. Every executable invocation must load the journal and executor from the independently verified signed baseline stage, reauthenticate both archives/stages and the HMAC plan receipt, hold the existing exclusive cooperating request guard, preserve VERSION last and replace only one existing file through a flushed same-filesystem atomic rename. Additions, removals, database-sensitive source, changed database contracts/migrations, wrong stages/tokens and altered receipts fail closed.
+
+The CLI requires both `--confirm-source-serving-stopped` and `--confirm-manual-database-compatibility-review`. Those are operator acknowledgments only: output explicitly leaves external serving stop, independent database writers, external Pro workers, independent schema compatibility, migrations/DB rollback and production readiness false. The signed integration fixture runs interrupted PHP forward → rollback → complete forward → finalize, refuses the mutable repository runtime as executor and verifies explicit reopen plus untouched customer config. Local Windows lacks ext-zip/OpenSSL, so authoritative Linux CI is required. Gate 9 remains open for additions/removals, migrations, real host/worker/DB quiescence and recovery certification; 0/10 gates close.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.

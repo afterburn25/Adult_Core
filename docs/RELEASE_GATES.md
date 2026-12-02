@@ -159,6 +159,12 @@ The offline `scripts/check-source-rollback-material.php` command validates three
 
 ---
 
+## Replacement-only executable source recovery — 2026-12-02
+
+The Gate 9 journal can now atomically replace and reverse existing executable runtime files while loading its recovery implementation from an independently authenticated private baseline stage, with VERSION last and the HMAC receipt retained through partial states. It refuses additions/removals, database-sensitive paths and database-contract/migration changes, requires separate stopped-serving and manual-compatibility-review acknowledgments, and keeps maintenance active after finalization. Synthetic signed interruption/rollback/finalization coverage is internal evidence only. External source serving, SQL writers, Pro workers, schema compatibility, database migration/rollback, real-host recovery and independent certification remain unproven, so Gate 9 and all ten commercial gates remain OPEN.
+
+---
+
 ## Offline signed runtime transition preflight — November 21, 2026
 
 Source transition review now authenticates **both** the installed old ZIP and candidate ZIP, re-verifies the candidate's private staging tree, and compares the complete installed runtime against a signed baseline before planning any source change. It excludes `install/`, add-on modules, mutable themes, customer config, private storage, and developer-only source from runtime changes. Local code modifications, unrecognized PHP, unsafe symlinks and downgrades fail closed. **No source switch, database mutation, live update, rollback, licensing approval, or launch certification is implemented.** See [SIGNED_RUNTIME_TRANSITION.md](SIGNED_RUNTIME_TRANSITION.md); all ten release workstreams remain open.

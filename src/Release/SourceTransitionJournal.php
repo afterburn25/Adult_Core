@@ -8,10 +8,12 @@ use RuntimeException;
 
 /**
  * Persistent PREPARED transaction receipt for an unchanged signed baseline.
- * Explicit static steps can mutate a restricted signed runtime prefix. A
- * fully verified static-only candidate may finalize and release the prepared
- * receipt while maintenance remains held. Cancellation requires fresh
- * verification of the same baseline, both stages and exact plan.
+ * Explicit static steps can mutate a restricted signed runtime prefix. An
+ * immutable, independently verified baseline-stage tool may also replace an
+ * executable runtime one atomic operation at a time when the signed database
+ * contract is unchanged. A fully verified eligible candidate may finalize and
+ * release the receipt while maintenance remains held. Cancellation requires
+ * fresh verification of the same baseline, both stages and exact plan.
  */
 final class SourceTransitionJournal
 {
@@ -24,15 +26,21 @@ final class SourceTransitionJournal
         string $previousStage, string $candidateStage,
         string $oldZip, string $oldManifest, string $oldSignature,
         string $newZip, string $newManifest, string $newSignature,
-        string $trustedKey, bool $staticServingStopped = false
+        string $trustedKey, bool $sourceServingStopped = false,
+        bool $databaseCompatibilityReviewed = false
     ): array {
         if (!in_array($action, ['prepare','inspect','cancel','inspect-interruption','rehearse-interruption',
-            'rollback-static-step','forward-static-step','finalize-static-transition'], true)) {
+            'rollback-static-step','forward-static-step','finalize-static-transition',
+            'rollback-executable-step','forward-executable-step','finalize-executable-transition'], true)) {
             throw new RuntimeException('Unknown journal operation.');
         }
-        if(in_array($action,['rollback-static-step','forward-static-step','finalize-static-transition'],true)
-            &&(PHP_SAPI!=='cli'||!$staticServingStopped))
-            throw new RuntimeException('Explicit stopped static-serving acknowledgment required.');
+        if(in_array($action,['rollback-static-step','forward-static-step','finalize-static-transition',
+            'rollback-executable-step','forward-executable-step','finalize-executable-transition'],true)
+            &&(PHP_SAPI!=='cli'||!$sourceServingStopped))
+            throw new RuntimeException('Explicit stopped source-serving acknowledgment required.');
+        if(in_array($action,['rollback-executable-step','forward-executable-step',
+            'finalize-executable-transition'],true)&&!$databaseCompatibilityReviewed)
+            throw new RuntimeException('Explicit manual database compatibility review acknowledgment required.');
         $root = realpath($installedRoot);
         if ($root === false || $root === '/' || is_link($installedRoot)) {
             throw new RuntimeException('Unsafe journal site root.');
@@ -46,7 +54,8 @@ final class SourceTransitionJournal
                 throw new RuntimeException('Journal already exists or is missing; no automatic recovery.');
             }
             if (in_array($action, ['inspect-interruption','rehearse-interruption','rollback-static-step',
-                'forward-static-step','finalize-static-transition'], true)) {
+                'forward-static-step','finalize-static-transition','rollback-executable-step',
+                'forward-executable-step','finalize-executable-transition'], true)) {
                 // A prepared receipt can bind a recognizable mixed runtime to
                 // its original plan, but does not prove which process wrote it.
                 $old = realpath($previousStage);
@@ -54,7 +63,8 @@ final class SourceTransitionJournal
                 if ($old === false || $new === false || is_link($previousStage)
                     || is_link($candidateStage) || $old === $root || $new === $root
                     || $old === $new || str_starts_with($old,$root.'/')
-                    || str_starts_with($root,$old.'/') || str_starts_with($new,$old.'/')
+                    || str_starts_with($root,$old.'/') || str_starts_with($new,$root.'/')
+                    || str_starts_with($root,$new.'/') || str_starts_with($new,$old.'/')
                     || str_starts_with($old,$new.'/')) {
                     throw new RuntimeException('Recovery stages must be separate from installed source and each other.');
                 }
@@ -116,7 +126,112 @@ final class SourceTransitionJournal
                 }
             }
             if (in_array($action, ['inspect-interruption','rehearse-interruption','rollback-static-step',
-                'forward-static-step','finalize-static-transition'], true)) {
+                'forward-static-step','finalize-static-transition','rollback-executable-step',
+                'forward-executable-step','finalize-executable-transition'], true)) {
+                if (in_array($action,['rollback-executable-step','forward-executable-step',
+                    'finalize-executable-transition'],true)) {
+                    self::assertBaselineRecoveryTool($old);
+                    $oldInventory=SourceArchive::verifiedInventory($oldZip,$oldManifest,$oldSignature,$trustedKey);
+                    $newInventory=SourceArchive::verifiedInventory($newZip,$newManifest,$newSignature,$trustedKey);
+                    $dbReview=self::assertExecutableContract($oldZip,$oldManifest,$oldSignature,
+                        $newZip,$newManifest,$newSignature,$trustedKey);
+                    $replacementPlan=ExecutableSourceRollback::replacementPlan(
+                        $oldInventory['files'],$newInventory['files']
+                    );
+                    if ($action==='finalize-executable-transition') {
+                        if(($observed['observed_source_state']??null)!=='candidate'
+                            ||!is_int($observed['applied_operations_observed']??null)
+                            ||!is_int($observed['planned_operations']??null)
+                            ||$observed['applied_operations_observed']!==$observed['planned_operations']
+                            ||$observed['planned_operations']!==count($replacementPlan))
+                            throw new RuntimeException('Only the complete exact signed executable candidate may finalize.');
+                        SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
+                        if(!hash_equals($bytes,SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes']))
+                            throw new RuntimeException('Prepared receipt changed during executable finalization; retain maintenance.');
+                        if(!unlink($path)||file_exists($path)||is_link($path))
+                            throw new RuntimeException('Cannot release completed executable transition receipt; retain maintenance.');
+                        $observed['journal_authenticated']=true;
+                        $observed['read_only']=false;
+                        return $observed+[
+                            'executable_transition_finalized'=>true,
+                            'candidate_source_verified'=>true,
+                            'replacement_only_transition'=>true,
+                            'publisher_signed_database_contract_unchanged'=>true,
+                            'database_sensitive_source_changes'=>[],
+                            'interrupted_before_version_commit'=>false,
+                            'prepared_receipt_retained'=>false,
+                            'maintenance_retained'=>true,
+                            'source_serving_stop_operator_acknowledged'=>true,
+                            'external_source_serving_stop_verified'=>false,
+                            'independent_database_writers_stopped'=>false,
+                            'external_pro_workers_quiesced'=>false,
+                            'candidate_schema_compatibility_verified'=>false,
+                            'manual_database_compatibility_review_operator_acknowledged'=>true,
+                            'independent_database_compatibility_review_verified'=>false,
+                            'database_migrations_executed'=>false,
+                            'database_rollback_verified'=>false,
+                            'production_ready'=>false,
+                        ];
+                    }
+                    if ($action==='forward-executable-step') {
+                        $count=$observed['applied_operations_observed'];
+                        $applied=ExecutableSourceRollback::forwardOne(
+                            $root,$new,$oldInventory['files'],$newInventory['files'],$observed
+                        );
+                        $after=SourceUpdatePreflight::inspectInterrupted($root,$candidateStage,
+                            $oldZip,$oldManifest,$oldSignature,$newZip,$newManifest,$newSignature,$trustedKey);
+                        if($after['transition_plan_sha256']!==$observed['transition_plan_sha256']
+                            ||$after['applied_operations_observed']!==$count+1
+                            ||$after['inverse_review_order']!==array_merge([$applied],$observed['inverse_review_order']))
+                            throw new RuntimeException('Executable forward prefix changed unexpectedly; retain maintenance.');
+                        self::assertReceiptUnchanged($root,$coordination,$token,$path,$bytes,'executable forward step');
+                        $after['journal_authenticated']=true;
+                        $after['read_only']=false;
+                        return $after+[
+                            'forward_executable_step_executed'=>true,'applied_path'=>$applied,
+                            'replacement_only_transition'=>true,
+                            'publisher_signed_database_contract_unchanged'=>true,
+                            'database_sensitive_source_changes'=>$dbReview['db_sensitive_source_changes'],
+                            'prepared_receipt_retained'=>true,'maintenance_retained'=>true,
+                            'source_serving_stop_operator_acknowledged'=>true,
+                            'external_source_serving_stop_verified'=>false,
+                            'independent_database_writers_stopped'=>false,
+                            'external_pro_workers_quiesced'=>false,
+                            'manual_database_compatibility_review_operator_acknowledged'=>true,
+                            'independent_database_compatibility_review_verified'=>false,
+                            'production_ready'=>false,
+                        ];
+                    }
+                    if ($action==='rollback-executable-step') {
+                        $count=$observed['applied_operations_observed'];
+                        $reversed=ExecutableSourceRollback::reverseOne(
+                            $root,$old,$oldInventory['files'],$newInventory['files'],$observed
+                        );
+                        $after=SourceUpdatePreflight::inspectInterrupted($root,$candidateStage,
+                            $oldZip,$oldManifest,$oldSignature,$newZip,$newManifest,$newSignature,$trustedKey);
+                        if($after['transition_plan_sha256']!==$observed['transition_plan_sha256']
+                            ||$after['applied_operations_observed']!==$count-1
+                            ||$after['inverse_review_order']!==array_slice($observed['inverse_review_order'],1))
+                            throw new RuntimeException('Executable rollback prefix changed unexpectedly; retain maintenance.');
+                        self::assertReceiptUnchanged($root,$coordination,$token,$path,$bytes,'executable rollback step');
+                        $after['journal_authenticated']=true;
+                        $after['read_only']=false;
+                        return $after+[
+                            'rollback_executable_step_executed'=>true,'reversed_path'=>$reversed,
+                            'replacement_only_transition'=>true,
+                            'publisher_signed_database_contract_unchanged'=>true,
+                            'database_sensitive_source_changes'=>$dbReview['db_sensitive_source_changes'],
+                            'prepared_receipt_retained'=>true,'maintenance_retained'=>true,
+                            'source_serving_stop_operator_acknowledged'=>true,
+                            'external_source_serving_stop_verified'=>false,
+                            'independent_database_writers_stopped'=>false,
+                            'external_pro_workers_quiesced'=>false,
+                            'manual_database_compatibility_review_operator_acknowledged'=>true,
+                            'independent_database_compatibility_review_verified'=>false,
+                            'production_ready'=>false,
+                        ];
+                    }
+                }
                 if ($action==='finalize-static-transition') {
                     $dbReview=SignedCandidateDbContract::compare($oldZip,$oldManifest,$oldSignature,
                         $newZip,$newManifest,$newSignature,$trustedKey);
@@ -224,5 +339,40 @@ final class SourceTransitionJournal
             $record['ready_for_activation']=false;
             return $record;
         } finally { fclose($guard); }
+    }
+
+    private static function assertBaselineRecoveryTool(string $previousStage): void
+    {
+        $journal=(new \ReflectionClass(self::class))->getFileName();
+        $executor=(new \ReflectionClass(ExecutableSourceRollback::class))->getFileName();
+        if(!is_string($journal)||!is_string($executor)
+            ||realpath($journal)!==realpath($previousStage.'/src/Release/SourceTransitionJournal.php')
+            ||realpath($executor)!==realpath($previousStage.'/src/Release/ExecutableSourceRollback.php')) {
+            throw new RuntimeException('Executable transition must run from the independently verified baseline stage.');
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private static function assertExecutableContract(
+        string $oldZip,string $oldManifest,string $oldSignature,
+        string $newZip,string $newManifest,string $newSignature,string $trustedKey
+    ):array {
+        $review=SignedCandidateDbContract::compare($oldZip,$oldManifest,$oldSignature,
+            $newZip,$newManifest,$newSignature,$trustedKey);
+        if(($review['declared_database_contract_changed']??null)!==false
+            ||($review['new_declared_migrations']??null)!==[]
+            ||($review['db_sensitive_source_changes']??null)!==[]
+            ||($review['baseline_schema_revision']??null)!==($review['candidate_schema_revision']??null)) {
+            throw new RuntimeException('Executable transition requires an unchanged signed database contract and no database-sensitive source changes.');
+        }
+        return $review;
+    }
+
+    private static function assertReceiptUnchanged(
+        string $root,string $coordination,string $token,string $path,string $bytes,string $operation
+    ):void {
+        SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
+        if(!hash_equals($bytes,SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes']))
+            throw new RuntimeException('Prepared receipt changed during '.$operation.'; retain maintenance.');
     }
 }

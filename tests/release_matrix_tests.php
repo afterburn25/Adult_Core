@@ -74,8 +74,9 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][6]['remaining'],'independently verified VPS deployment')
     || $report['workstreams'][6]['needs_external']!==true
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
-    || !str_contains($report['workstreams'][8]['implemented'],'finalize an independently reverified complete candidate')
-    || !str_contains($report['workstreams'][8]['remaining'],'General executable source activation')
+    || !str_contains($report['workstreams'][8]['implemented'],'replacement-only executable runtime changes')
+    || !str_contains($report['workstreams'][8]['remaining'],'Executable source additions/removals')
+    || !str_contains($report['workstreams'][8]['implemented'],'independently verified signed baseline stage')
     || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'
     || !str_contains($report['workstreams'][9]['implemented'],'operator incident-response runbook')

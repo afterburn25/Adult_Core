@@ -45,9 +45,9 @@ Additive m32 retains complete creator-owned gallery presentation revisions. Pres
 
 ---
 
-## Current Gate 9 static-only finalization boundary — 2026-12-01
+## Current Gate 9 replacement-only executable transition boundary — 2026-12-02
 
-`finalize-static-transition` is permitted only after the existing restricted static executor has produced the exact signed complete candidate with VERSION last. Preserve reauthentication of both archives/stages, deterministic plan, unchanged application/database contract, owned lease/maintenance and exact prepared receipt. Finalization removes only the journal; maintenance must remain until explicit operator end. Never expand this path to PHP, JavaScript, config, removals or schema-sensitive changes, and never claim DB rollback, external serving/worker quiescence or production readiness. All ten gates remain open.
+The static actions retain their CSS/image-only boundary. The separate executable actions may replace existing signed runtime files only when loaded from the independently verified baseline stage, with identical old/new runtime path sets, VERSION last, unchanged signed database contract, no database-sensitive paths, owned lease/maintenance, exact HMAC receipt and both explicit operator acknowledgments. Preserve one atomic replacement per invocation and authenticated inverse order. Never permit additions/removals, new directories, migrations or execution from the installed/mutable source tree. Acknowledgments do not prove external serving, DB-writer, Pro-worker or schema quiescence; database rollback and production readiness remain false. Gate 9 and all ten gates remain open.
 
 ---
 
