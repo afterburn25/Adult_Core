@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Internal child-process worker for DisposableMigrationRehearsal.
+ * Internal child-process worker for disposable rehearsal and the durable
+ * migration journal. Journaled requests add token-MAC and exact-receipt
+ * binding; disposable requests retain their name-restricted confirmation.
  *
  * It intentionally does not load the installed Adult Core autoloader. The
  * authenticated candidate stage supplies every AdultCore dependency used by
@@ -39,18 +41,30 @@ try {
     }
     $raw = file_get_contents($requestPath);
     $request = is_string($raw) ? json_decode($raw, true, 16, JSON_THROW_ON_ERROR) : null;
-    $keys = array_fill_keys([
+    $journaled = is_array($request)
+        && ($request['format'] ?? null) === 'adult-core-journaled-migration-worker-v1';
+    $keyNames = [
         'format', 'confirmation', 'installed_root', 'candidate_stage',
         'database', 'phase', 'protocol', 'source_inventory',
-    ], true);
+    ];
+    if ($journaled) {
+        $keyNames = [
+            'format', 'installed_root', 'candidate_stage', 'database', 'phase',
+            'protocol', 'source_inventory', 'journal_sha256', 'authorization_mac',
+        ];
+    }
+    $keys = array_fill_keys($keyNames, true);
     if (!is_array($request) || array_is_list($request) || count($request) !== count($keys)
         || array_diff_key($keys, $request) !== []
-        || ($request['format'] ?? null) !== 'adult-core-disposable-migration-worker-v1'
-        || ($request['confirmation'] ?? null) !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE'
+        || (!$journaled
+            && (($request['format'] ?? null) !== 'adult-core-disposable-migration-worker-v1'
+                || ($request['confirmation'] ?? null) !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE'))
         || !is_string($request['installed_root'] ?? null)
         || !is_string($request['candidate_stage'] ?? null)
         || !is_string($request['database'] ?? null)
-        || preg_match('/^(?:adultcore|ac)_(?:ci|test|rehearsal)(?:_[a-z0-9_]+)?$/D', $request['database']) !== 1
+        || preg_match($journaled ? '/^[A-Za-z0-9_]{1,64}$/D'
+            : '/^(?:adultcore|ac)_(?:ci|test|rehearsal)(?:_[a-z0-9_]+)?$/D',
+            $request['database']) !== 1
         || !in_array($request['phase'] ?? null, [
             'forward', 'forward_interruption', 'verify_forward',
             'rollback', 'rollback_interruption', 'verify_rollback',
@@ -61,6 +75,39 @@ try {
         || count($request['source_inventory']) < 1
         || count($request['source_inventory']) > AC_WORKER_MAX_FILES) {
         throw new RuntimeException('Invalid worker request.');
+    }
+    if ($journaled) {
+        if (!is_string($request['journal_sha256'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/D', $request['journal_sha256']) !== 1
+            || !is_string($request['authorization_mac'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/D', $request['authorization_mac']) !== 1) {
+            throw new RuntimeException('Invalid journaled worker authorization.');
+        }
+        $token = stream_get_contents(STDIN, 66);
+        if (!is_string($token) || !feof(STDIN)
+            || preg_match('/^([a-f0-9]{64})\n?$/D', $token, $tokenMatch) !== 1) {
+            throw new RuntimeException('Journaled worker token is unavailable.');
+        }
+        $authorized = $request;
+        unset($authorized['authorization_mac']);
+        $canonical = json_encode($authorized, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        if (!hash_equals(
+            $request['authorization_mac'],
+            hash_hmac('sha256', $canonical, hex2bin($tokenMatch[1]))
+        )) {
+            throw new RuntimeException('Journaled worker authorization is invalid.');
+        }
+        $journalPath = $request['installed_root'].'/storage/.source-migration-journal';
+        $journalStat = @lstat($journalPath);
+        if (!is_array($journalStat) || is_link($journalPath) || !is_file($journalPath)
+            || ($journalStat['mode'] & 0777) !== 0600 || ($journalStat['nlink'] ?? 0) !== 1
+            || ($journalStat['size'] ?? 0) < 1 || ($journalStat['size'] ?? 0) > 4096
+            || !hash_equals($request['journal_sha256'], hash_file('sha256', $journalPath))) {
+            throw new RuntimeException('Journaled worker receipt binding is invalid.');
+        }
+        $token = str_repeat('0', strlen($token));
+        $tokenMatch = [];
+        unset($authorized, $canonical, $journalStat, $journalPath);
     }
 
     $root = realpath($request['installed_root']);
@@ -93,9 +140,13 @@ try {
         throw new RuntimeException('Candidate source autoloader is absent.');
     }
     $observed = [];
-    $observedDirectories = [];
+    $observedDirectories = $journaled ? ['src' => true] : [];
+    $scanRoot = $journaled ? $stage.'/src' : $stage;
+    if (!is_dir($scanRoot) || is_link($scanRoot)) {
+        throw new RuntimeException('Candidate source root is unsafe.');
+    }
     $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($stage, FilesystemIterator::SKIP_DOTS),
+        new RecursiveDirectoryIterator($scanRoot, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST
     );
     foreach ($iterator as $item) {

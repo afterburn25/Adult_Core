@@ -3832,6 +3832,13 @@ PHP;
             $journalPreviousStage,$journalCandidateStage,
             $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
         );
+        $advanceJournal=static fn(string $action,bool $sourceStopped=true,bool $writersStopped=true)
+            =>MigrationActivationJournal::advance(
+                $action,$root,$journalCoordination,$journalToken,$pdo,
+                $journalPreviousStage,$journalCandidateStage,
+                $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey,
+                $sourceStopped,$writersStopped
+            );
         $rejectJournal=static function(callable $operation,string $message):void{
             try{$operation();}catch(RuntimeException){return;}
             throw new RuntimeException($message);
@@ -3906,11 +3913,50 @@ PHP;
                     throw new RuntimeException('Migration journal CLI did not authenticate durable intent.');
                 }
                 unlink($signedDbTmp.'/journal-token');
+                $rejectJournal(
+                    static fn()=>$advanceJournal('forward-one',false,true),
+                    'Journaled migration executed without stopped source-serving acknowledgment.'
+                );
+                $rejectJournal(
+                    static fn()=>$advanceJournal('forward-one',true,false),
+                    'Journaled migration executed without stopped database-writer acknowledgment.'
+                );
+                $forward=$advanceJournal('forward-one');
+                if($forward['state']!=='all_forward_verified'
+                    ||$forward['next_migration_index']!==1
+                    ||$forward['migration_id']!=='planned_next_id'
+                    ||$forward['fresh_isolated_verifier_completed']!==true
+                    ||$forward['candidate_stage_read_only']!==true
+                    ||$forward['database_migrations_executed']!==true
+                    ||$forward['database_execution_authorized']!==true
+                    ||$forward['source_activation_authorized']!==false
+                    ||(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+                        WHERE TABLE_SCHEMA=DATABASE()
+                        AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")->fetchColumn()!==1){
+                    throw new RuntimeException('Durable forward migration advancement evidence is invalid.');
+                }
+                $forwardInspected=$journal('inspect',$journalToken);
+                if($forwardInspected['state']!=='all_forward_verified'
+                    ||$forwardInspected['next_migration_index']!==1
+                    ||$forwardInspected['database_execution_authorized']!==true){
+                    throw new RuntimeException('Durable forward migration state could not be reauthenticated.');
+                }
+                $rolledBack=$advanceJournal('rollback-one');
+                if($rolledBack['state']!=='restored_baseline'
+                    ||$rolledBack['next_migration_index']!==0
+                    ||$rolledBack['database_rollback_verified']!==true
+                    ||$rolledBack['fresh_isolated_verifier_completed']!==true
+                    ||$rolledBack['database_execution_authorized']!==false
+                    ||(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+                        WHERE TABLE_SCHEMA=DATABASE()
+                        AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")->fetchColumn()!==0){
+                    throw new RuntimeException('Durable rollback migration advancement evidence is invalid.');
+                }
                 $cancelled=$journal('cancel',$journalToken);
-                if($cancelled['state']!=='cancelled_without_database_writes'
+                if($cancelled['state']!=='cancelled_after_verified_rollback'
                     ||$cancelled['migration_journal_removed']!==true
                     ||file_exists($root.'/storage/.source-migration-journal')){
-                    throw new RuntimeException('Clean migration intent cancellation failed.');
+                    throw new RuntimeException('Verified migration rollback cancellation failed.');
                 }
                 SourceTransitionJournal::review(
                     'cancel',$root,$journalCoordination,$journalToken,
@@ -4068,8 +4114,9 @@ PHP;
             if(is_dir($root.'/'.$item))rmdir($root.'/'.$item);
         }
         $removeSignedFixture=static function(string $path)use(&$removeSignedFixture):void{
-            if(is_link($path)||is_file($path)){unlink($path);return;}
+            if(is_link($path)||is_file($path)){@chmod($path,0600);unlink($path);return;}
             if(!is_dir($path))return;
+            @chmod($path,0700);
             foreach(scandir($path)?:[] as $item){
                 if($item!=='.'&&$item!=='..')$removeSignedFixture($path.'/'.$item);
             }
