@@ -1505,6 +1505,12 @@ The MySQL/MariaDB report exposes the verified profile as separate true fields an
 
 This removes the known missing persistence-barrier implementation, not the Gate 9 acceptance requirement. No real host was power-cut or storage-fault injected, no independent filesystem/SQL/Pro writers were proven stopped, and no migration-bearing activation was recovered. Real deployment crash/power-loss drills and independent certification remain required; Gate 9 and all ten commercial gates remain open.
 
+## 2026-12-02 — Fresh verification after forward and rollback worker loss
+
+The internal signed migration worker now has verification-only `verify_forward` and `verify_rollback` phases in addition to its mutating phases. Each verification-only process independently reauthenticates request/stage custody, applies the same non-root/no-new-privileges/capability/PHP/filesystem profile, requires the expected signed ledger state and invokes only the registry-bound verifier. The disposable rehearsal exits one child after forward+ledger commit and another after rollback+ledger removal, then uses fresh children to classify each committed state before requiring the exact bounded database digest to return to baseline on MySQL 8 and MariaDB 10.11.
+
+Reports expose fresh forward and rollback verification-worker evidence separately. There is still no durable live migration coordinator/journal, no migration-bearing source activation, no unrelated-writer exclusion and no host power-loss drill. Gate 9 and all ten commercial gates remain open.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.

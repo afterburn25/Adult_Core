@@ -354,6 +354,12 @@ Atomic pathname operations alone do not establish persistence after sudden power
 
 The resulting `source_transition_fsync_barriers_completed` evidence means only that the running kernel accepted every required barrier for that completed operation. It does not prove disk-controller behavior, filesystem recovery semantics, crash consistency under every injection point or successful recovery after actual host power loss. Reports therefore keep `power_loss_recovery_verified: false`. An externally witnessed crash/power-loss matrix on the real deployment storage, plus independent writer/worker quiescence and migration-aware database recovery, remains mandatory before Gate 9 can close.
 
+## Verify both committed migration boundaries in fresh workers — 2026-12-02
+
+A coordinator recovering after worker loss cannot safely infer migration state merely from a child exit code. The isolated protocol therefore exposes verification-only phases that first require the expected signed ledger state, load the same authenticated candidate implementation under the hardened execution profile and call only its bound verifier. The disposable rehearsal now deliberately loses the final forward worker after its method and ledger commit, runs `verify_forward` in a fresh child, then loses the first inverse worker after rollback and ledger removal and runs `verify_rollback` in another fresh child before accepting exact baseline restoration.
+
+This separates observation from mutation at both auto-committed boundaries and supplies phases a future durable coordinator can resume. It does not itself persist coordinator intent, identify every partially executed DDL state, stop unrelated SQL writers or activate candidate source. The evidence stays disposable and keeps crash/power-loss recovery, source activation and production readiness false.
+
 ## Decision: a released evidence hold never authorizes erasure — 2026-12-01
 
 m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.
