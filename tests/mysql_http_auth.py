@@ -1663,7 +1663,8 @@ def main():
             code, permissive_takedown=mod_req('/admin/moderation',{
                 'csrf':takedown_mod_csrf.group(1),'action':'resolve_creator_takedown',
                 'case_id':takedown_case_id,'decision':'restored',
-                'note':'A creator takedown case must never restore content.'})
+                'note':'A creator takedown case must never restore content.',
+                'notice':'This invalid outcome must not create a creator notice.'})
             ensure('Creator takedown disposition refuses restoration',
                    code == 422 and 'Invalid creator takedown resolution.' in permissive_takedown)
             disposition='Retain quarantine; do not publish or delete the retained evidence.'
