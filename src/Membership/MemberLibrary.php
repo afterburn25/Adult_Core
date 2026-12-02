@@ -69,7 +69,7 @@ final class MemberLibrary
      * each request (including any intervening revocation or safety report).
      *
      * @param (callable(int):bool)|null $videoEligible Trusted Pro-only binding + member policy callback
-     * @return array{id:int,title:string,visibility:string,media:list<array{id:int,mime_type:string,description:string,is_cover:bool}>}|null
+     * @return array{id:int,title:string,visibility:string,media:list<array{id:int,mime_type:string,description?:string,is_cover?:bool}>}|null
      */
     public function detail(int $memberId, int $contentId, ?callable $videoEligible = null): ?array
     {
@@ -107,8 +107,7 @@ final class MemberLibrary
                 ->requireCurrent($contentId,array_keys($raw));
         }catch(RuntimeException){return null;}
         if($presentation===[]){
-            foreach($raw as $asset)$media[]=$asset+[
-                'description'=>'Protected gallery media','is_cover'=>false];
+            $media=array_values($raw);
         }else{
             foreach($presentation as $item){
                 $asset=$raw[$item['media_id']]??null;
