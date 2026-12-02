@@ -29,6 +29,18 @@ Feature branches now run the PHP matrix through `pull_request` only; `push` is
 restricted to `main`, retaining exact-merged-main evidence without duplicating
 the same feature SHA and package installation concurrently.
 
+PR #229 merged at `ae810590fc0118ee862835ac3ee0dc8261cecde8` after its
+exact-head PHP workflow passed. The separate exact-main rendered-site workflow
+also passed, including Chromium and Firefox HLS playback. Exact-main PHP run
+46915186536 passed MariaDB and every step through the new ten-gate verifier,
+then its Ubuntu mirror downloaded only part of the 55.6 MB FFmpeg dependency
+set before the 600-second install bound. The follow-up CI branch replaces all
+workflow package-manager FFmpeg fallbacks with a single immutable upstream
+archive, verifies SHA-256
+`3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da`,
+and installs only its exact `ffmpeg` and `ffprobe` binaries. This is CI
+dependency custody, not external acceptance evidence; the matrix remains 0/10.
+
 ---
 
 ## Crash-resumable candidate-finalization handoff — 2026-12-02

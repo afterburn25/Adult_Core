@@ -34,6 +34,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+      - uses: ./.github/actions/setup-ci-ffmpeg
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -52,7 +53,6 @@ jobs:
         run: |
           export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROMIUM_BIN"
-          if [ ! -x /usr/bin/ffmpeg ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           install -d -m 700 /tmp/ac-hls-verified
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 8000000 --output /tmp/ac-hls-release.zip https://github.com/video-dev/hls.js/releases/download/v1.7.4/release.zip
           python3 scripts/verify-hls-runtime.py /tmp/ac-hls-release.zip /tmp/ac-hls-verified
