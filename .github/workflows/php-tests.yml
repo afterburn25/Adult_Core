@@ -86,6 +86,8 @@ jobs:
         run: php tests/release_distribution_tests.php
       - name: Independently signed source ZIP verification and malicious-archive rejection
         run: php tests/signed_source_release_tests.php
+      - name: Authenticated runtime-only upgrade ZIP and exact release-set verification
+        run: php tests/upgrade_distribution_tests.php
       - name: Offline signed-source update preview, symlink denial and no-write test
         run: php tests/signed_source_update_preview_tests.php
       - name: Private signed source staging with no live-site writes

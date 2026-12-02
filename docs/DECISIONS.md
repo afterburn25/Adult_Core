@@ -1,3 +1,11 @@
+## Decision: derive upgrades only from an authenticated universal package — 2026-12-02
+
+A second package assembled independently from the working tree could silently diverge from the install artifact or become an unofficial Pro build. The upgrade builder therefore accepts only a complete source ZIP with a valid detached source signature and independently pinned public key, selects the established runtime allowlist from those authenticated bytes, and requires exact digest equality afterward. The upgrade has its own signed `adult-core-upgrade-v1` type so neither artifact's signature can be substituted for the other. Joint verification binds both checksum files, signatures, versions and inventories.
+
+The upgrade deliberately omits installer, tests, maintainer scripts, docs, themes/modules and all customer-owned configuration/storage. It is not independently installable and does not activate or overwrite a site. A positive cryptographic receipt always retains `production_ready=false` and `owner_authorized=false`; real predecessor compatibility, database migration, quiescence, rollback, host drills, key custody and ten-gate authorization are separate evidence.
+
+---
+
 ## Decision: quarantine neither-verifier DDL before any reviewed repair — 2026-12-02
 
 A forward or rollback intent can survive while MySQL has auto-committed only part of its DDL. When both independently launched signed verifiers refuse, the journal now persists a direction-specific authenticated quarantine rather than retaining a state that might later become eligible for automatic method execution. No mutation action accepts that state. External repair is deliberately outside Adult Core: the operator policy requires preserved evidence, an isolated restored rehearsal and approval by both the release owner and an independent database reviewer. The only software transition afterward, `reclassify-ambiguity`, runs both verifiers without running forward or rollback and accepts exactly one signed postcondition. This gives the incident a fail-closed machine state without pretending the application can authorize ad hoc production SQL.

@@ -1,3 +1,9 @@
+## Current signed source/upgrade distribution boundary — 2026-12-02
+
+The complete source/install ZIP and runtime-only upgrade ZIP are separate signed artifact types. Preserve one universal Lite/Pro source package and derive the upgrade only from its independently authenticated bytes. The upgrade inventory must remain the exact `VERSION`, `src/**`, `public/**`, and `config/editions/**` subset; never add installer, maintainer/test/docs, packages/themes, customer config/storage or a Pro-only payload. Require distinct detached manifests/signatures, checksum sidecars, the same version and exact subset verification. These artifacts never activate a site, prove predecessor/database compatibility, authorize 1.0 or close a gate. Do not commit signing keys or built release artifacts.
+
+---
+
 ## Current Gate 6 provider-scoped purchased-MP4 boundary — 2026-12-01
 
 `/downloads/{asset}/video.mp4` is now a registered same-origin route, but it must remain externally indistinguishable from absent unless owner-private `config/purchase-delivery.json` is an exact, mode-0600 activation record naming one independently reviewed provider namespace and the config directory is not group/world writable. Preserve strict single-range GET-only parsing, current signed Pro license, member session generation, email/age/performer consent, moderation/report state, approved immutable binding, exact provider-scoped paid ledger state and pre/post-read authorization on every request. Authorized purchase galleries may load only the local MP4 assembler/controls; never expose provider URLs, storage keys, full-object/HEAD/suffix/multi/conditional reads, persistent partial data or browser-supplied provider selection. The activation record cannot create a checkout, authenticate an event or prove provider approval. Gate 4, Gate 6, Gate 8 and all ten commercial gates remain open pending an approved adapter, real financial/host/browser exercises and independent signoff.

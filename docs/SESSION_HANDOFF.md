@@ -1,3 +1,11 @@
+## Authenticated upgrade artifact handoff — 2026-12-02
+
+Branch `codex/release-upgrade-distribution` adds `UpgradeArchive` and offline build/sign/verify commands for a second runtime-only distribution artifact. `build-upgrade-release.php` first authenticates the universal source ZIP, copies only the signed runtime allowlist into a new private build, verifies exact subset equality, reauthenticates the source and publishes a checksum/ZIP pair without overwrite. Upgrade signatures use `adult-core-upgrade-v1`, so source and upgrade manifests cannot be confused. `verify-release-set.php` binds both signed artifacts and checksums and deliberately reports production/owner authorization false. `tests/upgrade_distribution_tests.php` covers the real builder/signers, exact subset, exclusions, overwrite, checksum/signature forgery and type confusion in Linux CI.
+
+The full source ZIP now requires `docs/RELEASE_DISTRIBUTION.md` and the candidate documentation set. No offline private key or built artifact is committed. Windows PHP can lint the code but the builders deliberately require POSIX absolute paths, owner-only modes and hard-link publication; exact-head GitHub Linux CI is required before merge. This does not implement live activation, prove rollback, authorize version 1.0 or close a gate.
+
+---
+
 ## 2026-12-02 — Killed-parent migration-worker recovery
 
 `MigrationActivationJournal` now publishes a fixed private, fsynced and exact-readback `storage/.source-migration-worker-request` bound to the exact current journal SHA and lease-token MAC. The journaled child independently owns `adult_core_journaled_migration_worker_v1` on its own MySQL connection, so killing the parent cannot make a still-running worker look quiescent. A replacement parent refuses while that mutex is active; after child exit it authenticates and durably removes only the exact orphan request before any signed verifier runs. The marker also blocks application HTTP, Pro job receipts, source-maintenance exit, lease release and overlapping console recovery.

@@ -51,9 +51,9 @@ try {
         'src/Membership/MemberSubscriptionSummary.php',
         'src/Moderation/ModerationRepository.php',
         'src/Support/ReleaseMilestones.php','src/Support/ReleaseReadiness.php',
-        'src/Release/SourceArchive.php','src/Release/SourceDelta.php','src/Release/SourceStage.php','src/Release/SourceStageVerifier.php','src/Release/SourceUpdatePreflight.php','src/Release/SourceRollbackReadiness.php','src/Release/SourceTransitionJournal.php','src/Release/MigrationActivationJournal.php','src/Release/StaticSourceRollback.php','src/Release/ExecutableSourceRollback.php','src/Release/SourceFilesystemDurability.php','src/Release/RuntimeSourceStage.php','src/Release/RuntimeSourceStageVerifier.php','src/Release/SourceOperationLease.php','src/Release/SourceUpdateMaintenance.php','src/Release/SourceHttpRequestLock.php','src/Release/BackupMaintenanceAdmission.php','src/Release/SourceBackupEvidence.php','src/Release/InstalledMigrationLedger.php','src/Release/SignedCandidateDbContract.php','src/Release/SignedMigrationRegistry.php','src/Release/DisposableMigrationRehearsal.php','src/Database/release-schema-contract.json','src/Database/release-migration-registry.json','src/Release/SignedManifest.php',
+        'src/Release/SourceArchive.php','src/Release/UpgradeArchive.php','src/Release/SourceDelta.php','src/Release/SourceStage.php','src/Release/SourceStageVerifier.php','src/Release/SourceUpdatePreflight.php','src/Release/SourceRollbackReadiness.php','src/Release/SourceTransitionJournal.php','src/Release/MigrationActivationJournal.php','src/Release/StaticSourceRollback.php','src/Release/ExecutableSourceRollback.php','src/Release/SourceFilesystemDurability.php','src/Release/RuntimeSourceStage.php','src/Release/RuntimeSourceStageVerifier.php','src/Release/SourceOperationLease.php','src/Release/SourceUpdateMaintenance.php','src/Release/SourceHttpRequestLock.php','src/Release/BackupMaintenanceAdmission.php','src/Release/SourceBackupEvidence.php','src/Release/InstalledMigrationLedger.php','src/Release/SignedCandidateDbContract.php','src/Release/SignedMigrationRegistry.php','src/Release/DisposableMigrationRehearsal.php','src/Database/release-schema-contract.json','src/Database/release-migration-registry.json','src/Release/SignedManifest.php',
         'scripts/preview-source-update.php','scripts/stage-source-release.php','scripts/verify-source-stage.php','scripts/preflight-source-transition.php','scripts/check-source-rollback-material.php','scripts/source-transition-journal.php','scripts/source-migration-journal.php','scripts/stage-runtime-source.php','scripts/verify-runtime-stage.php','scripts/source-operation-lease.php','scripts/source-http-maintenance.php','scripts/check-update-backup.php','scripts/check-installed-migrations.php','scripts/review-candidate-schema.php','scripts/audit-pro-job-inbox.php','docs/MIGRATION_ACTIVATION_JOURNAL.md',
-        'scripts/sign-source-release.php','scripts/verify-source-release.php',
+        'scripts/sign-source-release.php','scripts/verify-source-release.php','scripts/build-upgrade-release.php','scripts/sign-upgrade-release.php','scripts/verify-upgrade-release.php','scripts/verify-release-set.php',
         'src/Billing/BillingSchema.php','src/Billing/WebhookInbox.php','src/Billing/PurchaseDeliveryPolicy.php','docs/BILLING_FOUNDATIONS.md','src/Pro/JobInbox.php','src/Pro/ProJobAdmission.php','src/Pro/ProJobReceiptAudit.php',
         'src/Pro/DownloadRangeRequest.php','src/Http/PrivateDownloadController.php',
         'src/Membership/PurchasedDownloadControls.php','public/assets/private-mp4-download.js',
@@ -84,7 +84,9 @@ try {
         'scripts/internal/run-disposable-migration-protocol.php',
         'src/Capability/PublicRootSafety.php','public/.htaccess',
         'docs/WORKSTREAM_ACCEPTANCE.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
-        'config/editions/pro.json','VERSION',
+        'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
+        'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
+        'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/RELEASE_NOTES_1.0_RC.md','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);
     }

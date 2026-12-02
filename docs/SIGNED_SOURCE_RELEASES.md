@@ -24,6 +24,12 @@ php scripts/verify-source-release.php \
 
 The signer never accepts an existing manifest/signature destination and refuses keys or outputs inside the source tree. The verifier requires an **independently trusted public key** (never a key bundled in the untrusted ZIP), verifies the raw manifest's OpenSSL SHA-256 signature, then streams and hashes **every** ZIP file. It rejects changed, omitted or extra entries, version mismatches, unsafe paths, case-insensitive path collisions, secret paths, non-regular Unix entries, truncated files, and ZIPs exceeding bounded entry/size limits. It does not extract, execute, update, migrate, contact Cajun Web Pro, or grant any adult-content permission.
 
+## Authenticated upgrade artifact
+
+After the universal source ZIP has been signed, `scripts/build-upgrade-release.php` derives a separate runtime-only ZIP from those authenticated bytes. The upgrade contains exactly `VERSION`, `src/**`, `public/**`, and `config/editions/**`; its inventory must be the exact runtime subset of the source manifest. Sign it with `scripts/sign-upgrade-release.php`, verify it independently with `scripts/verify-upgrade-release.php`, then use `scripts/verify-release-set.php` to check both SHA-256 sidecars, both type-bound signatures, the equal version and exact subset relationship together. See `docs/RELEASE_DISTRIBUTION.md` for the complete command sequence and documentation inventory.
+
+The upgrade ZIP is a reviewable artifact, not an automatic updater or permission to overwrite a live site. Its signed type is `adult-core-upgrade-v1`; a signed `adult-core-release-v1` source manifest cannot be substituted. The release-set verifier always reports production and owner authorization as false.
+
 If any signature or ZIP check fails, reject the download; never install by ignoring the warning or trusting only the separate SHA-256 file. Retain the detached manifest, detached signature, the independently approved public key fingerprint, and release change-control records.
 
 ## Acceptance and explicit limitations
@@ -31,6 +37,7 @@ If any signature or ZIP check fails, reject the download; never install by ignor
 ```sh
 php tests/signed_source_release_tests.php
 php tests/release_distribution_tests.php
+php tests/upgrade_distribution_tests.php
 php tests/release_security_tests.php
 ```
 

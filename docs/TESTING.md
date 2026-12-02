@@ -57,3 +57,7 @@ GitHub Actions configures a disposable MySQL service and runs both checks when c
 ## Data-only extension lifecycle tests
 
 `php tests/package_tests.php` uses a disposable private key and PHP Phar-created ZIPs to cover signature and file-hash validation, malicious archive fields, mismatched editions, dependency activation/disable, corrupted installed files, theme selection and publisher key removal. No MySQL is needed. `docs/PACKAGES.md` explains the offline signing workflow. Authenticated HTTP upload on real MySQL and cPanel is not verified yet.
+
+## Authenticated upgrade distribution
+
+`php tests/upgrade_distribution_tests.php` requires Linux/POSIX filesystem semantics, OpenSSL and ext-zip. It builds and signs the real universal source ZIP with a disposable test key, derives and signs the runtime-only upgrade, then jointly verifies the checksums, distinct manifest types and exact inventory relationship. It also covers non-runtime insertion, overwrite, forged checksum/signature and source/upgrade type confusion. The test key and artifacts exist only in a private disposable directory. This is packaging evidence, not production key custody, live update/rollback or host certification.

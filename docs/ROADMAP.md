@@ -1,3 +1,11 @@
+## Signed two-artifact distribution — development
+
+The universal source/install ZIP can now be followed by a separately signed runtime-only upgrade ZIP derived from its authenticated bytes. The signed artifact formats are distinct, and the joint verifier requires both checksums/signatures plus an exact runtime-subset relationship. The full package requires the release documentation inventory described in `docs/RELEASE_DISTRIBUTION.md`.
+
+Remaining before an official 1.0 release set: approve and protect the real release key/channel, select the exact authorized commit/version, demonstrate update and rollback on real Lite/Pro hosts with supported predecessor artifacts, retain independent evidence, complete all ten gates and obtain explicit owner authorization. A verified development release set still reports `production_ready=false` and closes no gate.
+
+---
+
 ## Gate 6 provider-scoped purchased MP4 delivery — development
 
 The same-origin production front controller now contains the strict purchased-MP4 range route instead of requiring a disposable test-only injection. It remains fail-closed behind an owner-private exact activation record naming one provider namespace. Authorized purchase galleries expose local bounded prepare/cancel/save controls; provider mismatch, pending/refunded/chargeback state, anonymous/stale sessions, consent or moderation loss, binding changes and malformed range requests deny without bytes or object metadata. Source-package inventory and installed Pro browser acceptance cover this wiring.

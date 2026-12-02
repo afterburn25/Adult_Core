@@ -415,7 +415,9 @@ For **#10**, complete the protected site-specific roles and contacts outside Git
 
 ## Distribution archive acceptance
 
-The developer-only `php scripts/build-release.php /absolute/path/release.zip` command builds **one** Lite/Pro source ZIP outside the source/web root and emits a `.zip.sha256` digest file. Its CI contract reopens the archive, checks that required runtime classes and both edition descriptors are included, and checks that runtime private configuration and customer storage are not packaged. The checksum is **not** a release signature and does not establish trusted publisher identity, safely installed updates, or production host certification. The operator must independently check release provenance, final source revision, archive integrity, TLS deployment and real host behavior.
+The developer-only `php scripts/build-release.php /absolute/path/release.zip` command builds **one** universal Lite/Pro source/install ZIP outside the source/web root and emits a `.zip.sha256` digest file. After that exact ZIP is signed offline, `build-upgrade-release.php` may derive a runtime-only ZIP from its authenticated bytes. The second artifact has a distinct signed manifest type, its own checksum/signature, and must exactly equal the source package's runtime allowlist. `verify-release-set.php` checks both artifacts together and still reports production/owner authorization false. See `RELEASE_DISTRIBUTION.md`.
+
+CI reopens both archives, checks required files and documentation, excludes runtime private configuration/customer storage from the source package, excludes installer/docs/tests/maintainer assets from the upgrade, and rejects signature-type confusion, checksum/signature forgery and overwrite. These controls do not establish approved signer custody, safe live activation, database compatibility, rollback, real-host certification or a production release. The operator must independently check release provenance, final source revision, TLS deployment, supported predecessor transitions and actual host behavior.
 
 ## Private member galleries — development milestone
 

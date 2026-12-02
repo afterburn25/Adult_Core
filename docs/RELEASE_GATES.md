@@ -237,6 +237,8 @@ The member password-recovery security increment is implemented, but does NOT clo
 - Mail verification, administrative MFA/recovery, abuse controls, accessibility, privacy, logging and performance tests.
 - Reproducible distribution package (assets, dependencies and checksums), Apache/cPanel installations, shared-hosting limitations and real VPS tests.
 
+The codebase now produces a separately signed runtime-only upgrade ZIP from an already authenticated universal source/install ZIP and jointly verifies both checksums, signatures and exact inventory relationship. This is a development packaging control only. The line above remains open for approved key/channel custody, reproducibility review, exact-candidate artifacts, supported-predecessor update/rollback drills on real Lite/Pro hosts and independent acceptance.
+
 ## Manual verification
 
 `php tests/run.php`  
@@ -246,6 +248,7 @@ The member password-recovery security increment is implemented, but does NOT clo
 `php tests/pro_release_tests.php`  
 `php tests/moderation_tests.php`  
 `php tests/media_scan_publication_tests.php`
+`php tests/upgrade_distribution_tests.php`
 `python3 tests/http_smoke.py`  
 
 For disposable MySQL CI, see `docs/TESTING.md`. Testing a localhost PHP development server is not proof of Apache/cPanel compatibility.
