@@ -1,6 +1,11 @@
 ## Commercial Gate 1 annual licensing expansion — development
 
 The single Adult_Core package now has six exact planned Cajun Web Pro contracts: Lite/Pro × one-time/monthly/annual. Code-side resolution, signed local state, same-edition term replacement, administrator presentation, staging audit and package-matrix work are in progress on `codex/gate1-adult-core-six-skus-20261201`. Remaining Gate 1 work is external and cross-repository: generic future-product policy attachment, variant/shared-release relationships, safe month/year/once switching, monthly and annual sandbox payment lifecycle, six real staging keys, package/install/upgrade evidence and independent security/commercial acceptance. Do not create live products, invent prices, charge cards, send customers, deploy or claim Gate 1 closed from simulator evidence.
+---
+
+## Gate 5/6 registered video quarantine restoration — development
+
+An already published registered HLS asset now fails closed when ordinary moderation or a report quarantines its parent: media returns to pending and authenticated approved-binding reads stop. A separate owner/admin re-review must reauthenticate the pending binding, current clean exact-manifest receipt and every retained output while refusing open reports and open/retained creator takedowns. That decision cannot restore content. Only the later locked restoration transaction may return the unchanged prior `members`/`paid` publication after rechecking the approved binding, m30 registration, terminal attempt/job, scan, complete performer roster, creator submission, reports, takedowns, tier, title and visibility. Remaining Gate 5/6 work is external: contracted scanner/verification providers, evidence retention/legal operations, production VPS worker/load/monitoring, Safari and real-host cross-browser acceptance, purchased-video download/payment lifecycle and independent signoff. Gates 5 and 6 remain open; all ten gates remain open.
 
 ---
 
@@ -30,7 +35,7 @@ Pro creator workspaces now accept a bounded MP4 only into a retained, non-delive
 
 ## Gate 5 quarantined publication restoration — development
 
-Previously published member/paid galleries now have a distinct restoration workflow after a scan error/change, member report, performer assertion change or ordinary quarantine. Owner/admin must separately reapprove each pending exact image against a current clean receipt and each changed performer record after both assertions return; the final transaction rechecks the full gallery, exact bytes, complete roster, reports, creator submission, active/retained takedowns, tiers and actor. Private drafts, rejected content, moderators and retained creator takedowns cannot enter. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, video management, independently reviewed legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.
+Previously published member/paid galleries now have a distinct restoration workflow after a scan error/change, member report, performer assertion change or ordinary quarantine. Owner/admin must separately reapprove each pending exact image against a current clean receipt, each registered video against its authenticated binding and exact signed processing evidence, and each changed performer record after both assertions return; the final transaction rechecks the full gallery, exact evidence, complete roster, reports, creator submission, active/retained takedowns, tiers and actor. Private drafts, rejected content, moderators and retained creator takedowns cannot enter. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, complete gallery/evidence retention operations, independently reviewed legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.
 
 ---
 

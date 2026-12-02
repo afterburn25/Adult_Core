@@ -256,6 +256,11 @@ final class ModerationController
                         self::safeString($_POST['decision']??null),
                         self::safeString($_POST['note']??null)
                     );
+                } elseif ($action==='approve_quarantined_creator_video') {
+                    $videoModeration->approveQuarantined(
+                        self::positiveId($_POST['media_id']??null),$admin['id'],
+                        self::safeString($_POST['note']??null)
+                    );
                 } elseif ($action==='new_draft') {
                     if (!is_string($_POST['title']??null)) throw new RuntimeException('Title is required.');
                     $repo->createDraft($_POST['title'], $admin['id']);
@@ -309,7 +314,8 @@ final class ModerationController
                         self::positiveId($_POST['content_id']??null),$admin['id'],
                         self::safeString($_POST['expected_title']??null),
                         self::safeString($_POST['expected_visibility']??null),
-                        self::safeString($_POST['note']??null),new PrivateMedia($this->root)
+                        self::safeString($_POST['note']??null),new PrivateMedia($this->root),
+                        static fn(int $mediaId):bool=>$videoModeration->restorationEligible($mediaId)
                     );
                 } elseif ($action==='declare_performers') {
                     $repo->declarePerformers(self::positiveId($_POST['content_id']??null),$admin['id'],self::positiveId($_POST['performer_count']??null));
@@ -603,6 +609,31 @@ final class ModerationController
                 .'<button class="button-secondary">Record video media review</button></form></td></tr>';
         }
         $html.='</tbody></table>'.($registeredPage['items']===[]?'<p>No registered video media awaits separate review.</p>':'').'</section>';
+        $restorationVideos=$videoModeration->pendingRestorationPage();
+        $html.='<section class="panel"><h2>Quarantined creator-video re-review</h2>'
+            .'<p>A previous publication was quarantined and delivery remains closed. Renewed video approval reauthenticates '
+            .'the exact registered HLS bundle and current clean evidence, but cannot restore the parent content. Final restoration is a later owner/admin decision.</p>'
+            .'<table class="page-table"><thead><tr><th>Media</th><th>Plan/content</th><th>Evidence</th><th>Renewed review</th></tr></thead><tbody>';
+        foreach($restorationVideos['items'] as $result){
+            $receipt=['decision'=>$result['scan_decision']??null,'definitions_at'=>$result['definitions_at']??null,
+                'occurred_at'=>$result['occurred_at']??null];
+            $fresh=CreatorVideoReview::receiptFresh($receipt);
+            $html.='<tr><td>#'.(int)$result['media_id'].' · Job #'.(int)$result['job_id']
+                .' attempt '.(int)$result['attempt_number'].'</td><td>Plan #'.(int)$result['creator_draft_id'].' — '
+                .self::e((string)$result['title']).'<br>Content #'.(int)$result['content_id'].' · '
+                .self::e((string)$result['visibility']).'</td><td>Scan '
+                .self::e((string)$result['scan_decision']).($fresh?' · current':' · expired').'</td><td>';
+            if($fresh&&RolePolicy::allows($this->currentRole,'content.publish')){
+                $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                    .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                    .'<input type="hidden" name="action" value="approve_quarantined_creator_video">'
+                    .'<input type="hidden" name="media_id" value="'.(int)$result['media_id'].'">'
+                    .'<label>Renewed video-review reason<input name="note" minlength="10" maxlength="500" required></label>'
+                    .'<button class="button-secondary">Approve video for later restoration</button></form>';
+            }else{$html.='<span class="muted">Current clean evidence and owner/admin approval required</span>';}
+            $html.='</td></tr>';
+        }
+        $html.='</tbody></table>'.($restorationVideos['items']===[]?'<p>No quarantined video media awaits renewed review.</p>':'').'</section>';
         if ($takedowns===null) {
             $html.='<section class="panel"><h2>Creator takedown cases</h2>'
                 .'<p>Apply the additive creator takedown migration in Site setup before using this queue.</p></section>';

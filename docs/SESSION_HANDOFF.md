@@ -1,12 +1,17 @@
 ## Gate 1 annual software-license handoff — 2026-12-01
 
 Branch `codex/gate1-adult-core-six-skus-20261201` preserves implementation commit `2f7839f9f60fb97598dd3674acdf9332e18af268` and normally merges current main through `af842d9ba56b2a2a12a39072f1d4e0bdef76f97d`. It adds `SOFTWARE-ADULT-CORE-LITE-YEAR` and `SOFTWARE-ADULT-CORE-PRO-YEAR` to the existing explicit product map while preserving the four prior products and one universal installer. Exhaustive discovery grows from four to six requests; the staging probe uses seven non-retried controls and the offline reviewer requires six fresh v3 reports. Same-edition replacement covers month→year→once→month, and the Pro upgrade accepts an annual key without changing content or install identity. Cajun Web Pro already has generic year-term software enrollment/renewal mechanics; remaining future-product policy, variant/shared-release and atomic plan-switch work belongs there. Gate 1 remains open. Windows cannot execute the repository's Unix permission/symlink fixtures, so full Linux/MySQL/MariaDB hosted acceptance remains required.
+---
+
+## Gate 5/6 creator-video quarantine restoration handoff — 2026-12-01
+
+PR #198 (`feat/creator-video-quarantine-restoration`) extends prior-publication restoration to registered HLS without merging the safety decisions. Quarantine immediately moves video media to pending and closes approved binding reads. A protected owner/admin queue then reauthenticates the pending binding, fresh clean exact-manifest receipt and every retained output, refuses open/retained creator takedowns and open reports, and approves only the media while its parent stays quarantined. The final restoration action independently reauthenticates that approved video and locks/rechecks the identical registration, terminal job, scan, roster, report/takedown, tier, title, visibility and creator-plan state before `content_restored`. Focused checks pass locally; the real MySQL/FFmpeg scenario now covers publication, quarantine, retained-takedown refusal, renewed review and restoration in CI. All ten gates remain open pending external providers, real VPS/load and cross-browser evidence, legal/security review and commercial owner acceptance.
 
 ---
 
 ## Gate 5/6 controlled creator-video publication handoff — 2026-12-01
 
-Branch `feat/creator-video-controlled-publication` extends first publication for approved registered HLS media. The protected preflight reauthenticates the approved binding and every exact retained output; the final SQL transaction rechecks the identical media set, m30 registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. Real MySQL/FFmpeg coverage publishes the synthetic bound video only after all distinct decisions. Restoration after later quarantine is still image-only and must be extended before this workstream is complete. All ten gates remain open pending real provider/VPS and full acceptance evidence.
+Branch `feat/creator-video-controlled-publication` extends first publication for approved registered HLS media. The protected preflight reauthenticates the approved binding and every exact retained output; the final SQL transaction rechecks the identical media set, m30 registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. Real MySQL/FFmpeg coverage publishes the synthetic bound video only after all distinct decisions. The later quarantine gap is addressed by the newer separate restoration increment above. All ten gates remain open pending real provider/VPS and full acceptance evidence.
 
 ---
 

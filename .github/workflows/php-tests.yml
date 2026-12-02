@@ -68,6 +68,8 @@ jobs:
         run: php tests/creator_video_moderation_tests.php
       - name: Final controlled creator video publication boundaries
         run: php tests/creator_video_publication_tests.php
+      - name: Quarantined creator video renewed-review and restoration boundaries
+        run: php tests/creator_video_restoration_tests.php
       - name: Private image decode and normalization
         run: php tests/image_normalization_tests.php
       - name: One-package source ZIP integrity and private-secret exclusion

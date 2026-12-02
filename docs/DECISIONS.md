@@ -1,6 +1,11 @@
 ## ADR — six exact Adult_Core products over generic Cajun Web Pro cadence — 2026-12-01
 
 Keep Adult_Core explicit and Cajun Web Pro generic. Adult_Core recognizes only Lite/Pro × one-time/monthly/annual product-bound SKUs because it must derive a trusted edition and term before database work. Cajun Web Pro owns reusable `once`/`month`/`year` software-product cadence, configured prices, subscription consent, paid-through entitlement and renewal state for present and future software. Do not parse SKU suffixes, duplicate issuer/payment logic, create separate installers or silently mutate existing licenses. Same-edition key replacement may change plan but does not cancel prior billing; cross-edition changes still require the guarded in-place upgrade. A future true plan switch must retain source/target products, paid-through rights and terminal predecessor billing evidence.
+---
+
+## Decision: quarantined registered video needs two renewed decisions — 2026-12-01
+
+Quarantine must immediately demote registered HLS media to pending so all approved binding and member-delivery reads fail. Reopening the prior publication is deliberately not one operation: an active owner/admin first renews only the media decision against the authenticated pending binding, fresh clean exact-manifest receipt and fully reverified retained outputs; the parent remains `quarantined / pending`. A later owner/admin content decision reauthenticates the approved binding outside the SQL transaction, then locks and rechecks registration, terminal processing state, scan freshness and the existing performer/report/takedown/tier/title/visibility conditions before restoration. Report closure, scan callbacks, processing review and renewed media approval cannot publish. This preserves immediate revocation and separates technical media evidence from the final safety decision; it does not substitute for external scanner/provider, legal or host acceptance.
 
 ---
 

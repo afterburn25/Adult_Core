@@ -55,7 +55,8 @@ try{
         tier_id BIGINT UNSIGNED NULL,requires_consent TINYINT NOT NULL,expected_performers SMALLINT UNSIGNED NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_creator_content (creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,UNIQUE KEY creator_content (creator_draft_id,content_id)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_creator_takedown_cases (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        creator_draft_id BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL,active_token TINYINT NULL) ENGINE=InnoDB");
+        creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,
+        status VARCHAR(20) NOT NULL,active_token TINYINT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_content_reports (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         content_id BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_performer_records (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -207,6 +208,49 @@ try{
         &&(int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE review_status='approved'")->fetchColumn()===1
         &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='content_published'")->fetchColumn()===1,
         'Final transaction publishes only the approved bound video after current evidence and performer rechecks');
+    $moderation=new ModerationRepository($pdo);
+    $moderation->moderateContent(21,7,'quarantine',
+        'Owner quarantined the synthetic publication for a complete renewed safety review.');
+    $quarantined=$pdo->query('SELECT c.status,c.visibility,c.review_status,m.review_status AS media_review
+        FROM ac_content c JOIN ac_media m ON m.content_id=c.id WHERE c.id=21')->fetch(PDO::FETCH_ASSOC);
+    $restorationPage=$videoModeration->pendingRestorationPage();
+    $prematureRestorationRefused=false;
+    try{$moderation->restoreQuarantinedContent(21,7,'Synthetic processor fixture','members',
+        'Owner must not restore before the distinct renewed video media decision.',new PrivateMedia($root),
+        static fn(int $mediaId):bool=>$videoModeration->restorationEligible($mediaId));}
+    catch(RuntimeException $e){$prematureRestorationRefused=str_contains($e->getMessage(),'renewed approval');}
+    $check($quarantined===['status'=>'quarantined','visibility'=>'members','review_status'=>'pending','media_review'=>'pending']
+        &&count($restorationPage['items'])===1
+        &&(int)$restorationPage['items'][0]['media_id']===$registered['media_id']
+        &&$prematureRestorationRefused
+        &&!(new VideoAssetBinding($root,$pdo))->hasApprovedBinding($registered['media_id'])
+        &&(new VideoAssetBinding($root,$pdo))->hasPendingBinding($registered['media_id']),
+        'Quarantine immediately closes approved binding reads and exposes only the protected renewed-review queue');
+    $pdo->exec("INSERT INTO ac_creator_takedown_cases
+        (creator_draft_id,content_id,status,active_token) VALUES (11,21,'retained',NULL)");
+    $retainedRefused=false;
+    try{$videoModeration->approveQuarantined($registered['media_id'],7,
+        'Owner must not renew video approval while retained creator takedown evidence exists.');}
+    catch(RuntimeException $e){$retainedRefused=str_contains($e->getMessage(),'retained creator takedown');}
+    $pdo->exec("DELETE FROM ac_creator_takedown_cases WHERE creator_draft_id=11 AND status='retained'");
+    $videoModeration->approveQuarantined($registered['media_id'],7,
+        'Owner renewed the exact registered video approval while its parent remained quarantined.');
+    $renewed=$pdo->query('SELECT c.status,c.review_status,m.review_status AS media_review
+        FROM ac_content c JOIN ac_media m ON m.content_id=c.id WHERE c.id=21')->fetch(PDO::FETCH_ASSOC);
+    $check($retainedRefused
+        &&$renewed===['status'=>'quarantined','review_status'=>'pending','media_review'=>'approved']
+        &&$videoModeration->restorationEligible($registered['media_id'])
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='quarantined_creator_video_approved'")->fetchColumn()===1,
+        'Renewed exact-video approval is distinct, blocks retained takedowns and cannot restore content');
+    $moderation->restoreQuarantinedContent(21,7,'Synthetic processor fixture','members',
+        'Owner completed the final independent synthetic video restoration decision.',new PrivateMedia($root),
+        static fn(int $mediaId):bool=>$videoModeration->restorationEligible($mediaId));
+    $restored=$pdo->query('SELECT c.status,c.visibility,c.review_status,m.review_status AS media_review
+        FROM ac_content c JOIN ac_media m ON m.content_id=c.id WHERE c.id=21')->fetch(PDO::FETCH_ASSOC);
+    $check($restored===['status'=>'published','visibility'=>'members','review_status'=>'approved','media_review'=>'approved']
+        &&(new VideoAssetBinding($root,$pdo))->hasApprovedBinding($registered['media_id'])
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='content_restored'")->fetchColumn()===1,
+        'Final restoration transaction rechecks the same video evidence and alone reopens published delivery');
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
     foreach(['ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',

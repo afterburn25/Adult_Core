@@ -1,6 +1,11 @@
 ## Current commercial Gate 1 licensing boundary — 2026-12-01
 
 Adult_Core uses one universal package and recognizes exactly six product-bound Cajun Web Pro contracts: Lite/Pro × `once`/`month`/`year`. Preserve every existing SKU, key, signed receipt, installation, domain and database row. The verified key selects edition and term; never infer either from a suffix, price, host type or browser input. Annual billing remains generic Cajun Web Pro software-commerce behavior, not Adult_Core payment code. Same-edition key replacement may change term but never cancels the predecessor subscription; Lite→Pro remains the guarded edition-upgrade workflow. Keep real monthly and annual checkout, renewal, failed-payment, cancellation, paid-through restoration, switching and six-key staging acceptance open under Gate 1 until separately authorized merchant/host evidence exists. No price, live product, charge, message, deployment or second package is authorized.
+---
+
+## Current Gate 5/6 video quarantine restoration boundary — 2026-12-01
+
+Registered HLS now follows the same two-decision quarantine boundary as images: quarantine immediately demotes media and closes approved binding reads; active owner/admin must renew exact-manifest video approval while the parent remains quarantined; only the later locked content-restoration transaction may reopen the prior `members`/`paid` publication. Preserve current scan freshness, exact output and binding authentication, submitted creator plan, no open/retained takedown, no open report, complete performer evidence, tier/title/visibility rechecks and the distinct audits. Scanner callbacks, report closure, processing approval and media review never restore. This is internal synthetic evidence only; all ten gates remain open pending providers, real VPS/load, Safari, legal/security and commercial acceptance.
 
 ---
 
