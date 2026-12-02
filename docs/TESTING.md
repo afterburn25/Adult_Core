@@ -35,6 +35,14 @@ find src install public tests -type f -name '*.php' -exec php -l {} \;
 
 These run against temporary fixtures and do not require MySQL. The smoke test starts PHP's local development server against a temporary repository **copy**, exercises the install/cleanup gate, anonymous admin redirects, CSRF protection and failure-closed behavior, then removes the copy.
 
+`php tests/commercial_acceptance_tests.php` requires Linux/POSIX permission
+semantics, OpenSSL and ZipArchive. It builds and signs the repository source
+and upgrade artifacts, derives their commercial identity, verifies all ten
+test-only receipt trees, exercises the combined final-candidate verifier, and
+rejects altered evidence plus a validly signed ten-open matrix. Its deliberately
+synthetic fixture proves verifier behavior only and is never commercial
+acceptance evidence.
+
 ## Real database integration (opt-in ONLY)
 
 Requires PDO MySQL, a running MySQL/MariaDB server and an **empty disposable database** belonging to you. The tests create/drop `ac_` tables and must never run against an existing installation, customer database or shared environment. To opt in:

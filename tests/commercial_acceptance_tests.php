@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/Support/Autoload.php';
 
+use AdultCore\Release\CommercialCandidateIdentity;
 use AdultCore\Support\CommercialAcceptance;
 use AdultCore\Support\ReleaseReadiness;
+use AdultCore\Support\ReleaseMilestones;
 
 if (DIRECTORY_SEPARATOR !== '/') {
     echo "Commercial acceptance custody tests require POSIX permission semantics; skipped on this host.\n";
@@ -55,6 +57,14 @@ $reject = static function (callable $operation): void {
     }
     throw new RuntimeException('Invalid commercial acceptance fixture was accepted.');
 };
+$run = static function (array $arguments, ?array &$lines = null): int {
+    $command = implode(' ', array_map('escapeshellarg', $arguments)) . ' 2>&1';
+    $output = [];
+    $code = 0;
+    exec($command, $output, $code);
+    $lines = $output;
+    return $code;
+};
 $removeTree = static function (string $path) use (&$removeTree): void {
     if (!file_exists($path) && !is_link($path)) return;
     if (is_file($path) || is_link($path)) {
@@ -69,30 +79,114 @@ $removeTree = static function (string $path) use (&$removeTree): void {
 
 try {
     [$policyPrivate, $policyPublic, $policyPin] = $key();
-    [, $publisherPublic, $publisherPin] = $key();
+    [$publisherPrivate, $publisherPublic, $publisherPin] = $key();
     $reviewers = [];
     for ($gate = 1; $gate <= 10; ++$gate) {
         [$private, $public, $pin] = $key();
         $reviewers[$gate] = ['private' => $private, 'public' => $public, 'pin' => $pin];
     }
-    if ($publisherPublic === '') throw new RuntimeException('Invalid publisher fixture.');
+    if ($publisherPublic === '' || !openssl_pkey_export($publisherPrivate, $publisherPrivatePem)) {
+        throw new RuntimeException('Invalid publisher fixture.');
+    }
+
+    $root = dirname(__DIR__);
+    $publisherPrivatePath = $inputs . '/publisher-private.pem';
+    $publisherPublicPath = $inputs . '/publisher-public.pem';
+    $sourceZip = $inputs . '/adult-core-source.zip';
+    $sourceManifestPath = $inputs . '/source.manifest.json';
+    $sourceSignaturePath = $inputs . '/source.manifest.sig';
+    $upgradeZip = $inputs . '/adult-core-upgrade.zip';
+    $upgradeManifestPath = $inputs . '/upgrade.manifest.json';
+    $upgradeSignaturePath = $inputs . '/upgrade.manifest.sig';
+    $matrixPath = $inputs . '/accepted-release-matrix.json';
+    $setManifestPath = $inputs . '/release-set.json';
+    $setSignaturePath = $inputs . '/release-set.sig';
+    $write($publisherPrivatePath, $publisherPrivatePem);
+    $write($publisherPublicPath, $publisherPublic);
+
+    $execute = static function (array $arguments, string $label) use ($run): void {
+        $lines = [];
+        if ($run($arguments, $lines) !== 0) {
+            throw new RuntimeException($label . ' failed: ' . implode("\n", $lines));
+        }
+    };
+    $execute([PHP_BINARY, $root . '/scripts/build-release.php', $sourceZip],
+        'Commercial source fixture build');
+    $execute([
+        PHP_BINARY, $root . '/scripts/sign-source-release.php',
+        $sourceZip, $publisherPrivatePath, $sourceManifestPath, $sourceSignaturePath,
+    ], 'Commercial source fixture signing');
+    $execute([
+        PHP_BINARY, $root . '/scripts/build-upgrade-release.php',
+        $sourceZip, $sourceManifestPath, $sourceSignaturePath,
+        $publisherPublicPath, $upgradeZip,
+    ], 'Commercial upgrade fixture build');
+    $execute([
+        PHP_BINARY, $root . '/scripts/sign-upgrade-release.php',
+        $upgradeZip, $publisherPrivatePath, $upgradeManifestPath, $upgradeSignaturePath,
+    ], 'Commercial upgrade fixture signing');
+
+    $readyMatrix = ReleaseMilestones::report();
+    $readyMatrix['production_ready'] = true;
+    $readyMatrix['open_count'] = 0;
+    foreach ($readyMatrix['workstreams'] as &$workstream) {
+        $workstream['status'] = 'accepted';
+        $workstream['remaining'] = 'No remaining acceptance work in this test-only fixture.';
+        $workstream['needs_external'] = false;
+    }
+    unset($workstream);
+    $write($matrixPath, $json($readyMatrix) . "\n");
+    $execute([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $sourceZip, $sourceZip . '.sha256', $sourceManifestPath, $sourceSignaturePath,
+        $upgradeZip, $upgradeZip . '.sha256', $upgradeManifestPath, $upgradeSignaturePath,
+        $matrixPath, $publisherPublicPath, $publisherPrivatePath,
+        $setManifestPath, $setSignaturePath,
+    ], 'Commercial release-set fixture signing');
+
+    $releaseInput = static function (string $path): string {
+        $bytes = file_get_contents($path);
+        if (!is_string($bytes)) throw new RuntimeException('Cannot read commercial release fixture.');
+        return $bytes;
+    };
+    $derived = CommercialCandidateIdentity::verifyAndDerive(
+        $releaseInput($setManifestPath),
+        $releaseInput($setSignaturePath),
+        $publisherPublic,
+        $sourceZip,
+        $releaseInput($sourceZip . '.sha256'),
+        $releaseInput($sourceManifestPath),
+        $releaseInput($sourceSignaturePath),
+        $upgradeZip,
+        $releaseInput($upgradeZip . '.sha256'),
+        $releaseInput($upgradeManifestPath),
+        $releaseInput($upgradeSignaturePath),
+        $releaseInput($matrixPath)
+    );
+    $candidate = $derived['candidate'];
+    $candidateJson = $derived['candidate_json'];
+    if ($candidate['source_zip_sha256'] !== hash_file('sha256', $sourceZip)
+        || $candidate['upgrade_zip_sha256'] !== hash_file('sha256', $upgradeZip)
+        || $candidate['source_manifest_sha256'] !== hash('sha256', $releaseInput($sourceManifestPath))
+        || $candidate['upgrade_manifest_sha256'] !== hash('sha256', $releaseInput($upgradeManifestPath))
+        || $candidate['publisher_public_key_sha256'] !== $publisherPin) {
+        throw new RuntimeException('Derived commercial candidate does not match signed artifacts.');
+    }
+    $deriveLines = [];
+    if ($run([
+        PHP_BINARY, $root . '/scripts/derive-commercial-candidate.php',
+        $sourceZip, $sourceZip . '.sha256', $sourceManifestPath, $sourceSignaturePath,
+        $upgradeZip, $upgradeZip . '.sha256', $upgradeManifestPath, $upgradeSignaturePath,
+        $matrixPath, $publisherPublicPath, $setManifestPath, $setSignaturePath,
+    ], $deriveLines) !== 0 || implode("\n", $deriveLines) . "\n" !== $candidateJson) {
+        throw new RuntimeException('Commercial candidate derivation CLI is not exact or deterministic.');
+    }
 
     $now = time();
     $performedAt = gmdate('Y-m-d\TH:i:s\Z', $now - 3600);
     $reviewedAt = gmdate('Y-m-d\TH:i:s\Z', $now - 1800);
     $issuedAt = gmdate('Y-m-d\TH:i:s\Z', $now - 7200);
     $expiresAt = gmdate('Y-m-d\TH:i:s\Z', $now + 14 * 86400);
-    $candidate = [
-        'schema' => 'adult-core-candidate-identity-v1',
-        'version' => '1.0.0-rc.1',
-        'source_commit' => str_repeat('a', 40),
-        'source_zip_sha256' => hash('sha256', 'source-zip'),
-        'upgrade_zip_sha256' => hash('sha256', 'upgrade-zip'),
-        'source_manifest_sha256' => hash('sha256', 'source-manifest'),
-        'upgrade_manifest_sha256' => hash('sha256', 'upgrade-manifest'),
-        'publisher_public_key_sha256' => $publisherPin,
-    ];
-    $candidateJson = $json($candidate);
     $candidateHash = hash('sha256', $candidateJson);
     $gates = [];
     for ($gate = 1; $gate <= 10; ++$gate) {
@@ -350,6 +444,66 @@ try {
         || !str_contains($printed, '"publication_authorized": false')
         || !str_contains($printed, '"production_ready": false')) {
         throw new RuntimeException('Commercial acceptance CLI rejected valid fixture or crossed authorization boundary.');
+    }
+
+    $integratedArguments = static fn(
+        string $matrix,
+        string $setManifest,
+        string $setSignature
+    ): array => [
+        PHP_BINARY,
+        $root . '/scripts/verify-commercial-release-candidate.php',
+        $sourceZip, $sourceZip . '.sha256', $sourceManifestPath, $sourceSignaturePath,
+        $upgradeZip, $upgradeZip . '.sha256', $upgradeManifestPath, $upgradeSignaturePath,
+        $matrix, $publisherPublicPath, $setManifest, $setSignature,
+        $inputs . '/policy.json', $inputs . '/policy.sig',
+        $inputs . '/policy-authority.pem', $policyPin, $acceptance,
+    ];
+    $integratedLines = [];
+    if ($run(
+        $integratedArguments($matrixPath, $setManifestPath, $setSignaturePath),
+        $integratedLines
+    ) !== 0) {
+        throw new RuntimeException('Integrated commercial release candidate CLI rejected valid fixture.');
+    }
+    $integratedOutput = implode("\n", $integratedLines);
+    if (!str_contains($integratedOutput, '"release_set_verified": true')
+        || !str_contains($integratedOutput, '"release_matrix_open_gate_count": 0')
+        || !str_contains($integratedOutput, '"commercial_acceptance_set_verified": true')
+        || !str_contains($integratedOutput, '"accepted_gate_count": 10')
+        || !str_contains($integratedOutput, '"owner_authorized": false')
+        || !str_contains($integratedOutput, '"publication_authorized": false')
+        || !str_contains($integratedOutput, '"production_ready": false')) {
+        throw new RuntimeException('Integrated commercial verification crossed an authorization boundary.');
+    }
+
+    $tamperedMatrixPath = $inputs . '/tampered-release-matrix.json';
+    $write($tamperedMatrixPath, $releaseInput($matrixPath) . ' ');
+    if ($run($integratedArguments(
+        $tamperedMatrixPath,
+        $setManifestPath,
+        $setSignaturePath
+    )) === 0) {
+        throw new RuntimeException('Integrated commercial verification accepted altered matrix bytes.');
+    }
+
+    $openMatrixPath = $inputs . '/open-release-matrix.json';
+    $openSetManifestPath = $inputs . '/open-release-set.json';
+    $openSetSignaturePath = $inputs . '/open-release-set.sig';
+    $write($openMatrixPath, $json(ReleaseMilestones::report()) . "\n");
+    $execute([
+        PHP_BINARY, $root . '/scripts/sign-release-set.php',
+        $sourceZip, $sourceZip . '.sha256', $sourceManifestPath, $sourceSignaturePath,
+        $upgradeZip, $upgradeZip . '.sha256', $upgradeManifestPath, $upgradeSignaturePath,
+        $openMatrixPath, $publisherPublicPath, $publisherPrivatePath,
+        $openSetManifestPath, $openSetSignaturePath,
+    ], 'Open commercial release-set fixture signing');
+    if ($run($integratedArguments(
+        $openMatrixPath,
+        $openSetManifestPath,
+        $openSetSignaturePath
+    )) === 0) {
+        throw new RuntimeException('Integrated commercial verification accepted a ten-open signed matrix.');
     }
 
     echo "Commercial ten-gate acceptance trust, custody, evidence and authorization-boundary checks passed.\n";

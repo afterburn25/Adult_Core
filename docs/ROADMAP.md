@@ -1,3 +1,20 @@
+## Authenticated commercial candidate handoff — development
+
+The signed release-set and commercial-receipt workflows now meet at one exact
+boundary. A canonical candidate identity is derived only after both artifact
+quartets and the publisher-signed top-level release set verify. The final
+combined command accepts no caller-supplied identity and requires the same
+artifacts, a signed zero-open technically ready matrix, and all ten fresh
+policy-pinned independent receipts before reporting owner-review readiness.
+
+This removes manual hash transcription and the possibility of presenting valid
+receipt syntax beside an open canonical matrix. It does not supply real hosts,
+providers, merchant lifecycles, audits, exercises or authorized reviewers. No
+genuine bundle exists; all ten gates remain open and owner authorization is
+still separate.
+
+---
+
 ## Exact-candidate commercial acceptance custody — development
 
 The repository now has one fail-closed format and offline verifier for all ten commercial acceptance gates. A separately pinned policy key binds ten distinct role-specific reviewer keys to the exact source/upgrade hashes, signed-manifest hashes, source commit, version and publisher-key fingerprint. Every signed gate record must cover its complete canonical criteria with fresh, structured, independently witnessed, non-synthetic evidence digests. Gate 10's key is distinct from every prior reviewer and every release authority.

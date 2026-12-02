@@ -113,7 +113,7 @@ jobs:
         run: php tests/release_matrix_tests.php
       - name: Signed Gate 8 acceptance evidence and refusal boundaries
         run: php tests/gate8_acceptance_tests.php
-      - name: Signed ten-gate commercial acceptance set and authorization boundaries
+      - name: Authenticated release set, signed ten-gate acceptance, and authorization boundaries
         run: php tests/commercial_acceptance_tests.php
       - name: Pro envelope and release-gate tests
         run: php tests/pro_release_tests.php

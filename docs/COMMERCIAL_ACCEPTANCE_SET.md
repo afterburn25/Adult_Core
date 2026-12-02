@@ -3,9 +3,11 @@
 Adult Core's ten commercial gates require external facts that repository tests
 cannot create: real provider and merchant accounts, real Lite and Pro hosts,
 independent witnesses, legal and security review, and production-like recovery
-exercises. `scripts/verify-commercial-acceptance.php` is the offline verifier
-for those private receipts. It does not generate evidence or decide that a
-reviewer is trustworthy.
+exercises. `scripts/verify-commercial-acceptance.php` is the lower-level
+offline verifier for those private receipts. The authoritative end-to-end
+command is `scripts/verify-commercial-release-candidate.php`, which also
+authenticates the exact release artifacts and signed zero-open matrix. Neither
+command generates evidence or decides that a reviewer is trustworthy.
 
 The verifier can report that one exact artifact candidate has ten valid signed
 receipts. It can never set `owner_authorized`, `publication_authorized`, or
@@ -36,11 +38,37 @@ The exact, order-sensitive `candidate.json` object is:
 }
 ```
 
-Construct these fields only after independently verifying the complete source
-and upgrade artifact set described in `RELEASE_DISTRIBUTION.md`. Reviewers sign
-the SHA-256 of the exact candidate JSON bytes. Changing whitespace, ordering,
-an artifact, manifest, commit, version, or publisher key creates a different
-candidate and invalidates every receipt.
+Do not hand-assemble these fields. Derive the exact bytes from the authenticated
+top-level release set described in `RELEASE_DISTRIBUTION.md`:
+
+```sh
+umask 077
+php scripts/derive-commercial-candidate.php \
+  /private/releases/source.zip \
+  /private/releases/source.zip.sha256 \
+  /private/releases/source.manifest.json \
+  /private/releases/source.manifest.sig \
+  /private/releases/upgrade.zip \
+  /private/releases/upgrade.zip.sha256 \
+  /private/releases/upgrade.manifest.json \
+  /private/releases/upgrade.manifest.sig \
+  /private/releases/release-matrix.json \
+  /trusted/release-publisher.pem \
+  /private/releases/release-set.json \
+  /private/releases/release-set.sig \
+  > /private/review/candidate.json
+```
+
+The derivation command verifies both artifact quartets, their exact subset
+relationship, the publisher key, the signed top-level manifest and the raw
+matrix before emitting a canonical ordered JSON document. It may be used while
+the matrix is still open so reviewers can evaluate stable artifact bytes. The
+candidate identity intentionally depends on artifacts, manifests, commit,
+version and publisher key—not the evolving review-status matrix—so the final
+matrix can later record the same candidate's genuine accepted receipts without
+invalidating them. Reviewers sign the SHA-256 of the exact derived JSON bytes.
+Changing an artifact, manifest, commit, version or publisher key creates a
+different candidate and invalidates every receipt.
 
 ## Signed policy
 
@@ -133,7 +161,7 @@ and Pro deployment; age, consent, payment, moderation, streaming, extension,
 experience and recovery acceptance; and the final independent audits and prior
 nine receipts.
 
-## Verification
+## Receipt-set verification
 
 ```sh
 php scripts/verify-commercial-acceptance.php \
@@ -157,6 +185,44 @@ It cannot prove that a claim is truthful, that an artifact was captured from a
 real system, that a reviewer is competent or authorized, or that the supplied
 policy fingerprint was obtained independently. Preserve those facts in the
 owner's external change-control and evidence-custody system.
+
+## End-to-end candidate verification
+
+After genuine receipts are reviewed, deliberately update the repository gate
+record, generate a matrix with exactly zero open gates and technical readiness
+true, and sign a final top-level release set over that matrix and the unchanged
+candidate artifacts. Then run the authoritative combined verifier:
+
+```sh
+php scripts/verify-commercial-release-candidate.php \
+  /private/releases/source.zip \
+  /private/releases/source.zip.sha256 \
+  /private/releases/source.manifest.json \
+  /private/releases/source.manifest.sig \
+  /private/releases/upgrade.zip \
+  /private/releases/upgrade.zip.sha256 \
+  /private/releases/upgrade.manifest.json \
+  /private/releases/upgrade.manifest.sig \
+  /private/releases/release-matrix.json \
+  /trusted/release-publisher.pem \
+  /private/releases/release-set.json \
+  /private/releases/release-set.sig \
+  /private/review/policy.json \
+  /private/review/policy.sig \
+  /trusted/acceptance-policy-authority.pem \
+  <independently-pinned-policy-key-sha256> \
+  /private/review/acceptance
+```
+
+This command derives the candidate internally; it does not accept a caller-
+supplied `candidate.json`. It refuses an altered artifact or matrix, a signed
+matrix with any open gate, a matrix that is not technically ready, a candidate
+mismatch, or any incomplete receipt. Success reports both
+`release_set_verified: true` and
+`commercial_acceptance_set_verified: true`, with 10 accepted and zero open,
+while still retaining `owner_authorized: false`,
+`publication_authorized: false`, and `production_ready: false`. The final
+owner decision remains outside this command.
 
 ## Current status
 

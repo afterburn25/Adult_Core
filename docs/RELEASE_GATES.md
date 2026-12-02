@@ -1,3 +1,17 @@
+## Release-set and commercial receipts now verify as one candidate; no genuine receipts yet — 2026-12-02
+
+The canonical commercial identity is now derived from authenticated source and
+upgrade artifacts rather than manually assembled. A separate end-to-end
+command reauthenticates those artifacts and the publisher-signed matrix,
+requires zero open gates and technical readiness, and verifies all ten private
+policy-pinned receipts against the internally derived identity. It still
+cannot authorize owner, publication or production state. Repository fixtures
+prove only refusal and linkage behavior; no real provider, host, merchant,
+reviewer, audit or recovery evidence was created. The authoritative matrix
+remains 0/10 accepted, 10 open and `production_ready: false`.
+
+---
+
 ## Ten-gate signed acceptance format exists; no genuine receipts yet — 2026-12-02
 
 One private verifier can now bind all ten role-specific signed acceptance

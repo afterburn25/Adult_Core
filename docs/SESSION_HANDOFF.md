@@ -1,3 +1,24 @@
+## Authenticated commercial candidate handoff — 2026-12-02
+
+`CommercialCandidateIdentity` now verifies the signed top-level release set and
+deterministically emits the exact ordered candidate JSON; reviewers no longer
+depend on manually transcribed hashes. `CommercialReleaseCandidate` and
+`verify-commercial-release-candidate.php` form the final fail-closed path: they
+reauthenticate source/install and upgrade artifact quartets, require a
+publisher-signed zero-open technically ready matrix, derive the candidate
+internally, and verify all ten private policy-pinned receipt trees. The report
+always leaves owner, publication and production authorization false.
+
+The Linux commercial fixture now builds and signs real repository source and
+upgrade ZIPs, derives the identity through both class and CLI, binds all ten
+adversarial receipt trees to those bytes, accepts the complete combined path,
+and rejects altered matrix bytes and a validly signed ten-open matrix. The new
+classes and commands are required source-distribution entries. This is test
+evidence for linkage and refusal behavior only; no external evidence exists,
+so the canonical matrix remains 0/10 accepted and 10 open.
+
+---
+
 ## Ten-gate exact-candidate acceptance handoff — 2026-12-02
 
 Branch `codex/commercial-acceptance-set` adds `CommercialAcceptance`, the

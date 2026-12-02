@@ -1,3 +1,12 @@
+## Authenticated release-set to commercial-candidate handoff (development) — 2026-12-02
+
+- Added deterministic candidate derivation from a fully verified signed source/install and upgrade release set; operators no longer manually transcribe artifact, manifest, commit, version or publisher-key hashes into reviewer policy.
+- Added one end-to-end verifier that reauthenticates both artifact quartets, the publisher-signed zero-open technically ready matrix, and all ten independent commercial receipts against the internally derived candidate.
+- The combined report can establish readiness for explicit owner review but always retains owner, publication and production authorization false. It refuses altered release evidence, any open matrix, candidate mismatch, incomplete receipts and behavior that crosses the authorization boundary.
+- Expanded Linux adversarial coverage and the required source distribution inventory. Test-only accepted records remain synthetic verifier fixtures and close no gate; the canonical matrix is still 0/10 accepted.
+
+---
+
 ## Exact-candidate ten-gate commercial acceptance custody (development) — 2026-12-02
 
 - Added an offline verifier for one private, exact-candidate set of all ten commercial gate receipts.
