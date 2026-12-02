@@ -358,7 +358,9 @@ try{
         ->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery(count($beforeTakedownRecovery)===1
         && $beforeTakedownRecovery[0]['status']==='retained'
-        && count($beforeTakedownAudit)===2
+        && count($beforeTakedownAudit)===3
+        && count($beforeEvidenceHolds)===1
+        && $beforeEvidenceHolds[0]['status']==='active'
         && $pdo->query("SELECT status FROM ac_content WHERE id={$takedownContentId}")->fetchColumn()==='quarantined',
         'Retained creator takedown and immediate quarantine exist before encrypted backup');
     $beforeCreatorRecovery=$creators->privatePlansForOwner($ownerId,$creatorId);
