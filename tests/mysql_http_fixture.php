@@ -342,7 +342,20 @@ if ($action === 'stage-lite-hls') {
     if($id<1||$q->fetch())throw new RuntimeException('Expected one fixture gallery.');
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'application/vnd.apple.mpegurl','approved')")->execute([$id,bin2hex(random_bytes(20))]);
-    echo $pdo->lastInsertId();
+    $videoId=(int)$pdo->lastInsertId();
+    $q=$pdo->prepare('SELECT id FROM ac_performer_records WHERE content_id=? LIMIT 2');
+    $q->execute([$id]);$performers=$q->fetchAll(PDO::FETCH_COLUMN);
+    if(count($performers)!==1)throw new RuntimeException('Expected one fixture performer.');
+    $scope=PerformerConsentScope::digestForContent($pdo,$id);
+    if(!is_string($scope)||(new VerificationRegistry($pdo))->apply('http_fixture',[
+        'event_id'=>'http_fixture_consent_0002','claim_type'=>'performer_consent',
+        'subject_id'=>(int)$performers[0],'decision'=>'verified','reference'=>'http-fixture-consent-reference-2',
+        'occurred_at'=>time()+1,'content_id'=>$id,'media_set_sha256'=>$scope])!==true)
+        throw new RuntimeException('Disposable expanded media consent scope failed.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$id]);
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([(int)$performers[0]]);
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE content_id=?")->execute([$id]);
+    echo $videoId;
     exit;
 }
 if ($action === 'replace-gallery-bytes' || $action === 'restore-gallery-bytes') {
