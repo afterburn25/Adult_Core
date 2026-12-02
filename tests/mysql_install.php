@@ -2786,13 +2786,8 @@ try {
     $performerAge=['event_id'=>'scanpub_perf_age_001','claim_type'=>'performer_age',
         'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-age-ref',
         'occurred_at'=>time()-20];
-    $performerConsent=['event_id'=>'scanpub_perf_consent_001','claim_type'=>'performer_consent',
-        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-consent-ref',
-        'occurred_at'=>time()-19];
-    if (!$registry->apply('approved_test',$performerAge)
-        || !$registry->apply('approved_test',$performerConsent)) {
-        throw new RuntimeException('Independent performer assertions were not recorded for controlled publication.');
-    }
+    if (!$registry->apply('approved_test',$performerAge))
+        throw new RuntimeException('Independent performer age assertion was not recorded for controlled publication.');
     $privateDir=$root.'/storage/private-media';
     if (!is_dir($privateDir) && !mkdir($privateDir,0700,true)) {
         throw new RuntimeException('Could not create disposable private media directory.');
@@ -2810,6 +2805,12 @@ try {
     $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
         VALUES (?,?,'image/png','pending')")->execute([$scanDraft,$scanKey]);
     $scanMedia=(int)$pdo->lastInsertId();
+    $scanScope=PerformerConsentScope::digestForContent($pdo,$scanDraft);
+    $performerConsent=['event_id'=>'scanpub_perf_consent_001','claim_type'=>'performer_consent',
+        'subject_id'=>$scanPerformer,'decision'=>'verified','reference'=>'scanpub-performer-consent-ref',
+        'occurred_at'=>time()-19,'content_id'=>$scanDraft,'media_set_sha256'=>$scanScope];
+    if(!is_string($scanScope)||!$registry->apply('approved_test',$performerConsent))
+        throw new RuntimeException('Exact-media performer consent was not recorded for controlled publication.');
     $scanRegistry=new MediaScanRegistry($pdo,new PrivateMedia($root));
     $cleanScan=['event_id'=>'clean_scan_event_0001','media_id'=>$scanMedia,'decision'=>'clean',
         'object_sha256'=>hash('sha256',$scanBytes),'reference'=>'scanner-job-reference-0001',
@@ -2952,7 +2953,7 @@ try {
     // media approval. Both must be renewed before a second restoration.
     $consentRevoke=['event_id'=>'scanpub_consent_revoke_002','claim_type'=>'performer_consent',
         'subject_id'=>$scanPerformer,'decision'=>'revoked','reference'=>'scanpub-consent-revoke-ref',
-        'occurred_at'=>time()-6];
+        'occurred_at'=>time()-6,'content_id'=>$scanDraft];
     if (!$registry->apply('approved_test',$consentRevoke)) {
         throw new RuntimeException('Performer consent revocation was not recorded for restoration review.');
     }
@@ -2966,6 +2967,7 @@ try {
     $consentReverified=array_replace($consentRevoke,[
         'event_id'=>'scanpub_consent_verify_003','decision'=>'verified',
         'reference'=>'scanpub-consent-verify-ref','occurred_at'=>time()-5,
+        'media_set_sha256'=>$scanScope,
     ]);
     if (!$registry->apply('approved_test',$consentReverified)) {
         throw new RuntimeException('Renewed performer consent was not recorded.');
