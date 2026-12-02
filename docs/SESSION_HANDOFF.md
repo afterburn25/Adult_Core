@@ -18,7 +18,9 @@ evidence for linkage and refusal behavior only; no external evidence exists,
 so the canonical matrix remains 0/10 accepted and 10 open.
 
 Implementation branch `codex/authenticated-commercial-candidate` is tracked in
-PR #231. Local Windows evidence covers PHP syntax, document/source diff checks
+PR #232; #231 was superseded after GitHub created no check suite for repeated
+pull-request events. Local Windows evidence covers PHP syntax, actionlint,
+document/source diff checks
 and the fail-closed release matrix. POSIX custody, ZipArchive packaging,
 OpenSSL signatures and the integrated generated-artifact fixture require the
 authoritative GitHub Linux workflow before merge.
