@@ -6,6 +6,7 @@
 - Kept `owner_authorized`, `publication_authorized` and `production_ready` false even after all receipts verify. Test fixtures prove only verifier behavior and explicitly are not commercial evidence.
 - Added the command, required release documentation/inventory and Linux CI refusal coverage. No genuine acceptance set exists, so all ten gates remain open.
 - Bounded the synthetic FFmpeg thumbnail-fixture generator to 30 seconds and the complete CI test process to 90 seconds, pinned the accepted runner toolchain to Ubuntu 24.04, and retained a bounded no-recommends FFmpeg package fallback. Runner-image rollout, slow mirrors, or media-process stalls now become terminal evidence instead of holding a required workflow indefinitely.
+- Limited push-triggered PHP checks to `main`; feature commits are validated once by their pull-request workflow, and the exact merged commit is then independently validated on `main`. This avoids racing duplicate 68 MB FFmpeg installations for the same feature SHA.
 
 ---
 

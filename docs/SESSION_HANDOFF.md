@@ -25,6 +25,9 @@ evidence even if PHP child reaping cannot complete. The workflow pins Ubuntu
 24.04 rather than following the moving `ubuntu-latest` alias; the observed
 Ubuntu 26.04 image lacked FFmpeg and one 68 MB fallback download exceeded the
 initial short package deadline.
+Feature branches now run the PHP matrix through `pull_request` only; `push` is
+restricted to `main`, retaining exact-merged-main evidence without duplicating
+the same feature SHA and package installation concurrently.
 
 ---
 
