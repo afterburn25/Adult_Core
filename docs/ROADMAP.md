@@ -16,6 +16,12 @@ Additive m28 turns a one-time m27 claim into exact normalized MP4, thumbnail and
 
 ---
 
+## Gate 9 restricted static-only cutover — development
+
+The source journal's existing one-operation CSS/image/VERSION forward and reverse executor can now finalize an exact complete VERSION-last candidate. Finalization independently reauthenticates both releases and stages, the deterministic plan, unchanged application/database contract, owned maintenance/lease and unmodified private receipt, then removes only that blocking receipt. Maintenance remains active until the operator explicitly ends it. Partial/baseline/executable candidates and missing static-stop acknowledgment fail closed. Disposable signed tests exercise full forward → finalize → reopen without touching customer config. General PHP/JS source activation, migrations, crash-safe database rollback, independent static/DB/worker quiescence and real-host recovery remain open; no gate closes.
+
+---
+
 ## Gate 6 local creator-video supervisor/drain boundary — development
 
 The one-job creator-video processor now owns a stable private lifetime lock across claim, FFmpeg, retained output publication and failure settlement. `scripts/creator-video-worker-lifecycle.php` creates a verified drain marker, distinguishes requested drain from lock-proven local quiescence, refuses unsafe marker removal and never reports queued jobs, SQL writers, external workers or production readiness as cleared. Hardened systemd service/timer examples provide a reviewable deployment starting point. CI tests active-drain races, idempotence, tamper refusal and CLI status. Real systemd/VPS operation, monitoring, forced-stop recovery, load/resource evidence, independent FFmpeg isolation review and complete DB/source/worker coordination remain open; no gate closes.

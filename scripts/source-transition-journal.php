@@ -9,10 +9,11 @@ use AdultCore\Release\SourceTransitionJournal;
 
 $rollback=($argv[1]??null)==='rollback-static-step';
 $forward=($argv[1]??null)==='forward-static-step';
-$mutation=$rollback||$forward;
+$finalize=($argv[1]??null)==='finalize-static-transition';
+$mutation=$rollback||$forward||$finalize;
 $confirmed=$mutation&&count($argv)===14&&$argv[13]==='--confirm-static-serving-stopped';
 if (PHP_SAPI !== 'cli' || ($mutation?!$confirmed:count($argv)!==13)) {
-    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption|rollback-static-step|forward-static-step installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem [--confirm-static-serving-stopped] < /private/lease-token\n");
+    fwrite(STDERR, "Usage: php scripts/source-transition-journal.php prepare|inspect|cancel|inspect-interruption|rehearse-interruption|rollback-static-step|forward-static-step|finalize-static-transition installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem [--confirm-static-serving-stopped] < /private/lease-token\n");
     exit(64);
 }
 [, $action, $root, $coord, $oldStage, $newStage, $oldZip, $oldManifestPath, $oldSigPath,
@@ -66,7 +67,10 @@ try {
         $newZip, $newJson, $newSig, $key, $confirmed
     );
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
-    fwrite(STDERR, $forward?"One static source forward step executed; maintenance and prepared receipt retained.\n":($rollback?"One static source inverse executed; maintenance and prepared receipt retained.\n":"Prepared journal operation only; no source execution or rollback performed.\n"));
+    fwrite(STDERR, $forward?"One static source forward step executed; maintenance and prepared receipt retained.\n":
+        ($rollback?"One static source inverse executed; maintenance and prepared receipt retained.\n":
+        ($finalize?"Exact static candidate finalized; maintenance remains active until the operator ends it.\n":
+        "Prepared journal operation only; no source execution or rollback performed.\n")));
 } catch (Throwable $error) {
     fwrite(STDERR, "Source transaction journal REFUSED: " . $error->getMessage() . "\n");
     exit(1);

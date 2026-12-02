@@ -1386,7 +1386,13 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 
 Release tracking now distinguishes existing internal purchased-video primitives from production activation: a default-off synthetic purchase/refund/chargeback ledger and bounded verified MP4 range controller already exist, but the route is intentionally unregistered and no approved payment adapter provisions it. Google Drive is recorded as a policy conflict because its current official policy prohibits this adult distribution/CDN use; the owner must choose a content-permitted object store. Actual systemd/VPS evidence, complete worker/DB quiescence, provider activation, security/load/Safari acceptance and all ten commercial gates remain open.
 
-PR #199 source commit `c1d5e614070abc5167f0f5e9bf6897ee2b7682fe` passed GitHub Actions run `46782667960`: both the MariaDB compatibility job and the complete PHP/source-package/FFmpeg/MySQL/Chromium/encrypted-restore job succeeded. The first PR runner was cancelled only after its FFmpeg step stalled; the rerun completed successfully. Merge and exact-main verification remain the next step.
+PR #199 merged as `699960cfd6944bd7597d2dc6a7f33b53c044f6d4`. Exact merged main passed PHP/MariaDB/source-package/FFmpeg/MySQL/Chromium/encrypted-restore run `46785316827` and rendered-site run `46785316817`. The earlier source commit `c1d5e614070abc5167f0f5e9bf6897ee2b7682fe` also passed PR run `46782667960`; one prior PR runner was cancelled only after its FFmpeg step stalled, then the rerun succeeded.
+
+## 2026-12-01 — Restricted static-only transition finalization
+
+`SourceTransitionJournal::review('finalize-static-transition', ...)` now completes only the existing narrow signed static executor after all CSS/image/VERSION operations are applied in order and the complete candidate is independently observed. It reauthenticates the old/new archives, both stages, deterministic plan, unchanged application/database contract, owned lease/maintenance marker and exact private receipt. It then removes only the receipt and returns with maintenance retained. Separate operator maintenance end and lease release are required before reopen. Baseline/partial candidates, missing stop acknowledgment, wrong token, executable/schema changes and altered receipts refuse.
+
+`tests/signed_runtime_preflight_tests.php` repeats a complete static transition, rejects premature/unauthorized finalization, finalizes the VERSION-last candidate, ends maintenance/releases the lease and verifies candidate static bytes plus unchanged customer configuration. Local execution requires ext-zip/OpenSSL and therefore awaits GitHub CI in this environment. General executable updates, database migration/rollback, independent serving/DB/worker quiescence, real-host drill and Gate 9 remain open; formal status stays 0/10 closed.
 
 ### Experimental Pro executable guest worker
 

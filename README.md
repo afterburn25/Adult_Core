@@ -1,3 +1,9 @@
+## Restricted static-only source transition finalization — development
+
+Under an owned source-maintenance lease and explicit static-serving-stop acknowledgment, the journal can now finalize only a fully applied, independently reverified signed candidate containing restricted CSS/image changes and VERSION last. Finalization releases the authenticated prepared receipt but deliberately leaves maintenance active for an explicit operator reopen. Baseline/partial candidates, executable or database-contract changes, wrong leases and altered receipts are refused. This is not the general executable updater, database rollback, worker drain or real-host evidence required to close Gate 9; all ten gates remain open.
+
+---
+
 ## Creator video worker lifecycle remains local evidence — 2026-12-01
 
 Every shipped creator-video processing/recovery invocation now holds one owner-private lifetime lock. The lifecycle CLI can publish a fail-closed drain marker, report whether the cooperating local worker lock is still active, and resume only after verified local quiescence. Reviewable hardened systemd one-job service/timer examples are included for a future Pro VPS deployment. This does not stop database writers, remote processes or other job families and is not a real-VPS acceptance result. See `docs/CREATOR_VIDEO_WORKER.md`. Gate 6 and all ten commercial gates remain open.
