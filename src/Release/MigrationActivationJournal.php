@@ -25,8 +25,10 @@ final class MigrationActivationJournal
     private const LIMIT = 4096;
     private const DYNAMIC_STATES = [
         'forward_intent_recorded', 'forward_committed_unverified',
+        'forward_ambiguous_partial_ddl',
         'forward_verified', 'all_forward_verified',
         'rollback_intent_recorded', 'rollback_committed_unverified',
+        'rollback_ambiguous_partial_ddl',
         'rollback_verified', 'restored_baseline',
     ];
 
@@ -343,6 +345,7 @@ final class MigrationActivationJournal
             || !in_array($action, [
                 'begin-forward', 'forward-one', 'recover-forward', 'abort-forward',
                 'begin-rollback', 'rollback-one', 'recover-rollback',
+                'reclassify-ambiguity',
             ], true)
             || !$sourceServingStopped || !$databaseWritersStopped) {
             throw new RuntimeException(
@@ -455,6 +458,8 @@ final class MigrationActivationJournal
             $finalPersisted = false;
             $freshVerifierCompleted = false;
             $methodExecuted = false;
+            $ambiguityDetected = false;
+            $ambiguityResolved = false;
 
             if ($action === 'begin-forward') {
                 if (!in_array($state, [
@@ -505,31 +510,44 @@ final class MigrationActivationJournal
                     $sourceInventory, 'verify_forward', $path, $record, $releaseToken
                 );
                 if (!$forwardVerified) {
-                    if ($state === 'forward_committed_unverified'
-                        || !self::tryVerifier(
-                            $pdo, $root, $candidateStage, $database, $protocol,
-                            $sourceInventory, 'verify_rollback', $path, $record, $releaseToken
-                        )) {
+                    $rollbackVerified = self::tryVerifier(
+                        $pdo, $root, $candidateStage, $database, $protocol,
+                        $sourceInventory, 'verify_rollback', $path, $record, $releaseToken
+                    );
+                    if (!$rollbackVerified) {
+                        $record = self::transition(
+                            $path, $record, $releaseToken,
+                            'forward_ambiguous_partial_ddl', $next, true
+                        );
+                        $finalState = 'forward_ambiguous_partial_ddl';
+                        $finalPersisted = true;
+                        $freshVerifierCompleted = true;
+                        $ambiguityDetected = true;
+                    } elseif ($state === 'forward_committed_unverified') {
                         throw new RuntimeException(
-                            'Interrupted forward migration is neither fully applied nor fully absent; retain recovery state.'
+                            'Committed forward method is fully absent; retain recovery state for reviewed handling.'
                         );
                     }
-                    self::runWorker(
-                        $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
-                        'forward_interruption', $path, $record, $releaseToken
-                    );
-                    $methodExecuted = true;
-                    $record = self::transition($path, $record, $releaseToken,
-                        'forward_committed_unverified', $next, true);
-                    self::runWorker(
-                        $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
-                        'verify_forward', $path, $record, $releaseToken
-                    );
+                    if (!$ambiguityDetected) {
+                        self::runWorker(
+                            $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
+                            'forward_interruption', $path, $record, $releaseToken
+                        );
+                        $methodExecuted = true;
+                        $record = self::transition($path, $record, $releaseToken,
+                            'forward_committed_unverified', $next, true);
+                        self::runWorker(
+                            $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
+                            'verify_forward', $path, $record, $releaseToken
+                        );
+                    }
                 }
-                $freshVerifierCompleted = true;
-                $finalNext = $next + 1;
-                $finalState = $finalNext === count($protocols)
-                    ? 'all_forward_verified' : 'forward_verified';
+                if (!$ambiguityDetected) {
+                    $freshVerifierCompleted = true;
+                    $finalNext = $next + 1;
+                    $finalState = $finalNext === count($protocols)
+                        ? 'all_forward_verified' : 'forward_verified';
+                }
             } elseif ($action === 'abort-forward') {
                 if (!in_array($state, [
                     'forward_intent_recorded', 'forward_committed_unverified',
@@ -596,7 +614,7 @@ final class MigrationActivationJournal
                 $freshVerifierCompleted = true;
                 $finalNext = $next - 1;
                 $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
-            } else {
+            } elseif ($action === 'recover-rollback') {
                 if (!in_array($state, [
                     'rollback_intent_recorded', 'rollback_committed_unverified',
                 ], true) || $next < 1) {
@@ -608,30 +626,80 @@ final class MigrationActivationJournal
                     $sourceInventory, 'verify_rollback', $path, $record, $releaseToken
                 );
                 if (!$rollbackVerified) {
-                    if ($state === 'rollback_committed_unverified'
-                        || !self::tryVerifier(
-                            $pdo, $root, $candidateStage, $database, $protocol,
-                            $sourceInventory, 'verify_forward', $path, $record, $releaseToken
-                        )) {
+                    $forwardVerified = self::tryVerifier(
+                        $pdo, $root, $candidateStage, $database, $protocol,
+                        $sourceInventory, 'verify_forward', $path, $record, $releaseToken
+                    );
+                    if (!$forwardVerified) {
+                        $record = self::transition(
+                            $path, $record, $releaseToken,
+                            'rollback_ambiguous_partial_ddl', $next, true
+                        );
+                        $finalState = 'rollback_ambiguous_partial_ddl';
+                        $finalPersisted = true;
+                        $freshVerifierCompleted = true;
+                        $ambiguityDetected = true;
+                    } elseif ($state === 'rollback_committed_unverified') {
                         throw new RuntimeException(
-                            'Interrupted rollback is neither fully restored nor fully applied; retain recovery state.'
+                            'Committed rollback method is fully applied; retain recovery state for reviewed handling.'
                         );
                     }
-                    self::runWorker(
-                        $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
-                        'rollback_interruption', $path, $record, $releaseToken
-                    );
-                    $methodExecuted = true;
-                    $record = self::transition($path, $record, $releaseToken,
-                        'rollback_committed_unverified', $next, true);
-                    self::runWorker(
-                        $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
-                        'verify_rollback', $path, $record, $releaseToken
-                    );
+                    if (!$ambiguityDetected) {
+                        self::runWorker(
+                            $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
+                            'rollback_interruption', $path, $record, $releaseToken
+                        );
+                        $methodExecuted = true;
+                        $record = self::transition($path, $record, $releaseToken,
+                            'rollback_committed_unverified', $next, true);
+                        self::runWorker(
+                            $pdo, $root, $candidateStage, $database, $protocol, $sourceInventory,
+                            'verify_rollback', $path, $record, $releaseToken
+                        );
+                    }
                 }
+                if (!$ambiguityDetected) {
+                    $freshVerifierCompleted = true;
+                    $finalNext = $next - 1;
+                    $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
+                }
+            } else {
+                if (!in_array($state, [
+                    'forward_ambiguous_partial_ddl', 'rollback_ambiguous_partial_ddl',
+                ], true)) {
+                    throw new RuntimeException('No quarantined ambiguous migration is eligible for reclassification.');
+                }
+                $forwardAmbiguity = $state === 'forward_ambiguous_partial_ddl';
+                $protocol = $protocols[$forwardAmbiguity ? $next : $next - 1];
+                $forwardVerified = self::tryVerifier(
+                    $pdo, $root, $candidateStage, $database, $protocol,
+                    $sourceInventory, 'verify_forward', $path, $record, $releaseToken
+                );
+                $rollbackVerified = self::tryVerifier(
+                    $pdo, $root, $candidateStage, $database, $protocol,
+                    $sourceInventory, 'verify_rollback', $path, $record, $releaseToken
+                );
                 $freshVerifierCompleted = true;
-                $finalNext = $next - 1;
-                $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
+                if ($forwardVerified === $rollbackVerified) {
+                    if (!$forwardVerified) {
+                        $finalState = $state;
+                        $finalPersisted = true;
+                        $ambiguityDetected = true;
+                    } else {
+                        throw new RuntimeException(
+                            'Both signed migration verifiers succeeded; retain ambiguous recovery state.'
+                        );
+                    }
+                } elseif ($forwardVerified) {
+                    $finalNext = $forwardAmbiguity ? $next + 1 : $next;
+                    $finalState = $finalNext === count($protocols)
+                        ? 'all_forward_verified' : 'forward_verified';
+                    $ambiguityResolved = true;
+                } else {
+                    $finalNext = $forwardAmbiguity ? $next : $next - 1;
+                    $finalState = $finalNext === 0 ? 'restored_baseline' : 'rollback_verified';
+                    $ambiguityResolved = true;
+                }
             }
 
             if (!$finalPersisted) {
@@ -668,6 +736,8 @@ final class MigrationActivationJournal
                 'migration_method_executed_this_action' => $methodExecuted,
                 'fresh_isolated_verifier_completed' => $freshVerifierCompleted,
                 'orphan_worker_request_recovered' => $orphanRequestRecovered,
+                'ambiguous_partial_ddl_detected_this_action' => $ambiguityDetected,
+                'ambiguity_resolved_by_signed_verifier' => $ambiguityResolved,
                 'source_serving_stop_operator_acknowledged' => true,
                 'database_writer_stop_operator_acknowledged' => true,
                 'candidate_stage_read_only' => true,
@@ -849,7 +919,9 @@ final class MigrationActivationJournal
                 && ($next !== count($migrationIds) || !$authorized))
             || (in_array($state, [
                 'forward_intent_recorded', 'forward_committed_unverified', 'forward_verified',
+                'forward_ambiguous_partial_ddl',
                 'rollback_intent_recorded', 'rollback_committed_unverified', 'rollback_verified',
+                'rollback_ambiguous_partial_ddl',
             ], true) && !$authorized)
             || ($state === 'forward_verified' && ($next < 1 || $next >= count($migrationIds)))
             || ($state === 'rollback_verified' && ($next < 1 || $next >= count($migrationIds)))
@@ -899,9 +971,11 @@ final class MigrationActivationJournal
 
         $ambiguousForward = in_array($state, [
             'forward_intent_recorded', 'forward_committed_unverified',
+            'forward_ambiguous_partial_ddl',
         ], true);
         $ambiguousRollback = in_array($state, [
             'rollback_intent_recorded', 'rollback_committed_unverified',
+            'rollback_ambiguous_partial_ddl',
         ], true);
         foreach ($migrationIds as $index => $id) {
             $statement = $pdo->prepare(
@@ -943,6 +1017,9 @@ final class MigrationActivationJournal
             'rollback_verified', 'restored_baseline',
             'cancelled_after_verified_rollback',
         ], true);
+        $quarantined = in_array($state, [
+            'forward_ambiguous_partial_ddl', 'rollback_ambiguous_partial_ddl',
+        ], true);
         $executed = !in_array($state, [
             'prepared_no_database_writes', 'cancelled_without_database_writes',
         ], true) && ($state !== 'forward_intent_recorded' || $next > 0);
@@ -965,6 +1042,9 @@ final class MigrationActivationJournal
             'database_execution_authorized' => !$removed
                 && !in_array($state, ['restored_baseline'], true),
             'database_rollback_verified' => $rolledBack,
+            'ambiguous_partial_ddl_quarantined' => $quarantined,
+            'automatic_migration_execution_permitted' => !$quarantined,
+            'manual_database_repair_authorized' => false,
             'independent_database_writers_quiesced' => false,
             'source_activation_authorized' => false,
             'power_loss_recovery_verified' => false,

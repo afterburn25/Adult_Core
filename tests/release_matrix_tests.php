@@ -81,7 +81,7 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][8]['implemented'],'Candidate dependencies load only in bounded Linux child processes')
     || !str_contains($report['workstreams'][8]['implemented'],'fresh-verifier states')
     || !str_contains($report['workstreams'][8]['implemented'],'durable migration receipt')
-    || !str_contains($report['workstreams'][8]['implemented'],'source activation remains separate and false')
+    || !str_contains($report['workstreams'][8]['implemented'],'Source activation remains separate and false')
     || !str_contains($report['workstreams'][8]['implemented'],'no-new-privileges')
     || !str_contains($report['workstreams'][8]['implemented'],'empty inheritable/permitted/effective/ambient capability sets')
     || !str_contains($report['workstreams'][8]['implemented'],'child-owned MySQL mutex')
@@ -89,7 +89,8 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][8]['remaining'],'separate-identity/network confinement')
     || !str_contains($report['workstreams'][8]['remaining'],'storage power-loss and production crash-safe database rollback')
     || !str_contains($report['workstreams'][8]['remaining'],'migration-bearing source activation')
-    || !str_contains($report['workstreams'][8]['remaining'],'partial DDL when neither signed verifier succeeds')
+    || !str_contains($report['workstreams'][8]['implemented'],'no-mutation quarantine')
+    || !str_contains($report['workstreams'][8]['remaining'],'partial-DDL quarantine/repair policy')
     || !str_contains($report['workstreams'][8]['implemented'],'independently verified signed baseline stage')
     || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'

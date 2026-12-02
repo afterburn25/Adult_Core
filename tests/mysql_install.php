@@ -4184,6 +4184,95 @@ PHP;
                 }
                 $pdo->exec("UPDATE ac_migration_journal_test_control
                     SET phase='none',delay_seconds=0 WHERE phase='rollback'");
+
+                // Model genuinely partial auto-committed DDL after durable
+                // intent: the table exists, but neither its signed forward
+                // postcondition nor signed rollback postcondition is true.
+                // Recovery must durably quarantine the exact boundary without
+                // rerunning either migration method. After an out-of-band
+                // reviewed repair restores a signed postcondition, the only
+                // supported reclassification path runs both verifiers and no
+                // mutation method.
+                $partialIntent=$advanceJournal('begin-forward');
+                if($partialIntent['state']!=='forward_intent_recorded'){
+                    throw new RuntimeException('Partial-DDL fixture did not persist forward intent.');
+                }
+                $pdo->exec("CREATE TABLE ac_signed_migration_rehearsal_fixture (
+                    id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+                    note VARCHAR(64) NOT NULL
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+                $quarantined=$advanceJournal('recover-forward');
+                if($quarantined['state']!=='forward_ambiguous_partial_ddl'
+                    ||$quarantined['ambiguous_partial_ddl_quarantined']!==true
+                    ||$quarantined['ambiguous_partial_ddl_detected_this_action']!==true
+                    ||$quarantined['automatic_migration_execution_permitted']!==false
+                    ||$quarantined['manual_database_repair_authorized']!==false
+                    ||$quarantined['migration_method_executed_this_action']!==false
+                    ||$quarantined['fresh_isolated_verifier_completed']!==true
+                    ||(int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+                        WHERE version='planned_next_id'")->fetchColumn()!==0){
+                    throw new RuntimeException('Partial DDL was not durably quarantined.');
+                }
+                $quarantineInspection=$journal('inspect',$journalToken);
+                if($quarantineInspection['state']!=='forward_ambiguous_partial_ddl'
+                    ||$quarantineInspection['ambiguous_partial_ddl_quarantined']!==true
+                    ||$quarantineInspection['source_activation_authorized']!==false){
+                    throw new RuntimeException('Partial-DDL quarantine was not reauthenticated.');
+                }
+                $rejectJournal(static fn()=>$advanceJournal('recover-forward'),
+                    'Quarantined partial DDL remained eligible for automatic forward recovery.');
+                $stillQuarantined=$advanceJournal('reclassify-ambiguity');
+                if($stillQuarantined['state']!=='forward_ambiguous_partial_ddl'
+                    ||$stillQuarantined['ambiguous_partial_ddl_quarantined']!==true
+                    ||$stillQuarantined['ambiguity_resolved_by_signed_verifier']!==false
+                    ||$stillQuarantined['migration_method_executed_this_action']!==false){
+                    throw new RuntimeException('Neither-verifier reclassification escaped quarantine.');
+                }
+                $pdo->exec('DROP TABLE ac_signed_migration_rehearsal_fixture');
+                $reclassified=$advanceJournal('reclassify-ambiguity');
+                if($reclassified['state']!=='restored_baseline'
+                    ||$reclassified['ambiguity_resolved_by_signed_verifier']!==true
+                    ||$reclassified['ambiguous_partial_ddl_quarantined']!==false
+                    ||$reclassified['migration_method_executed_this_action']!==false
+                    ||$reclassified['fresh_isolated_verifier_completed']!==true
+                    ||$reclassified['database_rollback_verified']!==true){
+                    throw new RuntimeException('Reviewed partial-DDL repair was not verifier-only reclassified.');
+                }
+
+                $appliedForPartialRollback=$advanceJournal('forward-one');
+                if($appliedForPartialRollback['state']!=='all_forward_verified'){
+                    throw new RuntimeException('Rollback partial-DDL fixture was not applied.');
+                }
+                $rollbackIntent=$advanceJournal('begin-rollback');
+                if($rollbackIntent['state']!=='rollback_intent_recorded'){
+                    throw new RuntimeException('Partial-DDL fixture did not persist rollback intent.');
+                }
+                $pdo->exec('DELETE FROM ac_signed_migration_rehearsal_fixture WHERE id=1');
+                $rollbackQuarantined=$advanceJournal('recover-rollback');
+                if($rollbackQuarantined['state']!=='rollback_ambiguous_partial_ddl'
+                    ||$rollbackQuarantined['ambiguous_partial_ddl_quarantined']!==true
+                    ||$rollbackQuarantined['ambiguous_partial_ddl_detected_this_action']!==true
+                    ||$rollbackQuarantined['migration_method_executed_this_action']!==false
+                    ||(int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+                        WHERE version='planned_next_id'")->fetchColumn()!==1){
+                    throw new RuntimeException('Partial rollback DDL was not durably quarantined.');
+                }
+                $rejectJournal(static fn()=>$advanceJournal('recover-rollback'),
+                    'Quarantined partial rollback remained eligible for automatic recovery.');
+                $pdo->exec("INSERT INTO ac_signed_migration_rehearsal_fixture(id,note)
+                    VALUES (1,'candidate-stage-dependency')");
+                $rollbackReclassified=$advanceJournal('reclassify-ambiguity');
+                if($rollbackReclassified['state']!=='all_forward_verified'
+                    ||$rollbackReclassified['ambiguity_resolved_by_signed_verifier']!==true
+                    ||$rollbackReclassified['migration_method_executed_this_action']!==false
+                    ||$rollbackReclassified['fresh_isolated_verifier_completed']!==true){
+                    throw new RuntimeException('Reviewed partial rollback repair was not reclassified.');
+                }
+                $finalRollback=$advanceJournal('rollback-one');
+                if($finalRollback['state']!=='restored_baseline'
+                    ||$finalRollback['database_rollback_verified']!==true){
+                    throw new RuntimeException('Reclassified rollback fixture did not restore baseline.');
+                }
                 $cancelled=$journal('cancel',$journalToken);
                 if($cancelled['state']!=='cancelled_after_verified_rollback'
                     ||$cancelled['migration_journal_removed']!==true

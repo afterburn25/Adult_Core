@@ -6,6 +6,14 @@ New `begin-forward`/`begin-rollback` actions persist intent without launching ca
 
 ---
 
+## 2026-12-02 — Partial-DDL quarantine and reviewed-repair boundary
+
+Migration recovery now persists `forward_ambiguous_partial_ddl` or `rollback_ambiguous_partial_ddl` when fresh signed forward and rollback verifiers both refuse. No forward, rollback or abort method accepts either quarantine state. `reclassify-ambiguity` runs both signed verifiers and no mutation method, retaining quarantine if neither succeeds and refusing contradictory dual success. Disposable MySQL/MariaDB creates a real partial table state, proves no automatic retry, models external baseline repair and requires verifier-only restoration before journal cancellation.
+
+`docs/PARTIAL_DDL_RECOVERY.md` is the shipped operator procedure: preserve markers/evidence, independently stop every writer, capture provider/database artifacts, rehearse exact repair on an isolated restore, obtain release-owner plus independent database-reviewer approval, then reclassify only after external repair. Repository tests cannot prove those people, controls or a production drill existed. Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## 2026-12-02 — Durable signed migration intent journal
 
 `MigrationActivationJournal` and `scripts/source-migration-journal.php` now create, reauthenticate and advance a migration-bearing database receipt only while the exact signed source journal, owned lease/maintenance marker, signed protocol and cooperating provisioning lock agree. Each forward or rollback method is preceded by a token-MACed, atomically replaced and fsynced intent state, followed by a committed-unverified state and a separately launched fresh verification worker. The complete signed candidate stage is sealed read-only, and every child request is bound to the exact journal hash and lease token without loading candidate dependencies into the parent. Real MySQL/MariaDB coverage executes forward and rollback against the signed fixture, reauthenticates the durable applied prefix and accepts cancellation only after exact baseline ledger/table restoration. Any marker object still blocks application HTTP, Pro receipt admission, maintenance exit, lease release and overlapping recovery.

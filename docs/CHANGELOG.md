@@ -1,3 +1,12 @@
+## Partial-DDL quarantine and verifier-only reclassification (development) — 2026-12-02
+
+- When fresh forward and rollback verifiers both refuse, the authenticated migration journal now durably records a direction-specific `*_ambiguous_partial_ddl` state instead of leaving an implicit intent state.
+- Every migration/rollback mutation action is ineligible from quarantine. `reclassify-ambiguity` executes both signed verifiers and no mutation method, resolving only when exactly one postcondition succeeds.
+- Real MySQL 8/MariaDB 10.11 coverage creates a partial auto-committed table state, proves durable quarantine and no automatic retry, models external baseline repair, and requires verifier-only restoration before cancellation.
+- Added `docs/PARTIAL_DDL_RECOVERY.md` with evidence preservation, isolated rehearsal, independent database review, two-person approval, restore fallback and reopen requirements. Real review/drill evidence remains external; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Parent-loss recovery for durable migration workers (development) — 2026-12-02
 
 - Added `begin-forward` and `begin-rollback` intent-only actions plus verifier-gated continuation across separate PHP invocations.
@@ -5,7 +14,7 @@
 - Added a child-owned MySQL advisory mutex independent of the parent's provisioning connection. Recovery refuses while the orphan child remains connected, then authenticates and durably removes its retained request before classification.
 - Replaced every verified inherited descriptor above stderr before worker exec, preventing an orphan child from retaining the parent's provisioning socket or local request-lock flock.
 - Real MySQL 8/MariaDB 10.11 coverage kills the parent after forward and inverse SQL/ledger commits while the child remains alive, proves exact active-worker refusal, and accepts only fresh applied/restored verification plus exact baseline restoration after child exit.
-- Partial DDL satisfying neither verifier, separate identity/network confinement, independent writer/worker quiescence, storage power loss, migration-bearing source activation and real-host certification remain open. Gate 9 and all ten commercial gates remain open.
+- Real independently reviewed partial-DDL recovery drills, separate identity/network confinement, independent writer/worker quiescence, storage power loss, migration-bearing source activation and real-host certification remain open. Gate 9 and all ten commercial gates remain open.
 
 ---
 
