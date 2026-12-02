@@ -3435,7 +3435,9 @@ try {
             'install/index.php'=>'<?php // synthetic installer',
             'config/editions/lite.json'=>'{"edition":"lite"}',
             'config/editions/pro.json'=>'{"edition":"pro"}',
-            'src/Support/Autoload.php'=>'<?php // synthetic autoload',
+            'src/Support/Autoload.php'=>(string)file_get_contents(
+                dirname(__DIR__).'/src/Support/Autoload.php'
+            ),
             SignedCandidateDbContract::CONTRACT_PATH=>$dbPolicy(1,[]),
         ];
         $newSource=$sources;
@@ -3642,8 +3644,10 @@ final class PlannedNextMigration
             id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
             note VARCHAR(64) NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-        $pdo->exec("INSERT INTO ac_signed_migration_rehearsal_fixture(id,note)
-            VALUES (1,'authenticated-forward')");
+        $insert=$pdo->prepare(
+            'INSERT INTO ac_signed_migration_rehearsal_fixture(id,note) VALUES (1,?)'
+        );
+        $insert->execute([PlannedMigrationDependency::note()]);
         $statement=$pdo->prepare(
             'INSERT INTO ac_schema_migrations(version,applied_at) VALUES (?,UTC_TIMESTAMP())'
         );
@@ -3655,8 +3659,10 @@ final class PlannedNextMigration
         $table=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")
             ->fetchColumn();
-        $row=(int)$pdo->query("SELECT COUNT(*) FROM ac_signed_migration_rehearsal_fixture
-            WHERE id=1 AND note='authenticated-forward'")->fetchColumn();
+        $rowStatement=$pdo->prepare("SELECT COUNT(*) FROM ac_signed_migration_rehearsal_fixture
+            WHERE id=1 AND note=?");
+        $rowStatement->execute([PlannedMigrationDependency::note()]);
+        $row=(int)$rowStatement->fetchColumn();
         $statement=$pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
         $statement->execute(['planned_next_id']);
         if ($table!==1 || $row!==1 || (int)$statement->fetchColumn()!==1) {
@@ -3685,11 +3691,28 @@ final class PlannedNextMigration
 }
 PHP;
         $plannedMigration.="\n";
+        $plannedDependency=<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace AdultCore\Fixture;
+
+final class PlannedMigrationDependency
+{
+    public static function note(): string
+    {
+        return 'candidate-stage-dependency';
+    }
+}
+PHP;
+        $plannedDependency.="\n";
         $sources[SignedCandidateDbContract::CONTRACT_PATH]=$dbPolicy(2,['missing_base_id']);
         $newSource[SignedCandidateDbContract::CONTRACT_PATH]=$dbPolicy(3,['missing_base_id','planned_next_id']);
         $sources['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
         $newSource['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
         $newSource['src/Fixture/PlannedNextMigration.php']=$plannedMigration;
+        $newSource['src/Fixture/PlannedMigrationDependency.php']=$plannedDependency;
         $newSource[SignedMigrationRegistry::REGISTRY_PATH]=json_encode([
             'format'=>'adult-core-migration-registry-v1',
             'migrations'=>[
@@ -3783,6 +3806,7 @@ PHP;
             ||$rehearsal['signed_release_plan_authenticated']!==true
             ||$rehearsal['installed_baseline_ledger_verified']!==true
             ||$rehearsal['authenticated_candidate_sources_loaded']!==true
+            ||$rehearsal['candidate_source_stage_verified_before_and_after']!==true
             ||$rehearsal['forward_methods_executed']!==1
             ||$rehearsal['forward_verification_methods_executed']!==1
             ||$rehearsal['rollback_methods_executed']!==1
@@ -3791,7 +3815,8 @@ PHP;
             ||$rehearsal['baseline_database_state_sha256']!==$rehearsal['restored_database_state_sha256']
             ||$rehearsal['baseline_database_state_sha256']===$rehearsal['forward_database_state_sha256']
             ||$rehearsal['disposable_migrations_executed']!==true
-            ||$rehearsal['candidate_dependency_process_isolated']!==false
+            ||$rehearsal['candidate_dependency_process_isolated']!==true
+            ||$rehearsal['candidate_os_sandbox_verified']!==false
             ||$rehearsal['crash_recovery_verified']!==false
             ||$rehearsal['independent_database_writers_quiesced']!==false
             ||$rehearsal['source_activation_authorized']!==false
@@ -3800,7 +3825,9 @@ PHP;
                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")
                 ->fetchColumn()!==0
             ||(int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
-                WHERE version='planned_next_id'")->fetchColumn()!==0){
+                WHERE version='planned_next_id'")->fetchColumn()!==0
+            ||class_exists('AdultCore\\Fixture\\PlannedNextMigration',false)
+            ||class_exists('AdultCore\\Fixture\\PlannedMigrationDependency',false)){
             throw new RuntimeException('Authenticated disposable migration rehearsal evidence is invalid.');
         }
         // A candidate-only migration appearing in the live ledger before

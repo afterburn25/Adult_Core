@@ -81,6 +81,7 @@ try {
         'scripts/register-creator-video.php',
         'src/Verification/VerificationRegistry.php','src/Verification/PerformerConsentScopeSchema.php',
         'src/Verification/PerformerConsentScope.php','docs/PERFORMER_CONSENT_SCOPE.md','src/Installer/InstallService.php',
+        'scripts/internal/run-disposable-migration-protocol.php',
         'src/Capability/PublicRootSafety.php','public/.htaccess',
         'docs/WORKSTREAM_ACCEPTANCE.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
         'config/editions/pro.json','VERSION',

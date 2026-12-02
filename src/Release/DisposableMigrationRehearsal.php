@@ -6,9 +6,6 @@ namespace AdultCore\Release;
 
 use AdultCore\Database\ProvisioningLock;
 use PDO;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
 use RuntimeException;
 use Throwable;
 use ZipArchive;
@@ -27,7 +24,9 @@ final class DisposableMigrationRehearsal
     private const MAX_TABLES = 128;
     private const MAX_ROWS_PER_TABLE = 10000;
     private const MAX_SNAPSHOT_BYTES = 33554432;
-    private const MAX_SOURCE_BYTES = 1048576;
+    private const MAX_SOURCE_BYTES = 8388608;
+    private const MAX_SOURCE_FILES = 2000;
+    private const WORKER_TIMEOUT_SECONDS = 60;
 
     /**
      * @return array<string,mixed>
@@ -75,13 +74,22 @@ final class DisposableMigrationRehearsal
             $candidateZip, $candidateManifest, $candidateSignature, $trustedPublicKeyPem
         );
         $archiveFiles = [];
+        $sourceInventory = [];
         foreach ($inventory['files'] as $file) {
             $archiveFiles[$file['path']] = $file['sha256'];
+            if (str_starts_with($file['path'], 'src/')) {
+                $sourceInventory[] = $file;
+            }
+        }
+        if (count($sourceInventory) < 1 || count($sourceInventory) > self::MAX_SOURCE_FILES
+            || !isset($archiveFiles['src/Support/Autoload.php'])) {
+            throw new RuntimeException('Signed candidate source inventory is incomplete or oversized.');
         }
 
         $lock = ProvisioningLock::acquire($pdo);
         $privateDirectory = null;
-        $loaded = [];
+        $candidateStage = null;
+        $protocols = [];
         try {
             $lock->assertHeld();
             $privateDirectory = sys_get_temp_dir().'/adult-core-migration-rehearsal-'.bin2hex(random_bytes(12));
@@ -92,59 +100,54 @@ final class DisposableMigrationRehearsal
             if ((fileperms($privateDirectory) & 0777) !== 0700 || is_link($privateDirectory)) {
                 throw new RuntimeException('Private migration rehearsal directory permissions are unsafe.');
             }
-            foreach ($entries as $index => $entry) {
+            $candidateStage = $privateDirectory.'/candidate';
+            self::stageCandidateSources($candidateZip, $candidateStage, $sourceInventory);
+            self::verifyCandidateStage($candidateStage, $sourceInventory);
+            foreach ($entries as $entry) {
                 if (!is_array($entry) || !is_string($entry['path'] ?? null)
                     || !is_string($entry['class'] ?? null) || !is_string($entry['sha256'] ?? null)
                     || !isset($archiveFiles[$entry['path']])) {
                     throw new RuntimeException('Authenticated migration rehearsal plan is invalid.');
                 }
-                $source = self::archiveSource(
-                    $candidateZip, $entry['path'], $archiveFiles[$entry['path']], $entry['sha256']
-                );
-                $path = $privateDirectory.'/migration-'.$index.'.php';
-                if (file_put_contents($path, $source, LOCK_EX) !== strlen($source)
-                    || !chmod($path, 0600)) {
-                    throw new RuntimeException('Cannot materialize authenticated migration source privately.');
-                }
-                clearstatcache(true, $path);
-                $stat = lstat($path);
-                if (!is_array($stat) || is_link($path) || !is_file($path)
-                    || ($stat['mode'] & 0777) !== 0600 || ($stat['nlink'] ?? 0) !== 1) {
-                    throw new RuntimeException('Private migration rehearsal source permissions are unsafe.');
-                }
-                $loaded[] = self::loadProtocol($path, $entry);
-                $lock->assertHeld();
+                $protocols[] = $entry;
             }
 
             $lock->assertHeld();
             $before = self::snapshot($pdo, $database);
             $attempted = [];
             try {
-                foreach ($loaded as $protocol) {
+                foreach ($protocols as $protocol) {
                     $attempted[] = $protocol;
-                    self::invoke($protocol, 'forward', $pdo);
+                    self::runIsolatedProtocol(
+                        $installedRoot, $candidateStage, $database,
+                        $protocol, $sourceInventory, 'forward'
+                    );
                     $lock->assertHeld();
                     self::assertLedgerCount($pdo, $protocol['id'], 1);
-                    self::invoke($protocol, 'verify_forward', $pdo);
-                    $lock->assertHeld();
+                    self::verifyCandidateStage($candidateStage, $sourceInventory);
                 }
                 $forward = self::snapshot($pdo, $database);
                 if (hash_equals($before['sha256'], $forward['sha256'])) {
                     throw new RuntimeException('Candidate migration forward protocol made no observable database change.');
                 }
-                foreach (array_reverse($loaded) as $protocol) {
-                    self::invoke($protocol, 'rollback', $pdo);
+                foreach (array_reverse($protocols) as $protocol) {
+                    self::runIsolatedProtocol(
+                        $installedRoot, $candidateStage, $database,
+                        $protocol, $sourceInventory, 'rollback'
+                    );
                     $lock->assertHeld();
                     self::assertLedgerCount($pdo, $protocol['id'], 0);
-                    self::invoke($protocol, 'verify_rollback', $pdo);
-                    $lock->assertHeld();
+                    self::verifyCandidateStage($candidateStage, $sourceInventory);
                 }
                 $restored = self::snapshot($pdo, $database);
                 if (!hash_equals($before['sha256'], $restored['sha256'])) {
                     throw new RuntimeException('Candidate migration rollback did not restore exact disposable database state.');
                 }
             } catch (Throwable $failure) {
-                $cleanupFailure = self::rollbackAttempted($attempted, $pdo, $lock);
+                $cleanupFailure = self::rollbackAttempted(
+                    $attempted, $installedRoot, $candidateStage, $database,
+                    $sourceInventory, $pdo, $lock
+                );
                 $restoredAfterFailure = false;
                 try {
                     $restoredAfterFailure = hash_equals(
@@ -174,105 +177,61 @@ final class DisposableMigrationRehearsal
                 'signed_release_plan_authenticated' => true,
                 'installed_baseline_ledger_verified' => true,
                 'candidate_version' => $plan['candidate_version'],
-                'migration_ids' => array_column($loaded, 'id'),
+                'migration_ids' => array_column($protocols, 'id'),
                 'authenticated_candidate_sources_loaded' => true,
-                'forward_methods_executed' => count($loaded),
-                'forward_verification_methods_executed' => count($loaded),
-                'rollback_methods_executed' => count($loaded),
-                'rollback_verification_methods_executed' => count($loaded),
+                'candidate_source_stage_verified_before_and_after' => true,
+                'forward_methods_executed' => count($protocols),
+                'forward_verification_methods_executed' => count($protocols),
+                'rollback_methods_executed' => count($protocols),
+                'rollback_verification_methods_executed' => count($protocols),
                 'baseline_database_state_sha256' => $before['sha256'],
                 'forward_database_state_sha256' => $forward['sha256'],
                 'restored_database_state_sha256' => $restored['sha256'],
                 'exact_database_state_restored' => true,
                 'cooperating_database_lock_held_during_rehearsal' => true,
                 'disposable_migrations_executed' => true,
-                'candidate_dependency_process_isolated' => false,
+                'candidate_dependency_process_isolated' => true,
+                'candidate_os_sandbox_verified' => false,
                 'crash_recovery_verified' => false,
                 'independent_database_writers_quiesced' => false,
                 'source_activation_authorized' => false,
                 'production_ready' => false,
             ];
         } finally {
-            if (is_string($privateDirectory) && is_dir($privateDirectory)) {
-                foreach (glob($privateDirectory.'/*') ?: [] as $path) {
-                    if (is_file($path) && !is_link($path)) {
-                        unlink($path);
-                    }
-                }
-                rmdir($privateDirectory);
-            }
-            $lock->release();
-        }
-    }
-
-    /** @param array<string,mixed> $entry @return array<string,string> */
-    private static function loadProtocol(string $path, array $entry): array
-    {
-        $class = $entry['class'];
-        if (class_exists($class, false)) {
-            throw new RuntimeException('Candidate migration class is already loaded in the rehearsal process.');
-        }
-        require $path;
-        if (!class_exists($class, false)) {
-            throw new RuntimeException('Authenticated migration source did not declare its bound class.');
-        }
-        $reflection = new ReflectionClass($class);
-        if ($reflection->getFileName() !== $path || !$reflection->isFinal()) {
-            throw new RuntimeException('Authenticated migration class origin or declaration is invalid.');
-        }
-        $protocol = ['id' => $entry['id'], 'class' => $class];
-        foreach (['forward', 'verify_forward', 'rollback', 'verify_rollback'] as $field) {
-            if (!is_string($entry[$field] ?? null)) {
-                throw new RuntimeException('Candidate migration rehearsal protocol is incomplete.');
-            }
-            $method = $reflection->getMethod($entry[$field]);
-            self::assertMethodSignature($method);
-            $protocol[$field] = $entry[$field];
-        }
-        return $protocol;
-    }
-
-    private static function assertMethodSignature(ReflectionMethod $method): void
-    {
-        $parameters = $method->getParameters();
-        $parameterType = $parameters[0]->getType() ?? null;
-        $returnType = $method->getReturnType();
-        if (!$method->isPublic() || !$method->isStatic() || count($parameters) !== 1
-            || !$parameterType instanceof ReflectionNamedType || $parameterType->isBuiltin()
-            || $parameterType->getName() !== PDO::class || $parameterType->allowsNull()
-            || !$returnType instanceof ReflectionNamedType || $returnType->getName() !== 'void') {
-            throw new RuntimeException('Candidate migration method must be public static (PDO): void.');
-        }
-    }
-
-    /** @param array<string,string> $protocol */
-    private static function invoke(array $protocol, string $field, PDO $pdo): void
-    {
-        $callable = [$protocol['class'], $protocol[$field]];
-        $callable($pdo);
-        if ($pdo->inTransaction()) {
             try {
-                $pdo->rollBack();
-            } catch (Throwable) {
-                // The invariant failure below remains authoritative.
+                if (is_string($privateDirectory) && is_dir($privateDirectory)) {
+                    self::removePrivateTree($privateDirectory);
+                }
+            } finally {
+                $lock->release();
             }
-            throw new RuntimeException('Candidate migration method left a database transaction open.');
         }
     }
 
-    /** @param list<array<string,string>> $attempted */
+    /**
+     * @param list<array<string,mixed>> $attempted
+     * @param list<array{path:string,sha256:string}> $sourceInventory
+     */
     private static function rollbackAttempted(
-        array $attempted, PDO $pdo, ProvisioningLock $lock
+        array $attempted,
+        string $installedRoot,
+        string $candidateStage,
+        string $database,
+        array $sourceInventory,
+        PDO $pdo,
+        ProvisioningLock $lock
     ): ?Throwable
     {
         $first = null;
         foreach (array_reverse($attempted) as $protocol) {
             try {
-                self::invoke($protocol, 'rollback', $pdo);
+                self::runIsolatedProtocol(
+                    $installedRoot, $candidateStage, $database,
+                    $protocol, $sourceInventory, 'rollback'
+                );
                 $lock->assertHeld();
                 self::assertLedgerCount($pdo, $protocol['id'], 0);
-                self::invoke($protocol, 'verify_rollback', $pdo);
-                $lock->assertHeld();
+                self::verifyCandidateStage($candidateStage, $sourceInventory);
             } catch (Throwable $failure) {
                 $first ??= $failure;
             }
@@ -366,31 +325,235 @@ final class DisposableMigrationRehearsal
         return ['sha256' => hash('sha256', $canonical)];
     }
 
-    private static function archiveSource(
-        string $zipPath, string $path, string $archiveHash, string $canonicalHash
-    ): string {
+    /** @param list<array{path:string,sha256:string}> $sourceInventory */
+    private static function stageCandidateSources(
+        string $zipPath, string $stage, array $sourceInventory
+    ): void {
+        if (file_exists($stage) || is_link($stage)
+            || !mkdir($stage, 0700) || !chmod($stage, 0700)) {
+            throw new RuntimeException('Cannot create isolated candidate source stage.');
+        }
         $zip = new ZipArchive();
         if ($zip->open($zipPath, ZipArchive::RDONLY) !== true) {
             throw new RuntimeException('Signed migration rehearsal archive is unreadable.');
         }
         try {
-            $stat = $zip->statName($path);
-            if (!is_array($stat) || !is_int($stat['size'] ?? null)
-                || $stat['size'] < 1 || $stat['size'] > self::MAX_SOURCE_BYTES) {
-                throw new RuntimeException('Signed migration rehearsal source is missing or oversized.');
+            foreach ($sourceInventory as $record) {
+                $path = $record['path'];
+                if (!str_starts_with($path, 'src/')
+                    || preg_match('#^src/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D', $path) !== 1) {
+                    throw new RuntimeException('Signed candidate source path is invalid.');
+                }
+                $stat = $zip->statName($path);
+                if (!is_array($stat) || !is_int($stat['size'] ?? null)
+                    || $stat['size'] < 1 || $stat['size'] > self::MAX_SOURCE_BYTES) {
+                    throw new RuntimeException('Signed candidate source is missing or oversized.');
+                }
+                $source = $zip->getFromName($path);
+                if (!is_string($source)
+                    || !hash_equals($record['sha256'], hash('sha256', $source))) {
+                    throw new RuntimeException('Signed candidate source differs from authenticated inventory.');
+                }
+                $destination = $stage.'/'.$path;
+                $directory = dirname($destination);
+                $parts = explode('/', substr($directory, strlen($stage) + 1));
+                $cursor = $stage;
+                foreach ($parts as $part) {
+                    if ($part === '') {
+                        continue;
+                    }
+                    $cursor .= '/'.$part;
+                    if (!is_dir($cursor)
+                        && (!mkdir($cursor, 0700) || !chmod($cursor, 0700))) {
+                        throw new RuntimeException('Cannot create isolated candidate source directory.');
+                    }
+                    if (is_link($cursor) || !is_dir($cursor)) {
+                        throw new RuntimeException('Isolated candidate source directory is unsafe.');
+                    }
+                }
+                if (file_put_contents($destination, $source, LOCK_EX) !== strlen($source)
+                    || !chmod($destination, 0600)) {
+                    throw new RuntimeException('Cannot materialize isolated candidate source.');
+                }
             }
-            $source = $zip->getFromName($path);
         } finally {
             $zip->close();
         }
-        if (!is_string($source) || !hash_equals($archiveHash, hash('sha256', $source))) {
-            throw new RuntimeException('Signed migration rehearsal source differs from authenticated inventory.');
+    }
+
+    /** @param list<array{path:string,sha256:string}> $sourceInventory */
+    private static function verifyCandidateStage(string $stage, array $sourceInventory): void
+    {
+        $root = realpath($stage);
+        if ($root === false || $root !== $stage || is_link($stage) || !is_dir($root)
+            || (fileperms($root) & 0777) !== 0700) {
+            throw new RuntimeException('Isolated candidate source stage is unsafe.');
         }
-        $canonical = str_replace("\r\n", "\n", $source);
-        if (str_contains($canonical, "\r")
-            || !hash_equals($canonicalHash, hash('sha256', $canonical))) {
-            throw new RuntimeException('Signed migration rehearsal source identity is invalid.');
+        $expectedFiles = [];
+        $expectedDirectories = [];
+        foreach ($sourceInventory as $record) {
+            $expectedFiles[$record['path']] = $record['sha256'];
+            $directory = dirname($record['path']);
+            while ($directory !== '.' && $directory !== '') {
+                $expectedDirectories[$directory] = true;
+                $directory = dirname($directory);
+            }
         }
-        return $source;
+        $observedFiles = [];
+        $observedDirectories = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($iterator as $item) {
+            $path = $item->getPathname();
+            $relative = str_replace('\\', '/', substr($path, strlen($root) + 1));
+            if ($item->isLink()) {
+                throw new RuntimeException('Isolated candidate source stage contains a link.');
+            }
+            $stat = lstat($path);
+            if (!is_array($stat)) {
+                throw new RuntimeException('Isolated candidate source stage has unsafe custody.');
+            }
+            if ($item->isDir()) {
+                if (!isset($expectedDirectories[$relative]) || ($stat['mode'] & 0777) !== 0700) {
+                    throw new RuntimeException('Isolated candidate source stage contains an unsafe directory.');
+                }
+                $observedDirectories[$relative] = true;
+                continue;
+            }
+            if (!$item->isFile() || !isset($expectedFiles[$relative])
+                || ($stat['nlink'] ?? 0) !== 1 || ($stat['mode'] & 0777) !== 0600
+                || ($stat['size'] ?? 0) < 1
+                || ($stat['size'] ?? 0) > self::MAX_SOURCE_BYTES
+                || !hash_equals($expectedFiles[$relative], hash_file('sha256', $path))) {
+                throw new RuntimeException('Isolated candidate source stage differs from signed inventory.');
+            }
+            $observedFiles[$relative] = true;
+        }
+        if (count($observedFiles) !== count($expectedFiles)
+            || count($observedDirectories) !== count($expectedDirectories)) {
+            throw new RuntimeException('Isolated candidate source stage is incomplete.');
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $protocol
+     * @param list<array{path:string,sha256:string}> $sourceInventory
+     */
+    private static function runIsolatedProtocol(
+        string $installedRoot,
+        string $candidateStage,
+        string $database,
+        array $protocol,
+        array $sourceInventory,
+        string $phase
+    ): void {
+        if (!function_exists('proc_open') || !in_array($phase, ['forward', 'rollback'], true)) {
+            throw new RuntimeException('Isolated migration worker is unavailable.');
+        }
+        self::verifyCandidateStage($candidateStage, $sourceInventory);
+        $worker = dirname(__DIR__, 2).'/scripts/internal/run-disposable-migration-protocol.php';
+        if (is_link($worker) || !is_file($worker) || !is_readable($worker)) {
+            throw new RuntimeException('Trusted isolated migration worker is unavailable.');
+        }
+        $request = [
+            'format' => 'adult-core-disposable-migration-worker-v1',
+            'confirmation' => self::CONFIRMATION,
+            'installed_root' => realpath($installedRoot),
+            'candidate_stage' => $candidateStage,
+            'database' => $database,
+            'phase' => $phase,
+            'protocol' => $protocol,
+            'source_inventory' => $sourceInventory,
+        ];
+        if (!is_string($request['installed_root'])) {
+            throw new RuntimeException('Installed root disappeared before migration rehearsal.');
+        }
+        $bytes = json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";
+        $requestPath = dirname($candidateStage).'/worker-request-'.bin2hex(random_bytes(8)).'.json';
+        if (file_put_contents($requestPath, $bytes, LOCK_EX) !== strlen($bytes)
+            || !chmod($requestPath, 0600)) {
+            throw new RuntimeException('Cannot publish private isolated migration request.');
+        }
+        clearstatcache(true, $requestPath);
+        $requestStat = lstat($requestPath);
+        if (!is_array($requestStat) || is_link($requestPath)
+            || ($requestStat['mode'] & 0777) !== 0600 || ($requestStat['nlink'] ?? 0) !== 1) {
+            @unlink($requestPath);
+            throw new RuntimeException('Private isolated migration request custody is unsafe.');
+        }
+
+        $process = null;
+        $exitCode = -1;
+        try {
+            $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+            $process = proc_open(
+                [PHP_BINARY, $worker, $requestPath],
+                [
+                    0 => ['file', $null, 'rb'],
+                    1 => ['file', $null, 'ab'],
+                    2 => ['file', $null, 'ab'],
+                ],
+                $pipes,
+                null,
+                null,
+                ['bypass_shell' => true]
+            );
+            if (!is_resource($process)) {
+                throw new RuntimeException('Cannot start isolated migration worker.');
+            }
+            $deadline = microtime(true) + self::WORKER_TIMEOUT_SECONDS;
+            do {
+                $status = proc_get_status($process);
+                if (!is_array($status)) {
+                    throw new RuntimeException('Cannot inspect isolated migration worker.');
+                }
+                if (!$status['running']) {
+                    $exitCode = (int) $status['exitcode'];
+                    break;
+                }
+                if (microtime(true) >= $deadline) {
+                    proc_terminate($process);
+                    usleep(250000);
+                    $status = proc_get_status($process);
+                    if (is_array($status) && $status['running']) {
+                        proc_terminate($process, 9);
+                    }
+                    throw new RuntimeException('Isolated migration worker exceeded its time bound.');
+                }
+                usleep(50000);
+            } while (true);
+            $closed = proc_close($process);
+            $process = null;
+            if ($exitCode < 0) {
+                $exitCode = $closed;
+            }
+        } finally {
+            if (is_resource($process)) {
+                proc_terminate($process, 9);
+                proc_close($process);
+            }
+            @unlink($requestPath);
+        }
+        self::verifyCandidateStage($candidateStage, $sourceInventory);
+        if ($exitCode !== 0) {
+            throw new RuntimeException('Isolated candidate migration protocol was refused.');
+        }
+    }
+
+    private static function removePrivateTree(string $path): void
+    {
+        foreach (new \FilesystemIterator($path, \FilesystemIterator::SKIP_DOTS) as $item) {
+            $child = $item->getPathname();
+            if ($item->isDir() && !$item->isLink()) {
+                self::removePrivateTree($child);
+            } elseif (!unlink($child)) {
+                throw new RuntimeException('Cannot remove private migration rehearsal file.');
+            }
+        }
+        if (!rmdir($path)) {
+            throw new RuntimeException('Cannot remove private migration rehearsal directory.');
+        }
     }
 }

@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Internal child-process worker for DisposableMigrationRehearsal.
+ *
+ * It intentionally does not load the installed Adult Core autoloader. The
+ * authenticated candidate stage supplies every AdultCore dependency used by
+ * the migration, keeping candidate classes out of the trusted parent process.
+ */
+
+const AC_WORKER_MAX_REQUEST_BYTES = 2097152;
+const AC_WORKER_MAX_FILES = 2000;
+const AC_WORKER_MAX_SOURCE_BYTES = 8388608;
+
+try {
+    if (PHP_SAPI !== 'cli' || count($argv) !== 2) {
+        throw new RuntimeException('Invalid worker invocation.');
+    }
+    $requestPath = $argv[1];
+    $requestStat = is_string($requestPath) ? @lstat($requestPath) : false;
+    if (!is_array($requestStat) || is_link($requestPath) || !is_file($requestPath)
+        || ($requestStat['mode'] & 0777) !== 0600 || ($requestStat['nlink'] ?? 0) !== 1
+        || ($requestStat['size'] ?? 0) < 1
+        || ($requestStat['size'] ?? 0) > AC_WORKER_MAX_REQUEST_BYTES) {
+        throw new RuntimeException('Unsafe worker request.');
+    }
+    $raw = file_get_contents($requestPath);
+    $request = is_string($raw) ? json_decode($raw, true, 16, JSON_THROW_ON_ERROR) : null;
+    $keys = array_fill_keys([
+        'format', 'confirmation', 'installed_root', 'candidate_stage',
+        'database', 'phase', 'protocol', 'source_inventory',
+    ], true);
+    if (!is_array($request) || array_is_list($request) || count($request) !== count($keys)
+        || array_diff_key($keys, $request) !== []
+        || ($request['format'] ?? null) !== 'adult-core-disposable-migration-worker-v1'
+        || ($request['confirmation'] ?? null) !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE'
+        || !is_string($request['installed_root'] ?? null)
+        || !is_string($request['candidate_stage'] ?? null)
+        || !is_string($request['database'] ?? null)
+        || preg_match('/^(?:adultcore|ac)_(?:ci|test|rehearsal)(?:_[a-z0-9_]+)?$/D', $request['database']) !== 1
+        || !in_array($request['phase'] ?? null, ['forward', 'rollback'], true)
+        || !is_array($request['protocol'] ?? null) || array_is_list($request['protocol'])
+        || !is_array($request['source_inventory'] ?? null)
+        || !array_is_list($request['source_inventory'])
+        || count($request['source_inventory']) < 1
+        || count($request['source_inventory']) > AC_WORKER_MAX_FILES) {
+        throw new RuntimeException('Invalid worker request.');
+    }
+
+    $root = realpath($request['installed_root']);
+    $stage = realpath($request['candidate_stage']);
+    if ($root === false || $stage === false || is_link($request['installed_root'])
+        || is_link($request['candidate_stage']) || !is_dir($root) || !is_dir($stage)
+        || (fileperms($stage) & 0077) !== 0) {
+        throw new RuntimeException('Unsafe worker roots.');
+    }
+
+    $expectedFiles = [];
+    foreach ($request['source_inventory'] as $record) {
+        if (!is_array($record) || array_is_list($record) || count($record) !== 2
+            || !is_string($record['path'] ?? null)
+            || preg_match('#^src/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D', $record['path']) !== 1
+            || !is_string($record['sha256'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/D', $record['sha256']) !== 1
+            || isset($expectedFiles[$record['path']])) {
+            throw new RuntimeException('Invalid candidate source inventory.');
+        }
+        $expectedFiles[$record['path']] = $record['sha256'];
+    }
+    if (!isset($expectedFiles['src/Support/Autoload.php'])) {
+        throw new RuntimeException('Candidate source autoloader is absent.');
+    }
+    $observed = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($stage, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $item) {
+        $path = $item->getPathname();
+        if ($item->isLink() || !$item->isFile()) {
+            throw new RuntimeException('Candidate stage contains an unsafe entry.');
+        }
+        $relative = str_replace('\\', '/', substr($path, strlen($stage) + 1));
+        if (!isset($expectedFiles[$relative])) {
+            throw new RuntimeException('Candidate stage contains an unexpected file.');
+        }
+        $stat = lstat($path);
+        if (!is_array($stat) || ($stat['mode'] & 0777) !== 0600
+            || ($stat['nlink'] ?? 0) !== 1 || ($stat['size'] ?? 0) < 1
+            || ($stat['size'] ?? 0) > AC_WORKER_MAX_SOURCE_BYTES
+            || !hash_equals($expectedFiles[$relative], hash_file('sha256', $path))) {
+            throw new RuntimeException('Candidate stage differs from authenticated inventory.');
+        }
+        $observed[$relative] = true;
+    }
+    if (count($observed) !== count($expectedFiles)) {
+        throw new RuntimeException('Candidate stage is incomplete.');
+    }
+
+    $protocolKeys = array_fill_keys([
+        'id', 'path', 'class', 'sha256', 'forward',
+        'verify_forward', 'rollback', 'verify_rollback',
+    ], true);
+    $protocol = $request['protocol'];
+    if (count($protocol) !== count($protocolKeys) || array_diff_key($protocolKeys, $protocol) !== []
+        || !is_string($protocol['id'] ?? null)
+        || preg_match('/^[a-z0-9][a-z0-9_.-]{0,79}$/D', $protocol['id']) !== 1
+        || !is_string($protocol['path'] ?? null) || !isset($expectedFiles[$protocol['path']])
+        || !is_string($protocol['class'] ?? null)
+        || preg_match('/^AdultCore\\\\[A-Za-z0-9]+(?:\\\\[A-Za-z0-9]+)*$/D', $protocol['class']) !== 1
+        || !hash_equals($expectedFiles[$protocol['path']], hash_file('sha256', $stage.'/'.$protocol['path']))) {
+        throw new RuntimeException('Invalid migration protocol.');
+    }
+    foreach (['forward', 'verify_forward', 'rollback', 'verify_rollback'] as $field) {
+        if (!is_string($protocol[$field] ?? null)
+            || preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,79}$/D', $protocol[$field]) !== 1) {
+            throw new RuntimeException('Incomplete migration protocol.');
+        }
+    }
+
+    $configPath = $root.'/config/database.php';
+    if (is_link($configPath) || !is_file($configPath) || !is_readable($configPath)
+        || (filesize($configPath) ?: 0) > 65536) {
+        throw new RuntimeException('Database configuration is unsafe.');
+    }
+    $config = (static function (string $path): mixed { return require $path; })($configPath);
+    if (!is_array($config) || ($config['driver'] ?? null) !== 'mysql') {
+        throw new RuntimeException('Database configuration is invalid.');
+    }
+    foreach (['host', 'database', 'username', 'password', 'port'] as $field) {
+        if (!isset($config[$field]) || (!is_string($config[$field]) && $field !== 'port')) {
+            throw new RuntimeException('Database configuration is invalid.');
+        }
+    }
+    $host = $config['host'];
+    $database = $config['database'];
+    $port = (int) $config['port'];
+    if ($database !== $request['database']
+        || preg_match('/^(?:[a-zA-Z0-9][a-zA-Z0-9._-]*|\[[a-fA-F0-9:]+\])$/D', $host) !== 1
+        || $port < 1 || $port > 65535) {
+        throw new RuntimeException('Database configuration does not match rehearsal target.');
+    }
+    $pdo = new PDO(
+        "mysql:host={$host};port={$port};dbname={$database};charset=utf8mb4",
+        $config['username'],
+        $config['password'],
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_TIMEOUT => 5,
+        ]
+    );
+    if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== $database || $pdo->inTransaction()) {
+        throw new RuntimeException('Worker database selection is invalid.');
+    }
+    unset($config);
+
+    require $stage.'/src/Support/Autoload.php';
+    $class = $protocol['class'];
+    if (!class_exists($class)) {
+        throw new RuntimeException('Candidate migration class cannot be loaded.');
+    }
+    $reflection = new ReflectionClass($class);
+    $expectedClassFile = realpath($stage.'/'.$protocol['path']);
+    if ($expectedClassFile === false || $reflection->getFileName() !== $expectedClassFile
+        || !$reflection->isFinal()) {
+        throw new RuntimeException('Candidate migration class origin is invalid.');
+    }
+    foreach (['forward', 'verify_forward', 'rollback', 'verify_rollback'] as $field) {
+        $method = $reflection->getMethod($protocol[$field]);
+        acAssertWorkerMethod($method);
+    }
+
+    $method = $request['phase'] === 'forward' ? $protocol['forward'] : $protocol['rollback'];
+    $verify = $request['phase'] === 'forward'
+        ? $protocol['verify_forward'] : $protocol['verify_rollback'];
+    [$class, $method]($pdo);
+    acAssertWorkerIdle($pdo);
+    acAssertWorkerLedger($pdo, $protocol['id'], $request['phase'] === 'forward' ? 1 : 0);
+    [$class, $verify]($pdo);
+    acAssertWorkerIdle($pdo);
+    exit(0);
+} catch (Throwable) {
+    // Candidate output and database/config details must never cross the worker
+    // boundary. The trusted parent emits a fixed refusal message.
+    exit(1);
+}
+
+function acAssertWorkerMethod(ReflectionMethod $method): void
+{
+    $parameters = $method->getParameters();
+    $parameterType = $parameters[0]->getType() ?? null;
+    $returnType = $method->getReturnType();
+    if (!$method->isPublic() || !$method->isStatic() || count($parameters) !== 1
+        || !$parameterType instanceof ReflectionNamedType || $parameterType->isBuiltin()
+        || $parameterType->getName() !== PDO::class || $parameterType->allowsNull()
+        || !$returnType instanceof ReflectionNamedType || $returnType->getName() !== 'void') {
+        throw new RuntimeException('Candidate migration method signature is invalid.');
+    }
+}
+
+function acAssertWorkerIdle(PDO $pdo): void
+{
+    if (!$pdo->inTransaction()) {
+        return;
+    }
+    try {
+        $pdo->rollBack();
+    } catch (Throwable) {
+        // The invariant failure remains authoritative.
+    }
+    throw new RuntimeException('Candidate migration left a transaction open.');
+}
+
+function acAssertWorkerLedger(PDO $pdo, string $id, int $expected): void
+{
+    $statement = $pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
+    $statement->execute([$id]);
+    if ((int) $statement->fetchColumn() !== $expected) {
+        throw new RuntimeException('Candidate migration ledger transition is invalid.');
+    }
+}
