@@ -1499,6 +1499,12 @@ Each disposable migration phase now runs non-root through root-owned `/usr/bin/s
 
 The MySQL/MariaDB report exposes the verified profile as separate true fields and retains `candidate_os_sandbox_verified: false`: the worker still has the maintainer UID and required database network path, and runtime restrictions are not user/mount/network namespaces. Separate-identity/network confinement, power-loss recovery, migration-bearing activation, independent quiescence and production certification remain open. Gate 9 and all ten commercial gates remain open.
 
+## 2026-12-02 — Fsynced signed source-transition prefixes
+
+`SourceFilesystemDurability` now makes native `fsync` support a prerequisite for the live signed source protocol. Journal creation/removal, file replacement/addition/removal and managed directory creation/retirement sync their affected directory entries; cross-directory publication syncs installed and private-storage parents; and a temporary file is resynced after its final mode change. The signed Linux fixture requires `source_transition_fsync_barriers_completed: true` for prepare, forward, rollback and finalization while requiring `power_loss_recovery_verified: false`.
+
+This removes the known missing persistence-barrier implementation, not the Gate 9 acceptance requirement. No real host was power-cut or storage-fault injected, no independent filesystem/SQL/Pro writers were proven stopped, and no migration-bearing activation was recovered. Real deployment crash/power-loss drills and independent certification remain required; Gate 9 and all ten commercial gates remain open.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.

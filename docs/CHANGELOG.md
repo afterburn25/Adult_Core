@@ -1,3 +1,12 @@
+## Fsynced signed source-transition prefixes (development) — 2026-12-02
+
+- Added a fail-closed native filesystem durability boundary for the authenticated source journal and every live static/executable file or managed-directory operation.
+- Temporary file contents and post-`chmod` metadata are fsynced before publication; cross-directory renames sync both parents; link/unlink, create/remove and journal finalization sync the affected directory entries.
+- Transition reports require `source_transition_fsync_barriers_completed: true` while retaining `power_loss_recovery_verified: false`.
+- Kernel-accepted fsync calls are not a witnessed storage/power-loss drill, and independent writers, migration-bearing activation, real-host recovery and certification remain open; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Harden isolated migration workers (development) — 2026-12-02
 
 - Require the disposable migration worker to run non-root through the root-owned Linux `setpriv` binary with no-new-privileges and empty inheritable, permitted, effective and ambient capability sets; bounding-set elimination remains explicitly false.

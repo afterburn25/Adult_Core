@@ -75,6 +75,7 @@ final class StaticSourceRollback
         if(realpath($storage)!==$storage||(fileperms($storage)&0777)!==0700
             ||stat($storage)['dev']!==stat($parent)['dev'])
             throw new RuntimeException('Static update requires private same-filesystem temporary storage.');
+        SourceFilesystemDurability::syncDirectories([$storage,$parent]);
         $temp=$storage.'/.static-forward-'.bin2hex(random_bytes(16));
         $mask=umask(0077);
         try{$output=@fopen($temp,'x+b');}finally{umask($mask);}
@@ -101,11 +102,22 @@ final class StaticSourceRollback
                 foreach(['dev','ino','mode','nlink','size','mtime','ctime'] as $field)
                     if(!is_array($current)||$metadata[$field]!==$current[$field])
                         throw new RuntimeException('Destination changed during static replacement.');
-                if(!chmod($temp,$metadata['mode']&0777)||!rename($temp,$destination))
+                if(!chmod($temp,$metadata['mode']&0777))
+                    throw new RuntimeException('Cannot preserve static asset mode.');
+                SourceFilesystemDurability::syncFile($temp);
+                if(!rename($temp,$destination))
                     throw new RuntimeException('Cannot atomically replace static asset.');
+                SourceFilesystemDurability::syncDirectories([$parent,$storage]);
             }else{
-                if(!chmod($temp,0644)||!link($temp,$destination)||!unlink($temp))
+                if(!chmod($temp,0644))
+                    throw new RuntimeException('Cannot set static addition mode.');
+                SourceFilesystemDurability::syncFile($temp);
+                if(!link($temp,$destination))
                     throw new RuntimeException('Cannot publish exclusive static addition; retain maintenance.');
+                SourceFilesystemDurability::syncDirectory($parent);
+                if(!unlink($temp))
+                    throw new RuntimeException('Cannot publish exclusive static addition; retain maintenance.');
+                SourceFilesystemDurability::syncDirectory($storage);
             }
             SourceUpdatePreflight::verifyInstalledFile($destination,$new[$path]);
             return $path;
@@ -129,7 +141,9 @@ final class StaticSourceRollback
             throw new RuntimeException('Static rollback requires an unlinked ordinary source file.');
         SourceUpdatePreflight::verifyInstalledFile($destination,$new[$path]);
         if(!isset($old[$path])){
+            SourceFilesystemDurability::syncDirectory($parent);
             if(!unlink($destination))throw new RuntimeException('Cannot remove exact signed static addition.');
+            SourceFilesystemDurability::syncDirectory($parent);
             return $path;
         }
         $source=$previousStage.'/'.$path;
@@ -139,6 +153,7 @@ final class StaticSourceRollback
         if(realpath($storage)!==$storage||(fileperms($storage)&0777)!==0700
             ||stat($storage)['dev']!==stat($parent)['dev'])
             throw new RuntimeException('Static rollback requires private same-filesystem temporary storage.');
+        SourceFilesystemDurability::syncDirectories([$storage,$parent]);
         $temp=$storage.'/.static-rollback-'.bin2hex(random_bytes(16));
         $mask=umask(0077);
         try{$output=@fopen($temp,'x+b');}finally{umask($mask);}
@@ -163,8 +178,12 @@ final class StaticSourceRollback
             foreach(['dev','ino','mode','nlink','size','mtime','ctime'] as $field)
                 if(!is_array($current)||$metadata[$field]!==$current[$field])
                     throw new RuntimeException('Destination changed during rollback.');
-            if(realpath($parent)!==$parent||!chmod($temp,$metadata['mode']&0777)||!rename($temp,$destination))
+            if(realpath($parent)!==$parent||!chmod($temp,$metadata['mode']&0777))
+                throw new RuntimeException('Cannot preserve baseline static asset mode.');
+            SourceFilesystemDurability::syncFile($temp);
+            if(!rename($temp,$destination))
                 throw new RuntimeException('Cannot atomically restore signed baseline asset.');
+            SourceFilesystemDurability::syncDirectories([$parent,$storage]);
             SourceUpdatePreflight::verifyInstalledFile($destination,$old[$path]);
             return $path;
         }finally{if(is_file($temp)||is_link($temp))unlink($temp);}

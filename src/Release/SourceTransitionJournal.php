@@ -102,6 +102,7 @@ final class SourceTransitionJournal
             $record['owner_mac']=hash_hmac('sha256',$encoded,hex2bin($token));
             $bytes=json_encode($record,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
             if ($action==='prepare') {
+                SourceFilesystemDurability::syncDirectory(dirname($path));
                 $mask=umask(0077);
                 try { $handle=@fopen($path,'x+b'); } finally { umask($mask); }
                 if (!is_resource($handle)) throw new RuntimeException('Cannot create exclusive source journal.');
@@ -111,6 +112,7 @@ final class SourceTransitionJournal
                         throw new RuntimeException('Incomplete journal retained for manual recovery.');
                     }
                 } finally { fclose($handle); }
+                SourceFilesystemDurability::syncDirectory(dirname($path));
                 // Reopen the durable receipt using the same private-file
                 // rules as recovery before reporting a successful prepare.
                 $stored=SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes'];
@@ -122,8 +124,12 @@ final class SourceTransitionJournal
                 if (!hash_equals($bytes,$stored)) {
                     throw new RuntimeException('Source journal does not match reverified baseline, stages and lease.');
                 }
-                if ($action==='cancel' && !unlink($path)) {
-                    throw new RuntimeException('Cannot cancel prepared source journal.');
+                if ($action==='cancel') {
+                    SourceFilesystemDurability::syncDirectory(dirname($path));
+                    if (!unlink($path)) {
+                        throw new RuntimeException('Cannot cancel prepared source journal.');
+                    }
+                    SourceFilesystemDurability::syncDirectory(dirname($path));
                 }
             }
             if (in_array($action, ['inspect-interruption','rehearse-interruption','rollback-static-step',
@@ -160,8 +166,10 @@ final class SourceTransitionJournal
                         SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
                         if(!hash_equals($bytes,SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes']))
                             throw new RuntimeException('Prepared receipt changed during executable finalization; retain maintenance.');
+                        SourceFilesystemDurability::syncDirectory(dirname($path));
                         if(!unlink($path)||file_exists($path)||is_link($path))
                             throw new RuntimeException('Cannot release completed executable transition receipt; retain maintenance.');
+                        SourceFilesystemDurability::syncDirectory(dirname($path));
                         $observed['journal_authenticated']=true;
                         $observed['read_only']=false;
                         return $observed+[
@@ -188,6 +196,8 @@ final class SourceTransitionJournal
                             'independent_database_compatibility_review_verified'=>false,
                             'database_migrations_executed'=>false,
                             'database_rollback_verified'=>false,
+                            'source_transition_fsync_barriers_completed'=>true,
+                            'power_loss_recovery_verified'=>false,
                             'production_ready'=>false,
                         ];
                     }
@@ -223,6 +233,8 @@ final class SourceTransitionJournal
                             'external_pro_workers_quiesced'=>false,
                             'manual_database_compatibility_review_operator_acknowledged'=>true,
                             'independent_database_compatibility_review_verified'=>false,
+                            'source_transition_fsync_barriers_completed'=>true,
+                            'power_loss_recovery_verified'=>false,
                             'production_ready'=>false,
                         ];
                     }
@@ -258,6 +270,8 @@ final class SourceTransitionJournal
                             'external_pro_workers_quiesced'=>false,
                             'manual_database_compatibility_review_operator_acknowledged'=>true,
                             'independent_database_compatibility_review_verified'=>false,
+                            'source_transition_fsync_barriers_completed'=>true,
+                            'power_loss_recovery_verified'=>false,
                             'production_ready'=>false,
                         ];
                     }
@@ -275,8 +289,10 @@ final class SourceTransitionJournal
                     SourceUpdateMaintenance::assertOwnedMarker($root,$coordination,$token);
                     if(!hash_equals($bytes,SourceStageVerifier::inspectPrivateFile($path,4096,true)['bytes']))
                         throw new RuntimeException('Prepared receipt changed during static finalization; retain maintenance.');
+                    SourceFilesystemDurability::syncDirectory(dirname($path));
                     if(!unlink($path)||file_exists($path)||is_link($path))
                         throw new RuntimeException('Cannot release completed static transition receipt; retain maintenance.');
+                    SourceFilesystemDurability::syncDirectory(dirname($path));
                     $observed['journal_authenticated']=true;
                     $observed['read_only']=false;
                     return $observed+[
@@ -289,6 +305,8 @@ final class SourceTransitionJournal
                         'external_static_serving_stop_verified'=>false,
                         'database_migrations_executed'=>false,
                         'database_rollback_verified'=>false,
+                        'source_transition_fsync_barriers_completed'=>true,
+                        'power_loss_recovery_verified'=>false,
                         'production_ready'=>false,
                     ];
                 }
@@ -316,6 +334,8 @@ final class SourceTransitionJournal
                         'prepared_receipt_retained'=>true,'maintenance_retained'=>true,
                         'static_serving_stop_operator_acknowledged'=>true,
                         'external_static_serving_stop_verified'=>false,'production_ready'=>false,
+                        'source_transition_fsync_barriers_completed'=>true,
+                        'power_loss_recovery_verified'=>false,
                     ];
                 }
                 if ($action==='rollback-static-step') {
@@ -342,6 +362,8 @@ final class SourceTransitionJournal
                         'prepared_receipt_retained'=>true,'maintenance_retained'=>true,
                         'static_serving_stop_operator_acknowledged'=>true,
                         'external_static_serving_stop_verified'=>false,'production_ready'=>false,
+                        'source_transition_fsync_barriers_completed'=>true,
+                        'power_loss_recovery_verified'=>false,
                     ];
                 }
                 if ($action === 'rehearse-interruption') {
@@ -367,6 +389,8 @@ final class SourceTransitionJournal
             $record['state']=$action==='cancel'?'cancelled_without_source_writes':'prepared_no_source_writes';
             $record['source_files_changed']=false;
             $record['ready_for_activation']=false;
+            $record['source_transition_fsync_barriers_completed']=true;
+            $record['power_loss_recovery_verified']=false;
             return $record;
         } finally { fclose($guard); }
     }

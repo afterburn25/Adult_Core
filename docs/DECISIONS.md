@@ -348,6 +348,12 @@ Process separation alone left candidate migration code running with every PHP pr
 
 This materially reduces candidate authority but is not a full OS sandbox: the process still has the maintainer UID, a live database connection and its required database network path, and PHP runtime controls are not a mount/user/network namespace. The report therefore records each hardened property while keeping `candidate_os_sandbox_verified` false. Separate execution identity, network policy and independent host certification remain required.
 
+## Require native persistence barriers for every signed source prefix — 2026-12-02
+
+Atomic pathname operations alone do not establish persistence after sudden power loss. Before the source-transition protocol mutates a supported filesystem, it now proves that native `fsync` works on the relevant directory streams. Written temporary files are fsynced again after their final mode change; publication syncs both the installed parent and private temporary-storage directory; file/directory removal and creation sync their parents; and journal creation, cancellation and finalization sync `storage/`. Unsupported synchronization fails closed before the corresponding mutation where possible, while a later I/O failure retains maintenance for manual recovery.
+
+The resulting `source_transition_fsync_barriers_completed` evidence means only that the running kernel accepted every required barrier for that completed operation. It does not prove disk-controller behavior, filesystem recovery semantics, crash consistency under every injection point or successful recovery after actual host power loss. Reports therefore keep `power_loss_recovery_verified: false`. An externally witnessed crash/power-loss matrix on the real deployment storage, plus independent writer/worker quiescence and migration-aware database recovery, remains mandatory before Gate 9 can close.
+
 ## Decision: a released evidence hold never authorizes erasure — 2026-12-01
 
 m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.
