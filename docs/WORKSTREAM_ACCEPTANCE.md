@@ -10,6 +10,12 @@ m32 retains complete creator-gallery presentation revisions with an exact media 
 
 ---
 
+## Gate 3 — exact-media performer consent scope (development evidence)
+
+Additive m34 stores one scope row beside each signed performer-consent event. Grants must name the performer record's owning content and the canonical current retained-media identity digest; revocation remains possible after the digest becomes stale. Legacy unscoped consent is returned to pending/quarantine. Owner/admin performer review, first publication, restoration and every entitlement check require the latest grant to match the current set. This is synthetic provider-neutral state-machine evidence only. A contracted provider, official signature adapter, approved jurisdictional policy, real identity/age/consent exercises and independent audit remain absent. Gate 3 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 5/6 — controlled creator-video publication (development evidence)
 
 PRs #193–195 extend the retained m29 result through three deliberately separate decisions: m30 creates one crash-recoverable pending HLS media row and authenticated private binding; protected human media moderation rechecks the current clean exact manifest and every retained output; final first publication reauthenticates the approved binding and re-locks the identical registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. PR #198 adds equally separate post-quarantine video re-review and final restoration: quarantine closes approved binding reads immediately, renewed video approval leaves content quarantined, and only the final locked content decision reopens delivery. Real MySQL/FFmpeg CI covers the synthetic lifecycle. There is still no contracted scanner/verification/payment provider, real VPS worker/load acceptance, Safari evidence or independent legal/security signoff. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.

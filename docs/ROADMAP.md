@@ -54,6 +54,12 @@ Pro creator workspaces now accept a bounded MP4 only into a retained, non-delive
 
 ---
 
+## Gate 3 exact-media performer consent scope — development
+
+Additive m34 retains the content and canonical retained-media identity digest attached to every new provider consent decision. Unscoped legacy consent is fail-closed during migration. A media-set change invalidates human performer approval, first publication/restoration and all member delivery until a newer signed assertion matches and the independent review steps run again. This closes an internal scope-binding gap only. Gate 3 remains open for a contracted independently reviewed provider and official adapter, approved jurisdictional consent/withdrawal/retention rules, verified member age/identity flows, real-host exercises and independent audit; all ten gates remain open.
+
+---
+
 ## Gate 5 quarantined publication restoration — development
 
 Previously published member/paid galleries now have a distinct restoration workflow after a scan error/change, member report, performer assertion change or ordinary quarantine. Owner/admin must separately reapprove each pending exact image against a current clean receipt, each registered video against its authenticated binding and exact signed processing evidence, and each changed performer record after both assertions return; the final transaction rechecks the full gallery, exact evidence, complete roster, reports, creator submission, active/retained takedowns, tiers and actor. Private drafts, rejected content, moderators and retained creator takedowns cannot enter. Remaining Gate 5 work includes a contracted independently approved scanner and real adapter acceptance, production identity/consent providers, complete gallery/evidence retention operations, independently reviewed legal retention/notice/appeal operations, real hosts and external signoff. Gate 5 remains open.

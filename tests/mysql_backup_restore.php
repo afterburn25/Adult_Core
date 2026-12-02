@@ -55,6 +55,10 @@ use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
+use AdultCore\Verification\VerificationSchema;
+use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Verification\PerformerConsentScope;
+use AdultCore\Verification\VerificationRegistry;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')throw new RuntimeException('Do not run against a real installation.');
 $host=getenv('AC_TEST_DB_HOST')?:'127.0.0.1';$port=(int)(getenv('AC_TEST_DB_PORT')?:3306);
@@ -307,6 +311,8 @@ try{
     CreatorEvidenceRetentionSchema::migrate($pdo);
     CreatorGalleryPresentationSchema::migrate($pdo);
     CreatorTakedownAppealSchema::migrate($pdo);
+    VerificationSchema::migrate($pdo);
+    PerformerConsentScopeSchema::migrate($pdo);
     $galleryDraftId=$creators->saveDraft($memberId,null,null,
         'Recoverable gallery presentation','Retain this complete private gallery presentation through recovery.');
     $review->submit($memberId,$galleryDraftId,1);
@@ -323,6 +329,21 @@ try{
         ]);
     $galleryMedia=array_map('intval',$pdo->query("SELECT id FROM ac_media WHERE content_id={$galleryContentId} ORDER BY id")
         ->fetchAll(PDO::FETCH_COLUMN));
+    $pdo->prepare("INSERT INTO ac_performer_records
+        (content_id,private_record_key,verified_at,review_status)
+        VALUES (?,'recoverable-performer-scope',UTC_TIMESTAMP(),'pending')")->execute([$galleryContentId]);
+    $scopePerformer=(int)$pdo->lastInsertId();
+    $scopeDigest=PerformerConsentScope::digestForContent($pdo,$galleryContentId);
+    if(!is_string($scopeDigest)||!(new VerificationRegistry($pdo))->apply('recovery_fixture',[
+        'event_id'=>'recovery_consent_scope_0001','claim_type'=>'performer_consent',
+        'subject_id'=>$scopePerformer,'decision'=>'verified','reference'=>'recoverable-consent-reference',
+        'occurred_at'=>time(),'content_id'=>$galleryContentId,'media_set_sha256'=>$scopeDigest]))
+        throw new RuntimeException('Recoverable performer consent scope was not created.');
+    $beforeConsentScopes=$pdo->query('SELECT receipt_id,performer_id,content_id,media_set_sha256,created_at
+        FROM ac_performer_consent_scopes ORDER BY receipt_id')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeVerificationReceipts=$pdo->query("SELECT provider,event_id,claim_type,subject_id,decision,
+        reference_sha256,occurred_at,received_at FROM ac_verification_receipts ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
     (new CreatorGalleryPresentation($pdo))->save($galleryContentId,$ownerId,[
         ['media_id'=>$galleryMedia[1],'position'=>1,'description'=>'Recoverable selected cover scene'],
         ['media_id'=>$galleryMedia[0],'position'=>2,'description'=>'Recoverable second protected scene'],
@@ -799,7 +820,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1')")->fetchColumn()===14,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1')")->fetchColumn()===15,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
     $restoredQueueIds=array_map(static fn(array $row):int=>(int)$row['id'],$restoredQueue);sort($restoredQueueIds);
@@ -815,6 +836,15 @@ try{
         &&$afterGalleryItems===$beforeGalleryItems
         &&(new CreatorGalleryPresentation($pdo))->requireCurrent($galleryContentId,$galleryMedia)[0]['is_cover']===true,
         'Complete ordered gallery presentation and selected cover survive encrypted recovery exactly');
+    $afterConsentScopes=$pdo->query('SELECT receipt_id,performer_id,content_id,media_set_sha256,created_at
+        FROM ac_performer_consent_scopes ORDER BY receipt_id')->fetchAll(PDO::FETCH_ASSOC);
+    $afterVerificationReceipts=$pdo->query("SELECT provider,event_id,claim_type,subject_id,decision,
+        reference_sha256,occurred_at,received_at FROM ac_verification_receipts ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    verifyRecovery($afterConsentScopes===$beforeConsentScopes
+        &&$afterVerificationReceipts===$beforeVerificationReceipts
+        &&PerformerConsentScope::performerCovered($pdo,$scopePerformer,$galleryContentId),
+        'Exact-media performer consent scope and signed receipt survive encrypted recovery');
     $afterTakedownRecovery=$pdo->query('SELECT creator_draft_id,content_id,requester_id,
         status,active_token,reason,resolution_note,resolver_id,created_at,resolved_at
         FROM ac_creator_takedown_cases ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);

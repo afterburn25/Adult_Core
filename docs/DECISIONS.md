@@ -1,3 +1,9 @@
+## Decision: performer consent is scoped to retained media identity, not only a performer row — 2026-12-01
+
+A generic consent timestamp cannot prove which content/media a performer authorized. m34 therefore requires provider-signed `content_id` plus a domain-separated digest over every retained media identity for a consent grant. Revocation requires the content but not a digest, so changed media cannot prevent withdrawal. The site stores only the digest and hashed provider reference, never raw documents or storage identities in the receipt. Legacy unscoped timestamps are fail-closed rather than backfilled. Human approval, publication, restoration and delivery repeat the current comparison. Exact-byte scanner/video integrity remains independent: consent scope never substitutes for malware, byte, identity or legal review. This advances the provider-neutral state machine without claiming a contracted provider or lawful policy.
+
+---
+
 ## Decision: keep a favorable creator appeal separate from restoration — 2026-12-01
 
 A site-local appeal is not permission to publish or a legal determination. m33 therefore records immutable creator-visible notices and one retained appeal without modifying the original case or any content/media state. Moderators may uphold an appeal, but only owner/admin may grant a separate renewed review, and only while a retained case remains `quarantined / pending`. Blocking queries recognize that exact terminal outcome; every media, performer, plan, report, tier, presentation and final restoration check still runs later. Rejected content cannot use the path. Existing private resolution notes are not republished during backfill. This makes appeal review operationally meaningful without conflating it with restoration, erasure or approved jurisdictional policy.

@@ -286,6 +286,7 @@ def main():
                    and '<td>Private creator media intake</td><td>Installed</td>' in migrated_setup
                    and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup
                    and '<td>Creator takedown notices and appeals</td><td>Installed</td>' in migrated_setup
+                   and '<td>Exact-media performer consent scopes</td><td>Installed</td>' in migrated_setup
                    and '<td>Signed exact-byte media scanning and controlled publication</td><td>Installed</td>' in migrated_setup)
             # Two independent staff sessions ensure a suspended-and-restored
             # moderator's OLD cookie stays revoked even without an intervening

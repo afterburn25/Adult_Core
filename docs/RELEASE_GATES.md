@@ -4,6 +4,12 @@ Additive m33 makes creator-visible notice creation atomic with a retained/reject
 
 ---
 
+## Exact-media performer consent scope is internal Gate 3 evidence — 2026-12-01
+
+m34 binds a new signed performer-consent grant to its exact content and current retained media identity set. Human performer approval, first publication, restoration and member delivery all repeat that comparison; changed media fails closed. Legacy unscoped consent is not backfilled as valid. This is provider-neutral implementation evidence, not provider authenticity, lawful consent, jurisdictional policy or independent acceptance. Gate 3 and all ten commercial gates remain OPEN.
+
+---
+
 ## Creator gallery presentation is internal Gate 5 evidence — 2026-12-01
 
 Additive m32 requires a complete retained owner/admin presentation revision for creator-owned first publication/restoration and repeats the exact-set check during authorized member detail reads. Ordering, cover selection and accessible descriptions are no longer inferred from media IDs. This closes an internal gallery-operations gap only; contracted scanner/verification providers, approved legal retention/notice/appeal operations, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.

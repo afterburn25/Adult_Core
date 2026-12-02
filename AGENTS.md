@@ -1,3 +1,9 @@
+## Current Gate 3 exact-media performer consent boundary — 2026-12-01
+
+Additive m34 binds every new verified performer-consent assertion to its existing performer record, exact owning content and canonical current retained-media identity set. Preserve provider-signed scope, cross-provider monotonic ordering, content/performer match, revocation without a stale digest, fail-closed legacy migration, separate human approval and repeated publication/restoration/delivery checks. Never expose private storage identities or raw evidence, treat scope as byte scanning, self-issue provider consent, or claim legal/provider acceptance. Signed DB contract revision is 13. Gate 3 and all ten commercial gates remain open.
+
+---
+
 ## Current Gate 5 creator takedown notice and appeal boundary — 2026-12-01
 
 Additive m33 records one creator-visible notice for every resolved creator takedown and permits one retained owner-scoped appeal. Preserve atomic notice creation with restrictive case disposition; active local creator ownership; bounded private/escaped text; moderator-only uphold; owner/admin-only `review_granted`; and the rule that only a retained `quarantined / pending` case may enter separate renewed review. A review grant changes no case/content/media/performer/entitlement/delivery state and rejected content stays ineligible. Open/upheld retained cases remain restoration blockers. Never delete evidence, treat an appeal as restoration/publication, or claim approved jurisdictional policy. Signed DB contract revision is 12. Gate 5 and all ten commercial gates remain open.

@@ -9,6 +9,8 @@ use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallService;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
+use AdultCore\Verification\PerformerConsentScope;
+use AdultCore\Verification\VerificationRegistry;
 
 if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
     fwrite(STDERR, "Refusing fixture: explicit disposable database confirmation is required.\n");
@@ -283,9 +285,10 @@ if ($action === 'stage-gallery') {
         VALUES ('Approved local fixture album','published','members','approved',1,1,UTC_TIMESTAMP())");
     $contentId=(int)$pdo->lastInsertId();
     $pdo->prepare("INSERT INTO ac_performer_records
-        (content_id,private_record_key,verified_at,consent_at,review_status)
-        VALUES (?,'disposable-performer-record',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'approved')")
+        (content_id,private_record_key,verified_at,review_status)
+        VALUES (?,'disposable-performer-record',UTC_TIMESTAMP(),'pending')")
         ->execute([$contentId]);
+    $performerId=(int)$pdo->lastInsertId();
     $key=bin2hex(random_bytes(20));
     $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
     if (!is_string($png) || strlen($png)<10) throw new RuntimeException('Invalid disposable PNG.');
@@ -308,6 +311,17 @@ if ($action === 'stage-gallery') {
         VALUES (?,'http_fixture','http_fixture_scan_0001','clean',?,?,
             'Fixture Engine','1.0',UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())")
         ->execute([$mediaId,hash('sha256',$png),hash('sha256','http-fixture-scan-reference')]);
+    $scope=PerformerConsentScope::digestForContent($pdo,$contentId);
+    if(!is_string($scope)||(new VerificationRegistry($pdo))->apply('http_fixture',[
+        'event_id'=>'http_fixture_consent_0001','claim_type'=>'performer_consent',
+        'subject_id'=>$performerId,'decision'=>'verified','reference'=>'http-fixture-consent-reference',
+        'occurred_at'=>time(),'content_id'=>$contentId,'media_set_sha256'=>$scope])!==true)
+        throw new RuntimeException('Disposable exact-media consent scope failed.');
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")
+        ->execute([$performerId]);
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")
+        ->execute([$contentId]);
+    $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")->execute([$mediaId]);
     // Separate synthetic, inactive tier and active record: dashboard can
     // display the locally stored status, but entitlement remains denied.
     $pdo->exec("INSERT INTO ac_membership_tiers (name,is_active) VALUES ('Staged fixture membership',0)");
@@ -373,7 +387,7 @@ if ($action === 'revoke-gallery') {
     exit;
 }
 if ($action === 'cleanup') {
-foreach (['ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+foreach (['ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     echo "Disposable HTTP test database cleared.\n";

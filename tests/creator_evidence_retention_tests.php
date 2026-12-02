@@ -38,7 +38,7 @@ $check(str_contains($controller,'place_creator_evidence_hold')
     &&str_contains($controller,'Releasing a hold keeps its history and does not authorize erasure')
     &&str_contains($setup,'Creator evidence-retention holds'),
     'authenticated moderation and setup surfaces expose the explicit fail-closed boundary');
-$check(($contract['revision']??null)===12
+$check(($contract['revision']??null)===13
     &&($contract['declared_migrations'][8]??null)===CreatorEvidenceRetentionSchema::VERSION,
     'current signed database contract retains m31');
 

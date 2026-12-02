@@ -20,13 +20,21 @@ final class VerificationRegistry
             throw new RuntimeException('Provider ID not valid.');
         }
         // Even callers outside the HTTP endpoint must supply syntactically validated claims.
-        if (!in_array($claim['claim_type'] ?? null, ['member_age','performer_age','performer_consent'], true)
+        $isConsent=($claim['claim_type']??null)==='performer_consent';
+        $isConsentGrant=$isConsent&&($claim['decision']??null)==='verified';
+        $keys=['event_id','claim_type','subject_id','decision','reference','occurred_at'];
+        if($isConsent){$keys[]='content_id';if($isConsentGrant)$keys[]='media_set_sha256';}
+        if (count($claim)!==count($keys)||array_diff(array_keys($claim),$keys)!==[]
+            || !in_array($claim['claim_type'] ?? null, ['member_age','performer_age','performer_consent'], true)
             || !in_array($claim['decision'] ?? null, ['verified','revoked'], true)
             || !is_int($claim['subject_id'] ?? null) || $claim['subject_id'] < 1
             || !is_string($claim['event_id'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{8,120}$/D', $claim['event_id'])
             || !is_string($claim['reference'] ?? null) || !preg_match('/^[A-Za-z0-9_.:-]{8,190}$/D', $claim['reference'])
             || !is_int($claim['occurred_at'] ?? null) || $claim['occurred_at'] < 1000000000
-            || $claim['occurred_at'] > time() + 300 || $claim['occurred_at'] < time() - 86400) {
+            || $claim['occurred_at'] > time() + 300 || $claim['occurred_at'] < time() - 86400
+            || ($isConsent&&(!is_int($claim['content_id']??null)||$claim['content_id']<1))
+            || ($isConsentGrant&&(!is_string($claim['media_set_sha256']??null)
+                ||preg_match('/^[a-f0-9]{64}$/D',$claim['media_set_sha256'])!==1))) {
             throw new RuntimeException('Verification claim is invalid.');
         }
         $this->pdo->beginTransaction();
@@ -50,8 +58,14 @@ final class VerificationRegistry
                 $lock->execute([$claim['subject_id'],$contentId]);
                 $performer=$lock->fetch(PDO::FETCH_ASSOC);
                 if (!is_array($performer)) throw new RuntimeException('Unknown performer record.');
+                if($isConsent&&(int)$performer['content_id']!==$claim['content_id'])
+                    throw new RuntimeException('Performer consent content scope changed.');
             }
-            $dupe=$this->pdo->prepare('SELECT claim_type,subject_id,decision,reference_sha256,occurred_at FROM ac_verification_receipts WHERE provider=? AND event_id=? LIMIT 1');
+            $dupe=$this->pdo->prepare('SELECT r.id,r.claim_type,r.subject_id,r.decision,r.reference_sha256,r.occurred_at,
+                    s.content_id,s.media_set_sha256
+                FROM ac_verification_receipts r
+                LEFT JOIN ac_performer_consent_scopes s ON s.receipt_id=r.id
+                WHERE r.provider=? AND r.event_id=? LIMIT 1');
             $dupe->execute([$provider,$claim['event_id']]);
             $existing=$dupe->fetch(PDO::FETCH_ASSOC);
             $eventTime=gmdate('Y-m-d H:i:s',$claim['occurred_at']);
@@ -63,11 +77,21 @@ final class VerificationRegistry
                     || ($existing['decision']??null)!==$claim['decision']
                     || !is_string($existing['reference_sha256']??null)
                     || !hash_equals($existing['reference_sha256'],hash('sha256',$claim['reference']))
-                    || ($existing['occurred_at']??null)!==$eventTime) {
+                    || ($existing['occurred_at']??null)!==$eventTime
+                    || ($isConsent&&((int)($existing['content_id']??0)!==$claim['content_id']
+                        ||($isConsentGrant&&(!is_string($existing['media_set_sha256']??null)
+                            ||!hash_equals($existing['media_set_sha256'],$claim['media_set_sha256'])))
+                        ||(!$isConsentGrant&&$existing['media_set_sha256']!==null)))
+                    || (!$isConsent&&$existing['content_id']!==null)) {
                     throw new RuntimeException('Conflicting verification provider event ID.');
                 }
                 $this->pdo->commit();
                 return false;
+            }
+            if($isConsentGrant){
+                $current=PerformerConsentScope::digestForContent($this->pdo,(int)$performer['content_id']);
+                if(!is_string($current)||!hash_equals($current,$claim['media_set_sha256']))
+                    throw new RuntimeException('Performer consent media scope does not match current evidence.');
             }
             // The most recent decision governs the subject across ALL
             // configured providers. Rotating an adapter cannot replay an
@@ -82,6 +106,14 @@ final class VerificationRegistry
             $q = $this->pdo->prepare('INSERT IGNORE INTO ac_verification_receipts (provider,event_id,claim_type,subject_id,decision,reference_sha256,occurred_at,received_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())');
             $q->execute([$provider, $claim['event_id'], $claim['claim_type'], $claim['subject_id'], $claim['decision'], hash('sha256',$claim['reference']),$eventTime]);
             if ($q->rowCount() !== 1) { $this->pdo->commit(); return false; }
+            $receiptId=(int)$this->pdo->lastInsertId();
+            if($isConsent){
+                $q=$this->pdo->prepare('INSERT INTO ac_performer_consent_scopes
+                    (receipt_id,performer_id,content_id,media_set_sha256,created_at)
+                    VALUES (?,?,?,?,UTC_TIMESTAMP())');
+                $q->execute([$receiptId,$claim['subject_id'],$claim['content_id'],
+                    $isConsentGrant?$claim['media_set_sha256']:null]);
+            }
             $verified = $claim['decision'] === 'verified';
             if ($claim['claim_type'] === 'member_age') {
                 if ($verified) {

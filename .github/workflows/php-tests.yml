@@ -166,6 +166,8 @@ jobs:
         run: php tests/image_metadata_tests.php
       - name: Signed verification assertions and replay protection
         run: php tests/verification_tests.php
+      - name: Performer consent exact-media scope boundaries
+        run: php tests/performer_consent_scope_tests.php
       - name: Release manifest and encrypted snapshot authentication
         run: php tests/release_security_tests.php
       - name: Encrypted portable recovery integrity and unsafe-path tests
