@@ -45,9 +45,9 @@ Additive m32 retains complete creator-owned gallery presentation revisions. Pres
 
 ---
 
-## Current Gate 9 same-topology executable file lifecycle boundary — 2026-12-02
+## Current Gate 9 managed runtime directory lifecycle boundary — 2026-12-02
 
-The static actions retain their CSS/image-only boundary. The separate executable actions may add, replace or remove one signed runtime file per invocation only when loaded from the independently verified baseline stage, the authenticated old/new runtime directory sets are identical, VERSION is last, the signed database contract is unchanged, no database-sensitive path changes, and owned lease/maintenance, exact HMAC receipt and both explicit operator acknowledgments remain valid. Preserve authenticated forward/inverse order and exact baseline/candidate states. Never permit runtime directory creation/retirement, migrations or execution from the installed/mutable source tree. Acknowledgments do not prove external serving, filesystem/DB-writer, Pro-worker or schema quiescence; database rollback and production readiness remain false. Gate 9 and all ten gates remain open.
+The static actions retain their CSS/image-only boundary. Separate executable actions may add, replace or remove signed runtime files and may create/retire managed runtime directories one operation per invocation only when loaded from the independently verified baseline stage. Preserve plan v3 ordering: new directories parent-first, file additions/replacements, file removals, retired directories child-first and VERSION last; rollback is the exact reverse. Managed directories use fixed mode 0755, must share uid/gid with a safe parent and require the source-owner POSIX process identity; retire only empty exact-protocol directories. Preserve owned lease/maintenance, exact HMAC receipt, unchanged signed database contract, no database-sensitive changes and both operator acknowledgments. Never infer power-loss durability or independent writer exclusion from pathname/metadata checks, permit migrations, or execute recovery from the mutable installed tree. External serving, filesystem/DB-writer, Pro-worker and schema quiescence remain unproven; database rollback and production readiness remain false. Gate 9 and all ten gates remain open.
 
 ---
 

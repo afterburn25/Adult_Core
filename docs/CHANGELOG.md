@@ -1,3 +1,12 @@
+## Managed runtime directory lifecycle (development) — 2026-12-02
+
+- Added transition-plan v3 directory operations around the existing signed file lifecycle: create new directories parent-first, retire empty directories child-first and keep VERSION last; rollback uses the exact reverse order.
+- Managed directory operations require fixed mode 0755, matching safe parent uid/gid and the source-owner POSIX process identity. Ordered-prefix inspection now recognizes durable empty-directory boundaries without treating them as unsigned source.
+- Extended baseline-stage execution, disposable full/interrupted rehearsal, readiness counts and journal reports through directory creation, file publication/removal, directory retirement, exact rollback, complete finalization and explicit reopen.
+- This is process-interruption evidence only. Independent filesystem/source/SQL writers, Pro workers, power-loss durability, migration/DB rollback, real-host recovery and certification remain unproven; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Same-topology executable file lifecycle (development) — 2026-12-02
 
 - Extended the authenticated baseline-stage executable journal from replacements to one signed file addition, replacement or removal per invocation while keeping VERSION last.

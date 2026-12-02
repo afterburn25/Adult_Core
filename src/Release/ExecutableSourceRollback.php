@@ -9,10 +9,9 @@ use RuntimeException;
 /**
  * One-operation executable source file lifecycle under an authenticated journal.
  *
- * Runtime directory topology must be identical between signed releases. Each
- * file addition, replacement or removal is therefore observable after process
- * interruption as an exact baseline or candidate state without inventing
- * directory ownership/mode metadata.
+ * File and directory operations are observable after process interruption as
+ * exact plan prefixes. Managed directory lifecycle uses a fixed mode-0755,
+ * parent-owned protocol; VERSION remains the final operation.
  */
 final class ExecutableSourceRollback
 {
@@ -25,56 +24,10 @@ final class ExecutableSourceRollback
         return array_column($plan,'path');
     }
 
-    /** @return list<array{path:string,operation:string,before_sha256:?string,after_sha256:?string}> */
+    /** @return list<array<string,mixed>> */
     public static function filePlan(array $oldFiles,array $newFiles):array
     {
-        $map = static function (array $files): array {
-            $out = [];
-            foreach ($files as $file) {
-                if (SourceUpdatePreflight::runtimePath($file['path'])) {
-                    $out[$file['path']] = $file['sha256'];
-                }
-            }
-            return $out;
-        };
-        $old = $map($oldFiles);
-        $new = $map($newFiles);
-        $directories=static function(array $files):array{
-            $out=[];
-            foreach(array_keys($files) as $path){
-                $parts=explode('/',$path);array_pop($parts);$prefix=[];
-                foreach($parts as $part){$prefix[]=$part;$out[implode('/',$prefix)]=true;}
-            }
-            $names=array_keys($out);sort($names,SORT_STRING);return $names;
-        };
-        if($directories($old)!==$directories($new)){
-            throw new RuntimeException('Executable transition cannot change runtime directory topology.');
-        }
-        $first=[];$removed=[];
-        foreach ($new as $path => $digest) {
-            if(!isset($old[$path])||!hash_equals($old[$path],$digest))$first[]=$path;
-        }
-        foreach($old as $path=>$_)if(!isset($new[$path]))$removed[]=$path;
-        sort($first,SORT_STRING);sort($removed,SORT_STRING);
-        $first=array_values(array_filter(
-            $first,static fn(string $path):bool=>$path!=='VERSION'
-        ));
-        if (!isset($old['VERSION']) || !isset($new['VERSION'])
-            || hash_equals($old['VERSION'], $new['VERSION'])) {
-            throw new RuntimeException('Executable transition requires a changed VERSION commit marker.');
-        }
-        $ordered=array_merge($first,$removed,['VERSION']);
-        $plan=[];
-        foreach($ordered as $path){
-            $before=$old[$path]??null;$after=$new[$path]??null;
-            $plan[]=[
-                'path'=>$path,
-                'operation'=>$before===null?'add':($after===null?'remove':'replace'),
-                'before_sha256'=>$before,
-                'after_sha256'=>$after,
-            ];
-        }
-        return $plan;
+        return SourceUpdatePreflight::executableOperations($oldFiles,$newFiles);
     }
 
     /** Apply exactly the next signed file operation; never reopen the site. */
@@ -89,7 +42,11 @@ final class ExecutableSourceRollback
             throw new RuntimeException('No next exact signed executable file operation.');
         }
         $operation=$plan[$count];$path=$operation['path'];
-        if($operation['operation']==='replace'){
+        if($operation['operation']==='create_directory'){
+            self::createDirectory($root,$path);
+        }elseif($operation['operation']==='remove_directory'){
+            self::removeDirectory($root,$path);
+        }elseif($operation['operation']==='replace'){
             self::replace($root,$candidateStage,$path,$operation['before_sha256'],$operation['after_sha256'],'forward');
         }elseif($operation['operation']==='add'){
             self::publish($root,$candidateStage,$path,$operation['after_sha256'],'forward-add');
@@ -110,7 +67,11 @@ final class ExecutableSourceRollback
         if(!is_array($operation)){
             throw new RuntimeException('No applied executable file operation to reverse.');
         }
-        if($operation['operation']==='replace'){
+        if($operation['operation']==='create_directory'){
+            self::removeDirectory($root,$path);
+        }elseif($operation['operation']==='remove_directory'){
+            self::createDirectory($root,$path);
+        }elseif($operation['operation']==='replace'){
             self::replace($root,$previousStage,$path,$operation['after_sha256'],$operation['before_sha256'],'rollback');
         }elseif($operation['operation']==='add'){
             self::remove($root,$path,$operation['after_sha256']);
@@ -118,6 +79,69 @@ final class ExecutableSourceRollback
             self::publish($root,$previousStage,$path,$operation['before_sha256'],'rollback-remove');
         }else throw new RuntimeException('Unsupported signed executable inverse operation.');
         return $path;
+    }
+
+    private static function createDirectory(string $root,string $path):void
+    {
+        $destination=$root.'/'.$path;$parent=dirname($destination);
+        if(realpath($root)!==$root||realpath($parent)!==$parent
+            ||file_exists($destination)||is_link($destination))
+            throw new RuntimeException('Unsafe or occupied executable directory destination.');
+        $parentBefore=self::safeDirectory($parent,false);
+        self::assertProcessOwner($parentBefore);
+        $mask=umask(0000);
+        try{$created=@mkdir($destination,0755);}finally{umask($mask);}
+        if(!$created)throw new RuntimeException('Cannot create managed runtime directory.');
+        $published=self::safeDirectory($destination,true);
+        $parentAfter=self::safeDirectory($parent,false);
+        foreach(['dev','ino','mode','uid','gid'] as $field)
+            if($parentBefore[$field]!==$parentAfter[$field])
+                throw new RuntimeException('Runtime directory parent changed during creation.');
+        if($published['uid']!==$parentBefore['uid']||$published['gid']!==$parentBefore['gid'])
+            throw new RuntimeException('Managed runtime directory ownership differs from parent.');
+    }
+
+    private static function removeDirectory(string $root,string $path):void
+    {
+        $destination=$root.'/'.$path;$parent=dirname($destination);
+        if(realpath($root)!==$root||realpath($parent)!==$parent)
+            throw new RuntimeException('Unsafe executable directory removal destination.');
+        $parentBefore=self::safeDirectory($parent,false);
+        self::assertProcessOwner($parentBefore);
+        $before=self::safeDirectory($destination,true);
+        if($before['uid']!==$parentBefore['uid']||$before['gid']!==$parentBefore['gid'])
+            throw new RuntimeException('Managed runtime directory ownership differs from parent.');
+        $entries = @scandir($destination);
+        if (!is_array($entries)
+            || array_values(array_diff($entries, ['.', '..'])) !== []) {
+            throw new RuntimeException('Managed runtime directory is not empty.');
+        }
+        $parentAfter=self::safeDirectory($parent,false);
+        foreach(['dev','ino','mode','uid','gid'] as $field)
+            if($parentBefore[$field]!==$parentAfter[$field])
+                throw new RuntimeException('Runtime directory parent changed before retirement.');
+        if(!@rmdir($destination))throw new RuntimeException('Cannot retire managed runtime directory.');
+        clearstatcache(true,$destination);
+        if(file_exists($destination)||is_link($destination))
+            throw new RuntimeException('Retired runtime directory remains present.');
+    }
+
+    private static function safeDirectory(string $path,bool $protocolMode):array
+    {
+        clearstatcache(true,$path);$metadata=@lstat($path);
+        if(!is_array($metadata)||realpath($path)!==$path
+            ||($metadata['mode']&0170000)!==0040000||($metadata['mode']&0022)!==0
+            ||($metadata['mode']&07000)!==0
+            ||($protocolMode&&($metadata['mode']&07777)!==0755))
+            throw new RuntimeException('Runtime directory custody is unsafe.');
+        return $metadata;
+    }
+
+    private static function assertProcessOwner(array $metadata):void
+    {
+        if(!function_exists('posix_geteuid')||!function_exists('posix_getegid')
+            ||posix_geteuid()!==$metadata['uid']||posix_getegid()!==$metadata['gid'])
+            throw new RuntimeException('Directory lifecycle requires the source owner process identity.');
     }
 
     private static function publish(
