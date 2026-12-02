@@ -155,7 +155,8 @@ try {
         } finally { fclose($guard); }
     }
     foreach (['.edition-upgrade-pending','.backup-restore-pending',
-        '.backup-maintenance','.source-update-maintenance'] as $otherMarker) {
+        '.backup-maintenance','.source-update-maintenance','.source-transition-journal',
+        '.source-migration-journal'] as $otherMarker) {
         $path=$root.'/storage/'.$otherMarker;
         AtomicFile::write($path, 'disposable overlapping recovery fixture');
         try {

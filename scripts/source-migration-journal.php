@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+/** CLI-only durable intent journal for a signed migration-bearing transition. */
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Database\Connection;
+use AdultCore\Release\MigrationActivationJournal;
+
+if (PHP_SAPI !== 'cli' || count($argv) !== 13
+    || !in_array($argv[1] ?? null, ['prepare', 'inspect', 'cancel'], true)) {
+    fwrite(STDERR, "Usage: php scripts/source-migration-journal.php prepare|inspect|cancel installed-root coordination-root previous-stage candidate-stage previous.zip previous.manifest.json previous.sig candidate.zip candidate.manifest.json candidate.sig trusted-public.pem < /private/lease-token\n");
+    exit(64);
+}
+
+try {
+    [, $action, $root, $coordination, $previousStage, $candidateStage,
+        $baselineZip, $baselineManifestPath, $baselineSignaturePath,
+        $candidateZip, $candidateManifestPath, $candidateSignaturePath,
+        $trustedKeyPath] = $argv;
+    $read = static function (string $path, int $limit): string {
+        $safe = static fn($metadata): bool => is_array($metadata)
+            && ($metadata['mode'] & 0170000) === 0100000
+            && ($metadata['mode'] & 0077) === 0
+            && $metadata['nlink'] === 1 && $metadata['size'] >= 1
+            && $metadata['size'] <= $limit;
+        $same = static function (array $left, array $right): bool {
+            foreach (['dev', 'ino', 'mode', 'nlink', 'size', 'mtime', 'ctime'] as $field) {
+                if ($left[$field] !== $right[$field]) return false;
+            }
+            return true;
+        };
+        clearstatcache(true, $path);
+        $before = @lstat($path);
+        if (!$safe($before)) {
+            throw new RuntimeException('Signed migration journal input is missing, linked, nonprivate or oversized.');
+        }
+        $handle = @fopen($path, 'rb');
+        if (!is_resource($handle)) {
+            throw new RuntimeException('Cannot open signed migration journal input.');
+        }
+        try {
+            $opened = fstat($handle);
+            if (!$safe($opened) || !$same($before, $opened)) {
+                throw new RuntimeException('Signed migration journal input changed before reading.');
+            }
+            $bytes = stream_get_contents($handle, $limit + 1);
+            $after = fstat($handle);
+            clearstatcache(true, $path);
+            $named = @lstat($path);
+            if (!$safe($after) || !$safe($named) || !$same($opened, $after)
+                || !$same($opened, $named) || !is_string($bytes)
+                || strlen($bytes) !== $opened['size']) {
+                throw new RuntimeException('Signed migration journal input changed during reading.');
+            }
+            return $bytes;
+        } finally {
+            fclose($handle);
+        }
+    };
+    $baselineManifest = $read($baselineManifestPath, 262144);
+    $baselineSignature = $read($baselineSignaturePath, 8192);
+    $candidateManifest = $read($candidateManifestPath, 262144);
+    $candidateSignature = $read($candidateSignaturePath, 8192);
+    $trustedKey = $read($trustedKeyPath, 8192);
+    $raw = stream_get_contents(STDIN, 66);
+    if (!is_string($raw) || !feof(STDIN)
+        || preg_match('/^([a-f0-9]{64})\n?$/D', $raw, $match) !== 1) {
+        throw new RuntimeException('Lease token required via STDIN.');
+    }
+    $report = MigrationActivationJournal::manage(
+        $action, $root, $coordination, $match[1], Connection::open($root),
+        $previousStage, $candidateStage,
+        $baselineZip, $baselineManifest, $baselineSignature,
+        $candidateZip, $candidateManifest, $candidateSignature, $trustedKey
+    );
+    echo json_encode(
+        $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+    ), "\n";
+    fwrite(STDERR, $action === 'cancel'
+        ? "Clean migration intent cancelled; source maintenance and source journal remain active.\n"
+        : "Durable migration intent only; no candidate PHP or SQL executed and no source activation authorized.\n");
+} catch (Throwable $error) {
+    fwrite(STDERR, 'Source migration journal REFUSED: '.$error->getMessage()."\n");
+    exit(1);
+}

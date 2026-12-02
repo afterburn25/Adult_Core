@@ -17,8 +17,10 @@ use AdultCore\Release\InstalledMigrationLedger;
 use AdultCore\Release\SignedCandidateDbContract;
 use AdultCore\Release\SignedMigrationRegistry;
 use AdultCore\Release\DisposableMigrationRehearsal;
+use AdultCore\Release\MigrationActivationJournal;
 use AdultCore\Release\SourceArchive;
 use AdultCore\Release\SourceStage;
+use AdultCore\Release\SourceTransitionJournal;
 use AdultCore\Release\SourceUpdatePreflight;
 use AdultCore\Release\SourceOperationLease;
 use AdultCore\Release\SourceUpdateMaintenance;
@@ -3785,6 +3787,168 @@ PHP;
             ||$review['migrations_executed']!==false){
             throw new RuntimeException('Signed DB preflight failed to identify unapplied candidate migration.');
         }
+
+        // Bind the exact signed migration plan to the existing source lease,
+        // maintenance marker, source transition receipt and clean live ledger
+        // before any candidate method can ever be eligible to run.
+        $journalBaseline=$runtimeOld;
+        $journalBaseline[SignedCandidateDbContract::CONTRACT_PATH]=
+            $dbPolicy(2,['missing_base_id']);
+        $journalBaseline['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
+        $journalCandidate=$journalBaseline;
+        $journalCandidate['VERSION']=$syntheticCandidateVersion."\n";
+        $journalCandidate[SignedCandidateDbContract::CONTRACT_PATH]=
+            $dbPolicy(3,['missing_base_id','planned_next_id']);
+        $journalCandidate['src/Fixture/PlannedNextMigration.php']=$plannedMigration;
+        $journalCandidate['src/Fixture/PlannedMigrationDependency.php']=$plannedDependency;
+        $journalCandidate[SignedMigrationRegistry::REGISTRY_PATH]=
+            $newSource[SignedMigrationRegistry::REGISTRY_PATH];
+        $pack($oldZip,$journalBaseline);
+        $pack($newZip,$journalCandidate);
+        $oldManifest=SourceArchive::manifestJson($oldZip);
+        $newManifest=SourceArchive::manifestJson($newZip);
+        $signedOld=$signSource($oldManifest);
+        $signedNew=$signSource($newManifest);
+        if(!is_dir($root.'/src/Fixture')&&!mkdir($root.'/src/Fixture',0755,true)){
+            throw new RuntimeException('Cannot create installed migration fixture source directory.');
+        }
+        if(file_put_contents($root.'/src/Fixture/MissingBaseMigration.php',$historicalMigration)===false
+            ||file_put_contents($root.'/src/Database/release-schema-contract.json',
+                $journalBaseline[SignedCandidateDbContract::CONTRACT_PATH])===false){
+            throw new RuntimeException('Cannot materialize signed migration journal baseline.');
+        }
+        $journalPreviousStage=$signedDbTmp.'/journal-previous-stage';
+        $journalCandidateStage=$signedDbTmp.'/journal-candidate-stage';
+        SourceStage::prepare($root,$oldZip,$oldManifest,$signedOld,$publicKey,$journalPreviousStage);
+        SourceStage::prepare($root,$newZip,$newManifest,$signedNew,$publicKey,$journalCandidateStage);
+        $journalCoordination=$signedDbTmp.'/journal-coordination';
+        if(!mkdir($journalCoordination,0700)){
+            throw new RuntimeException('Cannot prepare migration journal coordination fixture.');
+        }
+        $journalLease=SourceOperationLease::acquire($root,$journalCoordination);
+        $journalToken=$journalLease['release_token'];
+        $journal=static fn(string $action,string $token)=>MigrationActivationJournal::manage(
+            $action,$root,$journalCoordination,$token,$pdo,
+            $journalPreviousStage,$journalCandidateStage,
+            $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
+        );
+        $rejectJournal=static function(callable $operation,string $message):void{
+            try{$operation();}catch(RuntimeException){return;}
+            throw new RuntimeException($message);
+        };
+        try{
+            SourceUpdateMaintenance::begin($root,$journalCoordination,$journalToken);
+            try{
+                SourceTransitionJournal::review(
+                    'prepare',$root,$journalCoordination,$journalToken,
+                    $journalPreviousStage,$journalCandidateStage,
+                    $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
+                );
+                $other=Connection::open($root);
+                $busy=\AdultCore\Database\ProvisioningLock::acquire($other);
+                try{
+                    $rejectJournal(static fn()=>$journal('prepare',$journalToken),
+                        'Migration intent ignored cooperating database-lock contention.');
+                    $busy->assertHeld();
+                }finally{$busy->release();$other=null;}
+                $prepared=$journal('prepare',$journalToken);
+                if($prepared['state']!=='prepared_no_database_writes'
+                    ||$prepared['migration_ids']!==['planned_next_id']
+                    ||$prepared['source_transition_journal_authenticated']!==true
+                    ||$prepared['signed_migration_plan_authenticated']!==true
+                    ||$prepared['owned_source_maintenance_verified']!==true
+                    ||$prepared['cooperating_database_lock_held']!==true
+                    ||$prepared['migration_intent_durably_recorded']!==true
+                    ||$prepared['database_migrations_executed']!==false
+                    ||$prepared['database_execution_authorized']!==false
+                    ||$prepared['source_activation_authorized']!==false
+                    ||$prepared['power_loss_recovery_verified']!==false
+                    ||$prepared['production_ready']!==false
+                    ||!is_file($root.'/storage/.source-migration-journal')
+                    ||(fileperms($root.'/storage/.source-migration-journal')&0777)!==0600){
+                    throw new RuntimeException('Durable signed migration intent evidence is invalid.');
+                }
+                $rejectJournal(static fn()=>$journal('inspect',str_repeat('0',64)),
+                    'Wrong lease token inspected a migration intent.');
+                $inspected=$journal('inspect',$journalToken);
+                if($inspected['migration_plan_sha256']!==$prepared['migration_plan_sha256']
+                    ||$inspected['source_transition_journal_sha256']!==
+                        $prepared['source_transition_journal_sha256']
+                    ||$inspected['baseline_migration_ledger_sha256']!==
+                        $prepared['baseline_migration_ledger_sha256']){
+                    throw new RuntimeException('Migration journal durable readback changed its signed plan.');
+                }
+                foreach([
+                    'old.manifest.json'=>$oldManifest,'old.manifest.sig'=>$signedOld,
+                    'next.manifest.json'=>$newManifest,'next.manifest.sig'=>$signedNew,
+                    'publisher.pem'=>$publicKey,'journal-token'=>$journalToken."\n",
+                ] as $filename=>$bytes){
+                    $path=$signedDbTmp.'/'.$filename;
+                    if(file_put_contents($path,$bytes)===false||!chmod($path,0600)){
+                        throw new RuntimeException('Cannot create migration journal CLI input.');
+                    }
+                }
+                $journalCli=escapeshellarg(PHP_BINARY).' '
+                    .escapeshellarg(dirname(__DIR__).'/scripts/source-migration-journal.php').' inspect '
+                    .implode(' ',array_map('escapeshellarg',[
+                        $root,$journalCoordination,$journalPreviousStage,$journalCandidateStage,
+                        $oldZip,$signedDbTmp.'/old.manifest.json',$signedDbTmp.'/old.manifest.sig',
+                        $newZip,$signedDbTmp.'/next.manifest.json',$signedDbTmp.'/next.manifest.sig',
+                        $signedDbTmp.'/publisher.pem',
+                    ])).' < '.escapeshellarg($signedDbTmp.'/journal-token').' 2>&1';
+                $journalCliOutput=[];
+                exec($journalCli,$journalCliOutput,$journalCliExit);
+                if($journalCliExit!==0
+                    ||!str_contains(implode("\n",$journalCliOutput),
+                        '"migration_intent_durably_recorded": true')
+                    ||!str_contains(implode("\n",$journalCliOutput),
+                        '"database_execution_authorized": false')){
+                    throw new RuntimeException('Migration journal CLI did not authenticate durable intent.');
+                }
+                unlink($signedDbTmp.'/journal-token');
+                $cancelled=$journal('cancel',$journalToken);
+                if($cancelled['state']!=='cancelled_without_database_writes'
+                    ||$cancelled['migration_journal_removed']!==true
+                    ||file_exists($root.'/storage/.source-migration-journal')){
+                    throw new RuntimeException('Clean migration intent cancellation failed.');
+                }
+                SourceTransitionJournal::review(
+                    'cancel',$root,$journalCoordination,$journalToken,
+                    $journalPreviousStage,$journalCandidateStage,
+                    $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
+                );
+                // Any unexplained journal-shaped object remains a global
+                // fail-closed maintenance blocker, even without valid JSON.
+                file_put_contents($root.'/storage/.source-migration-journal',"incomplete\n");
+                chmod($root.'/storage/.source-migration-journal',0600);
+                $rejectJournal(
+                    static fn()=>SourceUpdateMaintenance::end(
+                        $root,$journalCoordination,$journalToken
+                    ),
+                    'Source maintenance reopened over a migration recovery marker.'
+                );
+                $rejectJournal(
+                    static fn()=>SourceOperationLease::release(
+                        $root,$journalCoordination,$journalToken
+                    ),
+                    'Source lease released over a migration recovery marker.'
+                );
+                unlink($root.'/storage/.source-migration-journal');
+            }finally{
+                if(file_exists($root.'/storage/.source-migration-journal')){
+                    unlink($root.'/storage/.source-migration-journal');
+                }
+                if(file_exists($root.'/storage/.source-transition-journal')){
+                    SourceTransitionJournal::review(
+                        'cancel',$root,$journalCoordination,$journalToken,
+                        $journalPreviousStage,$journalCandidateStage,
+                        $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
+                    );
+                }
+                SourceUpdateMaintenance::end($root,$journalCoordination,$journalToken);
+            }
+        }finally{SourceOperationLease::release($root,$journalCoordination,$journalToken);}
+
         try{
             DisposableMigrationRehearsal::rehearse(
                 $root,$pdo,'WRONG_CONFIRMATION',$oldZip,$oldManifest,$signedOld,
@@ -4034,7 +4198,8 @@ PHP;
     $operator=SourceHttpRequestLock::exclusive($root);
     try{$rejectEditionRecovery();}finally{fclose($operator);}
     foreach(['.license-update-pending','.backup-restore-pending',
-        '.backup-maintenance','.source-update-maintenance'] as $otherMarker){
+        '.backup-maintenance','.source-update-maintenance','.source-transition-journal',
+        '.source-migration-journal'] as $otherMarker){
         $other=$root.'/storage/'.$otherMarker;
         \AdultCore\Installer\AtomicFile::write($other,'disposable overlapping recovery');
         try{$rejectEditionRecovery();}finally{unlink($other);}

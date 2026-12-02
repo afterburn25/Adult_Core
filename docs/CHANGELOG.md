@@ -1,3 +1,12 @@
+## Durable signed migration intent before DDL (development) — 2026-12-02
+
+- Added a mode-0600, MAC-authenticated and fsynced migration activation journal that binds the exact source-transition receipt, signed ordered migration protocol, clean installed ledger, table inventory and selected database while the owned maintenance barrier and cooperating database mutex are held.
+- Added CLI `prepare`, `inspect` and clean cancellation plus fail-closed integration with HTTP installation gates, Pro receipt admission, source-maintenance exit, source-lease release and overlapping console recovery.
+- Real MySQL/MariaDB acceptance constructs independently signed migration-bearing releases, proves database-lock contention, exact durable readback and CLI parity, and confirms no candidate PHP or SQL executes.
+- This is a pre-execution recovery anchor only. Live journal advancement, migration execution, crash/power-loss rollback, independent writer quiescence, source activation and real-host certification remain open; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Fresh migration-state verification after worker loss (development) — 2026-12-02
 
 - Split signed migration verification into independently launchable isolated `verify_forward` and `verify_rollback` worker phases.

@@ -193,6 +193,10 @@ final class SourceUpdateMaintenance
             || is_link($root . '/storage/.source-transition-journal')) {
             throw new RuntimeException('Prepared source transaction journal requires verified cancellation before reopening.');
         }
+        if (file_exists($root . '/storage/.source-migration-journal')
+            || is_link($root . '/storage/.source-migration-journal')) {
+            throw new RuntimeException('Prepared database migration journal requires verified recovery before reopening.');
+        }
         if (!unlink($path)) {
             throw new RuntimeException('Could not safely remove private source maintenance marker.');
         }
