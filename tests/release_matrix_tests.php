@@ -65,8 +65,9 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private four-SKU sta
     || $report['workstreams'][7]['status']!=='incomplete'
     || !str_contains($report['workstreams'][6]['implemented'],'extension settings migration')
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
-    || !str_contains($report['workstreams'][8]['remaining'],'Actual atomic live source activation')
-    || !str_contains($report['workstreams'][8]['remaining'],'independent writer/Pro worker quiescence')
+    || !str_contains($report['workstreams'][8]['implemented'],'finalize an independently reverified complete candidate')
+    || !str_contains($report['workstreams'][8]['remaining'],'General executable source activation')
+    || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'
     || $report['open_count']!==10) {
     throw new RuntimeException('Release workstreams must distinguish merged local coverage from the open production acceptance gap.');

@@ -1,3 +1,9 @@
+## Current Gate 9 static-only finalization boundary — 2026-12-01
+
+`finalize-static-transition` is permitted only after the existing restricted static executor has produced the exact signed complete candidate with VERSION last. Preserve reauthentication of both archives/stages, deterministic plan, unchanged application/database contract, owned lease/maintenance and exact prepared receipt. Finalization removes only the journal; maintenance must remain until explicit operator end. Never expand this path to PHP, JavaScript, config, removals or schema-sensitive changes, and never claim DB rollback, external serving/worker quiescence or production readiness. All ten gates remain open.
+
+---
+
 ## Current Gate 6 creator-video supervisor/drain boundary — 2026-12-01
 
 All shipped creator-video processing and stale recovery must retain `CreatorVideoWorkerLifecycle::begin()` across the complete operation. Preserve the stable owner-private lock, fail-closed verified drain marker and the distinction between `drain_requested` and lock-proven `local_worker_quiesced`. Never report queued jobs, DB writers, other Pro workers, remote nodes or production readiness as quiesced. Do not delete/replace the persistent lock. Resume may remove only a valid marker while the lifetime lock is free. The systemd examples are templates requiring real VPS review and acceptance. Google Drive remains disallowed for this adult-media use under its current policy; require a content-permitted provider. All ten gates remain open.

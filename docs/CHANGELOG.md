@@ -1,3 +1,11 @@
+## Restricted static-only source finalization (development) — 2026-12-01
+
+- Added `finalize-static-transition` after the existing one-step signed static forward/reverse executor.
+- Finalization accepts only the complete exact candidate with VERSION last, an unchanged application/database contract, the owned maintenance lease, explicit static-serving-stop acknowledgment and the original authenticated journal receipt.
+- It removes only the prepared receipt; source maintenance and the operator lease remain active until separate explicit end/release commands. Baseline, partial, executable, wrong-token and altered-receipt cases refuse.
+- Disposable signed transition coverage repeats the full static update, finalizes it, reopens only afterward and verifies customer license/config bytes are unchanged.
+- Database migrations/rollback, executable source activation, independent writer/worker/static-server drain and production readiness remain false. Gate 9 and all ten commercial gates remain open.
+
 ## Local creator-video supervisor and drain lifecycle (development) — 2026-12-01
 
 - Added an owner-private creator-video lifetime lock held across each complete processing or stale-recovery invocation; overlapping cooperating executions fail closed.

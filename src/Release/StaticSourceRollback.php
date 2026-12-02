@@ -8,7 +8,8 @@ use RuntimeException;
 /**
  * Narrow operator-only forward and inverse for an authenticated static-asset transition.
  * Called by SourceTransitionJournal under the exclusive local source guard.
- * The signed prepared receipt remains until the baseline is reverified.
+ * The signed prepared receipt remains until the baseline is reverified for
+ * cancellation or a complete static candidate is independently finalized.
  * No PHP, JavaScript, database, config, installer or customer data mutation.
  */
 final class StaticSourceRollback
