@@ -1408,11 +1408,40 @@ final class MigrationActivationJournal
                 $worker, $requestPath,
             ];
             $null = '/dev/null';
-            $process = proc_open($command, [
+            $descriptors = [
                 0 => ['pipe', 'r'],
                 1 => ['pipe', 'w'],
                 2 => ['file', $null, 'ab'],
-            ], $pipes, null, null, ['bypass_shell' => true]);
+            ];
+            $descriptorPaths = glob('/proc/self/fd/[0-9]*');
+            if (!is_array($descriptorPaths)) {
+                throw new RuntimeException('Cannot inventory inherited migration-worker descriptors.');
+            }
+            $inheritedCount = 0;
+            foreach ($descriptorPaths as $descriptorPath) {
+                $descriptor = (int) basename($descriptorPath);
+                if ($descriptor <= 2) {
+                    continue;
+                }
+                $descriptorTarget = @readlink($descriptorPath);
+                if (!is_string($descriptorTarget)) {
+                    continue;
+                }
+                if ($descriptor > 4096) {
+                    throw new RuntimeException('Migration-worker inherited descriptor number is unsafe.');
+                }
+                if (++$inheritedCount > 128) {
+                    throw new RuntimeException('Migration-worker inherited descriptor bound exceeded.');
+                }
+                // proc_open maps each stable parent descriptor to /dev/null
+                // in the child before exec. This prevents the child from
+                // retaining the parent's PDO socket or request-lock flock.
+                $descriptors[$descriptor] = ['file', $null, 'r'];
+            }
+            ksort($descriptors);
+            $process = proc_open(
+                $command, $descriptors, $pipes, null, null, ['bypass_shell' => true]
+            );
             if (!is_resource($process)
                 || !isset($pipes[0], $pipes[1])
                 || !is_resource($pipes[0]) || !is_resource($pipes[1])) {

@@ -47,6 +47,9 @@ single-link file, fsynced with its directory, read back exactly, and bound to
 the exact journal SHA-256 and lease-token MAC. Each non-root Linux worker owns
 the separate connection-scoped
 `adult_core_journaled_migration_worker_v1` MySQL mutex for its lifetime. A
+verified `/proc/self/fd` inventory replaces every inherited descriptor above
+stderr with `/dev/null` before exec, so the child cannot retain the parent's
+PDO/provisioning socket or local source-request flock. The
 two-way startup handshake reports readiness only after mutex ownership, and
 candidate code cannot load until the same parent sends `GO` and closes the
 authorization pipe. Parent loss before that release makes the child exit
