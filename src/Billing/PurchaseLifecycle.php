@@ -17,7 +17,7 @@ final class PurchaseLifecycle
 {
     public function __construct(private readonly PDO $pdo) {}
 
-    /** Explicit additive provisioning only; not yet wired into site setup. */
+    /** Explicit additive provisioning; installation alone does not enable checkout. */
     public static function migrate(PDO $pdo): void
     {
         if ($pdo->inTransaction()) throw new RuntimeException('Purchase schema requires an idle connection.');

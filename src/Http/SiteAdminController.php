@@ -40,6 +40,7 @@ use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Billing\BillingSchema;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
@@ -250,6 +251,7 @@ final class SiteAdminController
             CreatorTakedownAppealSchema::migrate($pdo);
             VerificationSchema::migrate($pdo);
             PerformerConsentScopeSchema::migrate($pdo);
+            BillingSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -302,6 +304,7 @@ final class SiteAdminController
             'Creator takedown notices and appeals'=>CreatorTakedownAppealSchema::VERSION,
             'Signed verification receipts'=>VerificationSchema::VERSION,
             'Exact-media performer consent scopes'=>PerformerConsentScopeSchema::VERSION,
+            'Verified billing lifecycle storage'=>BillingSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

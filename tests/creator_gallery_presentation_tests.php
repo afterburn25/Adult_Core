@@ -67,7 +67,7 @@ $check(strpos($html,'/media/8')<strpos($html,'/media/3')
     'authorized renderer preserves supplied order, cover cue and HTML escaping');
 $check(str_contains($setup,'CreatorGalleryPresentationSchema::migrate($pdo)')
     &&str_contains($health,'CreatorGalleryPresentationSchema::VERSION')
-    &&($contract['revision']??null)===13
+    &&($contract['revision']??null)===14
     &&($contract['declared_migrations'][9]??null)===CreatorGalleryPresentationSchema::VERSION,
     'setup, health and current signed contract retain m32');
 
