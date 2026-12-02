@@ -266,7 +266,7 @@ try{
         'Forged candidate publisher signature refused');
 
     $check(json_decode((string)file_get_contents($repo.'/src/Database/release-schema-contract.json'),true)
-        ===json_decode($contract(10,[
+        ===json_decode($contract(11,[
             'm23_creator_private_media_intake_v1',
             'm24_creator_takedown_cases_v1',
             'm25_signed_media_scan_publication_v1',
