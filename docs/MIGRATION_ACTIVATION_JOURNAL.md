@@ -33,7 +33,11 @@ intent/committed/fresh-verifier sequence in reverse and reaches
 an intent state, recovery retries the method only when its primary verifier is
 false and the opposite verifier proves the clean starting state. A
 committed-unverified method is never rerun. If neither verifier succeeds, the
-journal remains ambiguous for reviewed operator handling. `abort-forward`
+journal durably enters `forward_ambiguous_partial_ddl` or
+`rollback_ambiguous_partial_ddl`; no migration method is eligible from either
+quarantine state. After an externally reviewed repair, `reclassify-ambiguity`
+runs both signed verifiers and no mutation method. It leaves the quarantine in
+place if neither succeeds and refuses if both succeed. `abort-forward`
 first accepts an already restored state or explicitly attempts the signed
 inverse without ever treating a missing ledger row as proof that DDL did not
 partially commit.
@@ -103,9 +107,12 @@ php scripts/source-migration-journal.php forward-one \
 ```
 
 This proves the repository's separate before-worker and live-child parent-loss
-boundaries; it does not close Gate 9. A genuinely partial DDL result for which
-neither signed verifier succeeds still requires a reviewed operator policy,
-and no committed-unverified method is automatically retried. Separate OS
+boundaries plus a fail-closed partial-DDL quarantine; it does not close Gate 9.
+The shipped operator procedure in `PARTIAL_DDL_RECOVERY.md` requires preserved
+evidence, isolated rehearsal and two-person approval before any external repair,
+but the software cannot certify that review. No committed-unverified method is
+automatically retried. Separate OS
 identity/network confinement, independent writer/worker quiescence,
 coordinated source activation, storage power-loss behavior, real cPanel/VPS
-restore drills and independent operational certification remain unproven.
+restore and partial-DDL drills, and independent operational certification remain
+unproven.
