@@ -59,6 +59,8 @@ use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
 use AdultCore\Creator\CreatorEvidenceRetentionSchema;
 use AdultCore\Creator\CreatorEvidenceRetention;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\EmailConfirmations;
@@ -1160,6 +1162,8 @@ try {
     CreatorVideoRegistrationSchema::migrate($pdo);
     CreatorEvidenceRetentionSchema::migrate($pdo);
     CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);
     if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version='m23_creator_private_media_intake_v1'")->fetchColumn()!==1
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_content'")->fetchColumn()!==1) {
@@ -1212,6 +1216,12 @@ try {
         || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
             WHERE table_schema=DATABASE() AND table_name='ac_creator_evidence_holds'")->fetchColumn()!==1) {
         throw new RuntimeException('Creator evidence-retention hold ledger was not installed idempotently.');
+    }
+    if ((int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+            WHERE version='m32_creator_gallery_presentation_v1'")->fetchColumn()!==1
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN ('ac_creator_gallery_revisions','ac_creator_gallery_items')")->fetchColumn()!==2) {
+        throw new RuntimeException('Creator gallery-presentation ledgers were not installed idempotently.');
     }
     $moderatorRepo=new ModerationRepository($pdo);
     $moderatorDraft=$moderatorRepo->createDraft('Moderator review-only draft',$moderatorId);
@@ -1951,6 +1961,65 @@ try {
         || $videoIntake->pendingPage()['items']!==[]) {
         throw new RuntimeException('Creator video review created delivery media or incorrect retained states.');
     }
+    // Creator gallery presentation is an append-only, exact-media-set owner
+    // decision. It controls display order/cover/descriptions but never review.
+    $galleryDraftId=$creators->saveDraft((int)$member['id'],null,null,
+        'Gallery presentation fixture','A complete creator gallery presentation revision fixture.');
+    $textReview->submit((int)$member['id'],$galleryDraftId,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Creator presentation content','draft','private','pending',1,1,UTC_TIMESTAMP())");
+    $galleryContentId=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$galleryDraftId,$galleryContentId]);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','pending'),(?,?,'image/jpeg','approved')")->execute([
+            $galleryContentId,bin2hex(random_bytes(20)),$galleryContentId,bin2hex(random_bytes(20)),
+        ]);
+    $galleryMedia=array_map('intval',$pdo->query("SELECT id FROM ac_media
+        WHERE content_id={$galleryContentId} ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN));
+    $galleryPresentation=new CreatorGalleryPresentation($pdo);
+    try{
+        $galleryPresentation->save($galleryContentId,$moderatorId,[
+            ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'First protected scene'],
+            ['media_id'=>$galleryMedia[1],'position'=>2,'description'=>'Second protected scene'],
+        ],$galleryMedia[0],'Moderator must not control creator presentation.');
+        throw new RuntimeException('Moderator saved a creator gallery presentation.');
+    }catch(RuntimeException $e){if($e->getMessage()==='Moderator saved a creator gallery presentation.')throw $e;}
+    try{
+        $galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+            ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'Incomplete protected scene'],
+        ],$galleryMedia[0],'Incomplete media set must be refused.');
+        throw new RuntimeException('Incomplete gallery presentation was saved.');
+    }catch(RuntimeException $e){if($e->getMessage()==='Incomplete gallery presentation was saved.')throw $e;}
+    $revisionOne=$galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+        ['media_id'=>$galleryMedia[1],'position'=>1,'description'=>'Cover <scene> & context'],
+        ['media_id'=>$galleryMedia[0],'position'=>2,'description'=>'Following protected scene'],
+    ],$galleryMedia[1],'Owner selected complete order, cover and accessible descriptions.');
+    $current=$galleryPresentation->requireCurrent($galleryContentId,$galleryMedia);
+    $revisionTwo=$galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+        ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'Revised opening protected scene'],
+        ['media_id'=>$galleryMedia[1],'position'=>2,'description'=>'Revised cover context scene'],
+    ],$galleryMedia[1],'Owner retained a second complete presentation revision.');
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/webp','pending')")->execute([$galleryContentId,bin2hex(random_bytes(20))]);
+    $galleryMedia[]=(int)$pdo->lastInsertId();$staleRefused=false;
+    try{$galleryPresentation->requireCurrent($galleryContentId,$galleryMedia);}
+    catch(RuntimeException $e){$staleRefused=$e->getMessage()==='Creator gallery presentation is incomplete or stale.';}
+    $revisionThree=$galleryPresentation->save($galleryContentId,(int)$valid['id'],[
+        ['media_id'=>$galleryMedia[0],'position'=>1,'description'=>'Complete first protected scene'],
+        ['media_id'=>$galleryMedia[1],'position'=>2,'description'=>'Complete selected cover scene'],
+        ['media_id'=>$galleryMedia[2],'position'=>3,'description'=>'Complete final protected scene'],
+    ],$galleryMedia[1],'Owner updated the presentation after the exact media set changed.');
+    if($revisionOne!==1||$revisionTwo!==2||$revisionThree!==3||!$staleRefused
+        ||array_column($current,'media_id')!==[$galleryMedia[1],$galleryMedia[0]]
+        ||!$current[0]['is_cover']||$current[0]['description']!=='Cover <scene> & context'
+        ||(int)$pdo->query("SELECT COUNT(*) FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId}")->fetchColumn()!==3
+        ||(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE content_id={$galleryContentId}
+            AND action='creator_gallery_presentation_saved'")->fetchColumn()!==3) {
+        throw new RuntimeException('Creator gallery presentation did not preserve exact ordered revision history.');
+    }
     // Creator-owned whole-content takedown is immediate and can only move
     // toward retained quarantine or irreversible rejection.
     $takedownDraftId=$creators->saveDraft((int)$member['id'],null,null,
@@ -2584,6 +2653,12 @@ try {
     // Signed scanner evidence is tied to exact bytes, remains separate from
     // human review, and is rechecked transactionally at first publication.
     $scanDraft=$moderation->createDraft('Controlled scanned gallery',(int)$valid['id']);
+    $scanPlan=$creators->saveDraft((int)$member['id'],null,null,
+        'Controlled scanned gallery plan','A submitted creator plan for exact presentation and publication testing.');
+    $textReview->submit((int)$member['id'],$scanPlan,1);
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$scanPlan,$scanDraft]);
     $scanPerformers=$moderation->declarePerformers($scanDraft,(int)$valid['id'],1);
     $scanPerformer=$scanPerformers[0];
     $performerAge=['event_id'=>'scanpub_perf_age_001','claim_type'=>'performer_age',
@@ -2657,6 +2732,18 @@ try {
     } catch (RuntimeException $e) {
         if ($e->getMessage()==='Moderator published controlled content.') throw $e;
     }
+    $missingCreatorPresentationRefused=false;
+    try {
+        $moderation->publishDraft($scanDraft,(int)$valid['id'],'Controlled scanned gallery','members',
+            'Creator publication must wait for its complete presentation.',new PrivateMedia($root));
+    } catch (RuntimeException $e) {
+        $missingCreatorPresentationRefused=$e->getMessage()==='Creator gallery presentation is incomplete or stale.';
+    }
+    if(!$missingCreatorPresentationRefused)
+        throw new RuntimeException('Creator gallery did not fail closed on missing presentation.');
+    (new CreatorGalleryPresentation($pdo))->save($scanDraft,(int)$valid['id'],[[
+        'media_id'=>$scanMedia,'position'=>1,'description'=>'Controlled <cover> & protected scene',
+    ]],$scanMedia,'Owner selected the exact creator gallery presentation before publication.');
     $moderation->publishDraft($scanDraft,(int)$valid['id'],'Controlled scanned gallery','members',
         'Final owner review confirmed current scans, consent, reports and takedowns.',
         new PrivateMedia($root));
@@ -2665,9 +2752,19 @@ try {
     if ($scanState!==['status'=>'published','visibility'=>'members','review_status'=>'approved']
         || !$policy->canView((int)$member['id'],$scanDraft)
         || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
-            WHERE content_id={$scanDraft} AND action IN ('image_approved','performer_approved','content_published')")
-            ->fetchColumn()!==3) {
+            WHERE content_id={$scanDraft} AND action IN ('image_approved','performer_approved','creator_gallery_presentation_saved','content_published')")
+            ->fetchColumn()!==4) {
         throw new RuntimeException('Controlled first publication did not preserve required state and audit.');
+    }
+    $creatorDetail=(new MemberLibrary($pdo))->detail((int)$member['id'],$scanDraft);
+    $creatorHtml=is_array($creatorDetail)?MemberLibrary::renderDetail($creatorDetail):'';
+    if(!is_array($creatorDetail)||$creatorDetail['media']!==[[
+            'id'=>$scanMedia,'mime_type'=>'image/png',
+            'description'=>'Controlled <cover> & protected scene','is_cover'=>true,
+        ]]
+        ||!str_contains($creatorHtml,'Controlled &lt;cover&gt; &amp; protected scene')
+        ||str_contains($creatorHtml,'Controlled <cover>')) {
+        throw new RuntimeException('Authorized creator gallery did not retain ordered escaped presentation metadata.');
     }
 
     // A scanner error closes delivery but is not irreversible. Restoration
@@ -3672,7 +3769,7 @@ try {
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

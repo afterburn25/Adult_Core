@@ -1,3 +1,9 @@
+## Current Gate 5 creator gallery presentation boundary — 2026-12-01
+
+Additive m32 retains complete creator-owned gallery presentation revisions. Preserve active owner/admin `content.publish`, submitted-plan and no open/retained takedown checks; exact locked 1–40 media membership; contiguous positions; exactly one cover; bounded UTF-8 descriptions; append-only revisions/audit; and fail-closed publication, restoration and member-read validation. Never infer creator presentation from media IDs, silently fall back on stale metadata, mutate published presentation, or treat presentation as media/content approval. Signed DB contract revision is 11. Gate 5 and all ten commercial gates remain open.
+
+---
+
 ## Current Gate 9 static-only finalization boundary — 2026-12-01
 
 `finalize-static-transition` is permitted only after the existing restricted static executor has produced the exact signed complete candidate with VERSION last. Preserve reauthentication of both archives/stages, deterministic plan, unchanged application/database contract, owned lease/maintenance and exact prepared receipt. Finalization removes only the journal; maintenance must remain until explicit operator end. Never expand this path to PHP, JavaScript, config, removals or schema-sensitive changes, and never claim DB rollback, external serving/worker quiescence or production readiness. All ten gates remain open.

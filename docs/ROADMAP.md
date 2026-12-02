@@ -1,3 +1,9 @@
+## Gate 5 creator gallery presentation — development
+
+Additive m32 retains complete owner/admin presentation revisions for creator-owned galleries: exact media set, unique contiguous order, one cover and required accessible descriptions. First publication, quarantine restoration and authorized member detail reads fail closed when the latest revision is absent or stale. Disposable MySQL/MariaDB and encrypted restore evidence cover the internal lifecycle. Remaining Gate 5 work includes contracted scanner and verification providers, approved retention/notice/appeal policy, provider-aware disposition, real-host acceptance and independent signoff. Gate 5 and all ten gates remain open.
+
+---
+
 ## Gate 5/6 registered video quarantine restoration — development
 
 An already published registered HLS asset now fails closed when ordinary moderation or a report quarantines its parent: media returns to pending and authenticated approved-binding reads stop. A separate owner/admin re-review must reauthenticate the pending binding, current clean exact-manifest receipt and every retained output while refusing open reports and open/retained creator takedowns. That decision cannot restore content. Only the later locked restoration transaction may return the unchanged prior `members`/`paid` publication after rechecking the approved binding, m30 registration, terminal attempt/job, scan, complete performer roster, creator submission, reports, takedowns, tier, title and visibility. Remaining Gate 5/6 work is external: contracted scanner/verification providers, evidence retention/legal operations, production VPS worker/load/monitoring, Safari and real-host cross-browser acceptance, purchased-video download/payment lifecycle and independent signoff. Gates 5 and 6 remain open; all ten gates remain open.

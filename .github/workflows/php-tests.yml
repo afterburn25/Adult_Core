@@ -54,6 +54,8 @@ jobs:
         run: php tests/creator_takedown_tests.php
       - name: Creator evidence-retention hold boundaries
         run: php tests/creator_evidence_retention_tests.php
+      - name: Creator gallery presentation revision boundaries
+        run: php tests/creator_gallery_presentation_tests.php
       - name: Signed exact-byte media scanning and controlled publication
         run: php tests/media_scan_publication_tests.php
       - name: Private Pro creator video intake and review boundaries

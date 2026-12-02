@@ -46,6 +46,8 @@ use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
 use AdultCore\Creator\CreatorEvidenceRetentionSchema;
 use AdultCore\Creator\CreatorEvidenceRetention;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
@@ -301,6 +303,32 @@ try{
     CreatorVideoReviewSchema::migrate($pdo);
     CreatorVideoRegistrationSchema::migrate($pdo);
     CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);
+    $galleryDraftId=$creators->saveDraft($memberId,null,null,
+        'Recoverable gallery presentation','Retain this complete private gallery presentation through recovery.');
+    $review->submit($memberId,$galleryDraftId,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Recoverable gallery','draft','private','pending',1,1,UTC_TIMESTAMP())");
+    $galleryContentId=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$galleryDraftId,$galleryContentId]);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','approved'),(?,?,'image/jpeg','pending')")->execute([
+            $galleryContentId,bin2hex(random_bytes(20)),$galleryContentId,bin2hex(random_bytes(20)),
+        ]);
+    $galleryMedia=array_map('intval',$pdo->query("SELECT id FROM ac_media WHERE content_id={$galleryContentId} ORDER BY id")
+        ->fetchAll(PDO::FETCH_COLUMN));
+    (new CreatorGalleryPresentation($pdo))->save($galleryContentId,$ownerId,[
+        ['media_id'=>$galleryMedia[1],'position'=>1,'description'=>'Recoverable selected cover scene'],
+        ['media_id'=>$galleryMedia[0],'position'=>2,'description'=>'Recoverable second protected scene'],
+    ],$galleryMedia[1],'Retain exact gallery order, cover and descriptions through recovery.');
+    $beforeGalleryRevisions=$pdo->query("SELECT content_id,revision_number,actor_id,note,created_at
+        FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId} ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    $beforeGalleryItems=$pdo->query("SELECT i.media_id,i.display_position,i.cover_token,i.description
+        FROM ac_creator_gallery_items i JOIN ac_creator_gallery_revisions r ON r.id=i.revision_id
+        WHERE r.content_id={$galleryContentId} ORDER BY i.display_position")->fetchAll(PDO::FETCH_ASSOC);
     $pdo->exec("INSERT INTO ac_content
         (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
         VALUES ('Recoverable creator takedown','published','members','approved',1,0,UTC_TIMESTAMP())");
@@ -755,12 +783,22 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1')")->fetchColumn()===12,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1')")->fetchColumn()===13,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
-    verifyRecovery(count($restoredQueue)===1
-        && (int)$restoredQueue[0]['id']===$submittedDraftId,
+    $restoredQueueIds=array_map(static fn(array $row):int=>(int)$row['id'],$restoredQueue);sort($restoredQueueIds);
+    $expectedQueueIds=[$submittedDraftId,$galleryDraftId];sort($expectedQueueIds);
+    verifyRecovery($restoredQueueIds===$expectedQueueIds,
         'Private creator moderator queue is restored without public publication');
+    $afterGalleryRevisions=$pdo->query("SELECT content_id,revision_number,actor_id,note,created_at
+        FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId} ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    $afterGalleryItems=$pdo->query("SELECT i.media_id,i.display_position,i.cover_token,i.description
+        FROM ac_creator_gallery_items i JOIN ac_creator_gallery_revisions r ON r.id=i.revision_id
+        WHERE r.content_id={$galleryContentId} ORDER BY i.display_position")->fetchAll(PDO::FETCH_ASSOC);
+    verifyRecovery($afterGalleryRevisions===$beforeGalleryRevisions
+        &&$afterGalleryItems===$beforeGalleryItems
+        &&(new CreatorGalleryPresentation($pdo))->requireCurrent($galleryContentId,$galleryMedia)[0]['is_cover']===true,
+        'Complete ordered gallery presentation and selected cover survive encrypted recovery exactly');
     $afterTakedownRecovery=$pdo->query('SELECT creator_draft_id,content_id,requester_id,
         status,active_token,reason,resolution_note,resolver_id,created_at,resolved_at
         FROM ac_creator_takedown_cases ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);

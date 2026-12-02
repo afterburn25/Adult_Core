@@ -1,3 +1,11 @@
+## Gate 5 creator gallery presentation handoff — 2026-12-01
+
+Branch `feat/gate5-gallery-presentation` adds m32 append-only gallery revisions and items. Active owner/admin may save a complete exact-media-set order, one cover and required accessible descriptions only for a submitted creator plan whose content is a private pending draft or quarantined pending prior publication and has no open/retained takedown. Publication/restoration recheck the latest revision against the locked media set; member detail repeats the comparison and renders escaped metadata in retained order. Setup, health, signed DB contract revision 11, package inventory, focused tests, disposable MySQL/MariaDB lifecycle and encrypted recovery parity are updated. Gate 5/all ten gates remain open for providers, legal policy, hosts and independent acceptance.
+
+Local evidence: all 24 changed PHP files lint, and 23 related non-database boundary suites—including the new focused suite—pass. The Windows host cannot create the symlink fixtures required by `tests/run.php`, and its PHP build lacks OpenSSL/ext-zip; disposable MySQL/MariaDB, package and full workflow evidence must therefore come from GitHub CI before merge.
+
+---
+
 ## Gate 5/6 creator-video quarantine restoration handoff — 2026-12-01
 
 PR #198 (`feat/creator-video-quarantine-restoration`) extends prior-publication restoration to registered HLS without merging the safety decisions. Quarantine immediately moves video media to pending and closes approved binding reads. A protected owner/admin queue then reauthenticates the pending binding, fresh clean exact-manifest receipt and every retained output, refuses open/retained creator takedowns and open reports, and approves only the media while its parent stays quarantined. The final restoration action independently reauthenticates that approved video and locks/rechecks the identical registration, terminal job, scan, roster, report/takedown, tier, title, visibility and creator-plan state before `content_restored`. Focused checks pass locally; the real MySQL/FFmpeg scenario now covers publication, quarantine, retained-takedown refusal, renewed review and restoration in CI. All ten gates remain open pending external providers, real VPS/load and cross-browser evidence, legal/security review and commercial owner acceptance.

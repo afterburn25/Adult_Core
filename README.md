@@ -1,3 +1,9 @@
+## Creator gallery presentation revisions — Gate 5 development
+
+Creator-owned private drafts and quarantined prior publications now require an owner/admin-retained complete presentation before first publication or restoration: every retained media record appears exactly once, positions are contiguous, exactly one cover is selected and every item has an escaped accessible description. Additive m32 retains every presentation revision and audit; adding/removing media makes the latest revision stale and member reads fail closed. This never approves media or content. See `docs/CREATOR_GALLERY_PRESENTATION.md`. Gate 5 still requires approved providers/legal operations and real-host acceptance; all ten commercial gates remain open.
+
+---
+
 ## Restricted static-only source transition finalization — development
 
 Under an owned source-maintenance lease and explicit static-serving-stop acknowledgment, the journal can now finalize only a fully applied, independently reverified signed candidate containing restricted CSS/image changes and VERSION last. Finalization releases the authenticated prepared receipt but deliberately leaves maintenance active for an explicit operator reopen. Baseline/partial candidates, executable or database-contract changes, wrong leases and altered receipts are refused. This is not the general executable updater, database rollback, worker drain or real-host evidence required to close Gate 9; all ten gates remain open.

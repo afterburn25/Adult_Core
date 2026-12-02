@@ -1,3 +1,9 @@
+## Gate 5 — creator gallery presentation (development evidence)
+
+m32 retains complete creator-gallery presentation revisions with an exact media set, contiguous order, one cover and required accessible descriptions. Owner/admin save locks submitted plan, takedown, content and media state. First publication/restoration and member detail fail closed on missing/stale metadata; valid HTML follows the retained order and escapes descriptions. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved providers, legal retention/notice/appeal operations, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5/6 — controlled creator-video publication (development evidence)
 
 PRs #193–195 extend the retained m29 result through three deliberately separate decisions: m30 creates one crash-recoverable pending HLS media row and authenticated private binding; protected human media moderation rechecks the current clean exact manifest and every retained output; final first publication reauthenticates the approved binding and re-locks the identical registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. PR #198 adds equally separate post-quarantine video re-review and final restoration: quarantine closes approved binding reads immediately, renewed video approval leaves content quarantined, and only the final locked content decision reopens delivery. Real MySQL/FFmpeg CI covers the synthetic lifecycle. There is still no contracted scanner/verification/payment provider, real VPS worker/load acceptance, Safari evidence or independent legal/security signoff. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.

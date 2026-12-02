@@ -1,3 +1,9 @@
+## Creator gallery presentation — 2026-12-01
+
+After m32, the protected moderation dashboard lets only active owner/admin users append a complete presentation revision for submitted creator-owned private drafts or quarantined prior publications. Every retained media record must appear once with a unique contiguous position, one cover and a bounded accessible description. The save does not approve anything. First publication/restoration and member detail refuse a missing or stale latest revision; authorized rendering follows the retained order and escapes descriptions. See `docs/CREATOR_GALLERY_PRESENTATION.md`. External provider, legal and hosted acceptance remain open.
+
+---
+
 ## Quarantined publication re-review and restoration — 2026-12-01
 
 A gallery that was already published to `members` or `paid` visibility may be restored from quarantine only by an active owner/admin. Pending images appear in a separate private re-review queue and require a current exact-byte clean scan plus a renewed human decision. Registered HLS appears in its own queue and requires an authenticated pending binding, a fresh clean exact-manifest receipt and complete output re-verification; renewed approval still leaves the parent quarantined. Changed performer assertions likewise return to pending and require both assertions plus renewed human review. The final restoration action reauthenticates approved video bindings and rechecks the complete gallery and roster, registrations/terminal video jobs/scans, open reports, creator-plan submission, active or retained creator takedowns, tier state, expected title/visibility and actor permission under locks. Report closure, scanner callbacks, processing review and verification callbacks never restore. Rejected/private content and moderators are ineligible. This is not a legal appeal or externally accepted operation; Gate 5 remains open.
