@@ -29,6 +29,21 @@ Feature branches now run the PHP matrix through `pull_request` only; `push` is
 restricted to `main`, retaining exact-merged-main evidence without duplicating
 the same feature SHA and package installation concurrently.
 
+PR #229 merged at `ae810590fc0118ee862835ac3ee0dc8261cecde8` after its
+exact-head PHP workflow passed. The separate exact-main rendered-site workflow
+also passed, including Chromium and Firefox HLS playback. Exact-main PHP run
+46915186536 passed MariaDB and every step through the new ten-gate verifier,
+then its Ubuntu mirror downloaded only part of the 55.6 MB FFmpeg dependency
+set before the 600-second install bound. The follow-up CI branch centralizes
+the package setup, prefers Ubuntu's primary HTTPS archive over the observed
+slow Azure-local endpoint, retains Azure and security fallbacks, and bounds
+both update and install. Static FFmpeg 8.1 and 6.0.1 candidates downloaded
+quickly but were correctly rejected because the real Firefox fixture refused
+their generated HLS while Chromium accepted it; the workflow therefore keeps
+the runner-native Ubuntu codec build whose browser behavior is actually under
+acceptance. This is CI dependency reliability, not external acceptance
+evidence; the matrix remains 0/10.
+
 ---
 
 ## Crash-resumable candidate-finalization handoff — 2026-12-02

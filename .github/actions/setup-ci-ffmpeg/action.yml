@@ -1,0 +1,30 @@
+name: Set up bounded CI FFmpeg
+description: Install the runner-native Ubuntu FFmpeg package through a bounded primary-mirror path
+runs:
+  using: composite
+  steps:
+    - name: Install runner-native FFmpeg
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ ! -x /usr/bin/ffmpeg ]; then
+          # Hosted images route Ubuntu sources through this ordered list. The
+          # Azure-local endpoint was observed transferring one package for
+          # more than ten minutes while still making enough progress to avoid
+          # apt's idle timeout. Prefer Ubuntu's HTTPS archive, retain Azure and
+          # security as bounded fallbacks, and keep the accepted distro codec
+          # build rather than substituting a behaviorally different binary.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf '%s\t%s\n' \
+              'https://archive.ubuntu.com/ubuntu/' 'priority:1' \
+              'http://azure.archive.ubuntu.com/ubuntu/' 'priority:2' \
+              'https://security.ubuntu.com/ubuntu/' 'priority:3' \
+              | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          sudo timeout --signal=TERM --kill-after=5s 180s apt-get update
+          sudo timeout --signal=TERM --kill-after=5s 600s \
+            apt-get install -y --no-install-recommends ffmpeg
+        fi
+        test -x /usr/bin/ffmpeg
+        test -x /usr/bin/ffprobe
+        /usr/bin/ffmpeg -hide_banner -version
