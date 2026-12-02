@@ -16,6 +16,14 @@ Additive m28 turns a one-time m27 claim into exact normalized MP4, thumbnail and
 
 ---
 
+## Gate 6 local creator-video supervisor/drain boundary — development
+
+The one-job creator-video processor now owns a stable private lifetime lock across claim, FFmpeg, retained output publication and failure settlement. `scripts/creator-video-worker-lifecycle.php` creates a verified drain marker, distinguishes requested drain from lock-proven local quiescence, refuses unsafe marker removal and never reports queued jobs, SQL writers, external workers or production readiness as cleared. Hardened systemd service/timer examples provide a reviewable deployment starting point. CI tests active-drain races, idempotence, tamper refusal and CLI status. Real systemd/VPS operation, monitoring, forced-stop recovery, load/resource evidence, independent FFmpeg isolation review and complete DB/source/worker coordination remain open; no gate closes.
+
+The requested Google Drive integration is a requirements conflict, not an implementation backlog: current official Google Drive policy prohibits sexually explicit distribution and use as a CDN replacement. The owner must select a storage vendor whose contract permits the intended content and delivery, then provide real provider/security/load evidence. The existing private local/S3-compatible boundary does not certify any vendor account.
+
+---
+
 ## Gate 5/6 private creator video worker claims — development
 
 Additive m27 queues only an exact authorized Pro input and issues a console-only, one-time-token worker claim with bounded failure/requeue evidence. It cannot report success or create delivery media. m28 now consumes that claim into exact `pending_scan` outputs with interruption recovery; remaining work is scanner/human review, terminal result, private delivery binding and real VPS acceptance. Gates 5 and 6 remain open; all ten gates remain open.

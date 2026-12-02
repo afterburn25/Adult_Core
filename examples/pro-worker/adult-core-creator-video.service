@@ -1,0 +1,33 @@
+[Unit]
+Description=Adult Core creator video one-job processor
+Documentation=file:/srv/adult-core/docs/CREATOR_VIDEO_WORKER.md
+After=network-online.target mariadb.service
+Wants=network-online.target
+ConditionPathExists=!/srv/adult-core/storage/.creator-video-worker-drain.json
+
+[Service]
+Type=oneshot
+User=adult-core
+Group=adult-core
+WorkingDirectory=/srv/adult-core
+ExecStart=/usr/bin/php /srv/adult-core/scripts/process-creator-video.php --once
+UMask=0077
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadWritePaths=/srv/adult-core/storage
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
