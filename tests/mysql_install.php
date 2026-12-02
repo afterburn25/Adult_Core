@@ -16,6 +16,7 @@ use AdultCore\Database\Connection;
 use AdultCore\Release\InstalledMigrationLedger;
 use AdultCore\Release\SignedCandidateDbContract;
 use AdultCore\Release\SignedMigrationRegistry;
+use AdultCore\Release\DisposableMigrationRehearsal;
 use AdultCore\Release\SourceArchive;
 use AdultCore\Release\SourceStage;
 use AdultCore\Release\SourceUpdatePreflight;
@@ -3623,7 +3624,67 @@ try {
         // Independently signed previous source now declares an earlier
         // migration which is NOT in the real installed SQL ledger.
         $historicalMigration="<?php\n\ndeclare(strict_types=1);\nnamespace AdultCore\\Fixture;\nfinal class MissingBaseMigration { public static function migrate(\\PDO \$pdo): void {} }\n";
-        $plannedMigration="<?php\n\ndeclare(strict_types=1);\nnamespace AdultCore\\Fixture;\nfinal class PlannedNextMigration { public static function migrate(\\PDO \$pdo): void {} public static function verifyForward(\\PDO \$pdo): void {} public static function rollback(\\PDO \$pdo): void {} public static function verifyRollback(\\PDO \$pdo): void {} }\n";
+        $plannedMigration=<<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace AdultCore\Fixture;
+
+final class PlannedNextMigration
+{
+    public static function migrate(\PDO $pdo): void
+    {
+        if ($pdo->inTransaction()) {
+            throw new \RuntimeException('Synthetic migration requires an idle connection.');
+        }
+        $pdo->exec("CREATE TABLE ac_signed_migration_rehearsal_fixture (
+            id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+            note VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec("INSERT INTO ac_signed_migration_rehearsal_fixture(id,note)
+            VALUES (1,'authenticated-forward')");
+        $statement=$pdo->prepare(
+            'INSERT INTO ac_schema_migrations(version,applied_at) VALUES (?,UTC_TIMESTAMP())'
+        );
+        $statement->execute(['planned_next_id']);
+    }
+
+    public static function verifyForward(\PDO $pdo): void
+    {
+        $table=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")
+            ->fetchColumn();
+        $row=(int)$pdo->query("SELECT COUNT(*) FROM ac_signed_migration_rehearsal_fixture
+            WHERE id=1 AND note='authenticated-forward'")->fetchColumn();
+        $statement=$pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
+        $statement->execute(['planned_next_id']);
+        if ($table!==1 || $row!==1 || (int)$statement->fetchColumn()!==1) {
+            throw new \RuntimeException('Synthetic forward verification failed.');
+        }
+    }
+
+    public static function rollback(\PDO $pdo): void
+    {
+        $pdo->exec('DROP TABLE IF EXISTS ac_signed_migration_rehearsal_fixture');
+        $statement=$pdo->prepare('DELETE FROM ac_schema_migrations WHERE version=?');
+        $statement->execute(['planned_next_id']);
+    }
+
+    public static function verifyRollback(\PDO $pdo): void
+    {
+        $table=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")
+            ->fetchColumn();
+        $statement=$pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
+        $statement->execute(['planned_next_id']);
+        if ($table!==0 || (int)$statement->fetchColumn()!==0) {
+            throw new \RuntimeException('Synthetic rollback verification failed.');
+        }
+    }
+}
+PHP;
+        $plannedMigration.="\n";
         $sources[SignedCandidateDbContract::CONTRACT_PATH]=$dbPolicy(2,['missing_base_id']);
         $newSource[SignedCandidateDbContract::CONTRACT_PATH]=$dbPolicy(3,['missing_base_id','planned_next_id']);
         $sources['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
@@ -3641,7 +3702,8 @@ try {
                 [
                     'id'=>'planned_next_id','path'=>'src/Fixture/PlannedNextMigration.php',
                     'class'=>'AdultCore\\Fixture\\PlannedNextMigration',
-                    'sha256'=>hash('sha256',$plannedMigration),'forward'=>'migrate',
+                    'sha256'=>hash('sha256',str_replace("\r\n","\n",$plannedMigration)),
+                    'forward'=>'migrate',
                     'verify_forward'=>'verifyForward','rollback'=>'rollback',
                     'verify_rollback'=>'verifyRollback',
                 ],
@@ -3679,6 +3741,67 @@ try {
             ||$review['migration_ledger_stable_during_review']!==true
             ||$review['migrations_executed']!==false){
             throw new RuntimeException('Signed DB preflight failed to identify unapplied candidate migration.');
+        }
+        try{
+            DisposableMigrationRehearsal::rehearse(
+                $root,$pdo,'WRONG_CONFIRMATION',$oldZip,$oldManifest,$signedOld,
+                $newZip,$newManifest,$signedNew,$publicKey
+            );
+            throw new RuntimeException('Disposable migration rehearsal accepted a wrong confirmation.');
+        }catch(RuntimeException $e){
+            if($e->getMessage()==='Disposable migration rehearsal accepted a wrong confirmation.')throw $e;
+        }
+        $rehearsalDatabase=$pdo->query('SELECT DATABASE()')->fetchColumn();
+        if(!is_string($rehearsalDatabase)||$rehearsalDatabase===''){
+            throw new RuntimeException('Disposable rehearsal connection has no selected database.');
+        }
+        $rehearsalContender=new PDO(
+            "mysql:host={$host};port={$port};dbname={$rehearsalDatabase};charset=utf8mb4",$user,$pass,
+            [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]
+        );
+        $rehearsalBusy=\AdultCore\Database\ProvisioningLock::acquire($rehearsalContender);
+        try{
+            try{
+                DisposableMigrationRehearsal::rehearse(
+                    $root,$pdo,(string)getenv('AC_TEST_DB_CONFIRM'),$oldZip,$oldManifest,$signedOld,
+                    $newZip,$newManifest,$signedNew,$publicKey
+                );
+                throw new RuntimeException('Disposable migration rehearsal ignored database lock contention.');
+            }catch(RuntimeException $e){
+                if($e->getMessage()==='Disposable migration rehearsal ignored database lock contention.')throw $e;
+            }
+            $rehearsalBusy->assertHeld();
+        }finally{
+            $rehearsalBusy->release();
+            $rehearsalContender=null;
+        }
+        $rehearsal=DisposableMigrationRehearsal::rehearse(
+            $root,$pdo,(string)getenv('AC_TEST_DB_CONFIRM'),$oldZip,$oldManifest,$signedOld,
+            $newZip,$newManifest,$signedNew,$publicKey
+        );
+        if($rehearsal['migration_ids']!==['planned_next_id']
+            ||$rehearsal['signed_release_plan_authenticated']!==true
+            ||$rehearsal['installed_baseline_ledger_verified']!==true
+            ||$rehearsal['authenticated_candidate_sources_loaded']!==true
+            ||$rehearsal['forward_methods_executed']!==1
+            ||$rehearsal['forward_verification_methods_executed']!==1
+            ||$rehearsal['rollback_methods_executed']!==1
+            ||$rehearsal['rollback_verification_methods_executed']!==1
+            ||$rehearsal['exact_database_state_restored']!==true
+            ||$rehearsal['baseline_database_state_sha256']!==$rehearsal['restored_database_state_sha256']
+            ||$rehearsal['baseline_database_state_sha256']===$rehearsal['forward_database_state_sha256']
+            ||$rehearsal['disposable_migrations_executed']!==true
+            ||$rehearsal['candidate_dependency_process_isolated']!==false
+            ||$rehearsal['crash_recovery_verified']!==false
+            ||$rehearsal['independent_database_writers_quiesced']!==false
+            ||$rehearsal['source_activation_authorized']!==false
+            ||$rehearsal['production_ready']!==false
+            ||(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")
+                ->fetchColumn()!==0
+            ||(int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations
+                WHERE version='planned_next_id'")->fetchColumn()!==0){
+            throw new RuntimeException('Authenticated disposable migration rehearsal evidence is invalid.');
         }
         // A candidate-only migration appearing in the live ledger before
         // source transition must never be accepted as a clean baseline.
