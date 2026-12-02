@@ -14,7 +14,12 @@ use PDO;
 /** Default-deny private content authorization; never trust member-supplied tier IDs. */
 final class Entitlements
 {
-    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false, private readonly bool $requireVerifiedSubscriptions = false) {}
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly bool $allowVerifiedPurchases = false,
+        private readonly bool $requireVerifiedSubscriptions = false,
+        private readonly ?string $verifiedPurchaseProvider = null
+    ) {}
 
     public function canView(int $userId, int $contentId, ?DateTimeImmutable $now = null): bool
     {
@@ -57,13 +62,16 @@ final class Entitlements
             . 'AND (expires_at IS NULL OR expires_at > ?) LIMIT 1');
         $q->execute([$userId,$when,$when]);
         if (!$q->fetchColumn()) return false;
-        // Explicit internal opt-in only. No production HTTP caller enables
-        // this until an independently verified checkout/adapter is integrated.
-        // One-time purchase visibility is separate from paid membership tiers.
+        // Explicit provider-scoped opt-in only. The production caller remains
+        // default-off until a private approval record selects the independently
+        // reviewed provider namespace. One-time purchase visibility is separate
+        // from paid membership tiers.
         if ($record['visibility'] === 'purchase') {
             return $this->allowVerifiedPurchases && $record['tier_id'] === null
                 && (int)$record['requires_consent'] === 1
-                && (new PurchaseLifecycle($this->pdo))->hasPaidPurchase($userId,$contentId);
+                && (new PurchaseLifecycle($this->pdo))->hasPaidPurchase(
+                    $userId,$contentId,$this->verifiedPurchaseProvider
+                );
         }
         if ($record['visibility'] === 'members' && $record['tier_id'] === null) return true;
         if ($record['visibility'] !== 'paid' || $record['tier_id'] === null) return false;

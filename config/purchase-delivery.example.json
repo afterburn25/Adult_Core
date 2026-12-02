@@ -1,0 +1,7 @@
+{
+  "schema": "adult-core-purchase-delivery-v1",
+  "enabled": false,
+  "provider": "",
+  "approval_record_sha256": "",
+  "activated_at_utc": ""
+}

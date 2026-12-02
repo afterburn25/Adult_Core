@@ -1,3 +1,12 @@
+## Provider-scoped purchased MP4 production route — development — 2026-12-01
+
+- Registered the strict same-origin purchased-MP4 controller in the production front controller while keeping it empty-404 default-off behind a private exact activation record.
+- Scoped purchase entitlements and delivery to the selected provider namespace; added authorized gallery controls/scripts and repeated session, license, payment, safety, binding and byte-integrity checks for every bounded range.
+- Reworked installed Pro browser acceptance to use the real route and verify pending/paid/refund/retry/chargeback gallery and HTTP behavior without front-controller test injection.
+- Added policy/packaging coverage, a disabled example record and explicit exclusion of the real activation record from the release ZIP. No processor, checkout, customer charge or gate signoff was added; 10/10 commercial gates remain open.
+
+---
+
 ## Gate 10 incident-response runbook — development — 2026-12-01
 
 - Added a shipped operator runbook for severity declaration, trusted command, complete edge containment, Pro worker drain, evidence custody and category-specific privacy/content/payment/source/worker response.

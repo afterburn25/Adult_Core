@@ -1,3 +1,11 @@
+## Decision: register purchased delivery but keep provider trust owner-private — 2026-12-01
+
+Test-only front-controller injection could verify the range primitive but could not prove that the shipped site contained the intended route, gallery controls or revocation behavior. The production front controller therefore registers one fixed same-origin MP4 path. Activation is not a browser/admin toggle: a strict owner-private record names one reviewed provider namespace and the ledger query must match it exactly. Missing, malformed, linked, public or mutable records leave both purchased gallery discovery and download delivery off. Every request remains a bounded single range and repeats current session, license, payment, consent, moderation and binding authorization around exact-byte verification. The browser assembles only a complete verified object in memory after explicit user action and retains no partial download.
+
+This decision does not make the activation record payment evidence or provider approval. A reviewed official adapter must authenticate and project real purchase/refund/chargeback events, and real-host financial, security, browser and load acceptance remains required before any gate may close.
+
+---
+
 ## Decision: incident recovery is a new trust decision, not an availability shortcut — 2026-12-01
 
 A written runbook is useful only if it preserves the application's fail-closed boundaries during pressure. The shipped procedure therefore requires hosting-edge isolation when disclosure/source compromise is possible, because the local source-maintenance marker covers cooperating dynamic PHP only. It keeps unexplained markers and original evidence, separates Pro supervisor stop from the bounded application drain, routes provider/legal decisions to named external authorities and rebuilds on a clean host rather than declaring an in-place repair trusted. Publication, payments, licensing and workers reopen separately after category-specific reconciliation and independent review. The repository never stores site contacts/secrets and the document cannot count as an exercised incident control; Gate 10 still requires site-specific completion, real Lite/Pro drills and independent audit.

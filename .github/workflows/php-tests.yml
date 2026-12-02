@@ -48,6 +48,8 @@ jobs:
           /tmp/ac-wasm-test-venv/bin/python tests/pro_extension_wasm_tests.py
       - name: Advanced foundations (themes, billing inbox, Pro jobs)
         run: php tests/advanced_tests.php
+      - name: Purchased MP4 provider-scoped activation policy
+        run: php tests/purchase_delivery_policy_tests.php
       - name: Private creator media intake boundaries
         run: php tests/creator_media_tests.php
       - name: Restrictive creator takedown case lifecycle

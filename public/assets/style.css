@@ -3582,3 +3582,8 @@ body.visual-workspace-active{overflow:hidden}
 .member-library-video[data-private-hls] button{display:block;width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 .member-library-video[data-private-hls] [role=status]{min-height:2.8em;overflow-wrap:anywhere}
 .member-library-video[data-private-hls] button:focus-visible,.member-library-video[data-private-hls] video:focus-visible{outline:3px solid #c6b5ff;outline-offset:3px}
+.member-library-download [data-private-download]{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:10px;align-items:center;min-width:0}
+.member-library-download [data-private-download] button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.member-library-download [data-private-download] progress,.member-library-download [data-private-download] [role=status]{grid-column:1/-1;width:100%}
+.member-library-download [data-private-download] [role=status]{min-height:2.8em;overflow-wrap:anywhere}
+.member-library-download [data-private-download] button:focus-visible{outline:3px solid #c6b5ff;outline-offset:3px}

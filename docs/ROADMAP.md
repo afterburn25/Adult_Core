@@ -1,3 +1,11 @@
+## Gate 6 provider-scoped purchased MP4 delivery — development
+
+The same-origin production front controller now contains the strict purchased-MP4 range route instead of requiring a disposable test-only injection. It remains fail-closed behind an owner-private exact activation record naming one provider namespace. Authorized purchase galleries expose local bounded prepare/cancel/save controls; provider mismatch, pending/refunded/chargeback state, anonymous/stale sessions, consent or moderation loss, binding changes and malformed range requests deny without bytes or object metadata. Source-package inventory and installed Pro browser acceptance cover this wiring.
+
+This removes the route-registration implementation gap only. Gate 6 still requires an approved adult-content-compatible payment/refund adapter and real checkout lifecycle, content-permitted storage, actual VPS supervisor/drain/load evidence, Safari and real-host download/browser acceptance, security review and independent signoff. Gate 4 and Gate 8 retain their corresponding financial and experience blockers; all ten gates remain open.
+
+---
+
 ## Gate 10 incident-response procedure — development
 
 The release package now includes `docs/INCIDENT_RESPONSE.md`: an operator procedure for security/privacy/content-safety/payment/licensing/worker/availability incidents. It defines severity, full edge containment, separate Pro supervisor/drain controls, evidence custody, provider/legal escalation, clean-host recovery, independent reopening and a minimum exercise record. The canonical release matrix records this internal deliverable but stays blocked. Remaining Gate 10 work includes site-specific contacts and authorities, independently witnessed technical/tabletop exercises on real Lite/Pro environments, security/privacy/compliance/accessibility audits and every prior gate signoff. All ten gates remain open.

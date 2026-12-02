@@ -51,7 +51,11 @@ use Throwable;
 /** Registration and private account shell. Content is NEVER unlocked based on signup alone. */
 final class MemberController
 {
-    public function __construct(private readonly string $root,private readonly bool $enableVerifiedBilling=false) {}
+    public function __construct(
+        private readonly string $root,
+        private readonly bool $enableVerifiedBilling=false,
+        private readonly ?string $verifiedPurchaseProvider=null
+    ) {}
 
     public function handle(string $path, string $method): void
     {
@@ -180,18 +184,22 @@ final class MemberController
                 // The HLS HTTP route performs fresh checks on EVERY segment.
                 $videoEligible=null;
                 $licensed=(new LicenseManager($this->root))->config();
+                $purchasesEnabled=$this->verifiedPurchaseProvider!==null
+                    &&($licensed['edition']??null)==='pro';
                 if (($licensed['edition']??null)==='pro') {
                     $generation=MemberSession::generation();
                     if (is_int($generation)) {
                         $memberId=(int)$member['id'];
-                        $videoAccess=new PrivateVideoAccess($pdo);
+                        $videoAccess=new PrivateVideoAccess($pdo,$purchasesEnabled,false,
+                            $this->verifiedPurchaseProvider);
                         $bindings=new VideoAssetBinding($this->root,$pdo);
                         $videoEligible=static fn(int $assetId):bool =>
                             $videoAccess->authorize($memberId,$generation,$assetId)!==null
                             && $bindings->hasApprovedBinding($assetId);
                     }
                 }
-                $gallery=(new MemberLibrary($pdo))->detail((int)$member['id'],(int)$match[1],$videoEligible);
+                $gallery=(new MemberLibrary($pdo,$purchasesEnabled,false,
+                    $this->verifiedPurchaseProvider))->detail((int)$member['id'],(int)$match[1],$videoEligible);
                 if ($gallery===null) {
                     // An unauthorized, unapproved or missing item is the
                     // same external response: no gallery metadata disclosure.
@@ -199,14 +207,21 @@ final class MemberController
                 }
                 $hasVideo=false;
                 foreach($gallery['media'] as $asset)if($asset['mime_type']==='application/vnd.apple.mpegurl')$hasVideo=true;
-                $localPlayer=$hasVideo&&($licensed['edition']??null)==='pro'
+                $purchased=($gallery['visibility']??null)==='purchase';
+                $localPlayer=$hasVideo&&!$purchased&&($licensed['edition']??null)==='pro'
                     &&\AdultCore\Pro\HlsBrowserRuntime::read($this->root)!==null;
-                if($localPlayer){
-                    // Only this authorized gallery needs local MSE and same-origin fetch.
+                $privateDownloads=$hasVideo&&$purchased&&$purchasesEnabled;
+                if($localPlayer||$privateDownloads){
+                    // Only an authorized gallery loads its same-origin player
+                    // or bounded purchased-download controls.
                     header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-                    echo Layout::member('Private gallery',MemberLibrary::renderDetail($gallery,true),true);
+                    echo Layout::member('Private gallery',MemberLibrary::renderDetail(
+                        $gallery,$localPlayer,$purchasesEnabled
+                    ),$localPlayer,$privateDownloads);
                 }else{
-                    $this->view(200,'Private gallery',MemberLibrary::renderDetail($gallery));
+                    $this->view(200,'Private gallery',MemberLibrary::renderDetail(
+                        $gallery,false,$purchasesEnabled
+                    ));
                 }
                 return;
             }
@@ -214,11 +229,15 @@ final class MemberController
                 if ($method !== 'GET') { $this->denyMethod('GET'); return; }
                 $member = $this->member($accounts);
                 if ($member === null) { $this->redirect('/members/login'); return; }
-                $library = (new MemberLibrary($pdo))->visible((int)$member['id']);
+                $licensed=(new LicenseManager($this->root))->config();
+                $purchasesEnabled=$this->verifiedPurchaseProvider!==null
+                    &&($licensed['edition']??null)==='pro';
+                $library = (new MemberLibrary($pdo,$purchasesEnabled,false,
+                    $this->verifiedPurchaseProvider))->visible((int)$member['id']);
                 $this->view(200, 'Private member library',
                     '<p>Only approved content authorized for your account appears here. '
                     . 'Unverified or unpublished content is never listed.</p>'
-                    . MemberLibrary::render($library)
+                    . MemberLibrary::render($library,$purchasesEnabled)
                     . '<p><a href="/members">Back to your account</a></p>');
                 return;
             }

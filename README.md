@@ -1,3 +1,11 @@
+## Provider-scoped purchased MP4 route — Gate 6 development
+
+The Pro front controller now registers `/downloads/{asset}/video.mp4`, but the route returns an empty no-store 404 until an owner-private, exact `config/purchase-delivery.json` selects one reviewed provider namespace. An entitled purchased gallery then loads local prepare/cancel/save controls; each bounded byte range independently rechecks the current member session, signed Pro license, exact provider-scoped paid state, age/performer consent, moderation/reports and authenticated media binding before emitting bytes. Refunds and chargebacks remove the gallery and revoke the next range. See `docs/PRO_MEDIA_STORAGE.md`.
+
+This is production wiring around synthetic ledgers, not provider approval: no checkout or webhook adapter is connected, the activation record authenticates no payment, and no real processor/host/browser/load acceptance exists. Gates 4, 6, 8 and all ten commercial gates remain open.
+
+---
+
 ## Incident response runbook — Gate 10 development
 
 The unified source distribution now ships an owner/operator incident-response runbook covering severity declaration, full hosting-edge containment, Pro worker draining, evidence custody, category-specific provider escalation, clean-host recovery, independent reopen criteria and exercise records. It explicitly preserves fail-closed markers and distinguishes the dynamic PHP maintenance gate from complete host/network isolation. See `docs/INCIDENT_RESPONSE.md`. This is a prepared procedure, not proof of a real team, provider, host or auditor exercise; Gate 10 and all ten commercial gates remain open.

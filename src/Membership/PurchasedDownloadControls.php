@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AdultCore\Membership;
 
 /**
- * Internal markup for a trusted, already-authorized Pro purchase gallery.
- * This is not an entitlement check. No installed HTTP caller enables it.
- * Load the private MP4 assembly/control scripts only on an accepted route.
+ * Markup for a trusted, already-authorized Pro purchase gallery.
+ * This is not an entitlement check. The installed route and every range
+ * independently reauthorize; scripts load only on an accepted gallery.
  */
 final class PurchasedDownloadControls
 {
