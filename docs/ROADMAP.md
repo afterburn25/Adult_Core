@@ -1,6 +1,7 @@
 ## Commercial Gate 1 annual licensing expansion — development
 
 The single Adult_Core package now has six exact planned Cajun Web Pro contracts: Lite/Pro × one-time/monthly/annual. Code-side resolution, signed local state, same-edition term replacement, administrator presentation, staging audit and package-matrix work are in progress on `codex/gate1-adult-core-six-skus-20261201`. Remaining Gate 1 work is external and cross-repository: generic future-product policy attachment, variant/shared-release relationships, safe month/year/once switching, monthly and annual sandbox payment lifecycle, six real staging keys, package/install/upgrade evidence and independent security/commercial acceptance. Do not create live products, invent prices, charge cards, send customers, deploy or claim Gate 1 closed from simulator evidence.
+
 ---
 
 ## Gate 5/6 registered video quarantine restoration — development
