@@ -52,12 +52,20 @@ jobs:
         run: php tests/creator_media_tests.php
       - name: Restrictive creator takedown case lifecycle
         run: php tests/creator_takedown_tests.php
+      - name: Creator evidence-retention hold boundaries
+        run: php tests/creator_evidence_retention_tests.php
+      - name: Creator gallery presentation revision boundaries
+        run: php tests/creator_gallery_presentation_tests.php
+      - name: Creator takedown notice and appeal boundaries
+        run: php tests/creator_takedown_appeal_tests.php
       - name: Signed exact-byte media scanning and controlled publication
         run: php tests/media_scan_publication_tests.php
       - name: Private Pro creator video intake and review boundaries
         run: php tests/creator_video_tests.php
       - name: Private Pro creator video queue and worker claim boundaries
         run: php tests/creator_video_job_tests.php
+      - name: Creator video worker drain and local quiescence lifecycle
+        run: php tests/creator_video_worker_lifecycle_tests.php
       - name: Private Pro creator video processing-result boundaries
         run: php tests/creator_video_processing_tests.php
       - name: Signed creator video scan and owner-review boundaries
@@ -158,6 +166,10 @@ jobs:
         run: php tests/image_metadata_tests.php
       - name: Signed verification assertions and replay protection
         run: php tests/verification_tests.php
+      - name: Performer consent exact-media scope boundaries
+        run: php tests/performer_consent_scope_tests.php
+      - name: Installed default-off billing lifecycle schema boundaries
+        run: php tests/billing_schema_tests.php
       - name: Release manifest and encrypted snapshot authentication
         run: php tests/release_security_tests.php
       - name: Encrypted portable recovery integrity and unsafe-path tests

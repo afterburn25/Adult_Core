@@ -1,6 +1,41 @@
 ## Current commercial Gate 1 licensing boundary — 2026-12-01
 
 Adult_Core uses one universal package and recognizes exactly six product-bound Cajun Web Pro contracts: Lite/Pro × `once`/`month`/`year`. Preserve every existing SKU, key, signed receipt, installation, domain and database row. The verified key selects edition and term; never infer either from a suffix, price, host type or browser input. Annual billing remains generic Cajun Web Pro software-commerce behavior, not Adult_Core payment code. Same-edition key replacement may change term but never cancels the predecessor subscription; Lite→Pro remains the guarded edition-upgrade workflow. Keep real monthly and annual checkout, renewal, failed-payment, cancellation, paid-through restoration, switching and six-key staging acceptance open under Gate 1 until separately authorized merchant/host evidence exists. No price, live product, charge, message, deployment or second package is authorized.
+---
+
+## Current Gate 4 installed billing lifecycle boundary — 2026-12-01
+
+Additive m35 installs the existing provider-neutral billing ledgers through normal Admin Setup: verified-event replay protection, payment-identity ownership, one-time purchase attempts, subscription contracts/periods, member cancellation requests and cancellation dispatch reservations. Preserve default-off behavior, authenticated provider evidence before projection, fail-closed entitlements, irreversible terminal failures and reconciliation after ambiguous dispatch. Never add browser-callable trusted projections, embed processor credentials, enable checkout, or claim processor/financial acceptance. Signed DB contract revision is 14. Gate 4 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 3 exact-media performer consent boundary — 2026-12-01
+
+Additive m34 binds every new verified performer-consent assertion to its existing performer record, exact owning content and canonical current retained-media identity set. Preserve provider-signed scope, cross-provider monotonic ordering, content/performer match, revocation without a stale digest, fail-closed legacy migration, separate human approval and repeated publication/restoration/delivery checks. Never expose private storage identities or raw evidence, treat scope as byte scanning, self-issue provider consent, or claim legal/provider acceptance. Signed DB contract revision is 13. Gate 3 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 5 creator takedown notice and appeal boundary — 2026-12-01
+
+Additive m33 records one creator-visible notice for every resolved creator takedown and permits one retained owner-scoped appeal. Preserve atomic notice creation with restrictive case disposition; active local creator ownership; bounded private/escaped text; moderator-only uphold; owner/admin-only `review_granted`; and the rule that only a retained `quarantined / pending` case may enter separate renewed review. A review grant changes no case/content/media/performer/entitlement/delivery state and rejected content stays ineligible. Open/upheld retained cases remain restoration blockers. Never delete evidence, treat an appeal as restoration/publication, or claim approved jurisdictional policy. Signed DB contract revision is 12. Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 5 creator gallery presentation boundary — 2026-12-01
+
+Additive m32 retains complete creator-owned gallery presentation revisions. Preserve active owner/admin `content.publish`, submitted-plan and no open/retained takedown checks; exact locked 1–40 media membership; contiguous positions; exactly one cover; bounded UTF-8 descriptions; append-only revisions/audit; and fail-closed publication, restoration and member-read validation. Never infer creator presentation from media IDs, silently fall back on stale metadata, mutate published presentation, or treat presentation as media/content approval. Signed DB contract revision is 11. Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Current Gate 9 static-only finalization boundary — 2026-12-01
+
+`finalize-static-transition` is permitted only after the existing restricted static executor has produced the exact signed complete candidate with VERSION last. Preserve reauthentication of both archives/stages, deterministic plan, unchanged application/database contract, owned lease/maintenance and exact prepared receipt. Finalization removes only the journal; maintenance must remain until explicit operator end. Never expand this path to PHP, JavaScript, config, removals or schema-sensitive changes, and never claim DB rollback, external serving/worker quiescence or production readiness. All ten gates remain open.
+
+---
+
+## Current Gate 6 creator-video supervisor/drain boundary — 2026-12-01
+
+All shipped creator-video processing and stale recovery must retain `CreatorVideoWorkerLifecycle::begin()` across the complete operation. Preserve the stable owner-private lock, fail-closed verified drain marker and the distinction between `drain_requested` and lock-proven `local_worker_quiesced`. Never report queued jobs, DB writers, other Pro workers, remote nodes or production readiness as quiesced. Do not delete/replace the persistent lock. Resume may remove only a valid marker while the lifetime lock is free. The systemd examples are templates requiring real VPS review and acceptance. Google Drive remains disallowed for this adult-media use under its current policy; require a content-permitted provider. All ten gates remain open.
 
 ---
 
@@ -489,3 +524,6 @@ Read `docs/ROADMAP.md` and `docs/SESSION_HANDOFF.md` first. New theme CSS, membe
 **0.8.6.1-design-dev note:** Keep `ThemeCatalog::THEMES` at the four original IDs; never duplicate existing themes to show reference mockups. A theme can have no hero cutout. Background and gallery imagery in concept mockups is NOT automatically licensed or included in the live website. Do not expose private Design Studio images, remove installation locks, or weaken the member-media authorization gate.
 
 **0.8.6.3-license-dev:** Cajun Web Pro is the sole license authority (see `docs/CAJUN_WEB_PRO_LICENSING.md`). `SOFTWARE-ADULT-CORE` must be registered as a software product in Cajun_Web before real activation. Never ship `config/license.php` or `storage/license-cache.json`, never create a second license service. Tests use in-process fake vendor responses; real vendor API/hosted authorization remains unverified. Installation gates still run before the license guard, and loss of a valid license cannot unlock any feature route.
+## Current Gate 5 creator evidence-retention boundary — 2026-12-01
+
+Additive m31 records one active owner/admin evidence hold per creator-owned content record and retains every released hold plus moderation audit. Preserve the `content.publish` authority check, creator ownership lock, append-retained release history and the read-only blocker inventory. `assessment()` must always report external policy/jurisdiction unverified and erasure unauthorized. Never add an unlink/delete path or interpret hold release as deletion permission without approved legal policy, independent review and complete crash-safe storage operations. Signed DB contract revision is 10. Gate 5 and all ten gates remain open.

@@ -134,6 +134,10 @@ The journal CLI also accepts `inspect-interruption` with its existing signed bas
 
 Use the journal CLI action `rehearse-interruption` with the same signed inputs and lease. After authenticating the original receipt and observed prefix, the tool reconstructs that exact signed mixed runtime in a new private disposable directory, applies only its inverse operations, verifies the full baseline inventory, rechecks the real source and journal, and removes the temporary copy. No installed source or database writes occur. The result is rehearsal evidence, not automatic rollback or activation authorization.
 
+### Restricted static-only finalization
+
+The explicit `forward-static-step` and `rollback-static-step` actions mutate only signed flat CSS/image assets and VERSION under owned maintenance and an operator acknowledgment that static serving is stopped. After the exact complete VERSION-last candidate is observed, `finalize-static-transition` repeats all signed inventory, plan, stage, lease, maintenance, journal and unchanged application/database-contract checks before removing the prepared receipt. It never ends maintenance or releases the lease itself. This path refuses PHP, JavaScript, config, removed paths and schema-sensitive candidates and always reports database migration/rollback, independent serving/worker quiescence and production readiness false. See `docs/SIGNED_SOURCE_UPDATE_PREVIEW.md`.
+
 
 ## Joined preflight under owned maintenance
 

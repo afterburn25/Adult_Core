@@ -15,7 +15,8 @@ $check(str_contains($video,'public function pendingRestorationPage')
     &&str_contains($video,'public function restorationEligible')
     &&str_contains($video,"content_status']==='quarantined'")
     &&str_contains($video,"in_array(\$row['visibility'],['members','paid'],true)")
-    &&str_contains($video,"status IN ('open','retained')")
+    &&str_contains($video,"t.status='open'")
+    &&str_contains($video,"a.status<>'review_granted'")
     &&str_contains($video,"'quarantined_creator_video_approved'")
     &&str_contains($video,'hasPendingBinding')&&str_contains($video,'hasApprovedBinding'),
     'Quarantined registered video requires a renewed exact-evidence approval while delivery stays closed');

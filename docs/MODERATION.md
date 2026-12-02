@@ -1,3 +1,15 @@
+## Creator takedown notices and appeals — 2026-12-01
+
+After m33, every retained/rejected creator takedown disposition atomically creates one bounded creator-visible notice. The owning active creator may submit one private appeal. Moderators may uphold an appeal; only owner/admin may grant a separate renewed review, and only for a retained case whose content is still `quarantined / pending`. The grant changes no case, content, media, performer, entitlement or delivery state. It only stops that retained case from blocking later renewed review; final restoration remains a distinct owner/admin transaction with all current safeguards. Rejected content cannot use the path. All text is retained, bounded, private, escaped and audited. This is not approved legal notice/counter-notice, erasure, deadline or service policy. See `docs/CREATOR_TAKEDOWN_APPEALS.md`.
+
+---
+
+## Creator gallery presentation — 2026-12-01
+
+After m32, the protected moderation dashboard lets only active owner/admin users append a complete presentation revision for submitted creator-owned private drafts or quarantined prior publications. Every retained media record must appear once with a unique contiguous position, one cover and a bounded accessible description. The save does not approve anything. First publication/restoration and member detail refuse a missing or stale latest revision; authorized rendering follows the retained order and escapes descriptions. See `docs/CREATOR_GALLERY_PRESENTATION.md`. External provider, legal and hosted acceptance remain open.
+
+---
+
 ## Quarantined publication re-review and restoration — 2026-12-01
 
 A gallery that was already published to `members` or `paid` visibility may be restored from quarantine only by an active owner/admin. Pending images appear in a separate private re-review queue and require a current exact-byte clean scan plus a renewed human decision. Registered HLS appears in its own queue and requires an authenticated pending binding, a fresh clean exact-manifest receipt and complete output re-verification; renewed approval still leaves the parent quarantined. Changed performer assertions likewise return to pending and require both assertions plus renewed human review. The final restoration action reauthenticates approved video bindings and rechecks the complete gallery and roster, registrations/terminal video jobs/scans, open reports, creator-plan submission, active or retained creator takedowns, tier state, expected title/visibility and actor permission under locks. Report closure, scanner callbacks, processing review and verification callbacks never restore. Rejected/private content and moderators are ineligible. This is not a legal appeal or externally accepted operation; Gate 5 remains open.
@@ -57,3 +69,8 @@ The admin moderation form may declare the number of depicted performers on an un
 ## Tests
 
 `php tests/moderation_tests.php`, `php tests/creator_takedown_tests.php` and `php tests/media_scan_publication_tests.php` perform local validation, signed-envelope and permission checks. Disposable MySQL integration in `tests/mysql_install.php` checks migration idempotency, exact-byte scan replay/conflict/tampering, owner/admin versus moderator authority, performer completeness, first publication, infected-result quarantine, takedowns, reports and audits. Browser integration in `tests/mysql_http_auth.py` covers CSRF, escaped reasons, refusal of takedown restoration, retained disposition and protected queues. Local environments without `pdo_mysql` still require GitHub MySQL/MariaDB CI before database integration is considered passed.
+## Creator evidence-retention holds — 2026-12-01
+
+After m31, the moderation dashboard lists up to 100 recent creator-owned content records and any current evidence hold. Only an active owner/admin can place or release a hold. Database constraints permit one active hold per content record; release keeps the full original reason, actor and timestamps, records a separate release reason/actor/timestamp, and appends moderation audit. Moderators may view but cannot change holds.
+
+The separate read-only assessment inventories active holds, open reports, open/retained takedowns, media, performer records and retained video inputs. It always reports external policy and jurisdiction review as unverified and erasure as unauthorized. No file or database delete path exists. This is an operational safety boundary, not legal advice, a retention schedule, notice/counter-notice, appeal, or completed erasure workflow. Gate 5 remains open.

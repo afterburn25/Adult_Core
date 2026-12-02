@@ -1,3 +1,27 @@
+## Gate 4 — installed billing lifecycle storage (development evidence) — 2026-12-01
+
+m35 provisions the existing verified-event replay ledger, global payment-identity ownership, purchase attempts, subscription contracts/periods, member cancellation requests and one-shot dispatch reservations through normal Admin Setup. Focused source-contract, disposable MySQL/MariaDB, authenticated setup, signed migration, distribution and encrypted recovery tests cover installation and replay boundaries. This is synthetic provider-neutral evidence only: no processor, checkout, real money, refund, chargeback, settlement, host exercise or independent review is included. Gate 4 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — creator notice and appeal evidence — 2026-12-01
+
+m33 retains one creator-visible notice per resolved creator takedown and one ownership-scoped appeal. Atomic case/notice creation, bounded private input, moderator uphold, owner/admin-only renewed-review grant, rejected-content denial, unchanged delivery state and later restoration guards are covered by focused, disposable MySQL/MariaDB, authenticated HTTP and encrypted recovery tests. Existing case backfill uses generic disposition text instead of private historical notes. This is internal evidence only: approved legal/jurisdiction policy, deadlines and service proof, provider-aware disposition/erasure, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 5 — creator gallery presentation (development evidence)
+
+m32 retains complete creator-gallery presentation revisions with an exact media set, contiguous order, one cover and required accessible descriptions. Owner/admin save locks submitted plan, takedown, content and media state. First publication/restoration and member detail fail closed on missing/stale metadata; valid HTML follows the retained order and escapes descriptions. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved providers, legal retention/notice/appeal operations, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
+
+---
+
+## Gate 3 — exact-media performer consent scope (development evidence)
+
+Additive m34 stores one scope row beside each signed performer-consent event. Grants must name the performer record's owning content and the canonical current retained-media identity digest; revocation remains possible after the digest becomes stale. Legacy unscoped consent is returned to pending/quarantine. Owner/admin performer review, first publication, restoration and every entitlement check require the latest grant to match the current set. This is synthetic provider-neutral state-machine evidence only. A contracted provider, official signature adapter, approved jurisdictional policy, real identity/age/consent exercises and independent audit remain absent. Gate 3 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 5/6 — controlled creator-video publication (development evidence)
 
 PRs #193–195 extend the retained m29 result through three deliberately separate decisions: m30 creates one crash-recoverable pending HLS media row and authenticated private binding; protected human media moderation rechecks the current clean exact manifest and every retained output; final first publication reauthenticates the approved binding and re-locks the identical registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. PR #198 adds equally separate post-quarantine video re-review and final restoration: quarantine closes approved binding reads immediately, renewed video approval leaves content quarantined, and only the final locked content decision reopens delivery. Real MySQL/FFmpeg CI covers the synthetic lifecycle. There is still no contracted scanner/verification/payment provider, real VPS worker/load acceptance, Safari evidence or independent legal/security signoff. Gates 5 and 6 remain OPEN; all ten gates remain OPEN.
@@ -416,3 +440,12 @@ Gate 6 also includes the later verified private Pro video binding and internal e
 Gate 9 includes separately authenticated signed ZIPs, exact installed-source file/directory custody, private staging, offline full and partial interruption rehearsals with exact inverse validation (PRs #89–93), owner-private secret publication, and encrypted archive hardlink/parent custody enforced at the common stream boundary (PRs #94–96). These tests never perform live source activation; an in-process interrupted rehearsal is not a real power-loss recovery drill. Signed database contract review is not SQL migration rollback, and a private backup is not proof of offsite replication.
 
 **External acceptance remains mandatory:** one genuine CWP staging key for each of the six products and negative controls; monthly and annual sandbox lifecycle and plan-switch evidence; live Lite cPanel and Pro VPS host tests; approved payment and age/performer identity providers; independent security/privacy/compliance/accessibility review; real-host encrypted restore drill and offsite recovery key; complete source/DB/worker quiescence and crash-safe cutover/rollback; and explicit owner release approval. The matrix and \`scripts/release-check.php\` intentionally remain fail-closed at **10/10 open**.
+
+## Gate 6 worker lifecycle and storage-policy evidence — 2026-12-01
+
+The shipped creator-video CLI now has a stable owner-private lifetime lock, a durable fail-closed drain marker/status/resume command and reviewable hardened systemd one-job service/timer templates. Synthetic tests prove that drain request does not falsely report an active job as stopped, new cooperating invocations are refused, quiescence requires lock release and invalid markers cannot be resumed. This is a local application boundary only; the report permanently denies queued-job drain, DB quiescence, external-worker quiescence and production readiness. A real restricted VPS deployment with monitoring, crash/forced-stop drills, load measurements and independent FFmpeg/source/DB coordination remains mandatory.
+
+The default-off buyer-scoped purchase/refund/chargeback ledger and bounded verified MP4 range controller are existing implementation evidence, not a live checkout or registered production route. Gate 6 still needs an approved payment adapter and real download acceptance. Google Drive cannot be accepted for this product under its current sexually-explicit-content and CDN policies; the owner must select and contractually validate a content-permitted object store. No commercial gate is promoted: **10/10 remain open**.
+## Gate 5 — creator evidence-retention holds (development evidence)
+
+Additive m31 records one active owner/admin hold per creator-owned content record and retains release history plus transition audits. The protected moderation UI exposes the explicit hold boundary, while a read-only inventory counts holds, reports, blocking takedowns, media, performers and raw video inputs. It can never authorize erasure: external policy and jurisdictional review remain false. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved legal policy, notice/appeal handling, provider-aware crash-safe disposition and external acceptance remain absent. Gate 5 remains OPEN; all ten gates remain OPEN.

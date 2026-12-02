@@ -89,7 +89,7 @@ final class CajunWebClient
         foreach (self::PRODUCT_MAP as $sku => $product) {
             $answer = $this->validate($key, $domain, $sku);
             if ($answer === 'valid') {
-                if ($valid !== null) throw new \RuntimeException('License was authorized for multiple editions. Contact Cajun Web Pro.');
+                if ($valid !== null) throw new \RuntimeException('License was authorized for multiple products. Contact Cajun Web Pro.');
                 $valid = ['edition' => $product['edition'], 'term' => $product['term'], 'sku' => $sku];
             } elseif ($answer === 'transient') $transient = true;
         }

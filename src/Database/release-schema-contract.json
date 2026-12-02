@@ -1,7 +1,7 @@
 {
   "format": "adult-core-db-contract-v1",
   "family": "adult-core-mysql",
-  "revision": 9,
+  "revision": 14,
   "declared_migrations": [
     "m23_creator_private_media_intake_v1",
     "m24_creator_takedown_cases_v1",
@@ -10,6 +10,11 @@
     "m27_creator_video_job_claims_v1",
     "m28_creator_video_processing_results_v1",
     "m29_creator_video_scan_review_v1",
-    "m30_creator_video_delivery_registration_v1"
+    "m30_creator_video_delivery_registration_v1",
+    "m31_creator_evidence_retention_holds_v1",
+    "m32_creator_gallery_presentation_v1",
+    "m33_creator_takedown_notice_appeal_v1",
+    "m34_performer_consent_media_scope_v1",
+    "m35_verified_billing_lifecycle_v1"
   ]
 }

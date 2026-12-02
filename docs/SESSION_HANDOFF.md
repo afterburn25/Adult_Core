@@ -1,6 +1,37 @@
 ## Gate 1 annual software-license handoff — 2026-12-01
 
-Branch `codex/gate1-adult-core-six-skus-20261201` preserves implementation commit `2f7839f9f60fb97598dd3674acdf9332e18af268` and includes current main `541a56aabc8c5e14d3cdda0b02fa0790c8ebcd86` through reconciliation merge `c29d12a9241e62c34c230bedc90d588c580fa4b7`. It adds `SOFTWARE-ADULT-CORE-LITE-YEAR` and `SOFTWARE-ADULT-CORE-PRO-YEAR` to the existing explicit product map while preserving the four prior products and one universal installer. Exhaustive discovery grows from four to six requests; the staging probe uses seven non-retried controls and the offline reviewer requires six fresh v3 reports. Same-edition replacement covers month→year→once→month, and the Pro upgrade accepts an annual key without changing content or install identity. Cajun Web Pro already has generic year-term software enrollment/renewal mechanics; remaining future-product policy, variant/shared-release and atomic plan-switch work belongs there. Gate 1 remains open. Windows cannot execute the repository's Unix permission/symlink fixtures, so full Linux/MySQL/MariaDB hosted acceptance remains required.
+Branch `codex/gate1-adult-core-six-skus-20261201` preserves implementation commit `2f7839f9f60fb97598dd3674acdf9332e18af268` and incorporates current main `e2c68bd25156fc4899b4697dc5bde5f7405709ae`. It adds `SOFTWARE-ADULT-CORE-LITE-YEAR` and `SOFTWARE-ADULT-CORE-PRO-YEAR` to the existing explicit product map while preserving the four prior products and one universal installer. Exhaustive discovery grows from four to six requests; the staging probe uses seven non-retried controls and the offline reviewer requires six fresh v3 reports. Same-edition replacement covers month→year→once→month, and the Pro upgrade accepts an annual key without changing content or install identity. Cajun Web Pro already has generic year-term software enrollment/renewal mechanics; remaining future-product policy, variant/shared-release and atomic plan-switch work belongs there. Gate 1 remains open. Windows cannot execute the repository's Unix permission/symlink fixtures, so full Linux/MySQL/MariaDB hosted acceptance remains required.
+---
+
+## Gate 4 installed billing lifecycle handoff — 2026-12-01
+
+Branch `feat/gate4-installed-billing-schema` adds m35 after the current m34 contract. Normal Admin Setup now provisions the existing provider-neutral verified-event, payment-identity, purchase, subscription, cancellation-request and cancellation-dispatch ledgers; site health, signed DB contract revision 14, package inventory, authenticated setup and disposable recovery fixtures require the marker. Installation is default-off and introduces no processor, route, credential, checkout, price, membership or entitlement. Gate 4/all ten gates remain open for an approved adult-content-compatible processor, reviewed adapter, real financial/host exercises, operations and independent acceptance.
+
+Local evidence must include `tests/billing_schema_tests.php` plus affected source-contract suites. This Windows PHP build lacks ext-zip and cannot run the symlink-dependent aggregate suite; disposable MySQL/MariaDB, authenticated HTTP, package/signature and encrypted restore evidence must pass in GitHub CI before merge.
+
+---
+
+## Gate 3 exact-media performer consent scope handoff — 2026-12-01
+
+Branch `feat/gate3-performer-consent-scope` adds m34 after the original verification ledger and current m33 contract. New `performer_consent / verified` claims require the exact owning `content_id` and canonical current retained-media identity digest; revocation remains content-bound without requiring a stale digest. Migration does not bless legacy generic consent: it resets consent/human review and quarantines affected published content/media. Registry replay comparison retains scope atomically. Performer approval, publication, restoration and Entitlements all fail closed on absent/stale scope. Signed DB contract revision 13, setup/health, package inventory, focused tests and disposable fixtures are updated. Gate 3/all ten gates remain open for a contracted independently reviewed provider/official adapter, approved jurisdictional consent/withdrawal/retention policy, verified identity/age flows, real hosts and independent acceptance.
+
+Local evidence: `tests/verification_tests.php`, `tests/performer_consent_scope_tests.php` and related source-contract suites pass. The Windows host cannot run the symlink-dependent aggregate suite and lacks ext-zip; disposable MySQL/MariaDB, HTTP/video and package/signature evidence must pass in GitHub CI before merge.
+
+---
+
+## Gate 5 creator takedown notice/appeal handoff — 2026-12-01
+
+Branch `feat/gate5-creator-notice-appeal` adds m33 notices/appeals after m32. Every retained/rejected creator takedown disposition atomically writes one bounded creator-visible notice; migration backfill uses generic outcome text rather than private historical notes. The owning active creator may submit one appeal. Moderators may uphold; only owner/admin may grant separate renewed review for retained `quarantined / pending` content. That outcome changes no case/content/media/performer/entitlement/delivery state, while rejected content remains ineligible and final restoration retains all independent checks. Setup, health, signed DB contract revision 12, source inventory, focused tests, disposable SQL/browser lifecycle and encrypted recovery are updated. Gate 5/all ten gates remain open pending approved jurisdictional policy, providers, hosts and independent acceptance.
+
+Local evidence: focused non-database creator/media/video suites pass except package/signature suites unavailable on this Windows PHP build because ext-zip is absent. `tests/run.php` remains blocked locally by Windows symlink privilege. Disposable MySQL/MariaDB, authenticated HTTP and encrypted restore evidence must pass in GitHub CI before merge.
+
+---
+
+## Gate 5 creator gallery presentation handoff — 2026-12-01
+
+Branch `feat/gate5-gallery-presentation` adds m32 append-only gallery revisions and items. Active owner/admin may save a complete exact-media-set order, one cover and required accessible descriptions only for a submitted creator plan whose content is a private pending draft or quarantined pending prior publication and has no open/retained takedown. Publication/restoration recheck the latest revision against the locked media set; member detail repeats the comparison and renders escaped metadata in retained order. Setup, health, signed DB contract revision 11, package inventory, focused tests, disposable MySQL/MariaDB lifecycle and encrypted recovery parity are updated. Gate 5/all ten gates remain open for providers, legal policy, hosts and independent acceptance.
+
+Local evidence: all 24 changed PHP files lint, and 23 related non-database boundary suites—including the new focused suite—pass. The Windows host cannot create the symlink fixtures required by `tests/run.php`, and its PHP build lacks OpenSSL/ext-zip; disposable MySQL/MariaDB, package and full workflow evidence must therefore come from GitHub CI before merge.
 
 ---
 
@@ -1386,6 +1417,23 @@ All signed receipt audits, including token-owned source maintenance snapshots, n
 
 The trusted offline preflight CLI accepts `--inspect-interruption` instead of `--verify-installed-db`. It authenticates both source archives and the private candidate stage, reconstructs the deterministic VERSION-last plan, and recognizes only an unchanged baseline, a strictly ordered partial prefix, or the full candidate inventory. Missing baseline files, unknown bytes, unsigned paths and out-of-order operations are refused. The inverse review order is descriptive only; the report explicitly denies journal authentication, external writer quiescence, database rollback and activation. Disposable signed integration tests exercise every prefix and negative cases. Run from a trusted separate checkout, not the interrupted site. All ten launch gates remain open.
 
+## 2026-12-01 — Creator-video local supervisor/drain implementation
+
+`src/Creator/CreatorVideoWorkerLifecycle.php` now serializes every shipped creator-video processing and stale-recovery invocation on a stable owner-private lifetime lock. `scripts/creator-video-worker-lifecycle.php` can request a durable fail-closed drain, report a redacted status and resume only after the lock is free and the exact marker remains valid. `examples/pro-worker/` supplies hardened one-job systemd service/timer starting points; `docs/CREATOR_VIDEO_WORKER.md` documents the required stop → drain → inactive/local-quiesced → maintenance → resume sequence. Focused tests cover active work, marker races, idempotence, tamper refusal and CLI schema. Package inventory and CI include the new artifacts.
+
+Release tracking now distinguishes existing internal purchased-video primitives from production activation: a default-off synthetic purchase/refund/chargeback ledger and bounded verified MP4 range controller already exist, but the route is intentionally unregistered and no approved payment adapter provisions it. Google Drive is recorded as a policy conflict because its current official policy prohibits this adult distribution/CDN use; the owner must choose a content-permitted object store. Actual systemd/VPS evidence, complete worker/DB quiescence, provider activation, security/load/Safari acceptance and all ten commercial gates remain open.
+
+PR #199 merged as `699960cfd6944bd7597d2dc6a7f33b53c044f6d4`. Exact merged main passed PHP/MariaDB/source-package/FFmpeg/MySQL/Chromium/encrypted-restore run `46785316827` and rendered-site run `46785316817`. The earlier source commit `c1d5e614070abc5167f0f5e9bf6897ee2b7682fe` also passed PR run `46782667960`; one prior PR runner was cancelled only after its FFmpeg step stalled, then the rerun succeeded.
+
+## 2026-12-01 — Restricted static-only transition finalization
+
+`SourceTransitionJournal::review('finalize-static-transition', ...)` now completes only the existing narrow signed static executor after all CSS/image/VERSION operations are applied in order and the complete candidate is independently observed. It reauthenticates the old/new archives, both stages, deterministic plan, unchanged application/database contract, owned lease/maintenance marker and exact private receipt. It then removes only the receipt and returns with maintenance retained. Separate operator maintenance end and lease release are required before reopen. Baseline/partial candidates, missing stop acknowledgment, wrong token, executable/schema changes and altered receipts refuse.
+
+`tests/signed_runtime_preflight_tests.php` repeats a complete static transition, rejects premature/unauthorized finalization, finalizes the VERSION-last candidate, ends maintenance/releases the lease and verifies candidate static bytes plus unchanged customer configuration. Local execution requires ext-zip/OpenSSL and therefore awaits GitHub CI in this environment. General executable updates, database migration/rollback, independent serving/DB/worker quiescence, real-host drill and Gate 9 remain open; formal status stays 0/10 closed.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Gate 5 creator evidence-retention handoff — 2026-12-01
+
+Branch `feat/creator-evidence-retention-holds` adds m31 `ac_creator_evidence_holds`, `CreatorEvidenceRetention`, Site setup/health/package inventory and protected moderation controls. Only active owner/admin actors can place or release a hold; one active hold is enforced per creator-owned content record, release retains the original record and both transitions append generic audits. `assessment()` counts local evidence blockers but hard-codes external policy/jurisdiction verification and erasure permission to false. Focused tests plus disposable MySQL/MariaDB and encrypted restore regressions cover idempotency, authority, duplicate refusal, audit and recovery. There is no deletion path or legal policy. Gate 5 and all ten gates remain open.

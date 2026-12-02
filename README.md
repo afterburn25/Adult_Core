@@ -1,3 +1,41 @@
+## Installed verified-billing foundations — Gate 4 development
+
+Additive m35 now provisions the provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers through normal Admin Setup and requires them in site health. Installation remains default-off: it adds no checkout, credentials, webhook route, membership, price, refund, settlement or entitlement. See `docs/BILLING_FOUNDATIONS.md`. Gate 4 still requires an approved adult-content-compatible processor, reviewed official adapter, real payment/refund/chargeback/settlement exercises, operations and independent acceptance; all ten commercial gates remain open.
+
+---
+
+## Exact-media performer consent scope — Gate 3 development
+
+Additive m34 now requires an independently signed performer-consent grant to name the performer record's exact content and the canonical current retained-media identity set. Changed media invalidates the scope; performer review, first publication, restoration and every member delivery check fail closed until a newer provider assertion and the separate human/final decisions are completed. Legacy unscoped consent is deliberately returned to pending/quarantine during migration. This is an internal provider-neutral boundary, not a contracted provider or legal approval. See `docs/PERFORMER_CONSENT_SCOPE.md`; Gate 3 and all ten commercial gates remain open.
+
+---
+
+## Creator takedown notices and appeals — Gate 5 development
+
+Resolved creator-requested whole-content takedowns now atomically retain a bounded creator-visible notice. The owning active local creator may submit one private appeal; moderators may uphold it, while only an owner/admin may grant a separate renewed review for retained content that is still quarantined and pending. A review grant changes no case, content, media, performer, entitlement or delivery state; rejected content remains ineligible, and final restoration still rechecks every existing safety boundary. See `docs/CREATOR_TAKEDOWN_APPEALS.md`. Approved jurisdictional policy, providers, real-host operations and independent acceptance remain missing, so Gate 5 and all ten commercial gates remain open.
+
+---
+
+## Creator gallery presentation revisions — Gate 5 development
+
+Creator-owned private drafts and quarantined prior publications now require an owner/admin-retained complete presentation before first publication or restoration: every retained media record appears exactly once, positions are contiguous, exactly one cover is selected and every item has an escaped accessible description. Additive m32 retains every presentation revision and audit; adding/removing media makes the latest revision stale and member reads fail closed. This never approves media or content. See `docs/CREATOR_GALLERY_PRESENTATION.md`. Gate 5 still requires approved providers/legal operations and real-host acceptance; all ten commercial gates remain open.
+
+---
+
+## Restricted static-only source transition finalization — development
+
+Under an owned source-maintenance lease and explicit static-serving-stop acknowledgment, the journal can now finalize only a fully applied, independently reverified signed candidate containing restricted CSS/image changes and VERSION last. Finalization releases the authenticated prepared receipt but deliberately leaves maintenance active for an explicit operator reopen. Baseline/partial candidates, executable or database-contract changes, wrong leases and altered receipts are refused. This is not the general executable updater, database rollback, worker drain or real-host evidence required to close Gate 9; all ten gates remain open.
+
+---
+
+## Creator video worker lifecycle remains local evidence — 2026-12-01
+
+Every shipped creator-video processing/recovery invocation now holds one owner-private lifetime lock. The lifecycle CLI can publish a fail-closed drain marker, report whether the cooperating local worker lock is still active, and resume only after verified local quiescence. Reviewable hardened systemd one-job service/timer examples are included for a future Pro VPS deployment. This does not stop database writers, remote processes or other job families and is not a real-VPS acceptance result. See `docs/CREATOR_VIDEO_WORKER.md`. Gate 6 and all ten commercial gates remain open.
+
+Google Drive is not a valid Adult Core media target: its current official abuse policy prohibits distributing sexually explicit material and rejects Drive as a CDN replacement. Gate 6 now records the required owner decision as selection and acceptance of a content-permitted object store; it does not propose evading provider terms.
+
+---
+
 ## Creator video scan and owner-review result remains non-deliverable — 2026-12-01
 
 Additive m29 accepts a bounded HTTPS/HMAC scanner decision only for the exact authenticated m28 output manifest, re-verifying the normalized MP4, thumbnail and every HLS object before retaining an immutable receipt. A clean result advances only to `pending_review`; an active owner/admin must separately recheck the current plan, content, exact outputs and fresh clean receipt before recording a terminal processing result. Scanner infrastructure cannot approve the result, and even an approved result creates no `ac_media`, delivery, entitlement or publication. See `docs/CREATOR_VIDEO_PROCESSING.md`. Gates 5 and 6 remain open; all ten gates remain open.
@@ -344,3 +382,6 @@ Source commit [`bb06da70cfcfce2e18b012c139a0cf37f37980c0`](https://github.com/af
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Creator evidence-retention holds (Gate 5 development)
+
+After additive m31, an active owner/admin can place one explicit evidence hold on any creator-owned content record. The hold and later release reason remain in private history and moderation audit. A read-only assessment inventories holds, open reports, blocking takedowns, media, performers and raw video inputs, but deliberately reports external policy and jurisdiction review as unverified and erasure as unauthorized. There is no automatic retention deadline, unlink, record deletion or legal determination. See `docs/CREATOR_EVIDENCE_RETENTION.md`. Gate 5 and all ten commercial gates remain open.

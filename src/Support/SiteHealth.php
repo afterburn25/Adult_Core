@@ -34,9 +34,14 @@ use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
+use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Billing\BillingSchema;
 use PDO;
 
 /**
@@ -101,10 +106,15 @@ final class SiteHealth
             CreatorVideoProcessingSchema::VERSION,
             CreatorVideoReviewSchema::VERSION,
             CreatorVideoRegistrationSchema::VERSION,
+            CreatorEvidenceRetentionSchema::VERSION,
+            CreatorGalleryPresentationSchema::VERSION,
+            CreatorTakedownAppealSchema::VERSION,
             DesignSchema::VERSION,
             CutoutPlacement::VERSION,HighlightSchema::VERSION,
             AdminMfaSchema::VERSION,StaffSchema::VERSION,
             VerificationSchema::VERSION,
+            PerformerConsentScopeSchema::VERSION,
+            BillingSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);

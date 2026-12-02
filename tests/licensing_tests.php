@@ -94,7 +94,7 @@ $duplicate = new CajunWebClient(static function (string $body) use (&$probes): a
     ], JSON_THROW_ON_ERROR)];
 });
 try { $duplicate->resolve($key, $domain); $ambiguous = false; }
-catch (RuntimeException $error) { $ambiguous = str_contains($error->getMessage(), 'multiple editions'); }
+catch (RuntimeException $error) { $ambiguous = str_contains($error->getMessage(), 'multiple products'); }
 $check('Ambiguous multiple authorized SKUs fail closed', $ambiguous);
 $proOnPosition=array_search(CajunWebClient::SKU_PRO_ONCE,array_keys($products),true);
 $check('Ambiguous key stops discovery as soon as second authorization is found',

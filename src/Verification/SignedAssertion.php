@@ -13,7 +13,7 @@ use RuntimeException;
  */
 final class SignedAssertion
 {
-    /** @return array{event_id:string,claim_type:string,subject_id:int,decision:string,reference:string,occurred_at:int} */
+    /** @return array<string,mixed> */
     public static function verify(string $body, string $unixTimestamp, string $signature, string $hexSecret, ?int $now = null): array
     {
         $now ??= time();
@@ -29,15 +29,26 @@ final class SignedAssertion
         }
         try { $claim = json_decode($body, true, 16, JSON_THROW_ON_ERROR); }
         catch (\JsonException) { throw new RuntimeException('Invalid verification assertion.'); }
-        if (!is_array($claim) || array_is_list($claim) || count($claim) !== 6
-            || array_diff(array_keys($claim), ['event_id','claim_type','subject_id','decision','reference','occurred_at']) !== []
+        $claimType=is_array($claim)?($claim['claim_type']??null):null;
+        $decision=is_array($claim)?($claim['decision']??null):null;
+        $keys=['event_id','claim_type','subject_id','decision','reference','occurred_at'];
+        if($claimType==='performer_consent'){
+            $keys[]='content_id';
+            if($decision==='verified')$keys[]='media_set_sha256';
+        }
+        if (!is_array($claim) || array_is_list($claim) || count($claim) !== count($keys)
+            || array_diff(array_keys($claim),$keys) !== []
             || !is_string($claim['event_id'] ?? null) || preg_match('/^[A-Za-z0-9_-]{8,120}$/D', $claim['event_id']) !== 1
             || !in_array($claim['claim_type'] ?? null, ['member_age','performer_age','performer_consent'], true)
             || !is_int($claim['subject_id'] ?? null) || $claim['subject_id'] < 1
             || !in_array($claim['decision'] ?? null, ['verified','revoked'], true)
             || !is_string($claim['reference'] ?? null) || preg_match('/^[A-Za-z0-9_.:-]{8,190}$/D', $claim['reference']) !== 1
             || !is_int($claim['occurred_at'] ?? null) || $claim['occurred_at'] > $now + 300
-            || $claim['occurred_at'] < $now - 86400) {
+            || $claim['occurred_at'] < $now - 86400
+            || ($claimType==='performer_consent' && (!is_int($claim['content_id']??null)||$claim['content_id']<1))
+            || ($claimType==='performer_consent' && $decision==='verified'
+                && (!is_string($claim['media_set_sha256']??null)
+                    ||preg_match('/^[a-f0-9]{64}$/D',$claim['media_set_sha256'])!==1))) {
             throw new RuntimeException('Invalid verification assertion.');
         }
         return $claim;

@@ -1,6 +1,29 @@
 ## Gate 1 remains open for six-SKU monthly and annual licensing — 2026-12-01
 
 Adult_Core code now recognizes Lite/Pro × one-time/monthly/annual while preserving one package and all four prior SKU identities. This is local contract and simulator progress only. Gate 1 still requires owner-configured Cajun Web Pro products and prices, six real staging grants, exact SKU/domain negatives, monthly and annual sandbox checkout/renewal/failure/cancellation/paid-through restoration, safe plan switching, same-package install/upgrade evidence and independent commercial/security review. No live product, charge, message, deployment or publication is authorized. All ten commercial gates remain OPEN.
+---
+
+## Installed billing lifecycle storage is internal Gate 4 evidence — 2026-12-01
+
+m35 installs the existing provider-neutral verified-event, payment-identity, purchase, subscription and cancellation ledgers through normal setup and includes them in health, signed migration, package and recovery evidence. It remains default-off and creates no processor connection, checkout, price, membership or entitlement. An approved adult-content-compatible processor, reviewed official adapter, real refund/chargeback/settlement/reconciliation exercises, real-host acceptance and independent signoff remain absent. Gate 4 and all ten commercial gates remain OPEN.
+
+---
+
+## Gate 5 creator takedown notice and appeal increment — 2026-12-01
+
+Additive m33 makes creator-visible notice creation atomic with a retained/rejected takedown disposition and gives the owning creator one private retained appeal. Moderators may uphold; only owner/admin may grant a separate renewed review for retained `quarantined / pending` content. The outcome cannot restore/publish, change media or delete evidence, and rejected content stays ineligible. This closes an internal notice/appeal workflow gap only. Approved jurisdictional policy, deadlines/service evidence, provider-aware disposition/erasure, contracted providers, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.
+
+---
+
+## Exact-media performer consent scope is internal Gate 3 evidence — 2026-12-01
+
+m34 binds a new signed performer-consent grant to its exact content and current retained media identity set. Human performer approval, first publication, restoration and member delivery all repeat that comparison; changed media fails closed. Legacy unscoped consent is not backfilled as valid. This is provider-neutral implementation evidence, not provider authenticity, lawful consent, jurisdictional policy or independent acceptance. Gate 3 and all ten commercial gates remain OPEN.
+
+---
+
+## Creator gallery presentation is internal Gate 5 evidence — 2026-12-01
+
+Additive m32 requires a complete retained owner/admin presentation revision for creator-owned first publication/restoration and repeats the exact-set check during authorized member detail reads. Ordering, cover selection and accessible descriptions are no longer inferred from media IDs. This closes an internal gallery-operations gap only; contracted scanner/verification providers, approved legal retention/notice/appeal operations, real-host acceptance and independent signoff remain absent. Gate 5 and all ten commercial gates remain OPEN.
 
 ---
 

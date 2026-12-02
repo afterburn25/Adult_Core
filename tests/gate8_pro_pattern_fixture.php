@@ -9,6 +9,8 @@ use AdultCore\Licensing\LicenseManager;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Pro\PrivateHlsIntegrity;
 use AdultCore\Pro\VideoAssetBinding;
+use AdultCore\Verification\PerformerConsentScope;
+use AdultCore\Verification\VerificationRegistry;
 
 $root=dirname(__DIR__);
 if(PHP_SAPI!=='cli'||getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE'
@@ -137,8 +139,20 @@ try{
     $pdo->prepare("INSERT INTO ac_age_verifications (user_id,provider,verification_ref_hash,verified_at,expires_at)
         VALUES (?,'disposable_fixture',?,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))")
         ->execute([$member,hash('sha256','gate8-generated-pattern-fixture')]);
-    $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,consent_at,review_status)
-        VALUES (?,'disposable-pattern-fixture',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'approved')")->execute([$content]);
+    $pdo->prepare("INSERT INTO ac_performer_records (content_id,private_record_key,verified_at,review_status)
+        VALUES (?,'disposable-pattern-fixture',UTC_TIMESTAMP(),'pending')")->execute([$content]);
+    $performer=(int)$pdo->lastInsertId();
+    $pdo->commit();
+}catch(Throwable $e){$pdo->rollBack();throw $e;}
+$scope=PerformerConsentScope::digestForContent($pdo,$content);
+if(!is_string($scope)||!(new VerificationRegistry($pdo))->apply('gate8_fixture',[
+    'event_id'=>'gate8_consent_scope_0001','claim_type'=>'performer_consent','subject_id'=>$performer,
+    'decision'=>'verified','reference'=>'gate8-generated-pattern-consent','occurred_at'=>time(),
+    'content_id'=>$content,'media_set_sha256'=>$scope]))
+    throw new RuntimeException('Generated fixture consent scope failed.');
+$pdo->beginTransaction();
+try{
+    $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performer]);
     $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$content]);
     $pdo->prepare("UPDATE ac_media SET review_status='approved' WHERE id=?")->execute([$asset]);
     $pdo->commit();

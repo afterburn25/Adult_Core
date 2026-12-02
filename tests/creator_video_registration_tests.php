@@ -39,8 +39,8 @@ $check(str_contains($script,'--job-id JOB_ID --actor-id OWNER_ID')
     &&str_contains($script,'No approval, entitlement, or publication occurred.')
     &&str_contains($setup,'CreatorVideoRegistrationSchema::migrate($pdo)')
     &&str_contains($health,'CreatorVideoRegistrationSchema::VERSION')
-    &&($contract['revision']??null)===9
+    &&($contract['revision']??null)===14
     &&($contract['declared_migrations'][7]??null)===CreatorVideoRegistrationSchema::VERSION,
-    'Trusted CLI, setup, health and signed revision 9 contract expose the narrow m30 boundary');
+    'Trusted CLI, setup, health and current signed contract retain the narrow m30 boundary');
 
 echo "Creator video registration tests passed: {$checks}\n";

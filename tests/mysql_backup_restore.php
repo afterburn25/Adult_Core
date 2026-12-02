@@ -44,11 +44,22 @@ use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
+use AdultCore\Creator\CreatorEvidenceRetention;
+use AdultCore\Creator\CreatorGalleryPresentationSchema;
+use AdultCore\Creator\CreatorGalleryPresentation;
+use AdultCore\Creator\CreatorTakedownAppealSchema;
+use AdultCore\Creator\CreatorTakedownAppeals;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
+use AdultCore\Verification\VerificationSchema;
+use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Verification\PerformerConsentScope;
+use AdultCore\Verification\VerificationRegistry;
+use AdultCore\Billing\BillingSchema;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')throw new RuntimeException('Do not run against a real installation.');
 $host=getenv('AC_TEST_DB_HOST')?:'127.0.0.1';$port=(int)(getenv('AC_TEST_DB_PORT')?:3306);
@@ -298,6 +309,52 @@ try{
     CreatorVideoProcessingSchema::migrate($pdo);
     CreatorVideoReviewSchema::migrate($pdo);
     CreatorVideoRegistrationSchema::migrate($pdo);
+    CreatorEvidenceRetentionSchema::migrate($pdo);
+    CreatorGalleryPresentationSchema::migrate($pdo);
+    CreatorTakedownAppealSchema::migrate($pdo);
+    VerificationSchema::migrate($pdo);
+    PerformerConsentScopeSchema::migrate($pdo);
+    BillingSchema::migrate($pdo);
+    $galleryDraftId=$creators->saveDraft($memberId,null,null,
+        'Recoverable gallery presentation','Retain this complete private gallery presentation through recovery.');
+    $review->submit($memberId,$galleryDraftId,1);
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Recoverable gallery','draft','private','pending',1,1,UTC_TIMESTAMP())");
+    $galleryContentId=(int)$pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO ac_creator_content
+        (creator_draft_id,content_id,created_at) VALUES (?,?,UTC_TIMESTAMP())')
+        ->execute([$galleryDraftId,$galleryContentId]);
+    $pdo->prepare("INSERT INTO ac_media (content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','approved'),(?,?,'image/jpeg','pending')")->execute([
+            $galleryContentId,bin2hex(random_bytes(20)),$galleryContentId,bin2hex(random_bytes(20)),
+        ]);
+    $galleryMedia=array_map('intval',$pdo->query("SELECT id FROM ac_media WHERE content_id={$galleryContentId} ORDER BY id")
+        ->fetchAll(PDO::FETCH_COLUMN));
+    $pdo->prepare("INSERT INTO ac_performer_records
+        (content_id,private_record_key,verified_at,review_status)
+        VALUES (?,'recoverable-performer-scope',UTC_TIMESTAMP(),'pending')")->execute([$galleryContentId]);
+    $scopePerformer=(int)$pdo->lastInsertId();
+    $scopeDigest=PerformerConsentScope::digestForContent($pdo,$galleryContentId);
+    if(!is_string($scopeDigest)||!(new VerificationRegistry($pdo))->apply('recovery_fixture',[
+        'event_id'=>'recovery_consent_scope_0001','claim_type'=>'performer_consent',
+        'subject_id'=>$scopePerformer,'decision'=>'verified','reference'=>'recoverable-consent-reference',
+        'occurred_at'=>time(),'content_id'=>$galleryContentId,'media_set_sha256'=>$scopeDigest]))
+        throw new RuntimeException('Recoverable performer consent scope was not created.');
+    $beforeConsentScopes=$pdo->query('SELECT receipt_id,performer_id,content_id,media_set_sha256,created_at
+        FROM ac_performer_consent_scopes ORDER BY receipt_id')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeVerificationReceipts=$pdo->query("SELECT provider,event_id,claim_type,subject_id,decision,
+        reference_sha256,occurred_at,received_at FROM ac_verification_receipts ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    (new CreatorGalleryPresentation($pdo))->save($galleryContentId,$ownerId,[
+        ['media_id'=>$galleryMedia[1],'position'=>1,'description'=>'Recoverable selected cover scene'],
+        ['media_id'=>$galleryMedia[0],'position'=>2,'description'=>'Recoverable second protected scene'],
+    ],$galleryMedia[1],'Retain exact gallery order, cover and descriptions through recovery.');
+    $beforeGalleryRevisions=$pdo->query("SELECT content_id,revision_number,actor_id,note,created_at
+        FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId} ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    $beforeGalleryItems=$pdo->query("SELECT i.media_id,i.display_position,i.cover_token,i.description
+        FROM ac_creator_gallery_items i JOIN ac_creator_gallery_revisions r ON r.id=i.revision_id
+        WHERE r.content_id={$galleryContentId} ORDER BY i.display_position")->fetchAll(PDO::FETCH_ASSOC);
     $pdo->exec("INSERT INTO ac_content
         (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
         VALUES ('Recoverable creator takedown','published','members','approved',1,0,UTC_TIMESTAMP())");
@@ -309,12 +366,30 @@ try{
     $takedownCaseId=$takedowns->request($memberId,$submittedDraftId,2,
         'Retain this creator whole-content takedown through encrypted recovery.');
     $takedowns->resolve($takedownCaseId,$ownerId,'retained',
-        'Quarantine retained; restoration must not publish or erase this case.');
+        'Quarantine retained; restoration must not publish or erase this case.',
+        'Your request was reviewed and the content remains quarantined with its evidence retained.');
+    $takedownAppeals=new CreatorTakedownAppeals($pdo);
+    $notice=$takedownAppeals->forMember($memberId)[0]??null;
+    if(!is_array($notice))throw new RuntimeException('Recoverable creator takedown notice was not created.');
+    $appealId=$takedownAppeals->submit($memberId,(int)$notice['notice_id'],
+        'Retain this appeal and its response through encrypted disaster recovery.');
+    $takedownAppeals->resolve($appealId,$ownerId,'upheld',
+        'The quarantine remains upheld and all evidence stays retained after this site-local response.');
+    $evidenceHoldId=(new CreatorEvidenceRetention($pdo))->place($takedownContentId,$ownerId,
+        'Retain takedown evidence across encrypted disaster recovery.');
     $beforeTakedownRecovery=$pdo->query('SELECT creator_draft_id,content_id,requester_id,
         status,active_token,reason,resolution_note,resolver_id,created_at,resolved_at
         FROM ac_creator_takedown_cases ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeTakedownNotices=$pdo->query('SELECT case_id,content_id,recipient_id,actor_id,outcome,summary,created_at
+        FROM ac_creator_takedown_notices ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeTakedownAppeals=$pdo->query('SELECT notice_id,case_id,content_id,requester_id,status,active_token,
+        statement,created_at,resolver_id,resolution_note,resolved_at FROM ac_creator_takedown_appeals ORDER BY id')
+        ->fetchAll(PDO::FETCH_ASSOC);
     $beforeTakedownAudit=$pdo->query("SELECT content_id,actor_id,action,note,created_at
         FROM ac_moderation_actions WHERE content_id={$takedownContentId} ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    $beforeEvidenceHolds=$pdo->query('SELECT content_id,placed_by,status,active_token,reason,
+        created_at,released_by,release_note,released_at FROM ac_creator_evidence_holds ORDER BY id')
         ->fetchAll(PDO::FETCH_ASSOC);
     $videoRecoveryBytes="\0\0\0\x18ftypisom".str_repeat('R',256);
     mkdir($src.'/storage/pro-video-work',0700);
@@ -350,7 +425,9 @@ try{
         ->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery(count($beforeTakedownRecovery)===1
         && $beforeTakedownRecovery[0]['status']==='retained'
-        && count($beforeTakedownAudit)===2
+        && count($beforeTakedownAudit)===5
+        && count($beforeEvidenceHolds)===1
+        && $beforeEvidenceHolds[0]['status']==='active'
         && $pdo->query("SELECT status FROM ac_content WHERE id={$takedownContentId}")->fetchColumn()==='quarantined',
         'Retained creator takedown and immediate quarantine exist before encrypted backup');
     $beforeCreatorRecovery=$creators->privatePlansForOwner($ownerId,$creatorId);
@@ -360,9 +437,9 @@ try{
         && $beforeFeedback[1]['decision']==='changes',
         'Revision-bound private feedback snapshots exist before encrypted backup');
     verifyRecovery(is_array($beforeCreatorRecovery)
-        && count($beforeCreatorRecovery['drafts'])===3
-        && count($beforeCreatorRecovery['events'])===6
-        && count($review->queue($ownerId))===1,
+        && count($beforeCreatorRecovery['drafts'])===4
+        && count($beforeCreatorRecovery['events'])===7
+        && count($review->queue($ownerId))===2,
         'Local creator private text states and numeric review event history seeded');
     $localSafety=new LocalMemberSafety($pdo);
     verifyRecovery($localSafety->change($ownerId,$memberId,'suspend','pending',
@@ -745,23 +822,57 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1')")->fetchColumn()===11,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1')")->fetchColumn()===16,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
-    verifyRecovery(count($restoredQueue)===1
-        && (int)$restoredQueue[0]['id']===$submittedDraftId,
+    $restoredQueueIds=array_map(static fn(array $row):int=>(int)$row['id'],$restoredQueue);sort($restoredQueueIds);
+    $expectedQueueIds=[$submittedDraftId,$galleryDraftId];sort($expectedQueueIds);
+    verifyRecovery($restoredQueueIds===$expectedQueueIds,
         'Private creator moderator queue is restored without public publication');
+    $afterGalleryRevisions=$pdo->query("SELECT content_id,revision_number,actor_id,note,created_at
+        FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId} ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    $afterGalleryItems=$pdo->query("SELECT i.media_id,i.display_position,i.cover_token,i.description
+        FROM ac_creator_gallery_items i JOIN ac_creator_gallery_revisions r ON r.id=i.revision_id
+        WHERE r.content_id={$galleryContentId} ORDER BY i.display_position")->fetchAll(PDO::FETCH_ASSOC);
+    verifyRecovery($afterGalleryRevisions===$beforeGalleryRevisions
+        &&$afterGalleryItems===$beforeGalleryItems
+        &&(new CreatorGalleryPresentation($pdo))->requireCurrent($galleryContentId,$galleryMedia)[0]['is_cover']===true,
+        'Complete ordered gallery presentation and selected cover survive encrypted recovery exactly');
+    $afterConsentScopes=$pdo->query('SELECT receipt_id,performer_id,content_id,media_set_sha256,created_at
+        FROM ac_performer_consent_scopes ORDER BY receipt_id')->fetchAll(PDO::FETCH_ASSOC);
+    $afterVerificationReceipts=$pdo->query("SELECT provider,event_id,claim_type,subject_id,decision,
+        reference_sha256,occurred_at,received_at FROM ac_verification_receipts ORDER BY id")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    verifyRecovery($afterConsentScopes===$beforeConsentScopes
+        &&$afterVerificationReceipts===$beforeVerificationReceipts
+        &&PerformerConsentScope::performerCovered($pdo,$scopePerformer,$galleryContentId),
+        'Exact-media performer consent scope and signed receipt survive encrypted recovery');
     $afterTakedownRecovery=$pdo->query('SELECT creator_draft_id,content_id,requester_id,
         status,active_token,reason,resolution_note,resolver_id,created_at,resolved_at
         FROM ac_creator_takedown_cases ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $afterTakedownNotices=$pdo->query('SELECT case_id,content_id,recipient_id,actor_id,outcome,summary,created_at
+        FROM ac_creator_takedown_notices ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $afterTakedownAppeals=$pdo->query('SELECT notice_id,case_id,content_id,requester_id,status,active_token,
+        statement,created_at,resolver_id,resolution_note,resolved_at FROM ac_creator_takedown_appeals ORDER BY id')
+        ->fetchAll(PDO::FETCH_ASSOC);
     $afterTakedownAudit=$pdo->query("SELECT content_id,actor_id,action,note,created_at
         FROM ac_moderation_actions WHERE content_id={$takedownContentId} ORDER BY id")
         ->fetchAll(PDO::FETCH_ASSOC);
+    $afterEvidenceHolds=$pdo->query('SELECT content_id,placed_by,status,active_token,reason,
+        created_at,released_by,release_note,released_at FROM ac_creator_evidence_holds ORDER BY id')
+        ->fetchAll(PDO::FETCH_ASSOC);
     verifyRecovery($afterTakedownRecovery===$beforeTakedownRecovery
+        && $afterTakedownNotices===$beforeTakedownNotices
+        && $afterTakedownAppeals===$beforeTakedownAppeals
         && $afterTakedownAudit===$beforeTakedownAudit
         && $pdo->query("SELECT status FROM ac_content WHERE id={$takedownContentId}")->fetchColumn()==='quarantined'
         && (int)$pdo->query("SELECT COUNT(*) FROM ac_content WHERE status='published'")->fetchColumn()===0,
-        'Encrypted restore preserves retained creator takedown, audit and quarantine without publication');
+        'Encrypted restore preserves retained creator takedown, notice, appeal, audit and quarantine without publication');
+    verifyRecovery($afterEvidenceHolds===$beforeEvidenceHolds
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_creator_evidence_holds
+            WHERE id={$evidenceHoldId} AND status='active' AND active_token=1")->fetchColumn()===1
+        && (new CreatorEvidenceRetention($pdo))->assessment($takedownContentId)['erasure_permitted']===false,
+        'Encrypted restore preserves the active evidence hold without authorizing erasure');
     $afterVideoRecovery=$pdo->query('SELECT creator_draft_id,content_id,input_key,input_sha256,
         input_bytes,status,review_note,reviewer_id,created_at,reviewed_at
         FROM ac_creator_video_inputs ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);

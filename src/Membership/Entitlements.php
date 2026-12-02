@@ -6,6 +6,7 @@ namespace AdultCore\Membership;
 
 use AdultCore\Billing\PurchaseLifecycle;
 use AdultCore\Billing\SubscriptionLifecycle;
+use AdultCore\Verification\PerformerConsentScope;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -42,6 +43,7 @@ final class Entitlements
             $q->execute([$contentId]);
             $coverage=$q->fetch(PDO::FETCH_ASSOC);
             if (!is_array($coverage) || (int)$coverage['total'] !== $expected || (int)$coverage['approved'] !== $expected) return false;
+            if(!PerformerConsentScope::contentCovered($this->pdo,$contentId))return false;
         }
         // Purchase fulfillment is strictly member-scoped, even for staff.
         if (($record['visibility']==='purchase' || ($this->requireVerifiedSubscriptions && $record['visibility']==='paid')) && $record['role']!=='member') return false;

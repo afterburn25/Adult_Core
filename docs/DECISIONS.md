@@ -1,6 +1,27 @@
 ## ADR — six exact Adult_Core products over generic Cajun Web Pro cadence — 2026-12-01
 
 Keep Adult_Core explicit and Cajun Web Pro generic. Adult_Core recognizes only Lite/Pro × one-time/monthly/annual product-bound SKUs because it must derive a trusted edition and term before database work. Cajun Web Pro owns reusable `once`/`month`/`year` software-product cadence, configured prices, subscription consent, paid-through entitlement and renewal state for present and future software. Do not parse SKU suffixes, duplicate issuer/payment logic, create separate installers or silently mutate existing licenses. Same-edition key replacement may change plan but does not cancel prior billing; cross-edition changes still require the guarded in-place upgrade. A future true plan switch must retain source/target products, paid-through rights and terminal predecessor billing evidence.
+---
+
+## Decision: install provider-neutral billing storage without activating commerce — 2026-12-01
+
+Billing replay, ownership, purchase, subscription and cancellation invariants cannot be operationally exercised if their tables exist only in isolated tests. m35 therefore provisions the existing ledgers through normal Admin Setup and makes their migration marker part of site health and the signed database contract. The migration deliberately does not create a route, credential, price, membership or entitlement: only a separately reviewed provider adapter may authenticate external evidence and invoke trusted projections. Ambiguous cancellation dispatch remains reserved for reconciliation rather than automatic retry. This advances Gate 4 installation evidence without selecting a processor or claiming financial acceptance.
+
+---
+
+## Decision: performer consent is scoped to retained media identity, not only a performer row — 2026-12-01
+
+A generic consent timestamp cannot prove which content/media a performer authorized. m34 therefore requires provider-signed `content_id` plus a domain-separated digest over every retained media identity for a consent grant. Revocation requires the content but not a digest, so changed media cannot prevent withdrawal. The site stores only the digest and hashed provider reference, never raw documents or storage identities in the receipt. Legacy unscoped timestamps are fail-closed rather than backfilled. Human approval, publication, restoration and delivery repeat the current comparison. Exact-byte scanner/video integrity remains independent: consent scope never substitutes for malware, byte, identity or legal review. This advances the provider-neutral state machine without claiming a contracted provider or lawful policy.
+
+---
+
+## Decision: keep a favorable creator appeal separate from restoration — 2026-12-01
+
+A site-local appeal is not permission to publish or a legal determination. m33 therefore records immutable creator-visible notices and one retained appeal without modifying the original case or any content/media state. Moderators may uphold an appeal, but only owner/admin may grant a separate renewed review, and only while a retained case remains `quarantined / pending`. Blocking queries recognize that exact terminal outcome; every media, performer, plan, report, tier, presentation and final restoration check still runs later. Rejected content cannot use the path. Existing private resolution notes are not republished during backfill. This makes appeal review operationally meaningful without conflating it with restoration, erasure or approved jurisdictional policy.
+
+## Decision: creator gallery presentation is a retained approval prerequisite — 2026-12-01
+
+Gallery order, cover selection and accessible descriptions affect what entitled members receive, so creator-owned publication must not infer them from database insertion order. m32 stores complete append-only owner/admin revisions. A revision covers the exact retained media set, uses positions 1..N, selects exactly one cover and requires bounded UTF-8 descriptions. Adding/removing media makes the revision stale. First publication/restoration recheck it inside the locked media transaction; member detail repeats the check and fails closed. Presentation metadata never changes media review or content state, and published content is not mutable through this path. This separates customer-facing presentation from scanner/provider and final safety decisions while preserving review history.
 
 ---
 
@@ -248,3 +269,16 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+
+## Cooperative creator-video worker drain and content-permitted storage — 2026-12-01
+
+Creator video processing remains a supervised one-job CLI rather than an in-process web daemon. Each invocation owns a stable private lifetime lock; a separately durable drain marker blocks later cooperating invocations. Drain request is deliberately non-destructive: an already active FFmpeg attempt must settle or be independently reconciled, and only subsequent observation of a free lock can report local quiescence. Marker corruption blocks resume. This makes the future systemd stop/maintenance sequence inspectable without pretending a filesystem lock controls SQL writers, other worker implementations or remote nodes.
+
+Google Drive will not be implemented as an Adult Core adult-media store or CDN workaround. The official policy reviewed on 2026-12-01 prohibited distribution of sexually explicit material and said Drive is not a replacement CDN. The commercial requirement is corrected to an owner-selected provider whose contract permits the content and delivery model, followed by real credential, security, recovery and load acceptance. Existing S3-compatible code is only a private read boundary, not vendor approval.
+
+## Finalize only an exact restricted static candidate — 2026-12-01
+
+The prepared source journal may be released on the candidate side only for the narrow static allowlist already enforced by `StaticSourceRollback`: flat CSS/images and VERSION, no removed source, executable code, config or database-contract review. VERSION is the final forward operation, so a complete candidate observation is the commit point. Finalization redoes archive/stage/plan/lease/maintenance/receipt checks and leaves maintenance active, making reopen a separate operator decision. Partial states remain rollback-capable and journal-blocked. This is intentionally not generalized to application code until crash-safe database migration/rollback and independently proven writer/worker drain exist.
+## Decision: a released evidence hold never authorizes erasure — 2026-12-01
+
+m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.
