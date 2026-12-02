@@ -1,3 +1,9 @@
+## Decision: quarantined registered video needs two renewed decisions — 2026-12-01
+
+Quarantine must immediately demote registered HLS media to pending so all approved binding and member-delivery reads fail. Reopening the prior publication is deliberately not one operation: an active owner/admin first renews only the media decision against the authenticated pending binding, fresh clean exact-manifest receipt and fully reverified retained outputs; the parent remains `quarantined / pending`. A later owner/admin content decision reauthenticates the approved binding outside the SQL transaction, then locks and rechecks registration, terminal processing state, scan freshness and the existing performer/report/takedown/tier/title/visibility conditions before restoration. Report closure, scan callbacks, processing review and renewed media approval cannot publish. This preserves immediate revocation and separates technical media evidence from the final safety decision; it does not substitute for external scanner/provider, legal or host acceptance.
+
+---
+
 ## Decision: scanner evidence and owner result are separate, and neither publishes — 2026-12-01
 
 m29 accepts only a signed assertion naming the exact retained m28 manifest hash. The site reauthenticates that manifest and every output before retaining the immutable scanner receipt. Clean scan changes only `pending_scan` to `pending_review`; an active owner/admin separately repeats current authorization and exact-output checks before an approved or rejected terminal processing result. Infected results fail closed, error results return to scan pending, and conflicting event replay is refused. Terminal approval remains outside `ac_media`, delivery and gallery publication so infrastructure evidence cannot unlock customers.

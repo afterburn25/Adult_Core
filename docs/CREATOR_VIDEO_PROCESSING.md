@@ -10,9 +10,10 @@ Additive m28 connects an m27 one-time claim to the existing bounded local Pro FF
 - A current owner/admin must separately act through the protected moderation page. Approval requires a fresh latest clean receipt, current Pro submitted-plan/private-draft state and another complete output verification.
 - The resulting `approved` or `rejected` status is terminal processing evidence only. m29 does not create `ac_media`, bind delivery, approve the gallery or publish.
 - After m30 is installed, an owner/admin may run `php scripts/register-creator-video.php --job-id JOB_ID --actor-id OWNER_ID`. It re-verifies the current clean scan, separate owner approval, submitted private draft and every exact output, then creates only a pending HLS media row plus an authenticated private local binding.
-- m30 registration is idempotent and crash-recoverable. A retained descriptor is authenticated against the still-pending media mapping before a retry completes. Approved delivery readers remain closed until a later, separate moderation/publication increment.
+- m30 registration is idempotent and crash-recoverable. A retained descriptor is authenticated against the still-pending media mapping before a retry completes. Approved delivery readers remain closed until the later separate media approval and parent publication decisions both succeed.
 - The protected moderation queue adds another distinct decision for registered video media. Approval rechecks the fresh clean scan, exact output manifest, private submitted-plan state, open reports/takedowns and authenticated pending binding. It changes only that media row to approved; the parent content stays `draft` / `private` / `pending` and cannot be delivered.
 - Final first publication now accepts approved registered HLS media. A protected preflight reauthenticates the approved binding and every exact output, then the existing publication transaction rechecks the same media registration, terminal job, fresh clean scan, complete approved performer roster, reports, takedowns, tier and submitted creator plan before changing the parent to controlled members/paid publication.
+- Later quarantine immediately returns the video media to pending, closing approved binding reads. A distinct owner/admin re-review requires the authenticated pending binding, current clean exact-manifest receipt, complete output verification and clear report/takedown state, but leaves the parent quarantined. Only the final restoration transaction reauthenticates the approved binding and repeats the registration/job/scan plus existing roster/report/takedown/tier/title/visibility checks before reopening the prior publication.
 
 ## Processing boundary
 
@@ -25,6 +26,6 @@ Additive m28 connects an m27 one-time claim to the existing bounded local Pro FF
 
 ## Explicit non-capabilities
 
-`pending_scan` is not job success. m29 supplies exact scanner receipts and a separate terminal processing review, but it still does not insert `ac_media`, expose a member delivery route, approve the gallery, bind storage delivery, grant an entitlement, publish content, delete failed evidence or prove a production VPS worker.
+`pending_scan` is not job success. m29 supplies exact scanner receipts and a separate terminal processing review, but m29 alone does not insert `ac_media`, expose a member delivery route, approve the gallery, bind storage delivery, grant an entitlement, publish content, delete failed evidence or prove a production VPS worker. Later stages implement distinct local registration, media review, publication and quarantine restoration, but none certifies a contracted scanner, real VPS worker, monitored hosting, Safari compatibility, purchased-video policy or commercial acceptance.
 
 Gates 5 and 6 remain open, and all ten commercial gates remain open.

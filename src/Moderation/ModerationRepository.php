@@ -518,12 +518,23 @@ final class ModerationRepository
         string $expectedVisibility,
         string $note,
         PrivateMedia $storage,
+        ?callable $videoEligible=null,
     ): void {
         if ($contentId<1 || !in_array($expectedVisibility,['members','paid'],true)) {
             throw new RuntimeException('Invalid controlled restoration request.');
         }
         $expectedTitle=self::validateTitle($expectedTitle);
         $note=self::validateNote($note);
+        $videoReady=[];
+        $q=$this->pdo->prepare("SELECT id FROM ac_media
+            WHERE content_id=? AND mime_type='application/vnd.apple.mpegurl' ORDER BY id ASC");
+        $q->execute([$contentId]);
+        foreach($q->fetchAll(PDO::FETCH_COLUMN) as $rawId){
+            $id=(int)$rawId;
+            if($id<1||$videoEligible===null||$videoEligible($id)!==true)
+                throw new RuntimeException('Every quarantined video requires current scan, renewed approval and binding.');
+            $videoReady[$id]=true;
+        }
         $this->pdo->beginTransaction();
         try {
             $this->requirePublisher($actorId);
@@ -557,21 +568,39 @@ final class ModerationRepository
             $q->execute([$contentId]);
             if ($q->fetchColumn()) throw new RuntimeException('Open safety reports block restoration.');
 
-            $q=$this->pdo->prepare('SELECT id,private_storage_key,mime_type,review_status
-                FROM ac_media WHERE content_id=? ORDER BY id ASC FOR UPDATE');
+            $q=$this->pdo->prepare("SELECT m.id,m.private_storage_key,m.mime_type,m.review_status,
+                    r.status AS video_registration_status,a.status AS video_attempt_status,
+                    j.status AS video_job_status,s.decision,s.definitions_at,s.occurred_at
+                FROM ac_media m
+                LEFT JOIN ac_creator_video_registrations r ON r.media_id=m.id
+                LEFT JOIN ac_creator_video_job_attempts a ON a.id=r.attempt_id
+                LEFT JOIN ac_creator_video_jobs j ON j.id=a.job_id
+                LEFT JOIN ac_creator_video_scan_receipts s ON s.id=(SELECT ss.id FROM ac_creator_video_scan_receipts ss
+                    WHERE ss.attempt_id=a.id ORDER BY ss.occurred_at DESC,ss.id DESC LIMIT 1)
+                WHERE m.content_id=? ORDER BY m.id ASC FOR UPDATE");
             $q->execute([$contentId]);
             $media=$q->fetchAll(PDO::FETCH_ASSOC);
             if ($media===[] || count($media)>40) {
-                throw new RuntimeException('A controlled gallery requires 1–40 reviewed images.');
+                throw new RuntimeException('A controlled gallery requires 1–40 reviewed media assets.');
             }
             $scans=new MediaScanRegistry($this->pdo,$storage);
             foreach ($media as $asset) {
-                if ($asset['review_status']!=='approved'
-                    || !PrivateMedia::validMime((string)$asset['mime_type'])
-                    || !$scans->currentlyClean((int)$asset['id'],(string)$asset['private_storage_key'],
-                        (string)$asset['mime_type'])) {
-                    throw new RuntimeException('Every quarantined image requires current scan and renewed human approval.');
+                if($asset['review_status']!=='approved')
+                    throw new RuntimeException('Every quarantined asset requires current scan and renewed human approval.');
+                if(PrivateMedia::validMime((string)$asset['mime_type'])){
+                    if(!$scans->currentlyClean((int)$asset['id'],(string)$asset['private_storage_key'],
+                        (string)$asset['mime_type']))
+                        throw new RuntimeException('Every quarantined image requires current scan and renewed human approval.');
+                    continue;
                 }
+                if($asset['mime_type']==='application/vnd.apple.mpegurl'
+                    &&isset($videoReady[(int)$asset['id']])
+                    &&$asset['video_registration_status']==='registered'
+                    &&$asset['video_attempt_status']==='approved'&&$asset['video_job_status']==='approved'
+                    &&CreatorVideoReview::receiptFresh($asset))continue;
+                if($asset['mime_type']==='application/vnd.apple.mpegurl')
+                    throw new RuntimeException('Every quarantined video requires current scan, renewed approval and binding.');
+                throw new RuntimeException('Unsupported quarantined media prevents restoration.');
             }
             $expected=(int)$content['expected_performers'];
             if ($expected<1 || $expected>20) {
