@@ -40,8 +40,8 @@ final class ReleaseMilestones
             [
                 'id'=>4, 'name'=>'Member payments and subscription access',
                 'status'=>'incomplete',
-                'implemented'=>'Provider-neutral verified-event inbox with conflicting-replay rejection, payment-required entitlement predicates and installed Pro HTTP paid-tier tests for absent/active/expired/disabled/canceled/restored synthetic memberships (PR #150).',
-                'remaining'=>'Approved adult-friendly processor, signed provider adapter, checkout, refunds/chargebacks, settlement and billing lifecycle.',
+                'implemented'=>'Provider-neutral verified-event inbox with conflicting-replay rejection, payment-required entitlement predicates, installed default-off billing lifecycle storage for purchases, subscriptions and cancellation reconciliation, and installed Pro HTTP paid-tier tests for absent/active/expired/disabled/canceled/restored synthetic memberships (PR #150).',
+                'remaining'=>'Approved adult-friendly processor, signed provider adapter, checkout, refunds/chargebacks, settlement, operational reconciliation and independent acceptance.',
                 'needs_external'=>true,
             ],
             [

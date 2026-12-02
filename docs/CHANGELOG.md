@@ -1,3 +1,9 @@
+## Installed verified-billing foundations — Gate 4 development — 2026-12-01
+
+- Added m35 as the normal-setup boundary for the existing verified-event, payment-identity, purchase, subscription, cancellation-request and cancellation-dispatch ledgers; the signed database contract is now revision 14.
+- Required m35 in site health and added it to source distribution, authenticated setup, disposable MySQL/MariaDB, backup/restore and focused source-contract evidence.
+- Kept the installation default-off: no provider, checkout, credential, membership, price, refund, settlement or entitlement is created. Gate 4 and all ten gates remain open for approved provider integration, real-host financial exercises and independent acceptance.
+
 ## Exact-media performer consent scope — Gate 3 development — 2026-12-01
 
 - Added m34 `ac_performer_consent_scopes` and signed contract revision 13. A consent grant now includes its exact owning content and current canonical retained-media identity digest; a revocation stays available without a stale digest.

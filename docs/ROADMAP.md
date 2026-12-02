@@ -1,3 +1,9 @@
+## Gate 4 installed billing lifecycle storage — 2026-12-01
+
+Additive m35 makes the existing provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers part of normal Admin Setup, site health, signed database-contract review, distribution and recovery tests. The storage is deliberately default-off and grants nothing by installation. Remaining Gate 4 work is external and operational: select an approved adult-content-compatible processor, review its official signed adapter, implement checkout/customer authentication, exercise sandbox and production refunds/chargebacks/settlement/reconciliation, validate real hosts and obtain independent acceptance. Gate 4 and all ten gates remain open.
+
+---
+
 ## Gate 5 creator takedown notice and appeal operations — 2026-12-01
 
 Additive m33 supplies a retained site-local notice for every resolved creator takedown and one ownership-scoped appeal. Moderators may uphold; only owner/admin may grant separate renewed review for retained quarantined content, without changing case/content/media/delivery state. Rejected content stays closed and final restoration remains independently guarded. Focused, disposable SQL/HTTP and encrypted recovery evidence cover the internal lifecycle. Remaining Gate 5 work includes approved jurisdictional deadlines/notice/retention/erasure policy, provider-aware disposition, contracted scanner and verification providers, real-host exercises and independent acceptance. Gate 5 and all ten gates remain open.

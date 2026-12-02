@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Billing\BillingSchema;
+
+$checks=0;
+$check=static function(bool $condition,string $message)use(&$checks):void{
+    if(!$condition)throw new RuntimeException('Billing schema regression: '.$message);
+    $checks++;
+};
+$root=dirname(__DIR__);
+$schema=(string)file_get_contents($root.'/src/Billing/BillingSchema.php');
+$setup=(string)file_get_contents($root.'/src/Http/SiteAdminController.php');
+$health=(string)file_get_contents($root.'/src/Support/SiteHealth.php');
+$milestones=(string)file_get_contents($root.'/src/Support/ReleaseMilestones.php');
+$contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,16,JSON_THROW_ON_ERROR);
+
+$check(BillingSchema::VERSION==='m35_verified_billing_lifecycle_v1',
+    'stable additive migration version');
+$check(str_contains($schema,'PerformerConsentScopeSchema::VERSION')
+    &&str_contains($schema,'WebhookInbox::migrate($pdo)')
+    &&str_contains($schema,'PurchaseLifecycle::migrate($pdo)')
+    &&str_contains($schema,'SubscriptionLifecycle::migrate($pdo)')
+    &&str_contains($schema,'SubscriptionCancellationRequests::migrate($pdo)')
+    &&str_contains($schema,'CancellationDispatch::migrate($pdo)'),
+    'migration provisions the complete existing provider-neutral lifecycle in dependency order');
+$check(!str_contains($schema,'enabled=true')&&!str_contains($schema,'checkout'),
+    'schema installation does not activate a processor or checkout');
+$check(str_contains($setup,'BillingSchema::migrate($pdo)')
+    &&str_contains($setup,"'Verified billing lifecycle storage'=>BillingSchema::VERSION")
+    &&str_contains($health,'BillingSchema::VERSION'),
+    'normal setup and health require the installed schema');
+$check(($contract['revision']??null)===14
+    &&array_slice($contract['declared_migrations']??[],-2)===[
+        'm34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1'],
+    'signed contract revision 14 appends m35');
+$check(str_contains($milestones,'installed default-off billing lifecycle storage')
+    &&str_contains($milestones,'Approved adult-friendly processor'),
+    'release matrix records internal progress without claiming provider acceptance');
+
+echo "Passed {$checks} installed billing schema checks.\n";

@@ -1,3 +1,9 @@
+## Decision: install provider-neutral billing storage without activating commerce — 2026-12-01
+
+Billing replay, ownership, purchase, subscription and cancellation invariants cannot be operationally exercised if their tables exist only in isolated tests. m35 therefore provisions the existing ledgers through normal Admin Setup and makes their migration marker part of site health and the signed database contract. The migration deliberately does not create a route, credential, price, membership or entitlement: only a separately reviewed provider adapter may authenticate external evidence and invoke trusted projections. Ambiguous cancellation dispatch remains reserved for reconciliation rather than automatic retry. This advances Gate 4 installation evidence without selecting a processor or claiming financial acceptance.
+
+---
+
 ## Decision: performer consent is scoped to retained media identity, not only a performer row — 2026-12-01
 
 A generic consent timestamp cannot prove which content/media a performer authorized. m34 therefore requires provider-signed `content_id` plus a domain-separated digest over every retained media identity for a consent grant. Revocation requires the content but not a digest, so changed media cannot prevent withdrawal. The site stores only the digest and hashed provider reference, never raw documents or storage identities in the receipt. Legacy unscoped timestamps are fail-closed rather than backfilled. Human approval, publication, restoration and delivery repeat the current comparison. Exact-byte scanner/video integrity remains independent: consent scope never substitutes for malware, byte, identity or legal review. This advances the provider-neutral state machine without claiming a contracted provider or lawful policy.

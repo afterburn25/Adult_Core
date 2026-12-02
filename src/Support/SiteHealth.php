@@ -41,6 +41,7 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\PerformerConsentScopeSchema;
+use AdultCore\Billing\BillingSchema;
 use PDO;
 
 /**
@@ -113,6 +114,7 @@ final class SiteHealth
             AdminMfaSchema::VERSION,StaffSchema::VERSION,
             VerificationSchema::VERSION,
             PerformerConsentScopeSchema::VERSION,
+            BillingSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);

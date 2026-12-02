@@ -42,8 +42,8 @@ $check(str_contains($entitlements,'PerformerConsentScope::contentCovered')
     'human review, publication, restoration and every delivery recheck exact consent scope');
 $check(str_contains($setup,'PerformerConsentScopeSchema::migrate($pdo)')
     &&str_contains($health,'PerformerConsentScopeSchema::VERSION')
-    &&($contract['revision']??null)===13
+    &&($contract['revision']??null)===14
     &&($contract['declared_migrations'][11]??null)===PerformerConsentScopeSchema::VERSION,
-    'setup, health and signed contract revision 13 append m34');
+    'setup, health and current signed contract retain m34');
 
 echo "Performer consent exact-media scope tests passed: {$checks}\n";

@@ -279,6 +279,7 @@ try{
             'm32_creator_gallery_presentation_v1',
             'm33_creator_takedown_notice_appeal_v1',
             'm34_performer_consent_media_scope_v1',
+            'm35_verified_billing_lifecycle_v1',
         ]),true),
         'Tests did not modify real source schema contract');
     echo "Passed {$passed} signed database migration contract review tests.\n";

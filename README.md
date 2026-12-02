@@ -1,3 +1,9 @@
+## Installed verified-billing foundations — Gate 4 development
+
+Additive m35 now provisions the provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers through normal Admin Setup and requires them in site health. Installation remains default-off: it adds no checkout, credentials, webhook route, membership, price, refund, settlement or entitlement. See `docs/BILLING_FOUNDATIONS.md`. Gate 4 still requires an approved adult-content-compatible processor, reviewed official adapter, real payment/refund/chargeback/settlement exercises, operations and independent acceptance; all ten commercial gates remain open.
+
+---
+
 ## Exact-media performer consent scope — Gate 3 development
 
 Additive m34 now requires an independently signed performer-consent grant to name the performer record's exact content and the canonical current retained-media identity set. Changed media invalidates the scope; performer review, first publication, restoration and every member delivery check fail closed until a newer provider assertion and the separate human/final decisions are completed. Legacy unscoped consent is deliberately returned to pending/quarantine during migration. This is an internal provider-neutral boundary, not a contracted provider or legal approval. See `docs/PERFORMER_CONSENT_SCOPE.md`; Gate 3 and all ten commercial gates remain open.

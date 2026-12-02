@@ -1,3 +1,11 @@
+## Gate 4 installed billing lifecycle handoff — 2026-12-01
+
+Branch `feat/gate4-installed-billing-schema` adds m35 after the current m34 contract. Normal Admin Setup now provisions the existing provider-neutral verified-event, payment-identity, purchase, subscription, cancellation-request and cancellation-dispatch ledgers; site health, signed DB contract revision 14, package inventory, authenticated setup and disposable recovery fixtures require the marker. Installation is default-off and introduces no processor, route, credential, checkout, price, membership or entitlement. Gate 4/all ten gates remain open for an approved adult-content-compatible processor, reviewed adapter, real financial/host exercises, operations and independent acceptance.
+
+Local evidence must include `tests/billing_schema_tests.php` plus affected source-contract suites. This Windows PHP build lacks ext-zip and cannot run the symlink-dependent aggregate suite; disposable MySQL/MariaDB, authenticated HTTP, package/signature and encrypted restore evidence must pass in GitHub CI before merge.
+
+---
+
 ## Gate 3 exact-media performer consent scope handoff — 2026-12-01
 
 Branch `feat/gate3-performer-consent-scope` adds m34 after the original verification ledger and current m33 contract. New `performer_consent / verified` claims require the exact owning `content_id` and canonical current retained-media identity digest; revocation remains content-bound without requiring a stale digest. Migration does not bless legacy generic consent: it resets consent/human review and quarantines affected published content/media. Registry replay comparison retains scope atomically. Performer approval, publication, restoration and Entitlements all fail closed on absent/stale scope. Signed DB contract revision 13, setup/health, package inventory, focused tests and disposable fixtures are updated. Gate 3/all ten gates remain open for a contracted independently reviewed provider/official adapter, approved jurisdictional consent/withdrawal/retention policy, verified identity/age flows, real hosts and independent acceptance.

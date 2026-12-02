@@ -9,7 +9,7 @@ After a verified backup, an authenticated owner/admin applies **Admin → Setup*
 - `ac_creator_takedown_notices`: exactly one retained creator-visible notice for each resolved creator takedown case;
 - `ac_creator_takedown_appeals`: at most one retained appeal for each notice/case, with an open or terminal response state.
 
-Existing resolved cases receive a generic notice derived only from their retained disposition. Private historical resolution notes are not copied into creator-visible text. m33 introduced contract revision 12; the current append-only contract is revision 13 after m34. No earlier migration is rewritten.
+Existing resolved cases receive a generic notice derived only from their retained disposition. Private historical resolution notes are not copied into creator-visible text. m33 introduced contract revision 12; the current append-only contract is revision 14 after m35. No earlier migration is rewritten.
 
 ## Notice and appeal lifecycle
 

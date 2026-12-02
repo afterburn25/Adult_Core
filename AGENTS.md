@@ -1,3 +1,9 @@
+## Current Gate 4 installed billing lifecycle boundary — 2026-12-01
+
+Additive m35 installs the existing provider-neutral billing ledgers through normal Admin Setup: verified-event replay protection, payment-identity ownership, one-time purchase attempts, subscription contracts/periods, member cancellation requests and cancellation dispatch reservations. Preserve default-off behavior, authenticated provider evidence before projection, fail-closed entitlements, irreversible terminal failures and reconciliation after ambiguous dispatch. Never add browser-callable trusted projections, embed processor credentials, enable checkout, or claim processor/financial acceptance. Signed DB contract revision is 14. Gate 4 and all ten commercial gates remain open.
+
+---
+
 ## Current Gate 3 exact-media performer consent boundary — 2026-12-01
 
 Additive m34 binds every new verified performer-consent assertion to its existing performer record, exact owning content and canonical current retained-media identity set. Preserve provider-signed scope, cross-provider monotonic ordering, content/performer match, revocation without a stale digest, fail-closed legacy migration, separate human approval and repeated publication/restoration/delivery checks. Never expose private storage identities or raw evidence, treat scope as byte scanning, self-issue provider consent, or claim legal/provider acceptance. Signed DB contract revision is 13. Gate 3 and all ten commercial gates remain open.

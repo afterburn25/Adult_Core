@@ -1,3 +1,9 @@
+## Gate 4 — installed billing lifecycle storage (development evidence) — 2026-12-01
+
+m35 provisions the existing verified-event replay ledger, global payment-identity ownership, purchase attempts, subscription contracts/periods, member cancellation requests and one-shot dispatch reservations through normal Admin Setup. Focused source-contract, disposable MySQL/MariaDB, authenticated setup, signed migration, distribution and encrypted recovery tests cover installation and replay boundaries. This is synthetic provider-neutral evidence only: no processor, checkout, real money, refund, chargeback, settlement, host exercise or independent review is included. Gate 4 remains OPEN; all ten gates remain OPEN.
+
+---
+
 ## Gate 5 — creator notice and appeal evidence — 2026-12-01
 
 m33 retains one creator-visible notice per resolved creator takedown and one ownership-scoped appeal. Atomic case/notice creation, bounded private input, moderator uphold, owner/admin-only renewed-review grant, rejected-content denial, unchanged delivery state and later restoration guards are covered by focused, disposable MySQL/MariaDB, authenticated HTTP and encrypted recovery tests. Existing case backfill uses generic disposition text instead of private historical notes. This is internal evidence only: approved legal/jurisdiction policy, deadlines and service proof, provider-aware disposition/erasure, real-host acceptance and independent signoff remain missing. Gate 5 remains OPEN; all ten gates remain OPEN.
