@@ -33,7 +33,7 @@ $check(str_contains($service,"'content.publish'")
     &&str_contains($service,"planStatus!=='submitted'")
     &&str_contains($service,'Gallery presentation must include every retained media record exactly once.')
     &&str_contains($service,'array_keys($positions)!==range(1,count($items))')
-    &&str_contains($service,'creator_gallery_presentation_saved'),
+    &&str_contains($service,'creator_gallery_layout_saved'),
     'owner save is exact-set, contiguous, takedown-safe and append-audited');
 $check(str_contains($service,'function requireCurrent')
     &&str_contains($service,'$coverCount!==1')

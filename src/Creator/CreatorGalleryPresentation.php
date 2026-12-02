@@ -92,7 +92,7 @@ final class CreatorGalleryPresentation
                 $insert->execute([$revisionId,$item['media_id'],$item['position'],
                     $item['media_id']===$coverMediaId?1:null,$item['description']]);
             }
-            $this->audit($contentId,$actorId,'creator_gallery_presentation_saved',
+            $this->audit($contentId,$actorId,'creator_gallery_layout_saved',
                 'Owner/admin retained complete gallery presentation revision '.$revision.'.');
             $this->pdo->commit();
             return $revision;

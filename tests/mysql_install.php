@@ -2017,7 +2017,7 @@ try {
         ||!$current[0]['is_cover']||$current[0]['description']!=='Cover <scene> & context'
         ||(int)$pdo->query("SELECT COUNT(*) FROM ac_creator_gallery_revisions WHERE content_id={$galleryContentId}")->fetchColumn()!==3
         ||(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE content_id={$galleryContentId}
-            AND action='creator_gallery_presentation_saved'")->fetchColumn()!==3) {
+            AND action='creator_gallery_layout_saved'")->fetchColumn()!==3) {
         throw new RuntimeException('Creator gallery presentation did not preserve exact ordered revision history.');
     }
     // Creator-owned whole-content takedown is immediate and can only move
@@ -2752,7 +2752,7 @@ try {
     if ($scanState!==['status'=>'published','visibility'=>'members','review_status'=>'approved']
         || !$policy->canView((int)$member['id'],$scanDraft)
         || (int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions
-            WHERE content_id={$scanDraft} AND action IN ('image_approved','performer_approved','creator_gallery_presentation_saved','content_published')")
+            WHERE content_id={$scanDraft} AND action IN ('image_approved','performer_approved','creator_gallery_layout_saved','content_published')")
             ->fetchColumn()!==4) {
         throw new RuntimeException('Controlled first publication did not preserve required state and audit.');
     }
