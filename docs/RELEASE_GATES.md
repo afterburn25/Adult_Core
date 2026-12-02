@@ -1,3 +1,17 @@
+## Ten-gate signed acceptance format exists; no genuine receipts yet — 2026-12-02
+
+One private verifier can now bind all ten role-specific signed acceptance
+records and structured evidence digests to the exact candidate artifact hashes,
+manifests, commit, version and publisher key under a separately pinned policy
+authority. Reviewer keys are distinct, Gate 10 is independent, and successful
+verification still cannot grant owner, publication or production authorization.
+Repository fixtures make synthetic claims solely to test refusal behavior; they
+are not evidence that any provider, host, merchant, reviewer, audit or drill
+exists. The authoritative matrix remains 0/10 accepted, 10 open and
+`production_ready: false`.
+
+---
+
 ## Signed release-set evidence does not close a gate — 2026-12-02
 
 The complete source/install and runtime-upgrade artifact quartets, required documentation, exact source commit and current ten-workstream report can now be authenticated as one immutable evidence set. The top-level verifier rejects altered inputs and inconsistent readiness, and its format cannot assert owner or publication authorization. This improves candidate custody only; it supplies none of the missing provider, merchant, legal, host, browser, operational or independent-review evidence. The authoritative matrix remains 0/10 accepted, 10 open and `production_ready: false`.

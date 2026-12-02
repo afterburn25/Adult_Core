@@ -34,6 +34,7 @@ final class ReleaseSetManifest
         'docs/CHANGELOG.md',
         'docs/RELEASE_GATES.md',
         'docs/WORKSTREAM_ACCEPTANCE.md',
+        'docs/COMMERCIAL_ACCEPTANCE_SET.md',
     ];
 
     public static function create(

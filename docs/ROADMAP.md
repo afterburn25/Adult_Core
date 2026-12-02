@@ -1,3 +1,11 @@
+## Exact-candidate commercial acceptance custody — development
+
+The repository now has one fail-closed format and offline verifier for all ten commercial acceptance gates. A separately pinned policy key binds ten distinct role-specific reviewer keys to the exact source/upgrade hashes, signed-manifest hashes, source commit, version and publisher-key fingerprint. Every signed gate record must cover its complete canonical criteria with fresh, structured, independently witnessed, non-synthetic evidence digests. Gate 10's key is distinct from every prior reviewer and every release authority.
+
+This removes the missing whole-candidate receipt-assembly gap. It does not create real provider, host, merchant, legal, accessibility, security, operations or reviewer evidence, and cryptography cannot prove a claim true or a reviewer authorized. No real set exists; the matrix remains 0/10 accepted and explicit owner authorization remains separate.
+
+---
+
 ## Crash-resumable candidate finalization — development
 
 The durable Gate 9 state machine now continues from exact

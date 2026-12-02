@@ -1,3 +1,13 @@
+## Exact-candidate ten-gate commercial acceptance custody (development) — 2026-12-02
+
+- Added an offline verifier for one private, exact-candidate set of all ten commercial gate receipts.
+- Bound a separately pinned policy authority, ten distinct role-specific reviewer keys, complete ordered criteria, signed record digests and structured fresh evidence claims to the exact source/upgrade artifacts, manifests, commit, version and publisher key.
+- Required policy/publisher/reviewer key separation, an independent Gate 10 certifier, POSIX-private exact directory inventories, stable single-link reads, non-synthetic independently witnessed passing claims and bounded external-artifact digest references.
+- Kept `owner_authorized`, `publication_authorized` and `production_ready` false even after all receipts verify. Test fixtures prove only verifier behavior and explicitly are not commercial evidence.
+- Added the command, required release documentation/inventory and Linux CI refusal coverage. No genuine acceptance set exists, so all ten gates remain open.
+
+---
+
 ## Crash-resumable candidate finalization (development) — 2026-12-02
 
 - Added three baseline-stage-only finalization boundaries after exact candidate source and all signed database forward postconditions are freshly verified.

@@ -98,6 +98,9 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'
     || !str_contains($report['workstreams'][9]['implemented'],'operator incident-response runbook')
+    || !str_contains($report['workstreams'][9]['implemented'],'private ten-gate acceptance-set verifier')
+    || !str_contains($report['workstreams'][9]['implemented'],'owner/publication authorization false')
+    || !str_contains($report['workstreams'][9]['remaining'],'Genuine policy-pinned receipts')
     || !str_contains($report['workstreams'][9]['remaining'],'independently witnessed incident-response')
     || !str_contains($report['workstreams'][9]['remaining'],'real Lite/Pro environments')
     || $report['workstreams'][9]['status']!=='blocked'

@@ -1,3 +1,24 @@
+## Ten-gate exact-candidate acceptance handoff — 2026-12-02
+
+Branch `codex/commercial-acceptance-set` adds `CommercialAcceptance`, the
+offline `verify-commercial-acceptance.php` command and a private evidence
+format covering all ten gates. One separately pinned policy authority binds ten
+distinct role-specific reviewer keys to the exact candidate JSON hash. Every
+reviewer signs the complete ordered criterion set and evidence-file digests;
+the verifier requires fresh structured pass claims, independent witnessing,
+non-synthetic evidence, bounded external-artifact hashes, POSIX-private exact
+inventories and stable single-link reads. Policy, publisher and reviewer keys
+cannot coincide, and Gate 10 is distinct from every earlier reviewer.
+
+A valid set reports candidate readiness for explicit owner review while always
+reporting owner authorization, publication authorization and production
+readiness false. Linux CI fixtures are adversarial verifier tests, not real
+commercial evidence. No genuine set was created and the formal matrix remains
+0/10 accepted, 10 open. The class, command and documentation are required in
+the source distribution and top-level signed documentation inventory.
+
+---
+
 ## Crash-resumable candidate-finalization handoff — 2026-12-02
 
 Branch `codex/crash-resumable-candidate-finalization` adds baseline-stage-only

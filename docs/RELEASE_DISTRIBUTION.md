@@ -84,6 +84,8 @@ The source must be signed before the upgrade is built: the upgrade builder reads
 
 `verify-release-set.php` emits `production_ready: false` and `owner_authorized: false` even after all artifact cryptography and checksums pass. The top-level signer validates exactly ten substantive ordered matrix rows and refuses an internally inconsistent `production_ready` claim or an accepted row that still declares external evidence outstanding. Its signed manifest reports `candidate_ready_for_owner_authorization` only when all ten statuses are accepted, the open count is zero and production readiness is true. It always writes `owner_authorized: false` and `publication_authorized: false`; those decisions require a separate explicit owner-controlled process. Cryptographic integrity cannot substitute for the ten acceptance gates, release-owner authorization, real-host acceptance, or a tested update/rollback procedure.
 
+The separate private commercial-acceptance format in `COMMERCIAL_ACCEPTANCE_SET.md` binds ten policy-pinned reviewer receipts and structured evidence digests to one exact candidate identity. A fully verified set can establish readiness for an owner decision, but its output also keeps owner, publication and production authorization false. No genuine set currently exists, so the canonical matrix remains 0/10 accepted.
+
 ## Documentation inventory
 
 The full ZIP carries the documentation needed to evaluate and operate the candidate:
@@ -97,6 +99,6 @@ The full ZIP carries the documentation needed to evaluate and operate the candid
 - backup, restore, update and incident response: `docs/BACKUP_OPERATIONS.md`, `docs/PORTABLE_BACKUP_RECOVERY.md`, `docs/PARTIAL_DDL_RECOVERY.md`, `docs/INCIDENT_RESPONSE.md`
 - release assembly, authenticity and testing: `docs/RELEASE_DISTRIBUTION.md`, `docs/SIGNED_SOURCE_RELEASES.md`, `docs/TESTING.md`
 - candidate status and changes: `docs/RELEASE_NOTES_1.0_RC.md`, `docs/CHANGELOG.md`, `docs/RELEASE_GATES.md`
-- detailed acceptance evidence: `docs/WORKSTREAM_ACCEPTANCE.md`
+- detailed acceptance requirements and signed receipt format: `docs/WORKSTREAM_ACCEPTANCE.md`, `docs/COMMERCIAL_ACCEPTANCE_SET.md`
 
 The files describe current implementation and explicit limitations. Their presence is not evidence that an independent reviewer, host, provider, merchant, or release owner accepted them.

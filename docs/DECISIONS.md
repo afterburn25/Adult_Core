@@ -1,3 +1,23 @@
+## Decision: require one independently anchored ten-gate candidate set — 2026-12-02
+
+Individual test reports and a self-authored release matrix cannot establish that
+all commercial acceptance work applies to the same bytes. Commercial acceptance
+therefore uses one exact candidate identity covering both ZIP hashes, both
+signed-manifest hashes, source commit, version and publisher-key fingerprint.
+A separately pinned policy key assigns each gate to a distinct reviewer key;
+each signed record covers every canonical criterion and the digest of a fresh,
+structured, independently witnessed, non-synthetic evidence claim. The Gate 10
+certifier is necessarily distinct from every prior reviewer and release key.
+
+This is a custody and accountability boundary, not an oracle. The verifier
+cannot establish that claims are truthful or reviewers authorized, so the
+policy pin and evidence remain subject to independent external control. Even a
+fully verified set reports only candidate readiness for an owner decision and
+cannot assert owner, publication or production authorization. No real bundle
+exists and the canonical matrix remains 0/10 accepted.
+
+---
+
 ## Decision: hand candidate completion to maintenance exit durably — 2026-12-02
 
 Exact candidate bytes and verified database postconditions are not sufficient to
