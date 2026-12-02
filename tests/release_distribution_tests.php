@@ -182,6 +182,24 @@ try {
     exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/scripts/build-release.php')
         .' '.escapeshellarg($unsafe).' 2>&1',$lines,$code);
     $check($code===2 && !is_file($unsafe),'Refuse archive destination inside public root');
+
+    $stagingWorkflow=file_get_contents($root.'/.github/workflows/private-staging-release.yml');
+    if (!is_string($stagingWorkflow)) {
+        throw new RuntimeException('Could not read the private staging workflow contract.');
+    }
+    $check(str_contains($stagingWorkflow,'if gh release view "$tag" --json tagName')
+        && !str_contains($stagingWorkflow,'select(.tag_name == "$tag") | .id'),
+        'Draft collision guard uses the draft-aware release command');
+    $check(str_contains($stagingWorkflow,"release_id=\"\$(jq -r '.id // empty' \"\$release_json\")\"")
+        && str_contains($stagingWorkflow,"printf 'release_id=%s\\n' \"\$release_id\" >> \"\$GITHUB_OUTPUT\""),
+        'Creation response preserves the exact numeric draft release ID');
+    $check(str_contains($stagingWorkflow,"release_id='\${{ steps.draft.outputs.release_id }}'")
+        && str_contains($stagingWorkflow,'gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > "$release_json"')
+        && !str_contains($stagingWorkflow,'release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate'),
+        'Fetch-back verifies the exact created draft instead of rediscovering it from a list');
+    $check(str_contains($stagingWorkflow,"test \"\$(jq -r '.assets | length' \"\$release_json\")\" -eq 16")
+        && str_contains($stagingWorkflow,"test \"\$(jq -r '[.assets[].state == \"uploaded\"] | all' \"\$release_json\")\" = true"),
+        'Fetch-back proves the exact draft contains all sixteen uploaded assets');
     echo "Passed {$checks} source ZIP packaging and secret exclusion checks.\n";
 } finally {
     @unlink($dest);

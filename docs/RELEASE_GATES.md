@@ -1,6 +1,6 @@
 ## 1.0.0-beta.1 private staging packages do not close a gate — 2026-12-02
 
-The installable universal full package and authenticated runtime-only upgrade package are being assembled to collect private staging evidence. Their version, hashes, signatures, exact source commit and release-set record improve candidate custody only. All ten gates remain open; `production_ready`, `owner_authorized` and `publication_authorized` remain false until the existing evidence, independent-review and explicit owner-authorization requirements are genuinely satisfied.
+The installable universal full package and authenticated runtime-only upgrade package are being assembled to collect private staging evidence. The first owner-dispatched draft run authenticated and fetched back all 16 assets but failed its final GitHub draft-ID lookup, so it is retained only as failed, unpublished evidence and closes no gate. A corrected successor carries the exact numeric release ID from creation through final resource verification and must use a new commit-qualified draft rather than replace that attempt. Package version, hashes, signatures, exact source commit and release-set record improve candidate custody only. All ten gates remain open; `production_ready`, `owner_authorized` and `publication_authorized` remain false until the existing evidence, independent-review and explicit owner-authorization requirements are genuinely satisfied.
 
 ---
 
