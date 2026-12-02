@@ -3674,9 +3674,12 @@ final class PlannedNextMigration
             'INSERT INTO ac_schema_migrations(version,applied_at) VALUES (?,UTC_TIMESTAMP())'
         );
         $statement->execute(['planned_next_id']);
-        $delay=(int)$pdo->query("SELECT delay_seconds
+        $control=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME='ac_migration_journal_test_control'")->fetchColumn();
+        $delay=$control===1?(int)$pdo->query("SELECT delay_seconds
             FROM ac_migration_journal_test_control WHERE phase='forward'")
-            ->fetchColumn();
+            ->fetchColumn():0;
         if ($delay<0 || $delay>5) {
             throw new \RuntimeException('Synthetic forward delay is unsafe.');
         }
@@ -3706,9 +3709,12 @@ final class PlannedNextMigration
         $pdo->exec('DROP TABLE IF EXISTS ac_signed_migration_rehearsal_fixture');
         $statement=$pdo->prepare('DELETE FROM ac_schema_migrations WHERE version=?');
         $statement->execute(['planned_next_id']);
-        $delay=(int)$pdo->query("SELECT delay_seconds
+        $control=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME='ac_migration_journal_test_control'")->fetchColumn();
+        $delay=$control===1?(int)$pdo->query("SELECT delay_seconds
             FROM ac_migration_journal_test_control WHERE phase='rollback'")
-            ->fetchColumn();
+            ->fetchColumn():0;
         if ($delay<0 || $delay>5) {
             throw new \RuntimeException('Synthetic rollback delay is unsafe.');
         }
