@@ -1487,6 +1487,12 @@ The trusted `DisposableMigrationRehearsal` parent now stages the complete authen
 
 Real MySQL/MariaDB evidence now requires `candidate_dependency_process_isolated: true` and exact stage verification. This prevents candidate classes or dependency versions from colliding with the trusted parent, but the worker still shares the maintainer OS identity and has no certified UID/network/filesystem confinement. Migration-bearing activation, crash/power-loss recovery, independent writer/worker quiescence, real-host rollback and production authorization remain false. Gate 9 and all ten commercial gates remain open.
 
+## 2026-12-02 — Recover after isolated forward-worker interruption
+
+After the ordinary signed forward/verify/rollback/verify cycle returns the exact baseline digest, `DisposableMigrationRehearsal` repeats the migration sequence. The final child executes its forward method, confirms the signed ledger transition and deliberately exits with reserved status 75 before `verify_forward`. The parent accepts only that status, confirms the changed database digest and applied ledger while retaining the cooperating lock, then launches fresh authenticated rollback/verify workers in reverse order. The final schema/data/object digest must again equal the original baseline.
+
+MySQL 8 and MariaDB 10.11 now require `worker_process_interruption_recovery_verified: true`, a distinct interrupted-state digest and exact post-interruption restoration while `power_loss_recovery_verified`, `crash_recovery_verified`, source activation and production readiness remain false. This is deterministic process-loss evidence, not host power-loss/storage durability or a production migration journal. Gate 9 and all ten commercial gates remain open.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.

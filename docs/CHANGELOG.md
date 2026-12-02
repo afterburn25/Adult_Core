@@ -1,3 +1,12 @@
+## Recover an auto-committed migration after worker loss (development) — 2026-12-02
+
+- Extended the signed disposable rehearsal with a second cycle that deliberately exits the final isolated worker after its forward method and ledger record commit but before forward verification.
+- The trusted parent observes the interrupted database digest and applied ledger, starts fresh authenticated rollback workers in reverse order, and requires the complete schema/data/object digest to return exactly to baseline again.
+- Real MySQL 8 and MariaDB 10.11 evidence now distinguishes verified worker-process interruption recovery from still-false power-loss and production crash recovery.
+- OS confinement, independent writers/workers, migration-bearing source activation and real-host recovery remain open; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Process-isolated candidate migration dependencies (development) — 2026-12-02
 
 - Moved disposable candidate migration execution out of the trusted rehearsal process. The parent privately stages and re-verifies every authenticated candidate `src/` file; a bounded child PHP worker registers only the candidate autoloader and executes one protocol phase.

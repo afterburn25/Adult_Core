@@ -336,6 +336,12 @@ The trusted parent authenticates the release and installed ledger, holds the coo
 
 This removes class collisions and baseline-dependency substitution from the rehearsal process, but it is not a security sandbox. The child still runs as the maintainer OS identity and is not independently confined from the filesystem or network. Production migration activation still requires a reviewed execution identity/confinement model, independent writer/worker quiescence and durable crash recovery.
 
+## Rehearse recovery after the auto-committed worker boundary — 2026-12-02
+
+An ordinary success path does not exercise the state left when a migration process disappears between MySQL DDL commit and application verification. After the complete forward/verify/rollback/verify cycle restores baseline, the rehearsal therefore repeats forward execution and instructs the final isolated worker to exit with a reserved status immediately after its forward method and ledger check. The parent accepts only that exact status, independently observes the changed database and applied ledger, and launches fresh rollback/verify workers in reverse order. The final bounded database digest must again equal the original baseline.
+
+This is deterministic child-process interruption evidence, not a claim about kernel failure, host power loss, storage durability or a production journal. Those still require externally witnessed crash injection around a migration-bearing activation protocol.
+
 ## Decision: a released evidence hold never authorizes erasure — 2026-12-01
 
 m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.
