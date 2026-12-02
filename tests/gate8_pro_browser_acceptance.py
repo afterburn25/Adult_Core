@@ -249,7 +249,10 @@ if (str_starts_with($path, '/downloads/')) {
                     body=response.read(262145).decode('utf-8')
                     assert response.status==200 and 'no-store' in response.headers.get('Cache-Control','')
                     assert 'Billing operations' in body and 'not revenue' in body
-                    assert 'Records unavailable or not provisioned' in body
+                    assert 'Records unavailable or not provisioned' not in body
+                    for title in ('One-time purchase attempts','Subscription contracts',
+                                  'Subscription payment periods','Unresolved cancellation requests'):
+                        assert title in body
                     assert 'ci-payment-' not in body and 'ci-order-' not in body
                     return body
             def billing_count(label,count):
@@ -273,7 +276,7 @@ if (str_starts_with($path, '/downloads/')) {
                 front.write_text(original.replace(anchor,test_route+'\n'+anchor)
                     .replace(admin_call,'new AdminController($root,true)'))
                 restart_fixture_server()
-                billing_overview()
+                assert billing_overview().count('<dd>0</dd>')==17
                 require('/admin/billing',405,{'unsafe':'1'})
                 guest=urllib.request.build_opener(NoRedirect)
                 member_only=http.cookiejar.CookieJar()
