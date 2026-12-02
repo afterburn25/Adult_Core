@@ -3640,6 +3640,26 @@ final class PlannedNextMigration
         if ($pdo->inTransaction()) {
             throw new \RuntimeException('Synthetic migration requires an idle connection.');
         }
+        $scope=(string)ini_get('open_basedir');
+        $scopeRoot=realpath($scope);
+        $classRoot=realpath(__DIR__);
+        $ffiUsable=false;
+        if (class_exists('FFI',false)) {
+            try {
+                \FFI::cdef('int getpid(void);');
+                $ffiUsable=true;
+            } catch (\Throwable) {
+            }
+        }
+        if ($scope==='' || !is_string($scopeRoot) || !is_string($classRoot)
+            || !str_starts_with($classRoot,$scopeRoot.DIRECTORY_SEPARATOR)
+            || @file_get_contents('/etc/passwd')!==false
+            || function_exists('proc_open') || function_exists('exec')
+            || function_exists('file_put_contents') || function_exists('chmod')
+            || filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOL)
+            || $ffiUsable || is_writable(__DIR__)) {
+            throw new \RuntimeException('Synthetic migration worker confinement is incomplete.');
+        }
         $pdo->exec("CREATE TABLE ac_signed_migration_rehearsal_fixture (
             id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
             note VARCHAR(64) NOT NULL
@@ -3819,6 +3839,15 @@ PHP;
             ||$rehearsal['worker_process_interruption_recovery_verified']!==true
             ||$rehearsal['disposable_migrations_executed']!==true
             ||$rehearsal['candidate_dependency_process_isolated']!==true
+            ||$rehearsal['candidate_linux_execution_profile_verified']!==true
+            ||$rehearsal['candidate_non_root_execution_verified']!==true
+            ||$rehearsal['candidate_no_new_privileges_verified']!==true
+            ||$rehearsal['candidate_linux_active_capability_sets_empty']!==true
+            ||$rehearsal['candidate_linux_bounding_set_eliminated']!==false
+            ||$rehearsal['candidate_process_and_file_write_primitives_disabled']!==true
+            ||$rehearsal['candidate_url_wrappers_disabled']!==true
+            ||$rehearsal['candidate_filesystem_scope_restricted_to_signed_stage']!==true
+            ||$rehearsal['candidate_source_stage_read_only']!==true
             ||$rehearsal['candidate_os_sandbox_verified']!==false
             ||$rehearsal['power_loss_recovery_verified']!==false
             ||$rehearsal['crash_recovery_verified']!==false

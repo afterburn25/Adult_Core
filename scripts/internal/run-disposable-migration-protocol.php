@@ -13,8 +13,19 @@ declare(strict_types=1);
 const AC_WORKER_MAX_REQUEST_BYTES = 2097152;
 const AC_WORKER_MAX_FILES = 2000;
 const AC_WORKER_MAX_SOURCE_BYTES = 8388608;
+const AC_WORKER_DISABLED_FUNCTIONS = [
+    'exec', 'system', 'passthru', 'shell_exec', 'proc_open', 'popen',
+    'pcntl_exec', 'pcntl_fork', 'dl', 'putenv', 'mail',
+    'chmod', 'chown', 'chgrp', 'unlink', 'rename', 'copy', 'mkdir',
+    'rmdir', 'touch', 'symlink', 'link', 'file_put_contents', 'tempnam',
+    'tmpfile', 'fopen', 'fsockopen', 'pfsockopen', 'stream_socket_client',
+    'stream_socket_server', 'curl_init', 'curl_exec', 'curl_multi_exec',
+    'socket_create', 'socket_create_pair', 'socket_connect', 'socket_send',
+    'socket_sendmsg', 'socket_sendto', 'socket_write',
+];
 
 try {
+    acAssertWorkerExecutionProfile();
     if (PHP_SAPI !== 'cli' || count($argv) !== 2) {
         throw new RuntimeException('Invalid worker invocation.');
     }
@@ -53,11 +64,12 @@ try {
     $stage = realpath($request['candidate_stage']);
     if ($root === false || $stage === false || is_link($request['installed_root'])
         || is_link($request['candidate_stage']) || !is_dir($root) || !is_dir($stage)
-        || (fileperms($stage) & 0077) !== 0) {
+        || (fileperms($stage) & 0777) !== 0500) {
         throw new RuntimeException('Unsafe worker roots.');
     }
 
     $expectedFiles = [];
+    $expectedDirectories = [];
     foreach ($request['source_inventory'] as $record) {
         if (!is_array($record) || array_is_list($record) || count($record) !== 2
             || !is_string($record['path'] ?? null)
@@ -68,25 +80,43 @@ try {
             throw new RuntimeException('Invalid candidate source inventory.');
         }
         $expectedFiles[$record['path']] = $record['sha256'];
+        $directory = dirname($record['path']);
+        while ($directory !== '.' && $directory !== '') {
+            $expectedDirectories[$directory] = true;
+            $directory = dirname($directory);
+        }
     }
     if (!isset($expectedFiles['src/Support/Autoload.php'])) {
         throw new RuntimeException('Candidate source autoloader is absent.');
     }
     $observed = [];
+    $observedDirectories = [];
     $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($stage, FilesystemIterator::SKIP_DOTS)
+        new RecursiveDirectoryIterator($stage, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
     );
     foreach ($iterator as $item) {
         $path = $item->getPathname();
-        if ($item->isLink() || !$item->isFile()) {
+        $relative = str_replace('\\', '/', substr($path, strlen($stage) + 1));
+        if ($item->isLink()) {
             throw new RuntimeException('Candidate stage contains an unsafe entry.');
         }
-        $relative = str_replace('\\', '/', substr($path, strlen($stage) + 1));
+        $stat = lstat($path);
+        if ($item->isDir()) {
+            if (!is_array($stat) || !isset($expectedDirectories[$relative])
+                || ($stat['mode'] & 0777) !== 0500) {
+                throw new RuntimeException('Candidate stage contains an unsafe directory.');
+            }
+            $observedDirectories[$relative] = true;
+            continue;
+        }
+        if (!$item->isFile()) {
+            throw new RuntimeException('Candidate stage contains an unsafe entry.');
+        }
         if (!isset($expectedFiles[$relative])) {
             throw new RuntimeException('Candidate stage contains an unexpected file.');
         }
-        $stat = lstat($path);
-        if (!is_array($stat) || ($stat['mode'] & 0777) !== 0600
+        if (!is_array($stat) || ($stat['mode'] & 0777) !== 0400
             || ($stat['nlink'] ?? 0) !== 1 || ($stat['size'] ?? 0) < 1
             || ($stat['size'] ?? 0) > AC_WORKER_MAX_SOURCE_BYTES
             || !hash_equals($expectedFiles[$relative], hash_file('sha256', $path))) {
@@ -94,7 +124,8 @@ try {
         }
         $observed[$relative] = true;
     }
-    if (count($observed) !== count($expectedFiles)) {
+    if (count($observed) !== count($expectedFiles)
+        || count($observedDirectories) !== count($expectedDirectories)) {
         throw new RuntimeException('Candidate stage is incomplete.');
     }
 
@@ -157,6 +188,14 @@ try {
     }
     unset($config);
 
+    // The trusted prelude needs the request and installed database config.
+    // Candidate code does not: after PDO is established, permanently tighten
+    // this process to the authenticated read-only candidate source stage.
+    if (ini_set('open_basedir', $stage) === false
+        || !hash_equals($stage, (string) ini_get('open_basedir'))) {
+        throw new RuntimeException('Candidate filesystem scope cannot be restricted.');
+    }
+
     require $stage.'/src/Support/Autoload.php';
     $class = $protocol['class'];
     if (!class_exists($class)) {
@@ -188,10 +227,60 @@ try {
     [$class, $verify]($pdo);
     acAssertWorkerIdle($pdo);
     exit(0);
-} catch (Throwable) {
+} catch (Throwable $failure) {
     // Candidate output and database/config details must never cross the worker
-    // boundary. The trusted parent emits a fixed refusal message.
-    exit(1);
+    // boundary. Codes 10-16 identify only fixed execution-profile invariants.
+    $code = $failure->getCode();
+    exit(is_int($code) && $code >= 10 && $code <= 16 ? $code : 1);
+}
+
+function acAssertWorkerExecutionProfile(): void
+{
+    if (PHP_OS_FAMILY !== 'Linux' || PHP_SAPI !== 'cli') {
+        throw new RuntimeException('Migration worker requires the Linux execution profile.', 10);
+    }
+    $status = @file_get_contents('/proc/self/status');
+    if (!is_string($status) || preg_match('/^NoNewPrivs:\s+1$/m', $status) !== 1) {
+        throw new RuntimeException('Migration worker can acquire new privileges.', 11);
+    }
+    if (preg_match('/^Uid:\s+\d+\s+([1-9][0-9]*)\s+/m', $status) !== 1) {
+        throw new RuntimeException('Migration worker must not execute as root.', 12);
+    }
+    foreach (['CapInh', 'CapPrm', 'CapEff', 'CapAmb'] as $field) {
+        if (preg_match('/^'.preg_quote($field, '/').':\s+0+$/m', $status) !== 1) {
+            throw new RuntimeException('Migration worker retained active Linux capabilities.', 13);
+        }
+    }
+    if (preg_match('/^CapBnd:\s+[a-fA-F0-9]+$/m', $status) !== 1) {
+        throw new RuntimeException('Migration worker capability bounding set is unreadable.', 13);
+    }
+    $ffi = ini_get('ffi.enable');
+    if (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOL)
+        || filter_var(ini_get('allow_url_include'), FILTER_VALIDATE_BOOL)
+        || filter_var(ini_get('enable_dl'), FILTER_VALIDATE_BOOL)
+        || !in_array($ffi, [false, '0'], true)) {
+        throw new RuntimeException('Migration worker PHP network/runtime profile is unsafe.', 14);
+    }
+    $disabled = array_fill_keys(array_filter(array_map(
+        'trim', explode(',', (string) ini_get('disable_functions'))
+    )), true);
+    foreach (AC_WORKER_DISABLED_FUNCTIONS as $function) {
+        if (!isset($disabled[$function]) || function_exists($function)) {
+            throw new RuntimeException('Migration worker process/write primitive is available.', 15);
+        }
+    }
+    $ffiUsable = false;
+    if (class_exists('FFI', false)) {
+        try {
+            FFI::cdef('int getpid(void);');
+            $ffiUsable = true;
+        } catch (Throwable) {
+            // Required: the class may remain discoverable while calls are disabled.
+        }
+    }
+    if ($ffiUsable) {
+        throw new RuntimeException('Migration worker native-call bridge is available.', 16);
+    }
 }
 
 function acAssertWorkerMethod(ReflectionMethod $method): void
