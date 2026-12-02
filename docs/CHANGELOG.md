@@ -1,6 +1,6 @@
 ## Signed migration implementation and rollback binding (development) — 2026-12-02
 
-- Added a signed migration registry that binds every declared migration ID to an immutable implementation path, class, source SHA-256 and forward method.
+- Added a signed migration registry that binds every declared migration ID to an immutable implementation path, class, canonical-LF source SHA-256 and forward method while the archive manifest authenticates exact packaged bytes.
 - Candidate-only migrations must additionally declare public-static forward verification, rollback and rollback verification methods. Missing registries, mismatched source hashes/methods, duplicate implementation paths and historical mapping rewrites fail closed.
 - Integrated registry evidence into signed candidate review, installed-source preflight, release inventory and disposable signed/MySQL coverage. Candidate source is parsed without loading or executing it.
 - No SQL migration, semantic rollback rehearsal, independent writer drain, source activation or production authorization is performed. Gate 9 and all ten commercial gates remain open.

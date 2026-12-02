@@ -124,10 +124,18 @@ final class SignedMigrationRegistry
                 throw new RuntimeException('Signed migration registry entry is invalid.');
             }
             $seenPaths[$entry['path']] = true;
-            if (!isset($map[$entry['path']]) || !hash_equals($entry['sha256'], $map[$entry['path']])) {
+            if (!isset($map[$entry['path']])) {
+                throw new RuntimeException('Signed migration implementation is absent from its archive.');
+            }
+            // The signed archive manifest authenticates the exact packaged
+            // bytes. The registry uses canonical LF so a publisher checkout's
+            // CRLF policy cannot silently change the implementation identity.
+            $source = self::entry(
+                $zipPath, $entry['path'], $map[$entry['path']], self::MAX_SOURCE_BYTES
+            );
+            if (!hash_equals($entry['sha256'], self::canonicalSourceHash($source))) {
                 throw new RuntimeException('Signed migration implementation digest is not bound to its archive.');
             }
-            $source = self::entry($zipPath, $entry['path'], $entry['sha256'], self::MAX_SOURCE_BYTES);
             $methods = self::publicStaticMethods($source, $entry['class']);
             foreach (['forward', 'verify_forward', 'rollback', 'verify_rollback'] as $field) {
                 if (is_string($entry[$field]) && !isset($methods[$entry[$field]])) {
@@ -146,6 +154,15 @@ final class SignedMigrationRegistry
     private static function nullableMethod(mixed $value): bool
     {
         return $value === null || self::methodName($value);
+    }
+
+    private static function canonicalSourceHash(string $source): string
+    {
+        $canonical = str_replace("\r\n", "\n", $source);
+        if (str_contains($canonical, "\r")) {
+            throw new RuntimeException('Signed migration source contains unsupported line endings.');
+        }
+        return hash('sha256', $canonical);
     }
 
     /** @return array<string,string> */

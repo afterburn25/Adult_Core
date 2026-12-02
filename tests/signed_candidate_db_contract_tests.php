@@ -372,7 +372,9 @@ try{
         &&array_column($realRegistry['migrations']??[],'id')===$realContract['declared_migrations']
         &&array_reduce($realRegistry['migrations']??[],static fn(bool $valid,array $entry):bool=>
             $valid&&is_file($repo.'/'.$entry['path'])
-            &&hash_equals($entry['sha256'],hash_file('sha256',$repo.'/'.$entry['path']))
+            &&hash_equals($entry['sha256'],hash('sha256',str_replace(
+                "\r\n","\n",(string)file_get_contents($repo.'/'.$entry['path'])
+            )))
             &&$entry['forward']==='migrate',true),
         'Shipped migration registry order and immutable source hashes match contract');
     echo "Passed {$passed} signed database migration contract review tests.\n";
