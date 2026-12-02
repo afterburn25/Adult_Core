@@ -227,27 +227,28 @@ try {
     [$class, $verify]($pdo);
     acAssertWorkerIdle($pdo);
     exit(0);
-} catch (Throwable) {
+} catch (Throwable $failure) {
     // Candidate output and database/config details must never cross the worker
-    // boundary. The trusted parent emits a fixed refusal message.
-    exit(1);
+    // boundary. Codes 10-16 identify only fixed execution-profile invariants.
+    $code = $failure->getCode();
+    exit(is_int($code) && $code >= 10 && $code <= 16 ? $code : 1);
 }
 
 function acAssertWorkerExecutionProfile(): void
 {
     if (PHP_OS_FAMILY !== 'Linux' || PHP_SAPI !== 'cli') {
-        throw new RuntimeException('Migration worker requires the Linux execution profile.');
+        throw new RuntimeException('Migration worker requires the Linux execution profile.', 10);
     }
     $status = @file_get_contents('/proc/self/status');
     if (!is_string($status) || preg_match('/^NoNewPrivs:\s+1$/m', $status) !== 1) {
-        throw new RuntimeException('Migration worker can acquire new privileges.');
+        throw new RuntimeException('Migration worker can acquire new privileges.', 11);
     }
     if (preg_match('/^Uid:\s+\d+\s+([1-9][0-9]*)\s+/m', $status) !== 1) {
-        throw new RuntimeException('Migration worker must not execute as root.');
+        throw new RuntimeException('Migration worker must not execute as root.', 12);
     }
     foreach (['CapInh', 'CapPrm', 'CapEff', 'CapBnd', 'CapAmb'] as $field) {
         if (preg_match('/^'.preg_quote($field, '/').':\s+0+$/m', $status) !== 1) {
-            throw new RuntimeException('Migration worker retained Linux capabilities.');
+            throw new RuntimeException('Migration worker retained Linux capabilities.', 13);
         }
     }
     $ffi = ini_get('ffi.enable');
@@ -255,18 +256,18 @@ function acAssertWorkerExecutionProfile(): void
         || filter_var(ini_get('allow_url_include'), FILTER_VALIDATE_BOOL)
         || filter_var(ini_get('enable_dl'), FILTER_VALIDATE_BOOL)
         || !in_array($ffi, [false, '0'], true)) {
-        throw new RuntimeException('Migration worker PHP network/runtime profile is unsafe.');
+        throw new RuntimeException('Migration worker PHP network/runtime profile is unsafe.', 14);
     }
     $disabled = array_fill_keys(array_filter(array_map(
         'trim', explode(',', (string) ini_get('disable_functions'))
     )), true);
     foreach (AC_WORKER_DISABLED_FUNCTIONS as $function) {
         if (!isset($disabled[$function]) || function_exists($function)) {
-            throw new RuntimeException('Migration worker process/write primitive is available.');
+            throw new RuntimeException('Migration worker process/write primitive is available.', 15);
         }
     }
     if (class_exists('FFI', false)) {
-        throw new RuntimeException('Migration worker native-call bridge is available.');
+        throw new RuntimeException('Migration worker native-call bridge is available.', 16);
     }
 }
 

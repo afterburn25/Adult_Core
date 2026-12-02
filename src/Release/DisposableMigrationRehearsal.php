@@ -640,6 +640,11 @@ final class DisposableMigrationRehearsal
         self::verifyCandidateStage($candidateStage, $sourceInventory);
         $expectedExitCode = $phase === 'forward_interruption' ? 75 : 0;
         if ($exitCode !== $expectedExitCode) {
+            if ($exitCode >= 10 && $exitCode <= 16) {
+                throw new RuntimeException(
+                    'Isolated migration worker execution profile was refused (invariant '.$exitCode.').'
+                );
+            }
             throw new RuntimeException('Isolated candidate migration protocol was refused.');
         }
     }
