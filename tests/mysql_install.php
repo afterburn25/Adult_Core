@@ -15,6 +15,7 @@ use AdultCore\Database\Schema;
 use AdultCore\Database\Connection;
 use AdultCore\Release\InstalledMigrationLedger;
 use AdultCore\Release\SignedCandidateDbContract;
+use AdultCore\Release\SignedMigrationRegistry;
 use AdultCore\Release\SourceArchive;
 use AdultCore\Release\SourceStage;
 use AdultCore\Release\SourceUpdatePreflight;
@@ -3621,8 +3622,31 @@ try {
         }
         // Independently signed previous source now declares an earlier
         // migration which is NOT in the real installed SQL ledger.
+        $historicalMigration="<?php\n\ndeclare(strict_types=1);\nnamespace AdultCore\\Fixture;\nfinal class MissingBaseMigration { public static function migrate(\\PDO \$pdo): void {} }\n";
+        $plannedMigration="<?php\n\ndeclare(strict_types=1);\nnamespace AdultCore\\Fixture;\nfinal class PlannedNextMigration { public static function migrate(\\PDO \$pdo): void {} public static function verifyForward(\\PDO \$pdo): void {} public static function rollback(\\PDO \$pdo): void {} public static function verifyRollback(\\PDO \$pdo): void {} }\n";
         $sources[SignedCandidateDbContract::CONTRACT_PATH]=$dbPolicy(2,['missing_base_id']);
         $newSource[SignedCandidateDbContract::CONTRACT_PATH]=$dbPolicy(3,['missing_base_id','planned_next_id']);
+        $sources['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
+        $newSource['src/Fixture/MissingBaseMigration.php']=$historicalMigration;
+        $newSource['src/Fixture/PlannedNextMigration.php']=$plannedMigration;
+        $newSource[SignedMigrationRegistry::REGISTRY_PATH]=json_encode([
+            'format'=>'adult-core-migration-registry-v1',
+            'migrations'=>[
+                [
+                    'id'=>'missing_base_id','path'=>'src/Fixture/MissingBaseMigration.php',
+                    'class'=>'AdultCore\\Fixture\\MissingBaseMigration',
+                    'sha256'=>hash('sha256',$historicalMigration),'forward'=>'migrate',
+                    'verify_forward'=>null,'rollback'=>null,'verify_rollback'=>null,
+                ],
+                [
+                    'id'=>'planned_next_id','path'=>'src/Fixture/PlannedNextMigration.php',
+                    'class'=>'AdultCore\\Fixture\\PlannedNextMigration',
+                    'sha256'=>hash('sha256',$plannedMigration),'forward'=>'migrate',
+                    'verify_forward'=>'verifyForward','rollback'=>'rollback',
+                    'verify_rollback'=>'verifyRollback',
+                ],
+            ],
+        ],JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
         $pack($oldZip,$sources);
         $pack($newZip,$newSource);
         $oldManifest=SourceArchive::manifestJson($oldZip);
@@ -3644,6 +3668,11 @@ try {
             $newZip,$newManifest,$signedNew,$publicKey
         );
         if($review['new_declared_migrations']!==['planned_next_id']
+            ||$review['migration_registry_authenticated']!==true
+            ||$review['migration_registry_bootstrapped']!==true
+            ||$review['candidate_migration_methods_verified']!==true
+            ||$review['candidate_migration_rollback_declared']!==true
+            ||$review['migration_execution_ready']!==false
             ||$review['manual_database_compatibility_review_required']!==true
             ||$review['signed_baseline_migrations_present']!==true
             ||$review['candidate_only_migrations_absent']!==true

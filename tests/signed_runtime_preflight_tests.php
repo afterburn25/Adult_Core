@@ -145,6 +145,12 @@ try {
     $check($report['signed_database_contract_checked']===true
         && $report['declared_database_contract_changed']===false
         && $report['new_declared_migration_ids'] === []
+        && $report['signed_migration_registry_checked']===true
+        && $report['baseline_migration_registry_checked']===true
+        && $report['candidate_migration_implementations']===[]
+        && $report['candidate_migration_methods_verified']===true
+        && $report['candidate_migration_rollback_declared']===true
+        && $report['migration_execution_ready']===false
         && $report['database_sensitive_source_changes'] === []
         && $report['manual_database_review_required']===true,
         'Signed DB declaration is unchanged but changed autoloader PHP still requires DB review');

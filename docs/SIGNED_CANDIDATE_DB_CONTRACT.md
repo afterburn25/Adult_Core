@@ -1,6 +1,6 @@
 # Publisher-signed candidate database contract review
 
-Adult Core now includes `src/Database/release-schema-contract.json` inside **one** Lite/Pro source ZIP. The detached publisher signature authenticates this declaration just like the rest of the source archive. It is **not an executable migration** and does not grant production update permission.
+Adult Core includes `src/Database/release-schema-contract.json` and `src/Database/release-migration-registry.json` inside **one** Lite/Pro source ZIP. The detached publisher signature authenticates both declarations and every mapped implementation source. They are **not migration execution authority** and do not grant production update permission.
 
 ## Offline read-only comparison
 
@@ -27,6 +27,10 @@ The initial publisher declaration is:
 The current development contract is revision 9 and declares the append-only sequence `m23_creator_private_media_intake_v1`, `m24_creator_takedown_cases_v1`, `m25_signed_media_scan_publication_v1`, `m26_creator_private_video_intake_v1`, `m27_creator_video_job_claims_v1`, `m28_creator_video_processing_results_v1`, `m29_creator_video_scan_review_v1`, and `m30_creator_video_delivery_registration_v1`. This declaration forces manual compatibility review; it does not execute any migration or authorize source activation.
 
 For a future version that **introduces schema migrations**, the maintainer must increase `revision` and append unique migration IDs in `declared_migrations` without deleting or rewriting earlier entries. The read-only reviewer rejects rollback of the declared revision, reordering/removing previous migration IDs, malformed IDs, unknown fields, forged signatures, tampered ZIP contents, and missing declarations. It returns only metadata, changed core PHP paths and safe migration IDs—never customer data.
+
+The migration registry lists the same IDs in the same order. Each entry binds `path`, `class`, exact `sha256` and a public-static `forward` method. Historical entries may describe already-deployed forward-only migrations, but their mapping cannot change after registry adoption. Every candidate-only entry must also bind public-static `verify_forward`, `rollback` and `verify_rollback` methods. The reviewer reads and tokenizes the exact authenticated PHP without loading candidate code. Missing or duplicate paths, digest mismatch, absent methods and historical mapping rewrites are refused.
+
+These checks establish implementation identity, not correct behavior. `migration_execution_ready`, `migrations_executed`, source activation and production readiness remain false until real disposable database rehearsal, crash recovery, independent writer quiescence and operational acceptance exist.
 
 Any declaration change, changed schema-related PHP implementation, or changed application PHP code forces `manual_database_compatibility_review_required: true`. Application PHP includes additions, modifications and removals under `src/`, `public/` and `install/`, including the front controller, router and installer. Changes to `public/.htaccess` also require review because they may alter execution routing. Even CSS-only candidates retain `candidate_schema_compatibility_verified: false`, `migrations_executed: false`, `source_activation_authorized: false`, and `production_ready: false`, because publisher declarations cannot prove there is no dynamic SQL or external worker drift.
 

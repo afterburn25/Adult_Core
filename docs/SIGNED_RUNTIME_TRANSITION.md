@@ -144,6 +144,12 @@ The explicit `forward-static-step` and `rollback-static-step` actions mutate onl
 
 The executable path requires `--confirm-source-serving-stopped --confirm-manual-database-compatibility-review`, an unchanged signed database contract and no database-sensitive source paths. Unsupported directory modes/ownership, links, occupied additions, nonempty retirements, declared migrations and schema-sensitive source are refused. The manual-review and serving-stop flags record operator acknowledgments; they do not prove external static/PHP shutdown, independent filesystem/SQL writer drain, Pro-worker quiescence, power-loss durability or schema compatibility. Finalization removes only the journal and leaves maintenance active. Every report keeps those independent facts, database migration/rollback and production readiness false.
 
+### Signed migration implementation registry
+
+`src/Database/release-migration-registry.json` closes the identity gap between an appended signed migration ID and the code that might eventually execute it. Entries follow contract order and bind one immutable implementation path, class, source SHA-256 and public-static forward method. Once both releases contain registries, every historical entry must be identical. Candidate-only entries also require public-static forward verification, rollback and rollback verification methods. Review reads authenticated ZIP bytes and tokenizes PHP without loading candidate code. Missing registries for new IDs, source/hash/method mismatches, duplicate paths and historical rewrites fail closed.
+
+This registry does not establish that the methods are correct, idempotent, crash-safe or data preserving. No candidate PHP is executed and reports keep `migration_execution_ready`, `migrations_executed`, database rollback and production readiness false. The next implementation boundary is a disposable real-MySQL/MariaDB forward/verify/rollback/verify rehearsal bound to the same signed plan.
+
 
 ## Joined preflight under owned maintenance
 

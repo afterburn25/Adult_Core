@@ -76,7 +76,9 @@ if (!str_contains($report['workstreams'][0]['implemented'],'private six-SKU stag
     || !str_contains($report['workstreams'][8]['implemented'],'offline full/partial-change-and-inverse rehearsal')
     || !str_contains($report['workstreams'][8]['implemented'],'file additions/replacements/removals')
     || !str_contains($report['workstreams'][8]['implemented'],'directory creation/retirement')
-    || !str_contains($report['workstreams'][8]['remaining'],'Migration-bearing activation')
+    || !str_contains($report['workstreams'][8]['implemented'],'signed append-only migration registry')
+    || !str_contains($report['workstreams'][8]['remaining'],'migration behavior rehearsal')
+    || !str_contains($report['workstreams'][8]['remaining'],'migration-bearing activation')
     || !str_contains($report['workstreams'][8]['implemented'],'independently verified signed baseline stage')
     || !str_contains($report['workstreams'][8]['remaining'],'writer/Pro worker quiescence')
     || $report['workstreams'][8]['status']!=='external_acceptance_pending'

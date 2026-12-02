@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Release\SignedCandidateDbContract;
+use AdultCore\Release\SignedMigrationRegistry;
 use AdultCore\Release\SourceArchive;
 
 if(!class_exists(ZipArchive::class)){
@@ -44,6 +45,22 @@ try{
             'family'=>'adult-core-mysql','revision'=>$revision,
             'declared_migrations'=>$migrations],
             JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+    };
+    $migrationSource="<?php\n\ndeclare(strict_types=1);\n\nnamespace AdultCore\\Fixture;\n\nfinal class AddArchiveMigration\n{\n    public static function migrate(\\PDO \$pdo): void {}\n    public static function verifyForward(\\PDO \$pdo): void {}\n    public static function rollback(\\PDO \$pdo): void {}\n    public static function verifyRollback(\\PDO \$pdo): void {}\n}\n";
+    $registry=static function(string $id,string $source) : string {
+        return json_encode([
+            'format'=>'adult-core-migration-registry-v1',
+            'migrations'=>[[
+                'id'=>$id,
+                'path'=>'src/Fixture/AddArchiveMigration.php',
+                'class'=>'AdultCore\\Fixture\\AddArchiveMigration',
+                'sha256'=>hash('sha256',$source),
+                'forward'=>'migrate',
+                'verify_forward'=>'verifyForward',
+                'rollback'=>'rollback',
+                'verify_rollback'=>'verifyRollback',
+            ]],
+        ],JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
     };
     $baseFiles=[
         'VERSION'=>"0.8.12-dev\n",
@@ -173,6 +190,8 @@ try{
 
     $modified=$newFiles;
     $modified[SignedCandidateDbContract::CONTRACT_PATH]=$contract(2,['add_archive_2026']);
+    $modified['src/Fixture/AddArchiveMigration.php']=$migrationSource;
+    $modified[SignedMigrationRegistry::REGISTRY_PATH]=$registry('add_archive_2026',$migrationSource);
     $writeZip($newZip,$modified);
     $signed=SourceArchive::manifestJson($newZip);
     $report=SignedCandidateDbContract::compare(
@@ -181,11 +200,75 @@ try{
     $check($report['declared_database_contract_changed']===true
         &&$report['new_declared_migrations']===['add_archive_2026']
         &&$report['candidate_schema_revision']===2
+        &&$report['migration_registry_authenticated']===true
+        &&$report['migration_registry_bootstrapped']===true
+        &&$report['candidate_migration_methods_verified']===true
+        &&$report['candidate_migration_rollback_declared']===true
+        &&$report['migration_execution_ready']===false
         &&$report['source_activation_authorized']===false,
-        'New publisher-declared migration creates a nonexecuting manual plan');
+        'New publisher-declared migration binds immutable forward and rollback methods without executing');
+
+    $registryBaseline=$baseFiles;
+    $registryBaseline[SignedCandidateDbContract::CONTRACT_PATH]=$contract(2,['add_archive_2026']);
+    $registryBaseline['src/Fixture/AddArchiveMigration.php']=$migrationSource;
+    $registryBaseline[SignedMigrationRegistry::REGISTRY_PATH]=$registry('add_archive_2026',$migrationSource);
+    $registryCandidate=$registryBaseline;
+    $registryCandidate['VERSION']="0.8.13-dev\n";
+    $changedMigrationSource=$migrationSource."// forbidden historical rewrite\n";
+    $registryCandidate['src/Fixture/AddArchiveMigration.php']=$changedMigrationSource;
+    $registryCandidate[SignedMigrationRegistry::REGISTRY_PATH]=$registry(
+        'add_archive_2026',$changedMigrationSource
+    );
+    $writeZip($oldZip,$registryBaseline);
+    $writeZip($newZip,$registryCandidate);
+    $registryOldManifest=SourceArchive::manifestJson($oldZip);
+    $registryNewManifest=SourceArchive::manifestJson($newZip);
+    $reject(static fn()=>SignedCandidateDbContract::compare(
+        $oldZip,$registryOldManifest,$sign($registryOldManifest),
+        $newZip,$registryNewManifest,$sign($registryNewManifest),$pub),
+        'Candidate cannot rewrite authenticated historical migration implementation bytes');
+    $writeZip($oldZip,$baseFiles);
+    $oldManifest=SourceArchive::manifestJson($oldZip);
+    $oldSignature=$sign($oldManifest);
+
+    $modified=$newFiles;
+    $modified[SignedCandidateDbContract::CONTRACT_PATH]=$contract(2,['unbound_migration']);
+    $writeZip($newZip,$modified);
+    $signed=SourceArchive::manifestJson($newZip);
+    $reject(static fn()=>SignedCandidateDbContract::compare(
+        $oldZip,$oldManifest,$oldSignature,
+        $newZip,$signed,$sign($signed),$pub),
+        'New migration ID without signed implementation registry is refused');
+
+    $modified['src/Fixture/AddArchiveMigration.php']=$migrationSource;
+    $modified[SignedMigrationRegistry::REGISTRY_PATH]=$registry('unbound_migration',$migrationSource);
+    $decoded=json_decode($modified[SignedMigrationRegistry::REGISTRY_PATH],true,16,JSON_THROW_ON_ERROR);
+    $decoded['migrations'][0]['sha256']=str_repeat('0',64);
+    $modified[SignedMigrationRegistry::REGISTRY_PATH]=json_encode(
+        $decoded,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+    $writeZip($newZip,$modified);
+    $signed=SourceArchive::manifestJson($newZip);
+    $reject(static fn()=>SignedCandidateDbContract::compare(
+        $oldZip,$oldManifest,$oldSignature,
+        $newZip,$signed,$sign($signed),$pub),
+        'Migration registry digest must match authenticated implementation source');
+
+    $modified[SignedMigrationRegistry::REGISTRY_PATH]=$registry('unbound_migration',$migrationSource);
+    $decoded=json_decode($modified[SignedMigrationRegistry::REGISTRY_PATH],true,16,JSON_THROW_ON_ERROR);
+    $decoded['migrations'][0]['verify_rollback']=null;
+    $modified[SignedMigrationRegistry::REGISTRY_PATH]=json_encode(
+        $decoded,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+    $writeZip($newZip,$modified);
+    $signed=SourceArchive::manifestJson($newZip);
+    $reject(static fn()=>SignedCandidateDbContract::compare(
+        $oldZip,$oldManifest,$oldSignature,
+        $newZip,$signed,$sign($signed),$pub),
+        'Candidate migration without rollback postcondition verifier is refused');
 
     $modified=$newFiles;
     $modified[SignedCandidateDbContract::CONTRACT_PATH]=$contract(1,['unexpected_new_migration']);
+    $modified['src/Fixture/AddArchiveMigration.php']=$migrationSource;
+    $modified[SignedMigrationRegistry::REGISTRY_PATH]=$registry('unexpected_new_migration',$migrationSource);
     $writeZip($newZip,$modified);
     $signed=SourceArchive::manifestJson($newZip);
     $report=SignedCandidateDbContract::compare(
@@ -265,8 +348,9 @@ try{
         $newZip,$signed,base64_encode(random_bytes(256)),$pub),
         'Forged candidate publisher signature refused');
 
-    $check(json_decode((string)file_get_contents($repo.'/src/Database/release-schema-contract.json'),true)
-        ===json_decode($contract(14,[
+    $realContract=json_decode((string)file_get_contents(
+        $repo.'/src/Database/release-schema-contract.json'),true,16,JSON_THROW_ON_ERROR);
+    $check($realContract===json_decode($contract(14,[
             'm23_creator_private_media_intake_v1',
             'm24_creator_takedown_cases_v1',
             'm25_signed_media_scan_publication_v1',
@@ -282,6 +366,15 @@ try{
             'm35_verified_billing_lifecycle_v1',
         ]),true),
         'Tests did not modify real source schema contract');
+    $realRegistry=json_decode((string)file_get_contents(
+        $repo.'/'.SignedMigrationRegistry::REGISTRY_PATH),true,16,JSON_THROW_ON_ERROR);
+    $check(($realRegistry['format']??null)==='adult-core-migration-registry-v1'
+        &&array_column($realRegistry['migrations']??[],'id')===$realContract['declared_migrations']
+        &&array_reduce($realRegistry['migrations']??[],static fn(bool $valid,array $entry):bool=>
+            $valid&&is_file($repo.'/'.$entry['path'])
+            &&hash_equals($entry['sha256'],hash_file('sha256',$repo.'/'.$entry['path']))
+            &&$entry['forward']==='migrate',true),
+        'Shipped migration registry order and immutable source hashes match contract');
     echo "Passed {$passed} signed database migration contract review tests.\n";
 }finally{
     $cleanup($tmp);
