@@ -1,0 +1,236 @@
+name: Private staging release
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - VERSION
+      - README.md
+      - src/Release/**
+      - scripts/build-release.php
+      - scripts/build-upgrade-release.php
+      - scripts/sign-source-release.php
+      - scripts/sign-upgrade-release.php
+      - scripts/sign-release-set.php
+      - scripts/verify-release-set.php
+      - scripts/verify-signed-release-set.php
+      - scripts/release-matrix.php
+      - tests/release_distribution_tests.php
+      - tests/upgrade_distribution_tests.php
+      - docs/RELEASE_NOTES_1.0.0-BETA.1.md
+      - docs/STAGING_INSTALL_1.0.0-BETA.1.md
+      - docs/STAGING_UPGRADE_1.0.0-BETA.1.md
+      - .github/workflows/private-staging-release.yml
+  workflow_dispatch:
+    inputs:
+      exact_main_commit:
+        description: Exact accepted main commit to package
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adult-core-private-staging-1.0.0-beta.1-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, zip
+          coverage: none
+      - name: Verify install, upgrade and signed release-set contracts
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(cat VERSION)" = '1.0.0-beta.1'
+          php tests/release_distribution_tests.php
+          php tests/upgrade_distribution_tests.php
+          php tests/release_matrix_tests.php
+          git diff --exit-code
+          git diff --cached --exit-code
+
+  build-private-draft:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.exact_main_commit == github.sha
+    needs: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ADULT_CORE_STAGING_PRIVATE_KEY: ${{ secrets.ADULT_CORE_STAGING_PRIVATE_KEY_PEM }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.exact_main_commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, zip
+          coverage: none
+      - name: Require exact clean main and staging key
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = '${{ inputs.exact_main_commit }}'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git branch --show-current)" = 'main'
+          test "$(cat VERSION)" = '1.0.0-beta.1'
+          test -n "$ADULT_CORE_STAGING_PRIVATE_KEY"
+          git diff --exit-code
+          git diff --cached --exit-code
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
+          key="$RUNNER_TEMP/adult-core-staging-private.pem"
+          mkdir "$out"
+          umask 077
+          printf '%s' "$ADULT_CORE_STAGING_PRIVATE_KEY" > "$key"
+          chmod 600 "$key"
+          openssl pkey -in "$key" -noout -check
+          openssl pkey -in "$key" -pubout -out "$out/adult-core-1.0.0-beta.1-STAGING-PUBLIC-KEY.pem"
+      - name: Build and sign universal installation and exact runtime upgrade
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
+          key="$RUNNER_TEMP/adult-core-staging-private.pem"
+          source="$out/adult-core-1.0.0-beta.1.zip"
+          upgrade="$out/adult-core-1.0.0-beta.1-upgrade.zip"
+          php scripts/build-release.php "$source"
+          php scripts/sign-source-release.php "$source" "$key" \
+            "$out/adult-core-1.0.0-beta.1.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1.manifest.sig"
+          php scripts/build-upgrade-release.php \
+            "$source" \
+            "$out/adult-core-1.0.0-beta.1.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.1-STAGING-PUBLIC-KEY.pem" \
+            "$upgrade"
+          php scripts/sign-upgrade-release.php "$upgrade" "$key" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.manifest.sig"
+      - name: Sign exact open-gate staging evidence and verify the complete set
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
+          key="$RUNNER_TEMP/adult-core-staging-private.pem"
+          set +e
+          php scripts/release-matrix.php --json > "$out/adult-core-1.0.0-beta.1.release-matrix.json"
+          matrix_status=$?
+          set -e
+          test "$matrix_status" -eq 1
+          php scripts/sign-release-set.php \
+            "$out/adult-core-1.0.0-beta.1.zip" \
+            "$out/adult-core-1.0.0-beta.1.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.1.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.zip" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.1.release-matrix.json" \
+            "$out/adult-core-1.0.0-beta.1-STAGING-PUBLIC-KEY.pem" \
+            "$key" \
+            "$out/adult-core-1.0.0-beta.1.release-set.json" \
+            "$out/adult-core-1.0.0-beta.1.release-set.sig"
+          php scripts/verify-signed-release-set.php \
+            "$out/adult-core-1.0.0-beta.1.zip" \
+            "$out/adult-core-1.0.0-beta.1.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.1.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.zip" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.manifest.json" \
+            "$out/adult-core-1.0.0-beta.1-upgrade.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.1.release-matrix.json" \
+            "$out/adult-core-1.0.0-beta.1-STAGING-PUBLIC-KEY.pem" \
+            "$out/adult-core-1.0.0-beta.1.release-set.json" \
+            "$out/adult-core-1.0.0-beta.1.release-set.sig"
+      - name: Add exact operator documents and an aggregate checksum inventory
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
+          cp docs/RELEASE_NOTES_1.0.0-BETA.1.md "$out/adult-core-1.0.0-beta.1-RELEASE-NOTES.md"
+          cp docs/STAGING_INSTALL_1.0.0-BETA.1.md "$out/adult-core-1.0.0-beta.1-INSTALL.md"
+          cp docs/STAGING_UPGRADE_1.0.0-BETA.1.md "$out/adult-core-1.0.0-beta.1-UPGRADE.md"
+          (
+            cd "$out"
+            find . -maxdepth 1 -type f ! -name 'adult-core-1.0.0-beta.1-SHA256SUMS.txt' \
+              -printf '%f\n' | LC_ALL=C sort | xargs sha256sum \
+              > adult-core-1.0.0-beta.1-SHA256SUMS.txt
+            sha256sum --check adult-core-1.0.0-beta.1-SHA256SUMS.txt
+            test "$(find . -maxdepth 1 -type f | wc -l)" -eq 16
+          )
+      - name: Create an unpublished owner-only draft and upload without replacement
+        id: draft
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
+          tag='v1.0.0-beta.1-private-staging'
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+              --jq ".[] | select(.tag_name == \"$tag\") | .id" | grep -q .; then
+            echo 'A staging draft with this bounded tag already exists; refusing replacement.' >&2
+            exit 1
+          fi
+          release_json="$RUNNER_TEMP/adult-core-staging-draft.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+            -f name='Adult Core 1.0.0-beta.1 — private staging' \
+            -f body='Owner-controlled staging only. All ten commercial gates remain open and production/publication authorization is false. No live payment, customer message, deployment or public stable release is authorized.' \
+            -F draft=true -F prerelease=true > "$release_json"
+          test "$(jq -r .draft "$release_json")" = true
+          test "$(jq -r .prerelease "$release_json")" = true
+          gh release upload "$tag" "$out"/*
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+      - name: Fetch back and verify every private draft byte
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
+          received="$RUNNER_TEMP/adult-core-staging-received"
+          mkdir "$received"
+          gh release download '${{ steps.draft.outputs.tag }}' --dir "$received"
+          test "$(find "$received" -maxdepth 1 -type f | wc -l)" -eq 16
+          for source in "$out"/*; do
+            name="$(basename "$source")"
+            cmp "$source" "$received/$name"
+          done
+          (cd "$received" && sha256sum --check adult-core-1.0.0-beta.1-SHA256SUMS.txt)
+          php scripts/verify-signed-release-set.php \
+            "$received/adult-core-1.0.0-beta.1.zip" \
+            "$received/adult-core-1.0.0-beta.1.zip.sha256" \
+            "$received/adult-core-1.0.0-beta.1.manifest.json" \
+            "$received/adult-core-1.0.0-beta.1.manifest.sig" \
+            "$received/adult-core-1.0.0-beta.1-upgrade.zip" \
+            "$received/adult-core-1.0.0-beta.1-upgrade.zip.sha256" \
+            "$received/adult-core-1.0.0-beta.1-upgrade.manifest.json" \
+            "$received/adult-core-1.0.0-beta.1-upgrade.manifest.sig" \
+            "$received/adult-core-1.0.0-beta.1.release-matrix.json" \
+            "$received/adult-core-1.0.0-beta.1-STAGING-PUBLIC-KEY.pem" \
+            "$received/adult-core-1.0.0-beta.1.release-set.json" \
+            "$received/adult-core-1.0.0-beta.1.release-set.sig"
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq '.[] | select(.tag_name == "${{ steps.draft.outputs.tag }}") | .id')"
+          test -n "$release_id"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq .draft)" = true
+          {
+            echo '## Private Adult Core staging draft created and verified'
+            echo
+            echo "Exact source: \`$GITHUB_SHA\`"
+            echo "Draft tag reservation: \`${{ steps.draft.outputs.tag }}\`"
+            echo 'All 16 assets were fetched back byte-for-byte; checksums and all detached signatures were reverified.'
+            echo 'The draft is unpublished; all ten commercial gates and explicit production/publication authorization remain open.'
+          } >> "$GITHUB_STEP_SUMMARY"
