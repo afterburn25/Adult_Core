@@ -5,6 +5,7 @@
 - Added hardened one-job systemd service/timer examples, deployment/runbook guidance, packaging inventory and focused drain/tamper/CLI CI coverage.
 - Corrected Gate 6 tracking: the already merged default-off purchase/refund ledger and verified bounded MP4 range boundary are internal synthetic implementation, not provider activation. Google Drive remains intentionally unsupported because its current policy conflicts with adult distribution/CDN use; a content-permitted provider decision remains open.
 - This is cooperative local implementation evidence only. Actual VPS supervision, independent worker/DB quiescence, payment-provider activation, storage/FFmpeg review, Safari/real-host playback and load acceptance remain open; all ten commercial gates remain open.
+- PR #199 source commit `c1d5e614070abc5167f0f5e9bf6897ee2b7682fe` passed the complete GitHub PHP checks in run `46782667960`, including source packaging, real FFmpeg, disposable MySQL/MariaDB, Chromium and encrypted restore. This is CI evidence, not real-host acceptance.
 
 ## Registered creator-video quarantine re-review and restoration (development) — 2026-12-01
 

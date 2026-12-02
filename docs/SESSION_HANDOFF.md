@@ -1386,6 +1386,8 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 
 Release tracking now distinguishes existing internal purchased-video primitives from production activation: a default-off synthetic purchase/refund/chargeback ledger and bounded verified MP4 range controller already exist, but the route is intentionally unregistered and no approved payment adapter provisions it. Google Drive is recorded as a policy conflict because its current official policy prohibits this adult distribution/CDN use; the owner must choose a content-permitted object store. Actual systemd/VPS evidence, complete worker/DB quiescence, provider activation, security/load/Safari acceptance and all ten commercial gates remain open.
 
+PR #199 source commit `c1d5e614070abc5167f0f5e9bf6897ee2b7682fe` passed GitHub Actions run `46782667960`: both the MariaDB compatibility job and the complete PHP/source-package/FFmpeg/MySQL/Chromium/encrypted-restore job succeeded. The first PR runner was cancelled only after its FFmpeg step stalled; the rerun completed successfully. Merge and exact-main verification remain the next step.
+
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
