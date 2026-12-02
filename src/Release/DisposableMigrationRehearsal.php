@@ -172,18 +172,36 @@ final class DisposableMigrationRehearsal
                     self::assertLedgerCount($pdo, $protocol['id'], 1);
                     self::verifyCandidateStage($candidateStage, $sourceInventory);
                 }
+                $interruptedProtocol = $protocols[$lastProtocol];
+                self::runIsolatedProtocol(
+                    $installedRoot, $candidateStage, $database,
+                    $interruptedProtocol, $sourceInventory, 'verify_forward'
+                );
+                $lock->assertHeld();
+                self::assertLedgerCount($pdo, $interruptedProtocol['id'], 1);
+                self::verifyCandidateStage($candidateStage, $sourceInventory);
                 $interrupted = self::snapshot($pdo, $database);
                 if (hash_equals($before['sha256'], $interrupted['sha256'])) {
                     throw new RuntimeException('Interrupted migration forward boundary was not observable.');
                 }
-                foreach (array_reverse($protocols) as $protocol) {
+                foreach (array_reverse($protocols) as $index => $protocol) {
                     self::runIsolatedProtocol(
                         $installedRoot, $candidateStage, $database,
-                        $protocol, $sourceInventory, 'rollback'
+                        $protocol, $sourceInventory,
+                        $index === 0 ? 'rollback_interruption' : 'rollback'
                     );
                     $lock->assertHeld();
                     self::assertLedgerCount($pdo, $protocol['id'], 0);
                     self::verifyCandidateStage($candidateStage, $sourceInventory);
+                    if ($index === 0) {
+                        self::runIsolatedProtocol(
+                            $installedRoot, $candidateStage, $database,
+                            $protocol, $sourceInventory, 'verify_rollback'
+                        );
+                        $lock->assertHeld();
+                        self::assertLedgerCount($pdo, $protocol['id'], 0);
+                        self::verifyCandidateStage($candidateStage, $sourceInventory);
+                    }
                 }
                 $restoredAfterInterruption = self::snapshot($pdo, $database);
                 if (!hash_equals($before['sha256'], $restoredAfterInterruption['sha256'])) {
@@ -239,6 +257,9 @@ final class DisposableMigrationRehearsal
                 'interrupted_forward_database_state_sha256' => $interrupted['sha256'],
                 'post_interruption_restored_state_sha256' => $restoredAfterInterruption['sha256'],
                 'worker_process_interruption_recovery_verified' => true,
+                'fresh_forward_verification_worker_after_interruption' => true,
+                'rollback_worker_process_interruption_recovery_verified' => true,
+                'fresh_rollback_verification_worker_after_interruption' => true,
                 'cooperating_database_lock_held_during_rehearsal' => true,
                 'disposable_migrations_executed' => true,
                 'candidate_dependency_process_isolated' => true,
@@ -530,7 +551,10 @@ final class DisposableMigrationRehearsal
         string $phase
     ): void {
         if (!function_exists('proc_open')
-            || !in_array($phase, ['forward', 'forward_interruption', 'rollback'], true)) {
+            || !in_array($phase, [
+                'forward', 'forward_interruption', 'verify_forward',
+                'rollback', 'rollback_interruption', 'verify_rollback',
+            ], true)) {
             throw new RuntimeException('Isolated migration worker is unavailable.');
         }
         $setpriv = self::trustedSetprivBinary();
@@ -637,7 +661,11 @@ final class DisposableMigrationRehearsal
             @unlink($requestPath);
         }
         self::verifyCandidateStage($candidateStage, $sourceInventory);
-        $expectedExitCode = $phase === 'forward_interruption' ? 75 : 0;
+        $expectedExitCode = match ($phase) {
+            'forward_interruption' => 75,
+            'rollback_interruption' => 76,
+            default => 0,
+        };
         if ($exitCode !== $expectedExitCode) {
             if ($exitCode >= 10 && $exitCode <= 16) {
                 throw new RuntimeException(

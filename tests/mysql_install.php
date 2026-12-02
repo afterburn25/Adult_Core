@@ -3837,6 +3837,9 @@ PHP;
             ||$rehearsal['baseline_database_state_sha256']===$rehearsal['interrupted_forward_database_state_sha256']
             ||$rehearsal['baseline_database_state_sha256']!==$rehearsal['post_interruption_restored_state_sha256']
             ||$rehearsal['worker_process_interruption_recovery_verified']!==true
+            ||$rehearsal['fresh_forward_verification_worker_after_interruption']!==true
+            ||$rehearsal['rollback_worker_process_interruption_recovery_verified']!==true
+            ||$rehearsal['fresh_rollback_verification_worker_after_interruption']!==true
             ||$rehearsal['disposable_migrations_executed']!==true
             ||$rehearsal['candidate_dependency_process_isolated']!==true
             ||$rehearsal['candidate_linux_execution_profile_verified']!==true

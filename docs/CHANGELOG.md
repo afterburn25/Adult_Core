@@ -1,3 +1,12 @@
+## Fresh migration-state verification after worker loss (development) — 2026-12-02
+
+- Split signed migration verification into independently launchable isolated `verify_forward` and `verify_rollback` worker phases.
+- The disposable MySQL/MariaDB rehearsal now kills a worker after the auto-committed forward boundary, classifies that committed state with a fresh worker, kills another after the inverse boundary and verifies restoration with another fresh worker.
+- Candidate source, ledger state, cooperating database lock and the exact bounded database digest remain rechecked around every phase.
+- This is bidirectional process-loss evidence on a disposable database, not a durable production activation journal, power-loss recovery, independent writer quiescence or real-host certification; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Fsynced signed source-transition prefixes (development) — 2026-12-02
 
 - Added a fail-closed native filesystem durability boundary for the authenticated source journal and every live static/executable file or managed-directory operation.
