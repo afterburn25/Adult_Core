@@ -74,8 +74,8 @@ try {
         $newZip, $newJson, $newSig, $key, $confirmed, $executable&&$confirmed
     );
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
-    fwrite(STDERR, $executableForward?"One executable source replacement executed; maintenance and prepared receipt retained.\n":
-        ($executableRollback?"One executable source replacement reversed; maintenance and prepared receipt retained.\n":
+    fwrite(STDERR, $executableForward?"One executable source file operation executed; maintenance and prepared receipt retained.\n":
+        ($executableRollback?"One executable source file operation reversed; maintenance and prepared receipt retained.\n":
         ($executableFinalize?"Exact executable candidate finalized; maintenance remains active until the operator ends it.\n":
         ($forward?"One static source forward step executed; maintenance and prepared receipt retained.\n":
         ($rollback?"One static source inverse executed; maintenance and prepared receipt retained.\n":

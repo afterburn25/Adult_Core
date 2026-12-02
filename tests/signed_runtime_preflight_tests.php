@@ -152,14 +152,14 @@ try {
     $plan=$report['transition_plan'];
     $ops=$plan['operations'];
     $byPath=array_column($ops,null,'path');
-    $check($plan['schema']==='adult-core-source-transition-plan-v1'
+    $check($plan['schema']==='adult-core-source-transition-plan-v2'
         &&$plan['execution_authorized']===false
         &&$plan['baseline_manifest_sha256']===hash('sha256',$oldJson)
         &&$plan['candidate_manifest_sha256']===hash('sha256',$newJson),
         'Plan binds both independently signed manifests and grants no execution');
     $oldHashes=array_column($previous['files'],'sha256','path');
     $newHashes=array_column(SourceArchive::verifiedInventory($candidate,$newJson,$newSig,$trusted)['files'],'sha256','path');
-    $check(count($ops)===count($report['would_add'])+count($report['would_replace'])
+    $check(count($ops)===count($report['would_add'])+count($report['would_replace'])+count($report['would_remove'])
         &&$byPath['public/assets/preflight-new.css']['operation']==='add'
         &&$byPath['public/assets/preflight-new.css']['before_sha256']===null
         &&$byPath['public/assets/preflight-new.css']['after_sha256']===$newHashes['public/assets/preflight-new.css']
@@ -253,7 +253,7 @@ try {
         &&$rehearsed['candidate_source_verified']===true
         &&$rehearsed['baseline_source_restored']===true
         &&$rehearsed['installed_source_rechecked']===true
-        &&$rehearsed['forward_operations']===count($report['would_replace'])+count($report['would_add'])
+        &&$rehearsed['forward_operations']===count($report['would_replace'])+count($report['would_add'])+count($report['would_remove'])
         &&$rehearsed['forward_operations']===$rehearsed['inverse_operations']
         &&$rehearsed['ready_for_activation']===false
         &&$rehearsed['database_rollback_verified']===false
@@ -263,7 +263,7 @@ try {
         &&file_get_contents($installed.'/config/license.php')===$customerBefore,
         'Offline forward and inverse operations never touch the installed version or private license');
 
-    $totalPlanOperations=count($report['would_replace'])+count($report['would_add']);
+    $totalPlanOperations=count($report['would_replace'])+count($report['would_add'])+count($report['would_remove']);
     $check($totalPlanOperations>=3, 'Synthetic transition provides early and late interrupted source states');
     foreach ([1,$totalPlanOperations-1] as $stopAfter) {
         $interrupted=$rehearsal($stopAfter);
@@ -971,6 +971,151 @@ try {
         &&hash_file('sha256',$installed.'/src/Support/Autoload.php')===hash_file('sha256',$execStage.'/src/Support/Autoload.php')
         &&file_get_contents($installed.'/config/license.php')===$customerBefore,
         'Finalized executable replacement reopens only after explicit maintenance end and preserves customer config');
+
+    // Directory ownership and mode have no signed lifecycle representation
+    // yet, so even a valid signed candidate must fail closed before execution
+    // when it introduces a runtime directory.
+    $topologyZip=$tmp.'/new-directory-candidate.zip';copy($executableZip,$topologyZip);
+    $zip=new ZipArchive();
+    if($zip->open($topologyZip)!==true)throw new RuntimeException('Topology fixture ZIP missing.');
+    $zip->addFromString('VERSION',"0.8.14-topology-dev\n");
+    $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->addFromString('src/NewTopology/Example.php',"<?php\n");
+    $zip->setExternalAttributesName('src/NewTopology/Example.php',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->close();
+    $topologyJson=SourceArchive::manifestJson($topologyZip);
+    openssl_sign($topologyJson,$topologySigBytes,$key,OPENSSL_ALGO_SHA256);
+    $topologySig=base64_encode($topologySigBytes);$topologyStage=$tmp.'/topology-stage';
+    SourceStage::prepare($installed,$topologyZip,$topologyJson,$topologySig,$trusted,$topologyStage);
+    $reject(static fn()=>SourceUpdatePreflight::inspect(
+        $installed,$topologyStage,$executableZip,$execJson,$execSig,
+        $topologyZip,$topologyJson,$topologySig,$trusted
+    ),'Signed executable candidate cannot introduce unauthenticated directory lifecycle');
+
+    // File additions and removals are durable only under identical signed
+    // directory topology. Exercise an interrupted mixed lifecycle prefix,
+    // reverse it exactly, then repeat the full transition and finalize.
+    $lifecycleZip=$tmp.'/executable-lifecycle-next.zip';copy($executableZip,$lifecycleZip);
+    $zip=new ZipArchive();
+    if($zip->open($lifecycleZip)!==true)throw new RuntimeException('Lifecycle fixture ZIP missing.');
+    $zip->addFromString('VERSION',"0.8.14-lifecycle-dev\n");
+    $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
+    $zip->addFromString('src/Support/LifecycleAdded.php',"<?php\n\ndeclare(strict_types=1);\n");
+    $zip->setExternalAttributesName('src/Support/LifecycleAdded.php',ZipArchive::OPSYS_UNIX,0100644<<16);
+    if(!$zip->deleteName('src/Support/SiteHealth.php'))
+        throw new RuntimeException('Lifecycle removal fixture missing.');
+    $zip->close();
+    $lifecycleJson=SourceArchive::manifestJson($lifecycleZip);
+    openssl_sign($lifecycleJson,$lifecycleSigBytes,$key,OPENSSL_ALGO_SHA256);
+    $lifecycleSig=base64_encode($lifecycleSigBytes);$lifecycleStage=$tmp.'/lifecycle-stage';
+    SourceStage::prepare($installed,$lifecycleZip,$lifecycleJson,$lifecycleSig,$trusted,$lifecycleStage);
+    $lifecyclePreflight=SourceUpdatePreflight::inspect(
+        $installed,$lifecycleStage,$executableZip,$execJson,$execSig,
+        $lifecycleZip,$lifecycleJson,$lifecycleSig,$trusted
+    );
+    $lifecycleOperations=array_column($lifecyclePreflight['transition_plan']['operations'],null,'path');
+    $check($lifecyclePreflight['would_add']===['src/Support/LifecycleAdded.php']
+        &&$lifecyclePreflight['would_remove']===['src/Support/SiteHealth.php']
+        &&$lifecycleOperations['src/Support/SiteHealth.php']['operation']==='remove'
+        &&$lifecycleOperations['src/Support/SiteHealth.php']['after_sha256']===null
+        &&$lifecycleOperations['src/Support/SiteHealth.php']['inverse']==='restore_removed_file',
+        'Plan v2 binds exact signed file addition, removal and removed-file inverse');
+    $lifecycleRecovery=SourceRollbackReadiness::inspect(
+        $installed,$execStage,$lifecycleStage,$executableZip,$execJson,$execSig,
+        $lifecycleZip,$lifecycleJson,$lifecycleSig,$trusted
+    );
+    $check($lifecycleRecovery['runtime_additions']===1
+        &&$lifecycleRecovery['runtime_removals']===1
+        &&$lifecycleRecovery['transition_plan_sha256']===$lifecyclePreflight['transition_plan_sha256'],
+        'Rollback readiness binds same add/remove plan and exact previous stage');
+    $lifecycleRehearsal=SourceTransitionRehearsal::inspect(
+        $installed,$execStage,$lifecycleStage,$executableZip,$execJson,$execSig,
+        $lifecycleZip,$lifecycleJson,$lifecycleSig,$trusted
+    );
+    $check($lifecycleRehearsal['forward_operations']===3
+        &&$lifecycleRehearsal['inverse_operations']===3
+        &&$lifecycleRehearsal['candidate_source_verified']===true
+        &&$lifecycleRehearsal['baseline_source_restored']===true,
+        'Disposable rehearsal applies and reverses complete signed add/remove lifecycle');
+    $lifecycleManifestPath=$tmp.'/lifecycle.manifest.json';
+    $lifecycleSigPath=$tmp.'/lifecycle.sig';
+    file_put_contents($lifecycleManifestPath,$lifecycleJson);chmod($lifecycleManifestPath,0600);
+    file_put_contents($lifecycleSigPath,$lifecycleSig);chmod($lifecycleSigPath,0600);
+    $lifecycleLease=\AdultCore\Release\SourceOperationLease::acquire($installed,$coord);
+    $lifecycleToken=$lifecycleLease['release_token'];
+    \AdultCore\Release\SourceUpdateMaintenance::begin($installed,$coord,$lifecycleToken);
+    $lifecycleTokenPath=$tmp.'/lifecycle-token';
+    file_put_contents($lifecycleTokenPath,$lifecycleToken);chmod($lifecycleTokenPath,0600);
+    $lifecycleCli=static function(string $action,bool $confirm=false) use(
+        $execStage,$installed,$coord,$lifecycleStage,$executableZip,$execManifestPath,$execSigPath,
+        $lifecycleZip,$lifecycleManifestPath,$lifecycleSigPath,$pubPath,$lifecycleTokenPath
+    ):array{
+        $arguments=[
+            $action,$installed,$coord,$execStage,$lifecycleStage,$executableZip,$execManifestPath,$execSigPath,
+            $lifecycleZip,$lifecycleManifestPath,$lifecycleSigPath,$pubPath,
+        ];
+        if($confirm){
+            $arguments[]='--confirm-source-serving-stopped';
+            $arguments[]='--confirm-manual-database-compatibility-review';
+        }
+        $command=escapeshellarg(PHP_BINARY).' '
+            .escapeshellarg($execStage.'/scripts/source-transition-journal.php').' '
+            .implode(' ',array_map('escapeshellarg',$arguments))
+            .' < '.escapeshellarg($lifecycleTokenPath).' 2>&1';
+        $lines=[];$exit=0;exec($command,$lines,$exit);
+        return [$exit,implode("\n",$lines)];
+    };
+    [$lifecycleExit,$lifecycleOutput]=$lifecycleCli('prepare');
+    $check($lifecycleExit===0&&str_contains($lifecycleOutput,'"state": "prepared_no_source_writes"'),
+        'Signed baseline-stage CLI prepares executable file lifecycle journal');
+    $lifecycleReceipt=file_get_contents($journalPath);
+    foreach(['src/Support/LifecycleAdded.php','src/Support/SiteHealth.php'] as $index=>$expected){
+        [$lifecycleExit,$lifecycleOutput]=$lifecycleCli('forward-executable-step',true);
+        $check($lifecycleExit===0
+            &&str_contains($lifecycleOutput,'"applied_path": "'.$expected.'"')
+            &&str_contains($lifecycleOutput,'"replacement_only_transition": false')
+            &&str_contains($lifecycleOutput,'"source_file_additions": 1')
+            &&str_contains($lifecycleOutput,'"source_file_removals": 1')
+            &&str_contains($lifecycleOutput,'"source_filesystem_writers_quiesced": false')
+            &&file_get_contents($journalPath)===$lifecycleReceipt,
+            'One signed executable file lifecycle operation executes at step '.($index+1));
+    }
+    $check(is_file($installed.'/src/Support/LifecycleAdded.php')
+        &&!file_exists($installed.'/src/Support/SiteHealth.php')
+        &&str_contains($lifecycleCli('inspect-interruption')[1],'"applied_operations_observed": 2'),
+        'Interrupted addition and removal prefix is exactly classifiable');
+    foreach(['src/Support/SiteHealth.php','src/Support/LifecycleAdded.php'] as $expected){
+        [$lifecycleExit,$lifecycleOutput]=$lifecycleCli('rollback-executable-step',true);
+        $check($lifecycleExit===0&&str_contains($lifecycleOutput,'"reversed_path": "'.$expected.'"'),
+            'Executable lifecycle inverse restores signed prior state for '.$expected);
+    }
+    $check(!file_exists($installed.'/src/Support/LifecycleAdded.php')
+        &&hash_file('sha256',$installed.'/src/Support/SiteHealth.php')===hash_file('sha256',$execStage.'/src/Support/SiteHealth.php')
+        &&file_get_contents($installed.'/VERSION')==="0.8.13-executable-dev\n"
+        &&file_get_contents($journalPath)===$lifecycleReceipt,
+        'Lifecycle rollback restores removed bytes, deletes addition and retains receipt');
+    foreach(['src/Support/LifecycleAdded.php','src/Support/SiteHealth.php','VERSION'] as $expected){
+        [$lifecycleExit,$lifecycleOutput]=$lifecycleCli('forward-executable-step',true);
+        $check($lifecycleExit===0&&str_contains($lifecycleOutput,'"applied_path": "'.$expected.'"'),
+            'Complete lifecycle transition follows signed ordering with VERSION last');
+    }
+    [$lifecycleExit,$lifecycleOutput]=$lifecycleCli('finalize-executable-transition',true);
+    $check($lifecycleExit===0
+        &&str_contains($lifecycleOutput,'"executable_transition_finalized": true')
+        &&str_contains($lifecycleOutput,'"replacement_only_transition": false')
+        &&str_contains($lifecycleOutput,'"signed_directory_topology_unchanged": true')
+        &&str_contains($lifecycleOutput,'"source_file_additions": 1')
+        &&str_contains($lifecycleOutput,'"source_file_removals": 1')
+        &&str_contains($lifecycleOutput,'"source_filesystem_writers_quiesced": false')
+        &&!file_exists($journalPath),
+        'Exact signed executable file lifecycle candidate finalizes without overstating host evidence');
+    \AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$lifecycleToken);
+    \AdultCore\Release\SourceOperationLease::release($installed,$coord,$lifecycleToken);
+    $check(file_get_contents($installed.'/VERSION')==="0.8.14-lifecycle-dev\n"
+        &&hash_file('sha256',$installed.'/src/Support/LifecycleAdded.php')===hash_file('sha256',$lifecycleStage.'/src/Support/LifecycleAdded.php')
+        &&!file_exists($installed.'/src/Support/SiteHealth.php')
+        &&file_get_contents($installed.'/config/license.php')===$customerBefore,
+        'Finalized file lifecycle reopens only after explicit maintenance end and preserves customer config');
     echo "Passed {$checks} signed runtime source, rollback material and private staging verification checks.\n";
 } finally {
     $remove($tmp);

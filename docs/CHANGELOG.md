@@ -1,3 +1,12 @@
+## Same-topology executable file lifecycle (development) — 2026-12-02
+
+- Extended the authenticated baseline-stage executable journal from replacements to one signed file addition, replacement or removal per invocation while keeping VERSION last.
+- Added transition-plan v2 removal records, exact removed-file restoration from the independently verified baseline stage, absent-or-candidate addition publication and ordered interruption classification.
+- File lifecycle execution requires identical authenticated runtime directory sets and mode-0644 removable files; candidates that create or retire runtime directories fail closed.
+- Added disposable signed coverage for interrupted add/remove, exact reverse, complete forward/finalize/reopen and explicit false filesystem-writer quiescence. Directory lifecycle, migrations/DB rollback, real-host quiescence/recovery and independent certification remain missing; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Replacement-only executable source transition (development) — 2026-12-02
 
 - Added baseline-stage-only `forward-executable-step`, `rollback-executable-step` and `finalize-executable-transition` journal actions for atomic replacement of existing signed runtime files with VERSION committed last.

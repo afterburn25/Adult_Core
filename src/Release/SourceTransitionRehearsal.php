@@ -104,8 +104,11 @@ final class SourceTransitionRehearsal
             $applied = [];
             foreach ($plan['operations'] as $operation) {
                 $path = $operation['path'];
-                if (!isset($next[$path])
-                    || !hash_equals($next[$path], $operation['after_sha256'])) {
+                $removal = $operation['operation'] === 'remove';
+                if (($removal && (isset($next[$path]) || $operation['after_sha256'] !== null))
+                    || (!$removal && (!isset($next[$path])
+                        || !is_string($operation['after_sha256'])
+                        || !hash_equals($next[$path], $operation['after_sha256'])))) {
                     throw new RuntimeException('Candidate operation does not match signed source.');
                 }
                 if ($operation['operation'] === 'add') {
@@ -122,6 +125,12 @@ final class SourceTransitionRehearsal
                     }
                     self::verifyFile($scratch . '/' . $path, $prior[$path]);
                     self::copySigned($new . '/' . $path, $scratch, $path, $next[$path], $prior[$path]);
+                } elseif ($operation['operation'] === 'remove') {
+                    if (!isset($prior[$path]) || $operation['before_sha256'] === null
+                        || !hash_equals($prior[$path], (string)$operation['before_sha256'])) {
+                        throw new RuntimeException('Source rehearsal removal differs from baseline.');
+                    }
+                    RehearsalSourceMutation::remove($scratch,$path,$prior[$path]);
                 } else {
                     throw new RuntimeException('Unexpected signed source operation.');
                 }
@@ -132,7 +141,8 @@ final class SourceTransitionRehearsal
             }
             $intermediate = $prior;
             foreach ($applied as $path) {
-                $intermediate[$path] = $next[$path];
+                if (isset($next[$path])) $intermediate[$path] = $next[$path];
+                else unset($intermediate[$path]);
             }
             self::verifyInventory($scratch, $intermediate);
             if ($simulateInterruptAfter === null) {
@@ -148,17 +158,23 @@ final class SourceTransitionRehearsal
                 : array_values(array_intersect($plan['rollback_order'], $applied));
             foreach ($rollbackPaths as $path) {
                 $operation = $operations[$path] ?? null;
-                if (!is_array($operation) || !isset($next[$path])) {
+                if (!is_array($operation)) {
                     throw new RuntimeException('Rehearsal rollback operation is missing.');
                 }
-                self::verifyFile($scratch . '/' . $path, $next[$path]);
                 if ($operation['inverse'] === 'remove_added_file'
                     && !isset($prior[$path]) && $operation['operation'] === 'add') {
+                    self::verifyFile($scratch . '/' . $path, $next[$path]);
                     RehearsalSourceMutation::remove($scratch,$path,$next[$path]);
                     self::pruneEmptyDirectories($scratch, dirname($scratch . '/' . $path));
                 } elseif ($operation['inverse'] === 'restore_baseline_file'
                     && $operation['operation'] === 'replace' && isset($prior[$path])) {
+                    self::verifyFile($scratch . '/' . $path, $next[$path]);
                     self::copySigned($old . '/' . $path, $scratch, $path, $prior[$path], $next[$path]);
+                } elseif ($operation['inverse'] === 'restore_removed_file'
+                    && $operation['operation'] === 'remove' && isset($prior[$path])
+                    && !isset($next[$path]) && !file_exists($scratch.'/'.$path)
+                    && !is_link($scratch.'/'.$path)) {
+                    self::copySigned($old.'/'.$path,$scratch,$path,$prior[$path],null);
                 } else {
                     throw new RuntimeException('Rehearsal rollback inverse is inconsistent.');
                 }
@@ -246,8 +262,9 @@ final class SourceTransitionRehearsal
         $inverse = $observed['inverse_review_order'];
         $mixed = $prior;
         foreach ($inverse as $path) {
-            if (!isset($next[$path])) throw new RuntimeException('Unknown recovery operation.');
-            $mixed[$path] = $next[$path];
+            if (isset($next[$path])) $mixed[$path] = $next[$path];
+            elseif (isset($prior[$path])) unset($mixed[$path]);
+            else throw new RuntimeException('Unknown recovery operation.');
         }
         $parent = realpath(sys_get_temp_dir());
         if ($parent === false || $parent === '/' || $parent === $site
@@ -265,12 +282,17 @@ final class SourceTransitionRehearsal
             }
             self::verifyInventory($scratch,$mixed);
             foreach ($inverse as $path) {
-                self::verifyFile($scratch.'/'.$path,$next[$path]);
-                if (isset($prior[$path])) {
+                if (isset($next[$path])) self::verifyFile($scratch.'/'.$path,$next[$path]);
+                if (isset($prior[$path],$next[$path])) {
                     self::copySigned($old.'/'.$path,$scratch,$path,$prior[$path],$next[$path]);
-                } else {
+                } elseif (isset($next[$path])) {
                     RehearsalSourceMutation::remove($scratch,$path,$next[$path]);
                     self::pruneEmptyDirectories($scratch,dirname($scratch.'/'.$path));
+                } elseif (isset($prior[$path]) && !file_exists($scratch.'/'.$path)
+                    && !is_link($scratch.'/'.$path)) {
+                    self::copySigned($old.'/'.$path,$scratch,$path,$prior[$path],null);
+                } else {
+                    throw new RuntimeException('Unknown recovery inverse operation.');
                 }
             }
             self::verifyInventory($scratch,$prior);

@@ -159,9 +159,9 @@ The offline `scripts/check-source-rollback-material.php` command validates three
 
 ---
 
-## Replacement-only executable source recovery — 2026-12-02
+## Same-topology executable file lifecycle recovery — 2026-12-02
 
-The Gate 9 journal can now atomically replace and reverse existing executable runtime files while loading its recovery implementation from an independently authenticated private baseline stage, with VERSION last and the HMAC receipt retained through partial states. It refuses additions/removals, database-sensitive paths and database-contract/migration changes, requires separate stopped-serving and manual-compatibility-review acknowledgments, and keeps maintenance active after finalization. Synthetic signed interruption/rollback/finalization coverage is internal evidence only. External source serving, SQL writers, Pro workers, schema compatibility, database migration/rollback, real-host recovery and independent certification remain unproven, so Gate 9 and all ten commercial gates remain OPEN.
+The Gate 9 journal can now add, replace, remove and reverse one executable runtime file at a time while loading its recovery implementation from an independently authenticated private baseline stage, with VERSION last and the HMAC receipt retained through partial states. Add/remove execution is limited to releases with identical authenticated runtime directory topology; new or retired directories fail closed. It also refuses database-sensitive paths and database-contract/migration changes, requires separate stopped-serving and manual-compatibility-review acknowledgments, and keeps maintenance active after finalization. Synthetic signed interruption/rollback/finalization coverage is internal evidence only. External source/filesystem writers, SQL writers, Pro workers, schema compatibility, database migration/rollback, real-host recovery and independent certification remain unproven, so Gate 9 and all ten commercial gates remain OPEN.
 
 ---
 
