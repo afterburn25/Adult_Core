@@ -1,3 +1,12 @@
+## Process-isolated candidate migration dependencies (development) — 2026-12-02
+
+- Moved disposable candidate migration execution out of the trusted rehearsal process. The parent privately stages and re-verifies every authenticated candidate `src/` file; a bounded child PHP worker registers only the candidate autoloader and executes one protocol phase.
+- The worker independently verifies its exact stage and request custody, opens only the installed disposable database, enforces method signatures and ledger transitions, suppresses candidate output, and returns only a process status. The parent retains the database mutex, ledger checks, full state snapshots and exact inverse decision.
+- Added the internal worker to the unified release inventory and extended real MySQL/MariaDB evidence to require process isolation and stage verification before and after execution.
+- This is process separation, not OS/UID/network/filesystem sandbox certification. Crash recovery, independent writer/worker quiescence, migration-bearing activation and production authorization remain false; Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Authenticated disposable migration behavior rehearsal (development) — 2026-12-02
 
 - Added a maintainer-only rehearsal that reauthenticates the installed baseline, signed candidate plan and exact candidate implementation source before executing a new migration protocol on a confirmed disposable MySQL/MariaDB database.
