@@ -21,7 +21,10 @@ workflow twice stopped advancing inside the pre-existing unbounded synthetic
 FFmpeg fixture generator. That setup process now has a 30-second deadline and
 forced direct-child termination; the workflow also bounds conditional FFmpeg
 package setup and the complete test process so runner failures become terminal
-evidence even if PHP child reaping cannot complete.
+evidence even if PHP child reaping cannot complete. The workflow pins Ubuntu
+24.04 rather than following the moving `ubuntu-latest` alias; the observed
+Ubuntu 26.04 image lacked FFmpeg and one 68 MB fallback download exceeded the
+initial short package deadline.
 
 ---
 

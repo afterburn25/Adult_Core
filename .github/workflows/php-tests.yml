@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8.0
@@ -123,8 +123,8 @@ jobs:
       - name: Real FFmpeg private synthetic thumbnail processing
         run: |
           if [ ! -x /usr/bin/ffmpeg ]; then
-            timeout --signal=TERM --kill-after=5s 180s sudo apt-get update
-            timeout --signal=TERM --kill-after=5s 180s sudo apt-get install -y ffmpeg
+            timeout --signal=TERM --kill-after=5s 600s sudo apt-get update
+            timeout --signal=TERM --kill-after=5s 600s sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           timeout --signal=TERM --kill-after=5s 90s php tests/pro_video_thumbnail_tests.php
       - name: Real FFmpeg private synthetic MP4 transcoding
@@ -301,7 +301,7 @@ jobs:
 
   mariadb_compat:
     name: MariaDB 10.11 shared-host SQL compatibility (disposable)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mariadb:
         image: mariadb:10.11
