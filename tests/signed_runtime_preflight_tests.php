@@ -682,8 +682,11 @@ try {
     $prepared=$journal('prepare',$token);
     $journalPath=$installed.'/storage/.source-transition-journal';
     $check(is_file($journalPath)&&$prepared['transition_plan_sha256']===$report['transition_plan_sha256']
-        &&$prepared['execution_authorized']===false&&!str_contains(file_get_contents($journalPath),$token),
-        'Persistent prepared receipt binds exact plan without exposing token');
+        &&$prepared['execution_authorized']===false
+        &&$prepared['source_transition_fsync_barriers_completed']===true
+        &&$prepared['power_loss_recovery_verified']===false
+        &&!str_contains(file_get_contents($journalPath),$token),
+        'Fsynced prepared receipt binds exact plan without exposing token or claiming power-loss recovery');
     $reject(static fn()=>$journal('prepare',$token),'Duplicate preparation cannot overwrite receipt');
     $reject(static fn()=>$journal('cancel',str_repeat('0',64)),'Wrong lease cannot cancel journal');
     $reject(static fn()=>\AdultCore\Release\SourceUpdateMaintenance::end($installed,$coord,$token),'Prepared receipt blocks reopening');
@@ -804,6 +807,8 @@ try {
         $step=$staticJournal('forward-static-step',true);
         $check($step['applied_path']===$expected&&$step['applied_operations_observed']===$index+1
             &&$step['journal_authenticated']===true&&$step['read_only']===false
+            &&$step['source_transition_fsync_barriers_completed']===true
+            &&$step['power_loss_recovery_verified']===false
             &&$step['ready_for_activation']===false&&$step['maintenance_retained']===true
             &&hash_file('sha256',$installed.'/'.$expected)===hash_file('sha256',$staticStage.'/'.$expected)
             &&file_get_contents($journalPath)===$staticReceipt,
@@ -817,6 +822,8 @@ try {
     foreach(['VERSION','public/assets/style.css','public/assets/preflight-new.css'] as $index=>$expected){
         $step=$staticJournal('rollback-static-step',true);
         $check($step['reversed_path']===$expected&&$step['applied_operations_observed']===2-$index
+            &&$step['source_transition_fsync_barriers_completed']===true
+            &&$step['power_loss_recovery_verified']===false
             &&$step['maintenance_retained']===true&&file_get_contents($journalPath)===$staticReceipt,
             'One exact inverse per invocation, receipt and maintenance retained');
     }
@@ -859,6 +866,8 @@ try {
         &&$finalized['maintenance_retained']===true
         &&$finalized['database_migrations_executed']===false
         &&$finalized['database_rollback_verified']===false
+        &&$finalized['source_transition_fsync_barriers_completed']===true
+        &&$finalized['power_loss_recovery_verified']===false
         &&$finalized['production_ready']===false
         &&!file_exists($journalPath)
         &&(new \AdultCore\Installer\InstallationGate($installed))->status()===\AdultCore\Installer\InstallationGate::SOURCE_UPDATE_MAINTENANCE,
@@ -937,6 +946,8 @@ try {
     $check($execExit===0
         &&str_contains($execOutput,'"forward_executable_step_executed": true')
         &&str_contains($execOutput,'"applied_path": "src/Support/Autoload.php"')
+        &&str_contains($execOutput,'"source_transition_fsync_barriers_completed": true')
+        &&str_contains($execOutput,'"power_loss_recovery_verified": false')
         &&str_contains($execOutput,'"external_source_serving_stop_verified": false')
         &&hash_file('sha256',$installed.'/src/Support/Autoload.php')===hash_file('sha256',$execStage.'/src/Support/Autoload.php')
         &&file_get_contents($journalPath)===$execReceipt,
@@ -949,6 +960,8 @@ try {
     $check($execExit===0
         &&str_contains($execOutput,'"rollback_executable_step_executed": true')
         &&str_contains($execOutput,'"reversed_path": "src/Support/Autoload.php"')
+        &&str_contains($execOutput,'"source_transition_fsync_barriers_completed": true')
+        &&str_contains($execOutput,'"power_loss_recovery_verified": false')
         &&hash_file('sha256',$installed.'/src/Support/Autoload.php')===hash_file('sha256',$staticStage.'/src/Support/Autoload.php')
         &&file_get_contents($journalPath)===$execReceipt,
         'Authenticated executable inverse restores the exact signed baseline after interruption');
@@ -969,6 +982,8 @@ try {
         &&str_contains($execOutput,'"independent_database_writers_stopped": false')
         &&str_contains($execOutput,'"external_pro_workers_quiesced": false')
         &&str_contains($execOutput,'"candidate_schema_compatibility_verified": false')
+        &&str_contains($execOutput,'"source_transition_fsync_barriers_completed": true')
+        &&str_contains($execOutput,'"power_loss_recovery_verified": false')
         &&str_contains($execOutput,'"production_ready": false')
         &&!file_exists($journalPath)
         &&(new \AdultCore\Installer\InstallationGate($installed))->status()===\AdultCore\Installer\InstallationGate::SOURCE_UPDATE_MAINTENANCE,

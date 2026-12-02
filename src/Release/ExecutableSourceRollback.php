@@ -89,6 +89,7 @@ final class ExecutableSourceRollback
             throw new RuntimeException('Unsafe or occupied executable directory destination.');
         $parentBefore=self::safeDirectory($parent,false);
         self::assertProcessOwner($parentBefore);
+        SourceFilesystemDurability::syncDirectory($parent);
         $mask=umask(0000);
         try{$created=@mkdir($destination,0755);}finally{umask($mask);}
         if(!$created)throw new RuntimeException('Cannot create managed runtime directory.');
@@ -99,6 +100,7 @@ final class ExecutableSourceRollback
                 throw new RuntimeException('Runtime directory parent changed during creation.');
         if($published['uid']!==$parentBefore['uid']||$published['gid']!==$parentBefore['gid'])
             throw new RuntimeException('Managed runtime directory ownership differs from parent.');
+        SourceFilesystemDurability::syncDirectories([$destination,$parent]);
     }
 
     private static function removeDirectory(string $root,string $path):void
@@ -120,7 +122,9 @@ final class ExecutableSourceRollback
         foreach(['dev','ino','mode','uid','gid'] as $field)
             if($parentBefore[$field]!==$parentAfter[$field])
                 throw new RuntimeException('Runtime directory parent changed before retirement.');
+        SourceFilesystemDurability::syncDirectories([$destination,$parent]);
         if(!@rmdir($destination))throw new RuntimeException('Cannot retire managed runtime directory.');
+        SourceFilesystemDurability::syncDirectory($parent);
         clearstatcache(true,$destination);
         if(file_exists($destination)||is_link($destination))
             throw new RuntimeException('Retired runtime directory remains present.');
@@ -158,9 +162,12 @@ final class ExecutableSourceRollback
         if(!hash_equals($expected,SourceStageVerifier::inspectPrivateFile(
             $source,SourceArchive::MAX_ENTRY_BYTES)['sha256']))
             throw new RuntimeException('Signed executable addition differs from its verified stage.');
+        $storage=$root.'/storage';
+        SourceFilesystemDurability::syncDirectories([$storage,$parent]);
         $temp=self::copyToTemporary($root,$parent,$source,$expected,$direction);
         try{
             if(!chmod($temp,0644))throw new RuntimeException('Cannot set executable addition mode.');
+            SourceFilesystemDurability::syncFile($temp);
             clearstatcache(true,$temp);$prepared=@lstat($temp);
             clearstatcache(true,$destination);$parentNow=@lstat($parent);
             foreach(['dev','ino','mode','uid','gid'] as $field)
@@ -175,6 +182,7 @@ final class ExecutableSourceRollback
             // transition. Operator-owned source custody is still required;
             // this does not claim independent filesystem-writer quiescence.
             if(!rename($temp,$destination))throw new RuntimeException('Cannot atomically publish executable addition.');
+            SourceFilesystemDurability::syncDirectories([$parent,$storage]);
             SourceUpdatePreflight::verifyInstalledFile($destination,$expected);
             clearstatcache(true,$destination);$published=@lstat($destination);
             if(!is_array($published)||$published['nlink']!==1
@@ -198,7 +206,9 @@ final class ExecutableSourceRollback
         foreach(['dev','ino','mode','nlink','uid','gid','size','mtime','ctime'] as $field)
             if(!is_array($current)||$before[$field]!==$current[$field])
                 throw new RuntimeException('Executable removal target changed before unlink.');
+        SourceFilesystemDurability::syncDirectory($parent);
         if(!unlink($destination))throw new RuntimeException('Cannot remove exact signed executable source.');
+        SourceFilesystemDurability::syncDirectory($parent);
         clearstatcache(true,$destination);
         if(file_exists($destination)||is_link($destination))
             throw new RuntimeException('Removed executable source remains present.');
@@ -269,6 +279,7 @@ final class ExecutableSourceRollback
             || (fileperms($storage) & 0777) !== 0700 || $storageStat['dev'] !== $parentStat['dev']) {
             throw new RuntimeException('Executable update requires private same-filesystem temporary storage.');
         }
+        SourceFilesystemDurability::syncDirectories([$storage, $parent]);
         $temp = $storage.'/.source-'.$direction.'-'.bin2hex(random_bytes(16));
         $mask = umask(0077);
         try { $output = @fopen($temp, 'x+b'); } finally { umask($mask); }
@@ -304,6 +315,7 @@ final class ExecutableSourceRollback
             if (!chmod($temp, $metadata['mode'] & 0777)) {
                 throw new RuntimeException('Cannot preserve executable source permissions.');
             }
+            SourceFilesystemDurability::syncFile($temp);
             clearstatcache(true, $temp);
             $prepared = @lstat($temp);
             if (!is_array($prepared) || ($prepared['mode'] & 0170000) !== 0100000
@@ -315,6 +327,7 @@ final class ExecutableSourceRollback
             if (!rename($temp, $destination)) {
                 throw new RuntimeException('Cannot atomically replace executable source.');
             }
+            SourceFilesystemDurability::syncDirectories([$parent, $storage]);
             SourceUpdatePreflight::verifyInstalledFile($destination, $expectedNext);
             clearstatcache(true, $destination);
             $published = @lstat($destination);
