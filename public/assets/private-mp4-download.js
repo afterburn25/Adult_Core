@@ -1,4 +1,4 @@
-/* Internal purchased MP4 client. Not loaded by production pages. */
+/* Purchased MP4 client; loaded only by an authorized activated gallery. */
 (function(root){
     'use strict';
     const CHUNK=4194304,MAX=67108864;

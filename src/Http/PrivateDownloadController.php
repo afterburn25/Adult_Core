@@ -12,16 +12,15 @@ use AdultCore\Pro\PrivateVideoDelivery;
 use Throwable;
 
 /**
- * Unregistered HTTP boundary for explicitly bounded purchased MP4 downloads.
- * Default-off: no production route or request parameter can enable purchases.
- * A reviewed provider integration and site-owned configuration are required
- * before wiring this controller to the installed site's front controller.
+ * Default-off HTTP boundary for explicitly bounded purchased MP4 downloads.
+ * The registered route remains indistinguishable from absent until a private
+ * site-owned activation record selects one reviewed provider namespace.
  */
 final class PrivateDownloadController
 {
     public function __construct(
         private readonly string $root,
-        private readonly bool $allowVerifiedPurchases = false
+        private readonly ?string $approvedProvider = null
     ) {}
 
     public function handle(string $path,string $method): void
@@ -35,7 +34,8 @@ final class PrivateDownloadController
 
         // A disabled endpoint must not disclose object existence or size.
         http_response_code(404);
-        if(!$this->allowVerifiedPurchases)return;
+        if($this->approvedProvider===null
+            ||preg_match('/^[a-z][a-z0-9_-]{1,39}$/D',$this->approvedProvider)!==1)return;
         if($method!=='GET'){
             header('Allow: GET');
             http_response_code(405);
@@ -59,7 +59,8 @@ final class PrivateDownloadController
             MemberSession::start($this->root,$https);
             $member=MemberSession::id();$generation=MemberSession::generation();
             if($member===null||$generation===null)return;
-            $delivery=new PrivateVideoDelivery($this->root,Connection::open($this->root),true);
+            $delivery=new PrivateVideoDelivery($this->root,Connection::open($this->root),true,false,
+                $this->approvedProvider);
             $delivery->deliverPurchasedRange($request['asset_id'],$member,$generation,
                 $request['start'],$request['end'],
                 static function(string $bytes,int $offset,int $total,string $digest)use($request):void{

@@ -1,4 +1,4 @@
-/* Internal opt-in download controls; not loaded by production pages. */
+/* Default-off download controls; loaded only by an authorized purchase gallery. */
 (function(root){
     'use strict';
     let active=null;

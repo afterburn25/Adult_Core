@@ -324,19 +324,20 @@ try{
     $segment=$httpRequest('/video/'.$id.'/low/seg-00000.ts');
     $check($segment===['code'=>200,'bytes'=>str_repeat("\x47",188)],
         'Authenticated HTTP controller emits exact private HLS segment bytes');
-    // Internal opt-in only: HTTP controller remains default-off even with a
-    // confirmed synthetic purchase and a fully registered approved asset.
+    // Provider-scoped opt-in only: the production HTTP route remains
+    // default-off until a private site approval record selects this namespace.
     $pdo->exec("UPDATE ac_content SET visibility='purchase' WHERE id=42");
     $purchase->register('sandbox','video-order','video-payment',17,42,1499,'USD');
-    $purchasedDelivery=new PrivateVideoDelivery($root,$pdo,true);
+    $purchasedDelivery=new PrivateVideoDelivery($root,$pdo,true,false,'sandbox');
     $purchaseEmissions=[];
     $purchaseEmit=static function(string $bytes,string $mime)use(&$purchaseEmissions):void{
         $purchaseEmissions[]=[$bytes,$mime];
     };
     $deliverPurchase=static fn()=>$purchasedDelivery->deliverHls($url,$memberId,$generation,$purchaseEmit);
     $defaultLibrary=new \AdultCore\Membership\MemberLibrary($pdo);
-    $purchaseLibrary=new \AdultCore\Membership\MemberLibrary($pdo,true);
-    $videoPolicy=new \AdultCore\Pro\PrivateVideoAccess($pdo,true);
+    $purchaseLibrary=new \AdultCore\Membership\MemberLibrary($pdo,true,false,'sandbox');
+    $wrongProviderLibrary=new \AdultCore\Membership\MemberLibrary($pdo,true,false,'other_provider');
+    $videoPolicy=new \AdultCore\Pro\PrivateVideoAccess($pdo,true,false,'sandbox');
     $eligible=static fn(int $asset):bool=>$videoPolicy->authorize($memberId,$generation,$asset,true)!==null
         &&$binding->hasApprovedBinding($asset);
     $check($purchaseLibrary->visible(17)===[]&&$purchaseLibrary->detail(17,42,$eligible)===null,
@@ -348,6 +349,9 @@ try{
     $owned=$purchaseLibrary->visible(17);
     $check($owned===[['id'=>42,'title'=>'Fixture <video>','visibility'=>'purchase']],
         'Opted-in library lists only authorized purchase metadata');
+    $check($wrongProviderLibrary->visible(17)===[]
+        &&$wrongProviderLibrary->detail(17,42,$eligible)===null,
+        'Purchase from a different provider namespace grants no metadata');
     $check($defaultLibrary->visible(17)===[]&&$defaultLibrary->detail(17,42,$eligible)===null,
         'Existing member HTTP library remains default-off');
     $check($purchaseLibrary->visible(18)===[]&&$purchaseLibrary->detail(18,42,$eligible)===null,
@@ -364,10 +368,12 @@ try{
         'No trusted Pro callback means no purchased playable media');
     $html=\AdultCore\Membership\MemberLibrary::renderDetail($detail,true,true);
     $listHtml=\AdultCore\Membership\MemberLibrary::render($owned,true);
-    $check(str_contains($html,'Fixture &lt;video&gt;')&&str_contains($html,'data-private-hls="/video/'.$id.'/master.m3u8"')
-        &&!str_contains($html,$bundle)&&!str_contains($html,$download)&&!str_contains($html,'/downloads/')
+    $check(str_contains($html,'Fixture &lt;video&gt;')
+        &&str_contains($html,'data-private-download="/downloads/'.$id.'/video.mp4"')
+        &&!str_contains($html,'data-private-hls=')
+        &&!str_contains($html,$bundle)&&!str_contains($html,$download)
         &&str_contains($listHtml,'One-time purchase')&&!str_contains($listHtml,'Fixture <video>'),
-        'Purchased gallery escapes titles and exposes no storage keys or premature download links');
+        'Purchased gallery exposes only the bounded same-origin control and no storage keys');
     $check(!str_contains(\AdultCore\Membership\MemberLibrary::render($owned),'Fixture'),
         'Default renderer does not disclose purchased titles');
     $reject(static fn()=>\AdultCore\Membership\MemberLibrary::renderDetail($detail,true),
@@ -393,8 +399,12 @@ try{
     $deliverRange=static fn()=>$purchasedDelivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit);
     $reject(static fn()=>$delivery->deliverPurchasedRange($id,$memberId,$generation,$start,$end,$rangeEmit),
         'Default-off delivery cannot expose purchased MP4 bytes');
-    // Direct controller acceptance; no actual production route is registered.
-    $downloadController=new \AdultCore\Http\PrivateDownloadController($root,true);
+    $wrongProviderDelivery=new PrivateVideoDelivery($root,$pdo,true,false,'other_provider');
+    $reject(static fn()=>$wrongProviderDelivery->deliverPurchasedRange(
+        $id,$memberId,$generation,$start,$end,$rangeEmit
+    ),'Purchase from a different provider namespace cannot emit MP4 bytes');
+    // Direct controller acceptance for the registered but default-off route.
+    $downloadController=new \AdultCore\Http\PrivateDownloadController($root,'sandbox');
     $disabledDownloadController=new \AdultCore\Http\PrivateDownloadController($root);
     $downloadPath='/downloads/'.$id.'/video.mp4';
     $httpDownload=static function(string $method='GET',?string $range=null,bool $enabled=true,bool $conditional=false)

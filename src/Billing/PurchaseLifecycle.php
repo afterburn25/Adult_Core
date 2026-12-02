@@ -97,14 +97,16 @@ final class PurchaseLifecycle
      * independently enforce membership identity, age, consent and moderation.
      * Missing/unprovisioned tables, stale snapshots and uncertain reads deny.
      */
-    public function hasPaidPurchase(int $memberId,int $contentId): bool
+    public function hasPaidPurchase(int $memberId,int $contentId,?string $provider=null): bool
     {
-        if ($memberId<1 || $contentId<1 || $this->pdo->inTransaction()) return false;
+        if ($memberId<1 || $contentId<1 || $this->pdo->inTransaction()
+            ||($provider!==null&&preg_match('/^[a-z][a-z0-9_-]{1,39}$/D',$provider)!==1)) return false;
         try {
             $q=$this->pdo->prepare("SELECT 1 FROM ac_purchase_intents p JOIN ac_payment_identities i
                 ON i.provider=p.provider AND i.payment_ref=p.payment_ref AND i.kind='purchase' AND i.target_ref=p.order_ref
-                WHERE p.member_id=? AND p.content_id=? AND p.state='paid' LIMIT 1");
-            $q->execute([$memberId,$contentId]);
+                WHERE p.member_id=? AND p.content_id=? AND p.state='paid'"
+                .($provider===null?'':' AND p.provider=?')." LIMIT 1");
+            $q->execute($provider===null?[$memberId,$contentId]:[$memberId,$contentId,$provider]);
             $paid=(bool)$q->fetchColumn();
             $q->closeCursor();
             return $paid;

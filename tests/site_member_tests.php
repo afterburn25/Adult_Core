@@ -106,7 +106,9 @@ $publicRouter=(string)file_get_contents(dirname(__DIR__).'/public/index.php');
 claim(str_contains($publicRouter,"'/members/password'")
     && str_contains($publicRouter,"'/members/sessions'")
     && str_contains($publicRouter,"'/members/profile'")
-    && str_contains($publicRouter,'MemberController($root)'),
+    && str_contains($publicRouter,'MemberController($root,false,$purchaseProvider)')
+    && str_contains($publicRouter,'str_starts_with($path,\'/downloads/\')')
+    && str_contains($publicRouter,'PrivateDownloadController($root,$purchaseProvider)'),
     'Member password security URL is dispatched through real public site router');
 $memberDirectorySource=(string)file_get_contents(dirname(__DIR__).'/src/Member/MemberDirectory.php');
 claim(str_contains($memberDirectorySource,"WHERE role='member'")

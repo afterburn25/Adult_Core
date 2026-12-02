@@ -1,3 +1,9 @@
+## Gate 6 route-registration gap is implemented but Gate 6 remains open — 2026-12-01
+
+The real Pro front controller now registers a strict same-origin purchased-MP4 byte-range route and authorized purchase galleries load local bounded download controls. A missing or unsafe owner-private provider-scoped activation record makes the route and gallery indistinguishable from absent. Synthetic installed acceptance covers pending, paid, refund, retry and chargeback state, exact headers/bytes, anonymous and malformed requests, then removal of the activation record. This closes only the production-route wiring gap. There is still no approved processor/adapter, real purchase/refund/settlement evidence, content-permitted production storage, independently accepted VPS drain/load/security, Safari/real-host download evidence or owner signoff. Gates 4, 6, 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 10 incident-response runbook remains unexercised — 2026-12-01
 
 The unified release now ships a fail-closed operator procedure for incident declaration, complete edge containment, Pro drain, evidence custody, provider/legal escalation, clean-host recovery, independent reopening and exercise records. This closes a documentation gap only. Site-specific contacts and authorities, real Lite/Pro technical and tabletop exercises, independent security/privacy/compliance/accessibility audits and all prior gate signoffs remain absent. Gate 10 and all ten commercial gates remain OPEN.

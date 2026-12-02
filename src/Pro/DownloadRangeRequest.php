@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Pro;
 
 /**
- * Strict request grammar for future protected MP4 delivery.
+ * Strict request grammar for default-off protected MP4 delivery.
  *
  * Accept exactly one explicitly bounded inclusive byte range. No implicit
  * full-object downloads, suffix ranges, multiple ranges, or conditional

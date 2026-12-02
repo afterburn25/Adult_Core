@@ -226,7 +226,10 @@ if ($path === '/theme.css') {
 // All administrator routes are served through a single authenticated controller.
 // The cleanup/installation gate above is never bypassed.
 if ($path === '/admin' || str_starts_with($path, '/admin/')) {
-    (new AdminController($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $purchaseProvider=\AdultCore\Billing\PurchaseDeliveryPolicy::approvedProvider($root);
+    (new AdminController($root,$purchaseProvider!==null))->handle(
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+    );
     exit;
 }
 
@@ -247,6 +250,18 @@ if ($path === '/webhooks/creator-video-scan') {
     exit;
 }
 
+// This same-origin purchased MP4 route is registered but default-off. It is
+// externally indistinguishable from absence unless an owner-private record
+// selects one independently approved provider namespace. Every byte range is
+// still session, purchase, age, consent, moderation, binding and license gated.
+if (str_starts_with($path,'/downloads/')) {
+    $purchaseProvider=\AdultCore\Billing\PurchaseDeliveryPolicy::approvedProvider($root);
+    (new \AdultCore\Http\PrivateDownloadController($root,$purchaseProvider))->handle(
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+    );
+    exit;
+}
+
 // Licensed Pro HLS requests require a fresh member session, verified
 // performer/age/entitlement policy and authenticated private video bytes.
 // This is not a shareable media URL; each segment is checked independently.
@@ -264,7 +279,10 @@ if (str_starts_with($path, '/media/')) {
 // Public member entry points are session-isolated from administrator login.
 if (in_array($path, ['/join', '/members', '/members/library', '/members/login', '/members/logout', '/members/report', '/members/creator', '/members/email', '/members/email/confirm', '/members/recover', '/members/recover/reset', '/members/password', '/members/sessions', '/members/profile', '/members/hls-runtime.js'], true)
     || str_starts_with($path, '/members/library/')) {
-    (new \AdultCore\Http\MemberController($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $purchaseProvider=\AdultCore\Billing\PurchaseDeliveryPolicy::approvedProvider($root);
+    (new \AdultCore\Http\MemberController($root,false,$purchaseProvider))->handle(
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+    );
     exit;
 }
 

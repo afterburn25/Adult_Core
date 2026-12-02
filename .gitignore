@@ -20,6 +20,7 @@ __pycache__/
 /config/verification.php
 /config/media-scan.php
 /config/creator-video-scan.php
+/config/purchase-delivery.json
 
 # Private shared-host email transport settings
 /config/email.php

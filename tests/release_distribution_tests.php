@@ -54,7 +54,10 @@ try {
         'src/Release/SourceArchive.php','src/Release/SourceDelta.php','src/Release/SourceStage.php','src/Release/SourceStageVerifier.php','src/Release/SourceUpdatePreflight.php','src/Release/SourceRollbackReadiness.php','src/Release/RuntimeSourceStage.php','src/Release/RuntimeSourceStageVerifier.php','src/Release/SourceOperationLease.php','src/Release/SourceUpdateMaintenance.php','src/Release/SourceHttpRequestLock.php','src/Release/BackupMaintenanceAdmission.php','src/Release/SourceBackupEvidence.php','src/Release/InstalledMigrationLedger.php','src/Release/SignedCandidateDbContract.php','src/Database/release-schema-contract.json','src/Release/SignedManifest.php',
         'scripts/preview-source-update.php','scripts/stage-source-release.php','scripts/verify-source-stage.php','scripts/preflight-source-transition.php','scripts/check-source-rollback-material.php','scripts/stage-runtime-source.php','scripts/verify-runtime-stage.php','scripts/source-operation-lease.php','scripts/source-http-maintenance.php','scripts/check-update-backup.php','scripts/check-installed-migrations.php','scripts/review-candidate-schema.php','scripts/audit-pro-job-inbox.php',
         'scripts/sign-source-release.php','scripts/verify-source-release.php',
-        'src/Billing/BillingSchema.php','src/Billing/WebhookInbox.php','docs/BILLING_FOUNDATIONS.md','src/Pro/JobInbox.php','src/Pro/ProJobAdmission.php','src/Pro/ProJobReceiptAudit.php',
+        'src/Billing/BillingSchema.php','src/Billing/WebhookInbox.php','src/Billing/PurchaseDeliveryPolicy.php','docs/BILLING_FOUNDATIONS.md','src/Pro/JobInbox.php','src/Pro/ProJobAdmission.php','src/Pro/ProJobReceiptAudit.php',
+        'src/Pro/DownloadRangeRequest.php','src/Http/PrivateDownloadController.php',
+        'src/Membership/PurchasedDownloadControls.php','public/assets/private-mp4-download.js',
+        'public/assets/private-mp4-controls.js','config/purchase-delivery.example.json',
         'src/Media/PrivateMediaAudit.php','src/Media/ImageMetadataPolicy.php',
         'src/Media/ImageNormalizer.php',
         'src/Creator/CreatorMediaSchema.php','src/Creator/CreatorMediaIntake.php',
@@ -87,7 +90,7 @@ try {
     foreach ([
         'storage/license-cache.json','storage/.license-update-pending',
         'storage/packages/module-licenses/.lock','config/app-key.php',
-        'config/license.php','config/database.php','config/verification.php','config/media-scan.php','config/creator-video-scan.php','config/pro-media-storage.json',
+        'config/license.php','config/database.php','config/verification.php','config/media-scan.php','config/creator-video-scan.php','config/pro-media-storage.json','config/purchase-delivery.json',
     ] as $secret) {
         $check($zip->locateName($secret)===false,'No private customer file '.$secret);
     }

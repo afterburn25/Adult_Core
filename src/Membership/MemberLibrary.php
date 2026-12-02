@@ -16,7 +16,12 @@ use RuntimeException;
  */
 final class MemberLibrary
 {
-    public function __construct(private readonly PDO $pdo, private readonly bool $allowVerifiedPurchases = false, private readonly bool $requireVerifiedSubscriptions = false) {}
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly bool $allowVerifiedPurchases = false,
+        private readonly bool $requireVerifiedSubscriptions = false,
+        private readonly ?string $verifiedPurchaseProvider = null
+    ) {}
 
     /** @return list<array{id:int,title:string,visibility:string}> */
     public function visible(int $memberId, int $limit = 24): array
@@ -26,7 +31,8 @@ final class MemberLibrary
         }
         if (($this->allowVerifiedPurchases || $this->requireVerifiedSubscriptions) && $this->pdo->inTransaction()) return [];
         $allowed=$this->allowedVisibilities();
-        $gate = new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions);
+        $gate = new Entitlements($this->pdo,$this->allowVerifiedPurchases,
+            $this->requireVerifiedSubscriptions,$this->verifiedPurchaseProvider);
         // Keyset scan ensures a member's older entitled gallery is not
         // hidden by 250 newer rows they cannot view. Keep a strict per-request
         // scan budget; never reveal unentitled titles, IDs or candidate counts.
@@ -74,7 +80,8 @@ final class MemberLibrary
     public function detail(int $memberId, int $contentId, ?callable $videoEligible = null): ?array
     {
         if ($memberId < 1 || $contentId < 1 || (($this->allowVerifiedPurchases || $this->requireVerifiedSubscriptions) && $this->pdo->inTransaction())) return null;
-        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions))->canView($memberId, $contentId)) return null;
+        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,
+            $this->requireVerifiedSubscriptions,$this->verifiedPurchaseProvider))->canView($memberId, $contentId)) return null;
         $stmt = $this->pdo->prepare("SELECT id,title,visibility FROM ac_content
             WHERE id=? AND status='published' AND review_status='approved'
                 AND visibility IN ('members','paid'".($this->allowVerifiedPurchases?",'purchase'":"").") LIMIT 1");
@@ -120,7 +127,8 @@ final class MemberLibrary
         // Pro binding callback as existing membership videos.
         // A report or revoked entitlement may have arrived while composing
         // the view. Recheck before exposing any private content metadata.
-        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions))->canView($memberId, $contentId)) return null;
+        if (!(new Entitlements($this->pdo,$this->allowVerifiedPurchases,
+            $this->requireVerifiedSubscriptions,$this->verifiedPurchaseProvider))->canView($memberId, $contentId)) return null;
         return [
             'id'=>(int)$record['id'],
             'title'=>$record['title'],
@@ -172,6 +180,13 @@ final class MemberLibrary
                         .' loading="lazy" decoding="async" width="480">'
                         .'<figcaption>'.$coverLabel.$safeDescription.'</figcaption></figure>';
                 } elseif ($mime === 'application/vnd.apple.mpegurl') {
+                    if($purchased){
+                        $html.='<figure class="member-library-video member-library-download">'
+                            .PurchasedDownloadControls::render($mediaId,true)
+                            .'<figcaption>'.$coverLabel.$safeDescription
+                            .' · Purchased MP4 · Authorization is rechecked for every range</figcaption></figure>';
+                        continue;
+                    }
                     // Native HLS is available on supporting browsers (e.g.
                     // Safari); no third-party scripts, auto-play, provider
                     // URLs or raw storage keys enter the member HTML.

@@ -167,7 +167,7 @@ final class Layout
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
-    public static function member(string $title, string $content,bool $localPlayer=false): string
+    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false):string
     {
         return self::head($title, 'member-site')
             . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
@@ -180,6 +180,8 @@ final class Layout
                 .'<script defer src="/assets/private-hls-loader.js"></script>'
                 .'<script defer src="/assets/private-hls-player.js"></script>'
                 .'<script defer src="/assets/private-hls-member.js"></script>':'')
+            . ($privateDownloads?'<script defer src="/assets/private-mp4-download.js"></script>'
+                .'<script defer src="/assets/private-mp4-controls.js"></script>':'')
             . '</body></html>';
     }
 

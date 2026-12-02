@@ -11,7 +11,8 @@ use RuntimeException;
 /**
  * INTERNAL Pro HLS delivery boundary. The caller MUST obtain $memberId and
  * $sessionGeneration from its authenticated MemberSession, never from HTTP
- * query/body parameters. This class does not install a public web route.
+ * query/body parameters. The installed controller remains default-off unless
+ * a private site activation record selects an approved provider namespace.
  *
  * It holds the local cooperative source/Pro maintenance lifetime guard
  * through both entitlement scans, object verification and trusted emission.
@@ -23,12 +24,14 @@ final class PrivateVideoDelivery
         private readonly string $root,
         private readonly PDO $pdo,
         private readonly bool $allowVerifiedPurchases = false,
-        private readonly bool $requireVerifiedSubscriptions = false
+        private readonly bool $requireVerifiedSubscriptions = false,
+        private readonly ?string $verifiedPurchaseProvider = null
     ) {}
 
     /**
-     * Internal purchase-only range delivery. No HTTP route or header parser.
-     * A trusted caller supplies an inclusive range and authenticated session.
+     * Internal purchase-only range delivery. The controller parses a strict
+     * header; this primitive receives its inclusive range and authenticated
+     * session only from trusted server code.
      * @param callable(string,int,int,string):void $emit bytes, offset, total bytes, signed object SHA-256
      */
     public function deliverPurchasedRange(int $assetId,int $memberId,int $sessionGeneration,
@@ -41,7 +44,8 @@ final class PrivateVideoDelivery
         try {
             if((new LicenseManager($this->root))->status()!=='valid')
                 throw new RuntimeException('Current Pro license required for download.');
-            $policy=new PrivateVideoAccess($this->pdo,true,$this->requireVerifiedSubscriptions);
+            $policy=new PrivateVideoAccess($this->pdo,true,$this->requireVerifiedSubscriptions,
+                $this->verifiedPurchaseProvider);
             $first=$policy->authorize($memberId,$sessionGeneration,$assetId,true);
             if($first===null)throw new RuntimeException('Purchased download not authorized.');
             $file=(new VideoAssetBinding($this->root,$this->pdo))->readDownloadRange($assetId,$start,$end);
@@ -70,7 +74,8 @@ final class PrivateVideoDelivery
             if ((new LicenseManager($this->root))->status() !== 'valid') {
                 throw new RuntimeException('Current Pro license required for private video delivery.');
             }
-            $policy = new PrivateVideoAccess($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions);
+            $policy = new PrivateVideoAccess($this->pdo,$this->allowVerifiedPurchases,
+                $this->requireVerifiedSubscriptions,$this->verifiedPurchaseProvider);
             $first = $policy->authorize($memberId, $sessionGeneration, $request['asset_id']);
             if ($first === null) {
                 throw new RuntimeException('Member video entitlement, age or consent was not verified.');

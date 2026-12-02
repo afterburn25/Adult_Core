@@ -69,7 +69,8 @@ try {
         }
     }
     foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
-        'config/media-scan.example.php','config/creator-video-scan.example.php'] as $name) {
+        'config/media-scan.example.php','config/creator-video-scan.example.php',
+        'config/purchase-delivery.example.json'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             if (!$zip->addFile($root.'/'.$name, $name)) {
                 throw new RuntimeException('Could not add top-level release file.');
@@ -127,7 +128,7 @@ try {
         'scripts/sign-source-release.php', 'scripts/verify-source-release.php', 'scripts/recover-package-update.php', 'scripts/package-archives.php',
         'scripts/audit-cwp-staging.php', 'scripts/review-cwp-staging-reports.php', 'src/Licensing/CwpStagingAudit.php',
         'scripts/staging-host-audit.py', 'scripts/verify-hls-runtime.py', 'scripts/deployment-preflight.php', 'src/Capability/DeploymentPreflight.php',
-        'src/Billing/WebhookInbox.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
+        'src/Billing/WebhookInbox.php', 'src/Billing/PurchaseDeliveryPolicy.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/DownloadRangeRequest.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Http/PrivateDownloadController.php', 'src/Membership/PurchasedDownloadControls.php', 'public/assets/private-mp4-download.js', 'public/assets/private-mp4-controls.js', 'config/purchase-delivery.example.json', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
         'src/Media/PrivateMediaAudit.php', 'src/Media/ImageMetadataPolicy.php',
         'src/Media/ImageNormalizer.php',
         'scripts/audit-private-media.php',
