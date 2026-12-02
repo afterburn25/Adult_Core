@@ -156,7 +156,10 @@ final class MemberLibrary
             foreach ($assets as $asset) {
                 $mediaId=$asset['id'] ?? null;
                 $mime=$asset['mime_type'] ?? null;
-                $description=$asset['description']??'Protected gallery media';
+                $description=$asset['description']??(
+                    is_string($mime)&&PrivateMedia::validMime($mime)
+                        ?'Protected gallery image':'Protected gallery video'
+                );
                 $isCover=($asset['is_cover']??false)===true;
                 if (!is_int($mediaId) || $mediaId < 1 || !is_string($mime)
                     ||!is_string($description)||$description==='') continue;
