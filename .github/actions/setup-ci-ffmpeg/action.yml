@@ -1,31 +1,30 @@
-name: Set up pinned CI FFmpeg
-description: Install an exact checksum-pinned static FFmpeg build for media acceptance tests
+name: Set up bounded CI FFmpeg
+description: Install the runner-native Ubuntu FFmpeg package through a bounded primary-mirror path
 runs:
   using: composite
   steps:
-    - name: Install checksum-pinned FFmpeg
+    - name: Install runner-native FFmpeg
       shell: bash
       run: |
         set -euo pipefail
-        readonly archive_name='ffmpeg-6.0.1-amd64-static.tar.xz'
-        readonly archive_sha256='28268bf402f1083833ea269331587f60a242848880073be8016501d864bd07a5'
-        readonly archive_url="https://johnvansickle.com/ffmpeg/old-releases/${archive_name}"
-        work_dir="$(mktemp -d)"
-        trap 'rm -rf "$work_dir"' EXIT
-
-        curl --fail --silent --show-error --location \
-          --proto '=https' --proto-redir '=https' \
-          --connect-timeout 15 --max-time 180 \
-          --max-filesize 50000000 \
-          --retry 3 --retry-delay 2 --retry-all-errors \
-          --output "$work_dir/$archive_name" "$archive_url"
-        printf '%s  %s\n' "$archive_sha256" "$work_dir/$archive_name" \
-          | sha256sum --check --strict
-        tar --extract --xz --file "$work_dir/$archive_name" --directory "$work_dir"
-        ffmpeg_path="$(find "$work_dir" -type f -path '*/ffmpeg' -print -quit)"
-        ffprobe_path="$(find "$work_dir" -type f -path '*/ffprobe' -print -quit)"
-        test -n "$ffmpeg_path"
-        test -n "$ffprobe_path"
-        sudo install -m 0755 "$ffmpeg_path" /usr/bin/ffmpeg
-        sudo install -m 0755 "$ffprobe_path" /usr/bin/ffprobe
+        if [ ! -x /usr/bin/ffmpeg ]; then
+          # Hosted images route Ubuntu sources through this ordered list. The
+          # Azure-local endpoint was observed transferring one package for
+          # more than ten minutes while still making enough progress to avoid
+          # apt's idle timeout. Prefer Ubuntu's HTTPS archive, retain Azure and
+          # security as bounded fallbacks, and keep the accepted distro codec
+          # build rather than substituting a behaviorally different binary.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf '%s\n' \
+              'https://archive.ubuntu.com/ubuntu/ priority:1' \
+              'http://azure.archive.ubuntu.com/ubuntu/ priority:2' \
+              'https://security.ubuntu.com/ubuntu/ priority:3' \
+              | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          sudo timeout --signal=TERM --kill-after=5s 180s apt-get update
+          sudo timeout --signal=TERM --kill-after=5s 600s \
+            apt-get install -y --no-install-recommends ffmpeg
+        fi
+        test -x /usr/bin/ffmpeg
+        test -x /usr/bin/ffprobe
         /usr/bin/ffmpeg -hide_banner -version

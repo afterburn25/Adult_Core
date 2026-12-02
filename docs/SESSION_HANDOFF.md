@@ -34,12 +34,15 @@ exact-head PHP workflow passed. The separate exact-main rendered-site workflow
 also passed, including Chromium and Firefox HLS playback. Exact-main PHP run
 46915186536 passed MariaDB and every step through the new ten-gate verifier,
 then its Ubuntu mirror downloaded only part of the 55.6 MB FFmpeg dependency
-set before the 600-second install bound. The follow-up CI branch replaces all
-workflow package-manager FFmpeg fallbacks with a single immutable upstream
-archive, verifies SHA-256
-`28268bf402f1083833ea269331587f60a242848880073be8016501d864bd07a5`,
-and installs only its exact `ffmpeg` and `ffprobe` binaries. This is CI
-dependency custody, not external acceptance evidence; the matrix remains 0/10.
+set before the 600-second install bound. The follow-up CI branch centralizes
+the package setup, prefers Ubuntu's primary HTTPS archive over the observed
+slow Azure-local endpoint, retains Azure and security fallbacks, and bounds
+both update and install. Static FFmpeg 8.1 and 6.0.1 candidates downloaded
+quickly but were correctly rejected because the real Firefox fixture refused
+their generated HLS while Chromium accepted it; the workflow therefore keeps
+the runner-native Ubuntu codec build whose browser behavior is actually under
+acceptance. This is CI dependency reliability, not external acceptance
+evidence; the matrix remains 0/10.
 
 ---
 
