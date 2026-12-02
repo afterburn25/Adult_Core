@@ -42,7 +42,20 @@ try{
         $proc=proc_open(['/usr/bin/ffmpeg','-hide_banner','-loglevel','error','-nostdin','-f','lavfi',
             '-i','testsrc2=size=320x240:rate=5','-t','1','-c:v','mpeg4','-threads','1',$source],
             [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pipes);
-        if(!is_resource($proc)||proc_close($proc)!==0)throw new RuntimeException('Cannot generate real synthetic MP4 fixture.');
+        if(!is_resource($proc))throw new RuntimeException('Cannot start real synthetic MP4 fixture.');
+        $deadline=hrtime(true)+30*1000000000;$status=null;
+        try{
+            do{
+                $status=proc_get_status($proc);
+                if(!$status['running'])break;
+                if(hrtime(true)>=$deadline)throw new RuntimeException('Synthetic MP4 fixture exceeded its time limit.');
+                usleep(20000);
+            }while(true);
+            if($status['exitcode']!==0)throw new RuntimeException('Cannot generate real synthetic MP4 fixture.');
+        }finally{
+            if($status===null||$status['running'])proc_terminate($proc,9);
+            proc_close($proc);
+        }
     }finally{umask($mask);}
     $before=hash_file('sha256',$source);
     $renderer=new PrivateVideoThumbnail($root);

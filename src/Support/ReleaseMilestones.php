@@ -82,8 +82,8 @@ final class ReleaseMilestones
             [
                 'id'=>10, 'name'=>'Independent security and production release',
                 'status'=>'blocked',
-                'implemented'=>'Default-deny release gate, security regressions, disposable MySQL and HTTP workflow, plus a shipped operator incident-response runbook covering containment, evidence preservation, provider/legal escalation, clean-host recovery and witnessed exercise records.',
-                'remaining'=>'Independent security/privacy/compliance/accessibility audit, completed site-specific incident contacts and authorities, independently witnessed incident-response and disaster-recovery exercises on real Lite/Pro environments, and all prior launch gates signed off.',
+                'implemented'=>'Default-deny release gate, security regressions, disposable MySQL and HTTP workflow, a shipped operator incident-response runbook, and a private ten-gate acceptance-set verifier that binds distinct policy-pinned reviewer keys and structured evidence digests to one exact artifact candidate while keeping owner/publication authorization false.',
+                'remaining'=>'Genuine policy-pinned receipts and retained private evidence for every prior gate; independent security/privacy/compliance/accessibility audit; completed site-specific incident contacts and authorities; independently witnessed incident-response and disaster-recovery exercises on real Lite/Pro environments; and explicit owner authorization after all prior launch gates are signed off.',
                 'needs_external'=>true,
             ],
         ];

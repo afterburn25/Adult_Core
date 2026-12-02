@@ -1,15 +1,17 @@
 name: PHP checks
 on:
   push:
+    branches:
+      - main
   pull_request:
-# Supersede stale runs within each trigger, but never let push and PR
-# checks cancel or starve one another (they have different review purposes).
+# A feature commit is validated once through its PR; the merged commit is
+# independently validated by the main-only push trigger.
 concurrency:
   group: php-checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8.0
@@ -110,6 +112,8 @@ jobs:
         run: php tests/release_matrix_tests.php
       - name: Signed Gate 8 acceptance evidence and refusal boundaries
         run: php tests/gate8_acceptance_tests.php
+      - name: Signed ten-gate commercial acceptance set and authorization boundaries
+        run: php tests/commercial_acceptance_tests.php
       - name: Pro envelope and release-gate tests
         run: php tests/pro_release_tests.php
       - name: Pro signed receipt lifetime locking, cross-process maintenance contention and recovery denial
@@ -120,8 +124,11 @@ jobs:
         run: php tests/pro_queue_runner_tests.php
       - name: Real FFmpeg private synthetic thumbnail processing
         run: |
-          if [ ! -x /usr/bin/ffmpeg ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
-          php tests/pro_video_thumbnail_tests.php
+          if [ ! -x /usr/bin/ffmpeg ]; then
+            timeout --signal=TERM --kill-after=5s 600s sudo apt-get update
+            timeout --signal=TERM --kill-after=5s 600s sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          timeout --signal=TERM --kill-after=5s 90s php tests/pro_video_thumbnail_tests.php
       - name: Real FFmpeg private synthetic MP4 transcoding
         run: php tests/pro_video_transcode_tests.php
       - name: Real FFmpeg private adaptive HLS preparation
@@ -296,7 +303,7 @@ jobs:
 
   mariadb_compat:
     name: MariaDB 10.11 shared-host SQL compatibility (disposable)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mariadb:
         image: mariadb:10.11

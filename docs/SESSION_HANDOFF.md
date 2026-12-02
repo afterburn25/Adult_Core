@@ -1,3 +1,36 @@
+## Ten-gate exact-candidate acceptance handoff — 2026-12-02
+
+Branch `codex/commercial-acceptance-set` adds `CommercialAcceptance`, the
+offline `verify-commercial-acceptance.php` command and a private evidence
+format covering all ten gates. One separately pinned policy authority binds ten
+distinct role-specific reviewer keys to the exact candidate JSON hash. Every
+reviewer signs the complete ordered criterion set and evidence-file digests;
+the verifier requires fresh structured pass claims, independent witnessing,
+non-synthetic evidence, bounded external-artifact hashes, POSIX-private exact
+inventories and stable single-link reads. Policy, publisher and reviewer keys
+cannot coincide, and Gate 10 is distinct from every earlier reviewer.
+
+A valid set reports candidate readiness for explicit owner review while always
+reporting owner authorization, publication authorization and production
+readiness false. Linux CI fixtures are adversarial verifier tests, not real
+commercial evidence. No genuine set was created and the formal matrix remains
+0/10 accepted, 10 open. The class, command and documentation are required in
+the source distribution and top-level signed documentation inventory.
+The first exact-SHA push workflow passed completely, while the duplicate PR
+workflow twice stopped advancing inside the pre-existing unbounded synthetic
+FFmpeg fixture generator. That setup process now has a 30-second deadline and
+forced direct-child termination; the workflow also bounds conditional FFmpeg
+package setup and the complete test process so runner failures become terminal
+evidence even if PHP child reaping cannot complete. The workflow pins Ubuntu
+24.04 rather than following the moving `ubuntu-latest` alias; the observed
+Ubuntu 26.04 image lacked FFmpeg and one 68 MB fallback download exceeded the
+initial short package deadline.
+Feature branches now run the PHP matrix through `pull_request` only; `push` is
+restricted to `main`, retaining exact-merged-main evidence without duplicating
+the same feature SHA and package installation concurrently.
+
+---
+
 ## Crash-resumable candidate-finalization handoff — 2026-12-02
 
 Branch `codex/crash-resumable-candidate-finalization` adds baseline-stage-only
