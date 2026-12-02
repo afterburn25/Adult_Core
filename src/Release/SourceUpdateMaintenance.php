@@ -197,6 +197,10 @@ final class SourceUpdateMaintenance
             || is_link($root . '/storage/.source-migration-journal')) {
             throw new RuntimeException('Prepared database migration journal requires verified recovery before reopening.');
         }
+        if (file_exists($root . '/storage/.source-migration-worker-request')
+            || is_link($root . '/storage/.source-migration-worker-request')) {
+            throw new RuntimeException('Orphan database migration worker request requires verified recovery before reopening.');
+        }
         if (!unlink($path)) {
             throw new RuntimeException('Could not safely remove private source maintenance marker.');
         }

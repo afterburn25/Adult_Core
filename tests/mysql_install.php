@@ -3674,6 +3674,18 @@ final class PlannedNextMigration
             'INSERT INTO ac_schema_migrations(version,applied_at) VALUES (?,UTC_TIMESTAMP())'
         );
         $statement->execute(['planned_next_id']);
+        $control=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME='ac_migration_journal_test_control'")->fetchColumn();
+        $delay=$control===1?(int)$pdo->query("SELECT delay_seconds
+            FROM ac_migration_journal_test_control WHERE phase='forward'")
+            ->fetchColumn():0;
+        if ($delay<0 || $delay>5) {
+            throw new \RuntimeException('Synthetic forward delay is unsafe.');
+        }
+        if ($delay>0) {
+            $pdo->query('SELECT SLEEP('.$delay.')')->fetchColumn();
+        }
     }
 
     public static function verifyForward(\PDO $pdo): void
@@ -3697,6 +3709,18 @@ final class PlannedNextMigration
         $pdo->exec('DROP TABLE IF EXISTS ac_signed_migration_rehearsal_fixture');
         $statement=$pdo->prepare('DELETE FROM ac_schema_migrations WHERE version=?');
         $statement->execute(['planned_next_id']);
+        $control=(int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME='ac_migration_journal_test_control'")->fetchColumn();
+        $delay=$control===1?(int)$pdo->query("SELECT delay_seconds
+            FROM ac_migration_journal_test_control WHERE phase='rollback'")
+            ->fetchColumn():0;
+        if ($delay<0 || $delay>5) {
+            throw new \RuntimeException('Synthetic rollback delay is unsafe.');
+        }
+        if ($delay>0) {
+            $pdo->query('SELECT SLEEP('.$delay.')')->fetchColumn();
+        }
     }
 
     public static function verifyRollback(\PDO $pdo): void
@@ -3817,6 +3841,13 @@ PHP;
                 $journalBaseline[SignedCandidateDbContract::CONTRACT_PATH])===false){
             throw new RuntimeException('Cannot materialize signed migration journal baseline.');
         }
+        $pdo->exec('DROP TABLE IF EXISTS ac_migration_journal_test_control');
+        $pdo->exec("CREATE TABLE ac_migration_journal_test_control (
+            phase VARCHAR(16) NOT NULL PRIMARY KEY,
+            delay_seconds INT NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec("INSERT INTO ac_migration_journal_test_control(phase,delay_seconds)
+            VALUES ('none',0)");
         $journalPreviousStage=$signedDbTmp.'/journal-previous-stage';
         $journalCandidateStage=$signedDbTmp.'/journal-candidate-stage';
         SourceStage::prepare($root,$oldZip,$oldManifest,$signedOld,$publicKey,$journalPreviousStage);
@@ -3895,14 +3926,25 @@ PHP;
                         throw new RuntimeException('Cannot create migration journal CLI input.');
                     }
                 }
-                $journalCli=escapeshellarg(PHP_BINARY).' '
-                    .escapeshellarg(dirname(__DIR__).'/scripts/source-migration-journal.php').' inspect '
-                    .implode(' ',array_map('escapeshellarg',[
-                        $root,$journalCoordination,$journalPreviousStage,$journalCandidateStage,
-                        $oldZip,$signedDbTmp.'/old.manifest.json',$signedDbTmp.'/old.manifest.sig',
-                        $newZip,$signedDbTmp.'/next.manifest.json',$signedDbTmp.'/next.manifest.sig',
-                        $signedDbTmp.'/publisher.pem',
-                    ])).' < '.escapeshellarg($signedDbTmp.'/journal-token').' 2>&1';
+                $journalCliInputs=[
+                    $root,$journalCoordination,$journalPreviousStage,$journalCandidateStage,
+                    $oldZip,$signedDbTmp.'/old.manifest.json',$signedDbTmp.'/old.manifest.sig',
+                    $newZip,$signedDbTmp.'/next.manifest.json',$signedDbTmp.'/next.manifest.sig',
+                    $signedDbTmp.'/publisher.pem',
+                ];
+                $journalCliArray=static function(string $action,bool $advancement=false)
+                    use($journalCliInputs):array{
+                    $command=array_merge([
+                        PHP_BINARY,dirname(__DIR__).'/scripts/source-migration-journal.php',$action,
+                    ],$journalCliInputs);
+                    if($advancement){
+                        $command[]='I_ACKNOWLEDGE_SOURCE_SERVING_STOPPED';
+                        $command[]='I_ACKNOWLEDGE_DATABASE_WRITERS_STOPPED';
+                    }
+                    return $command;
+                };
+                $journalCli=implode(' ',array_map('escapeshellarg',$journalCliArray('inspect')))
+                    .' < '.escapeshellarg($signedDbTmp.'/journal-token').' 2>&1';
                 $journalCliOutput=[];
                 exec($journalCli,$journalCliOutput,$journalCliExit);
                 if($journalCliExit!==0
@@ -3912,7 +3954,6 @@ PHP;
                         '"database_execution_authorized": false')){
                     throw new RuntimeException('Migration journal CLI did not authenticate durable intent.');
                 }
-                unlink($signedDbTmp.'/journal-token');
                 $rejectJournal(
                     static fn()=>$advanceJournal('forward-one',false,true),
                     'Journaled migration executed without stopped source-serving acknowledgment.'
@@ -3952,12 +3993,204 @@ PHP;
                         AND TABLE_NAME='ac_signed_migration_rehearsal_fixture'")->fetchColumn()!==0){
                     throw new RuntimeException('Durable rollback migration advancement evidence is invalid.');
                 }
+
+                // Persist intent in one PHP process and classify/continue it
+                // in another invocation. A clean baseline/applied verifier is
+                // required before the method may be attempted.
+                $runJournalCli=static function(string $action) use(
+                    $journalCliArray,$journalToken
+                ):array{
+                    $process=proc_open($journalCliArray($action,true),[
+                        0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w'],
+                    ],$pipes,null,null,['bypass_shell'=>true]);
+                    if(!is_resource($process)||!isset($pipes[0],$pipes[1],$pipes[2])){
+                        throw new RuntimeException('Cannot launch migration journal CLI action.');
+                    }
+                    try{
+                        if(fwrite($pipes[0],$journalToken."\n")!==65){
+                            throw new RuntimeException('Cannot authorize migration journal CLI action.');
+                        }
+                        fclose($pipes[0]);unset($pipes[0]);
+                        $stdout=stream_get_contents($pipes[1]);
+                        $stderr=stream_get_contents($pipes[2]);
+                        fclose($pipes[1]);fclose($pipes[2]);
+                        $exit=proc_close($process);$process=null;
+                    }finally{
+                        foreach($pipes??[] as $pipe){if(is_resource($pipe))fclose($pipe);}
+                        if(is_resource($process)){proc_terminate($process,9);proc_close($process);}
+                    }
+                    if($exit!==0||!is_string($stdout)){
+                        throw new RuntimeException('Migration journal CLI action failed: '.trim((string)$stderr));
+                    }
+                    $report=json_decode($stdout,true,32,JSON_THROW_ON_ERROR);
+                    if(!is_array($report)||array_is_list($report)){
+                        throw new RuntimeException('Migration journal CLI action returned invalid evidence.');
+                    }
+                    return $report;
+                };
+                $begunForward=$runJournalCli('begin-forward');
+                if($begunForward['state']!=='forward_intent_recorded'
+                    ||$begunForward['migration_method_executed_this_action']!==false
+                    ||$begunForward['fresh_isolated_verifier_completed']!==false
+                    ||$begunForward['database_migrations_executed']!==false){
+                    throw new RuntimeException('Separate-process forward intent evidence is invalid.');
+                }
+                $continuedForward=$advanceJournal('recover-forward');
+                if($continuedForward['state']!=='all_forward_verified'
+                    ||$continuedForward['migration_method_executed_this_action']!==true
+                    ||$continuedForward['fresh_isolated_verifier_completed']!==true
+                    ||$continuedForward['orphan_worker_request_recovered']!==false){
+                    throw new RuntimeException('Separate-process clean forward continuation failed.');
+                }
+                $begunRollback=$runJournalCli('begin-rollback');
+                if($begunRollback['state']!=='rollback_intent_recorded'
+                    ||$begunRollback['migration_method_executed_this_action']!==false
+                    ||$begunRollback['fresh_isolated_verifier_completed']!==false){
+                    throw new RuntimeException('Separate-process rollback intent evidence is invalid.');
+                }
+                $continuedRollback=$advanceJournal('recover-rollback');
+                if($continuedRollback['state']!=='restored_baseline'
+                    ||$continuedRollback['migration_method_executed_this_action']!==true
+                    ||$continuedRollback['fresh_isolated_verifier_completed']!==true
+                    ||$continuedRollback['orphan_worker_request_recovered']!==false){
+                    throw new RuntimeException('Separate-process clean rollback continuation failed.');
+                }
+
+                // Kill only the parent CLI after the independently locked
+                // child has auto-committed its SQL and entered a bounded
+                // sleep. Recovery must refuse until that child connection
+                // releases the worker mutex, then authenticate and remove the
+                // fixed orphan request before classifying the durable intent.
+                $killParentAfterSql=static function(
+                    string $action,string $intentState,int $ledgerCount
+                ) use($journalCliArray,$journalToken,$root,$pdo):void{
+                    $process=proc_open($journalCliArray($action,true),[
+                        0=>['pipe','r'],
+                        1=>['file','/dev/null','ab'],
+                        2=>['file','/dev/null','ab'],
+                    ],$pipes,null,null,['bypass_shell'=>true]);
+                    if(!is_resource($process)||!isset($pipes[0])||!is_resource($pipes[0])){
+                        throw new RuntimeException('Cannot launch kill-boundary migration parent.');
+                    }
+                    try{
+                        if(fwrite($pipes[0],$journalToken."\n")!==65){
+                            throw new RuntimeException('Cannot authorize kill-boundary migration parent.');
+                        }
+                        fclose($pipes[0]);unset($pipes[0]);
+                        $deadline=microtime(true)+12;
+                        $reached=false;
+                        do{
+                            $status=proc_get_status($process);
+                            $journalRaw=@file_get_contents(
+                                $root.'/storage/.source-migration-journal'
+                            );
+                            $journalData=is_string($journalRaw)
+                                ?json_decode($journalRaw,true):null;
+                            $ledger=$pdo->prepare(
+                                'SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?'
+                            );
+                            $ledger->execute(['planned_next_id']);
+                            $observed=(int)$ledger->fetchColumn();
+                            if(is_array($journalData)
+                                &&($journalData['state']??null)===$intentState
+                                &&$observed===$ledgerCount){
+                                $reached=true;break;
+                            }
+                            if(!is_array($status)||!$status['running'])break;
+                            usleep(25000);
+                        }while(microtime(true)<$deadline);
+                        if(!$reached){
+                            throw new RuntimeException(
+                                'Migration child did not reach the committed SQL kill boundary.'
+                            );
+                        }
+                        if(!proc_terminate($process,9)){
+                            throw new RuntimeException('Cannot kill migration parent at SQL boundary.');
+                        }
+                        proc_close($process);$process=null;
+                    }finally{
+                        if(isset($pipes[0])&&is_resource($pipes[0]))fclose($pipes[0]);
+                        if(is_resource($process)){proc_terminate($process,9);proc_close($process);}
+                    }
+                    if(!is_file($root.'/storage/.source-migration-worker-request')){
+                        throw new RuntimeException('Killed migration parent left no fixed recovery request.');
+                    }
+                    $database=(string)$pdo->query('SELECT DATABASE()')->fetchColumn();
+                    $provisioningName=hash(
+                        'sha256',"adult-core-db-provisioning-v1\n".strtolower($database)
+                    );
+                    $deadline=microtime(true)+2;
+                    do{
+                        $owner=$pdo->prepare('SELECT IS_USED_LOCK(?)');
+                        $owner->execute([$provisioningName]);
+                        $connection=$owner->fetchColumn();
+                        if($connection===false||$connection===null)return;
+                        usleep(10000);
+                    }while(microtime(true)<$deadline);
+                    throw new RuntimeException('Killed migration parent retained its provisioning mutex.');
+                };
+                $waitForWorkerExit=static function() use($pdo):void{
+                    $deadline=microtime(true)+12;
+                    do{
+                        $owner=$pdo->query(
+                            "SELECT IS_USED_LOCK('adult_core_journaled_migration_worker_v1')"
+                        )->fetchColumn();
+                        if($owner===false||$owner===null)return;
+                        usleep(25000);
+                    }while(microtime(true)<$deadline);
+                    throw new RuntimeException('Orphan migration worker did not release its mutex.');
+                };
+                $rejectActiveWorker=static function(callable $operation):void{
+                    try{$operation();}catch(RuntimeException $error){
+                        if($error->getMessage()===
+                            'Journaled migration worker is still active; retain recovery state.')return;
+                        throw new RuntimeException(
+                            'Recovery refused for the wrong parent-loss reason: '.$error->getMessage()
+                        );
+                    }
+                    throw new RuntimeException('Recovery overlapped an independently active orphan worker.');
+                };
+                $pdo->exec("UPDATE ac_migration_journal_test_control
+                    SET phase='forward',delay_seconds=3 WHERE phase='none'");
+                $killParentAfterSql('forward-one','forward_intent_recorded',1);
+                $rejectActiveWorker(static fn()=>$advanceJournal('recover-forward'));
+                if(!is_file($root.'/storage/.source-migration-worker-request')){
+                    throw new RuntimeException('Active-worker refusal removed its recovery request.');
+                }
+                $waitForWorkerExit();
+                $recoveredForward=$advanceJournal('recover-forward');
+                if($recoveredForward['state']!=='all_forward_verified'
+                    ||$recoveredForward['orphan_worker_request_recovered']!==true
+                    ||$recoveredForward['migration_method_executed_this_action']!==false
+                    ||$recoveredForward['fresh_isolated_verifier_completed']!==true
+                    ||file_exists($root.'/storage/.source-migration-worker-request')){
+                    throw new RuntimeException('Killed-parent forward recovery evidence is invalid.');
+                }
+                $pdo->exec("UPDATE ac_migration_journal_test_control
+                    SET phase='rollback',delay_seconds=3 WHERE phase='forward'");
+                $killParentAfterSql('rollback-one','rollback_intent_recorded',0);
+                $rejectActiveWorker(static fn()=>$advanceJournal('recover-rollback'));
+                if(!is_file($root.'/storage/.source-migration-worker-request')){
+                    throw new RuntimeException('Active rollback-worker refusal removed its recovery request.');
+                }
+                $waitForWorkerExit();
+                $recoveredRollback=$advanceJournal('recover-rollback');
+                if($recoveredRollback['state']!=='restored_baseline'
+                    ||$recoveredRollback['orphan_worker_request_recovered']!==true
+                    ||$recoveredRollback['migration_method_executed_this_action']!==false
+                    ||$recoveredRollback['fresh_isolated_verifier_completed']!==true
+                    ||file_exists($root.'/storage/.source-migration-worker-request')){
+                    throw new RuntimeException('Killed-parent rollback recovery evidence is invalid.');
+                }
+                $pdo->exec("UPDATE ac_migration_journal_test_control
+                    SET phase='none',delay_seconds=0 WHERE phase='rollback'");
                 $cancelled=$journal('cancel',$journalToken);
                 if($cancelled['state']!=='cancelled_after_verified_rollback'
                     ||$cancelled['migration_journal_removed']!==true
                     ||file_exists($root.'/storage/.source-migration-journal')){
                     throw new RuntimeException('Verified migration rollback cancellation failed.');
                 }
+                $pdo->exec('DROP TABLE ac_migration_journal_test_control');
                 SourceTransitionJournal::review(
                     'cancel',$root,$journalCoordination,$journalToken,
                     $journalPreviousStage,$journalCandidateStage,
@@ -3965,22 +4198,29 @@ PHP;
                 );
                 // Any unexplained journal-shaped object remains a global
                 // fail-closed maintenance blocker, even without valid JSON.
-                file_put_contents($root.'/storage/.source-migration-journal',"incomplete\n");
-                chmod($root.'/storage/.source-migration-journal',0600);
-                $rejectJournal(
-                    static fn()=>SourceUpdateMaintenance::end(
-                        $root,$journalCoordination,$journalToken
-                    ),
-                    'Source maintenance reopened over a migration recovery marker.'
-                );
-                $rejectJournal(
-                    static fn()=>SourceOperationLease::release(
-                        $root,$journalCoordination,$journalToken
-                    ),
-                    'Source lease released over a migration recovery marker.'
-                );
-                unlink($root.'/storage/.source-migration-journal');
+                foreach(['.source-migration-journal',
+                    '.source-migration-worker-request'] as $recoveryMarker){
+                    $recoveryPath=$root.'/storage/'.$recoveryMarker;
+                    file_put_contents($recoveryPath,"incomplete\n");
+                    chmod($recoveryPath,0600);
+                    $rejectJournal(
+                        static fn()=>SourceUpdateMaintenance::end(
+                            $root,$journalCoordination,$journalToken
+                        ),
+                        'Source maintenance reopened over '.$recoveryMarker.'.'
+                    );
+                    $rejectJournal(
+                        static fn()=>SourceOperationLease::release(
+                            $root,$journalCoordination,$journalToken
+                        ),
+                        'Source lease released over '.$recoveryMarker.'.'
+                    );
+                    unlink($recoveryPath);
+                }
             }finally{
+                if(file_exists($root.'/storage/.source-migration-worker-request')){
+                    unlink($root.'/storage/.source-migration-worker-request');
+                }
                 if(file_exists($root.'/storage/.source-migration-journal')){
                     unlink($root.'/storage/.source-migration-journal');
                 }
@@ -3991,6 +4231,7 @@ PHP;
                         $oldZip,$oldManifest,$signedOld,$newZip,$newManifest,$signedNew,$publicKey
                     );
                 }
+                $pdo->exec('DROP TABLE IF EXISTS ac_migration_journal_test_control');
                 SourceUpdateMaintenance::end($root,$journalCoordination,$journalToken);
             }
         }finally{SourceOperationLease::release($root,$journalCoordination,$journalToken);}
@@ -4246,7 +4487,7 @@ PHP;
     try{$rejectEditionRecovery();}finally{fclose($operator);}
     foreach(['.license-update-pending','.backup-restore-pending',
         '.backup-maintenance','.source-update-maintenance','.source-transition-journal',
-        '.source-migration-journal'] as $otherMarker){
+        '.source-migration-journal','.source-migration-worker-request'] as $otherMarker){
         $other=$root.'/storage/'.$otherMarker;
         \AdultCore\Installer\AtomicFile::write($other,'disposable overlapping recovery');
         try{$rejectEditionRecovery();}finally{unlink($other);}

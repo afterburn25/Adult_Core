@@ -1,3 +1,14 @@
+## Parent-loss recovery for durable migration workers (development) — 2026-12-02
+
+- Added `begin-forward` and `begin-rollback` intent-only actions plus verifier-gated continuation across separate PHP invocations.
+- Replaced ephemeral worker request names with one exclusively created, mode-0600, fsynced and exact-readback marker bound to the current journal SHA-256 and lease-token MAC. Every HTTP, Pro, maintenance, lease and console gate treats an orphan marker as blocking.
+- Added a child-owned MySQL advisory mutex independent of the parent's provisioning connection. Recovery refuses while the orphan child remains connected, then authenticates and durably removes its retained request before classification.
+- Replaced every verified inherited descriptor above stderr before worker exec, preventing an orphan child from retaining the parent's provisioning socket or local request-lock flock.
+- Real MySQL 8/MariaDB 10.11 coverage kills the parent after forward and inverse SQL/ledger commits while the child remains alive, proves exact active-worker refusal, and accepts only fresh applied/restored verification plus exact baseline restoration after child exit.
+- Partial DDL satisfying neither verifier, separate identity/network confinement, independent writer/worker quiescence, storage power loss, migration-bearing source activation and real-host certification remain open. Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Durable journaled migration advancement (development) — 2026-12-02
 
 - Added one-operation `forward-one`, `recover-forward`, `abort-forward`, `rollback-one` and `recover-rollback` actions under the existing owned source lease, maintenance barrier, source journal and cooperating database mutex.

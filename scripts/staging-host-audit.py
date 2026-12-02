@@ -34,9 +34,10 @@ PRIVATE_PATHS = (
     '/install/index.php', '/config/editions/lite.json', '/config/editions/pro.json',
     '/storage/.source-http-requests.lock', '/storage/.source-update-maintenance',
     '/storage/.source-transition-journal', '/storage/.source-migration-journal',
+    '/storage/.source-migration-worker-request',
     '/storage/.backup-maintenance',
 )
-MAX_REQUESTS = 29
+MAX_REQUESTS = 30
 
 
 class AuditInputError(ValueError):

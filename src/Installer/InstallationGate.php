@@ -80,7 +80,9 @@ final class InstallationGate
             || file_exists($this->projectRoot . '/storage/.source-transition-journal')
             || is_link($this->projectRoot . '/storage/.source-transition-journal')
             || file_exists($this->projectRoot . '/storage/.source-migration-journal')
-            || is_link($this->projectRoot . '/storage/.source-migration-journal')) {
+            || is_link($this->projectRoot . '/storage/.source-migration-journal')
+            || file_exists($this->projectRoot . '/storage/.source-migration-worker-request')
+            || is_link($this->projectRoot . '/storage/.source-migration-worker-request')) {
             return self::SOURCE_UPDATE_MAINTENANCE;
         }
         return $this->installedStatus();
