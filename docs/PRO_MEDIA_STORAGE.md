@@ -37,7 +37,7 @@ The Pro-only `VideoAssetBinding` now attaches an **existing pending HLS media da
 
 When an independently authorized caller later requests HLS or downloads, the internal reader checks current signed Pro installation and maintenance state, the media row is still approved and mapped to the same content/bundle, the binding MAC is intact, the chosen provider is configured, and the exact HLS file or 4 MiB download chunk SHA-256 matches trusted metadata. The binding is rejected if symlinked, hardlinked or altered. No provider URL, credentials or private storage key is returned to a browser.
 
-**A private binding alone does not authorize playback or downloads.** Authenticated Pro HLS playback now uses the guarded route described below; there is still no customer-facing player, individual purchase receipt validation, MP4 download endpoint, live external provider certification, or automatically managed content publication. Callers must independently reauthorize current member session, entitlement, age/consent requirements, live license and media approval *before every delivery*, and production must verify that external workers and DB writers are quiesced during maintenance. Run `php tests/mysql_pro_video_asset_binding.php` only on the disposable CI MySQL/MariaDB instance with explicit environment confirmation.
+**A private binding alone does not authorize playback or downloads.** Authenticated Pro HLS playback uses the guarded route described below. A separate default-off synthetic purchase/range boundary exists, but it is not registered in the production front controller and has no approved provider adapter. Callers must independently reauthorize current member session, entitlement, age/consent requirements, live license and media approval *before every delivery*, and production must verify that external workers and DB writers are quiesced during maintenance. Run `php tests/mysql_pro_video_asset_binding.php` only on the disposable CI MySQL/MariaDB instance with explicit environment confirmation.
 
 ## Internal licensed member-HLS delivery boundary
 
@@ -59,11 +59,17 @@ This is **native HLS playback only** (Safari/iOS and browsers with native HLS su
 
 
 
+## Default-off purchased MP4 development boundary
+
+`PurchaseLifecycle`, the opted-in entitlement policy, `PrivateVideoDelivery::deliverPurchasedRange()`, `DownloadRangeRequest` and the unregistered `PrivateDownloadController` form a synthetic buyer-scoped contract. The disposable MySQL suite proves that only a matching confirmed one-time purchase can read a bounded verified MP4 range and that refund/chargeback, session, age, performer consent, reports, moderation, binding or byte changes revoke access before emission. The browser helper assembles only bounded ranges and cancels on authorization loss.
+
+This boundary is deliberately default-off and absent from `public/index.php`. No approved processor checkout/webhook adapter provisions its ledger, and no operator setting or request parameter can activate the controller. Production still needs provider-authenticated payment/refund events, a reviewed route-registration decision, real-host range/load tests and an owner-approved download policy. Neither membership tiers nor a signed media descriptor prove a pay-per-view purchase.
+
 ## Remaining delivery and purchase work
 
-A verified internal binding registry and per-request HLS authorization exist, but an individual paid-video **purchase/receipt entitlement** and protected MP4 range-download HTTP contract do not. Neither the current membership-tier authorization nor a signed media descriptor proves a pay-per-view purchase. Purchased downloads must enforce original buyer rights, refunds/revocation, current age and performer consent on every request, and verified byte ranges from an immutable content identity. Browser playback UX, real provider connectivity, external worker/drain acceptance, payment fulfillment, expiring download rights, upload/migration and external storage backup/recovery remain unimplemented.
+Browser playback UX, real provider connectivity, externally supervised worker/drain acceptance, payment fulfillment, expiring download policy, upload/migration and external storage backup/recovery remain incomplete.
 
-Google Drive is not an implemented adapter. Only integrate services for content and distribution methods their terms actually permit; do not use a provider to evade its restrictions.
+Google Drive is intentionally not an adapter. On 2026-12-01 the current official Drive abuse policy still prohibited distributing sexually explicit material, and the same policy said Drive must not replace a content distribution network. Adult Core cannot use Drive for this product without violating those terms. Gate 6 therefore requires an owner-selected, contractually content-permitted object store and real acceptance evidence rather than a Drive implementation. Official policy: https://support.google.com/docs/answer/148505?hl=en
 
 The supplied CI tests are disposable local fixtures and a deterministic Signature V4 test vector, not live S3 acceptance. No media publication, customer charge, or production release gate is enabled.
 
@@ -77,4 +83,4 @@ Create replacement restricted credentials with the storage provider first. From 
 
 ## Verified exact-range reads
 
-`ProMediaStorage::readVerified()` checks the exact returned bytes against a lowercase SHA-256 digest obtained from authenticated server-side metadata. It retains the existing Pro edition, maintenance, key and range checks and rejects same-length corrupt data. Never trust client-supplied hashes or use this primitive as proof of purchase, consent, or authorization. A trusted asset inventory and independent per-request authorization remain prerequisites to HTTP delivery. Google Drive's published abuse policies prohibit distribution of sexually explicit material and using Drive as a CDN substitute: https://support.google.com/docs/answer/148505 . Use storage providers that explicitly permit the intended content and distribution.
+`ProMediaStorage::readVerified()` checks the exact returned bytes against a lowercase SHA-256 digest obtained from authenticated server-side metadata. It retains the existing Pro edition, maintenance, key and range checks and rejects same-length corrupt data. Never trust client-supplied hashes or use this primitive as proof of purchase, consent, or authorization. A trusted asset inventory and independent per-request authorization remain prerequisites to HTTP delivery. Use storage providers that explicitly permit the intended content and distribution.

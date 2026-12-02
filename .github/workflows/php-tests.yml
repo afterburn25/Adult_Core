@@ -58,6 +58,8 @@ jobs:
         run: php tests/creator_video_tests.php
       - name: Private Pro creator video queue and worker claim boundaries
         run: php tests/creator_video_job_tests.php
+      - name: Creator video worker drain and local quiescence lifecycle
+        run: php tests/creator_video_worker_lifecycle_tests.php
       - name: Private Pro creator video processing-result boundaries
         run: php tests/creator_video_processing_tests.php
       - name: Signed creator video scan and owner-review boundaries

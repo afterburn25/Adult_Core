@@ -1,3 +1,11 @@
+## Creator video worker lifecycle remains local evidence — 2026-12-01
+
+Every shipped creator-video processing/recovery invocation now holds one owner-private lifetime lock. The lifecycle CLI can publish a fail-closed drain marker, report whether the cooperating local worker lock is still active, and resume only after verified local quiescence. Reviewable hardened systemd one-job service/timer examples are included for a future Pro VPS deployment. This does not stop database writers, remote processes or other job families and is not a real-VPS acceptance result. See `docs/CREATOR_VIDEO_WORKER.md`. Gate 6 and all ten commercial gates remain open.
+
+Google Drive is not a valid Adult Core media target: its current official abuse policy prohibits distributing sexually explicit material and rejects Drive as a CDN replacement. Gate 6 now records the required owner decision as selection and acceptance of a content-permitted object store; it does not propose evading provider terms.
+
+---
+
 ## Creator video scan and owner-review result remains non-deliverable — 2026-12-01
 
 Additive m29 accepts a bounded HTTPS/HMAC scanner decision only for the exact authenticated m28 output manifest, re-verifying the normalized MP4, thumbnail and every HLS object before retaining an immutable receipt. A clean result advances only to `pending_review`; an active owner/admin must separately recheck the current plan, content, exact outputs and fresh clean receipt before recording a terminal processing result. Scanner infrastructure cannot approve the result, and even an approved result creates no `ac_media`, delivery, entitlement or publication. See `docs/CREATOR_VIDEO_PROCESSING.md`. Gates 5 and 6 remain open; all ten gates remain open.

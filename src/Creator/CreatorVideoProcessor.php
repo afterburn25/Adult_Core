@@ -33,9 +33,10 @@ final class CreatorVideoProcessor
     public function processNext():?array
     {
         if(PHP_SAPI!=='cli')throw new RuntimeException('Creator video processing is console-only.');
-        $lifetime=ProWorkerExecutionGuard::enter($this->root);
-        $claim=null;$attempt=null;$jobLock=null;
+        $worker=CreatorVideoWorkerLifecycle::begin($this->root);
+        $lifetime=null;$claim=null;$attempt=null;$jobLock=null;
         try{
+            $lifetime=ProWorkerExecutionGuard::enter($this->root);
             $storage=new PrivateVideoIntakeStorage($this->root);
             $claim=$this->queue->claimNext($storage);
             if($claim===null)return null;
@@ -58,7 +59,8 @@ final class CreatorVideoProcessor
             throw $error;
         }finally{
             if(is_resource($jobLock))fclose($jobLock);
-            fclose($lifetime);
+            if(is_resource($lifetime))fclose($lifetime);
+            fclose($worker);
         }
     }
 
@@ -67,10 +69,11 @@ final class CreatorVideoProcessor
     {
         if(PHP_SAPI!=='cli'||$jobId<1||$actorId<1)
             throw new RuntimeException('Invalid stale creator video recovery request.');
-        $lifetime=ProWorkerExecutionGuard::enter($this->root);
-        $lock=null;
+        $worker=CreatorVideoWorkerLifecycle::begin($this->root);
+        $lifetime=null;$lock=null;
         $attempt=null;
         try{
+            $lifetime=ProWorkerExecutionGuard::enter($this->root);
             $lock=$this->jobLock($jobId);
             $this->pdo->beginTransaction();
             $q=$this->pdo->prepare("SELECT role FROM ac_users WHERE id=? AND status='active' FOR UPDATE");
@@ -99,7 +102,7 @@ final class CreatorVideoProcessor
             $this->audit((int)$attempt['content_id'],$actorId,'creator_video_processing_recovered',$note);
             $this->pdo->commit();
         }catch(Throwable $error){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $error;}
-        finally{if(is_resource($lock))fclose($lock);fclose($lifetime);}
+        finally{if(is_resource($lock))fclose($lock);if(is_resource($lifetime))fclose($lifetime);fclose($worker);}
         // Any partial exact-key outputs remain private and unregistered for a
         // later evidence-aware cleanup pass. Recovery never guesses at file
         // ownership or recursively deletes a path that may still be changing.

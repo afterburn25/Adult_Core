@@ -1,3 +1,9 @@
+## Current Gate 6 creator-video supervisor/drain boundary — 2026-12-01
+
+All shipped creator-video processing and stale recovery must retain `CreatorVideoWorkerLifecycle::begin()` across the complete operation. Preserve the stable owner-private lock, fail-closed verified drain marker and the distinction between `drain_requested` and lock-proven `local_worker_quiesced`. Never report queued jobs, DB writers, other Pro workers, remote nodes or production readiness as quiesced. Do not delete/replace the persistent lock. Resume may remove only a valid marker while the lifetime lock is free. The systemd examples are templates requiring real VPS review and acceptance. Google Drive remains disallowed for this adult-media use under its current policy; require a content-permitted provider. All ten gates remain open.
+
+---
+
 ## Current Gate 5/6 video quarantine restoration boundary — 2026-12-01
 
 Registered HLS now follows the same two-decision quarantine boundary as images: quarantine immediately demotes media and closes approved binding reads; active owner/admin must renew exact-manifest video approval while the parent remains quarantined; only the later locked content-restoration transaction may reopen the prior `members`/`paid` publication. Preserve current scan freshness, exact output and binding authentication, submitted creator plan, no open/retained takedown, no open report, complete performer evidence, tier/title/visibility rechecks and the distinct audits. Scanner callbacks, report closure, processing approval and media review never restore. This is internal synthetic evidence only; all ten gates remain open pending providers, real VPS/load, Safari, legal/security and commercial acceptance.

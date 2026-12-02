@@ -242,3 +242,9 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+
+## Cooperative creator-video worker drain and content-permitted storage — 2026-12-01
+
+Creator video processing remains a supervised one-job CLI rather than an in-process web daemon. Each invocation owns a stable private lifetime lock; a separately durable drain marker blocks later cooperating invocations. Drain request is deliberately non-destructive: an already active FFmpeg attempt must settle or be independently reconciled, and only subsequent observation of a free lock can report local quiescence. Marker corruption blocks resume. This makes the future systemd stop/maintenance sequence inspectable without pretending a filesystem lock controls SQL writers, other worker implementations or remote nodes.
+
+Google Drive will not be implemented as an Adult Core adult-media store or CDN workaround. The official policy reviewed on 2026-12-01 prohibited distribution of sexually explicit material and said Drive is not a replacement CDN. The commercial requirement is corrected to an owner-selected provider whose contract permits the content and delivery model, followed by real credential, security, recovery and load acceptance. Existing S3-compatible code is only a private read boundary, not vendor approval.
