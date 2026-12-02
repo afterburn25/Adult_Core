@@ -1,3 +1,9 @@
+## Current clean source-commit release boundary — 2026-12-02
+
+Real `build-release.php` output must come from an exact clean Git `HEAD`, including no untracked files, and must embed deterministic `SOURCE_COMMIT`. Preserve its archive hash, signed-manifest field and release-set equality checks. Generic source verification may still read legacy archives without the marker for historical transition tests, but current release-set verification must refuse them. Never infer review, Git-host authenticity, owner authorization or gate closure from the self-reported commit alone.
+
+---
+
 ## Current reproducible release archive boundary — 2026-12-02
 
 Preserve lexical path order and fixed ZIP metadata in both builders: timestamp `315532800`, Unix regular-file mode `0644`, and `ZipArchive::CM_STORE`. Repeated builds from unchanged bytes must remain byte-identical regardless of filesystem mtimes. Do not reintroduce traversal order, current timestamps or implementation-dependent compression into artifact identity. This reproducibility contract does not authorize a candidate, prove an independent rebuild, bind Git identity or close a gate.

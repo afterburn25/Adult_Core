@@ -1,3 +1,9 @@
+## Signed clean-commit provenance — development
+
+Current full source builds require a clean Git checkout, embed exact `HEAD` as `SOURCE_COMMIT`, and carry it through source signature and release-set verification. This closes the ambiguous “which commit produced these bytes?” code-path gap. Remaining provenance work is independent rebuild/reviewer custody, an authenticated top-level candidate/evidence manifest, approved signing key/channel policy, the authorized 1.0 version commit and owner authorization. No gate closes from self-reported clean Git state alone.
+
+---
+
 ## Reproducible two-artifact distribution — development
 
 Both release ZIP builders now use lexical entry order plus fixed timestamp, file mode and stored-byte metadata. The distribution and upgrade suites build each artifact in separate processes and require identical SHA-256 values; the source test also changes a source-file mtime between builds. Remaining release reproducibility work is an independently retained rebuild on the exact candidate toolchain, exact Git-commit binding, signed release-set assembly and approved key/channel custody. No gate closes from same-runner reproducibility alone.

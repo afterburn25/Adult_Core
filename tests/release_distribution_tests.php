@@ -46,6 +46,12 @@ try {
         'Independent builds ignore source mtimes and produce byte-identical ZIPs');
     $zip=new ZipArchive();
     $check($zip->open($dest)===true,'Complete source ZIP can be reopened');
+    $headLines=[];$headCode=0;
+    exec('git -C '.escapeshellarg($root).' rev-parse --verify HEAD 2>&1',$headLines,$headCode);
+    $head=$headCode===0&&count($headLines)===1?trim($headLines[0]):'';
+    $check(preg_match('/^[a-f0-9]{40}$/D',$head)===1
+        && trim((string)$zip->getFromName('SOURCE_COMMIT'))===$head,
+        'Source ZIP binds the exact clean Git commit');
     foreach ([
         'public/index.php','src/Membership/MemberLibrary.php',
         'src/Membership/TierCatalog.php','src/Http/TierController.php',
@@ -105,7 +111,8 @@ try {
         'docs/WORKSTREAM_ACCEPTANCE.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
         'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
-        'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/RELEASE_NOTES_1.0_RC.md','VERSION',
+        'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/RELEASE_NOTES_1.0_RC.md',
+        'SOURCE_COMMIT','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);
     }
@@ -160,7 +167,7 @@ try {
             .' '.escapeshellarg($badDest).' 2>&1';
         $lines=[];$code=0;exec($cmdBad,$lines,$code);
         $check($code!==0 && !file_exists($badDest) && !file_exists($badDest.'.sha256'),
-            'Release publisher fails closed for unexpected public PHP handler');
+            'Release publisher fails closed for a dirty untracked public tree');
     } finally {
         unlink($unsafeSource);
         @unlink($badDest);

@@ -1,3 +1,9 @@
+## Clean-commit release provenance — development
+
+The real source/install builder now requires a Git checkout at one exact 40-character `HEAD` and refuses any tracked or untracked change before creating artifacts. It embeds `SOURCE_COMMIT`; the source inventory validates it, the detached signed source manifest binds it, and joint release-set verification reports that authenticated commit. Older synthetic source fixtures remain readable for transition compatibility, but a current release set without a signed commit marker is refused. This is local provenance binding, not proof that GitHub, a reviewer or the release owner approved the commit.
+
+---
+
 ## Reproducible signed release archives — development
 
 The source/install and authenticated upgrade builders now sort one complete inventory and normalize every ZIP entry to a fixed timestamp, regular-file mode and uncompressed storage. Repeated independent builds from unchanged bytes therefore produce the same ZIP SHA-256 even when source filesystem mtimes differ. CI checks both the universal source package and its signed runtime-only upgrade this way. This removes wall-clock, traversal-order and compressor variability; it does not bind an artifact to an authorized Git commit or replace independent release-key/channel custody and exact-candidate review.

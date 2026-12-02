@@ -9,6 +9,8 @@ Each ZIP must have its own SHA-256 sidecar, detached JSON manifest, and detached
 
 Both builders use lexical path order and normalize each entry to a fixed 1980-01-01 timestamp, Unix regular-file mode 0644 and stored (uncompressed) bytes. For unchanged source bytes, separate builder processes must produce byte-identical ZIPs even when filesystem mtimes differ. The corresponding `.sha256` files differ only when the requested output basenames differ. The release tests enforce source/install and upgrade reproducibility on Linux. Final candidate acceptance still requires an independently retained rebuild on the approved toolchain and comparison with the distributed hashes.
 
+The full source builder must run from a Git checkout with an exact lowercase 40-character `HEAD` and no tracked or untracked changes. It embeds that value as `SOURCE_COMMIT`; the file is part of the hashed archive inventory and the detached signed manifest carries the same value. Joint release-set verification refuses a current artifact without this authenticated binding and reports the commit for change-control comparison. Git must be available only on the trusted release build host, not on customer hosting.
+
 ## Development assembly workflow
 
 The following is a maintainer workflow, not owner authorization or a production deployment procedure:

@@ -128,6 +128,10 @@ try {
         && ($set['upgrade_signature_verified'] ?? false) === true
         && ($set['upgrade_exact_runtime_subset'] ?? false) === true,
         'Release-set receipt records both signatures and exact subset');
+    $check(is_string($set['source_commit'] ?? null)
+        && preg_match('/^[a-f0-9]{40}$/D', $set['source_commit']) === 1
+        && $set['source_commit'] === ($sourceInventory['source_commit'] ?? null),
+        'Release-set receipt exposes the authenticated clean source commit');
     $check(($set['production_ready'] ?? null) === false
         && ($set['owner_authorized'] ?? null) === false,
         'Development release-set verification cannot authorize production');

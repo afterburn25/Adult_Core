@@ -1,3 +1,11 @@
+## Decision: bind publisher bytes to a clean Git HEAD — 2026-12-02
+
+A content manifest alone cannot say which reviewed revision the publisher intended to package. The real builder therefore refuses to run outside a Git checkout or with any tracked/untracked change, then embeds exact lowercase `HEAD` as `SOURCE_COMMIT`. That file is part of the hashed ZIP inventory and the same value is a signed manifest field; verifiers require both to agree. The joint release-set receipt will not accept a legacy archive without it.
+
+Generic archive verification remains backward compatible because historical baselines and synthetic transition fixtures predate the marker. This commit identity is still a publisher-side claim: independent rebuild/review custody and trusted Git/release-channel policy must establish that the commit itself was accepted.
+
+---
+
 ## Decision: remove ZIP metadata from the release identity — 2026-12-02
 
 An archive checksum should identify publisher bytes, not directory traversal order, source mtimes, build time or a deflate implementation. Both builders therefore write paths in lexical order with one ZIP-floor timestamp, fixed regular-file mode and `CM_STORE`. Stored entries trade a modest size increase for reproducibility across repeated supported builds and avoid compressor-version output differences. Independent archive inventory still authenticates every path and byte before publication.
