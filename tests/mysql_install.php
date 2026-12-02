@@ -2308,6 +2308,7 @@ try {
         'decision'=>'verified','reference'=>'provider-evidence-record-1','occurred_at'=>time()-9,
         'content_id'=>$contentId,'media_set_sha256'=>$emptyScope]))
         throw new RuntimeException('Exact-media performer consent scope was not recorded.');
+    $pdo->prepare("UPDATE ac_content SET status='published',review_status='approved' WHERE id=?")->execute([$contentId]);
     $pdo->prepare("UPDATE ac_performer_records SET review_status='approved' WHERE id=?")->execute([$performerId]);
     if (!$policy->canView($member['id'],$contentId)) throw new RuntimeException('Approved test fixture was denied.');
 
