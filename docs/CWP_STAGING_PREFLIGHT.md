@@ -1,6 +1,6 @@
 # Cajun Web Pro: read-only staging acceptance probe
 
-**Adult_Core 0.8.13-annual-license-dev — development only.** This opt-in operational diagnostic does **not** register a Cajun Web Pro product, issue a license, enroll a subscription, process payments, verify renewals in Authorize.Net, or certify deployment. [Cajun_Web #399](https://github.com/afterburn25/Cajun_Web/issues/399) still tracks the actual catalog and merchant staging work.
+**Adult_Core 1.0.0-beta.1 — private staging only.** This opt-in operational diagnostic does **not** register a Cajun Web Pro product, issue a license, enroll a subscription, process payments, verify renewals in Authorize.Net, or certify deployment. [Cajun_Web #399](https://github.com/afterburn25/Cajun_Web/issues/399) still tracks the actual catalog and merchant staging work.
 
 ## Purpose and ownership
 

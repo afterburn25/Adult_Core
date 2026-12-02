@@ -1,3 +1,11 @@
+## Decision: use a prerelease version for owner staging — 2026-12-02
+
+The first coordinated installable staging build is `1.0.0-beta.1`, not `1.0.0`. A prerelease identifier permits exact package, installer, upgrade and six-SKU acceptance testing without implying stable production readiness or rewriting the ten-gate matrix. The universal Lite/Pro artifact model and verified-key edition/term authority remain unchanged.
+
+The beta must be privately distributed with checksums, detached manifests/signatures, signer fingerprint, exact commit and known limitations. It cannot enable live payment/provider behavior or grant owner/publication/production authorization.
+
+---
+
 ## Decision: derive commercial identity and verify the final candidate end to end — 2026-12-02
 
 Manual copying of hashes from release outputs into `candidate.json` left two

@@ -170,6 +170,9 @@ try {
         'docs/LITE_PRO_COMPARISON.md', 'docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md', 'docs/MEMBER_GUIDE.md',
         'docs/RELEASE_NOTES_1.0_RC.md',
+        'docs/RELEASE_NOTES_1.0.0-BETA.1.md',
+        'docs/STAGING_INSTALL_1.0.0-BETA.1.md',
+        'docs/STAGING_UPGRADE_1.0.0-BETA.1.md',
         'SOURCE_COMMIT',
         'VERSION',
     ] as $required) {

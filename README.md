@@ -1,3 +1,9 @@
+## Adult Core 1.0.0-beta.1 private staging release
+
+This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.1.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.1.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.1.md).
+
+---
+
 ## Signed ten-gate commercial acceptance set — development
 
 `scripts/derive-commercial-candidate.php` verifies the complete signed release set and deterministically derives the only candidate JSON reviewers should sign. `scripts/verify-commercial-release-candidate.php` then authenticates the source/install ZIP, upgrade ZIP, manifests, publisher signature, signed zero-open matrix and all ten private policy-pinned reviewer receipts in one fail-closed operation. The lower-level `verify-commercial-acceptance.php` remains available for receipt-set review. Gate 10's certifier is necessarily independent of every prior reviewer, the publisher and the policy authority. A verified set can report readiness for an explicit owner decision but always keeps owner, publication and production authorization false.
@@ -323,7 +329,7 @@ Adult_Core uses a single installer with six vendor-licensed product SKUs: Lite/P
 
 One Adult_Core installation remains on the original database and host; the Cajun Web Pro Pro-edition license, not a browser dropdown, authorizes the transition. An authenticated administrator opens `/admin/upgrade`, provides a separately purchased Pro one-time, monthly, or annual key, reenters their password, and confirms a verified **external** site+database backup. The site verifies the Pro agent and required host capabilities before changing the single installation's edition, cached license and signed state. No member, page, theme, moderation, or media records are migrated or deleted. Pro-only navigation remains **In development**; this is not production streaming support. Emergency rollback of an interrupted upgrade is CLI-only: `php scripts/recover-edition-upgrade.php --rollback`; the public site stays locked while the maintenance sentinel exists. This does not replace external backup/restore certification. See `docs/LITE_TO_PRO_UPGRADE.md`.
 
-## 0.8.13-annual-license-dev — one installer, license-selected Lite/Pro, monthly and annual plans
+## 1.0.0-beta.1 — one installer, license-selected Lite/Pro, monthly and annual plans
 
 Adult_Core recognizes six product-specific Cajun Web Pro SKUs (Lite/Pro × one-time/monthly/annual), with the **key determining the installed edition and term** before any database creation. Pro keys require verified Pro host capability; no silent downgrade. Lite administrators see disabled Pro-only features labelled **Pro Version Only**, plus an upgrade button temporarily linking to https://cajunwebpro.com. Signed data-only modules may carry their own licensed SKU and require a separate key to activate. This adds no live payment processing; Cajun Web Pro owner catalog registration and real subscription acceptance remain pending. See [licensing guide](docs/CAJUN_WEB_PRO_LICENSING.md).
 
@@ -345,7 +351,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current development version: `0.8.13-annual-license-dev` (not a production release).** The 0.6 public page editor and 0.7 pending member-account workflows are implemented; 0.8 restricted-media authorization is a foundation only. Milestones 0.9 through 1.0 are **not complete**. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current staging version: `1.0.0-beta.1` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 

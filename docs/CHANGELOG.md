@@ -1,3 +1,12 @@
+## 1.0.0-beta.1 private staging candidate — 2026-12-02
+
+- Assigned the first installable Adult Core beta version without claiming stable 1.0 or closing any commercial gate.
+- Preserved one universal Lite/Pro package and all six existing `once`/`month`/`year` Cajun Web Pro product contracts.
+- Added beta-specific release notes, staging installation instructions and guarded upgrade instructions to the signed full-package documentation inventory.
+- Kept live payment/provider activity, customer messaging, production deployment and public publication unauthorized. The beta exists to collect the missing owner-controlled staging and commercial-acceptance evidence.
+
+---
+
 ## Authenticated release-set to commercial-candidate handoff (development) — 2026-12-02
 
 - Added deterministic candidate derivation from a fully verified signed source/install and upgrade release set; operators no longer manually transcribe artifact, manifest, commit, version or publisher-key hashes into reviewer policy.
