@@ -18,6 +18,8 @@ use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistrationSchema;
 use AdultCore\Creator\CreatorVideoModeration;
 use AdultCore\Creator\CreatorVideoJobQueue;
+use AdultCore\Creator\CreatorEvidenceRetention;
+use AdultCore\Creator\CreatorEvidenceRetentionSchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanRegistry;
@@ -213,11 +215,15 @@ final class ModerationController
             if (!CreatorVideoRegistrationSchema::installed($pdo)) {
                 $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply pending creator video registration migrations</a> before using moderation.</p>');return;
             }
+            if (!CreatorEvidenceRetentionSchema::installed($pdo)) {
+                $this->render(503,'Schema update required','<p><a href="/admin/setup">Apply creator evidence-retention migrations</a> before using moderation.</p>');return;
+            }
             $repo=new ModerationRepository($pdo);
             $videos=new CreatorVideoIntake($pdo);
             $videoJobs=new CreatorVideoJobQueue($pdo);
             $videoReview=new CreatorVideoReview($this->root,$pdo);
             $videoModeration=new CreatorVideoModeration($this->root,$pdo);
+            $retention=new CreatorEvidenceRetention($pdo);
             $takedowns=CreatorTakedownSchema::installed($pdo)
                 ? new CreatorTakedownCases($pdo):null;
             if ($method==='POST') {
@@ -230,6 +236,16 @@ final class ModerationController
                     $takedowns->resolve(
                         self::positiveId($_POST['case_id']??null),$admin['id'],
                         self::safeString($_POST['decision']??null),
+                        self::safeString($_POST['note']??null)
+                    );
+                } elseif ($action==='place_creator_evidence_hold') {
+                    $retention->place(
+                        self::positiveId($_POST['content_id']??null),$admin['id'],
+                        self::safeString($_POST['reason']??null)
+                    );
+                } elseif ($action==='release_creator_evidence_hold') {
+                    $retention->release(
+                        self::positiveId($_POST['hold_id']??null),$admin['id'],
                         self::safeString($_POST['note']??null)
                     );
                 } elseif ($action==='review_creator_video') {
@@ -339,7 +355,7 @@ final class ModerationController
                 }
                 header('Location: /admin/moderation?result=saved',true,303); return;
             }
-            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs,$videoReview,$videoModeration));
+            $this->render(200,'Content moderation',$this->dashboard($repo,$pdo,$takedowns,$videos,$videoJobs,$videoReview,$videoModeration,$retention));
         } catch (RuntimeException $e) {
             $allowed=['Unknown moderation action.','Invalid record ID.','Invalid review details.','Unsupported review action.','Content not found.','Report not open.','Unsupported report resolution.','Administrator privileges required.','Title is required.','Use a title between 1 and 190 bytes.','Enter a review explanation between 10 and 500 bytes.',
                 'Choose an uploaded JPEG, PNG or WebP image.','Invalid private draft image upload.',
@@ -437,6 +453,14 @@ final class ModerationController
                 'Creator takedown moderation permission required.',
                 'Invalid creator takedown queue cursor.',
                 'Invalid resolved creator takedown queue cursor.',
+                'Invalid creator evidence hold.',
+                'Invalid creator evidence hold release.',
+                'Explain the evidence hold in 10–500 bytes.',
+                'Explain the hold release in 10–500 bytes.',
+                'Creator content not found.',
+                'Creator evidence is already on hold.',
+                'Active creator evidence hold not found.',
+                'Owner or administrator retention permission required.',
             ]);
             $message=in_array($e->getMessage(),$allowed,true)?$e->getMessage():'Could not complete the review action.';
             $this->render(422,'Moderation error','<p>'.self::e($message).'</p><p><a href="/admin/moderation">Return to moderation</a>.</p>');
@@ -474,6 +498,7 @@ final class ModerationController
         CreatorVideoJobQueue $videoJobs,
         CreatorVideoReview $videoReview,
         CreatorVideoModeration $videoModeration,
+        CreatorEvidenceRetention $retention,
     ): string
     {
         $tiers=(new TierCatalog($pdo))->all();
@@ -498,6 +523,37 @@ final class ModerationController
         }
         $html='<p class="intro">Private content can reach first publication only after exact-byte signed clean scans, independent performer assertions, separate owner/admin human approvals, and a final transactional recheck. Scanner callbacks never approve or publish. Quarantined content has no restore path here.</p>';
         if (($_GET['result']??'')==='saved') $html.='<p role="status">Moderation action recorded.</p>';
+        $html.='<section class="panel"><h2>Creator evidence-retention holds</h2>'
+            .'<p>An active hold is an explicit local instruction to retain all related evidence. Releasing a hold keeps its history and does not authorize erasure; external policy and jurisdictional review remain mandatory.</p>'
+            .'<table class="page-table"><thead><tr><th>Content</th><th>Current hold</th><th>Owner/admin action</th></tr></thead><tbody>';
+        foreach($retention->reviewPage() as $item){
+            $html.='<tr><td>#'.(int)$item['content_id'].' — '.self::e((string)$item['title'])
+                .'<br>'.self::e((string)$item['content_status']).' / '.self::e((string)$item['review_status']).'</td><td>';
+            if($item['hold_id']!==null){
+                $html.='Active #'.(int)$item['hold_id'].'<br>'.self::e((string)$item['reason'])
+                    .'<br>'.self::e((string)$item['created_at']).' UTC</td><td>';
+                if(RolePolicy::allows($this->currentRole,'content.publish')){
+                    $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                        .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                        .'<input type="hidden" name="action" value="release_creator_evidence_hold">'
+                        .'<input type="hidden" name="hold_id" value="'.(int)$item['hold_id'].'">'
+                        .'<label>Release reason<input name="note" minlength="10" maxlength="500" required></label>'
+                        .'<button class="button-secondary">Release hold only</button></form>';
+                }else{$html.='<span>Owner/admin permission required</span>';}
+            }else{
+                $html.='No active local hold</td><td>';
+                if(RolePolicy::allows($this->currentRole,'content.publish')){
+                    $html.='<form method="post" action="/admin/moderation" class="install-form">'
+                        .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                        .'<input type="hidden" name="action" value="place_creator_evidence_hold">'
+                        .'<input type="hidden" name="content_id" value="'.(int)$item['content_id'].'">'
+                        .'<label>Hold reason<input name="reason" minlength="10" maxlength="500" required></label>'
+                        .'<button class="button-secondary">Place evidence hold</button></form>';
+                }else{$html.='<span>Owner/admin permission required</span>';}
+            }
+            $html.='</td></tr>';
+        }
+        $html.='</tbody></table></section>';
         $rawVideoCursor=$_GET['video_before']??null;
         $videoBefore=$rawVideoCursor===null?null:(is_string($rawVideoCursor)
             ? filter_var($rawVideoCursor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) : false);

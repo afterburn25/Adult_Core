@@ -57,3 +57,8 @@ The admin moderation form may declare the number of depicted performers on an un
 ## Tests
 
 `php tests/moderation_tests.php`, `php tests/creator_takedown_tests.php` and `php tests/media_scan_publication_tests.php` perform local validation, signed-envelope and permission checks. Disposable MySQL integration in `tests/mysql_install.php` checks migration idempotency, exact-byte scan replay/conflict/tampering, owner/admin versus moderator authority, performer completeness, first publication, infected-result quarantine, takedowns, reports and audits. Browser integration in `tests/mysql_http_auth.py` covers CSRF, escaped reasons, refusal of takedown restoration, retained disposition and protected queues. Local environments without `pdo_mysql` still require GitHub MySQL/MariaDB CI before database integration is considered passed.
+## Creator evidence-retention holds — 2026-12-01
+
+After m31, the moderation dashboard lists up to 100 recent creator-owned content records and any current evidence hold. Only an active owner/admin can place or release a hold. Database constraints permit one active hold per content record; release keeps the full original reason, actor and timestamps, records a separate release reason/actor/timestamp, and appends moderation audit. Moderators may view but cannot change holds.
+
+The separate read-only assessment inventories active holds, open reports, open/retained takedowns, media, performer records and retained video inputs. It always reports external policy and jurisdiction review as unverified and erasure as unauthorized. No file or database delete path exists. This is an operational safety boundary, not legal advice, a retention schedule, notice/counter-notice, appeal, or completed erasure workflow. Gate 5 remains open.

@@ -358,3 +358,6 @@ Source commit [`bb06da70cfcfce2e18b012c139a0cf37f37980c0`](https://github.com/af
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Creator evidence-retention holds (Gate 5 development)
+
+After additive m31, an active owner/admin can place one explicit evidence hold on any creator-owned content record. The hold and later release reason remain in private history and moderation audit. A read-only assessment inventories holds, open reports, blocking takedowns, media, performers and raw video inputs, but deliberately reports external policy and jurisdiction review as unverified and erasure as unauthorized. There is no automatic retention deadline, unlink, record deletion or legal determination. See `docs/CREATOR_EVIDENCE_RETENTION.md`. Gate 5 and all ten commercial gates remain open.

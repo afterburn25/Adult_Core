@@ -675,3 +675,8 @@ The trusted offline preflight CLI accepts `--inspect-interruption` instead of `-
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Creator evidence-retention holds (development) — 2026-12-01
+
+- Added m31 owner/admin-only evidence holds for creator-owned content, with one active hold per content record and retained release history.
+- Added an authenticated moderation surface, separate transition audits and a read-only inventory of local evidence blockers.
+- The assessment always denies erasure and does not implement file/record deletion, legal deadlines, appeals or jurisdiction policy. Signed database contract revision is 10; Gate 5 and all ten commercial gates remain open.

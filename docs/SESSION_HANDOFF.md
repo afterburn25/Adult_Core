@@ -1397,3 +1397,6 @@ PR #199 merged as `699960cfd6944bd7597d2dc6a7f33b53c044f6d4`. Exact merged main 
 ### Experimental Pro executable guest worker
 
 Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memory or tables, fixed boolean ABI, fuel and CPU limits, plus synthetic CI. Signed-package authorization and separately isolated Pro deployment remain unimplemented; no web routing or production approval. See docs/PRO_EXTENSION_WASM.md.
+## Gate 5 creator evidence-retention handoff — 2026-12-01
+
+Branch `feat/creator-evidence-retention-holds` adds m31 `ac_creator_evidence_holds`, `CreatorEvidenceRetention`, Site setup/health/package inventory and protected moderation controls. Only active owner/admin actors can place or release a hold; one active hold is enforced per creator-owned content record, release retains the original record and both transitions append generic audits. `assessment()` counts local evidence blockers but hard-codes external policy/jurisdiction verification and erasure permission to false. Focused tests plus disposable MySQL/MariaDB and encrypted restore regressions cover idempotency, authority, duplicate refusal, audit and recovery. There is no deletion path or legal policy. Gate 5 and all ten gates remain open.
