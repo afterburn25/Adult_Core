@@ -1,6 +1,24 @@
 ## Gate 1 annual software-license handoff — 2026-12-01
 
-Branch `codex/gate1-adult-core-six-skus-20261201` starts from exact main `9237a7d8b3af0aac2786cfe74b0e3c96e411e8f2`. It adds `SOFTWARE-ADULT-CORE-LITE-YEAR` and `SOFTWARE-ADULT-CORE-PRO-YEAR` to the existing explicit product map while preserving the four prior products and one universal installer. Exhaustive discovery grows from four to six requests; the staging probe uses seven non-retried controls and the offline reviewer requires six fresh v3 reports. Same-edition replacement covers month→year→once→month, and the Pro upgrade accepts an annual key without changing content or install identity. Cajun Web Pro already has generic year-term software enrollment/renewal mechanics; remaining future-product policy, variant/shared-release and atomic plan-switch work belongs there. Gate 1 remains open. Windows cannot execute the repository's Unix permission/symlink fixtures, so full Linux/MySQL/MariaDB hosted acceptance remains required.
+Branch `codex/gate1-adult-core-six-skus-20261201` preserves implementation commit `2f7839f9f60fb97598dd3674acdf9332e18af268` and normally merges current main `0ff02883c166b4610439cd0f9193499e0604eba3`. It adds `SOFTWARE-ADULT-CORE-LITE-YEAR` and `SOFTWARE-ADULT-CORE-PRO-YEAR` to the existing explicit product map while preserving the four prior products and one universal installer. Exhaustive discovery grows from four to six requests; the staging probe uses seven non-retried controls and the offline reviewer requires six fresh v3 reports. Same-edition replacement covers month→year→once→month, and the Pro upgrade accepts an annual key without changing content or install identity. Cajun Web Pro already has generic year-term software enrollment/renewal mechanics; remaining future-product policy, variant/shared-release and atomic plan-switch work belongs there. Gate 1 remains open. Windows cannot execute the repository's Unix permission/symlink fixtures, so full Linux/MySQL/MariaDB hosted acceptance remains required.
+
+---
+
+## Gate 5/6 controlled creator-video publication handoff — 2026-12-01
+
+Branch `feat/creator-video-controlled-publication` extends first publication for approved registered HLS media. The protected preflight reauthenticates the approved binding and every exact retained output; the final SQL transaction rechecks the identical media set, m30 registration, terminal job, fresh scan, performer roster, reports, takedowns, tier and submitted creator plan. Real MySQL/FFmpeg coverage publishes the synthetic bound video only after all distinct decisions. Restoration after later quarantine is still image-only and must be extended before this workstream is complete. All ten gates remain open pending real provider/VPS and full acceptance evidence.
+
+---
+
+## Gate 5/6 registered creator-video media moderation handoff — 2026-12-01
+
+Branch `feat/creator-video-media-moderation` adds a separate protected human moderation decision after m30 registration. Approval requires current clean scan evidence, complete exact-output verification, unchanged submitted/private state, no open safety report/takedown and an authenticated pending binding. A post-commit binding authentication failure automatically reverts the media to pending. Approval never changes parent content from draft/private/pending, publishes, grants entitlement or selects gallery visibility. Focused and real MySQL/FFmpeg coverage are updated; next is final mixed image/video publication and quarantine restoration policy. All ten gates remain open.
+
+---
+
+## Gate 5/6 pending creator-video registration handoff — 2026-12-01
+
+Branch `feat/creator-video-delivery-registration` adds m30 registration evidence. Only a current fresh-clean m29 result with separate owner approval and unchanged private submitted-draft state can create one pending HLS media row and authenticated local binding. Registration is CLI-only, idempotent and crash-recoverable; approved delivery readers remain closed. It never approves media/content, grants entitlement or publishes. Signed DB contract revision 9, setup/health, source ZIP inventory, focused boundaries and real MySQL/FFmpeg coverage are updated. Next: explicit video moderation/gallery selection and publication without conflating technical registration with approval. All ten gates remain open.
 
 ---
 

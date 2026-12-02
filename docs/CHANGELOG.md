@@ -8,6 +8,27 @@
 
 ---
 
+## Controlled creator-video first publication (development) — 2026-12-01
+
+- Extended the existing final owner/admin publication transaction to accept approved registered HLS media alongside scanned images.
+- Before the transaction, the protected video policy reauthenticates the approved descriptor and re-verifies every exact retained output; inside the transaction, the identical media set, registration, terminal job, fresh clean scan, performer roster, reports, takedowns, tier and creator submission are rechecked.
+- Publication changes only the already reviewed parent gallery to its controlled members/paid visibility. Member requests still require current session, age, consent, entitlement, Pro license and byte-level authorization on every request.
+- Synthetic MySQL/FFmpeg publication is implementation evidence, not real VPS/provider acceptance. Gates 5 and 6 and all ten commercial gates remain open.
+
+## Separate registered creator-video media moderation (development) — 2026-12-01
+
+- Added a protected pending-video moderation queue after m30 registration.
+- Media approval requires a distinct owner/admin action, a still-current clean exact-manifest receipt, complete output re-verification and an authenticated pending binding; rejection retains the evidence.
+- An unexpected binding change after approval automatically returns the media row to pending while its parent remains a private draft.
+- Media approval does not publish the parent content, choose gallery visibility, grant entitlement or bypass the final performer/report/takedown checks. Gates 5 and 6 and all ten commercial gates remain open.
+
+## Pending creator video delivery registration (development) — 2026-12-01
+
+- Added m30 crash-recoverable registration records and signed database contract revision 9.
+- A trusted CLI may register only a current, fresh-clean, separately owner-approved m29 result after re-verifying every exact private output.
+- Registration creates one `pending` HLS `ac_media` row and an authenticated local private binding. Retries authenticate and reuse the same retained row and descriptor.
+- Registration never approves media or content, grants member/purchase entitlement, exposes storage keys, or publishes a gallery. Gates 5 and 6 and all ten commercial gates remain open.
+
 ## Signed creator video scan and owner review (development) — 2026-12-01
 
 - Added m29 immutable video-scan receipts, separate owner/admin review decisions, explicit terminal processing states and signed database contract revision 8.

@@ -15,7 +15,7 @@ use RuntimeException;
 final class VideoAssetBinding
 {
     public const CHUNK=4194304;
-    private const MAX_DOWNLOAD=67108864;
+    private const MAX_DOWNLOAD=268435456;
     private const MAX_RECORD=8192;
     private const MIME='application/vnd.apple.mpegurl';
 
@@ -120,6 +120,21 @@ final class VideoAssetBinding
     }
 
     /**
+     * Registration recovery and protected moderation probe. This authenticates
+     * an existing descriptor only while its media row is still pending. It does
+     * not make the asset deliverable; all delivery readers require approval.
+     */
+    public function hasPendingBinding(int $assetId): bool
+    {
+        if($assetId<1)return false;
+        try{
+            $guard=ProWorkerExecutionGuard::enter($this->root);
+            try{$this->binding($assetId,'pending');return true;}
+            finally{fclose($guard);}
+        }catch(\Throwable){return false;}
+    }
+
+    /**
      * Internal HLS read after the caller independently authorizes this member,
      * asset, current live license and current request. No HTTP route yet.
      * Returns exact verified bytes, never a provider URL.
@@ -201,10 +216,15 @@ final class VideoAssetBinding
 
     private function approvedBinding(int $id):array
     {
+        return $this->binding($id,'approved');
+    }
+
+    private function binding(int $id,string $requiredStatus):array
+    {
         $this->assertDatabase();
         $row=$this->media($id);
-        if($row===null||$row['review_status']!=='approved')
-            throw new RuntimeException('Approved video registration unavailable.');
+        if($row===null||$row['review_status']!==$requiredStatus)
+            throw new RuntimeException('Required video registration unavailable.');
         $path=$this->directory(false).'/'.$id.'.json';
         clearstatcache(true,$path);$s=@lstat($path);
         if(!is_array($s)||($s['mode']&0170000)!==0100000||($s['mode']&0077)!==0

@@ -10,9 +10,15 @@ use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoProcessor;
 use AdultCore\Creator\CreatorVideoReview;
 use AdultCore\Creator\CreatorVideoReviewSchema;
+use AdultCore\Creator\CreatorVideoRegistration;
+use AdultCore\Creator\CreatorVideoRegistrationSchema;
+use AdultCore\Creator\CreatorVideoModeration;
+use AdultCore\Pro\VideoAssetBinding;
 use AdultCore\Creator\PrivateVideoIntakeStorage;
 use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallationState;
+use AdultCore\Moderation\ModerationRepository;
+use AdultCore\Media\PrivateMedia;
 
 if(getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE')
     throw new RuntimeException('Disposable database confirmation required.');
@@ -44,23 +50,35 @@ try{
     $pdo->exec("CREATE TABLE ac_installations (id TINYINT UNSIGNED PRIMARY KEY,edition VARCHAR(8) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_users (id BIGINT UNSIGNED PRIMARY KEY,role VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_creator_drafts (id BIGINT UNSIGNED PRIMARY KEY,title VARCHAR(190) NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
-    $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,review_status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content (id BIGINT UNSIGNED PRIMARY KEY,title VARCHAR(190) NOT NULL,
+        status VARCHAR(20) NOT NULL,visibility VARCHAR(20) NOT NULL,review_status VARCHAR(20) NOT NULL,
+        tier_id BIGINT UNSIGNED NULL,requires_consent TINYINT NOT NULL,expected_performers SMALLINT UNSIGNED NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_creator_content (creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,UNIQUE KEY creator_content (creator_draft_id,content_id)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_creator_takedown_cases (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        creator_draft_id BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL,active_token TINYINT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_content_reports (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        content_id BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_performer_records (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        content_id BIGINT UNSIGNED NOT NULL,review_status VARCHAR(20) NOT NULL,
+        verified_at DATETIME NULL,consent_at DATETIME NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_creator_video_inputs (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         creator_draft_id BIGINT UNSIGNED NOT NULL,content_id BIGINT UNSIGNED NOT NULL,input_key CHAR(40) NOT NULL,
         input_sha256 CHAR(64) NOT NULL,input_bytes BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE ac_moderation_actions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         content_id BIGINT UNSIGNED NOT NULL,report_id BIGINT UNSIGNED NULL,actor_id BIGINT UNSIGNED NOT NULL,
         action VARCHAR(80) NOT NULL,note VARCHAR(500) NOT NULL,created_at DATETIME NOT NULL) ENGINE=InnoDB");
-    $pdo->exec("CREATE TABLE ac_media (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,content_id BIGINT UNSIGNED NOT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE ac_media (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,content_id BIGINT UNSIGNED NOT NULL,
+        private_storage_key VARCHAR(190) NOT NULL UNIQUE,mime_type VARCHAR(120) NOT NULL,
+        review_status VARCHAR(24) NOT NULL DEFAULT 'pending') ENGINE=InnoDB");
     $pdo->exec("INSERT INTO ac_installations VALUES (1,'pro')");
     $pdo->exec("INSERT INTO ac_users VALUES (7,'owner','active')");
     $pdo->exec("INSERT INTO ac_creator_drafts VALUES (11,'Synthetic processor fixture','submitted')");
-    $pdo->exec("INSERT INTO ac_content VALUES (21,'draft','private','pending')");
+    $pdo->exec("INSERT INTO ac_content VALUES (21,'Synthetic processor fixture','draft','private','pending',NULL,1,1)");
     $pdo->exec("INSERT INTO ac_creator_content VALUES (11,21)");
     $pdo->exec("INSERT INTO ac_schema_migrations VALUES ('m26_creator_private_video_intake_v1',UTC_TIMESTAMP())");
     CreatorVideoJobSchema::migrate($pdo);CreatorVideoProcessingSchema::migrate($pdo);
     CreatorVideoReviewSchema::migrate($pdo);CreatorVideoReviewSchema::migrate($pdo);
+    CreatorVideoRegistrationSchema::migrate($pdo);CreatorVideoRegistrationSchema::migrate($pdo);
 
     $inputKey=str_repeat('a',40);$source=$root.'/storage/pro-video-work/'.$inputKey.'.mp4';
     $mask=umask(0077);
@@ -112,6 +130,28 @@ try{
         &&(int)$pdo->query('SELECT COUNT(*) FROM ac_creator_video_reviews')->fetchColumn()===1
         &&(int)$pdo->query('SELECT COUNT(*) FROM ac_media')->fetchColumn()===0,
         'Only clean scan plus separate owner review creates terminal approved result, never delivery media');
+    $registered=(new CreatorVideoRegistration($root,$pdo))->register($jobId,7);
+    $registeredAgain=(new CreatorVideoRegistration($root,$pdo))->register($jobId,7);
+    $media=$pdo->query("SELECT content_id,private_storage_key,mime_type,review_status FROM ac_media WHERE id=".$registered['media_id'])
+        ->fetch(PDO::FETCH_ASSOC);
+    $check($registered['status']==='registered'&&$registeredAgain===$registered&&is_array($media)
+        &&(int)$media['content_id']===21&&$media['private_storage_key']===$manifest['hls']['bundle_key']
+        &&$media['mime_type']==='application/vnd.apple.mpegurl'&&$media['review_status']==='pending'
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='creator_video_registered_pending'")->fetchColumn()===1,
+        'Approved exact result registers idempotent authenticated pending private media without approval or publication');
+    $videoModeration=new CreatorVideoModeration($root,$pdo);
+    $pendingMedia=$videoModeration->pendingPage();
+    $check(count($pendingMedia['items'])===1&&(int)$pendingMedia['items'][0]['media_id']===$registered['media_id'],
+        'Registered pending video appears in the distinct protected media-moderation queue');
+    $videoModeration->review($registered['media_id'],7,'approved',
+        'Owner separately reviewed the registered exact private video media for the synthetic fixture.');
+    $approvedMedia=$pdo->query("SELECT m.review_status,c.status,c.visibility,c.review_status AS content_review
+        FROM ac_media m JOIN ac_content c ON c.id=m.content_id WHERE m.id=".$registered['media_id'])->fetch(PDO::FETCH_ASSOC);
+    $check(is_array($approvedMedia)&&$approvedMedia===['review_status'=>'approved','status'=>'draft',
+            'visibility'=>'private','content_review'=>'pending']
+        &&(new VideoAssetBinding($root,$pdo))->hasApprovedBinding($registered['media_id'])
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='creator_video_media_approved'")->fetchColumn()===1,
+        'Separate video-media approval authenticates the binding but leaves parent content private and unpublished');
 
     $inputKey3=str_repeat('f',40);copy($source,$root.'/storage/pro-video-work/'.$inputKey3.'.mp4');
     chmod($root.'/storage/pro-video-work/'.$inputKey3.'.mp4',0600);
@@ -127,7 +167,11 @@ try{
     try{$review->review($jobId3,7,'approved','Owner must not approve an infected exact processing result.');}
     catch(RuntimeException $e){$approvalRefused=str_contains($e->getMessage(),'clean scan');}
     $review->review($jobId3,7,'rejected','Owner separately rejected the infected exact processing result and retained evidence.');
+    $infectedRegistrationRefused=false;
+    try{(new CreatorVideoRegistration($root,$pdo))->register($jobId3,7);}
+    catch(RuntimeException $e){$infectedRegistrationRefused=str_contains($e->getMessage(),'Clean owner-approved');}
     $check($approvalRefused
+        &&$infectedRegistrationRefused
         &&$pdo->query("SELECT status FROM ac_creator_video_jobs WHERE id={$jobId3}")->fetchColumn()==='rejected'
         &&$pdo->query("SELECT status FROM ac_creator_video_job_attempts WHERE job_id={$jobId3}")->fetchColumn()==='rejected',
         'Infected scan cannot approve and becomes terminal only after separate owner rejection');
@@ -153,12 +197,20 @@ try{
         FROM ac_creator_video_jobs j JOIN ac_creator_video_job_attempts a ON a.job_id=j.id WHERE j.id={$jobId2}")->fetch(PDO::FETCH_ASSOC);
     $check(is_array($stale)&&$stale===['job_status'=>'failed','attempt_status'=>'failed']&&is_file($partial),
         'Explicit stale recovery fails the claim but retains unregistered partial evidence');
-    $check((int)$pdo->query('SELECT COUNT(*) FROM ac_media')->fetchColumn()===0,
-        'Neither processing nor stale recovery creates approved or deliverable media');
+    $pdo->exec("INSERT INTO ac_performer_records (content_id,review_status,verified_at,consent_at)
+        VALUES (21,'approved',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    (new ModerationRepository($pdo))->publishDraft(21,7,'Synthetic processor fixture','members',
+        'Owner completed the final transactional synthetic video publication review.',new PrivateMedia($root),
+        static fn(int $mediaId):bool=>$videoModeration->publicationEligible($mediaId));
+    $published=$pdo->query('SELECT status,visibility,review_status FROM ac_content WHERE id=21')->fetch(PDO::FETCH_ASSOC);
+    $check($published===['status'=>'published','visibility'=>'members','review_status'=>'approved']
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_media WHERE review_status='approved'")->fetchColumn()===1
+        &&(int)$pdo->query("SELECT COUNT(*) FROM ac_moderation_actions WHERE action='content_published'")->fetchColumn()===1,
+        'Final transaction publishes only the approved bound video after current evidence and performer rechecks');
     echo "Passed {$checks} real MySQL creator video processing checks.\n";
 }finally{
-    foreach(['ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
-        'ac_creator_content','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
+    foreach(['ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_moderation_actions',
+        'ac_creator_takedown_cases','ac_creator_content','ac_content_reports','ac_performer_records','ac_media','ac_content','ac_creator_drafts','ac_users','ac_installations','ac_schema_migrations'] as $table)
         try{$pdo->exec("DROP TABLE IF EXISTS {$table}");}catch(Throwable){}
     $remove($root);
 }

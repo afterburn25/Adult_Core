@@ -9,6 +9,10 @@ Additive m28 connects an m27 one-time claim to the existing bounded local Pro FF
 - `clean` and `infected` advance only to `pending_review`; `error` remains `pending_scan`. An infected result cannot be owner-approved, while rejection still requires a separate owner/admin decision and retains evidence.
 - A current owner/admin must separately act through the protected moderation page. Approval requires a fresh latest clean receipt, current Pro submitted-plan/private-draft state and another complete output verification.
 - The resulting `approved` or `rejected` status is terminal processing evidence only. m29 does not create `ac_media`, bind delivery, approve the gallery or publish.
+- After m30 is installed, an owner/admin may run `php scripts/register-creator-video.php --job-id JOB_ID --actor-id OWNER_ID`. It re-verifies the current clean scan, separate owner approval, submitted private draft and every exact output, then creates only a pending HLS media row plus an authenticated private local binding.
+- m30 registration is idempotent and crash-recoverable. A retained descriptor is authenticated against the still-pending media mapping before a retry completes. Approved delivery readers remain closed until a later, separate moderation/publication increment.
+- The protected moderation queue adds another distinct decision for registered video media. Approval rechecks the fresh clean scan, exact output manifest, private submitted-plan state, open reports/takedowns and authenticated pending binding. It changes only that media row to approved; the parent content stays `draft` / `private` / `pending` and cannot be delivered.
+- Final first publication now accepts approved registered HLS media. A protected preflight reauthenticates the approved binding and every exact output, then the existing publication transaction rechecks the same media registration, terminal job, fresh clean scan, complete approved performer roster, reports, takedowns, tier and submitted creator plan before changing the parent to controlled members/paid publication.
 
 ## Processing boundary
 
