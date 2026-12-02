@@ -45,7 +45,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
         with:
           php-version: '8.3'
           extensions: openssl, zip
@@ -65,27 +65,27 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
       inputs.exact_main_commit == github.sha
     needs: contract
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      ADULT_CORE_STAGING_PRIVATE_KEY: ${{ secrets.ADULT_CORE_STAGING_PRIVATE_KEY_PEM }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.exact_main_commit }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
         with:
           php-version: '8.3'
           extensions: openssl, zip
           coverage: none
       - name: Require exact clean main and staging key
+        env:
+          ADULT_CORE_STAGING_PRIVATE_KEY: ${{ secrets.ADULT_CORE_STAGING_PRIVATE_KEY_PEM }}
         run: |
           set -euo pipefail
           test "$GITHUB_SHA" = '${{ inputs.exact_main_commit }}'
@@ -132,6 +132,22 @@ jobs:
           matrix_status=$?
           set -e
           test "$matrix_status" -eq 1
+          python3 - "$out/adult-core-1.0.0-beta.1.release-matrix.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          data = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+          if set(data) != {'schema', 'production_ready', 'open_count', 'workstreams'}:
+              raise SystemExit('Unexpected release-matrix fields')
+          rows = data['workstreams']
+          if (data['schema'] != 'adult-core-release-workstreams-v1'
+                  or data['production_ready'] is not False
+                  or data['open_count'] != 10
+                  or not isinstance(rows, list) or len(rows) != 10
+                  or [row.get('id') for row in rows] != list(range(1, 11))
+                  or any(row.get('status') == 'accepted' for row in rows)):
+              raise SystemExit('Private beta requires the exact ten-open-gate matrix')
+          print('Exact ten-open-gate private staging matrix: PASS')
+          PY
           php scripts/sign-release-set.php \
             "$out/adult-core-1.0.0-beta.1.zip" \
             "$out/adult-core-1.0.0-beta.1.zip.sha256" \
@@ -146,6 +162,7 @@ jobs:
             "$key" \
             "$out/adult-core-1.0.0-beta.1.release-set.json" \
             "$out/adult-core-1.0.0-beta.1.release-set.sig"
+          rm -- "$key"
           php scripts/verify-signed-release-set.php \
             "$out/adult-core-1.0.0-beta.1.zip" \
             "$out/adult-core-1.0.0-beta.1.zip.sha256" \
@@ -174,12 +191,18 @@ jobs:
             sha256sum --check adult-core-1.0.0-beta.1-SHA256SUMS.txt
             test "$(find . -maxdepth 1 -type f | wc -l)" -eq 16
           )
-      - name: Create an unpublished owner-only draft and upload without replacement
+      - name: Create an unpublished collaborator-private draft and upload without replacement
         id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
-          tag='v1.0.0-beta.1-private-staging'
+          tag="v1.0.0-beta.1-private-staging-${GITHUB_SHA:0:12}"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo 'The commit-qualified staging tag ref already exists; refusing reuse.' >&2
+            exit 1
+          fi
           if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
               --jq ".[] | select(.tag_name == \"$tag\") | .id" | grep -q .; then
             echo 'A staging draft with this bounded tag already exists; refusing replacement.' >&2
@@ -189,13 +212,16 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
             -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
             -f name='Adult Core 1.0.0-beta.1 — private staging' \
-            -f body='Owner-controlled staging only. All ten commercial gates remain open and production/publication authorization is false. No live payment, customer message, deployment or public stable release is authorized.' \
+            -f body='Owner-dispatched unpublished staging draft; visible to authorized repository collaborators, not the public. All ten commercial gates remain open and production/publication authorization is false. No live payment, customer message, deployment or public stable release is authorized.' \
             -F draft=true -F prerelease=true > "$release_json"
           test "$(jq -r .draft "$release_json")" = true
           test "$(jq -r .prerelease "$release_json")" = true
+          test "$(jq -r .target_commitish "$release_json")" = "$GITHUB_SHA"
           gh release upload "$tag" "$out"/*
           printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
       - name: Fetch back and verify every private draft byte
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/adult-core-1.0.0-beta.1"
@@ -226,10 +252,10 @@ jobs:
           test -n "$release_id"
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq .draft)" = true
           {
-            echo '## Private Adult Core staging draft created and verified'
+            echo '## Unpublished Adult Core staging draft created and verified'
             echo
             echo "Exact source: \`$GITHUB_SHA\`"
             echo "Draft tag reservation: \`${{ steps.draft.outputs.tag }}\`"
             echo 'All 16 assets were fetched back byte-for-byte; checksums and all detached signatures were reverified.'
-            echo 'The draft is unpublished; all ten commercial gates and explicit production/publication authorization remain open.'
+            echo 'The draft is unpublished and repository-collaborator visible; all ten commercial gates and explicit production/publication authorization remain open.'
           } >> "$GITHUB_STEP_SUMMARY"
