@@ -37,7 +37,7 @@ then its Ubuntu mirror downloaded only part of the 55.6 MB FFmpeg dependency
 set before the 600-second install bound. The follow-up CI branch replaces all
 workflow package-manager FFmpeg fallbacks with a single immutable upstream
 archive, verifies SHA-256
-`3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da`,
+`28268bf402f1083833ea269331587f60a242848880073be8016501d864bd07a5`,
 and installs only its exact `ffmpeg` and `ffprobe` binaries. This is CI
 dependency custody, not external acceptance evidence; the matrix remains 0/10.
 
