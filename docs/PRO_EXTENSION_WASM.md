@@ -36,3 +36,8 @@ The signed ZIP stores the instance service as `adult-core-guest-instance.service
 ## Administrator visibility
 
 The package manager displays executable extension availability in both editions, labels it Pro Version Only, and keeps browser activation unavailable. If a signed guest is already present, its exact-generation local grant is displayed separately from production availability. A local grant does not imply an independently certified deployment. No executable approval or execution HTTP action exists. Real HTTP regression tests cover refused signed guest uploads and forged grant actions; package tests cover the grant/availability distinction.
+
+
+## Authenticated live worker capability probe
+
+On a READY licensed Pro site, run `php scripts/probe-pro-guest.php /absolute/installed-root < protocol-key-file` as the authorized nonroot site operator with socket access. The file is a private 64-hex protocol key, not the core license key. The probe sends two fresh MAC-authenticated built-in WebAssembly challenges with different expected boolean results through the fixed Unix socket; it verifies both responses and reports only redacted booleans. It does not run customer modules or grant permissions. `authenticated_runtime_verified` means the worker returned correct authenticated results, not that it is isolated. OS isolation, capability advertisement and production readiness remain false until independently verified. The probe does not modify the package registry; normal HTTP host inspection does not advertise the experimental executable capability. CI exercises actual PHP-to-worker socket challenges and fail-closed missing/unsafe socket behavior.

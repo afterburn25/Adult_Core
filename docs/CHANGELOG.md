@@ -1,3 +1,11 @@
+## Authenticated Pro guest runtime probe — Gate 7 development — 2026-12-01
+
+- Added a CLI-only capability probe for a READY installation with a currently valid signed Pro license. It sends two fresh MAC-authenticated fixed WebAssembly challenges through the existing bounded Unix socket and verifies opposite expected results.
+- Kept the protocol key on standard input, held the source-request lifetime guard, emitted only redacted booleans and failed closed for missing or unsafe sockets.
+- Kept `os_isolation_verified`, `production_capability_advertised` and `production_ready` false. Synthetic socket evidence does not authorize customer modules or close Gate 7; independent VPS confinement and trust review remain missing.
+
+---
+
 ## 0.8.13-annual-license-dev — six Adult_Core product contracts (development)
 
 - Added Lite and Pro annual product-bound identities beside the four existing one-time/monthly SKUs without changing existing keys, receipts, installations or the one-package installer.

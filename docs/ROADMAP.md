@@ -1,6 +1,12 @@
+## Gate 7 authenticated guest-runtime probe — development
+
+The existing isolated WebAssembly fixture now has a CLI-only, signed-Pro-gated runtime probe using two fresh authenticated built-in challenges over the bounded local socket. A positive result proves only protocol reachability and correct authenticated results; executable package capability remains unadvertised. Remaining Gate 7 work includes independently verified VPS deployment, distinct worker identity and confinement, runtime provenance/trust review, operator activation policy and production acceptance. Gate 7 and all ten commercial gates remain open.
+
+---
+
 ## Commercial Gate 1 annual licensing expansion — development
 
-The single Adult_Core package now has six exact planned Cajun Web Pro contracts: Lite/Pro × one-time/monthly/annual. Code-side resolution, signed local state, same-edition term replacement, administrator presentation, staging audit and package-matrix work are in progress on `codex/gate1-adult-core-six-skus-20261201`. Remaining Gate 1 work is external and cross-repository: generic future-product policy attachment, variant/shared-release relationships, safe month/year/once switching, monthly and annual sandbox payment lifecycle, six real staging keys, package/install/upgrade evidence and independent security/commercial acceptance. Do not create live products, invent prices, charge cards, send customers, deploy or claim Gate 1 closed from simulator evidence.
+The single Adult_Core package now has six exact planned Cajun Web Pro contracts: Lite/Pro × one-time/monthly/annual. Code-side resolution, signed local state, same-edition term replacement, administrator presentation, staging audit and package-matrix work were merged through PR #197. Remaining Gate 1 work is external and cross-repository: generic future-product policy attachment, variant/shared-release relationships, safe month/year/once switching, monthly and annual sandbox payment lifecycle, six real staging keys, package/install/upgrade evidence and independent security/commercial acceptance. Do not create live products, invent prices, charge cards, send customers, deploy or claim Gate 1 closed from simulator evidence.
 ---
 
 ## Gate 4 installed billing lifecycle storage — 2026-12-01

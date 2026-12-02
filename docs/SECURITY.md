@@ -1,3 +1,9 @@
+## Authenticated Pro guest probe boundary — 2026-12-01
+
+The guest probe is CLI-only, requires a READY site and current signed Pro license, reads a distinct 64-hex protocol key from standard input and holds the normal source-request lifetime guard. Two fresh MAC-authenticated fixed modules with different expected results prevent a single hard-coded response from qualifying. The report contains no key, response, module or path data and catches transport/runtime failure as an unavailable result. A successful result proves only authenticated protocol reachability. It does not attest the socket owner, worker UID, filesystem/network isolation, runtime provenance, customer-package safety or production capability; all those claims remain false pending independent VPS review.
+
+---
+
 ## Six-SKU annual licensing security boundary — 2026-12-01
 
 Annual support adds two exact product identities; it does not add payment handling to Adult_Core. Exhaustive install-time resolution must receive conclusive answers for all six products and reject ambiguity, transient competitors, wrong domain, expired paid-through state and cross-edition replacement. Existing signed key/SKU/domain receipts remain unchanged. An annual key receives the same hourly validation, explicit-denial behavior and bounded outage grace as monthly and one-time keys. Replacing an installed key cannot cancel the old subscription, and simulator/staging-report success is not gateway, merchant or production evidence. Real monthly/annual failure, cancellation, restoration and plan-switch acceptance remain Gate 1 blockers.

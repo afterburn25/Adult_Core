@@ -1,3 +1,9 @@
+## Current Gate 7 authenticated Pro guest probe boundary — 2026-12-01
+
+`scripts/probe-pro-guest.php` may challenge only the fixed local Pro guest socket from a READY installation with a currently valid signed Pro license. Preserve the private protocol key on standard input, two fresh MAC-authenticated fixed WebAssembly challenges, redacted boolean-only report, shared source-request guard and fail-closed missing/unsafe socket behavior. `authenticated_runtime_verified` proves only that the configured worker returned both expected authenticated results. It never proves OS/UID/network/filesystem isolation, customer-module authorization, package capability activation, deployment safety or production readiness. Keep capability advertisement and Gate 7 closed until independently verified VPS confinement and trust review exist. All ten commercial gates remain open.
+
+---
+
 ## Current commercial Gate 1 licensing boundary — 2026-12-01
 
 Adult_Core uses one universal package and recognizes exactly six product-bound Cajun Web Pro contracts: Lite/Pro × `once`/`month`/`year`. Preserve every existing SKU, key, signed receipt, installation, domain and database row. The verified key selects edition and term; never infer either from a suffix, price, host type or browser input. Annual billing remains generic Cajun Web Pro software-commerce behavior, not Adult_Core payment code. Same-edition key replacement may change term but never cancels the predecessor subscription; Lite→Pro remains the guarded edition-upgrade workflow. Keep real monthly and annual checkout, renewal, failed-payment, cancellation, paid-through restoration, switching and six-key staging acceptance open under Gate 1 until separately authorized merchant/host evidence exists. No price, live product, charge, message, deployment or second package is authorized.

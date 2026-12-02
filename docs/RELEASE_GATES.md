@@ -1,3 +1,9 @@
+## Gate 7 remains open after authenticated guest runtime probing — 2026-12-01
+
+The CLI-only Pro probe can verify that the configured local guest worker returned two correct MAC-authenticated built-in challenge results while the site was READY and currently licensed Pro. It never advertises executable capability or proves OS confinement, runtime trust, operator activation, package authorization or production deployment. Independent VPS isolation and security acceptance remain absent. Gate 7 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 1 remains open for six-SKU monthly and annual licensing — 2026-12-01
 
 Adult_Core code now recognizes Lite/Pro × one-time/monthly/annual while preserving one package and all four prior SKU identities. This is local contract and simulator progress only. Gate 1 still requires owner-configured Cajun Web Pro products and prices, six real staging grants, exact SKU/domain negatives, monthly and annual sandbox checkout/renewal/failure/cancellation/paid-through restoration, safe plan switching, same-package install/upgrade evidence and independent commercial/security review. No live product, charge, message, deployment or publication is authorized. All ten commercial gates remain OPEN.

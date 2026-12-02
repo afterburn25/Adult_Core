@@ -1,3 +1,9 @@
+## Authenticated Pro guest runtime probe — Gate 7 development
+
+A READY, currently licensed Pro installation can run the CLI-only `scripts/probe-pro-guest.php` against the fixed local guest-worker socket. It sends two fresh authenticated built-in WebAssembly challenges and reports only whether both expected results were returned. It does not run customer modules, advertise executable capability to the website or prove OS isolation. See `docs/PRO_EXTENSION_WASM.md`; independent VPS confinement, worker capability activation and trust review remain required, so Gate 7 and all ten commercial gates remain open.
+
+---
+
 ## Installed verified-billing foundations — Gate 4 development
 
 Additive m35 now provisions the provider-neutral verified-event, purchase, subscription, payment-identity, cancellation-request and dispatch ledgers through normal Admin Setup and requires them in site health. Installation remains default-off: it adds no checkout, credentials, webhook route, membership, price, refund, settlement or entitlement. See `docs/BILLING_FOUNDATIONS.md`. Gate 4 still requires an approved adult-content-compatible processor, reviewed official adapter, real payment/refund/chargeback/settlement exercises, operations and independent acceptance; all ten commercial gates remain open.

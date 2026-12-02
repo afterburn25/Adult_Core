@@ -1,3 +1,9 @@
+## Decision: authenticate guest reachability without advertising executable capability — 2026-12-01
+
+The operator needs a bounded way to distinguish an unavailable guest worker from one that can complete the authenticated local protocol, but that observation must not become a production capability grant. The CLI probe therefore requires a READY site and current signed Pro license, reads the separate protocol key only from standard input, and sends two fresh built-in challenges with different expected results through the fixed socket. Its report is deliberately redacted and keeps OS isolation, capability advertisement and production readiness false. Customer modules, package registry state and HTTP host inspection are untouched. Only independent VPS confinement and trust review may advance the Gate 7 production decision.
+
+---
+
 ## ADR — six exact Adult_Core products over generic Cajun Web Pro cadence — 2026-12-01
 
 Keep Adult_Core explicit and Cajun Web Pro generic. Adult_Core recognizes only Lite/Pro × one-time/monthly/annual product-bound SKUs because it must derive a trusted edition and term before database work. Cajun Web Pro owns reusable `once`/`month`/`year` software-product cadence, configured prices, subscription consent, paid-through entitlement and renewal state for present and future software. Do not parse SKU suffixes, duplicate issuer/payment logic, create separate installers or silently mutate existing licenses. Same-edition key replacement may change plan but does not cancel prior billing; cross-edition changes still require the guarded in-place upgrade. A future true plan switch must retain source/target products, paid-through rights and terminal predecessor billing evidence.
