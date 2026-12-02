@@ -122,8 +122,11 @@ jobs:
         run: php tests/pro_queue_runner_tests.php
       - name: Real FFmpeg private synthetic thumbnail processing
         run: |
-          if [ ! -x /usr/bin/ffmpeg ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
-          php tests/pro_video_thumbnail_tests.php
+          if [ ! -x /usr/bin/ffmpeg ]; then
+            timeout --signal=TERM --kill-after=5s 180s sudo apt-get update
+            timeout --signal=TERM --kill-after=5s 180s sudo apt-get install -y ffmpeg
+          fi
+          timeout --signal=TERM --kill-after=5s 90s php tests/pro_video_thumbnail_tests.php
       - name: Real FFmpeg private synthetic MP4 transcoding
         run: php tests/pro_video_transcode_tests.php
       - name: Real FFmpeg private adaptive HLS preparation

@@ -19,7 +19,9 @@ the source distribution and top-level signed documentation inventory.
 The first exact-SHA push workflow passed completely, while the duplicate PR
 workflow twice stopped advancing inside the pre-existing unbounded synthetic
 FFmpeg fixture generator. That setup process now has a 30-second deadline and
-forced direct-child termination so runner failures become terminal evidence.
+forced direct-child termination; the workflow also bounds conditional FFmpeg
+package setup and the complete test process so runner failures become terminal
+evidence even if PHP child reaping cannot complete.
 
 ---
 

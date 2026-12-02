@@ -5,7 +5,7 @@
 - Required policy/publisher/reviewer key separation, an independent Gate 10 certifier, POSIX-private exact directory inventories, stable single-link reads, non-synthetic independently witnessed passing claims and bounded external-artifact digest references.
 - Kept `owner_authorized`, `publication_authorized` and `production_ready` false even after all receipts verify. Test fixtures prove only verifier behavior and explicitly are not commercial evidence.
 - Added the command, required release documentation/inventory and Linux CI refusal coverage. No genuine acceptance set exists, so all ten gates remain open.
-- Bounded the synthetic FFmpeg thumbnail-fixture generator so a runner-level media-process stall fails within 30 seconds instead of leaving the required PR workflow nonterminal.
+- Bounded the synthetic FFmpeg thumbnail-fixture generator to 30 seconds and the complete CI setup/test step to 90 seconds (with bounded package setup), so a runner-level package or media-process stall becomes terminal instead of holding a required workflow indefinitely.
 
 ---
 
