@@ -3751,8 +3751,12 @@ PHP;
         }catch(RuntimeException $e){
             if($e->getMessage()==='Disposable migration rehearsal accepted a wrong confirmation.')throw $e;
         }
+        $rehearsalDatabase=$pdo->query('SELECT DATABASE()')->fetchColumn();
+        if(!is_string($rehearsalDatabase)||$rehearsalDatabase===''){
+            throw new RuntimeException('Disposable rehearsal connection has no selected database.');
+        }
         $rehearsalContender=new PDO(
-            "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,
+            "mysql:host={$host};port={$port};dbname={$rehearsalDatabase};charset=utf8mb4",$user,$pass,
             [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]
         );
         $rehearsalBusy=\AdultCore\Database\ProvisioningLock::acquire($rehearsalContender);
