@@ -177,6 +177,12 @@ final class SourceUpdatePreflight
             'signed_database_contract_checked' => $databaseReview['both_source_archives_authenticated'],
             'declared_database_contract_changed' => $databaseReview['declared_database_contract_changed'],
             'new_declared_migration_ids' => $databaseReview['new_declared_migrations'],
+            'signed_migration_registry_checked' => $databaseReview['migration_registry_authenticated'],
+            'baseline_migration_registry_checked' => $databaseReview['baseline_migration_registry_authenticated'],
+            'candidate_migration_implementations' => $databaseReview['candidate_migration_implementations'],
+            'candidate_migration_methods_verified' => $databaseReview['candidate_migration_methods_verified'],
+            'candidate_migration_rollback_declared' => $databaseReview['candidate_migration_rollback_declared'],
+            'migration_execution_ready' => false,
             'database_sensitive_source_changes' => $databaseReview['db_sensitive_source_changes'],
             'manual_database_review_required' =>
                 $databaseReview['manual_database_compatibility_review_required'],

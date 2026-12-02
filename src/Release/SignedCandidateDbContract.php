@@ -56,6 +56,10 @@ final class SignedCandidateDbContract
         }
         $newMigrations = array_slice($candidateMigrations, count($baselineMigrations));
         $revisionChanged = $candidateContract['revision'] !== $baselineContract['revision'];
+        $migrationRegistry = SignedMigrationRegistry::compare(
+            $baselineZip, $old['files'], $candidateZip, $new['files'],
+            $baselineMigrations, $candidateMigrations
+        );
 
         $oldFiles = self::map($old['files']);
         $newFiles = self::map($new['files']);
@@ -102,7 +106,7 @@ final class SignedCandidateDbContract
             'migrations_executed' => false,
             'source_activation_authorized' => false,
             'production_ready' => false,
-        ];
+        ] + $migrationRegistry;
     }
 
     /**

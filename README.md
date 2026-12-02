@@ -48,6 +48,8 @@ The prepared journal has an executable add/replace/remove path in addition to it
 
 This is authenticated process-interruption recovery implementation evidence, not production quiescence, power-loss certification or a migration system. Reports keep independent source/filesystem serving, database writers, external Pro workers, schema compatibility, database rollback and production readiness false. Migration-bearing activation, real cPanel/VPS recovery drills and independent acceptance remain open; Gate 9 and all ten commercial gates remain open. See `docs/SIGNED_RUNTIME_TRANSITION.md`.
 
+The signed database contract is paired with `src/Database/release-migration-registry.json`. It makes historical migration implementation mappings append-only and requires every new migration to identify immutable source plus public-static forward verification, rollback and rollback verification methods. This prevents an appended ID from selecting unbound code, but it does not execute or certify a migration.
+
 ---
 
 ## Creator video worker lifecycle remains local evidence — 2026-12-01
