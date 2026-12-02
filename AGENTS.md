@@ -1,3 +1,9 @@
+## Current 1.0.0-beta.1 private staging boundary — 2026-12-02
+
+The beta is an installable private acceptance candidate, not stable 1.0 and not production authorization. Preserve one universal Lite/Pro installation ZIP, one authenticated runtime-only upgrade ZIP, all six Lite/Pro × once/month/year licensing contracts, exact clean-commit provenance, detached signatures, checksums and signed release-set evidence. Keep every commercial gate open unless genuine external evidence and the existing independent authorization process close it. Never add a second edition package, a signing key, hardcoded price, live charge/provider action, customer message, deployment or public publication while assembling this beta.
+
+---
+
 ## Current signed complete release-set boundary — 2026-12-02
 
 The separately signed source/install and runtime-upgrade quartets are now joined by one deterministic `adult-core-release-set-v1` manifest and detached RSA/SHA-256 signature. Preserve its exact source commit, pinned publisher-key fingerprint, ZIP/checksum/manifest/signature hashes, required documentation hashes and raw ten-gate matrix hash. Verification must recompute every field from the supplied evidence after authenticating the top-level signature. The signed record may report candidate eligibility only when the matrix has zero open gates and `production_ready: true`; it must always keep owner and publication authorization false. Never use it to close a gate, approve a key/channel, publish a release or replace independent review, real-host/provider evidence and explicit owner authorization.

@@ -1,3 +1,9 @@
+## 1.0.0-beta.1 private staging packages do not close a gate — 2026-12-02
+
+The installable universal full package and authenticated runtime-only upgrade package are being assembled to collect private staging evidence. Their version, hashes, signatures, exact source commit and release-set record improve candidate custody only. All ten gates remain open; `production_ready`, `owner_authorized` and `publication_authorized` remain false until the existing evidence, independent-review and explicit owner-authorization requirements are genuinely satisfied.
+
+---
+
 ## Release-set and commercial receipts now verify as one candidate; no genuine receipts yet — 2026-12-02
 
 The canonical commercial identity is now derived from authenticated source and

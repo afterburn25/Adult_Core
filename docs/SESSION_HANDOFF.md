@@ -1,3 +1,11 @@
+## 1.0.0-beta.1 private staging handoff — 2026-12-02
+
+This branch prepares the first matching Adult Core staging beta. It changes the application version to `1.0.0-beta.1`, preserves the already-merged six-SKU generic licensing contract, and adds release/install/upgrade instructions to the authenticated package documentation set. The requested artifacts remain one universal full installation ZIP and one exact runtime-only upgrade ZIP; there is no separate Lite/Pro package.
+
+The package must be built from a clean exact commit and privately signed outside the repository. Windows cannot satisfy the repository's POSIX custody, symlink and ZipArchive release gates, so final artifact construction and verification require the existing hosted Linux workflow or another reviewed Linux release host. No live commerce, deployment or public publication is authorized, and all ten commercial gates remain open.
+
+---
+
 ## Authenticated commercial candidate handoff — 2026-12-02
 
 `CommercialCandidateIdentity` now verifies the signed top-level release set and

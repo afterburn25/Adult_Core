@@ -1,3 +1,11 @@
+## 1.0.0-beta.1 coordinated private staging
+
+The immediate release deliverable is an authenticated universal full-install ZIP and runtime-only upgrade ZIP for private owner staging. The beta preserves six Adult Core licensing contracts and exists to gather real installation, upgrade, monthly/annual lifecycle, host and recovery evidence. It is not stable 1.0, production authorization, or a substitute for the ten commercial gate receipts.
+
+After both Adult Core and Cajun Web Pro staging packages are installed and verified, resume genuine Gate 1 licensing/merchant closure and Gate 2 hosting acceptance. All unrelated open gates and external dependencies remain visible and unchanged.
+
+---
+
 ## Authenticated commercial candidate handoff — development
 
 The signed release-set and commercial-receipt workflows now meet at one exact
