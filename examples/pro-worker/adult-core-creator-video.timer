@@ -1,8 +1,9 @@
+# Managed-By: Adult-Core creator-video systemd deployment v1
 [Unit]
 Description=Poll the Adult Core creator video queue
 
 [Timer]
-OnBootSec=2min
+OnActiveSec=2min
 OnUnitInactiveSec=30s
 RandomizedDelaySec=5s
 AccuracySec=1s

@@ -1,3 +1,4 @@
+# Managed-By: Adult-Core creator-video systemd deployment v1
 [Unit]
 Description=Adult Core creator video one-job processor
 Documentation=file:/srv/adult-core/docs/CREATOR_VIDEO_WORKER.md

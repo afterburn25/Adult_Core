@@ -1,3 +1,9 @@
+## Pro creator-video systemd first-install and verification — development
+
+The next Gate 6 increment packages a root-only command that plans, performs or verifies the first systemd deployment without replacing existing host units. It binds the reviewed templates to the exact canonical app root and service identity, validates installed Pro/database/schema readiness and private ownership as the service account, checks fixed PHP/FFmpeg executables, delays the first timer poll for a rollback window, and compares installed root-owned unit bytes during verification. This is deployable implementation, not deployment evidence. A controlled existing-unit update path, actual VPS execution, journal/heartbeat capture, alert delivery, crash/restart and load drills, independent review and remote/database quiescence remain open.
+
+---
+
 ## Pro video worker monitoring and bounded restart — development
 
 The next Gate 6 increment adds authenticated per-site worker heartbeat/outcome telemetry, interruption and consecutive-failure retention, bounded database queue/stale-claim summaries, and a Pro-only read-only administrator diagnostics/JSON surface. The shipped systemd one-job service now writes to journald and retries failures with a three-per-ten-minute start limit. This makes an installed site locally diagnosable without exposing media or adding dangerous web controls. It is not actual supervisor installation or monitoring evidence: real VPS deployment, alert delivery, crash and forced-stop drills, resource/load measurement, independent FFmpeg review, content-permitted hosting and worker/database quiescence remain required.

@@ -1,3 +1,11 @@
+## Decision: automate only a bounded first systemd installation — 2026-12-03
+
+Copying example units by hand leaves path substitution, ownership, installed-edition/database readiness and post-copy verification outside the application contract. The packaged root-only deployment command therefore renders the reviewed templates from explicit constrained identifiers, performs read-only readiness as the service account, verifies syntax before mutation and compares exact installed bytes afterward. The timer's first activation is delayed for two minutes so a setup failure can remove the two newly created fixed units without racing an immediate FFmpeg invocation.
+
+Existing units may contain operator-reviewed host changes and may already coordinate active work, so the first-install command never overwrites them. Updating those units remains a separate drained maintenance procedure until a reversible, evidence-aware update protocol exists. Local root/systemd success cannot prove alerting, external quiescence, load capacity or independent acceptance, and the command reports those limits explicitly.
+
+---
+
 ## Decision: authenticate worker observations without web control — 2026-12-03
 
 An installed Pro site needs to distinguish an idle cooperating processor from a timer that never runs, but a browser control that starts, retries, drains or kills FFmpeg would cross the existing operator and evidence boundaries. The worker therefore publishes one small site-key-authenticated, root-bound and monotonically sequenced local observation around its existing one-job execution. The next start preserves a prior unresolved `running` state as interruption evidence; unsafe or changed telemetry is never overwritten automatically.

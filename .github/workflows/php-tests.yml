@@ -74,6 +74,20 @@ jobs:
         run: php tests/creator_video_worker_lifecycle_tests.php
       - name: Authenticated creator video worker heartbeat and administrator diagnostics
         run: php tests/creator_video_worker_diagnostics_tests.php
+      - name: Creator video systemd deployment and verification contract
+        run: |
+          set -euo pipefail
+          bash -n scripts/deploy-creator-video-systemd.sh
+          unit_tmp="$(mktemp -d)"
+          trap 'rm -f "$unit_tmp/adult-core-creator-video.service" "$unit_tmp/adult-core-creator-video.timer"; rmdir "$unit_tmp"' EXIT
+          sed -e "s#/srv/adult-core#${GITHUB_WORKSPACE}#g" \
+            -e "s/^User=adult-core$/User=$(id -un)/" \
+            -e "s/^Group=adult-core$/Group=$(id -gn)/" \
+            examples/pro-worker/adult-core-creator-video.service > "$unit_tmp/adult-core-creator-video.service"
+          sed -e "s#/srv/adult-core#${GITHUB_WORKSPACE}#g" \
+            examples/pro-worker/adult-core-creator-video.timer > "$unit_tmp/adult-core-creator-video.timer"
+          systemd-analyze verify "$unit_tmp/adult-core-creator-video.service" "$unit_tmp/adult-core-creator-video.timer"
+          php tests/creator_video_systemd_deployment_tests.php
       - name: Private Pro creator video processing-result boundaries
         run: php tests/creator_video_processing_tests.php
       - name: Signed creator video scan and owner-review boundaries
