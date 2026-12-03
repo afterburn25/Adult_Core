@@ -31,6 +31,8 @@ try {
         'external_workers_quiesced' => false,
         'production_ready' => false,
     ], 'Idle status must not claim a requested or proven drain.');
+    $check(!file_exists($storage.'/.creator-video-worker.lock'),
+        'Read-only status must not create the worker lifetime lock.');
 
     $worker = CreatorVideoWorkerLifecycle::begin($root);
     $active = CreatorVideoWorkerLifecycle::status($root);

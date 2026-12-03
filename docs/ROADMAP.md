@@ -1,3 +1,9 @@
+## Pro video worker monitoring and bounded restart — development
+
+The next Gate 6 increment adds authenticated per-site worker heartbeat/outcome telemetry, interruption and consecutive-failure retention, bounded database queue/stale-claim summaries, and a Pro-only read-only administrator diagnostics/JSON surface. The shipped systemd one-job service now writes to journald and retries failures with a three-per-ten-minute start limit. This makes an installed site locally diagnosable without exposing media or adding dangerous web controls. It is not actual supervisor installation or monitoring evidence: real VPS deployment, alert delivery, crash and forced-stop drills, resource/load measurement, independent FFmpeg review, content-permitted hosting and worker/database quiescence remain required.
+
+---
+
 ## 1.0.0-beta.1 coordinated private staging
 
 The immediate release deliverable is an authenticated universal full-install ZIP and runtime-only upgrade ZIP for private owner staging. The beta preserves six Adult Core licensing contracts and exists to gather real installation, upgrade, monthly/annual lifecycle, host and recovery evidence. It is not stable 1.0, production authorization, or a substitute for the ten commercial gate receipts.

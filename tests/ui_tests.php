@@ -139,6 +139,18 @@ foreach(['External media storage','Purchased video downloads'] as $label){
         &&($label==='External media storage'?str_contains($proStorage,'href="/admin/pro-media-storage"'):str_contains($proStorage,'<span>'.$label.'</span><small>In development</small>'))
         &&!str_contains($moderator,$label),'Pro media feature visible but disabled on Lite; no premature Pro route or moderator access');
 }
+uiCheck(str_contains($liteStorage,'<span>Video processing</span><small>Pro Version Only</small>')
+    &&str_contains($proStorage,'href="/admin/pro-video-worker"')
+    &&!str_contains($moderator,'Video processing'),
+    'Pro worker diagnostics are installed for Pro, visible-disabled on Lite and hidden from moderators');
+$workerController=(string)file_get_contents(dirname(__DIR__).'/src/Http/ProVideoWorkerController.php');
+$workerMonitor=(string)file_get_contents(dirname(__DIR__).'/src/Creator/CreatorVideoWorkerMonitor.php');
+uiCheck(str_contains($workerMonitor,'adult-core-pro-video-worker-diagnostics-v1')
+    &&str_contains($workerMonitor,"'production_ready'=>false")
+    &&str_contains($workerController,'Content-Disposition: attachment')
+    &&str_contains($workerController,'supervision')
+    &&str_contains($workerController,'production readiness'),
+    'Pro worker diagnostics are redacted, exportable and explicitly noncertifying');
 $empty = Layout::admin('Packages', '<p>Content</p>', '/admin/packages', null);
 uiCheck(!str_contains($empty, 'action="/admin/logout"'), 'No logout action without valid CSRF');
 uiCheck(str_contains($empty, 'href="/admin/packages" aria-current="page"'), 'Packages highlighted');

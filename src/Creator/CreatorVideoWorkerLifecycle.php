@@ -110,16 +110,7 @@ final class CreatorVideoWorkerLifecycle
         $path = $storage . '/' . self::DRAIN;
         $present = file_exists($path) || is_link($path);
         $valid = $present && self::validMarker($path);
-        $running = true;
-        try {
-            $probe = self::lock($storage, LOCK_EX);
-            $running = false;
-            fclose($probe);
-        } catch (RuntimeException $error) {
-            if (!str_contains($error->getMessage(), 'already active')) {
-                throw $error;
-            }
-        }
+        $running = self::running($storage);
         return [
             'schema' => 'adult-core-creator-video-worker-lifecycle-v1',
             'drain_requested' => $present,
@@ -140,6 +131,36 @@ final class CreatorVideoWorkerLifecycle
         if (file_exists($path) || is_link($path)) {
             throw new RuntimeException('Creator video worker is locally drained.');
         }
+    }
+
+    /** Observe an existing lifetime lock without creating a file. */
+    private static function running(string $storage): bool
+    {
+        $path=$storage.'/'.self::LOCK;
+        clearstatcache(true,$path);
+        if(!file_exists($path)&&!is_link($path))return false;
+        if(is_link($path)||!is_file($path))
+            throw new RuntimeException('Creator video worker lock is unsafe.');
+        $before=@lstat($path);$handle=@fopen($path,'r+b');
+        if(!is_array($before)||!is_resource($handle))
+            throw new RuntimeException('Cannot inspect creator video worker lock.');
+        try{
+            $opened=fstat($handle);
+            if(!is_array($opened)||($opened['mode']&0170000)!==0100000
+                ||($before['mode']&0170000)!==0100000||$opened['dev']!==$before['dev']
+                ||$opened['ino']!==$before['ino']||$opened['nlink']!==1||$before['nlink']!==1
+                ||!self::privateMode($opened['mode'])||!self::privateMode($before['mode'])
+                ||$opened['size']!==0||$before['size']!==0)
+                throw new RuntimeException('Creator video worker lock is unsafe.');
+            if(!flock($handle,LOCK_EX|LOCK_NB))return true;
+            flock($handle,LOCK_UN);
+            clearstatcache(true,$path);$after=@lstat($path);
+            if(!is_array($after)||is_link($path)||$after['dev']!==$opened['dev']
+                ||$after['ino']!==$opened['ino']||$after['nlink']!==1
+                ||!self::privateMode($after['mode'])||$after['size']!==0)
+                throw new RuntimeException('Creator video worker lock changed during inspection.');
+            return false;
+        }finally{fclose($handle);}
     }
 
     /** @return resource */

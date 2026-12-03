@@ -21,9 +21,19 @@ php scripts/creator-video-worker-lifecycle.php --resume
 
 If the marker is malformed, linked, replaced, incomplete or not owner-private, status remains fail-closed and `--resume` refuses to remove it. Investigate the host and file identity; do not blindly delete an unexplained marker. `--resume` succeeds only while no local cooperating processor holds the lock.
 
+`--status` observes an existing lifetime lock without creating one. The worker itself creates the persistent zero-byte lock on first execution.
+
+## Authenticated heartbeat and administrator diagnostics
+
+Every `--once` invocation records `running` before it claims a database job and then records `idle`, `processed` or `failed`. The owner-private `storage/.creator-video-worker-status.json` record is HMAC-authenticated with the site key, bound to the canonical installation root, monotonically sequenced and atomically replaced on the Pro Linux deployment target. A new start after a retained `running` state records the prior invocation as interrupted rather than silently erasing it. Changed, linked, malformed or wrongly permissioned telemetry blocks a new cooperating worker until the operator preserves and investigates the evidence.
+
+On a licensed Pro installation, **Admin → Video processing** (`/admin/pro-video-worker`) shows only redacted local diagnostics: recent invocation/outcome, consecutive failures, lifetime-lock/drain state, bounded queue counts, stale claims and pending scan/review counts. The page is GET-only, manager-authorized, no-store and also offers `adult-core-pro-video-worker-diagnostics.json`. It exposes no paths, credentials, job IDs, member data or media identifiers and contains no start, stop, retry, recovery or drain control.
+
+The default timer polls every 30 seconds, so a heartbeat older than three minutes is flagged as stale. A recent heartbeat proves only that the cooperating command ran; it cannot identify systemd as the caller. `never_observed`, `stale`, `interrupted`, `failed`, `unsafe` and `queue_attention` require review of `journalctl -u adult-core-creator-video.service`, the private telemetry record and retained database evidence. Do not delete or edit the record to clear a warning.
+
 ## Example systemd deployment
 
-`examples/pro-worker/adult-core-creator-video.service` and `.timer` are reviewable starting points for a Linux VPS. They run exactly one job per activation under a dedicated unprivileged account and include baseline systemd hardening. Before installation, the operator must review and replace all `/srv/adult-core` paths, service dependencies, PHP/FFmpeg locations, database connectivity, read/write paths, user/group ownership, resource limits, logging/alerting and restart policy for the actual host.
+`examples/pro-worker/adult-core-creator-video.service` and `.timer` are reviewable starting points for a Linux VPS. They run exactly one job per activation under a dedicated unprivileged account and include baseline systemd hardening, journald output and `Restart=on-failure` bounded to three starts per ten minutes. Before installation, the operator must review and replace all `/srv/adult-core` paths, service dependencies, PHP/FFmpeg locations, database connectivity, read/write paths, user/group ownership, resource limits, centralized logging/alerting and restart policy for the actual host.
 
 A typical controlled installation is:
 

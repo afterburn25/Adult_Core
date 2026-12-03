@@ -1,3 +1,12 @@
+## Authenticated Pro worker heartbeat and administrator diagnostics — 2026-12-03
+
+- Added an HMAC-authenticated, installation-bound and monotonically sequenced creator-video worker heartbeat/outcome record with retained interruption and consecutive-failure evidence.
+- Added a Pro-only, manager-authorized read-only administrator page and redacted JSON export for recent invocation, lock/drain state, bounded queue counts, stale claims and pending scan/review diagnostics.
+- Made lifecycle status observe without creating its persistent lock, and added bounded systemd failure restart, start throttling and journald output.
+- Added tamper/refusal, navigation, distribution and real MySQL/FFmpeg monitoring coverage. No real VPS supervisor, alerting service or independent acceptance is claimed; Gate 6 and all ten gates remain open.
+
+---
+
 ## Byte-preserving beta.1 Actions export — 2026-12-03
 
 - Added an owner-only workflow that retrieves the 16 verified assets from immutable unpublished draft release `466750827` by fixed numeric asset IDs.

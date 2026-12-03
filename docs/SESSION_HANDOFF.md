@@ -1,3 +1,9 @@
+## Pro creator-video worker diagnostics handoff — 2026-12-03
+
+This branch adds `CreatorVideoWorkerTelemetry` and `CreatorVideoWorkerMonitor`, integrates telemetry around the real one-job FFmpeg processor, and exposes a manager-only Pro `/admin/pro-video-worker` HTML/JSON view. Telemetry is site-key authenticated, canonical-root bound, monotonically sequenced and fail-closed on unsafe bytes; a retained `running` state becomes an interrupted failure on the next cooperating start. The diagnostics summarize recent outcome, consecutive failures, lifetime lock/drain, queued/processing/stale/failed jobs and pending scan/review attempts without identifiers or mutation controls. The systemd template gains bounded failure restart and journald output. Run focused Windows-safe telemetry/UI tests plus authoritative Ubuntu real-FFmpeg/MySQL and complete repository acceptance before merge. This is actionable Gate 6 implementation, not real VPS evidence; all ten gates remain open.
+
+---
+
 ## 1.0.0-beta.1 private staging handoff — 2026-12-02
 
 This branch prepares the first matching Adult Core staging beta. It changes the application version to `1.0.0-beta.1`, preserves the already-merged six-SKU generic licensing contract, and adds release/install/upgrade instructions to the authenticated package documentation set. The requested artifacts remain one universal full installation ZIP and one exact runtime-only upgrade ZIP; there is no separate Lite/Pro package.
