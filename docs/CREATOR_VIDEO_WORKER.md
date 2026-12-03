@@ -55,10 +55,34 @@ sudo bash scripts/deploy-creator-video-systemd.sh \
   --service-user=adult-core --service-group=adult-core
 ```
 
-The install mode refuses any existing service or timer rather than overwriting an unknown or locally customized unit. It validates both rendered files with `systemd-analyze`, installs only the two fixed root-owned unit paths, enables and starts the timer, and removes those new files if setup fails before completion. Updating an existing unit requires a separately controlled maintenance: stop the timer, request and verify application drain, preserve/review the installed units, and reconcile the new templates. Do not delete an existing unit merely to bypass the refusal.
+The install mode refuses any existing service or timer rather than overwriting an unknown or locally customized unit. It validates both rendered files with `systemd-analyze`, installs only the two fixed root-owned unit paths, enables and starts the timer, and removes only unit files created by that invocation if setup fails before completion. Do not delete an existing unit merely to bypass the refusal.
+
+### Updating managed units
+
+`update` replaces only a pair of regular root-owned mode-0644 units carrying the exact Adult Core managed marker. It requires the timer to be disabled and inactive, the service to be inactive, and the application lifecycle to report a valid requested drain with local worker quiescence. It backs up both original units in a root-only temporary directory, installs and validates the newly rendered bytes, reloads systemd, and deliberately leaves both the timer and application drain stopped. Any failure restores both original units; if that rollback itself is incomplete, the original root-only files are retained and their exact temporary path is reported.
+
+Use this order during a controlled package/unit update:
+
+```sh
+sudo systemctl disable --now adult-core-creator-video.timer
+php scripts/creator-video-worker-lifecycle.php --request-drain
+# Poll both the service and lifecycle status until inactive/quiesced.
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=update --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+
+# Keep the drain marker in place while proving the new timer can activate.
+sudo systemctl enable --now adult-core-creator-video.timer
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=verify --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+php scripts/creator-video-worker-lifecycle.php --resume
+```
+
+After resume and the delayed first poll, inspect the journal/administrator heartbeat and run `--mode=verify` again. If any precondition fails, preserve the units and drain evidence; do not bypass the check with manual deletion or marker editing.
 
 After two minutes, require a successful local heartbeat at **Admin → Video processing**, inspect `journalctl -u adult-core-creator-video.service`, and run `--mode=verify` again. The command deliberately prints `production_ready=false` and `external_acceptance_required=true`; root execution and a green local result are not independent acceptance.
 
 Before maintenance, stop the timer so it cannot schedule another service, request the application drain, wait for `systemctl is-active adult-core-creator-video.service` to report inactive, and require the lifecycle status to report local quiescence. Resume the application marker before restarting the timer after maintenance. A forced service kill can leave a retained `processing` attempt; use the existing owner-authorized stale recovery only after the bounded stale interval and independent reconciliation.
 
-The deployment command and templates have static/synthetic CI coverage only in this repository; they have not been run on an owner-approved VPS. A production Gate 6 acceptance still requires an actual restricted VPS service, recorded local plan/install/verify output with secrets excluded, monitored job completion/failure, controlled restart and crash drills, real load/resource measurements, independently reviewed FFmpeg isolation, database/source maintenance coordination, and evidence that no untracked worker can bypass the drain.
+The deployment command and templates have static/synthetic CI coverage only in this repository; they have not been run on an owner-approved VPS. A production Gate 6 acceptance still requires an actual restricted VPS service, recorded local plan/install/update/verify output with secrets excluded, monitored job completion/failure, controlled restart and crash drills, real load/resource measurements, independently reviewed FFmpeg isolation, database/source maintenance coordination, and evidence that no untracked worker can bypass the drain.

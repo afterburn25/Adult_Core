@@ -1,3 +1,11 @@
+## Decision: require drain and keep reactivation separate for unit updates — 2026-12-03
+
+An installed systemd unit may coordinate active FFmpeg work and may have been changed outside the application. The update command therefore recognizes only the exact Adult Core marker and root-owned mode, refuses an enabled/active timer or active service, and requires the authenticated application drain to be requested, valid and locally quiesced. It keeps both originals until replacement validation and restores them on interruption; an incomplete rollback preserves the recovery directory rather than deleting the last copies.
+
+The update never resumes the application or starts the timer. The operator must activate and verify the timer while the drain marker still blocks work, then explicitly resume and observe a later heartbeat. This makes ordering reviewable but does not prove database/remote-worker quiescence or make a repository test into a real-host exercise.
+
+---
+
 ## Decision: automate only a bounded first systemd installation — 2026-12-03
 
 Copying example units by hand leaves path substitution, ownership, installed-edition/database readiness and post-copy verification outside the application contract. The packaged root-only deployment command therefore renders the reviewed templates from explicit constrained identifiers, performs read-only readiness as the service account, verifies syntax before mutation and compares exact installed bytes afterward. The timer's first activation is delayed for two minutes so a setup failure can remove the two newly created fixed units without racing an immediate FFmpeg invocation.

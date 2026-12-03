@@ -1,3 +1,9 @@
+## Gate 6 drained unit-update implementation; exercise still required — 2026-12-03
+
+The systemd deployment command now updates only recognized root-owned units after the trigger is disabled, the service is inactive and a valid local application drain is quiesced. It retains both originals for bounded interruption rollback, validates/reloads the replacements and leaves worker reactivation explicit. This closes an internal existing-unit maintenance implementation gap only. No owner-approved host update, failure injection, power loss, supervisor restart, remote/database quiescence, monitoring or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 controlled systemd deployment implementation; host evidence still absent — 2026-12-03
 
 The release inventory now includes a root-only creator-video `plan|install|verify` command. It validates the exact Pro installation, service identity, private storage, immutable application code, fixed PHP/FFmpeg tools, database/schema access, rendered unit syntax, root-owned installed bytes, timer enablement/activity and the local application lifecycle. First install refuses existing units and rolls back only the two new fixed targets on failure. This removes a manual-copy implementation gap but no approved VPS was accessed: there is no real supervisor journal/heartbeat receipt, restart/crash drill, alert delivery, load result, independent review or external-worker/database quiescence. Gate 6 and all ten commercial gates remain OPEN.
