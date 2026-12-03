@@ -4,6 +4,7 @@
 - Required the exact source commit, tag, draft/prerelease state, asset names, byte sizes, aggregate checksums and detached-signature release set before any Actions artifact is uploaded.
 - Exported the untouched full ZIP, upgrade ZIP and verification files separately with finite retention; no package is rebuilt or resigned, no signing key is read, and no release is mutated or published. GitHub's ephemeral workflow token requires `contents: write` to read an unpublished draft, but the workflow contains only GET requests and disables persisted checkout credentials.
 - Moved retrieval into a separately reviewed helper and added `bash -n` to the private-release contract job after a failed export exposed malformed inline shell quoting before any asset download or artifact upload.
+- Successfully exported the preserved set in Actions run `47221668985` as full, upgrade and verification artifacts `15781352802`, `15782118384` and `15780703254`; all aggregate checksums and the signed release set passed before upload.
 - This is preservation and transport only. It closes no commercial gate; all ten remain open.
 
 ---
