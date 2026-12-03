@@ -2,7 +2,7 @@
 
 The existing signed `1.0.0-beta.1` release files must remain byte-for-byte identical, so retrieval uses the successful unpublished draft release `466750827` and its 16 fixed numeric asset IDs instead of invoking either package builder or signing workflow. The export workflow accepts only the recorded tag, exact source commit, draft/prerelease state, complete asset inventory and byte sizes, then rechecks the published checksum inventory and signed top-level release set before upload.
 
-GitHub Actions receives three finite-retention transport artifacts: the full ZIP, the upgrade ZIP and the accompanying public verification files. Repository permission is read-only; the workflow has no signing secret and no release write path. This availability mechanism is neither publication nor commercial acceptance and leaves every gate open.
+GitHub Actions receives three finite-retention transport artifacts: the full ZIP, the upgrade ZIP and the accompanying public verification files. GitHub denies unpublished-draft reads to its ephemeral workflow token unless `contents: write` is granted, so the owner-only workflow necessarily carries that scope while issuing only GET requests and disabling persisted checkout credentials. It has no signing secret and contains no release mutation or publication command. This availability mechanism is neither publication nor commercial acceptance and leaves every gate open.
 
 ---
 

@@ -2,7 +2,7 @@
 
 This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.1.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.1.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.1.md).
 
-The owner-only `Export preserved 1.0.0-beta.1 release` workflow can copy the 16 existing assets from immutable draft release `466750827` into short-lived GitHub Actions artifacts. It pins the exact asset IDs, names, byte sizes, source commit, checksums and detached-signature release set before upload. It has read-only repository permission, never rebuilds or resigns the packages, never reads a private signing key, and cannot publish or alter the draft release.
+The owner-only `Export preserved 1.0.0-beta.1 release` workflow can copy the 16 existing assets from immutable draft release `466750827` into short-lived GitHub Actions artifacts. It pins the exact asset IDs, names, byte sizes, source commit, checksums and detached-signature release set before upload. GitHub requires `contents: write` on its ephemeral workflow token to read an unpublished draft; the workflow issues only GET requests, disables persisted checkout credentials, never rebuilds or resigns the packages, never reads a private signing key, and contains no release mutation or publication step.
 
 ---
 
