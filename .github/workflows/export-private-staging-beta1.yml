@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # GitHub requires write-level contents scope for its ephemeral workflow token
+  # to read unpublished draft releases. This workflow issues GET requests only.
+  contents: write
 
 concurrency:
   group: export-preserved-adult-core-1.0.0-beta.1
