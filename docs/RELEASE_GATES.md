@@ -1,3 +1,9 @@
+## Gate 6 controlled systemd deployment implementation; host evidence still absent — 2026-12-03
+
+The release inventory now includes a root-only creator-video `plan|install|verify` command. It validates the exact Pro installation, service identity, private storage, immutable application code, fixed PHP/FFmpeg tools, database/schema access, rendered unit syntax, root-owned installed bytes, timer enablement/activity and the local application lifecycle. First install refuses existing units and rolls back only the two new fixed targets on failure. This removes a manual-copy implementation gap but no approved VPS was accessed: there is no real supervisor journal/heartbeat receipt, restart/crash drill, alert delivery, load result, independent review or external-worker/database quiescence. Gate 6 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 worker monitoring implementation; real VPS acceptance still absent — 2026-12-03
 
 The cooperating creator-video processor now writes an HMAC-authenticated, root-bound and monotonically sequenced local heartbeat/outcome record before and after each invocation. A Pro-only manager page and redacted JSON export report recent activity, retained consecutive failures, lock/drain state, bounded queue counts, stale claims and pending scan/review work without exposing job IDs, paths, credentials or media identity. The systemd template adds bounded `Restart=on-failure` and journald output, and read-only lifecycle status no longer creates its lock file. Repository tests prove tamper refusal and MySQL summary behavior only. No actual VPS service, centralized alert, crash/forced-stop exercise, load/soak result, independent FFmpeg review or external worker/database quiescence evidence exists. Gate 6 and all ten commercial gates remain OPEN.

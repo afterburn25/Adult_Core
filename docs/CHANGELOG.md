@@ -1,3 +1,11 @@
+## Controlled first-install systemd deployment command — 2026-12-03
+
+- Added a packaged root-only `plan|install|verify` command for the creator-video systemd service/timer. It renders the reviewed units for the exact canonical app root and service identity, checks installed Pro/database/schema readiness as the service account, validates private ownership and fixed FFmpeg tools, and refuses to overwrite existing units.
+- Added bounded first-install rollback, exact installed-unit comparison, `systemd-analyze`, enabled/active timer and application lifecycle verification. The timer now delays its first poll for two minutes after activation.
+- Added shell syntax/static safety and release-distribution coverage. The command has not run on an owner-approved VPS and permanently reports that external acceptance remains required; Gate 6 and all ten gates remain open.
+
+---
+
 ## Authenticated Pro worker heartbeat and administrator diagnostics — 2026-12-03
 
 - Added an HMAC-authenticated, installation-bound and monotonically sequenced creator-video worker heartbeat/outcome record with retained interruption and consecutive-failure evidence.

@@ -31,19 +31,34 @@ On a licensed Pro installation, **Admin → Video processing** (`/admin/pro-vide
 
 The default timer polls every 30 seconds, so a heartbeat older than three minutes is flagged as stale. A recent heartbeat proves only that the cooperating command ran; it cannot identify systemd as the caller. `never_observed`, `stale`, `interrupted`, `failed`, `unsafe` and `queue_attention` require review of `journalctl -u adult-core-creator-video.service`, the private telemetry record and retained database evidence. Do not delete or edit the record to clear a warning.
 
-## Example systemd deployment
+## Controlled systemd deployment
 
-`examples/pro-worker/adult-core-creator-video.service` and `.timer` are reviewable starting points for a Linux VPS. They run exactly one job per activation under a dedicated unprivileged account and include baseline systemd hardening, journald output and `Restart=on-failure` bounded to three starts per ten minutes. Before installation, the operator must review and replace all `/srv/adult-core` paths, service dependencies, PHP/FFmpeg locations, database connectivity, read/write paths, user/group ownership, resource limits, centralized logging/alerting and restart policy for the actual host.
+`examples/pro-worker/adult-core-creator-video.service` and `.timer` run exactly one job per activation under a dedicated unprivileged account and include baseline systemd hardening, journald output and `Restart=on-failure` bounded to three starts per ten minutes. The first poll is delayed for two minutes after the timer starts, leaving a bounded verification/rollback window. Before installation, the operator must review the service dependencies, database connectivity, read/write paths, user/group ownership, resource limits, centralized logging/alerting and restart policy for the actual host.
 
-A typical controlled installation is:
+The shipped root-only deployment command renders the reviewed templates for an exact canonical application path and service identity. It checks that systemd is the active init, `/usr/bin/php`, `/usr/bin/ffmpeg` and `/usr/bin/ffprobe` resolve to non-writable executables, the service account owns mode-0700 storage but cannot modify source, the installed license is Pro, the database is reachable and the creator-video processing schema exists. `plan` makes no host changes:
 
 ```sh
-sudo install -m 0644 examples/pro-worker/adult-core-creator-video.service /etc/systemd/system/
-sudo install -m 0644 examples/pro-worker/adult-core-creator-video.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now adult-core-creator-video.timer
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=plan --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
 ```
+
+After reviewing that exact output, perform the first installation and then independently verify the installed unit bytes and active timer:
+
+```sh
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=install --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=verify --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+```
+
+The install mode refuses any existing service or timer rather than overwriting an unknown or locally customized unit. It validates both rendered files with `systemd-analyze`, installs only the two fixed root-owned unit paths, enables and starts the timer, and removes those new files if setup fails before completion. Updating an existing unit requires a separately controlled maintenance: stop the timer, request and verify application drain, preserve/review the installed units, and reconcile the new templates. Do not delete an existing unit merely to bypass the refusal.
+
+After two minutes, require a successful local heartbeat at **Admin → Video processing**, inspect `journalctl -u adult-core-creator-video.service`, and run `--mode=verify` again. The command deliberately prints `production_ready=false` and `external_acceptance_required=true`; root execution and a green local result are not independent acceptance.
 
 Before maintenance, stop the timer so it cannot schedule another service, request the application drain, wait for `systemctl is-active adult-core-creator-video.service` to report inactive, and require the lifecycle status to report local quiescence. Resume the application marker before restarting the timer after maintenance. A forced service kill can leave a retained `processing` attempt; use the existing owner-authorized stale recovery only after the bounded stale interval and independent reconciliation.
 
-These templates have synthetic CI coverage only. A production Gate 6 acceptance still requires an actual restricted VPS service, monitored job completion/failure, controlled restart and crash drills, real load/resource measurements, independently reviewed FFmpeg isolation, database/source maintenance coordination, and evidence that no untracked worker can bypass the drain.
+The deployment command and templates have static/synthetic CI coverage only in this repository; they have not been run on an owner-approved VPS. A production Gate 6 acceptance still requires an actual restricted VPS service, recorded local plan/install/verify output with secrets excluded, monitored job completion/failure, controlled restart and crash drills, real load/resource measurements, independently reviewed FFmpeg isolation, database/source maintenance coordination, and evidence that no untracked worker can bypass the drain.
