@@ -2,6 +2,8 @@
 
 The installable universal full package and authenticated runtime-only upgrade package are being assembled to collect private staging evidence. The first owner-dispatched draft run authenticated and fetched back all 16 assets but failed its final GitHub draft-ID lookup, so it is retained only as failed, unpublished evidence and closes no gate. A corrected successor carries the exact numeric release ID from creation through final resource verification and must use a new commit-qualified draft rather than replace that attempt. Package version, hashes, signatures, exact source commit and release-set record improve candidate custody only. All ten gates remain open; `production_ready`, `owner_authorized` and `publication_authorized` remain false until the existing evidence, independent-review and explicit owner-authorization requirements are genuinely satisfied.
 
+The read-only Actions export workflow may transport the already-signed assets from verified draft release `466750827` without rebuilding them. A successful export proves only byte-preserving retrieval, checksum/signature verification and Actions-artifact availability. It supplies no new host, provider, merchant, audit, reviewer or recovery evidence and closes none of the ten gates.
+
 ---
 
 ## Release-set and commercial receipts now verify as one candidate; no genuine receipts yet — 2026-12-02

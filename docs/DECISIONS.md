@@ -1,3 +1,11 @@
+## Decision: export the verified beta by immutable asset identity — 2026-12-03
+
+The existing signed `1.0.0-beta.1` release files must remain byte-for-byte identical, so retrieval uses the successful unpublished draft release `466750827` and its 16 fixed numeric asset IDs instead of invoking either package builder or signing workflow. The export workflow accepts only the recorded tag, exact source commit, draft/prerelease state, complete asset inventory and byte sizes, then rechecks the published checksum inventory and signed top-level release set before upload.
+
+GitHub Actions receives three finite-retention transport artifacts: the full ZIP, the upgrade ZIP and the accompanying public verification files. Repository permission is read-only; the workflow has no signing secret and no release write path. This availability mechanism is neither publication nor commercial acceptance and leaves every gate open.
+
+---
+
 ## Decision: use a prerelease version for owner staging — 2026-12-02
 
 The first coordinated installable staging build is `1.0.0-beta.1`, not `1.0.0`. A prerelease identifier permits exact package, installer, upgrade and six-SKU acceptance testing without implying stable production readiness or rewriting the ten-gate matrix. The universal Lite/Pro artifact model and verified-key edition/term authority remain unchanged.
