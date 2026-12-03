@@ -1,3 +1,11 @@
+## Decision: authenticate worker observations without web control — 2026-12-03
+
+An installed Pro site needs to distinguish an idle cooperating processor from a timer that never runs, but a browser control that starts, retries, drains or kills FFmpeg would cross the existing operator and evidence boundaries. The worker therefore publishes one small site-key-authenticated, root-bound and monotonically sequenced local observation around its existing one-job execution. The next start preserves a prior unresolved `running` state as interruption evidence; unsafe or changed telemetry is never overwritten automatically.
+
+The administrator surface is GET-only and reports redacted heartbeat, lifecycle and aggregate queue state. It cannot identify systemd as the caller, mutate jobs or certify supervision. Systemd handles bounded failure restart and journald locally; actual VPS installation, centralized alerting, crash drills, load results and independent review remain external Gate 6 acceptance requirements.
+
+---
+
 ## Decision: export the verified beta by immutable asset identity — 2026-12-03
 
 The existing signed `1.0.0-beta.1` release files must remain byte-for-byte identical, so retrieval uses the successful unpublished draft release `466750827` and its 16 fixed numeric asset IDs instead of invoking either package builder or signing workflow. The export workflow accepts only the recorded tag, exact source commit, draft/prerelease state, complete asset inventory and byte sizes, then rechecks the published checksum inventory and signed top-level release set before upload.

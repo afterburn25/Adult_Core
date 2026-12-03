@@ -34,12 +34,13 @@ final class CreatorVideoProcessor
     {
         if(PHP_SAPI!=='cli')throw new RuntimeException('Creator video processing is console-only.');
         $worker=CreatorVideoWorkerLifecycle::begin($this->root);
-        $lifetime=null;$claim=null;$attempt=null;$jobLock=null;
+        $lifetime=null;$claim=null;$attempt=null;$jobLock=null;$telemetryStarted=false;$telemetrySettled=false;$outputsStaged=false;
         try{
+            CreatorVideoWorkerTelemetry::start($this->root);$telemetryStarted=true;
             $lifetime=ProWorkerExecutionGuard::enter($this->root);
             $storage=new PrivateVideoIntakeStorage($this->root);
             $claim=$this->queue->claimNext($storage);
-            if($claim===null)return null;
+            if($claim===null){CreatorVideoWorkerTelemetry::finish($this->root,'idle');$telemetrySettled=true;return null;}
             $jobLock=$this->jobLock($claim['job_id']);
             $attempt=$this->reserve($claim);
             $normalized=(new PrivateVideoTranscode($this->root))->render(
@@ -49,11 +50,16 @@ final class CreatorVideoProcessor
             $hls=(new PrivateVideoHls($this->root))->render(
                 $attempt['normalized_key'],$attempt['hls_bundle_key']);
             $manifest=$this->manifest($claim,$attempt,$normalized,$thumbnail,$hls);
-            $this->stagePendingScan($claim,$attempt,$manifest,$storage);
+            $this->stagePendingScan($claim,$attempt,$manifest,$storage);$outputsStaged=true;
+            CreatorVideoWorkerTelemetry::finish($this->root,'processed');$telemetrySettled=true;
             return ['job_id'=>$claim['job_id'],'attempt'=>$attempt['attempt_number'],'status'=>'pending_scan'];
         }catch(Throwable $error){
-            if(is_array($claim)){
+            if(is_array($claim)&&!$outputsStaged){
                 try{$this->recordFailure($claim,$attempt);}
+                catch(Throwable){/* Preserve the original processing failure. */}
+            }
+            if($telemetryStarted&&!$telemetrySettled){
+                try{CreatorVideoWorkerTelemetry::finish($this->root,'failed');}
                 catch(Throwable){/* Preserve the original processing failure. */}
             }
             throw $error;

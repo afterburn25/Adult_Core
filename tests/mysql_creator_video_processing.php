@@ -8,6 +8,8 @@ use AdultCore\Creator\CreatorVideoJobQueue;
 use AdultCore\Creator\CreatorVideoJobSchema;
 use AdultCore\Creator\CreatorVideoProcessingSchema;
 use AdultCore\Creator\CreatorVideoProcessor;
+use AdultCore\Creator\CreatorVideoWorkerMonitor;
+use AdultCore\Creator\CreatorVideoWorkerTelemetry;
 use AdultCore\Creator\CreatorVideoReview;
 use AdultCore\Creator\CreatorVideoReviewSchema;
 use AdultCore\Creator\CreatorVideoRegistration;
@@ -116,6 +118,16 @@ try{
     $result=(new CreatorVideoProcessor($root,$pdo,$queue))->processNext();
     $check($result===['job_id'=>$jobId,'attempt'=>1,'status'=>'pending_scan'],
         'Real claimed creator input reaches pending scan through FFmpeg orchestration');
+    $telemetry=CreatorVideoWorkerTelemetry::inspect($root);
+    $monitor=(new CreatorVideoWorkerMonitor($root,$pdo))->report();
+    $check(is_array($telemetry)&&$telemetry['state']==='idle'&&$telemetry['last_outcome']==='processed'
+        &&$telemetry['consecutive_failures']===0
+        &&$monitor['diagnostic_state']==='idle_recent'&&!$monitor['manual_attention_required']
+        &&$monitor['recent_local_invocation']&&$monitor['processing_jobs']===1
+        &&$monitor['pending_scan_attempts']===1&&$monitor['queued_jobs']===0
+        &&$monitor['stale_processing_jobs']===0&&!$monitor['supervisor_verified']
+        &&!$monitor['production_ready'],
+        'Authenticated heartbeat and bounded queue diagnostics expose local progress without certifying supervision');
     $attempt=$pdo->query("SELECT * FROM ac_creator_video_job_attempts WHERE job_id={$jobId}")->fetch(PDO::FETCH_ASSOC);
     $job=$pdo->query("SELECT status,attempts FROM ac_creator_video_jobs WHERE id={$jobId}")->fetch(PDO::FETCH_ASSOC);
     $check(is_array($attempt)&&$attempt['status']==='pending_scan'&&is_string($attempt['manifest_json'])
@@ -209,6 +221,9 @@ try{
         VALUES (?,?,?,?,?,?,?,'processing',UTC_TIMESTAMP()-INTERVAL 31 MINUTE)")
         ->execute([$jobId2,1,$sha,$bytes,...$keys]);
     $pdo->exec("UPDATE ac_creator_video_jobs SET claimed_at=UTC_TIMESTAMP()-INTERVAL 31 MINUTE WHERE id={$jobId2}");
+    $staleMonitor=(new CreatorVideoWorkerMonitor($root,$pdo))->report();
+    $check($staleMonitor['stale_processing_jobs']===1&&$staleMonitor['manual_attention_required'],
+        'Only an old actively processing attempt is flagged as a stale worker claim');
     $partial=$root.'/storage/pro-video-work/'.$keys[0].'.mp4';file_put_contents($partial,'retained-partial');chmod($partial,0600);
     (new CreatorVideoProcessor($root,$pdo,$queue))->recoverStale($jobId2,7);
     $stale=$pdo->query("SELECT j.status AS job_status,a.status AS attempt_status

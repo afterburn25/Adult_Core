@@ -241,9 +241,16 @@ final class Layout
         if ($role!=='moderator') {
         $nav .= '<div class="sidebar-group-label pro-feature-label">PRO FEATURES</div>';
         foreach (['Video streaming', 'Live broadcasts', 'Real-time chat', 'Video processing', 'External media storage', 'Purchased video downloads'] as $proFeature) {
+            if ($proFeature==='Video processing' && $edition==='pro') {
+                $active=$currentPath==='/admin/pro-video-worker';
+                $nav .= '<a class="admin-nav-link'.($active?' is-current':'').'" href="/admin/pro-video-worker"'
+                    .($active?' aria-current="page"':'').'>'.self::icon('settings').'<span>Video processing</span></a>';
+                continue;
+            }
             if ($proFeature==='External media storage' && $edition==='pro') {
-                $nav .= '<a class="admin-nav-link" href="/admin/pro-media-storage"'
-                    .($currentPath==='/admin/pro-media-storage'?' aria-current="page"':'').'>'.self::icon('puzzle').'<span>External media storage</span></a>';
+                $active=$currentPath==='/admin/pro-media-storage';
+                $nav .= '<a class="admin-nav-link'.($active?' is-current':'').'" href="/admin/pro-media-storage"'
+                    .($active?' aria-current="page"':'').'>'.self::icon('puzzle').'<span>External media storage</span></a>';
                 continue;
             }
             $nav .= '<div class="admin-nav-link pro-feature-locked" aria-disabled="true">'

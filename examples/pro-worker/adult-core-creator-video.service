@@ -4,6 +4,8 @@ Documentation=file:/srv/adult-core/docs/CREATOR_VIDEO_WORKER.md
 After=network-online.target mariadb.service
 Wants=network-online.target
 ConditionPathExists=!/srv/adult-core/storage/.creator-video-worker-drain.json
+StartLimitIntervalSec=10min
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
@@ -13,6 +15,11 @@ WorkingDirectory=/srv/adult-core
 ExecStart=/usr/bin/php /srv/adult-core/scripts/process-creator-video.php --once
 UMask=0077
 TimeoutStartSec=15min
+Restart=on-failure
+RestartSec=15s
+SyslogIdentifier=adult-core-creator-video
+StandardOutput=journal
+StandardError=journal
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes

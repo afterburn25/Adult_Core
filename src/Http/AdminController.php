@@ -167,6 +167,10 @@ final class AdminController
             (new ProMediaStorageController($this->root))->handle($method,$admin);
             return;
         }
+        if ($path === '/admin/pro-video-worker') {
+            (new ProVideoWorkerController($this->root))->handle($method,$admin);
+            return;
+        }
         if ($path === '/admin/health') {
             (new HealthController($this->root))->handle($method, $admin);
             return;

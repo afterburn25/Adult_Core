@@ -267,6 +267,11 @@ def main():
                    code==422 and 'Invalid diagnostics format' in bad_health_format)
             code, _=req('/admin/health',{'csrf':brand_csrf.group(1)})
             ensure('Read-only local health refuses POST',code==405)
+            code, pro_worker=req('/admin/pro-video-worker')
+            ensure('Lite installation exposes no Pro worker diagnostics or operational data',
+                   code==403 and 'require a Pro license' in pro_worker
+                   and '.creator-video-worker-status.json' not in pro_worker
+                   and 'adult-core-pro-video-worker-diagnostics-v1' not in pro_worker)
             code, work_dashboard=req('/admin')
             ensure('Owner dashboard reflects only local safe work counters after site setup',
                    code==200 and 'Local work overview' in work_dashboard

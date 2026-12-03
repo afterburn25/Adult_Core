@@ -1,3 +1,9 @@
+## Gate 6 worker monitoring implementation; real VPS acceptance still absent — 2026-12-03
+
+The cooperating creator-video processor now writes an HMAC-authenticated, root-bound and monotonically sequenced local heartbeat/outcome record before and after each invocation. A Pro-only manager page and redacted JSON export report recent activity, retained consecutive failures, lock/drain state, bounded queue counts, stale claims and pending scan/review work without exposing job IDs, paths, credentials or media identity. The systemd template adds bounded `Restart=on-failure` and journald output, and read-only lifecycle status no longer creates its lock file. Repository tests prove tamper refusal and MySQL summary behavior only. No actual VPS service, centralized alert, crash/forced-stop exercise, load/soak result, independent FFmpeg review or external worker/database quiescence evidence exists. Gate 6 and all ten commercial gates remain OPEN.
+
+---
+
 ## 1.0.0-beta.1 private staging packages do not close a gate — 2026-12-02
 
 The installable universal full package and authenticated runtime-only upgrade package are being assembled to collect private staging evidence. The first owner-dispatched draft run authenticated and fetched back all 16 assets but failed its final GitHub draft-ID lookup, so it is retained only as failed, unpublished evidence and closes no gate. A corrected successor carries the exact numeric release ID from creation through final resource verification and must use a new commit-qualified draft rather than replace that attempt. Package version, hashes, signatures, exact source commit and release-set record improve candidate custody only. All ten gates remain open; `production_ready`, `owner_authorized` and `publication_authorized` remain false until the existing evidence, independent-review and explicit owner-authorization requirements are genuinely satisfied.
