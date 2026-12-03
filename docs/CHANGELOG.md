@@ -1,3 +1,12 @@
+## Byte-preserving beta.1 Actions export — 2026-12-03
+
+- Added an owner-only, read-only workflow that retrieves the 16 verified assets from immutable unpublished draft release `466750827` by fixed numeric asset IDs.
+- Required the exact source commit, tag, draft/prerelease state, asset names, byte sizes, aggregate checksums and detached-signature release set before any Actions artifact is uploaded.
+- Exported the untouched full ZIP, upgrade ZIP and verification files separately with finite retention; no package is rebuilt or resigned, no signing key is read, and no release is mutated or published.
+- This is preservation and transport only. It closes no commercial gate; all ten remain open.
+
+---
+
 ## 1.0.0-beta.1 private staging candidate — 2026-12-02
 
 - Assigned the first installable Adult Core beta version without claiming stable 1.0 or closing any commercial gate.

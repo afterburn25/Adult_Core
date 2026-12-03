@@ -6,6 +6,8 @@ The package must be built from a clean exact commit and privately signed outside
 
 The first owner-dispatched exact-main attempt, Actions run `46943284154`, created the unpublished draft `v1.0.0-beta.1-private-staging-845356dcba96`. Its full and upgrade archives, detached manifests, signatures, release-set evidence, documentation and checksum inventory all uploaded; all 16 downloaded bytes matched their source files, every aggregate checksum passed, and the complete signed set reverified. The run nevertheless remains **failed** because its final metadata check tried to rediscover the draft through the release-list endpoint, which returned no draft ID. The correction carries the numeric release ID directly from the successful create response, verifies that exact resource and its 16 uploaded assets, and uses a successor commit-qualified draft instead of replacing or reusing the failed draft.
 
+The corrected owner-dispatched run `46947259086` succeeded at source commit `0ec191a5e000bf64c9d8f61022ecfc16412d834b` and preserved the verified 16-asset set in unpublished draft release `466750827`. The `Export preserved 1.0.0-beta.1 release` workflow retrieves that exact draft by numeric release and asset IDs, rechecks names, sizes, aggregate checksums and detached signatures, and uploads the unchanged files as three retained Actions artifacts. It has read-only contents permission and no access to the private signing key; it does not rebuild, resign, deploy, publish or mutate the release. Record each successful export's run and artifact IDs in the external handoff because Actions retention is finite. This preservation activity closes no commercial gate; the matrix remains 0/10.
+
 ---
 
 ## Authenticated commercial candidate handoff — 2026-12-02

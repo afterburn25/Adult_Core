@@ -2,6 +2,8 @@
 
 The immediate release deliverable is an authenticated universal full-install ZIP and runtime-only upgrade ZIP for private owner staging. The beta preserves six Adult Core licensing contracts and exists to gather real installation, upgrade, monthly/annual lifecycle, host and recovery evidence. It is not stable 1.0, production authorization, or a substitute for the ten commercial gate receipts.
 
+For controlled retrieval, the owner-only export workflow downloads the 16 existing assets from immutable draft release `466750827`, verifies the recorded asset identities, aggregate checksums and signed release set, and exposes the unchanged bytes as retained Actions artifacts. This is distribution of the preserved beta only: it performs no build, signing, deployment or publication and advances no commercial gate.
+
 After both Adult Core and Cajun Web Pro staging packages are installed and verified, resume genuine Gate 1 licensing/merchant closure and Gate 2 hosting acceptance. All unrelated open gates and external dependencies remain visible and unchanged.
 
 ---
