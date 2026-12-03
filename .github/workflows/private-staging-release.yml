@@ -14,6 +14,7 @@ on:
       - scripts/sign-release-set.php
       - scripts/verify-release-set.php
       - scripts/verify-signed-release-set.php
+      - .github/scripts/export-preserved-beta1-assets.sh
       - scripts/release-matrix.php
       - tests/release_distribution_tests.php
       - tests/upgrade_distribution_tests.php
@@ -21,6 +22,7 @@ on:
       - docs/STAGING_INSTALL_1.0.0-BETA.1.md
       - docs/STAGING_UPGRADE_1.0.0-BETA.1.md
       - .github/workflows/private-staging-release.yml
+      - .github/workflows/export-private-staging-beta1.yml
   workflow_dispatch:
     inputs:
       exact_main_commit:
@@ -55,6 +57,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(cat VERSION)" = '1.0.0-beta.1'
+          bash -n .github/scripts/export-preserved-beta1-assets.sh
           php tests/release_distribution_tests.php
           php tests/upgrade_distribution_tests.php
           php tests/release_matrix_tests.php
