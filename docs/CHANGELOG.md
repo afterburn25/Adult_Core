@@ -1,3 +1,11 @@
+## 1.0.0-beta.4 web-install staging preparation — 2026-12-04
+
+- Advanced the private candidate after the merged guided-installer milestone and bound beta.4 release/install/upgrade documents plus installer assets into distribution checks.
+- Removed GitHub workflows, development tests, agent instructions, Composer metadata and repository ignore files from the customer installation ZIP inventory.
+- The owner-only workflow will create a new commit-qualified unpublished draft, fetch back/reverify all assets and export full/upgrade/verification artifacts. Earlier betas remain preserved; all gates remain open.
+
+---
+
 ## Task-oriented member account dashboard — 2026-12-04
 
 - Replaced the flat member home link list with clear account/email/profile status cards, guarded task navigation and organized membership/billing history.

@@ -1,3 +1,9 @@
+## 1.0.0-beta.4 guided web-install package — release preparation
+
+Build beta.4 only from accepted exact main after the installer PR and full Actions pass. The customer full ZIP must omit workflows/tests and other repository-only metadata; the signed upgrade remains the established runtime subset. Keep the new GitHub draft unpublished and reverify every uploaded byte before exporting private artifacts. Real Lite cPanel and Pro VPS install/persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.
+
+---
+
 ## Member account usability — beta.5 development
 
 The member home now presents task-oriented local state, privacy-safe account actions and read-only membership/billing history without changing the authorization predicates behind private libraries or media. Focused local tests pass, and the disposable installed HTTP/Chromium suite now verifies the dashboard at 320, 390, 768 and 1280 pixels and captures private screenshot evidence. Qualifying beta.5 still requires exact-main Actions, review/merge, real-host/browser/accessibility acceptance and signed web install/upgrade packages. Gate 8 and all ten commercial gates remain OPEN.

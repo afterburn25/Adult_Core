@@ -116,13 +116,14 @@ try {
         'src/Verification/VerificationRegistry.php','src/Support/ExternalIntegrationHealth.php','src/Verification/PerformerConsentScopeSchema.php',
         'src/Verification/PerformerConsentScope.php','docs/PERFORMER_CONSENT_SCOPE.md','src/Installer/InstallService.php',
         'scripts/internal/run-disposable-migration-protocol.php',
-        'src/Capability/PublicRootSafety.php','src/Design/ThemeStarterLayouts.php','public/.htaccess',
+        'src/Capability/PublicRootSafety.php','src/Design/ThemeStarterLayouts.php','public/assets/install-wizard.js',
+        'src/Installer/InstallInput.php','public/.htaccess',
         'docs/WORKSTREAM_ACCEPTANCE.md','docs/COMMERCIAL_ACCEPTANCE_SET.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
         'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md','docs/RELEASE_NOTES_1.0_RC.md',
-        'docs/RELEASE_NOTES_1.0.0-BETA.3.md','docs/STAGING_INSTALL_1.0.0-BETA.3.md',
-        'docs/STAGING_UPGRADE_1.0.0-BETA.3.md',
+        'docs/RELEASE_NOTES_1.0.0-BETA.4.md','docs/STAGING_INSTALL_1.0.0-BETA.4.md',
+        'docs/STAGING_UPGRADE_1.0.0-BETA.4.md',
         'SOURCE_COMMIT','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);
@@ -133,6 +134,11 @@ try {
         'config/license.php','config/database.php','config/verification.php','config/media-scan.php','config/creator-video-scan.php','config/payment-adapter.php','config/pro-media-storage.json','config/purchase-delivery.json',
     ] as $secret) {
         $check($zip->locateName($secret)===false,'No private customer file '.$secret);
+    }
+    foreach (['tests/run.php','.github/workflows/php-tests.yml','AGENTS.md','composer.json','.gitignore',
+        'scripts/build-release.php','scripts/build-upgrade-release.php','scripts/sign-source-release.php',
+        'scripts/sign-release-set.php','scripts/verify-signed-release-set.php'] as $developerFile) {
+        $check($zip->locateName($developerFile)===false,'No developer-only repository file '.$developerFile);
     }
     $check($zip->numFiles>50,'Source ZIP is not an empty/degenerated archive');
     $zip->close();
