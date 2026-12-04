@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Authorized private-library pagination — development
+
+The member library now uses bounded descending-ID keyset pages after applying the complete current entitlement policy to every candidate. Each page exposes at most 24 authorized titles; its next cursor comes from the final authorized row, while unauthorized IDs, titles and candidate counts never enter HTML. Newer unauthorized rows cannot crowd an older entitled gallery out of navigation, invalid cursors return a neutral client error, and every gallery/detail/media request still performs its independent authorization checks. This is local member-experience implementation, not provider, payment, hosting or Gate 8 acceptance; all ten commercial gates remain open.
+
+---
+
 ## Signed ten-gate commercial acceptance set — development
 
 `scripts/derive-commercial-candidate.php` verifies the complete signed release set and deterministically derives the only candidate JSON reviewers should sign. `scripts/verify-commercial-release-candidate.php` then authenticates the source/install ZIP, upgrade ZIP, manifests, publisher signature, signed zero-open matrix and all ten private policy-pinned reviewer receipts in one fail-closed operation. The lower-level `verify-commercial-acceptance.php` remains available for receipt-set review. Gate 10's certifier is necessarily independent of every prior reviewer, the publisher and the policy authority. A verified set can report readiness for an explicit owner decision but always keeps owner, publication and production authorization false.

@@ -229,15 +229,23 @@ final class MemberController
                 if ($method !== 'GET') { $this->denyMethod('GET'); return; }
                 $member = $this->member($accounts);
                 if ($member === null) { $this->redirect('/members/login'); return; }
+                $beforeRaw=$_GET['before'] ?? null;
+                if ($beforeRaw !== null && (!is_string($beforeRaw)
+                    || preg_match('/^[1-9][0-9]{0,17}$/D',$beforeRaw)!==1)) {
+                    $this->view(422,'Invalid library link',
+                        '<p>The private-library page link is invalid. <a href="/members/library">Return to the newest approved content</a>.</p>');
+                    return;
+                }
+                $before=is_string($beforeRaw)?(int)$beforeRaw:null;
                 $licensed=(new LicenseManager($this->root))->config();
                 $purchasesEnabled=$this->verifiedPurchaseProvider!==null
                     &&($licensed['edition']??null)==='pro';
                 $library = (new MemberLibrary($pdo,$purchasesEnabled,false,
-                    $this->verifiedPurchaseProvider))->visible((int)$member['id']);
+                    $this->verifiedPurchaseProvider))->page((int)$member['id'],$before);
                 $this->view(200, 'Private member library',
                     '<p>Only approved content authorized for your account appears here. '
                     . 'Unverified or unpublished content is never listed.</p>'
-                    . MemberLibrary::render($library,$purchasesEnabled)
+                    . MemberLibrary::render($library['items'],$purchasesEnabled,$library['next'],$before!==null)
                     . '<p><a href="/members">Back to your account</a></p>');
                 return;
             }

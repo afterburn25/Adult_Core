@@ -138,6 +138,23 @@ claim(!str_contains($escapedLibrary,'<script>') && str_contains($escapedLibrary,
     && str_contains($escapedLibrary,'href="/members/library/12"')
     && !str_contains($escapedLibrary,'/media/'),
     'Private library escapes titles and links only to guarded gallery details');
+$pagedLibrary=MemberLibrary::render(
+    [['id'=>42,'title'=>'Older authorized item','visibility'=>'members']],false,42,true
+);
+claim(str_contains($pagedLibrary,'href="/members/library?before=42"')
+    && str_contains($pagedLibrary,'href="/members/library">Newest approved content</a>')
+    && str_contains($pagedLibrary,'aria-label="Private library pages"'),
+    'Private library renders bounded older/newest keyset navigation');
+$emptyOlderLibrary=MemberLibrary::render([],false,null,true);
+claim(str_contains($emptyOlderLibrary,'No older approved content')
+    && str_contains($emptyOlderLibrary,'href="/members/library"'),
+    'Empty older library pages provide a neutral newest-page return');
+try {
+    MemberLibrary::render([],false,0);
+    throw new RuntimeException('Invalid private library render cursor accepted.');
+} catch (RuntimeException $e) {
+    if ($e->getMessage()==='Invalid private library render cursor accepted.') throw $e;
+}
 $detailPage=MemberLibrary::renderDetail([
     'id'=>12,'title'=>'<img src=x onerror=alert(1)>','visibility'=>'paid',
     'media'=>[

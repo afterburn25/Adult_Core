@@ -1,3 +1,11 @@
+## Authorized private member-library pagination — 2026-12-04
+
+- Added bounded descending-ID keyset pages that retain a candidate only after the existing member, email, age, performer-consent, moderation, payment and content-state checks authorize it.
+- Added strict neutral cursor handling plus older/newest navigation derived only from displayed authorized IDs; unauthorized titles, IDs and candidate counts never enter the response.
+- Added focused rendering/refusal checks, disposable database traversal with 260 newer unauthorized rows and installed HTTP page traversal across 30 authorized rows. This is local UX evidence only; Gate 8 and all ten commercial gates remain open for real-host, provider, accessibility, browser and independent acceptance.
+
+---
+
 ## Encrypted S3-compatible offsite backup vault — 2026-12-04
 
 - Added default-off owner-private S3-compatible backup configuration, pinned public-HTTPS SigV4 transport, conditional remote locking and streaming multipart upload for existing encrypted full-site archives.

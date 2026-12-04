@@ -1,3 +1,9 @@
+## Gate 8 authorized member-library pagination implemented; external acceptance absent — 2026-12-04
+
+The private member catalog now traverses bounded keyset pages only after complete current authorization of every retained row. Newer unauthorized candidates cannot hide an older entitled gallery or contribute a title, ID, count or page cursor; malformed cursors receive a neutral response and gallery/media routes still reauthorize independently. Disposable database and installed HTTP fixtures exercise multi-page traversal through adversarial unauthorized rows. No real Lite/Pro host, provider lifecycle, mobile/accessibility/cross-browser review or independent same-candidate acceptance exists. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 9 encrypted remote backup vault implemented; real-host recovery acceptance absent — 2026-12-04
 
 Lite and Pro installations now have a default-off S3-compatible vault for already encrypted `.acfull` archives. It performs public-HTTPS SigV4 transport, conditional site-scoped locking, multipart upload, complete-object retrieval and cryptographic/semantic re-verification before verified same-site rotation; a separate command retrieves and verifies an exact named archive for empty-target recovery. An installed list/get-only monitor fully retrieves the newest recognized same-site archive, verifies it and evaluates age from authenticated metadata without mutating the vault. Success atomically publishes an installation-authenticated private receipt, while Site Health reports only redacted local configuration/runtime and current-receipt state without contacting the provider. Disposable MinIO protocol acceptance is not an owner-approved offsite provider, real cPanel/VPS schedule/alert receipt, independent recovery drill, RPO/RTO result, immutable retention review, independent monitoring evidence or security/legal signoff. Gate 9 and all ten commercial gates remain OPEN.

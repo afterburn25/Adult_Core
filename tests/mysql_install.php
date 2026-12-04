@@ -2688,6 +2688,42 @@ try {
         throw new RuntimeException('Newer unauthorized catalog entries hid an entitled older gallery.');
     }
     $pdo->exec("DELETE FROM ac_content WHERE title LIKE 'Unentitled noise %'");
+    // Authorized keyset pages must remain complete even when newer
+    // unauthorized candidates fill several scan batches. These disposable
+    // no-consent rows are navigation fixtures, not adult content or provider
+    // acceptance evidence.
+    $authorizedPage=$pdo->prepare("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES (?,'published','members','approved',0,0,UTC_TIMESTAMP())");
+    for($i=0;$i<30;$i++)$authorizedPage->execute([sprintf('Authorized page fixture %02d',$i)]);
+    $paginationNoise=$pdo->prepare("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES (?,'published','members','approved',1,1,UTC_TIMESTAMP())");
+    for($i=0;$i<260;$i++)$paginationNoise->execute([sprintf('Pagination noise %03d',$i)]);
+    $firstLibraryPage=$library->page((int)$member['id'],null,24);
+    if(count($firstLibraryPage['items'])!==24||!is_int($firstLibraryPage['next'])
+        ||$firstLibraryPage['next']<1
+        ||$firstLibraryPage['items'][0]['title']!=='Authorized page fixture 29'
+        ||array_filter(array_column($firstLibraryPage['items'],'title'),
+            static fn(string $title):bool=>str_starts_with($title,'Pagination noise '))!==[]) {
+        throw new RuntimeException('First authorized private-library page was incomplete or leaked candidates.');
+    }
+    $secondLibraryPage=$library->page((int)$member['id'],$firstLibraryPage['next'],24);
+    $pagedIds=array_merge(array_column($firstLibraryPage['items'],'id'),array_column($secondLibraryPage['items'],'id'));
+    if(count($secondLibraryPage['items'])!==7||$secondLibraryPage['next']!==null
+        ||count(array_unique($pagedIds))!==31||!in_array($contentId,$pagedIds,true)
+        ||array_filter(array_column($secondLibraryPage['items'],'title'),
+            static fn(string $title):bool=>str_starts_with($title,'Pagination noise '))!==[]) {
+        throw new RuntimeException('Older authorized private-library page was incomplete or leaked candidates.');
+    }
+    try{
+        $library->page((int)$member['id'],0,24);
+        throw new RuntimeException('Invalid private-library cursor accepted.');
+    }catch(RuntimeException $e){
+        if($e->getMessage()==='Invalid private-library cursor accepted.')throw $e;
+    }
+    $pdo->exec("DELETE FROM ac_content WHERE title LIKE 'Pagination noise %'");
+    $pdo->exec("DELETE FROM ac_content WHERE title LIKE 'Authorized page fixture %'");
     // Private gallery details independently recheck user entitlement and
     // include only approved, allowlisted image records (never storage keys).
     if ($library->detail((int)$member['id'], $contentId)['title'] !== 'Fixture gallery'

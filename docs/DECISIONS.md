@@ -1,3 +1,11 @@
+## Decision: paginate only after private entitlement authorization — 2026-12-04
+
+Candidate content order cannot be used directly as a member catalog because newer unauthorized rows could hide older entitled galleries, while counts or cursors derived from those candidates would disclose private inventory. The library therefore scans bounded descending-ID batches and applies the complete current entitlement predicate before retaining an ID, title or visibility. It requests one additional authorized record solely to establish that an older authorized page exists, discards that record from the current response and uses the final displayed authorized ID as the next keyset cursor. A cursor is only a position hint: every later page, detail and media request repeats current authorization, so revocation between requests fails closed.
+
+The public query accepts only a bounded canonical positive integer and malformed or array input returns a neutral 422 without catalog data. This does not disclose unauthorized candidate counts, add a payment or verification grant, weaken uniform detail denial or establish real-host/browser/accessibility acceptance. Gate 8 and all ten commercial gates remain open.
+
+---
+
 ## Decision: derive backup health from a fully verified authenticated archive — 2026-12-04
 
 Provider list metadata, an upload filename and a scheduler's last-run flag cannot establish backup freshness or recoverability. The installed monitor therefore performs only ListObjectsV2 and GetObject, selects the lexically newest strictly named object in the current site's opaque prefix, retrieves all bytes into an owner-only temporary file, and reuses the complete archive verifier. It accepts age only from the authenticated archive `created_at` field and fails closed on missing, corrupt, unreadable, implausibly future or stale state. It never takes the mutation lock or sends PUT, POST or DELETE.
