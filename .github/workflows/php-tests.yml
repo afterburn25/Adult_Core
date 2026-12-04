@@ -216,6 +216,8 @@ jobs:
         run: php tests/backup_vault_tests.php
       - name: Encrypted S3-compatible offsite vault signing, rotation and verified retrieval
         run: php tests/s3_backup_vault_tests.php
+      - name: Authenticated redacted remote backup monitor receipt
+        run: php tests/remote_backup_monitor_receipt_tests.php
       - name: Shared UI design system and escaping tests
         run: php tests/ui_tests.php
       - name: Visual Design Studio safety tests
