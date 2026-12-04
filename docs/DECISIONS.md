@@ -1,3 +1,11 @@
+## Decision: keep prior worker units in explicit durable custody — 2026-12-04
+
+An update that validates successfully can still fail after reactivation, so invocation-local `/tmp` copies are not an adequate rollback boundary. Before either installed worker unit changes, the deployment command now creates one fixed root-owned mode-0700 custody directory outside the application tree, stores the exact prior pair mode 0600, binds it to the canonical app root and service identity with SHA-256 metadata, fsyncs every file/directory and revalidates the complete inventory. A second update, first install or damaged snapshot fails closed rather than replacing evidence.
+
+Rollback remains an explicit root operation under the same disabled/inactive supervision and authenticated local drain required by update. It restores both files as one reviewed operation, reloads systemd, compares exact bytes and leaves reactivation separate. Accepting the new units is also explicit: only the active exact current templates with a removed drain marker may retire custody. These local controls do not stop independent database/remote writers, prove storage power-loss behavior, attest journal/heartbeat results or substitute for an owner-approved VPS exercise and independent Gate 6 review.
+
+---
+
 ## Decision: advance beta.2 without mutating beta.1 — 2026-12-03
 
 Substantial installed implementation has merged since the first private beta, so the next evidence vehicle is `1.0.0-beta.2`. Its packages are built and signed only from an accepted exact-main commit into a new commit-qualified unpublished draft. The workflow must fetch back and reverify all draft assets before exporting the two ZIPs and public verification material as private finite-retention Actions artifacts.
