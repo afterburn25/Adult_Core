@@ -6,20 +6,37 @@ namespace AdultCore\Member;
 
 use RuntimeException;
 
-/** Opt-in PHP mail transport for compatible shared hosts; SMTP API integration is future work. */
+/** Opt-in PHP mail or authenticated SMTP delivery for independently hosted sites. */
 final class EmailDelivery
 {
     public static function loadConfig(string $root): ?array
     {
         $path=$root.'/config/email.php';
         if (!is_file($path) || is_link($path)) return null;
+        $before=@lstat($path);
+        if (!is_array($before) || ($before['nlink']??0)!==1
+            || ($before['size']??0)<1 || ($before['size']??0)>32768) {
+            throw new RuntimeException('Private email configuration is unsafe.');
+        }
         $config=require $path;
+        clearstatcache(true,$path);
+        $after=@lstat($path);
+        foreach (['dev','ino','size','mtime','ctime','nlink'] as $field) {
+            if (!is_array($after) || ($after[$field]??null)!==($before[$field]??null)) {
+                throw new RuntimeException('Private email configuration changed while loading.');
+            }
+        }
         if (!is_array($config) || ($config['enabled']??false)!==true) return null;
         self::validateConfig($config);
+        if (($config['transport']??'mail')==='smtp'
+            && is_string($config['smtp']['username']??null)
+            && DIRECTORY_SEPARATOR==='/' && ((int)@fileperms($path)&0077)!==0) {
+            throw new RuntimeException('Authenticated SMTP configuration must be owner-readable only.');
+        }
         return $config;
     }
 
-    /** Validates a fixed HTTPS origin, not a request-supplied Host header. */
+    /** Validates a fixed HTTPS origin and bounded private transport settings. */
     public static function validateConfig(array $config): void
     {
         $from=$config['from']??null;
@@ -36,6 +53,54 @@ final class EmailDelivery
             || isset($parts['port']) || isset($parts['path']) || rtrim($base,'/')!==$base) {
             throw new RuntimeException('Email base URL must be an HTTPS origin without a path.');
         }
+        $transport=$config['transport']??'mail';
+        if (!is_string($transport) || !in_array($transport,['mail','smtp'],true)) {
+            throw new RuntimeException('Unsupported email transport.');
+        }
+        if ($transport==='mail') return;
+        $smtp=$config['smtp']??null;
+        if (!is_array($smtp)) throw new RuntimeException('SMTP configuration is missing.');
+        $host=$smtp['host']??null;$port=$smtp['port']??null;
+        $encryption=$smtp['encryption']??null;$timeout=$smtp['timeout']??10;
+        if (!is_string($host) || !self::validHost($host)
+            || !is_int($port) || $port<1 || $port>65535
+            || !is_string($encryption) || !in_array($encryption,['tls','starttls','none'],true)
+            || !is_int($timeout) || $timeout<1 || $timeout>30) {
+            throw new RuntimeException('Invalid SMTP endpoint configuration.');
+        }
+        if ($encryption==='none' && !self::loopbackHost($host)) {
+            throw new RuntimeException('Unencrypted SMTP is allowed only for a local loopback relay.');
+        }
+        $username=$smtp['username']??null;$password=$smtp['password']??null;
+        if (($username===null)!==($password===null)) {
+            throw new RuntimeException('SMTP username and password must be configured together.');
+        }
+        if ($username!==null && (!is_string($username) || $username==='' || strlen($username)>190
+            || preg_match('/[\x00-\x1f\x7f]/',$username)
+            || !is_string($password) || $password==='' || strlen($password)>1024
+            || preg_match('/[\r\n\0]/',$password))) {
+            throw new RuntimeException('Invalid SMTP authentication configuration.');
+        }
+    }
+
+    /** @param array<string,mixed> $config */
+    public static function transport(array $config): string
+    {
+        self::validateConfig($config);
+        return (string)($config['transport']??'mail');
+    }
+
+    /** A local readiness predicate. It does not connect or certify delivery. */
+    public static function runtimeAvailable(array $config): bool
+    {
+        try {
+            $transport=self::transport($config);
+            return $transport==='mail'
+                ? function_exists('mail')
+                : function_exists('stream_socket_client') && extension_loaded('openssl');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /** Neutral account recovery message; no passwords or adult-site branding. */
@@ -45,11 +110,9 @@ final class EmailDelivery
         if (filter_var($recipient,FILTER_VALIDATE_EMAIL) === false || preg_match('/[\r\n]/',$recipient)
             || !preg_match('/^[a-f0-9]{64}$/D',$token)) throw new RuntimeException('Invalid email delivery request.');
         $url=$config['base_url'].'/members/recover/reset?token='.$token;
-        $headers=['From: '.$config['from'],'Content-Type: text/plain; charset=UTF-8','Auto-Submitted: auto-generated'];
-        return mail($recipient, 'Account password reset',
+        return self::deliver($recipient,'Account password reset',
             "You requested a password reset. Open the following one-time link:\n\n".$url
-            ."\n\nThe link expires after 30 minutes. If you did not request it, ignore this message.\n",
-            implode("\r\n",$headers));
+            ."\n\nThe link expires after 30 minutes. If you did not request it, ignore this message.\n",$config);
     }
 
     public static function send(string $recipient, string $token, array $config): bool
@@ -59,9 +122,45 @@ final class EmailDelivery
             || !preg_match('/^[a-f0-9]{64}$/D',$token)) throw new RuntimeException('Invalid email delivery request.');
         $url=$config['base_url'].'/members/email/confirm?token='.$token;
         // The message uses deliberately neutral copy to protect account privacy.
-        $headers=['From: '.$config['from'],'Content-Type: text/plain; charset=UTF-8', 'Auto-Submitted: auto-generated'];
-        return mail($recipient,'Confirm your account',"Confirm ownership of this email address using this one-time link:\n\n"
-            .$url."\n\nThe link expires after 30 minutes. If you did not request it, ignore this message.\n",
-            implode("\r\n",$headers));
+        return self::deliver($recipient,'Confirm your account',
+            "Confirm ownership of this email address using this one-time link:\n\n".$url
+            ."\n\nThe link expires after 30 minutes. If you did not request it, ignore this message.\n",$config);
+    }
+
+    /** Sends only to the signed-in administrator selected by the controller. */
+    public static function sendDiagnostic(string $recipient,array $config): bool
+    {
+        self::validateConfig($config);
+        return self::deliver($recipient,'Adult Core email delivery test',
+            "This neutral message was requested from the installed Adult Core administrator email diagnostics.\n\n"
+            ."Transport acceptance does not guarantee inbox delivery or provider approval.\n",$config);
+    }
+
+    private static function deliver(string $recipient,string $subject,string $body,array $config): bool
+    {
+        self::validateConfig($config);
+        if (filter_var($recipient,FILTER_VALIDATE_EMAIL)===false || preg_match('/[\r\n]/',$recipient)) {
+            throw new RuntimeException('Invalid email delivery request.');
+        }
+        if (($config['transport']??'mail')==='smtp') {
+            return (new SmtpTransport($config))->send($recipient,$subject,$body);
+        }
+        if (!function_exists('mail')) throw new RuntimeException('PHP mail transport is unavailable.');
+        $headers=['From: '.$config['from'],'Content-Type: text/plain; charset=UTF-8','Auto-Submitted: auto-generated'];
+        return mail($recipient,$subject,$body,implode("\r\n",$headers));
+    }
+
+    private static function validHost(string $host): bool
+    {
+        if ($host==='' || strlen($host)>253 || preg_match('/[\x00-\x20\x7f]/',$host)) return false;
+        if (filter_var($host,FILTER_VALIDATE_IP)!==false) return true;
+        if (preg_match('/[\/:@\[\]]/',$host)) return false;
+        return filter_var('https://'.$host,FILTER_VALIDATE_URL)!==false
+            && preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i',$host)===1;
+    }
+
+    private static function loopbackHost(string $host): bool
+    {
+        return in_array(strtolower($host),['localhost','127.0.0.1','::1'],true);
     }
 }

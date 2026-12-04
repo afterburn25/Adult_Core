@@ -17,11 +17,13 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from package_http_acceptance import exercise_packages
+from smtp_delivery_integration import Server as SmtpServer, State as SmtpState
 
 SOURCE = pathlib.Path(__file__).resolve().parents[1]
 # Disposable CI hosts can take several seconds to apply 20+ additive schema
@@ -42,10 +44,25 @@ def main():
         shutil.copytree(SOURCE, root)
         php_fixture = ['php', 'tests/mysql_http_fixture.php']
         server = None
+        smtp_server = None
+        smtp_thread = None
         setup_started = False
         try:
             setup_started = True
             subprocess.check_call(php_fixture + ['setup'], cwd=root)
+            smtp_state = SmtpState()
+            smtp_server = SmtpServer(('127.0.0.1', 0), smtp_state)
+            smtp_thread = threading.Thread(target=smtp_server.serve_forever, daemon=True)
+            smtp_thread.start()
+            smtp_port = smtp_server.server_address[1]
+            email_config = root / 'config' / 'email.php'
+            email_config.write_text(
+                "<?php return ['enabled'=>true,'base_url'=>'https://members.example.test',"
+                "'from'=>'accounts@example.test','transport'=>'smtp','smtp'=>["
+                f"'host'=>'127.0.0.1','port'=>{smtp_port},'encryption'=>'none',"
+                "'username'=>'fixture-user','password'=>'fixture-password','timeout'=>3]];",
+                encoding='utf-8')
+            email_config.chmod(0o600)
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
                 port = sock.getsockname()[1]
@@ -87,6 +104,18 @@ def main():
                     raise AssertionError(label)
                 checks += 1
 
+            def wait_for_email(fragment, start=0):
+                deadline = time.time() + 3
+                while time.time() < deadline:
+                    with smtp_state.lock:
+                        messages = list(smtp_state.messages[start:])
+                    for item in messages:
+                        body = item[2].decode('utf-8', errors='replace')
+                        if fragment in body:
+                            return body
+                    time.sleep(0.02)
+                raise AssertionError('Timed out waiting for disposable SMTP message: ' + fragment)
+
             code, body = req('/admin')
             ensure('Anonymous admin access must redirect', code == 302)
             code, body = req('/admin/login')
@@ -127,6 +156,32 @@ def main():
             code, body = req('/admin')
             ensure('Dashboard loads authenticated', code == 200 and 'HTTP Fixture &lt;script&gt;alert(1)&lt;/script&gt;' in body and '<script>alert(1)</script>' not in body)
             ensure('Edition visible', 'LITE' in body)
+            code, email_admin = req('/admin/email')
+            email_admin_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"', email_admin)
+            ensure('Owner sees credential-redacted installed SMTP diagnostics',
+                   code == 200 and 'Email delivery' in email_admin
+                   and 'SMTP' in email_admin and 'Loopback-only local relay' in email_admin
+                   and 'Configured (credentials hidden)' in email_admin
+                   and '127.0.0.1' not in email_admin and 'fixture-user' not in email_admin
+                   and 'fixture-password' not in email_admin and email_admin_csrf is not None)
+            smtp_before = len(smtp_state.messages)
+            code, email_test = req('/admin/email', {'csrf': email_admin_csrf.group(1)})
+            ensure('CSRF-protected installed SMTP diagnostic reports transport acceptance only',
+                   code == 200 and 'transport accepted a neutral test message' in email_test
+                   and 'not certified' in email_test)
+            diagnostic_message = wait_for_email('Adult Core email delivery test', smtp_before)
+            ensure('Installed SMTP diagnostic sends only neutral content to signed-in owner',
+                   'To: owner@example.test' in diagnostic_message
+                   and '/members/' not in diagnostic_message
+                   and 'token=' not in diagnostic_message
+                   and 'password reset' not in diagnostic_message.lower()
+                   and 'confirm your account' not in diagnostic_message.lower()
+                   and 'fixture-password' not in diagnostic_message)
+            code, limited_email_test = req('/admin/email', {'csrf': email_admin_csrf.group(1)})
+            ensure('Installed email diagnostic is limited to one message per minute',
+                   code == 429 and 'Wait at least 60 seconds' in limited_email_test)
+            code, _ = req('/admin/email', {'csrf': 'invalid'})
+            ensure('Installed email diagnostic rejects invalid CSRF before transport use', code == 403)
             exercise_packages(root, port, opener, req, ensure)
             code, license_page = req('/admin/license')
             code, _, license_cache, _=req_binary('/admin/license')
@@ -256,9 +311,12 @@ def main():
                    and local_report.get('production_ready') is False
                    and isinstance(local_report.get('checks'),list)
                    and any(check.get('name')=='Member email delivery configuration'
-                           and check.get('pass') is False
+                           and check.get('pass') is True
                            for check in local_report.get('checks',[]))
-                   and 'sender@example.test' not in redacted_json
+                   and 'accounts@example.test' not in redacted_json
+                   and '127.0.0.1' not in redacted_json
+                   and 'fixture-user' not in redacted_json
+                   and 'fixture-password' not in redacted_json
                    and 'password_hash' not in redacted_json
                    and 'ABCD-EF12-3456-7890' not in redacted_json
                    and 'owner@example.test' not in redacted_json)
@@ -475,7 +533,7 @@ def main():
             })
             ensure('Moderator can stage a private-only content draft',code == 303)
             for forbidden in ('/admin/staff','/admin/tiers','/admin/upgrade','/admin/license',
-                              '/admin/pages','/admin/site','/admin/health','/admin/members/find','/admin/members/manage?id=1','/admin/packages','/admin/page/preview?id=1'):
+                              '/admin/pages','/admin/site','/admin/health','/admin/email','/admin/members/find','/admin/members/manage?id=1','/admin/packages','/admin/page/preview?id=1'):
                 code, _=mod_req(forbidden)
                 ensure('Moderator cannot enter privileged admin area '+forbidden,code == 403)
             package_registry = root / 'storage/packages/registry.json'
@@ -1367,8 +1425,15 @@ def main():
             code, registration = req('/join')
             join_token = re.search(r'name="csrf" value="([a-f0-9]{64})"', registration)
             ensure('Member join available after setup', code == 200 and join_token is not None)
+            smtp_before = len(smtp_state.messages)
             code, pending = req('/join', {'csrf': join_token.group(1), 'email': 'member@test.example', 'password': 'strong-example-member-password'})
             ensure('Signup remains pending', code == 200 and 'pending review' in pending)
+            confirmation_message = wait_for_email('/members/email/confirm?token=', smtp_before)
+            mailed_confirmation = re.search(r'/members/email/confirm\?token=([a-f0-9]{64})', confirmation_message)
+            ensure('Signup performs a real SMTP handoff using fixed configured HTTPS origin',
+                   mailed_confirmation is not None
+                   and 'https://members.example.test/members/email/confirm?token=' in confirmation_message
+                   and 'To: member@test.example' in confirmation_message)
             code, member_login = req('/members/login')
             code, _, member_login_cache, _=req_binary('/members/login')
             ensure('Login/session forms are never browser or proxy cacheable',
@@ -1406,7 +1471,7 @@ def main():
             code, result = req('/members/email', {'csrf': 'incorrect'})
             ensure('Email resend requires CSRF', code == 403)
             # Real browser email confirmation: GET preview must not consume token.
-            disposable_token = subprocess.check_output(php_fixture + ['issue-email'], cwd=root, text=True).strip()
+            disposable_token = mailed_confirmation.group(1)
             ensure('Fixture token is well-formed', re.fullmatch('[a-f0-9]{64}', disposable_token) is not None)
             code, preview = req('/members/email/confirm?token='+disposable_token)
             ensure('Confirmation GET only previews', code == 200 and 'Confirm email address' in preview)
@@ -2107,9 +2172,16 @@ def main():
             ensure('Recovery form and CSRF available', code == 200 and recover_csrf is not None)
             code, reply = req('/members/recover', {'csrf':recover_csrf.group(1),'email':'nobody@test.example'})
             ensure('Unknown email gets neutral response', code == 200 and 'If the address belongs' in reply)
+            smtp_before = len(smtp_state.messages)
             code, reply = req('/members/recover', {'csrf':recover_csrf.group(1),'email':'member@test.example'})
             ensure('Known email gets identical neutral response', code == 200 and 'If the address belongs' in reply)
-            reset_token = subprocess.check_output(php_fixture + ['issue-recovery'], cwd=root, text=True).strip()
+            recovery_message = wait_for_email('/members/recover/reset?token=', smtp_before)
+            mailed_recovery = re.search(r'/members/recover/reset\?token=([a-f0-9]{64})', recovery_message)
+            ensure('Known confirmed account performs neutral real SMTP recovery handoff',
+                   mailed_recovery is not None
+                   and 'https://members.example.test/members/recover/reset?token=' in recovery_message
+                   and 'To: member@test.example' in recovery_message)
+            reset_token = mailed_recovery.group(1)
             ensure('Fixture reset token well formed', re.fullmatch('[a-f0-9]{64}',reset_token) is not None)
             code, reset_form = req('/members/recover/reset?token='+reset_token)
             reset_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"', reset_form)
@@ -2937,6 +3009,11 @@ def main():
                 except subprocess.TimeoutExpired:
                     server.kill()
                     server.wait(timeout=3)
+            if smtp_server is not None:
+                smtp_server.shutdown()
+                smtp_server.server_close()
+            if smtp_thread is not None:
+                smtp_thread.join(timeout=2)
             if setup_started:
                 subprocess.check_call(php_fixture + ['cleanup'], cwd=root)
 

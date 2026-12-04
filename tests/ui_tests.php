@@ -83,6 +83,13 @@ uiCheck(str_contains($healthController,'adult-core-local-health-v1')
     && str_contains($healthController,'Content-Disposition: attachment')
     && str_contains($healthController,'Export redacted diagnostics'),
     'Owner local health export is explicitly noncertifying and data-only');
+$emailController=(string)file_get_contents(dirname(__DIR__).'/src/Http/EmailDeliveryController.php');
+uiCheck(str_contains($emailController,'/admin/email')
+    && str_contains($emailController,'signed-in administrator address')
+    && str_contains($emailController,'credentials hidden')
+    && str_contains($emailController,'one request per minute')
+    && !str_contains($emailController,"['password']"),
+    'Installed email diagnostics are owner-address-only, bounded and credential-redacted');
 uiCheck(\AdultCore\Support\SiteHealth::editionMatches('lite',['edition'=>'lite'])
     && \AdultCore\Support\SiteHealth::editionMatches('pro',['edition'=>'pro'])
     && !\AdultCore\Support\SiteHealth::editionMatches('lite',['edition'=>'pro'])
@@ -124,7 +131,9 @@ uiCheck(str_contains($admin, 'admin@example.test'), 'Real admin label');
 uiCheck(str_contains($admin, '>8</h3>'), 'Real account total rendered');
 uiCheck(str_contains($admin, 'payments, independent adult verification'), 'Not production-ready note visible');
 uiCheck(str_contains($admin, 'href="/admin/moderation"'), 'Moderation navigation');
-uiCheck(str_contains($admin, 'href="/admin/health"'), 'Owner sidebar links to local diagnostics');
+uiCheck(str_contains($admin, 'href="/admin/health"')
+    && str_contains($admin,'href="/admin/email"'),
+    'Owner sidebar links to local and email delivery diagnostics');
 $moderator=Layout::admin('Moderation','<p>Safe</p>','/admin/moderation',str_repeat('a',64),'lite','moderator');
 uiCheck(str_contains($moderator,'href="/admin/moderation"')
     && str_contains($moderator,'href="/admin/security"')
@@ -137,6 +146,7 @@ uiCheck(!str_contains($moderator,'href="/admin/creators"')
     && !str_contains($moderator,'href="/admin/packages"')
     && !str_contains($moderator,'href="/admin/setup"')
     && !str_contains($moderator,'href="/admin/health"')
+    && !str_contains($moderator,'href="/admin/email"')
     && !str_contains($moderator,'href="/admin/upgrade"'),
     'Moderator sidebar hides privileged business, license and site settings');
 uiCheck(!str_contains($moderator,'PRO FEATURES')

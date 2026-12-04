@@ -286,6 +286,8 @@ New authenticator MFA and recovery paths are implemented for review and CI, but 
 
 The member password-recovery security increment is implemented, but does NOT close the production email-deliverability, administrative MFA, compliance, payment, Pro-worker, backup/restore or hosting-certification gates. The release check must continue to refuse production 1.0.
 
+Configurable PHP `mail()` and authenticated SMTP delivery, credential-redacted installed diagnostics, and real loopback/HTTP integration coverage are implemented. This does **not** close Gate 8: acceptance still requires an owner-selected provider permitted for the intended service, real credentials, real cPanel/VPS TLS connectivity, SPF/DKIM/DMARC and bounce handling, inbox-placement checks, privacy/security review, and retained same-candidate evidence. Synthetic loopback SMTP is not external deliverability evidence.
+
 # Release gates — proposed versions 0.6 through 1.0
 
 **This is a development snapshot, NOT Adult_Core 1.0.** No user account, adult content or card processing should be launched from this code. `php scripts/release-check.php` intentionally exits nonzero until all production gates are closed.

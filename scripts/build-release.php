@@ -126,6 +126,7 @@ try {
         'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php',
         'src/Http/MemberSafetyController.php',
         'src/Support/SiteHealth.php','src/Http/HealthController.php',
+        'src/Member/EmailDelivery.php','src/Member/SmtpTransport.php','src/Http/EmailDeliveryController.php',
         'src/Support/OwnerWorkSummary.php',
         'src/Website/PageRepository.php','src/Website/PageRevisionSchema.php',
         'src/Website/PageNavigationSchema.php','src/Website/PageHistorySchema.php',

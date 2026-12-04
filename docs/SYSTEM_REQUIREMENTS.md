@@ -18,6 +18,6 @@ Pro requires every Lite requirement plus a controlled VPS environment with the v
 
 ## Browser and operational targets
 
-Current automated development evidence covers Chromium and Firefox paths. Safari, mobile/touch, keyboard-only, screen-reader, real device, and production CDN/proxy behavior remain acceptance work. Email delivery, identity/age/consent verification, media scanning, payments, licensing, object storage, and video delivery require separately approved providers and site-specific credentials; none are bundled.
+Current automated development evidence covers Chromium and Firefox paths. Safari, mobile/touch, keyboard-only, screen-reader, real device, and production CDN/proxy behavior remain acceptance work. Email can use host PHP `mail()` or outbound SMTP sockets with OpenSSL and a certificate-valid implicit-TLS/STARTTLS provider; unencrypted remote SMTP is refused. Email delivery, identity/age/consent verification, media scanning, payments, licensing, object storage, and video delivery require separately approved providers and site-specific credentials; none are bundled.
 
 The installer must be physically removed after successful installation. Until top-level `install/` is deleted, public and administrative routes remain locked. Never place the repository root under the public document root.

@@ -80,7 +80,7 @@ final class SiteHealth
         $add('Private folders',$private,
             'Private config and storage must be real writable directories, not symlinks.');
         $add('Member email delivery configuration',self::memberEmailConfigured($this->root),
-            'A valid private PHP mail configuration and enabled PHP mail() are required. '
+            'A valid private PHP mail or SMTP configuration and matching runtime support are required. '
             .'Configured does not mean email delivery has been tested or accepted by a provider.');
         $expected=realpath($this->root.'/public');
         $actual=$documentRoot===null?false:realpath($documentRoot);
@@ -152,7 +152,8 @@ final class SiteHealth
     public static function memberEmailConfigured(string $root): bool
     {
         try {
-            return function_exists('mail') && EmailDelivery::loadConfig($root)!==null;
+            $config=EmailDelivery::loadConfig($root);
+            return is_array($config) && EmailDelivery::runtimeAvailable($config);
         } catch (\Throwable) {
             return false;
         }

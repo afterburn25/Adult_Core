@@ -1005,3 +1005,8 @@ Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memor
 - Added m31 owner/admin-only evidence holds for creator-owned content, with one active hold per content record and retained release history.
 - Added an authenticated moderation surface, separate transition audits and a read-only inventory of local evidence blockers.
 - The assessment always denies erasure and does not implement file/record deletion, legal deadlines, appeals or jurisdiction policy. Signed database contract revision is 10; Gate 5 and all ten commercial gates remain open.
+## 2026-12-03 — configurable installed SMTP delivery (development)
+
+- Added a dependency-free bounded SMTP transport with AUTH PLAIN/LOGIN, certificate-verified implicit TLS or required STARTTLS, fixed-origin neutral messages, response/message limits and loopback-only plaintext relay. Existing `mail()` configuration remains backward compatible.
+- Added owner/admin **Email delivery** diagnostics with redacted configuration state and a CSRF-protected one-per-minute neutral test sent only to the signed-in administrator address.
+- Added real loopback SMTP authentication/delivery/refusal tests and installed MySQL/MariaDB HTTP handoff coverage for diagnostics, signup confirmation and password recovery. No external provider, mailbox or real host was contacted; all ten commercial gates remain open.

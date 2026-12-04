@@ -1160,7 +1160,10 @@ final class MemberController
         $confirmed=$service->verified((int)$member['id']);
         $message='';
         $configured=false;
-        try { $cfg=EmailDelivery::loadConfig($this->root); $configured=$cfg!==null; }
+        try {
+            $cfg=EmailDelivery::loadConfig($this->root);
+            $configured=is_array($cfg) && EmailDelivery::runtimeAvailable($cfg);
+        }
         catch (Throwable) { $cfg=null; }
         if ($method==='POST') {
             if (!MemberSession::csrfValid($_POST['csrf']??null)) {
