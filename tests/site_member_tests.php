@@ -232,6 +232,21 @@ EmailDelivery::validateConfig([
     'smtp'=>['host'=>'smtp.example.com','port'=>587,'encryption'=>'starttls',
         'username'=>'account','password'=>'private-app-password','timeout'=>10],
 ]);
+claim(EmailDelivery::workerAlerts([
+    'enabled'=>true,'base_url'=>'https://example.com','from'=>'accounts@example.com','transport'=>'mail',
+    'worker_alerts'=>['enabled'=>true,'minimum_interval_seconds'=>300],
+])===['enabled'=>true,'minimum_interval_seconds'=>300],
+    'Pro worker email alerts require an explicit bounded opt-in');
+foreach ([299,86401] as $interval) {
+    try {
+        EmailDelivery::validateConfig(['enabled'=>true,'base_url'=>'https://example.com',
+            'from'=>'accounts@example.com','worker_alerts'=>[
+                'enabled'=>true,'minimum_interval_seconds'=>$interval]]);
+        throw new RuntimeException('Unsafe worker alert interval accepted');
+    } catch (RuntimeException $error) {
+        claim(str_contains($error->getMessage(),'worker alert'),'Worker alert interval is bounded');
+    }
+}
 claim(EmailDelivery::transport([
     'enabled'=>true,'base_url'=>'https://example.com','from'=>'accounts@example.com','transport'=>'smtp',
     'smtp'=>['host'=>'127.0.0.1','port'=>2525,'encryption'=>'none','timeout'=>2],

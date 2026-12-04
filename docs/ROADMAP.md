@@ -1,3 +1,9 @@
+## Pro worker warning and recovery email delivery — development
+
+An explicitly enabled Pro installation now derives redacted warning/recovery messages from the authenticated local worker diagnostics, delivers them through the configured PHP-mail/SMTP transport to active managers, suppresses unchanged warnings for a bounded interval and persists delivery state in MySQL under a database advisory lock. The real worker command performs pre/post checks, a packaged CLI supports protected operator checks, and **Admin → Video processing** exposes credential- and recipient-redacted state. Disposable installed Pro/MySQL HTTP acceptance uses a real loopback authenticated SMTP server for warning, suppression and recovery. Owner-selected provider approval, DNS/bounces/inbox placement, actual VPS failure/restart/load drills, external monitoring and independent acceptance remain required; Gate 6 and all ten gates remain OPEN.
+
+---
+
 ## Signed theme preview implementation; real-host visual acceptance still required — 2026-12-03
 
 The authenticated package manager now links every compatible installed signed CSS theme to a private GET-only preview before activation. Both the preview document and CSS request freshly verify the installed manifest signature, exact files, registered publisher/version, edition, capabilities and dependencies; registry state is not changed. Public signed theme CSS is no longer included on administrator or member control surfaces. Disposable MySQL/MariaDB HTTP acceptance installs a disabled signed theme, compares registry bytes before and after preview, checks the exact served CSS, proves `/theme.css` remains inactive and verifies tamper refusal. Real Apache/cPanel and Pro VPS browser/accessibility review, independent security review and same-candidate signed Gate 8 acceptance remain required. Gate 8 and all ten commercial gates remain OPEN.
@@ -12,13 +18,13 @@ The next Gate 6 increment extends the packaged deployment command with a bounded
 
 ## Pro creator-video systemd first-install and verification — development
 
-The next Gate 6 increment packages a root-only command that plans, performs or verifies the first systemd deployment without replacing existing host units. It binds the reviewed templates to the exact canonical app root and service identity, validates installed Pro/database/schema readiness and private ownership as the service account, checks fixed PHP/FFmpeg executables, delays the first timer poll for a rollback window, and compares installed root-owned unit bytes during verification. This is deployable implementation, not deployment evidence. A controlled existing-unit update path, actual VPS execution, journal/heartbeat capture, alert delivery, crash/restart and load drills, independent review and remote/database quiescence remain open.
+The next Gate 6 increment packages a root-only command that plans, performs or verifies the first systemd deployment without replacing existing host units. It binds the reviewed templates to the exact canonical app root and service identity, validates installed Pro/database/schema readiness and private ownership as the service account, checks fixed PHP/FFmpeg executables, delays the first timer poll for a rollback window, and compares installed root-owned unit bytes during verification. This is deployable implementation, not deployment evidence. A controlled existing-unit update path, actual VPS execution, journal/heartbeat capture, provider/inbox alert acceptance, crash/restart and load drills, independent review and remote/database quiescence remain open.
 
 ---
 
 ## Pro video worker monitoring and bounded restart — development
 
-The next Gate 6 increment adds authenticated per-site worker heartbeat/outcome telemetry, interruption and consecutive-failure retention, bounded database queue/stale-claim summaries, and a Pro-only read-only administrator diagnostics/JSON surface. The shipped systemd one-job service now writes to journald and retries failures with a three-per-ten-minute start limit. This makes an installed site locally diagnosable without exposing media or adding dangerous web controls. It is not actual supervisor installation or monitoring evidence: real VPS deployment, alert delivery, crash and forced-stop drills, resource/load measurement, independent FFmpeg review, content-permitted hosting and worker/database quiescence remain required.
+The next Gate 6 increment adds authenticated per-site worker heartbeat/outcome telemetry, interruption and consecutive-failure retention, bounded database queue/stale-claim summaries, and a Pro-only read-only administrator diagnostics/JSON surface. The shipped systemd one-job service now writes to journald and retries failures with a three-per-ten-minute start limit. This makes an installed site locally diagnosable without exposing media or adding dangerous web controls. It is not actual supervisor installation or monitoring evidence: real VPS deployment, provider/inbox alert acceptance, crash and forced-stop drills, resource/load measurement, independent FFmpeg review, content-permitted hosting and worker/database quiescence remain required.
 
 ---
 

@@ -74,6 +74,14 @@ jobs:
         run: php tests/creator_video_worker_lifecycle_tests.php
       - name: Authenticated creator video worker heartbeat and administrator diagnostics
         run: php tests/creator_video_worker_diagnostics_tests.php
+      - name: Installed Pro worker email warning and recovery delivery
+        run: python3 tests/pro_worker_alert_integration.py
+        env:
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
       - name: Creator video systemd deployment and verification contract
         run: |
           set -euo pipefail
@@ -366,4 +374,5 @@ jobs:
           python3 tests/packaged_install_acceptance.py
           php tests/mysql_install.php
           python3 tests/mysql_http_auth.py
+          python3 tests/pro_worker_alert_integration.py
           php tests/mysql_backup_restore.php

@@ -7,6 +7,13 @@ return [
     'base_url' => 'https://members.example.com', // Fixed HTTPS origin, never HTTP_HOST
     'from' => 'accounts@example.com',
 
+    // Pro only: send bounded warning/recovery messages to active owner/admin
+    // accounts. Delivery attempts are persisted and deduplicated in MySQL.
+    'worker_alerts' => [
+        'enabled' => false,
+        'minimum_interval_seconds' => 21600, // 5 minutes through 24 hours
+    ],
+
     // Use "mail" for a host-managed PHP mail() handoff, or "smtp" below.
     'transport' => 'smtp',
     'smtp' => [

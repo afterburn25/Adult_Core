@@ -57,6 +57,13 @@ final class EmailDelivery
         if (!is_string($transport) || !in_array($transport,['mail','smtp'],true)) {
             throw new RuntimeException('Unsupported email transport.');
         }
+        $alerts=$config['worker_alerts']??['enabled'=>false,'minimum_interval_seconds'=>21600];
+        if (!is_array($alerts) || !is_bool($alerts['enabled']??null)
+            || !is_int($alerts['minimum_interval_seconds']??null)
+            || $alerts['minimum_interval_seconds']<300
+            || $alerts['minimum_interval_seconds']>86400) {
+            throw new RuntimeException('Invalid Pro worker alert configuration.');
+        }
         if ($transport==='mail') return;
         $smtp=$config['smtp']??null;
         if (!is_array($smtp)) throw new RuntimeException('SMTP configuration is missing.');
@@ -88,6 +95,17 @@ final class EmailDelivery
     {
         self::validateConfig($config);
         return (string)($config['transport']??'mail');
+    }
+
+    /** @return array{enabled:bool,minimum_interval_seconds:int} */
+    public static function workerAlerts(array $config): array
+    {
+        self::validateConfig($config);
+        $alerts=$config['worker_alerts']??['enabled'=>false,'minimum_interval_seconds'=>21600];
+        return [
+            'enabled'=>(bool)$alerts['enabled'],
+            'minimum_interval_seconds'=>(int)$alerts['minimum_interval_seconds'],
+        ];
     }
 
     /** A local readiness predicate. It does not connect or certify delivery. */
@@ -134,6 +152,39 @@ final class EmailDelivery
         return self::deliver($recipient,'Adult Core email delivery test',
             "This neutral message was requested from the installed Adult Core administrator email diagnostics.\n\n"
             ."Transport acceptance does not guarantee inbox delivery or provider approval.\n",$config);
+    }
+
+    /**
+     * Redacted Pro worker warning/recovery. No job, media, member or credential
+     * identity is permitted into this automated message.
+     */
+    public static function sendWorkerAlert(string $recipient,array $report,bool $recovered,array $config): bool
+    {
+        self::validateConfig($config);
+        $state=$report['diagnostic_state']??null;
+        $failures=$report['consecutive_failures']??null;
+        $stale=$report['stale_processing_jobs']??null;
+        $failed=$report['failed_jobs']??null;
+        if (!is_string($state) || !in_array($state,[
+            'unsafe','never_observed','stale','interrupted','failed','queue_attention','idle_recent',
+            'running','drained','draining','schema_pending','disabled'
+        ],true) || !is_int($failures) || $failures<0 || $failures>1000000
+            || !is_int($stale) || $stale<0 || $stale>1000000
+            || !is_int($failed) || $failed<0 || $failed>1000000) {
+            throw new RuntimeException('Invalid Pro worker alert report.');
+        }
+        $subject=$recovered?'Adult Core Pro video worker recovered':'Adult Core Pro video worker needs attention';
+        $body=$recovered
+            ?"The installed Pro video worker no longer reports the previously alerted local warning.\n\n"
+            :"The installed Pro video worker reports a local warning that requires administrator review.\n\n";
+        $body.="Diagnostic state: {$state}\n"
+            ."Consecutive worker failures: {$failures}\n"
+            ."Stale processing jobs: {$stale}\n"
+            ."Retained failed jobs: {$failed}\n\n"
+            ."Review the private administrator diagnostics and supervisor journal:\n"
+            .$config['base_url']."/admin/pro-video-worker\n\n"
+            ."Transport acceptance does not certify inbox delivery, supervisor operation, host safety or production readiness.\n";
+        return self::deliver($recipient,$subject,$body,$config);
     }
 
     private static function deliver(string $recipient,string $subject,string $body,array $config): bool

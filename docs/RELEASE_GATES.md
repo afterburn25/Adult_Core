@@ -1,3 +1,9 @@
+## Gate 6 Pro worker email alert implementation; provider/VPS acceptance absent — 2026-12-03
+
+Explicitly opted-in Pro sites can now send cooldown-bound aggregate worker warnings and recoveries through the installed email transport to active managers. A database advisory lock and `ac_settings` record retain the alert fingerprint and transport result; the actual worker checks before/after processing, a packaged CLI supports protected checks, and the administrator diagnostics remain recipient/credential-redacted. Disposable Pro/MySQL/HTTP acceptance exercises real SMTP warning, suppression, persistence and recovery. No owner-approved provider, DNS/bounce/inbox evidence, actual VPS supervisor failure/restart/load drill, external monitoring or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 8 signed-theme preview implementation; external acceptance absent — 2026-12-03
 
 Installed publisher-signed CSS themes can now be previewed through an authenticated manager-only GET route without activation or registry writes. The preview and CSS endpoint recheck exact signed package bytes and compatibility; altered or incompatible themes fail closed. Theme CSS now applies only to public-site layouts, not administrator/member controls. This closes a local product-integration gap only. No real Lite cPanel or Pro VPS installation, mobile/keyboard/contrast/screen-reader review, Safari review, independent security assessment or signed same-candidate Gate 8 receipt exists. Gate 8 and all ten commercial gates remain OPEN.
@@ -12,13 +18,13 @@ The systemd deployment command now updates only recognized root-owned units afte
 
 ## Gate 6 controlled systemd deployment implementation; host evidence still absent — 2026-12-03
 
-The release inventory now includes a root-only creator-video `plan|install|verify` command. It validates the exact Pro installation, service identity, private storage, immutable application code, fixed PHP/FFmpeg tools, database/schema access, rendered unit syntax, root-owned installed bytes, timer enablement/activity and the local application lifecycle. First install refuses existing units and rolls back only the two new fixed targets on failure. This removes a manual-copy implementation gap but no approved VPS was accessed: there is no real supervisor journal/heartbeat receipt, restart/crash drill, alert delivery, load result, independent review or external-worker/database quiescence. Gate 6 and all ten commercial gates remain OPEN.
+The release inventory now includes a root-only creator-video `plan|install|verify` command. It validates the exact Pro installation, service identity, private storage, immutable application code, fixed PHP/FFmpeg tools, database/schema access, rendered unit syntax, root-owned installed bytes, timer enablement/activity and the local application lifecycle. First install refuses existing units and rolls back only the two new fixed targets on failure. This removes a manual-copy implementation gap but no approved VPS was accessed: there is no real supervisor journal/heartbeat receipt, restart/crash drill, provider/inbox alert evidence, load result, independent review or external-worker/database quiescence. Gate 6 and all ten commercial gates remain OPEN.
 
 ---
 
 ## Gate 6 worker monitoring implementation; real VPS acceptance still absent — 2026-12-03
 
-The cooperating creator-video processor now writes an HMAC-authenticated, root-bound and monotonically sequenced local heartbeat/outcome record before and after each invocation. A Pro-only manager page and redacted JSON export report recent activity, retained consecutive failures, lock/drain state, bounded queue counts, stale claims and pending scan/review work without exposing job IDs, paths, credentials or media identity. The systemd template adds bounded `Restart=on-failure` and journald output, and read-only lifecycle status no longer creates its lock file. Repository tests prove tamper refusal and MySQL summary behavior only. No actual VPS service, centralized alert, crash/forced-stop exercise, load/soak result, independent FFmpeg review or external worker/database quiescence evidence exists. Gate 6 and all ten commercial gates remain OPEN.
+The cooperating creator-video processor now writes an HMAC-authenticated, root-bound and monotonically sequenced local heartbeat/outcome record before and after each invocation. A Pro-only manager page and redacted JSON export report recent activity, retained consecutive failures, lock/drain state, bounded queue counts, stale claims and pending scan/review work without exposing job IDs, paths, credentials or media identity. The systemd template adds bounded `Restart=on-failure` and journald output, and read-only lifecycle status no longer creates its lock file. Repository tests prove tamper refusal and MySQL summary behavior only. No actual VPS service, provider/inbox alert evidence, crash/forced-stop exercise, load/soak result, independent FFmpeg review or external worker/database quiescence evidence exists. Gate 6 and all ten commercial gates remain OPEN.
 
 ---
 
