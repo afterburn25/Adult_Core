@@ -47,8 +47,11 @@ class Handler(socketserver.StreamRequestHandler):
                 self.wfile.write(b"220 2.0.0 begin TLS\r\n")
                 self.wfile.flush()
                 self.connection = self.server.tls_context.wrap_socket(self.connection, server_side=True)
-                self.rfile = self.connection.makefile("rb")
-                self.wfile = self.connection.makefile("wb")
+                self.rfile = self.connection.makefile("rb", self.rbufsize)
+                # StreamRequestHandler normally uses an unbuffered writer.
+                # Preserve that contract after STARTTLS so EHLO/auth replies
+                # are visible without an extra explicit flush per command.
+                self.wfile = self.connection.makefile("wb", self.wbufsize)
                 encrypted = True
             elif command == "AUTH" and line.upper().startswith("AUTH PLAIN "):
                 token = line.split(" ", 2)[2]

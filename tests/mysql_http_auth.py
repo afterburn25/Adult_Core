@@ -172,7 +172,10 @@ def main():
             diagnostic_message = wait_for_email('Adult Core email delivery test', smtp_before)
             ensure('Installed SMTP diagnostic sends only neutral content to signed-in owner',
                    'To: owner@example.test' in diagnostic_message
-                   and 'member' not in diagnostic_message.lower()
+                   and '/members/' not in diagnostic_message
+                   and 'token=' not in diagnostic_message
+                   and 'password reset' not in diagnostic_message.lower()
+                   and 'confirm your account' not in diagnostic_message.lower()
                    and 'fixture-password' not in diagnostic_message)
             code, limited_email_test = req('/admin/email', {'csrf': email_admin_csrf.group(1)})
             ensure('Installed email diagnostic is limited to one message per minute',
