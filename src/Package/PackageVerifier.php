@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AdultCore\Package;
 
 use AdultCore\Module\ModuleCompatibility;
+use AdultCore\Theme\ThemePackageMetadata;
+use AdultCore\Theme\ThemeCssPolicy;
 use JsonException;
 use PharData;
 use Phar;
@@ -84,6 +86,12 @@ final class PackageVerifier
         }
         if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH],$manifest);
         if(ProGuestPackage::declared($manifest))ProGuestPackage::validateBytes($files[ProGuestPackage::PATH]);
+        if (($manifest['type'] ?? null) === 'theme') {
+            if (!isset($files['assets/theme.css'])) {
+                throw new RuntimeException('Theme package lacks its signed CSS entrypoint.');
+            }
+            ThemeCssPolicy::validate($files['assets/theme.css']);
+        }
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
 
@@ -151,6 +159,7 @@ final class PackageVerifier
         DependencyVersions::requirements($data);
         AdminInfoExtension::declared($data);
         ProGuestPackage::declared($data);
+        ThemePackageMetadata::fromManifest($data);
         // No user-uploaded key can implicitly become trusted; administrators provision
         // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
         $keyFile = $this->trustedPublisherDir . '/' . $data['publisher'] . '.pem';
@@ -207,6 +216,13 @@ final class PackageVerifier
         }
         if(AdminInfoExtension::declared($manifest))AdminInfoExtension::read($directory,$manifest);
         if(ProGuestPackage::declared($manifest))ProGuestPackage::read($directory,$manifest);
+        if (($manifest['type'] ?? null) === 'theme') {
+            $css = file_get_contents($directory . '/payload/assets/theme.css');
+            if (!is_string($css)) {
+                throw new RuntimeException('Installed theme CSS is unreadable.');
+            }
+            ThemeCssPolicy::validate($css);
+        }
         return $manifest;
     }
 

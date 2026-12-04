@@ -14,6 +14,7 @@ use AdultCore\Installer\InstallInput;
 use AdultCore\Capability\HostInspector;
 use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageCatalog;
+use AdultCore\Theme\ProfessionalThemeCatalog;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Licensing\EditionUpgrade;
 use AdultCore\UI\Layout;
@@ -210,7 +211,8 @@ final class AdminController
             $this->packageConfiguration($method, $admin);
             return;
         }
-        if (in_array($path, ['/admin/theme-preview', '/admin/theme-preview.css'], true)) {
+        if (in_array($path, ['/admin/theme-preview', '/admin/theme-preview.css',
+            '/admin/theme-catalog-preview', '/admin/theme-catalog-preview.css'], true)) {
             (new ThemePreviewController($this->root))->handle($path, $method, $admin);
             return;
         }
@@ -661,7 +663,8 @@ final class AdminController
             $summary = PackageCatalog::summary($packages);
             $visiblePackages = PackageCatalog::filter($packages, $filters);
             $this->page('Add-ons and themes', self::packagesContent($edition, $visiblePackages, $error, $success, $preview,
-                $store->adminInfoPanels($edition,$capabilities,(string)($_SERVER['HTTP_HOST']??'')), $filters, $summary));
+                $store->adminInfoPanels($edition,$capabilities,(string)($_SERVER['HTTP_HOST']??'')), $filters, $summary,
+                ProfessionalThemeCatalog::marketplace($packages, $edition)));
         } catch (Throwable) {
             $this->error(503, 'Package manager unavailable', 'Could not access the private package store.');
         }
@@ -720,7 +723,8 @@ final class AdminController
     /** @param list<array{id:string,type:string,name:string,version:string,enabled:bool,publisher:string,blocked:list<string>}> $packages */
     private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null,
         array $panels=[], array $filters=['q'=>'','type'=>'all','status'=>'all'],
-        array $summary=['installed'=>0,'active'=>0,'attention'=>0,'themes'=>0,'configurable'=>0,'setup'=>0,'configured'=>0]): string
+        array $summary=['installed'=>0,'active'=>0,'attention'=>0,'themes'=>0,'configurable'=>0,'setup'=>0,'configured'=>0],
+        array $professionalThemes=[]): string
     {
         $csrf = self::escape(AdminSession::csrf());
         $notice = $error === null ? '' : '<div class="alert-error" role="alert">' . self::escape($error) . '</div>';
@@ -730,7 +734,7 @@ final class AdminController
         $out = '<div class="admin-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Add-ons and themes</h1>'
             . '<p class="muted">' . self::escape(strtoupper($edition)) . ' edition · Publisher-signed packages</p></div>'
             . '<a class="button-secondary" href="/admin">Dashboard</a></div>' . $notice
-            . '<nav class="package-jump-links" aria-label="Package manager sections"><a href="#package-catalog">Installed</a>'
+            . '<nav class="package-jump-links" aria-label="Package manager sections"><a href="#professional-themes">Professional themes</a><a href="#package-catalog">Installed</a>'
             . '<a href="#package-install">Install</a><a href="#package-update">Updates</a><a href="#package-capabilities">Capabilities</a></nav>'
             . '<section class="package-summary" aria-label="Package overview">'
             . self::packageMetric('Installed', (int)$summary['installed'], 'Signed packages in this site')
@@ -740,6 +744,7 @@ final class AdminController
             . self::packageMetric('Setup required', (int)$summary['setup'], 'Approved add-ons still using signed defaults')
             . self::packageMetric('Configured', (int)$summary['configured'], 'Explicit local choices saved')
             . '</section>'
+            . self::professionalThemesContent($professionalThemes)
             . '<section class="panel" id="package-capabilities"><h2>Executable extensions</h2><p class="muted">Pro Version Only · '.($edition==='lite'?'Upgrade required.':'Experimental worker; production isolation verification required.').'</p>'
             . '<p>Executable modules are not available for browser activation. Existing bounded information extensions remain supported.</p>'
             . '<button class="button-secondary" type="button" disabled>Executable worker unavailable</button></section>'
@@ -895,6 +900,46 @@ final class AdminController
         }
         return $out.'<section class="notice"><p>Signed administrative information panels are supported. No uploaded PHP or JavaScript is executed. '
             .'Verified signed CSS themes can be privately previewed and rendered on the public site; general executable extensions remain unavailable.</p></section>';
+    }
+
+    /** @param list<array<string,mixed>> $themes */
+    private static function professionalThemesContent(array $themes): string
+    {
+        $out = '<section class="panel theme-marketplace" id="professional-themes"><div class="package-catalog-heading"><div>'
+            . '<p class="eyebrow">PROFESSIONAL THEMES</p><h2>Choose a visual direction</h2>'
+            . '<p class="muted">Six responsive, image-free source packs. Previewing does not install, purchase or activate a package.</p>'
+            . '</div><span class="pill pill-neutral">' . count($themes) . ' directions</span></div>'
+            . '<div class="theme-market-grid">';
+        foreach ($themes as $theme) {
+            $id = (string)($theme['id'] ?? '');
+            $state = (string)($theme['state'] ?? 'available');
+            $access = (string)($theme['access'] ?? 'free');
+            $stateLabel = match ($state) {
+                'active' => 'Active', 'installed' => 'Installed', 'attention' => 'Needs attention',
+                'update_available' => 'Update available', default => 'Source pack',
+            };
+            $out .= '<article class="theme-market-card theme-market-' . self::escape($id) . '">'
+                . '<div class="theme-market-previews" aria-label="Responsive preview for ' . self::escape((string)$theme['name']) . '">'
+                . '<div class="theme-market-desktop"><i></i><span></span><span></span><b></b></div>'
+                . '<div class="theme-market-mobile"><i></i><span></span><b></b></div></div>'
+                . '<div class="theme-market-card-head"><div><h3>' . self::escape((string)$theme['name']) . '</h3>'
+                . '<small>v' . self::escape((string)$theme['version']) . ' · Core ' . self::escape((string)$theme['minimum_core_version']) . '+ · Lite / Pro</small></div>'
+                . '<div class="package-badges"><span class="pill ' . ($access === 'premium' ? 'pill-warning' : 'pill-yes') . '">'
+                . self::escape(ucfirst($access)) . '</span><span class="pill pill-neutral">' . self::escape($stateLabel) . '</span></div></div>'
+                . '<p>' . self::escape((string)$theme['description']) . '</p><ul>';
+            foreach (($theme['features'] ?? []) as $feature) {
+                $out .= '<li>' . self::escape((string)$feature) . '</li>';
+            }
+            $out .= '</ul><p class="theme-market-layout"><strong>Desktop:</strong> '
+                . self::escape(str_replace('-', ' ', (string)$theme['desktop_layout'])) . ' · <strong>Mobile:</strong> '
+                . self::escape(str_replace('-', ' ', (string)$theme['mobile_layout'])) . '</p>'
+                . '<div class="theme-market-actions"><a class="button-secondary" href="/admin/theme-catalog-preview?id=' . rawurlencode($id) . '">Preview desktop / mobile</a>'
+                . ($state === 'available'
+                    ? '<a href="#package-install">Install a publisher-signed ZIP</a>'
+                    : '<a href="#package-catalog">Open signed activation &amp; rollback controls</a>')
+                . '</div></article>';
+        }
+        return $out . '</div><div class="notice"><strong>Customization safety:</strong> Theme activation changes only the selected signed CSS generation. Saved Design Studio text, layouts, navigation, palettes and private assets remain in their existing records. Updates retain one signed rollback generation; rollback stays disabled until explicitly reactivated.</div></section>';
     }
 
     /** @param array<string,mixed> $package */

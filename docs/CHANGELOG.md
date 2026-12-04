@@ -17,6 +17,16 @@
 
 ---
 
+## Professional Themes and Marketplace — beta.9 development (2026-12-04)
+
+- Added six image-free, responsive Professional Theme source packs with exact version, Lite/Pro/core compatibility, Free/Premium presentation state and distinct desktop/mobile layout metadata.
+- Added an authenticated visual marketplace and full catalog preview route without creating a second install or activation authority. Installed/active/update/attention state derives only from verified private package inventory.
+- Added strict signed theme metadata and CSS policies. Unknown/remote-image metadata, imports, URLs and legacy executable CSS constructs fail closed.
+- Preserved the existing signed package activation/update/rollback lifecycle and saved Design Studio records; no checkout, premium entitlement, executable theme code or model photography was added.
+- Added focused catalog/policy tests plus installed HTTP/Chromium desktop/mobile assertions and screenshot artifacts. Real hosting, publisher signing/distribution, premium entitlement and independent review remain open; no commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.7 visible-workspace staging preparation — 2026-12-04
 
 - Advanced the private candidate after coordinated brand recipes, guided administration, signed add-on configuration and authorized member-library discovery passed the exact merged Linux/MySQL/MariaDB/installed-browser matrix.

@@ -14,6 +14,14 @@ Authorized staff now have a dedicated read-only `/admin/content` library for bou
 
 ---
 
+## Professional Themes and Marketplace — beta.9 development
+
+The authenticated package workspace now presents six genuinely distinct, responsive, image-free theme directions: Midnight Luxury, Neon Nights, Red Velvet, Pink Obsession, Monochrome and Cyber Afterdark. Each card exposes version/core/edition compatibility, Free/Premium catalog state, desktop/mobile layout metadata and a full non-active preview. Real activation and rollback still require separately delivered publisher-signed ZIP bytes and the existing private package lifecycle; the catalog cannot install or authorize a theme. Saved Design Studio content and customization records are not replaced by theme selection. Theme CSS now fails closed on imports, URLs and legacy executable constructs. See [Professional Themes](docs/PROFESSIONAL_THEMES.md).
+
+No signed marketplace downloads, live theme checkout, premium entitlement, real-host evidence or beta.9 release package exists yet. All ten commercial gates remain open.
+
+---
+
 ## Coordinated brand style recipes — beta.7 staging increment
 
 The advanced visual builder now offers four coordinated professional brand recipes paired one-to-one with the original audited theme IDs. Each recipe previews a trusted local palette and typography direction, then atomically replaces only the two private global-style drafts under their existing optimistic revision locks. Applying a recipe never switches themes, changes layouts, authorizes media or publishes either style snapshot. Owners can continue customizing colors and typography through the existing editors and publish each explicitly. No external fonts, assets, scripts, schema migration or arbitrary CSS are introduced.

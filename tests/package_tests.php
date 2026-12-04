@@ -963,8 +963,46 @@ try {
     verifyPackageTest('Removed identifier can be installed again as disabled',!$store->isRunnable('module','base-module','lite',$caps));
 
     $themeZip = $fixtureDir . '/midnight-theme.zip';
-    packageFixture($themeZip, manifestFixture('midnight-theme', 'theme'), ['assets/theme.css' => '.theme{color:white}'], $privateKey);
+    $themeManifest=manifestFixture('midnight-theme', 'theme');
+    $themeManifest['theme_catalog']=[
+        'description'=>'A complete publisher-signed theme catalog description.',
+        'access'=>'premium','desktop_layout'=>'editorial-split','mobile_layout'=>'stacked-editorial',
+        'palette'=>['#080A10','#161B28','#E2C18B','#F7F1E7'],
+        'features'=>['Editorial split hero','Champagne call to action'],
+    ];
+    packageFixture($themeZip, $themeManifest, ['assets/theme.css' => '.theme{color:white}'], $privateKey);
     $store->install($themeZip, 'lite', $caps);
+    $listedTheme=array_values(array_filter($store->listPackages('lite',$caps),
+        static fn(array $package):bool=>$package['id']==='midnight-theme'));
+    verifyPackageTest('Signed theme metadata survives verification into installed catalog',
+        count($listedTheme)===1&&($listedTheme[0]['theme_catalog']['desktop_layout']??null)==='editorial-split'
+        &&($listedTheme[0]['theme_catalog']['access']??null)==='premium');
+    $reorderedThemeManifest=$themeManifest;
+    $reorderedThemeManifest['id']='reordered-theme-metadata';
+    $reorderedThemeManifest['theme_catalog']=[
+        'features'=>['Editorial split hero','Champagne call to action'],
+        'palette'=>['#080A10','#161B28','#E2C18B','#F7F1E7'],
+        'mobile_layout'=>'stacked-editorial','desktop_layout'=>'editorial-split',
+        'access'=>'premium','description'=>'A complete publisher-signed theme catalog description.',
+    ];
+    $reorderedThemeZip=$fixtureDir.'/reordered-theme-metadata.zip';
+    packageFixture($reorderedThemeZip,$reorderedThemeManifest,
+        ['assets/theme.css'=>'.theme{color:white}'],$privateKey);
+    verifyPackageTest('Signed theme metadata accepts semantically identical reordered JSON fields',
+        $verifier->inspect($reorderedThemeZip)['manifest']['id']==='reordered-theme-metadata');
+    $badThemeManifest=$themeManifest;
+    $badThemeManifest['id']='bad-theme-metadata';
+    $badThemeManifest['theme_catalog']['remote_image']='https://example.test/unlicensed.jpg';
+    $badThemeZip=$fixtureDir.'/bad-theme-metadata.zip';
+    packageFixture($badThemeZip,$badThemeManifest,['assets/theme.css'=>'.theme{color:red}'],$privateKey);
+    expectRefusal('Signed theme catalog refuses unknown remote-image metadata',
+        fn()=> $verifier->inspect($badThemeZip));
+    $remoteCssManifest=manifestFixture('remote-css-theme','theme');
+    $remoteCssZip=$fixtureDir.'/remote-css-theme.zip';
+    packageFixture($remoteCssZip,$remoteCssManifest,
+        ['assets/theme.css'=>'.hero{background:url(https://tracker.test/pixel)}'],$privateKey);
+    expectRefusal('Signed theme CSS cannot load remote images or trackers',
+        fn()=> $verifier->inspect($remoteCssZip));
     $themeAssets = new ThemeAssets($root);
     verifyPackageTest('Disabled signed theme is privately previewable',
         $store->isPreviewableTheme('midnight-theme', 'lite', $caps)

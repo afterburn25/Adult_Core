@@ -100,6 +100,24 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Package manager exposes visual overview and discovery controls',
                'class="package-summary"' in page and 'id="package-search"' in page
                and 'id="package-status"' in page and 'id="package-install"' in page)
+        ensure('Installed marketplace shows six distinct professional theme directions',
+               'id="professional-themes"' in page
+               and page.count('class="theme-market-card ') == 6
+               and all(name in page for name in ['Midnight Luxury', 'Neon Nights', 'Red Velvet',
+                                                  'Pink Obsession', 'Monochrome', 'Cyber Afterdark'])
+               and 'Free' in page and 'Premium' in page)
+        code, catalog_preview = req('/admin/theme-catalog-preview?id=midnight-luxury')
+        ensure('Authenticated bundled direction preview is visibly non-active',
+               code == 200 and 'BUNDLED CATALOG PREVIEW — NOT INSTALLED OR ACTIVE' in catalog_preview
+               and '/admin/theme-catalog-preview.css?id=midnight-luxury' in catalog_preview)
+        code, catalog_css = req('/admin/theme-catalog-preview.css?id=midnight-luxury')
+        ensure('Bundled catalog preview serves only local data-only CSS',
+               code == 200 and 'Midnight Luxury' in catalog_css
+               and '@import' not in catalog_css and 'url(' not in catalog_css)
+        code, _ = req('/admin/theme-catalog-preview?id=unknown-theme')
+        ensure('Unknown marketplace direction fails closed', code == 404)
+        code, _ = req('/admin/theme-catalog-preview?id=midnight-luxury', {})
+        ensure('Marketplace preview refuses state-changing request methods', code == 405)
         ensure('Executable extensions remain visible but blocked in package manager',
                'Pro Version Only' in page and 'Executable worker unavailable' in page
                and 'name="action" value="pro_guest_grant"' not in page)

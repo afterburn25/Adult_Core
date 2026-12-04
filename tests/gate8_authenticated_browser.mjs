@@ -302,15 +302,38 @@ try {
             search:!!document.querySelector('#package-search'),
             filters:!!document.querySelector('#package-type')&&!!document.querySelector('#package-status'),
             cards:document.querySelectorAll('.package-card').length,
+            themeCards:document.querySelectorAll('.theme-market-card').length,
+            responsiveCards:[...document.querySelectorAll('.theme-market-card')].every(card=>card.querySelector('.theme-market-desktop')&&card.querySelector('.theme-market-mobile')),
+            distinctPreviews:new Set([...document.querySelectorAll('.theme-market-previews')].map(node=>getComputedStyle(node).backgroundImage+'|'+getComputedStyle(node).backgroundColor)).size,
             noOverflow:document.documentElement.scrollWidth<=innerWidth+1
         }))()`);
-        check(manager.metrics===6&&manager.search&&manager.filters&&manager.cards>0&&manager.noOverflow,
+        check(manager.metrics===6&&manager.search&&manager.filters&&manager.cards>0
+            &&manager.themeCards===6&&manager.responsiveCards&&manager.distinctPreviews===6&&manager.noOverflow,
             'Installed visual package manager is complete and responsive');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
             mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
-            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta6-package-manager.png'),Buffer.from(screenshot.data,'base64'));
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta9-professional-theme-marketplace.png'),Buffer.from(screenshot.data,'base64'));
         }
+        await visit('/admin/theme-catalog-preview?id=cyber-afterdark');
+        check(await evaluate(`document.body.innerText.includes('BUNDLED CATALOG PREVIEW — NOT INSTALLED OR ACTIVE')
+            &&!!document.querySelector('link[href="/admin/theme-catalog-preview.css?id=cyber-afterdark"]')
+            &&document.documentElement.scrollWidth<=innerWidth+1`),'Desktop bundled catalog preview is private and responsive');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta9-cyber-afterdark-desktop.png'),Buffer.from(screenshot.data,'base64'));
+        }
+        await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/theme-catalog-preview?id=cyber-afterdark');
+        check(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1
+            &&getComputedStyle(document.querySelector('.site-hero-grid')).gridTemplateColumns.split(' ').length===1`),
+            'Mobile bundled catalog preview stacks without horizontal overflow');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta9-cyber-afterdark-mobile.png'),Buffer.from(screenshot.data,'base64'));
+        }
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/packages');
         const previewHref='/admin/theme-preview?id='+encodeURIComponent(input.theme);
         check(await evaluate(`!!document.querySelector('a[href=${JSON.stringify(previewHref)}]')`),
             'Compatible signed theme exposes preview action');

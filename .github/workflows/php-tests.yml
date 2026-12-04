@@ -45,6 +45,8 @@ jobs:
         run: php tests/run.php
       - name: Signed module and theme package tests
         run: php tests/package_tests.php
+      - name: Professional theme catalog and source-pack boundaries
+        run: php tests/professional_theme_tests.php
       - name: Visual add-on configuration workspace tests
         run: php tests/package_configuration_ui_tests.php
       - name: Synthetic Pro WebAssembly worker isolation tests

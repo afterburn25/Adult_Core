@@ -105,6 +105,20 @@ try {
     }
     $upgradePaths = array_column($upgradeInventory['files'], 'path');
     foreach ([
+        'src/Theme/ProfessionalThemeCatalog.php',
+        'src/Theme/ThemePackageMetadata.php',
+        'src/Theme/ThemeCssPolicy.php',
+        'src/Theme/catalog/midnight-luxury.css',
+        'src/Theme/catalog/neon-nights.css',
+        'src/Theme/catalog/red-velvet.css',
+        'src/Theme/catalog/pink-obsession.css',
+        'src/Theme/catalog/monochrome.css',
+        'src/Theme/catalog/cyber-afterdark.css',
+    ] as $themeRuntime) {
+        $check(in_array($themeRuntime, $upgradePaths, true),
+            'Upgrade carries Professional Theme runtime ' . $themeRuntime);
+    }
+    foreach ([
         'scripts/process-creator-video.php',
         'scripts/creator-video-worker-lifecycle.php',
         'scripts/check-creator-video-worker-alert.php',

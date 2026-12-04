@@ -8,6 +8,7 @@ use AdultCore\Auth\RolePolicy;
 use AdultCore\Capability\HostInspector;
 use AdultCore\Database\Connection;
 use AdultCore\Theme\ThemeAssets;
+use AdultCore\Theme\ProfessionalThemeCatalog;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use Throwable;
@@ -37,6 +38,28 @@ final class ThemePreviewController
             return;
         }
         try {
+            if (in_array($path, ['/admin/theme-catalog-preview', '/admin/theme-catalog-preview.css'], true)) {
+                $theme = ProfessionalThemeCatalog::find($id);
+                $css = ProfessionalThemeCatalog::previewCss($this->root, $id);
+                if ($theme === null || $css === null) {
+                    $this->error(404, 'The bundled theme direction is unavailable.');
+                    return;
+                }
+                if ($path === '/admin/theme-catalog-preview.css') {
+                    header('Content-Type: text/css; charset=utf-8');
+                    header('X-Content-Type-Options: nosniff');
+                    echo $css;
+                    return;
+                }
+                $sample = $this->sampleSite();
+                echo Layout::site(
+                    (string)$theme['name'], (string)$theme['description'], $sample['menu'], $sample['site_name'],
+                    true, [], true, null, null,
+                    '/admin/theme-catalog-preview.css?id=' . rawurlencode($id), '/admin/packages#professional-themes',
+                    'BUNDLED CATALOG PREVIEW — NOT INSTALLED OR ACTIVE',
+                );
+                return;
+            }
             $installed = json_decode((string) file_get_contents($this->root . '/storage/install-state.json'), true, 8, JSON_THROW_ON_ERROR);
             $edition = $installed['edition'] ?? null;
             if (!in_array($edition, ['lite', 'pro'], true)) {
@@ -63,31 +86,39 @@ final class ThemePreviewController
             // otherwise valid upgraded installation. Preview must remain
             // usable before that optional migration, without weakening the
             // signed-package gate above.
-            $title = 'Signed theme preview';
-            $body = 'Inspect typography, color, spacing and public-site presentation before activation.';
-            $siteName = 'Adult Core';
-            $menu = [];
-            try {
-                $pdo = Connection::open($this->root);
-                $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn() ?: $siteName);
-                $repo = new PageRepository($pdo);
-                $home = $repo->published('home');
-                if (is_array($home)) {
-                    $title = (string) $home['title'];
-                    $body = (string) $home['body'];
-                }
-                $menu = $repo->publishedMenu();
-            } catch (Throwable) {
-                // The bounded sample contains no customer or package HTML.
-            }
+            $sample = $this->sampleSite();
             echo Layout::site(
-                $title, $body, $menu, $siteName, true, [], true, null, null,
+                $sample['title'], $sample['body'], $sample['menu'], $sample['site_name'], true, [], true, null, null,
                 '/admin/theme-preview.css?id=' . rawurlencode($id), '/admin/packages',
                 'PRIVATE SIGNED THEME PREVIEW — NOT ACTIVE',
             );
         } catch (Throwable) {
             $this->error(503, 'Theme preview is unavailable. Check the database and private package store.');
         }
+    }
+
+    /** @return array{title:string,body:string,site_name:string,menu:list<array<string,mixed>>} */
+    private function sampleSite(): array
+    {
+        $sample = [
+            'title' => 'A private membership experience, beautifully yours',
+            'body' => 'Preview responsive typography, color, spacing and presentation before choosing a signed package.',
+            'site_name' => 'Adult Core', 'menu' => [],
+        ];
+        try {
+            $pdo = Connection::open($this->root);
+            $sample['site_name'] = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn() ?: $sample['site_name']);
+            $repo = new PageRepository($pdo);
+            $home = $repo->published('home');
+            if (is_array($home)) {
+                $sample['title'] = (string) $home['title'];
+                $sample['body'] = (string) $home['body'];
+            }
+            $sample['menu'] = $repo->publishedMenu();
+        } catch (Throwable) {
+            // The bounded fallback contains no customer or package HTML.
+        }
+        return $sample;
     }
 
     private function error(int $status, string $message): void

@@ -8,6 +8,16 @@ Categories/tags, collection mutation, scheduling and bulk metadata are deliberat
 
 ---
 
+## Decision: Professional Theme discovery cannot become package authority — 2026-12-04
+
+The six beta.9 directions are release-bound source-pack discovery data, not pretrusted installed packages. Catalog cards and full previews may read only fixed local CSS and bounded metadata; they cannot download, install, purchase, select or activate a theme. Actual state is derived from `PackageStore::listPackages()`, while activation, replacement and rollback continue to reverify the private publisher-signed generation under the existing role, CSRF, recent-manager, compatibility and registry-lock boundaries. A colliding package ID from another publisher is attention-required rather than endorsed.
+
+Free/Premium is descriptive catalog state, not an entitlement. No checkout, billing adapter, license grant or signed ZIP distribution is fabricated. Offline signing remains separate, private-key material stays outside Git/Actions/site hosts, and a site owner must explicitly trust only the publisher public key.
+
+CSS is powerful enough to fetch remote photos, fonts and tracking pixels even without JavaScript. Theme admission and installed verification therefore require the fixed CSS entrypoint and reject every URL/import plus legacy executable constructs. The six packs use only CSS geometry, gradients and system fonts; no model image is bundled. Selecting signed CSS does not rewrite Design Studio layouts, text, navigation, style snapshots or assets, and rollback restores only the retained signed package generation. This does not establish real-host, accessibility, publisher-custody, premium-distribution or independent-security acceptance; all ten gates remain open.
+
+---
+
 ## Decision: beta.7 packages visible workspaces without expanding authority — 2026-12-04
 
 Beta.7 combines four visible increments that already passed exact merged disposable acceptance: trusted brand recipes, read-only setup guidance, signed enum-only add-on configuration and authorization-first member-library discovery. The version advance changes package identity only after those bytes merged normally. It does not make dashboard readiness authoritative, publish style drafts, accept provider secrets or reveal unavailable content metadata.

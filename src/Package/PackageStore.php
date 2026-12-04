@@ -704,6 +704,8 @@ final class PackageStore
                         'name' => $manifest['name'], 'version' => $state['version'],
                         'enabled' => $state['enabled'], 'publisher' => $state['publisher'], 'blocked' => $reasons,
                         'license_sku' => $manifest['license_sku'] ?? null,
+                        'theme_catalog' => $type === 'theme'
+                            ? \AdultCore\Theme\ThemePackageMetadata::fromManifest($manifest) : null,
                     ];
                 } catch (Throwable) {
                     $result[] = [
