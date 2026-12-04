@@ -318,14 +318,27 @@ try {
                     noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
                     fieldsLabelled:fields.every(field=>field.labels?.length||field.getAttribute('aria-label')||field.getAttribute('aria-labelledby')),
                     text:main?.innerText||'',current:main?.querySelector('nav[aria-label="Filter private plans"] [aria-current="page"]')?.getAttribute('href'),
-                    privateUpload:!!main?.querySelector('form[enctype="multipart/form-data"] input[name="creator_image"][type="file"]')};
+                    privateUpload:!!main?.querySelector('form[enctype="multipart/form-data"] input[name="creator_image"][type="file"]'),
+                    memberDashboard:!!main?.querySelector('[data-member-account-dashboard]'),
+                    memberSections:[...main?.querySelectorAll('[data-member-account-dashboard] h2')||[]].map(node=>node.textContent.trim()),
+                    memberActions:[...main?.querySelectorAll('nav[aria-label="Member account actions"] a')||[]].map(node=>node.getAttribute('href')),
+                    memberCards:main?.querySelectorAll('.member-status-grid article').length||0};
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
             if(member)check(facts.noOverflow,label+' no horizontal document overflow');
             if(heading)check(facts.heading===heading,label+' expected heading');
             check(facts.fieldsLabelled,label+' labelled form controls');
-            if(path==='/members')check(facts.text.includes('member@test.example')&&facts.text.includes('confirmed'),label+' signed-in account');
+            if(path==='/members'){
+                check(facts.text.includes('member@test.example')&&facts.text.includes('confirmed'),label+' signed-in account');
+                check(facts.memberDashboard&&facts.memberCards===3
+                    &&facts.memberSections.includes('Account at a glance')
+                    &&facts.memberSections.includes('What would you like to do?')
+                    &&facts.memberSections.includes('Membership and billing'),label+' semantic dashboard sections');
+                check(['/members/library','/members/profile','/members/email','/members/password',
+                    '/members/sessions','/members/report'].every(route=>facts.memberActions.includes(route)),
+                    label+' guarded member task navigation');
+            }
             if(path.startsWith('/members/creator'))check(facts.text.includes('Workspace overview')
                 &&facts.text.includes('Private <b>clip</b>')&&facts.current==='/members/creator?state=private'
                 &&facts.privateUpload,label+' own filtered private draft and controlled image intake');

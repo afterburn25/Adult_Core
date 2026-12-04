@@ -2674,6 +2674,23 @@ def main():
             ensure('Pending account session is active before owner safety action',
                    code==200 and 'bulk-member-50@example.test' in initial_member_account
                    and 'Account status: <strong>pending</strong>' in initial_member_account)
+            ensure('Installed member home presents account state and task navigation',
+                   'data-member-account-dashboard' in initial_member_account
+                   and 'Account at a glance' in initial_member_account
+                   and 'What would you like to do?' in initial_member_account
+                   and 'Membership and billing' in initial_member_account
+                   and 'class="member-site member-dashboard-page"' in initial_member_account)
+            ensure('Installed member home links only to guarded member workflows',
+                   all(f'href="{route}"' in initial_member_account for route in (
+                       '/members/library','/members/profile','/members/email',
+                       '/members/password','/members/sessions','/members/report'))
+                   and 'href="/members/creator"' not in initial_member_account)
+            ensure('Member home never conflates local state with access evidence',
+                   'not age, payment or content approval' in initial_member_account
+                   and 'Email confirmation does not verify age or grant membership access.'
+                       in initial_member_account
+                   and 'A recorded state never replaces age, consent, moderation or entitlement checks.'
+                       in initial_member_account)
             ensure('Only signed-in members can open own local private profile',
                    'href="/members/profile"' in initial_member_account
                    and 'Private display name: <strong>Not set</strong>' in initial_member_account)

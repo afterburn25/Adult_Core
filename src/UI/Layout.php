@@ -167,11 +167,11 @@ final class Layout
             . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
-    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false):string
+    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false):string
     {
-        return self::head($title, 'member-site')
+        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':''))
             . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
-            . '<main id="main-content" tabindex="-1" class="auth-main"><div class="auth-panel">'
+            . '<main id="main-content" tabindex="-1" class="auth-main'.($spacious?' member-dashboard-main':'').'"><div class="auth-panel'.($spacious?' member-dashboard-panel':'').'">'
             . '<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
             . '<h1>' . self::escape($title) . '</h1>' . $content
             . '</div><p class="auth-aside">A private space, handled with care.</p></main>'
@@ -183,6 +183,80 @@ final class Layout
             . ($privateDownloads?'<script defer src="/assets/private-mp4-download.js"></script>'
                 .'<script defer src="/assets/private-mp4-controls.js"></script>':'')
             . '</body></html>';
+    }
+
+    /**
+     * Task-oriented content for the authenticated member home. Entitlement,
+     * billing and creator decisions remain the controller's responsibility;
+     * this renderer only presents the already-authorized result. The two
+     * history fragments must come from the server-owned summary renderers.
+     */
+    public static function memberAccountDashboard(
+        string $email,
+        string $status,
+        bool $confirmed,
+        bool $profileInstalled,
+        ?string $displayName,
+        string $membershipHistory,
+        string $verifiedBillingHistory,
+        bool $creatorAccess,
+        string $csrf
+    ): string {
+        $profileSummary=$profileInstalled
+            ? '<p>Private display name: <strong>'.self::escape(($displayName??'')!==''?$displayName:'Not set').'</strong>.</p>'
+                .'<small>Visible only inside this installed website unless a separate feature explicitly says otherwise.</small>'
+            : '<p>Private member profiles require local site setup.</p>'
+                .'<small>Your account and content permissions are unchanged.</small>';
+        $profileAction=$profileInstalled
+            ? self::memberAction('/members/profile','Private profile','Choose the name shown in your private member area.','profile')
+            : '';
+        $creatorAction=$creatorAccess
+            ? self::memberAction('/members/creator','Creator workspace','Manage your own private creator drafts.','creator')
+            : '';
+
+        return '<div class="member-account-dashboard" data-member-account-dashboard>'
+            .'<header class="member-account-welcome"><p class="member-account-kicker">YOUR PRIVATE MEMBER HOME</p>'
+            .'<p>Signed in as <strong>'.self::escape($email).'</strong>.</p></header>'
+            .'<section class="member-account-overview" aria-labelledby="member-account-overview-heading">'
+            .'<h2 id="member-account-overview-heading">Account at a glance</h2>'
+            .'<div class="member-status-grid">'
+            .'<article><span class="member-card-icon" aria-hidden="true">A</span><h3>Local account</h3>'
+            .'<p>Account status: <strong>'.self::escape($status).'</strong>.</p>'
+            .'<small>This is the local sign-in state, not age, payment or content approval.</small></article>'
+            .'<article><span class="member-card-icon" aria-hidden="true">@</span><h3>Email</h3>'
+            .'<p>Email address: <strong>'.($confirmed?'confirmed':'unconfirmed').'</strong>.</p>'
+            .'<small>Email confirmation does not verify age or grant membership access.</small></article>'
+            .'<article><span class="member-card-icon" aria-hidden="true">P</span><h3>Profile</h3>'
+            .$profileSummary.'</article></div>'
+            .'<aside class="member-access-note" aria-label="Important access information"><strong>Access checks stay separate</strong>'
+            .'<p>Private content and paid access remain unavailable until independent age verification, content approval, and payment integrations have been completed.</p></aside>'
+            .'</section>'
+            .'<section class="member-account-actions" aria-labelledby="member-account-actions-heading">'
+            .'<div class="member-section-heading"><h2 id="member-account-actions-heading">What would you like to do?</h2>'
+            .'<p>Go straight to the private account area you need.</p></div>'
+            .'<nav aria-label="Member account actions"><ul class="member-action-grid">'
+            .self::memberAction('/members/library','Private library','Browse only content currently authorized for this account.','library')
+            .$profileAction
+            .self::memberAction('/members/email','Email settings','Confirm or replace the address used by this local account.','email')
+            .self::memberAction('/members/password','Change password','Rotate your password and revoke older sessions.','password')
+            .self::memberAction('/members/sessions','Sign out all devices','End every signed-in member session, including this one.','sessions')
+            .$creatorAction
+            .self::memberAction('/members/report','Report a safety concern','Send this website owner a content safety report.','report')
+            .'</ul></nav></section>'
+            .'<section class="member-account-history" aria-labelledby="member-account-history-heading">'
+            .'<div class="member-section-heading"><h2 id="member-account-history-heading">Membership and billing</h2>'
+            .'<p>Review read-only records linked to your account. A recorded state never replaces age, consent, moderation or entitlement checks.</p></div>'
+            .'<div class="member-history-content">'.$membershipHistory.$verifiedBillingHistory.'</div></section>'
+            .'<footer class="member-account-signout"><div><strong>Finished for now?</strong><p>Sign out only this browser, or use “Sign out all devices” above for account recovery.</p></div>'
+            .'<form method="post" action="/members/logout"><input type="hidden" name="csrf" value="'.self::escape($csrf).'">'
+            .'<button class="button-secondary">Sign out</button></form></footer></div>';
+    }
+
+    private static function memberAction(string $url,string $label,string $description,string $icon): string
+    {
+        return '<li><a class="member-action-card" data-member-action="'.self::escape($icon).'" href="'.self::escape($url).'">'
+            .'<span class="member-action-icon" aria-hidden="true"></span><span><strong>'.self::escape($label).'</strong>'
+            .'<small>'.self::escape($description).'</small></span><span class="member-action-arrow" aria-hidden="true">→</span></a></li>';
     }
 
     public static function guest(string $title, string $content): string

@@ -262,29 +262,19 @@ final class MemberController
                 $subscriptionView=(int)$subscriptionSchema->fetchColumn()===1
                     ? MemberSubscriptionSummary::render((new MemberSubscriptionSummary($pdo))->forMember((int)$member['id']))
                     : '<p>Membership records have not been configured by the website administrator.</p>';
-                $this->view(200,'Member account','<p>Signed in as <strong>' . self::e($member['email']) . '</strong>.</p>'
-                    . '<p>Account status: <strong>' . self::e($member['status']) . '</strong>.</p>'
-                    . '<p>Email address: <strong>' . ($confirmed ? 'confirmed' : 'unconfirmed') . '</strong>. <a href="/members/email">Email settings</a></p>'
-                    . '<p>Private content and paid access remain unavailable until independent age verification, content approval, and payment integrations have been completed.</p>'
-                    . $subscriptionView
-                    . ($this->enableVerifiedBilling
+                $verifiedBillingView=$this->enableVerifiedBilling
                         ? \AdultCore\Membership\VerifiedSubscriptionSummary::render(
                             (new \AdultCore\Membership\VerifiedSubscriptionSummary($pdo,true))->forMember((int)$member['id']),null,true)
                             . \AdultCore\Billing\SubscriptionCancellationRequests::render(
                                 (new \AdultCore\Billing\SubscriptionCancellationRequests($pdo,true))->forMember((int)$member['id']),MemberSession::csrf(),true)
-                        : '')
-                    . '<p><a href="/members/library">View your private library</a></p>'
-                    . (MemberProfileSchema::installed($pdo)
-                        ? '<p>Private display name: <strong>'.self::e(($profileText['display_name']??'')!=='' ? $profileText['display_name'] : 'Not set')
-                            .'</strong>. <a href="/members/profile">Edit your private profile</a></p>'
-                        : '<p>Private member profiles require local site setup.</p>')
-                    . '<p><a href="/members/password">Change your password</a></p>'
-                    . '<p><a href="/members/sessions">Sign out of all devices</a></p>'
-                    . ($this->creatorAccess($pdo,(int)$member['id'])
-                        ? '<p><a href="/members/creator">Manage your private creator drafts</a></p>'
-                        : '')
-                    . '<p><a href="/members/report">Report a content safety concern</a></p>'
-                    . '<form method="post" action="/members/logout"><input type="hidden" name="csrf" value="' . MemberSession::csrf() . '"><button class="button-secondary">Sign out</button></form>');
+                        : '';
+                $this->view(200,'Member account',Layout::memberAccountDashboard(
+                    (string)$member['email'],(string)$member['status'],$confirmed,
+                    MemberProfileSchema::installed($pdo),
+                    is_array($profileText)?(string)($profileText['display_name']??''):null,
+                    $subscriptionView,$verifiedBillingView,
+                    $this->creatorAccess($pdo,(int)$member['id']),MemberSession::csrf()
+                ),true);
                 return;
             }
             if (!in_array($path, ['/join','/members/login'], true)) { $this->view(404,'Not found','<p>Page not found.</p>'); return; }
@@ -1271,10 +1261,10 @@ final class MemberController
         return $member;
     }
 
-    private function view(int $status, string $title, string $content): void
+    private function view(int $status, string $title, string $content, bool $spacious=false): void
     {
         http_response_code($status);
-        echo Layout::member($title, $content);
+        echo Layout::member($title, $content, false, false, $spacious);
     }
 
     private function denyMethod(string $allowed): void { header('Allow: '.$allowed);$this->view(405,'Method not allowed','<p>Unsupported method.</p>'); }
