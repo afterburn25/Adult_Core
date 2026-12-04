@@ -311,9 +311,12 @@ def main():
                    and local_report.get('production_ready') is False
                    and isinstance(local_report.get('checks'),list)
                    and any(check.get('name')=='Member email delivery configuration'
-                           and check.get('pass') is False
+                           and check.get('pass') is True
                            for check in local_report.get('checks',[]))
-                   and 'sender@example.test' not in redacted_json
+                   and 'accounts@example.test' not in redacted_json
+                   and '127.0.0.1' not in redacted_json
+                   and 'fixture-user' not in redacted_json
+                   and 'fixture-password' not in redacted_json
                    and 'password_hash' not in redacted_json
                    and 'ABCD-EF12-3456-7890' not in redacted_json
                    and 'owner@example.test' not in redacted_json)
