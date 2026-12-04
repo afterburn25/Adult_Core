@@ -59,14 +59,29 @@ final class ThemePreviewController
                 $this->error(404, 'Theme preview route not found.');
                 return;
             }
-            $pdo = Connection::open($this->root);
-            $repo = new PageRepository($pdo);
-            $home = $repo->published('home');
-            $title = is_array($home) ? (string) $home['title'] : 'Signed theme preview';
-            $body = is_array($home) ? (string) $home['body'] : 'Inspect typography, color, spacing and public-site presentation before activation.';
-            $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn() ?: 'Adult Core');
+            // Page-builder tables are additive and may not exist yet on an
+            // otherwise valid upgraded installation. Preview must remain
+            // usable before that optional migration, without weakening the
+            // signed-package gate above.
+            $title = 'Signed theme preview';
+            $body = 'Inspect typography, color, spacing and public-site presentation before activation.';
+            $siteName = 'Adult Core';
+            $menu = [];
+            try {
+                $pdo = Connection::open($this->root);
+                $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn() ?: $siteName);
+                $repo = new PageRepository($pdo);
+                $home = $repo->published('home');
+                if (is_array($home)) {
+                    $title = (string) $home['title'];
+                    $body = (string) $home['body'];
+                }
+                $menu = $repo->publishedMenu();
+            } catch (Throwable) {
+                // The bounded sample contains no customer or package HTML.
+            }
             echo Layout::site(
-                $title, $body, $repo->publishedMenu(), $siteName, true, [], true, null, null,
+                $title, $body, $menu, $siteName, true, [], true, null, null,
                 '/admin/theme-preview.css?id=' . rawurlencode($id), '/admin/packages',
                 'PRIVATE SIGNED THEME PREVIEW — NOT ACTIVE',
             );
