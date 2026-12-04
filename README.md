@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Visual add-on management — beta.6 development
+
+The authenticated `/admin/packages` screen now summarizes installed, active, blocked, theme and configurable packages; supports bounded server-side search plus type/status filters; and visibly distinguishes disabled, configurable and attention-required generations. Direct section navigation keeps installation, update preflight and capability boundaries reachable without changing the existing signed ZIP, license, dependency, CSRF or recent-manager requirements. The disposable installed Chromium path captures the package manager as a short-lived private CI artifact. This is an interface and discovery increment over the existing data-only package lifecycle, not executable browser plug-ins, external provider acceptance, real hosting evidence or a closed commercial gate.
+
+---
+
 ## Task-oriented member account — beta.5 development
 
 The authenticated member home is now a responsive account dashboard with separate local account/email/profile status, guarded task cards for library and account actions, optional creator access only when already authorized, and clearer read-only membership/billing history. It explicitly distinguishes local/email/payment records from age, identity, consent, moderation and content entitlement. Existing member sessions, CSRF, recovery, privacy and per-content authorization remain unchanged. Installed disposable Chromium verifies four viewport widths and captures a private screenshot artifact; real-host and independent acceptance plus signed beta.5 packages remain outstanding, and no gate is closed.

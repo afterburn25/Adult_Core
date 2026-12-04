@@ -1,3 +1,11 @@
+## Visual add-on discovery and configuration dashboard — 2026-12-04
+
+- Added installed-package summary metrics, bounded search, type/status filters, responsive package cards and clear blocker/configuration badges to the authenticated package manager.
+- Preserved the existing signed data-only archive, compatibility, dependency, paid-license repair, CSRF and recent-manager confirmation paths; filters are read-only presentation over the already authorized package inventory.
+- Added model regression, disposable installed HTTP assertions and an authenticated Chromium screenshot artifact. Local Windows UI/model/syntax checks pass; disposable MySQL/Chromium and GitHub Actions remain required before merge or packaging. No commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.5 member-usability staging preparation — 2026-12-04
 
 - Advanced the private candidate after the merged task-oriented member account milestone.

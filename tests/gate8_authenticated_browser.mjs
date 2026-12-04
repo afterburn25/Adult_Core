@@ -161,7 +161,22 @@ try {
         await send('Fetch.disable');
         console.log('Gate 8 installed Pro Chromium HLS live consent revocation: '+checks+' checks.');
     }else if(input.mode==='theme-preview'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
         await visit('/admin/packages');
+        const manager=await evaluate(`(()=>({
+            metrics:document.querySelectorAll('.package-metric').length,
+            search:!!document.querySelector('#package-search'),
+            filters:!!document.querySelector('#package-type')&&!!document.querySelector('#package-status'),
+            cards:document.querySelectorAll('.package-card').length,
+            noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+        }))()`);
+        check(manager.metrics===5&&manager.search&&manager.filters&&manager.cards>0&&manager.noOverflow,
+            'Installed visual package manager is complete and responsive');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta6-package-manager.png'),Buffer.from(screenshot.data,'base64'));
+        }
         const previewHref='/admin/theme-preview?id='+encodeURIComponent(input.theme);
         check(await evaluate(`!!document.querySelector('a[href=${JSON.stringify(previewHref)}]')`),
             'Compatible signed theme exposes preview action');
