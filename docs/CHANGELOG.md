@@ -1,3 +1,11 @@
+## 1.0.0-beta.3 private staging preparation — 2026-12-04
+
+- Advanced the private staging identity only after the professional builder/theme increment and its browser evidence were isolated for review.
+- Added beta.3-specific install, beta.2-to-beta.3 upgrade and release notes; release-set custody now requires those exact documents and `ThemeStarterLayouts` in the source inventory.
+- The owner-only workflow will build, sign, upload to a new unpublished commit-qualified draft, fetch back and reverify all 16 assets, then expose finite-retention Actions artifacts. Beta.1 and beta.2 remain preserved. All gates remain open.
+
+---
+
 ## Professional visual-builder starter layouts — 2026-12-04
 
 - Added four distinct polished, image-free full-page layouts mapped exactly to the existing four built-in themes and visible in both page/home builders.

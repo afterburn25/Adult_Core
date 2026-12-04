@@ -1,6 +1,6 @@
-## Adult Core 1.0.0-beta.2 private staging release
+## Adult Core 1.0.0-beta.3 private staging release
 
-This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.2.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.2.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.2.md).
+This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.3.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.3.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.3.md).
 
 The owner-only `Export preserved 1.0.0-beta.1 release` workflow can copy the 16 existing assets from immutable draft release `466750827` into short-lived GitHub Actions artifacts. It pins the exact asset IDs, names, byte sizes, source commit, checksums and detached-signature release set before upload. GitHub requires `contents: write` on its ephemeral workflow token to read an unpublished draft; the workflow issues only GET requests, disables persisted checkout credentials, never rebuilds or resigns the packages, never reads a private signing key, and contains no release mutation or publication step.
 
@@ -373,7 +373,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current staging version: `1.0.0-beta.2` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current staging version: `1.0.0-beta.3` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 
