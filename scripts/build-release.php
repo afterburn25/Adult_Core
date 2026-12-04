@@ -86,7 +86,7 @@ try {
         }
     }
     foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
-        'config/media-scan.example.php','config/creator-video-scan.example.php',
+        'config/verification.example.php','config/media-scan.example.php','config/creator-video-scan.example.php',
         'config/purchase-delivery.example.json'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             $inventory[$name] = $root.'/'.$name;
