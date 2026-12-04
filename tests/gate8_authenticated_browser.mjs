@@ -76,11 +76,20 @@ try {
     }
     await send('Page.enable');
     await send('Network.enable');
-    if(input.mode==='theme-preview'){
+    if(input.mode==='brand-styles'){
+        await visit('/admin/design?brand_styles=1','/admin/login');
+        check(await evaluate('!document.body.innerText.includes("Professional style recipes")'),
+            'Anonymous brand style workspace refused');
+    }else if(input.mode==='theme-preview'){
         if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid synthetic theme fixture');
         await visit('/admin/theme-preview?id='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW")'),
             'Anonymous theme preview refused');
+    }else if(input.mode==='addon-configuration'){
+        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.addon))throw Error('Invalid synthetic add-on fixture');
+        await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon),'/admin/login');
+        check(await evaluate('!document.body.innerText.includes("ADD-ON CONFIGURATION")'),
+            'Anonymous add-on configuration refused');
     }else{
         await visit('/members/creator','/members/login');
         check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
@@ -92,7 +101,27 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='playback'){
+    if(input.mode==='brand-styles'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/design?brand_styles=1&result=brand-style-applied');
+        const brandStyles=await evaluate(`(()=>({
+            cards:document.querySelectorAll('.brand-style-card').length,
+            forms:[...document.querySelectorAll('.brand-style-apply')].every(form=>!form.checkValidity()),
+            colors:new Set([...document.querySelectorAll('.brand-style-preview')].map(node=>getComputedStyle(node).backgroundColor)).size,
+            status:document.body.innerText.includes('Recipe copied to both private style drafts'),
+            boundary:document.body.innerText.includes('Published snapshots remain independent'),
+            noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+        }))()`);
+        check(brandStyles.cards===4&&brandStyles.forms&&brandStyles.colors===4
+            &&brandStyles.status&&brandStyles.boundary&&brandStyles.noOverflow,
+            'Installed coordinated brand style workspace is complete and private');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta7-brand-styles-installed.png'),Buffer.from(screenshot.data,'base64'));
+        }
+        console.log('Installed coordinated brand style workspace: '+checks+' checks.');
+    }else if(input.mode==='playback'){
         if(!/^\/members\/library\/[1-9][0-9]{0,17}$/.test(input.gallery)||!Number.isSafeInteger(input.asset)||input.asset<1)
             throw Error('Invalid synthetic gallery fixture');
         await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
@@ -160,6 +189,76 @@ try {
         checks+=2;
         await send('Fetch.disable');
         console.log('Gate 8 installed Pro Chromium HLS live consent revocation: '+checks+' checks.');
+    }else if(input.mode==='addon-configuration'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon));
+        const configuration=await evaluate(`(()=>({
+            heading:document.body.innerText.includes('ADD-ON CONFIGURATION'),
+            steps:document.querySelectorAll('.package-config-step').length,
+            setting:document.querySelector('[name="settings[display_mode]"]')?.value,
+            secret:!!document.querySelector('input[type=password],textarea,[name*=secret],[name*=url]'),
+            exact:!!document.querySelector('[name=manifest_sha256][value]')&&!!document.querySelector('[name=settings_revision][value]'),
+            saved:document.body.innerText.includes('Current configuration is saved.'),
+            noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+        }))()`);
+        check(configuration.heading&&configuration.steps===3&&configuration.setting==='Detailed'
+            &&!configuration.secret&&configuration.exact&&configuration.saved&&configuration.noOverflow,
+            'Installed signed add-on configuration workspace is complete and responsive');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta7-addon-configuration.png'),Buffer.from(screenshot.data,'base64'));
+        }
+        console.log('Installed signed add-on configuration: '+checks+' checks.');
+    }else if(input.mode==='member-library'){
+        for(const width of [390,1280]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+            await visit('/members/library?q=HTTP%20authorized%20page&access=members');
+            const first=await evaluate(`(()=>{
+                const main=document.querySelector('main#main-content');
+                const query=main?.querySelector('#member-library-query');
+                const access=main?.querySelector('#member-library-access');
+                return {heading:main?.querySelector('h1')?.textContent,
+                    role:main?.querySelector('.member-library-search')?.getAttribute('role'),
+                    query:query?.value,queryLabel:query?.labels?.[0]?.textContent.trim(),
+                    access:access?.value,accessLabel:access?.labels?.[0]?.textContent.trim(),
+                    cards:main?.querySelectorAll('.member-library>li').length||0,
+                    text:main?.innerText||'',
+                    older:main?.querySelector('.pagination a[href*="before="]')?.getAttribute('href'),
+                    noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+            })()`);
+            const label=width+'px member library';
+            check(first.heading==='Private member library'&&first.role==='search'
+                &&first.query==='HTTP authorized page'&&first.queryLabel==='Search by title'
+                &&first.access==='members'&&first.accessLabel==='Access type',label+' labelled discovery controls');
+            check(first.cards===24&&first.text.includes('HTTP authorized page 29')
+                &&first.text.includes('HTTP authorized page 06')
+                &&!first.text.includes('HTTP unauthorized noise')&&first.noOverflow,
+                label+' authorized results without unavailable metadata');
+            check(typeof first.older==='string'&&first.older.includes('q=HTTP%20authorized%20page')
+                &&first.older.includes('access=members')&&first.older.includes('before='),
+                label+' continuation retains discovery state');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta7-member-library-'+(width===390?'mobile':'desktop')+'.png'),
+                    Buffer.from(screenshot.data,'base64'));
+            }
+            await visit(first.older);
+            check(await evaluate(`document.body.innerText.includes('HTTP authorized page 05')
+                &&document.body.innerText.includes('HTTP authorized page 00')
+                &&!document.body.innerText.includes('HTTP authorized page 06')
+                &&!document.body.innerText.includes('HTTP unauthorized noise')
+                &&!!document.querySelector('a[href*="q=HTTP%20authorized%20page"][href*="access=members"]')`),
+                label+' matching older page remains scoped and private');
+            await visit('/members/library?q=noise%20259&access=members');
+            check(await evaluate(`document.querySelectorAll('.member-library>li').length===0
+                &&document.body.innerText.includes('No approved content matches this search and access filter')
+                &&!document.body.innerText.includes('HTTP unauthorized noise 259')`),
+                label+' unavailable-title search is neutral');
+        }
+        console.log('Gate 8 disposable authenticated member-library discovery: '+checks+' checks across mobile and desktop.');
     }else if(input.mode==='theme-preview'){
         await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
         await visit('/admin/packages');
@@ -170,7 +269,7 @@ try {
             cards:document.querySelectorAll('.package-card').length,
             noOverflow:document.documentElement.scrollWidth<=innerWidth+1
         }))()`);
-        check(manager.metrics===5&&manager.search&&manager.filters&&manager.cards>0&&manager.noOverflow,
+        check(manager.metrics===6&&manager.search&&manager.filters&&manager.cards>0&&manager.noOverflow,
             'Installed visual package manager is complete and responsive');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
@@ -320,6 +419,7 @@ try {
         for(const [path,heading,member] of [
             ['/members','Member account',true],
             ['/members/creator?state=private',null,true],
+            ['/admin','Welcome to your workspace.',false],
             ['/admin/tiers','Membership tiers',false],
         ]){
             await visit(path);
@@ -335,13 +435,17 @@ try {
                     text:main?.innerText||'',current:main?.querySelector('nav[aria-label="Filter private plans"] [aria-current="page"]')?.getAttribute('href'),
                     privateUpload:!!main?.querySelector('form[enctype="multipart/form-data"] input[name="creator_image"][type="file"]'),
                     memberDashboard:!!main?.querySelector('[data-member-account-dashboard]'),
+                    adminGuide:!!main?.querySelector('[data-admin-setup-guide]'),
+                    adminSteps:main?.querySelectorAll('[data-admin-setup-guide] .setup-guide-step').length||0,
+                    adminGroups:[...document.querySelectorAll('.admin-nav-group')].map(node=>node.textContent.trim()),
+                    navHelp:document.querySelectorAll('.admin-nav-link[aria-describedby][title]').length,
                     memberSections:[...main?.querySelectorAll('[data-member-account-dashboard] h2')||[]].map(node=>node.textContent.trim()),
                     memberActions:[...main?.querySelectorAll('nav[aria-label="Member account actions"] a')||[]].map(node=>node.getAttribute('href')),
                     memberCards:main?.querySelectorAll('.member-status-grid article').length||0};
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
-            if(member)check(facts.noOverflow,label+' no horizontal document overflow');
+            if(member||path==='/admin')check(facts.noOverflow,label+' no horizontal document overflow');
             if(heading)check(facts.heading===heading,label+' expected heading');
             check(facts.fieldsLabelled,label+' labelled form controls');
             if(path==='/members'){
@@ -362,6 +466,16 @@ try {
             if(path.startsWith('/members/creator'))check(facts.text.includes('Workspace overview')
                 &&facts.text.includes('Private <b>clip</b>')&&facts.current==='/members/creator?state=private'
                 &&facts.privateUpload,label+' own filtered private draft and controlled image intake');
+            if(path==='/admin'){
+                check(facts.adminGuide&&facts.adminSteps===5&&facts.navHelp>=17
+                    &&['START HERE','WEBSITE','PEOPLE & ACCESS','SAFETY','OPERATIONS'].every(group=>facts.adminGroups.includes(group)),
+                    label+' guided setup and organized contextual navigation');
+                if(width===1280&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-admin-guided-dashboard.png'),Buffer.from(screenshot.data,'base64'));
+                }
+            }
             if(path==='/admin/tiers')check(facts.text.includes('Create tier label'),label+' owner tier controls');
             await evaluate('document.querySelector(".skip-link").focus()');
             check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),label+' skip link focus');
@@ -371,7 +485,7 @@ try {
             checks++;
         }
     }
-    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 12 route/viewport combinations.');
+    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 16 route/viewport combinations.');
     }
 }finally{
     if(ws)ws.close();

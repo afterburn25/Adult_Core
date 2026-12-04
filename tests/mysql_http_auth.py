@@ -465,6 +465,16 @@ def main():
             code, work_dashboard=req('/admin')
             ensure('Owner dashboard reflects only local safe work counters after site setup',
                    code==200 and 'Local work overview' in work_dashboard
+                   and 'data-admin-setup-guide' in work_dashboard
+                   and 'Finish the essentials' in work_dashboard
+                   and 'Review database setup' in work_dashboard
+                   and 'Protect your administrator account' in work_dashboard
+                   and 'Prepare the public homepage' in work_dashboard
+                   and 'Stage membership labels' in work_dashboard
+                   and 'Configure account email' in work_dashboard
+                   and 'aria-label="Guided setup progress"' in work_dashboard
+                   and 'aria-describedby="admin-nav-description-admin-pages"' in work_dashboard
+                   and 'Review database setup</h3><span class="setup-step-status">Ready</span>' in work_dashboard
                    and 'Pending local members' in work_dashboard
                    and 'Unpublished website drafts' in work_dashboard
                    and 'Open safety reports' in work_dashboard
@@ -759,6 +769,10 @@ def main():
             ensure('Renamed label displayed with original ID',
                    code == 200 and 'Founders Circle' in renamed_tier
                    and f'name="tier_id" value="{tier_id}"' in renamed_tier)
+            code, tier_guide=req('/admin')
+            ensure('Guided setup reflects persisted tier state after reload',
+                   code==200 and 'Stage membership labels</h3><span class="setup-step-status">Ready</span>' in tier_guide
+                   and 'At least one local tier label exists' in tier_guide)
             code, _ = req('/admin/tiers', {
                 'csrf':tier_csrf.group(1),'action':'deactivate','tier_id':tier_id
             })
@@ -992,6 +1006,43 @@ def main():
                        for i in (1,2,3)))
             ensure('Live drag/resize slider controls are rendered',
                    all(f'name="{field}"' in studio for field in ('cutout_x','cutout_y','cutout_width')))
+            code, brand_styles=req('/admin/design?brand_styles=1')
+            brand_color_revision=re.search(r'name="colors_revision" value="(\d+)"',brand_styles)
+            brand_text_revision=re.search(r'name="styles_revision" value="(\d+)"',brand_styles)
+            ensure('Installed design studio exposes four coordinated private brand recipes',
+                   code==200 and brand_styles.count('class="brand-style-card ') == 4
+                   and 'Noir Atelier' in brand_styles and 'Rose Editorial' in brand_styles
+                   and brand_color_revision is not None and brand_text_revision is not None)
+            brand_request={
+                'csrf':studio_csrf.group(1),'design_action':'brand_style_apply',
+                'brand_style_id':'midnight-teal',
+                'colors_revision':brand_color_revision.group(1),
+                'styles_revision':brand_text_revision.group(1),
+            }
+            code, _=req('/admin/design',dict(brand_request,csrf='bad',confirm_brand_style='1'))
+            ensure('Brand recipe application requires administrator CSRF',code==403)
+            code, refused_brand=req('/admin/design',brand_request)
+            ensure('Brand recipe application requires explicit replacement confirmation',
+                   code==422 and 'Confirm replacing both private style drafts' in refused_brand)
+            code, _=req('/admin/design',dict(brand_request,confirm_brand_style='1'))
+            ensure('Confirmed brand recipe atomically updates private style drafts',code==303)
+            code, brand_styles=req('/admin/design?brand_styles=1&result=brand-style-applied')
+            ensure('Installed brand workspace reports private draft application without publication',
+                   code==200 and 'Recipe copied to both private style drafts' in brand_styles
+                   and 'Published snapshots remain independent' in brand_styles)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                brand_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': brand_cookies, 'mode': 'brand-styles'}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, invalid= req('/admin/design', {
                 'csrf':studio_csrf.group(1), 'theme':'noir-gold','accent':'#d9ae75',
                 'image_side':'right','image_size':'large','hero_asset':'none',
@@ -1061,6 +1112,10 @@ def main():
                 'title':'Hello <studio>', 'body':'A safe and elegant welcome', 'status':'published'
             })
             ensure('Homepage publishing is separate explicit action', code == 303)
+            code, homepage_guide=req('/admin')
+            ensure('Guided setup reflects persisted homepage publication after reload',
+                   code==200 and 'Prepare the public homepage</h3><span class="setup-step-status">Ready</span>' in homepage_guide
+                   and 'homepage currently has a published revision' in homepage_guide)
             code, public_home = req('/')
             ensure('Published homepage uses selected layout and escapes text',
                    code == 200 and 'theme-rose-ivory' in public_home and 'Hello &lt;studio&gt;' in public_home and 'Hello <studio>' not in public_home)
@@ -3237,6 +3292,63 @@ def main():
                    and 'HTTP authorized page 06' in first_library_page
                    and 'HTTP authorized page 05' not in first_library_page
                    and 'HTTP unauthorized noise' not in first_library_page)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                library_browser_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': library_browser_cookies,
+                                      'mode': 'member-library'}),
+                    text=True, cwd=root, timeout=120, check=True)
+            code, searched_library=req('/members/library?q=page+05&access=members')
+            ensure('Authorized title search finds an older entitled item without leaking newer noise',
+                   code==200 and 'HTTP authorized page 05' in searched_library
+                   and 'HTTP authorized page 06' not in searched_library
+                   and 'HTTP unauthorized noise' not in searched_library
+                   and 'value="page 05"' in searched_library
+                   and 'value="members" selected' in searched_library)
+            code, hidden_title_search=req('/members/library?q=noise+259&access=members')
+            ensure('Search matching only unauthorized titles returns a neutral empty result',
+                   code==200 and 'No approved content matches this search and access filter'
+                       in hidden_title_search
+                   and 'HTTP unauthorized noise 259' not in hidden_title_search
+                   and '/members/library/' not in hidden_title_search)
+            code, broad_library_search=req(
+                '/members/library?q=HTTP+authorized+page&access=members')
+            searched_older_link=re.search(
+                r'href="/members/library\?q=HTTP%20authorized%20page&amp;access=members&amp;before=([1-9][0-9]*)"',
+                broad_library_search)
+            ensure('Filtered library preserves search and access state in keyset continuation',
+                   code==200 and searched_older_link is not None
+                   and 'HTTP authorized page 29' in broad_library_search
+                   and 'HTTP authorized page 06' in broad_library_search
+                   and 'HTTP authorized page 05' not in broad_library_search
+                   and 'HTTP unauthorized noise' not in broad_library_search)
+            code, broad_library_older=req(
+                '/members/library?q=HTTP+authorized+page&access=members&before='
+                +searched_older_link.group(1))
+            ensure('Filtered keyset continuation returns remaining authorized matches once',
+                   code==200 and 'HTTP authorized page 05' in broad_library_older
+                   and 'HTTP authorized page 00' in broad_library_older
+                   and 'HTTP authorized page 06' not in broad_library_older
+                   and 'HTTP unauthorized noise' not in broad_library_older
+                   and 'Newest matching content' in broad_library_older)
+            code, paid_library_filter=req('/members/library?access=paid')
+            ensure('Access-type organization excludes differently entitled member galleries',
+                   code==200 and 'No approved content matches this search and access filter'
+                       in paid_library_filter
+                   and 'HTTP authorized page' not in paid_library_filter
+                   and 'HTTP unauthorized noise' not in paid_library_filter)
+            code, escaped_library_search=req('/members/library?q=%3Cscript%3Ealert%281%29%3C%2Fscript%3E')
+            ensure('Member title search is reflected only as escaped form state',
+                   code==200 and '&lt;script&gt;alert(1)&lt;/script&gt;' in escaped_library_search
+                   and '<script>alert(1)</script>' not in escaped_library_search)
             code, second_library_page=req('/members/library?before='+older_library_link.group(1))
             ensure('Member library older page returns each remaining authorized gallery once',
                    code==200 and 'HTTP authorized page 05' in second_library_page
@@ -3253,6 +3365,14 @@ def main():
             code, array_library_page=req('/members/library?before%5B%5D=1')
             ensure('Array member library cursor is refused without private metadata',
                    code==422 and 'HTTP authorized page' not in array_library_page)
+            code, array_library_search=req('/members/library?q%5B%5D=page')
+            ensure('Array member library search is refused without private metadata',
+                   code==422 and 'HTTP authorized page' not in array_library_search
+                   and 'HTTP unauthorized noise' not in array_library_search)
+            code, invalid_library_filter=req('/members/library?access=purchase')
+            ensure('Unavailable Lite purchase filter fails closed without catalog metadata',
+                   code==422 and 'HTTP authorized page' not in invalid_library_filter
+                   and 'HTTP unauthorized noise' not in invalid_library_filter)
             subprocess.check_output(php_fixture+['clear-library-pagination'],cwd=root)
             code, content_type, cache_control, png_bytes = req_binary('/media/' + media_id)
             ensure('Protected image bytes delivered with private non-cacheable headers',

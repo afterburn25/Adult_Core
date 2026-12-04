@@ -749,6 +749,20 @@ try {
     $globalText->publish(2);
     $globalText->save($styleDefaults,2);
     if ($globalText->published()!==$changedStyles||$globalText->load()['published_revision']!==2) throw new RuntimeException('Global style draft changed live snapshot.');
+    $brandStyles=new \AdultCore\Design\BrandStylePresets($pdo);
+    $midnightBrand=\AdultCore\Design\BrandStylePresets::values('midnight-teal');
+    $brandStyles->apply('midnight-teal',3,3);
+    if ($palette->load()['revision']!==4||$palette->load()['styles']!==$midnightBrand['colors']
+        ||$globalText->load()['revision']!==4||$globalText->load()['styles']!==$midnightBrand['text_styles']) {
+        throw new RuntimeException('Brand style recipe did not atomically replace both private drafts.');
+    }
+    if ($palette->published()!==$changedColors||$globalText->published()!==$changedStyles) {
+        throw new RuntimeException('Brand style recipe changed a published snapshot.');
+    }
+    $refused=false;try {$brandStyles->apply('rose-ivory',4,3);} catch (RuntimeException) {$refused=true;}
+    if (!$refused||$palette->load()['styles']!==$midnightBrand['colors']||$globalText->load()['styles']!==$midnightBrand['text_styles']) {
+        throw new RuntimeException('Stale brand style recipe changed one or both private drafts.');
+    }
     \AdultCore\Design\VisualPageTemplates::migrate($pdo);
     $templates=new \AdultCore\Design\VisualPageTemplates($pdo);
     $templateId=$templates->saveFromDraft(null,null,3,'Saved home');
@@ -791,10 +805,10 @@ try {
         'colors'=>$changedColors,'text_styles'=>$changedStyles];
     $bundleJson=\AdultCore\Design\SiteDesignBundle::encode($bundle);
     $beforeColors=$palette->load();$beforeStyles=$globalText->load();
-    $refused=false;try {$bundleService->import($bundleJson,3,2);} catch (RuntimeException) {$refused=true;}
+    $refused=false;try {$bundleService->import($bundleJson,4,3);} catch (RuntimeException) {$refused=true;}
     if (!$refused||$templates->all()!==[]||$palette->load()!==$beforeColors||$globalText->load()!==$beforeStyles) throw new RuntimeException('Stale bundle import did not roll back.');
-    if ($bundleService->import($bundleJson,3,3)!==1||count($templates->all())!==1
-        ||$palette->load()['revision']!==4||$globalText->load()['revision']!==4
+    if ($bundleService->import($bundleJson,4,4)!==1||count($templates->all())!==1
+        ||$palette->load()['revision']!==5||$globalText->load()['revision']!==5
         ||$palette->published()!==$changedColors||$globalText->published()!==$changedStyles
         ||$publication->snapshot()!==null||$drafts->load()['layout']!==$portable) throw new RuntimeException('Bundle import failed or modified live state.');
     $templates->delete((int)$templates->all()[0]['id']);

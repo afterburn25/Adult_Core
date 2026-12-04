@@ -8,16 +8,19 @@ Complete the browser installer only on the licensed HTTPS hostname and correct `
 
 Apply the latest additive migrations in **Admin → Setup** after a verified backup. If a privileged operator later forgets the password, `/admin/recover` works only when MFA was already enrolled: the 30-minute emailed link and an authenticator or unused recovery code are both required. Success revokes every privileged browser session. See [Privileged password recovery](PRIVILEGED_PASSWORD_RECOVERY.md). If all MFA factors are lost, use the separately reviewed offline server-owner procedure; there is no email-only reset.
 
+The dashboard's **Finish the essentials** guide is read-only. Its five statuses come from the installed database, the signed-in administrator's MFA row, the published homepage row, staged tier labels, and the owner-private email configuration. A Ready label means only that narrow local condition exists. It does not certify hosting, provider delivery, adult age/consent checks, payments, publication safety, or production readiness. Use the linked administrator screen to review each condition before relying on it.
+
 ## Routine administration
 
 - Use the dashboard and site-health report to review installation, licensing, capabilities and blocked release conditions.
+- The sidebar groups tools by task. The information marker beside each desktop link supplies a short contextual description; keyboard and assistive-technology users receive the same description through the link itself. Route permissions remain authoritative even when a link is visible.
 - In **Site health**, review each external bridge independently. Configure verification and scanners only through owner-private server files described in [External integration readiness](EXTERNAL_INTEGRATION_READINESS.md); the screen is read-only and a local pass is not provider approval.
 - Configure the [generic payment-adapter bridge](PAYMENT_ADAPTER.md) only after processor selection and official adapter review. A green local check means only that private ingress configuration and billing schema are ready; it does not mean checkout, refunds, settlement or merchant acceptance passed.
 - Manage pages and Design Studio layouts as drafts. Publishing is a separate CSRF-, role-, revision- and confirmation-guarded action; restoring history always creates a new draft.
 - Manage members, tiers and creator accounts without treating email confirmation as age or identity verification.
 - Keep creator media private until exact-byte normalization, contracted scan evidence, performer age/consent assertions, human review, presentation, moderation and publication checks all pass.
 - Treat quarantine, report handling, takedown disposition, appeal review, renewed media review and restoration as separate decisions. None automatically republishes content.
-- Enable signed themes/modules only from approved publishers and only when edition, version, dependency, entitlement and capability checks pass.
+- Enable signed themes/modules only from approved publishers and only when edition, version, dependency, entitlement and capability checks pass. Approved information add-ons with signed local choices use **Add-ons & themes → Configure add-on**; the workspace accepts only declared nonsecret choices and never provider credentials.
 - On Pro, review **Video processing** for authenticated local worker heartbeat, failure, drain, queue and redacted email-alert diagnostics. Worker alerting is explicit opt-in in private `config/email.php`; transport acceptance is not provider/inbox proof. Reconcile every warning with the private service journal and retained job evidence because a recent local invocation or accepted email is not proof of systemd supervision or production readiness.
 
 ## Operations

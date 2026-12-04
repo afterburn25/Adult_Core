@@ -10,6 +10,9 @@ use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
 use AdultCore\Design\ThemeStarterLayouts;
+use AdultCore\Design\BrandStylePresets;
+use AdultCore\Design\GlobalColors;
+use AdultCore\Design\GlobalTextStyles;
 use AdultCore\UI\Layout;
 
 $checks=0;
@@ -44,6 +47,27 @@ try {
     throw new RuntimeException('Unknown professional starter accepted.');
 } catch (RuntimeException $e) {
     designCheck($e->getMessage()!=='Unknown professional starter accepted.','Unknown professional starter rejected');
+}
+designCheck(array_keys(BrandStylePresets::PRESETS)===array_keys(ThemeCatalog::THEMES),
+    'Brand style recipes pair one-to-one with the original themes');
+$brandSignatures=[];
+foreach (BrandStylePresets::all() as $brandId=>$brand) {
+    $values=BrandStylePresets::values($brandId);
+    designCheck($values['colors']===GlobalColors::validate($brand['colors'])
+        &&$values['text_styles']===GlobalTextStyles::validate($brand['text_styles']),
+        'Brand recipe reuses strict global palette and typography validation');
+    designCheck($values['colors']['surface']!==$values['colors']['text']
+        &&$values['text_styles']['body']['color']!=='inherit'
+        &&$values['text_styles']['heading']['color']!=='inherit',
+        'Brand recipe defines an intentional foreground and surface system');
+    $brandSignatures[]=json_encode($values,JSON_THROW_ON_ERROR);
+}
+designCheck(count(array_unique($brandSignatures))===4,'Brand style recipes provide four distinct coordinated systems');
+try {
+    BrandStylePresets::values('untrusted-brand');
+    throw new RuntimeException('Unknown brand recipe accepted.');
+} catch (RuntimeException $e) {
+    designCheck($e->getMessage()!=='Unknown brand recipe accepted.','Unknown brand recipe rejected');
 }
 designCheck(DesignSchema::VERSION==='m11_visual_design_v1','Original design schema remains stable');
 designCheck(CutoutPlacement::VERSION==='m12_cutout_placement_v1','Additive placement schema');
@@ -169,6 +193,16 @@ designCheck(str_contains($studioCSS,'.theme-starter-grid')
     &&str_contains($studioCSS,'.theme-starter-midnight-teal')
     &&str_contains($studioCSS,'.theme-starter-rose-ivory'),
     'Professional starter cards have responsive theme-specific previews');
+designCheck(str_contains((string)$source,"design_action']??null)==='brand_style_apply'")
+    &&str_contains((string)$source,'confirm_brand_style')
+    &&str_contains((string)$source,'BrandStylePresets::all()')
+    &&str_contains((string)$source,'Published snapshots remain independent.'),
+    'Brand recipes are integrated as confirmed private-draft actions');
+designCheck(str_contains($studioCSS,'.brand-style-grid')
+    &&str_contains($studioCSS,'.brand-style-midnight-teal')
+    &&str_contains($studioCSS,'.brand-style-rose-ivory')
+    &&str_contains($studioCSS,'.brand-style-swatch-accent'),
+    'Brand recipe gallery has responsive theme-specific previews and palette swatches');
 designCheck(str_contains($studioCSS,'.cutout-positioner') && str_contains($studioCSS,'touch-action:none'), 'Cutout image placement is styled for touch input');
 
 $layout=['version'=>1,'rows'=>[['columns'=>[

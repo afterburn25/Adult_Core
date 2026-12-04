@@ -11,6 +11,7 @@ on:
       - 'src/Installer/InstallInput.php'
       - 'tests/installer_browser_acceptance.mjs'
       - 'tests/rendered_site_acceptance.*'
+      - 'tests/admin_dashboard_visual_*'
       - 'tests/private_mp4_browser_acceptance.mjs'
       - 'src/Membership/PurchasedDownloadControls.php'
       - 'tests/private_hls_browser_acceptance.mjs'
@@ -47,6 +48,19 @@ jobs:
           test -n "$CHROMIUM_BIN"
           php -l tests/rendered_site_acceptance.php
           node tests/rendered_site_acceptance.mjs
+      - name: Render guided administrator dashboard in Chromium
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          AC_ADMIN_SCREENSHOT_DIR="${{ runner.temp }}/adult-core-admin-evidence" node tests/admin_dashboard_visual_acceptance.mjs
+      - name: Upload administrator dashboard evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adult-core-admin-dashboard-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/adult-core-admin-evidence/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Exercise guided browser installer in Chromium
         run: |
           export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"

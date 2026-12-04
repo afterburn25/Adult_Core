@@ -240,13 +240,21 @@ final class MemberController
                 $licensed=(new LicenseManager($this->root))->config();
                 $purchasesEnabled=$this->verifiedPurchaseProvider!==null
                     &&($licensed['edition']??null)==='pro';
+                try{
+                    $search=MemberLibrary::searchTerm($_GET['q']??null);
+                    $access=MemberLibrary::accessFilter($_GET['access']??null,$purchasesEnabled);
+                }catch(RuntimeException){
+                    $this->view(422,'Invalid library search',
+                        '<p>The private-library search is invalid. <a href="/members/library">Return to your approved content</a>.</p>');
+                    return;
+                }
                 $library = (new MemberLibrary($pdo,$purchasesEnabled,false,
-                    $this->verifiedPurchaseProvider))->page((int)$member['id'],$before);
+                    $this->verifiedPurchaseProvider))->page((int)$member['id'],$before,24,$search,$access);
                 $this->view(200, 'Private member library',
                     '<p>Only approved content authorized for your account appears here. '
                     . 'Unverified or unpublished content is never listed.</p>'
-                    . MemberLibrary::render($library['items'],$purchasesEnabled,$library['next'],$before!==null)
-                    . '<p><a href="/members">Back to your account</a></p>');
+                    . MemberLibrary::render($library['items'],$purchasesEnabled,$library['next'],$before!==null,$search,$access)
+                    . '<p><a href="/members">Back to your account</a></p>',true);
                 return;
             }
             if ($path === '/members') {

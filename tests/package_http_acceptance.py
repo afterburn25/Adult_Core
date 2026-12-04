@@ -343,15 +343,49 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/packages', grant)
         ensure('Reapprove extension', code == 303)
         code, page = req('/admin/packages')
+        ensure('Approved configurable extension links to dedicated visual workspace',
+               code == 200 and '/admin/packages/configure?id=http-info' in page
+               and 'Setup required' in page and 'name="settings[display_mode]"' not in page)
+        code, _ = req('/admin/packages/configure?id=bad%2Fid')
+        ensure('Malformed configuration identity is rejected before package lookup', code == 422)
+        code, _ = req('/admin/packages/configure?id=http-acceptance')
+        ensure('Package without approved signed settings has no configuration workspace', code == 404)
+        code, _ = req('/admin/packages/configure?id=http-info', {'csrf': csrf})
+        ensure('Configuration workspace is read-only; saves use guarded package action', code == 405)
+        code, page = req('/admin/packages/configure?id=http-info')
         revision = re.search(r'name="settings_revision" value="([a-f0-9]{32})"', page)
-        ensure('Settings form appears after approval', code == 200 and revision is not None)
-        config = dict(grant, action='admin_info_settings', settings_revision=revision.group(1))
+        ensure('Dedicated settings workspace binds signed generation and safe choices',
+               code == 200 and revision is not None and 'ADD-ON CONFIGURATION' in page
+               and 'name="settings[display_mode]"' in page and 'type="password"' not in page)
+        config = dict(grant, action='admin_info_settings', settings_revision=revision.group(1),
+                      configuration_return='http-info')
         config.pop('allow')
         config['settings[display_mode]'] = 'Detailed'
         code, _ = req('/admin/packages', dict(config, **{'settings[display_mode]': 'Invalid'}))
         ensure('Unknown setting rejected over HTTP', code == 422)
         code, _ = req('/admin/packages', config)
         ensure('Settings saved over HTTP', code == 303)
+        code, configured_page = req('/admin/packages/configure?id=http-info')
+        ensure('Saved add-on configuration is visible and retains selected choice',
+               code == 200 and 'Current configuration is saved.' in configured_page
+               and '<option value="Detailed" selected>' in configured_page)
+        code, catalog = req('/admin/packages?status=configured')
+        ensure('Configured catalog filter distinguishes explicit choices from defaults',
+               code == 200 and 'HTTP package fixture' in catalog and 'Configured' in catalog)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            configuration_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': configuration_cookies,
+                                  'mode': 'addon-configuration', 'addon': 'http-info'}),
+                text=True, cwd=root, timeout=120, check=True)
         code, _ = req('/admin/packages', config)
         ensure('Stale settings revision rejected over HTTP', code == 422)
         code, _ = req('/admin/packages', dict(toggle, id='http-info', action='disable'))

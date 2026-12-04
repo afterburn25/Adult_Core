@@ -1,3 +1,27 @@
+## Coordinated brand-style handoff — 2026-12-04
+
+Integrated commit `258b860` adds four trusted brand recipes paired exactly with the original theme IDs. `BrandStylePresets` validates each palette/text-style set through the existing global validators and replaces both private drafts in one transaction after locking and comparing both revisions. The authenticated Design Studio provides responsive previews and explicit confirmation; active themes, layouts, media and published snapshots remain untouched. Focused design/UI and desktop/mobile Chrome checks passed; `mysql_install.php` and installed HTTP/Chromium coverage now prove atomic persistence and capture private evidence in Linux CI. This Windows PHP lacks Fileinfo/PDO MySQL and cannot run those complete suites. No real-host or gate acceptance is claimed.
+
+---
+
+## Guided add-on configuration handoff — 2026-12-04
+
+Branch `feat/beta7-integration-guidance` extends the merged beta.6 package catalog with canonical setup/configured states and a dedicated `/admin/packages/configure?id=…` workspace for approved signed information modules. The page binds the current package ID/version/manifest digest/settings revision and renders only the existing signed enum choices; saves still post through `PackageStore::saveAdminInfoSettings()` with CSRF, recent-manager, runtime compatibility and optimistic revision checks. Package cards no longer embed settings controls. `tests/package_configuration_ui_tests.php` provides OpenSSL-independent focused coverage, while the existing signed-package and disposable HTTP suites now cover navigation, invalid IDs, save redirects, stale revisions and configured filtering. Run full Linux/OpenSSL/MySQL/MariaDB/browser Actions and capture installed browser evidence before merge. No provider secret enters the browser, no executable extension is enabled and all ten commercial gates remain open.
+
+---
+
+## Guided administrator workspace handoff — 2026-12-04
+
+Branch `feat/beta7-admin-guidance` starts from exact beta.6 main and groups the existing authenticated navigation by task, adds fixed contextual descriptions, and renders a five-step dashboard guide from persisted local state through `AdminSetupGuide`. It introduces no new mutation route and retains controller authorization/CSRF/MFA/licensing boundaries. Focused UI/member/MFA suites, full PHP lint, responsive Chromium rendering and screenshot capture pass locally. This Windows runtime cannot run the Unix permission-gated full suite or disposable MySQL installed browser path; require Linux MySQL/MariaDB Actions, review and real-host accessibility checks before merge or packaging. No gate is closed.
+
+---
+
+## Member library discovery handoff — 2026-12-04
+
+Branch `feat/beta7-member-library-discovery` adds normalized 80-character title search and canonical access-type filters to `/members/library`. `MemberLibrary::page()` computes the parameterized title match inside its existing 5,000-row bounded published-candidate scan, then considers that flag only after `Entitlements::canView()` succeeds; an unavailable row cannot become a result or cursor. The server-rendered controls preserve filter state across authorized keyset continuation, publish no totals, and return neutral empty/error states. Focused member/UI/syntax checks run locally; the disposable MySQL HTTP suite and `mode=member-library` authenticated Chromium path must run on Linux CI and write `adult-core-beta7-member-library-{mobile,desktop}.png` to the existing private browser-evidence artifact. Real hosting, cross-browser/manual accessibility/security review and every gate remain open.
+
+---
+
 ## 1.0.0-beta.6 release-preparation handoff — 2026-12-04
 
 Branch `release/beta6-private-staging` advances VERSION and the owner-only private workflow to beta.6 on top of the exact package-manager feature branch, adds add-on-focused release/install/upgrade documents, and requires them in the release manifest and distribution regression. It inherits the sanitized customer ZIP and external package-install harness. Rebase to resulting main after the feature merge, then merge only after Actions pass and dispatch only from exact main. The draft remains unpublished and all ten gates remain open.

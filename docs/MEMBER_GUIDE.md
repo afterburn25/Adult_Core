@@ -6,6 +6,8 @@ Members create an account, confirm control of their email address, and sign in t
 
 Available pages and galleries depend on the member's active tier, subscription or exact purchase, the site's valid license, current moderation state, performer consent, and media integrity. A previously visible item may fail closed after cancellation, expiry, refund/chargeback, consent withdrawal, report, takedown, quarantine, scan change, license loss or session revocation.
 
+The private library can search by title and filter by access type. These controls operate only over content currently authorized for the signed-in account; they do not reveal unavailable titles, identifiers or catalog totals. Search and filter state remains in the URL when moving to older matching results, so links can be revisited while the underlying authorization remains valid. Opening a gallery or media URL always performs a fresh authorization check.
+
 Purchased MP4 delivery, when independently activated on Pro, uses same-origin bounded range requests and does not expose provider URLs or storage keys. Browser download controls do not promise permanent offline access and can stop after authorization changes. HLS and image access are also rechecked by the server; possession of a prior URL is not entitlement.
 
 Members can change passwords and revoke sessions through the implemented account controls. Password recovery and email-confirmation tokens are short-lived private credentials. Report suspected account compromise or content concerns through the site owner's published support/safety channel. Do not send identity documents, payment data or sensitive evidence to an address unless the site's approved procedure explicitly requires and protects it.

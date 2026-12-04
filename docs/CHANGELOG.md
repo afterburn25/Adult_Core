@@ -1,3 +1,36 @@
+## Coordinated professional brand-style recipes — 2026-12-04
+
+- Added four trusted palette/typography recipes mapped one-to-one to the original built-in themes, with responsive preview cards and explicit replacement confirmation.
+- Applying a recipe atomically updates only both private global-style drafts under their existing revision locks; stale requests roll back both and published snapshots remain unchanged.
+- Added focused design/model, disposable MySQL, authenticated HTTP and Chrome desktop/mobile coverage. No theme switch, layout/media mutation, external asset or automatic publication was added.
+
+---
+
+## Guided visual add-on configuration workspace — 2026-12-04
+
+- Added a dedicated responsive configuration workspace for approved signed information add-ons instead of embedding settings inside package cards.
+- Added explicit signed-default/setup-required versus persisted/configured catalog states, summary metrics and filters.
+- Preserved the existing enum-only schema, exact manifest/version/revision binding, CSRF, recent-manager and runtime authorization checks; no provider secret, URL, script or free-form command can be submitted.
+- Added focused OpenSSL-independent UI/model tests and extended disposable installed HTTP acceptance. Full GitHub Actions and installed browser evidence remain required before merge; all ten commercial gates remain open.
+
+---
+
+## Guided administrator workspace — 2026-12-04
+
+- Organized the authenticated administrator sidebar into task groups with keyboard- and assistive-technology-described contextual help while preserving the existing route and role boundaries.
+- Added a five-item dashboard guide derived from recorded schema, current-account MFA, published homepage, staged tier and private email-runtime state. Ready labels remain narrow local observations and never grant publication, entitlement, provider or production approval.
+- Added focused renderer tests, disposable installed HTTP persistence assertions, responsive Chromium acceptance and private screenshot evidence. Linux MySQL/MariaDB/installed-browser Actions and real-host review remain required; no commercial gate is closed.
+
+---
+
+## Authorized member-library discovery — 2026-12-04
+
+- Added bounded title search and access-type organization to the authenticated member library while retaining authorization-first keyset traversal.
+- Search and continuation expose only already-entitled IDs/titles; unavailable candidate titles and counts never enter HTML, and gallery/media routes still reauthorize independently.
+- Added focused renderer/parser coverage, disposable installed HTTP cases and authenticated Chromium mobile/desktop screenshot artifacts. Real-host and independent accessibility/security acceptance remains open; no commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.6 add-on-management staging preparation — 2026-12-04
 
 - Advanced the private candidate after the visual add-on discovery/management milestone.

@@ -1,3 +1,27 @@
+## Coordinated brand-style recipes — post-beta.6 development
+
+Four trusted recipes now connect the existing audited theme identities to coordinated private color and typography drafts. Focused design and Chrome desktop/mobile tests pass; disposable MySQL/HTTP must prove atomic dual-draft persistence, stale all-or-nothing refusal, unchanged published snapshots and installed authenticated rendering before merge. User-saved named recipes, custom-font management and per-page shell overrides remain future visible improvements. No recipe publishes, switches theme, loads external assets or changes a release gate.
+
+---
+
+## Guided signed add-on configuration — post-beta.6 development
+
+The next visible package-management increment separates add-on configuration from discovery. Approved signed information extensions receive a dedicated responsive workspace, exact generation identity, explicit saved/default state and canonical setup/configured filters while retaining the existing bounded enum-only storage. Qualifying the change requires focused pure UI tests, full signed-package suites, installed MySQL/MariaDB HTTP acceptance, authenticated browser evidence, review and exact-main Actions. Provider credentials, arbitrary settings, executable browser plug-ins, real-host acceptance and all commercial gates remain out of scope and open.
+
+---
+
+## Guided administrator workspace — development
+
+The existing administrator routes are now grouped into task-oriented navigation with contextual descriptions, and the dashboard presents a five-step read-only guide backed by actual local schema/MFA/homepage/tier/email state. Remaining acceptance: Linux disposable MySQL/MariaDB HTTP and authenticated Chromium, independent accessibility/security review, real Lite/Pro hosting exercise, merge and signed candidate packaging. This work does not change any commercial gate; all ten remain open.
+
+---
+
+## Member library discovery — beta.7 development
+
+The authenticated private library now supports bounded server-side title search and access-type filters over the same entitlement-gated candidate scan used by keyset pagination. Filtered continuation retains normalized search state without publishing totals, unavailable IDs or unavailable titles. Disposable installed HTTP covers older authorized matches behind newer unauthorized noise, neutral hidden-title results, malformed inputs and continuation; Chromium covers mobile/desktop controls, labelled fields, keyboard focus, overflow and private screenshot evidence. Qualification still requires exact-main Actions, review/merge, real Lite/Pro hosting and independent browser/accessibility/security acceptance. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## 1.0.0-beta.6 visual add-on package — release preparation
 
 Build beta.6 only after the exact add-on-manager implementation passes the full Linux/MySQL/MariaDB/browser matrix and merges normally. Require the sanitized full web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.5 and earlier drafts. Real Lite cPanel and Pro VPS persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.

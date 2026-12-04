@@ -1,3 +1,35 @@
+## Decision: brand recipes replace private drafts atomically, never publication state — 2026-12-04
+
+Professional starting points should coordinate the existing global palette and typography systems without creating another theme, CSS execution path or one-click publication authority. Each trusted recipe therefore maps to one existing theme identity and passes the same bounded color/font/weight/line-height validators as manual edits. The server locks both draft rows, checks both optimistic revisions and commits both replacements in one database transaction; any stale or failed write rolls back the pair.
+
+The operation does not switch the active theme, touch layouts or media, or change either published snapshot. Owners review/customize the resulting drafts and publish colors and typography separately through their existing guarded actions. Recipe previews use local CSS only. This provides a coordinated visible builder experience while preserving self-hosting, established data boundaries and all still-open external acceptance gates.
+
+---
+
+## Decision: visual add-on configuration remains signed and nonsecret — 2026-12-04
+
+Improving configuration usability must not turn the browser into a general credential store or a second extension runtime. The dedicated add-on workspace is therefore available only for an enabled, compatible, explicitly approved `admin-info` generation whose signed manifest declares bounded enum choices. It binds package ID, version, manifest digest and optimistic settings revision, and saves through the existing manager-only CSRF/recent-login path. A zero revision means signed defaults are in effect; only an actual registry write yields the configured state.
+
+Package cards link to the workspace but no longer contain the controls. Passwords, API keys, URLs, arbitrary text, scripts, provider callbacks and executable settings remain impossible in this schema. Updating, rollback, disable/reapproval and signed settings migrations retain their existing fail-closed behavior. This improves visible self-hosted administration without weakening data-only package isolation or implying provider, real-host or commercial-gate acceptance.
+
+---
+
+## Decision: setup guidance reports state but never creates authority — 2026-12-04
+
+An easier administrator workspace must not turn checklist presentation into a security or publication decision. The dashboard guide therefore performs only bounded reads of the installed migration ledger, current administrator MFA enrollment, homepage publication row, tier-label inventory and owner-private email runtime configuration. Errors and missing state remain incomplete. The renderer accepts only fixed same-origin administrator paths, and all linked routes retain their existing role, MFA, licensing, CSRF, step-up and persistence controls.
+
+A Ready label proves only the local condition named on that card. It cannot approve adult age/identity/consent, enable payment or entitlement, certify email delivery, publish media, close a release gate or authorize production. Navigation groups and descriptions remain presentation over the existing controller authorization model. Browser screenshots use synthetic or disposable installed data only.
+
+---
+
+## Decision: library discovery cannot become a metadata oracle — 2026-12-04
+
+Member search and organization reuse the private catalog's existing bounded candidate scan rather than creating a public index or separate title endpoint. SQL computes a parameterized title-match flag for each row in that unchanged bounded scan, but the application considers it only after the complete `Entitlements::canView()` policy succeeds; rare searches therefore cannot turn the 5,000-row budget into an unbounded database scan. The UI reports neither total candidate counts nor unavailable matches, and malformed/unsupported filters fail with neutral member-only errors. Detail and media delivery continue their independent fresh authorization checks.
+
+Search state is normalized, bounded and escaped; continuation carries only the member's own search text, canonical access type and an authorized cursor. Screenshot/HTTP fixtures use synthetic disposable data and do not establish real-host, provider, accessibility, privacy-audit or Gate 8 acceptance. All ten commercial gates remain open.
+
+---
+
 ## Decision: beta.6 packages visual discovery without a marketplace authority — 2026-12-04
 
 Beta.6 exposes the existing verified package inventory through metrics, filters and cards; it does not add a remote marketplace or a second source of install/activation truth. Every state mutation remains in the signed, CSRF-protected, recent-manager package lifecycle, and the release upgrade preserves mutable package storage/configuration. The customer ZIP remains free of repository workflows/tests. This is private staging evidence only; no real-host or commercial gate is inferred.
