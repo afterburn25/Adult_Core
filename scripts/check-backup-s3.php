@@ -20,5 +20,6 @@ try{
     $result=(new \AdultCore\Backup\S3BackupVault($root))->checkLatest(
         $argv[1],is_string($key)?$key:'',$appKey,(int)$argv[2]
     );
+    \AdultCore\Backup\RemoteBackupMonitorReceipt::publish($root,$result,(int)$argv[2]);
     echo "Remote backup healthy: archive {$result['archive']}; SHA-256 {$result['sha256']}; authenticated created_at {$result['created_at']}; age_seconds {$result['age_seconds']}; recognized_objects {$result['recognized_objects']}.\n";
 }catch(Throwable $error){fwrite(STDERR,"Remote backup monitor failed: ".$error->getMessage()."\n");exit(1);}

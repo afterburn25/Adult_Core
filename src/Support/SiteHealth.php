@@ -44,6 +44,7 @@ use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\PerformerConsentScopeSchema;
 use AdultCore\Billing\BillingSchema;
 use AdultCore\Backup\RemoteBackupConfig;
+use AdultCore\Backup\RemoteBackupMonitorReceipt;
 use PDO;
 
 /**
@@ -87,6 +88,8 @@ final class SiteHealth
         $add('Encrypted offsite backup vault',RemoteBackupConfig::ready($this->root),
             'A valid owner-private S3-compatible configuration plus PHP cURL/OpenSSL is required. '
             .'This local check makes no provider request and does not prove upload, retention or recovery.');
+        $remoteReceipt=RemoteBackupMonitorReceipt::health($this->root);
+        $add('Remote backup full verification receipt',$remoteReceipt['pass'],$remoteReceipt['detail']);
         $expected=realpath($this->root.'/public');
         $actual=$documentRoot===null?false:realpath($documentRoot);
         $safeWebroot=$expected!==false && $actual!==false && $expected===$actual

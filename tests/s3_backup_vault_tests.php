@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Backup\RemoteBackupConfig;
+use AdultCore\Backup\RemoteBackupMonitorReceipt;
 use AdultCore\Backup\S3BackupTransport;
 use AdultCore\Backup\S3BackupVault;
 use AdultCore\Backup\S3RequestSigner;
@@ -106,7 +107,9 @@ try{
     s3Check(str_ends_with($signed['headers']['authorization'],'Signature=fd799ae40c882f25c9a1127273186182e8eb34a778a71e9e5ad60fac2bccbaf2'),
         'Fixed SigV4 request remains byte-deterministic');
 
-    $backupKey=bin2hex(random_bytes(32));$appKey=bin2hex(random_bytes(32));$archive=$tmp.'/stage/source.acfull';s3Fixture($archive,$backupKey,$appKey);
+    $backupKey=bin2hex(random_bytes(32));$appKey=bin2hex(random_bytes(32));
+    mkdir($tmp.'/site/storage',0700);file_put_contents($tmp.'/site/config/app-key.php',"<?php return '$appKey';\n");chmod($tmp.'/site/config/app-key.php',0600);
+    $archive=$tmp.'/stage/source.acfull';s3Fixture($archive,$backupKey,$appKey);
     $transport=new MemoryS3Transport();$vault=new S3BackupVault($tmp.'/site',$config,$transport);
     $first=$vault->ship($archive,$backupKey,2,$appKey);s3Check($first['sha256']===hash_file('sha256',$archive)&&$first['retained']===1,'First archive is uploaded, retrieved and verified');
     usleep(2000);$second=$vault->ship($archive,$backupKey,2,$appKey);usleep(2000);$third=$vault->ship($archive,$backupKey,2,$appKey);
@@ -123,6 +126,29 @@ try{
     s3Check(array_slice($transport->methods,$beforeMonitorRequests)===['GET','GET'],'Monitor sends only inventory and object GET requests');
     s3Check($transport->objects===$beforeMonitor&&array_values(array_diff(scandir($tmp.'/monitor')?:[],['.','..']))===[],
         'Monitor is read-only and removes its private temporary file');
+    $receipt=RemoteBackupMonitorReceipt::publish($tmp.'/site',$monitored,2,new DateTimeImmutable('2026-12-04T01:00:00Z'));
+    s3Check(RemoteBackupMonitorReceipt::inspect($tmp.'/site')===$receipt
+        &&RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']===true,
+        'Successful full retrieval publishes an authenticated locally current receipt');
+    $health=RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:30:00Z'));
+    s3Check(!str_contains(json_encode($health,JSON_THROW_ON_ERROR),$monitored['archive'])
+        &&!str_contains(json_encode($health,JSON_THROW_ON_ERROR),$monitored['sha256'])
+        &&!str_contains(json_encode($health,JSON_THROW_ON_ERROR),$config['host']),
+        'Administrator receipt health redacts archive, digest and provider identity');
+    s3Check(RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T03:00:01Z'))['pass']===false,
+        'Authenticated receipt becomes unhealthy after its recorded threshold');
+    $receiptPath=$tmp.'/site/storage/.remote-backup-monitor.json';$receiptRaw=file_get_contents($receiptPath);
+    file_put_contents($receiptPath,str_replace($monitored['sha256'],str_repeat('0',64),$receiptRaw));chmod($receiptPath,0600);
+    s3Check(RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']===false,
+        'Tampered monitor receipt fails closed without exposing receipt details');
+    file_put_contents($receiptPath,$receiptRaw);chmod($receiptPath,0600);
+    if(DIRECTORY_SEPARATOR==='/'&&link($receiptPath,$tmp.'/site/storage/receipt-hardlink')){
+        s3Reject(static fn()=>RemoteBackupMonitorReceipt::inspect($tmp.'/site'),'Multiply linked monitor receipt rejected');
+        unlink($tmp.'/site/storage/receipt-hardlink');
+    }
+    RemoteBackupMonitorReceipt::publish($tmp.'/site',$monitored,2,new DateTimeImmutable('2026-12-04T01:01:00Z'));
+    s3Check(RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']===true,
+        'Atomic monitor receipt replacement restores authenticated current state');
     s3Reject(static fn()=>$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T03:00:01Z')),'Stale authenticated backup rejected');
     s3Reject(static fn()=>$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-03T23:00:00Z')),'Implausible future authenticated timestamp rejected');
     $transport->objects[$prefix.'adult-core-99991231T235959Z-012345abcdef.acfull']='corrupt';

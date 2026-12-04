@@ -401,6 +401,7 @@ def main():
                    and 'Local license/edition consistency' in health
                    and 'Member email delivery configuration' in health
                    and 'Encrypted offsite backup vault' in health
+                   and 'Remote backup full verification receipt' in health
                    and 'does not prove upload, retention or recovery' in health
                    and 'Configured does not mean email delivery has been tested' in health
                    and 'External bridge setup' in health
@@ -426,6 +427,10 @@ def main():
                    and any(check.get('name')=='Encrypted offsite backup vault'
                            and check.get('pass') is False
                            and 'makes no provider request' in check.get('detail','')
+                           for check in local_report.get('checks',[]))
+                   and any(check.get('name')=='Remote backup full verification receipt'
+                           and check.get('pass') is False
+                           and 'No current authenticated' in check.get('detail','')
                            for check in local_report.get('checks',[]))
                    and any(check.get('name')=='Member email delivery configuration'
                            and check.get('pass') is True

@@ -2,7 +2,7 @@
 
 - Added default-off owner-private S3-compatible backup configuration, pinned public-HTTPS SigV4 transport, conditional remote locking and streaming multipart upload for existing encrypted full-site archives.
 - Added mandatory full-object post-upload retrieval with archive authentication, signed-site binding and checksum verification before site-isolated count retention; corrupt/unreadable objects remain untouched. Added exact named-object retrieval that publishes locally only after the same deep verification.
-- Added an installed read-only scheduled monitor that lists only the current site's vault, fully retrieves and verifies the newest recognized archive, derives age from authenticated archive metadata, fails on missing/corrupt/future/stale state and emits only a redacted operational summary. It never mutates remote state.
+- Added an installed read-only scheduled monitor that lists only the current site's vault, fully retrieves and verifies the newest recognized archive, derives age from authenticated archive metadata, fails on missing/corrupt/future/stale state and emits only a redacted operational summary. It never mutates remote state. A successful run atomically publishes an installation-authenticated private local receipt; Site Health exposes only its generic current/absent state and fails closed on stale or unsafe custody.
 - Added redacted Site Health readiness, operator/provider/recovery documentation, unit boundaries and a disposable real MinIO protocol workflow. No owner provider, real cPanel/VPS schedule, independent restore, RPO/RTO, immutable retention or legal/security acceptance is claimed; Gate 9 and all ten gates remain open.
 
 ---
