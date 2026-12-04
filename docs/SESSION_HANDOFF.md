@@ -1,3 +1,9 @@
+## Authenticated Pro object-storage diagnostic handoff — 2026-12-03
+
+Branch `codex/next-commercial-blocker-20261203` adds `ProMediaStorage::probe()` and a manager-stepped, CSRF-protected, rate-limited `/admin/pro-media-storage` action. It runs the existing production S3-compatible Signature V4 adapter for a one-byte private range read and returns only bounded negative readiness flags; object keys, bytes, credentials and signed headers are not rendered. Validate focused storage/UI tests, installed Pro/MySQL HTTP persistence and redaction, the release inventory and exact-head Linux Actions before merge. This is diagnostic implementation, not external acceptance: an owner-selected content-permitted provider, endpoint/region/bucket, restricted credentials, known nonempty private staging object, approved host/network and independent provider/load/recovery evidence remain required. Gate 6 and all ten gates remain open.
+
+---
+
 ## Pro worker email alert handoff — 2026-12-03
 
 Branch `codex/pro-worker-email-alerts-20261203` adds `CreatorVideoWorkerAlert`, explicit `config/email.php` worker-alert opt-in, warning/recovery messages through the installed transport, MySQL advisory-lock deduplication and persisted `ac_settings` state. The real one-job processor checks retained warnings before a retry and checks again after success/failure; email errors are journaled generically and never change processing outcome. `scripts/check-creator-video-worker-alert.php` provides protected status/dispatch, and `/admin/pro-video-worker` HTML/JSON shows no recipient, SMTP endpoint or credential. Validate focused local PHP/Python syntax, disposable installed Pro/MySQL/HTTP real-SMTP warning/suppression/persistence/recovery, complete release inventory and exact-head Linux Actions before merge. Real provider/DNS/bounce/inbox and VPS failure/restart/load acceptance remain external; Gate 6 and all ten gates remain open.

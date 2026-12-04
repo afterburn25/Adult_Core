@@ -66,13 +66,26 @@ final class ProMediaStorageController
                         if(!is_string($_POST[$field]??null))throw new \RuntimeException('Invalid rotation.');
                     }
                     ProMediaStorage::rotateCredentials($this->root,$_POST['profile_id'],$_POST['access_key'],$_POST['secret_key']);
+                }elseif($action==='probe'&&AdminSession::managerVerifiedRecently()){
+                    $profile=$_POST['profile_id']??null;$key=$_POST['object_key']??null;
+                    if(!is_string($profile)||!is_string($key)||strlen($key)>128)
+                        throw new \RuntimeException('Invalid connectivity probe.');
+                    (new InstallRateLimiter($this->root.'/storage'))->consume(
+                        'pro-media-probe:'.(string)($_SERVER['REMOTE_ADDR']??'unknown'));
+                    $report=ProMediaStorage::fromPrivateConfig($this->root)->probe($profile,$key);
+                    if(($report['authenticated_range_accepted']??false)!==true)
+                        throw new \RuntimeException('Connectivity probe was not accepted.');
+                    header('Location: /admin/pro-media-storage?result=probe-accepted',true,303);return;
                 }else throw new \RuntimeException('Unsupported or unauthorized action.');
                 header('Location: /admin/pro-media-storage',true,303);return;
             }
             $e=static fn(string $s):string=>Layout::escape($s);
             $csrf=$e(AdminSession::csrf());
-            $html='<p>Private per-site provider profiles. Configuration only; no provider connection, upload, streaming or purchase is enabled here.</p>'
-                .'<section class="panel"><h2>Configured profiles</h2><table class="page-table"><thead><tr><th>ID</th><th>Type</th><th>Endpoint</th><th>Bucket</th></tr></thead><tbody>';
+            $html='<p>Private per-site provider profiles. Configuration and a bounded authenticated read diagnostic only; upload, streaming and purchase are not enabled here.</p>';
+            if(($_GET['result']??null)==='probe-accepted'){
+                $html.='<p role="status">The configured remote profile accepted one authenticated private byte-range read over verified HTTPS. This does not verify provider policy, upload, the complete object, delivery load, backup, or production readiness.</p>';
+            }
+            $html.='<section class="panel"><h2>Configured profiles</h2><table class="page-table"><thead><tr><th>ID</th><th>Type</th><th>Endpoint</th><th>Bucket</th></tr></thead><tbody>';
             foreach($profiles as $p){
                 $html.='<tr><td>'.$e($p['id']).'</td><td>'.$e($p['type']).'</td><td>'.$e($p['host']).'</td><td>'.$e($p['bucket']).'</td></tr>';
             }
@@ -96,6 +109,14 @@ final class ProMediaStorageController
                 $html.='<button type="submit">Save new private profile</button></form></section>';
                 foreach($profiles as $p){
                     if($p['type']!=='s3')continue;
+                    $html.='<section class="panel"><h2>Test authenticated read: '.$e($p['id']).'</h2>'
+                        .'<p>Enter a known nonempty private object key already present in this bucket. The server reads and discards exactly one byte; the key and bytes are never rendered.</p>'
+                        .'<form method="post" action="/admin/pro-media-storage">'
+                        .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                        .'<input type="hidden" name="action" value="probe">'
+                        .'<input type="hidden" name="profile_id" value="'.$e($p['id']).'">'
+                        .'<label>Existing private object key<input type="password" name="object_key" maxlength="128" required autocomplete="off"></label>'
+                        .'<button type="submit">Run one-byte connectivity test</button></form></section>';
                     $html.='<section class="panel"><h2>Rotate credentials: '.$e($p['id']).'</h2>'
                         .'<p>Enter replacement restricted credentials. Endpoint and bucket stay unchanged. Saving does not verify connectivity; retain the previous credentials securely until validation.</p>'
                         .'<form method="post" action="/admin/pro-media-storage">'

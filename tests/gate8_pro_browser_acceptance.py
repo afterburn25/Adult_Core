@@ -100,6 +100,25 @@ def main():
             assert 'SOFTWARE-ADULT-CORE-PRO' in license_page
             setup=require('/admin/setup')
             require('/admin/setup',303,{'csrf':field(setup,'csrf','[a-f0-9]{64}')})
+            storage=require('/admin/pro-media-storage')
+            require('/admin/pro-media-storage',303,{
+                'csrf':field(storage,'csrf','[a-f0-9]{64}'),'action':'verify',
+                'manager_password':'strong-example-admin-password'})
+            storage=require('/admin/pro-media-storage')
+            require('/admin/pro-media-storage',303,{
+                'csrf':field(storage,'csrf','[a-f0-9]{64}'),'action':'add',
+                'profile_id':'fixture-store','host':'objects.example.com',
+                'region':'us-east-1','bucket':'private-video',
+                'access_key':'FIXTUREACCESS123','secret_key':'fixture-secret-key-only'})
+            storage=require('/admin/pro-media-storage')
+            assert ('Test authenticated read: fixture-store' in storage
+                    and 'objects.example.com' in storage and 'private-video' in storage
+                    and 'FIXTUREACCESS123' not in storage and 'fixture-secret-key-only' not in storage)
+            rejected=require('/admin/pro-media-storage',422,{
+                'csrf':field(storage,'csrf','[a-f0-9]{64}'),'action':'probe',
+                'profile_id':'fixture-store','object_key':'../private-key'})
+            assert ('Storage configuration could not be verified or saved' in rejected
+                    and '../private-key' not in rejected and 'fixture-store' not in rejected)
             pages=require('/admin/pages')
             home=re.search(r'<tr><td>Welcome</td><td>home</td><td>draft</td><td><a href="/admin/page\?id=(\d+)"',pages)
             assert home is not None,'Default draft home missing'
