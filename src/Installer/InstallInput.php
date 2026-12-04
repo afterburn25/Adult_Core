@@ -10,6 +10,48 @@ use AdultCore\Licensing\CajunWebClient;
 final class InstallInput
 {
     /**
+     * Return only bounded, non-secret values that may be rendered back into
+     * the browser after a failed submission. Credentials are deliberately
+     * absent from the allow-list so a future template cannot accidentally
+     * repopulate a license key or password.
+     */
+    public static function safeBrowserValues(array $fields, string $defaultDomain): array
+    {
+        if (strlen($defaultDomain) > 253 || preg_match('//u', $defaultDomain) !== 1
+            || preg_match('/[\x00-\x1f\x7f]/', $defaultDomain) === 1) {
+            $defaultDomain = '';
+        }
+        $defaults = [
+            'license_domain' => $defaultDomain,
+            'site_name' => '',
+            'db_host' => 'localhost',
+            'db_port' => '3306',
+            'db_name' => '',
+            'db_user' => '',
+            'admin_email' => '',
+        ];
+        $limits = [
+            'license_domain' => 253,
+            'site_name' => 120,
+            'db_host' => 253,
+            'db_port' => 5,
+            'db_name' => 64,
+            'db_user' => 128,
+            'admin_email' => 190,
+        ];
+        foreach ($defaults as $key => $default) {
+            $candidate = $fields[$key] ?? null;
+            if (!is_string($candidate) || strlen($candidate) > $limits[$key]
+                || preg_match('//u', $candidate) !== 1
+                || preg_match('/[\x00-\x1f\x7f]/', $candidate) === 1) {
+                continue;
+            }
+            $defaults[$key] = trim($candidate);
+        }
+        return $defaults;
+    }
+
+    /**
      * Only the real web server's HTTPS flag can authorize submission of
      * database/admin credentials on a public origin. Untrusted forwarded
      * headers and REMOTE_ADDR=127.0.0.1 alone must never bypass TLS behind a

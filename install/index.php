@@ -43,6 +43,8 @@ $https = isset($_SERVER['HTTPS']) && in_array(strtolower((string) $_SERVER['HTTP
 $secureRequest = InstallInput::secureRequest($_SERVER);
 $errorMessage = null;
 $success = false;
+$defaultDomain = (string) (parse_url('http://' . (string) ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST) ?: '');
+$formValues = InstallInput::safeBrowserValues($_POST, $defaultDomain);
 
 if (!extension_loaded('session')) {
     $errorMessage = 'PHP sessions are required for the installer.';
@@ -114,6 +116,7 @@ if (!extension_loaded('session')) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Adult Core | Installation Wizard</title>
     <link rel="stylesheet" href="/assets/style.css">
+    <script src="/assets/install-wizard.js" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -144,32 +147,72 @@ if (!extension_loaded('session')) {
                     <div class="check"><span class="symbol <?= $secureRequest ? 'good' : 'bad' ?>"><?= $secureRequest ? '✓' : '×' ?></span><div><strong>Secure installation connection</strong><small>HTTPS required for real domains (HTTP only on loopback PHP development server).</small></div></div>
                 </div>
             </section>
-            <section class="panel">
-                <h2>2. Configure a fresh website</h2>
-                <p class="muted">Create a new empty MySQL database and a user with access to it in your hosting control panel first. Do not use an existing Adult Core database.</p>
+            <section class="panel install-workspace">
+                <h2>2. Guided website setup</h2>
+                <p class="muted">Five short steps prepare a fresh installation. Your entries stay on this server and are submitted only when you confirm the review.</p>
                 <?php if ($edition !== null && $secureRequest && $errorMessage !== 'Cannot initialize installer session.'): ?>
-                    <form method="post" action="/install/" autocomplete="off" class="install-form">
+                    <form method="post" action="/install/" autocomplete="off" class="install-form install-wizard" data-install-wizard>
                         <input type="hidden" name="csrf" value="<?= html((string) ($_SESSION['csrf'] ?? '')) ?>">
-                        <div class="form-divider"></div>
-                        <h3>Activation — Cajun Web Pro</h3>
-                        <p class="muted">A valid Adult_Core Lite or Pro key (one-time, monthly, or annual) for this hostname is mandatory. The key determines the edition and billing term automatically. Keys are issued in your Cajun Web Pro software customer portal; install cannot proceed without online authorization.</p>
-                        <label for="license_key">Adult_Core license key</label>
-                        <input id="license_key" name="license_key" type="password" minlength="8" maxlength="255" required autocomplete="off" spellcheck="false" placeholder="Enter your Cajun Web Pro license key">
-                        <label for="license_domain">Registered license domain (without https://)</label>
-                        <input id="license_domain" name="license_domain" type="text" required maxlength="253" spellcheck="false" autocomplete="url" value="<?= html(is_string($_POST['license_domain'] ?? null) ? $_POST['license_domain'] : (string) (parse_url('http://' . (string) ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST) ?: '')) ?>" placeholder="example.com">
-                        <div class="form-divider"></div>
-                        <label for="site_name">Website name</label>
-                        <input id="site_name" name="site_name" type="text" minlength="2" maxlength="120" required value="<?= html(is_string($_POST['site_name'] ?? null) ? $_POST['site_name'] : '') ?>" placeholder="My Private Membership Site">
-                        <div class="form-grid"><div><label for="db_host">Database host</label><input id="db_host" name="db_host" type="text" value="localhost" required></div><div><label for="db_port">Port</label><input id="db_port" name="db_port" type="number" min="1" max="65535" value="3306" required></div></div>
-                        <label for="db_name">Database name</label><input id="db_name" name="db_name" type="text" required placeholder="cpanel_dbname">
-                        <label for="db_user">Database username</label><input id="db_user" name="db_user" type="text" required placeholder="cpanel_dbuser">
-                        <label for="db_password">Database password</label><input id="db_password" name="db_password" type="password" required autocomplete="new-password">
-                        <div class="form-divider"></div>
-                        <label for="admin_email">Administrator email</label><input id="admin_email" name="admin_email" type="email" maxlength="190" required value="<?= html(is_string($_POST['admin_email'] ?? null) ? $_POST['admin_email'] : '') ?>">
-                        <label for="admin_password">Administrator password (12–72 characters)</label><input id="admin_password" name="admin_password" type="password" minlength="12" maxlength="72" required autocomplete="new-password">
-                        <label for="admin_password_confirm">Confirm administrator password</label><input id="admin_password_confirm" name="admin_password_confirm" type="password" minlength="12" maxlength="72" required autocomplete="new-password">
-                        <button class="install-button" type="submit">Validate license and install its edition</button>
-                        <p class="muted form-note">There is no automatic overwrite or reset. A successful setup locks the site until the <code>install/</code> directory is manually deleted.</p>
+                        <ol class="install-progress" aria-label="Installation progress">
+                            <?php foreach (['License', 'Website', 'Database', 'Administrator', 'Review'] as $index => $label): ?>
+                                <li><button type="button" data-install-step-tab="<?= $index ?>" <?= $index === 0 ? 'aria-current="step"' : '' ?>><span><?= $index + 1 ?></span><?= html($label) ?></button></li>
+                            <?php endforeach; ?>
+                        </ol>
+
+                        <fieldset class="install-step" data-install-step="0">
+                            <legend><span>Step 1 of 5</span> Activate your license</legend>
+                            <p class="muted">Enter the Cajun Web Pro key issued for this hostname. The verified key selects Lite or Pro and its billing term automatically.</p>
+                            <details class="install-help"><summary>Where do I find these details?</summary><p>Copy the Adult_Core key and registered domain from your Cajun Web Pro software customer portal. Enter only the hostname, without <code>https://</code>, a port, or a path.</p></details>
+                            <label for="license_key">Adult_Core license key</label>
+                            <input id="license_key" name="license_key" type="password" minlength="8" maxlength="255" required autocomplete="off" spellcheck="false" placeholder="Enter your Cajun Web Pro license key">
+                            <label for="license_domain">Registered license domain</label>
+                            <input id="license_domain" name="license_domain" type="text" required maxlength="253" spellcheck="false" autocomplete="url" value="<?= html($formValues['license_domain']) ?>" placeholder="example.com" data-review-label="License domain">
+                            <div class="install-step-actions"><span></span><button class="button-secondary" type="button" data-install-next>Continue to website</button></div>
+                        </fieldset>
+
+                        <fieldset class="install-step" data-install-step="1">
+                            <legend><span>Step 2 of 5</span> Name your website</legend>
+                            <p class="muted">This name appears in the public site and administrator workspace. You can change it later.</p>
+                            <label for="site_name">Website name</label>
+                            <input id="site_name" name="site_name" type="text" minlength="2" maxlength="120" required value="<?= html($formValues['site_name']) ?>" placeholder="My Private Membership Site" data-review-label="Website">
+                            <div class="install-step-actions"><button class="button-secondary" type="button" data-install-prev>Back</button><button class="button-secondary" type="button" data-install-next>Continue to database</button></div>
+                        </fieldset>
+
+                        <fieldset class="install-step" data-install-step="2">
+                            <legend><span>Step 3 of 5</span> Connect a fresh database</legend>
+                            <p class="muted">Create an empty MySQL or MariaDB database and a user with access to it in your hosting control panel before continuing.</p>
+                            <details class="install-help"><summary>Shared hosting and cPanel guidance</summary><p>In cPanel, open MySQL Databases, create the database and user, then add the user to the database with all privileges. Hosting providers often prefix both names with your account name. The database host is usually <code>localhost</code>.</p></details>
+                            <div class="form-grid"><div><label for="db_host">Database host</label><input id="db_host" name="db_host" type="text" maxlength="253" value="<?= html($formValues['db_host']) ?>" required data-review-label="Database host"></div><div><label for="db_port">Port</label><input id="db_port" name="db_port" type="number" min="1" max="65535" value="<?= html($formValues['db_port']) ?>" required data-review-label="Database port"></div></div>
+                            <label for="db_name">Database name</label><input id="db_name" name="db_name" type="text" maxlength="64" required value="<?= html($formValues['db_name']) ?>" placeholder="cpanel_dbname" data-review-label="Database name">
+                            <label for="db_user">Database username</label><input id="db_user" name="db_user" type="text" maxlength="128" required value="<?= html($formValues['db_user']) ?>" placeholder="cpanel_dbuser" data-review-label="Database user">
+                            <label for="db_password">Database password</label><input id="db_password" name="db_password" type="password" maxlength="1024" required autocomplete="new-password">
+                            <p class="muted form-note">Passwords are never displayed in the review or repopulated after an error.</p>
+                            <div class="install-step-actions"><button class="button-secondary" type="button" data-install-prev>Back</button><button class="button-secondary" type="button" data-install-next>Continue to administrator</button></div>
+                        </fieldset>
+
+                        <fieldset class="install-step" data-install-step="3">
+                            <legend><span>Step 4 of 5</span> Create the administrator</legend>
+                            <p class="muted">Use an email address you control and a unique password of 12–72 characters.</p>
+                            <details class="install-help"><summary>Administrator security checklist</summary><p>Use a password manager to generate a unique password. After setup, sign in through <code>/admin</code> and complete the available account security settings before inviting staff.</p></details>
+                            <label for="admin_email">Administrator email</label><input id="admin_email" name="admin_email" type="email" maxlength="190" required value="<?= html($formValues['admin_email']) ?>" data-review-label="Administrator">
+                            <label for="admin_password">Administrator password (12–72 characters)</label><input id="admin_password" name="admin_password" type="password" minlength="12" maxlength="72" required autocomplete="new-password">
+                            <label for="admin_password_confirm">Confirm administrator password</label><input id="admin_password_confirm" name="admin_password_confirm" type="password" minlength="12" maxlength="72" required autocomplete="new-password">
+                            <div class="install-step-actions"><button class="button-secondary" type="button" data-install-prev>Back</button><button class="button-secondary" type="button" data-install-next>Review installation</button></div>
+                        </fieldset>
+
+                        <fieldset class="install-step" data-install-step="4">
+                            <legend><span>Step 5 of 5</span> Review and install</legend>
+                            <p class="muted">Confirm the non-secret settings below. License and database credentials are validated only after you start installation.</p>
+                            <dl class="install-review" data-install-review>
+                                <?php foreach (['license_domain' => 'License domain', 'site_name' => 'Website', 'db_host' => 'Database host', 'db_port' => 'Database port', 'db_name' => 'Database name', 'db_user' => 'Database user', 'admin_email' => 'Administrator'] as $field => $label): ?>
+                                    <div><dt><?= html($label) ?></dt><dd data-review-value="<?= html($field) ?>"><?= html($formValues[$field] !== '' ? $formValues[$field] : 'Not entered') ?></dd></div>
+                                <?php endforeach; ?>
+                                <div><dt>Secrets</dt><dd>Provided securely · never displayed</dd></div>
+                            </dl>
+                            <div class="install-confirmation"><strong>What happens next</strong><p>Adult Core verifies the license and host, connects to the empty database, runs migrations, creates the administrator, and writes signed installation state. It never overwrites an existing Adult Core database.</p></div>
+                            <div class="install-step-actions"><button class="button-secondary" type="button" data-install-prev>Back</button><button class="install-button" type="submit">Validate license and install</button></div>
+                            <p class="muted form-note">After success, delete the <code>install/</code> directory using File Manager or SSH. Until then, the website and admin stay safely locked.</p>
+                        </fieldset>
                     </form>
                 <?php else: ?>
                     <p class="muted">Installation is disabled until server and HTTPS requirements pass.</p>

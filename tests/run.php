@@ -268,6 +268,30 @@ $goodInput = [
 ];
 $validated = InstallInput::validate($goodInput);
 assertCheck('Valid installer input normalizes email and port', $validated['admin_email'] === 'owner@example.com' && $validated['db_port'] === 3306);
+$browserValues = InstallInput::safeBrowserValues($goodInput, 'fallback.example.test');
+assertCheck('Installer safely retains non-secret fields after an error',
+    $browserValues['license_domain'] === 'example.test'
+    && $browserValues['site_name'] === 'Test Membership'
+    && $browserValues['db_name'] === 'test_db'
+    && $browserValues['admin_email'] === 'OWNER@EXAMPLE.COM');
+assertCheck('Installer browser values never include submitted credentials',
+    !array_key_exists('license_key', $browserValues)
+    && !array_key_exists('db_password', $browserValues)
+    && !array_key_exists('admin_password', $browserValues)
+    && !array_key_exists('admin_password_confirm', $browserValues));
+$unsafeBrowserValues = InstallInput::safeBrowserValues([
+    'license_domain' => ['not-a-string'],
+    'site_name' => "Control\ncharacter",
+    'db_host' => str_repeat('x', 254),
+    'db_port' => '3306',
+], 'safe.example.test');
+assertCheck('Installer browser values reject arrays, controls and oversized input',
+    $unsafeBrowserValues['license_domain'] === 'safe.example.test'
+    && $unsafeBrowserValues['site_name'] === ''
+    && $unsafeBrowserValues['db_host'] === 'localhost'
+    && $unsafeBrowserValues['db_port'] === '3306');
+assertCheck('Installer browser values reject an unsafe request-host default',
+    InstallInput::safeBrowserValues([], "unsafe\n.example.test")['license_domain'] === '');
 foreach ([
     'Invalid license key rejected' => ['license_key', 'short'],
     'Invalid license hostname rejected' => ['license_domain', 'https://bad.example.com/x'],

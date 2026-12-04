@@ -7,6 +7,9 @@ on:
       - 'src/UI/**'
       - 'src/Design/**'
       - 'public/assets/**'
+      - 'install/**'
+      - 'src/Installer/InstallInput.php'
+      - 'tests/installer_browser_acceptance.mjs'
       - 'tests/rendered_site_acceptance.*'
       - 'tests/private_mp4_browser_acceptance.mjs'
       - 'src/Membership/PurchasedDownloadControls.php'
@@ -44,6 +47,11 @@ jobs:
           test -n "$CHROMIUM_BIN"
           php -l tests/rendered_site_acceptance.php
           node tests/rendered_site_acceptance.mjs
+      - name: Exercise guided browser installer in Chromium
+        run: |
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          node tests/installer_browser_acceptance.mjs
       - name: Synthetic purchased MP4 download in Chromium
         run: |
           export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
