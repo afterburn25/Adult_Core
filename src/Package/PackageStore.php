@@ -915,8 +915,44 @@ final class PackageStore
             if ($type === 'module') {
                 return $this->runtimeModuleReady($id, $registry, $edition, $capabilities);
             }
+            $manifest = $this->installedManifest($type, $id);
+            $state = $registry[$category][$id];
+            if ($manifest['publisher'] !== $state['publisher'] || $manifest['version'] !== $state['version']) {
+                return false;
+            }
             $this->assertCompatible(
-                $this->installedManifest($type, $id), $edition, $capabilities,
+                $manifest, $edition, $capabilities,
+                $this->runtimeActiveModules($registry, $edition, $capabilities),
+            );
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Read-only administrative theme preview gate. Preview never selects or
+     * enables a theme, but it applies the same signature, exact-file,
+     * publisher, version, edition, capability and dependency checks used by
+     * activation. Callers remain responsible for administrator authorization.
+     *
+     * @param list<string> $capabilities
+     */
+    public function isPreviewableTheme(string $id, string $edition, array $capabilities): bool
+    {
+        try {
+            self::validateId($id);
+            $registry = $this->readRegistry();
+            $state = $registry['themes'][$id] ?? null;
+            if (!is_array($state)) {
+                return false;
+            }
+            $manifest = $this->installedManifest('theme', $id);
+            if ($manifest['publisher'] !== $state['publisher'] || $manifest['version'] !== $state['version']) {
+                return false;
+            }
+            $this->assertCompatible(
+                $manifest, $edition, $capabilities,
                 $this->runtimeActiveModules($registry, $edition, $capabilities),
             );
             return true;

@@ -151,7 +151,7 @@ try {
         'config/media-scan.example.php','config/creator-video-scan.example.php','docs/MEDIA_SCAN_AND_PUBLICATION.md','docs/CREATOR_EVIDENCE_RETENTION.md',
         'docs/CREATOR_VIDEO_INTAKE.md','docs/CREATOR_VIDEO_JOBS.md','docs/CREATOR_VIDEO_PROCESSING.md',
         'src/Http/CreatorReviewController.php',
-        'src/Http/CreatorAdminController.php',
+        'src/Http/CreatorAdminController.php','src/Http/ThemePreviewController.php',
         'src/Membership/MemberSubscriptionSummary.php',
         'src/Moderation/ModerationRepository.php','src/Licensing/LicenseManager.php',
         'src/Support/ReleaseReadiness.php', 'src/Support/ReleaseMilestones.php', 'src/Support/CommercialAcceptance.php', 'src/Package/AdminInfoExtension.php', 'src/Package/ExtensionPredicate.php', 'src/Package/ProGuestPackage.php', 'src/Package/ProGuestProtocol.php', 'src/Package/ProGuestSocketTransport.php', 'src/Package/ProGuestCapabilityProbe.php', 'scripts/probe-pro-guest.php', 'examples/pro-guest/adult-core-guest.socket', 'examples/pro-guest/adult-core-guest-instance.service.template', 'scripts/pro-extension-wasm-worker.py', 'src/Package/DependencyVersions.php',

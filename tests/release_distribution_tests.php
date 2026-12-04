@@ -72,7 +72,7 @@ try {
         'src/Creator/CreatorReviewSchema.php','src/Creator/CreatorDraftReview.php',
         'src/Creator/CreatorFeedbackSchema.php','src/Creator/CreatorFeedbackHistory.php',
         'src/Http/CreatorReviewController.php',
-        'src/Http/CreatorAdminController.php',
+        'src/Http/CreatorAdminController.php','src/Http/ThemePreviewController.php',
         'src/Membership/MemberSubscriptionSummary.php',
         'src/Moderation/ModerationRepository.php',
         'src/Support/ReleaseMilestones.php','src/Support/ReleaseReadiness.php','src/Support/CommercialAcceptance.php',

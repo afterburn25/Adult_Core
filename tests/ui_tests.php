@@ -40,6 +40,11 @@ uiCheck(str_contains($emojiBrand,'🌺<span>✧</span>M')
     && !str_contains($emojiBrand,'�'),
     'Multibyte website branding never splits emoji bytes');
 uiCheck(str_contains($sample, 'href="/theme.css"'), 'Signed CSS theme hook preserved');
+$adminWithoutTheme=Layout::admin('Control','<p>Safe</p>');
+$memberWithoutTheme=Layout::member('Members','<p>Safe</p>');
+uiCheck(!str_contains($adminWithoutTheme,'href="/theme.css"')
+    && !str_contains($memberWithoutTheme,'href="/theme.css"'),
+    'Public signed theme CSS cannot restyle administrator or member control surfaces');
 
 $secondary = Layout::site('About', 'Information', [], 'Example', false);
 uiCheck(!str_contains($secondary, 'class="site-highlights"'), 'No duplicate homepage features on inner pages');
@@ -49,6 +54,12 @@ $privatePreview=Layout::site('Draft <private>', 'Only moderators can read this <
     [], 'Demo', false, [], true);
 uiCheck(str_contains($privatePreview,'ADMIN PREVIEW — SAVED PAGE'),
     'Admin-saved page previews are visibly identified as nonpublic');
+$themePreview=Layout::site('Theme','Preview',[],'Demo',true,[],true,null,null,
+    '/admin/theme-preview.css?id=safe-theme','/admin/packages','PRIVATE SIGNED THEME PREVIEW — NOT ACTIVE');
+uiCheck(str_contains($themePreview,'href="/admin/theme-preview.css?id=safe-theme"')
+    && str_contains($themePreview,'PRIVATE SIGNED THEME PREVIEW — NOT ACTIVE')
+    && str_contains($themePreview,'href="/admin/packages"'),
+    'Signed theme preview uses isolated CSS and an explicit non-activation banner');
 uiCheck(str_contains($privatePreview,'Draft &lt;private&gt;')
     && str_contains($privatePreview,'&lt;script&gt;unsafe()&lt;/script&gt;')
     && !str_contains($privatePreview,'<script>unsafe()</script>'),
@@ -151,6 +162,12 @@ uiCheck(str_contains($workerMonitor,'adult-core-pro-video-worker-diagnostics-v1'
     &&str_contains($workerController,'supervision')
     &&str_contains($workerController,'production readiness'),
     'Pro worker diagnostics are redacted, exportable and explicitly noncertifying');
+$themePreviewController=(string)file_get_contents(dirname(__DIR__).'/src/Http/ThemePreviewController.php');
+uiCheck(str_contains($themePreviewController,"RolePolicy::allows(\$admin['role'], 'modules.manage')")
+    && str_contains($themePreviewController,"\$method !== 'GET'")
+    && str_contains($themePreviewController,'previewCss($id, $edition, $capabilities)')
+    && str_contains($themePreviewController,'PRIVATE SIGNED THEME PREVIEW — NOT ACTIVE'),
+    'Theme preview is manager-authorized, GET-only, freshly verified and explicitly non-activating');
 $empty = Layout::admin('Packages', '<p>Content</p>', '/admin/packages', null);
 uiCheck(!str_contains($empty, 'action="/admin/logout"'), 'No logout action without valid CSRF');
 uiCheck(str_contains($empty, 'href="/admin/packages" aria-current="page"'), 'Packages highlighted');

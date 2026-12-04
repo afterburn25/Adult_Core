@@ -191,6 +191,10 @@ final class AdminController
             $this->packages($method, $admin);
             return;
         }
+        if (in_array($path, ['/admin/theme-preview', '/admin/theme-preview.css'], true)) {
+            (new ThemePreviewController($this->root))->handle($path, $method, $admin);
+            return;
+        }
         if ($path !== '/admin') {
             $this->error(404, 'Page not found', 'This administrator route does not exist.');
             return;
@@ -695,6 +699,10 @@ final class AdminController
             foreach ($package['blocked'] as $reason) {
                 $out .= '<p class="muted">Unavailable: ' . self::escape($reason) . '</p>';
             }
+            if ($package['type'] === 'theme' && $package['blocked'] === []) {
+                $out .= '<p><a class="button-secondary" href="/admin/theme-preview?id=' . rawurlencode($package['id'])
+                    . '">Preview signed theme without activating</a></p>';
+            }
             $out .= '<form method="post" action="/admin/packages" class="package-action">'
                 . '<input type="hidden" name="csrf" value="' . $csrf . '">'
                 . '<input type="hidden" name="type" value="' . self::escape($package['type']) . '">'
@@ -790,7 +798,7 @@ final class AdminController
             $out.='</section>';
         }
         return $out.'<section class="notice"><p>Signed administrative information panels are supported. No uploaded PHP or JavaScript is executed. '
-            .'General executable extensions and theme rendering remain unavailable.</p></section>';
+            .'Verified signed CSS themes can be privately previewed and rendered on the public site; general executable extensions remain unavailable.</p></section>';
     }
 
     private function error(int $status, string $heading, string $message): void

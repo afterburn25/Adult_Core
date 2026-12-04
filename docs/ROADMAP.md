@@ -1,3 +1,9 @@
+## Signed theme preview implementation; real-host visual acceptance still required — 2026-12-03
+
+The authenticated package manager now links every compatible installed signed CSS theme to a private GET-only preview before activation. Both the preview document and CSS request freshly verify the installed manifest signature, exact files, registered publisher/version, edition, capabilities and dependencies; registry state is not changed. Public signed theme CSS is no longer included on administrator or member control surfaces. Disposable MySQL/MariaDB HTTP acceptance installs a disabled signed theme, compares registry bytes before and after preview, checks the exact served CSS, proves `/theme.css` remains inactive and verifies tamper refusal. Real Apache/cPanel and Pro VPS browser/accessibility review, independent security review and same-candidate signed Gate 8 acceptance remain required. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Drained creator-video systemd unit update — development
 
 The next Gate 6 increment extends the packaged deployment command with a bounded managed-unit update. Only the recognized root-owned pair can change, and only after the timer is disabled/inactive, the service is inactive and the authenticated application drain is locally quiesced. Both originals are kept for interruption rollback; replacements are revalidated/reloaded; timer enablement and application resume remain explicit separate steps. Real-VPS execution, failure/power-loss drills, durable post-success rollback, external/database quiescence and independent review remain required.
