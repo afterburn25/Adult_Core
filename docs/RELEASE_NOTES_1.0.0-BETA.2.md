@@ -9,12 +9,13 @@ This is the second private, installable staging beta for commercial acceptance. 
 - Added Pro creator-video worker heartbeat, diagnostics, cooldown-bound warning/recovery email delivery and controlled first-install/verification/drained-update systemd tooling.
 - Added authenticated S3-compatible one-byte connectivity diagnostics and fail-closed retirement of unused local storage profiles without deleting remote objects.
 - Added owner/admin/moderator self-service password rotation with matching confirmation, private audit and database-backed invalidation of current, idle and pending-MFA privileged sessions.
+- Added MFA-bound privileged forgotten-password recovery: a fixed-origin 30-minute email token and pre-enrolled authenticator or unused recovery code are both required; success atomically consumes the factor, rotates the password, clears the token, audits the action and revokes all privileged sessions. Email alone is never sufficient.
 - Retained the universal Lite/Pro installer, all six one-time/monthly/annual software-license contracts, exact runtime-only upgrade subset and signed release-set custody.
 
 ## Staging boundaries
 
 - All ten commercial gates remain open. Synthetic CI, loopback services and disposable databases are implementation evidence, not independent acceptance.
-- No owner-selected SMTP, storage, scanning, age/identity or payment provider has been approved or contacted by release assembly.
+- No owner-selected SMTP, storage, scanning, age/identity or payment provider has been approved or contacted by release assembly. Privileged recovery delivery is therefore package/loopback acceptance, not real inbox acceptance.
 - Pro worker tooling has not been installed or exercised on an owner-approved VPS. Lite has not been accepted on an owner-approved cPanel host.
 - Browser acceptance does not replace required Safari/mobile/accessibility review, real-host load/recovery drills or independent security/privacy/legal review.
 - The runtime upgrade is signed reviewable material, not permission to update production. Use a clone, exact beta.1 predecessor artifacts, verified backups, maintenance and rollback procedures.

@@ -18,11 +18,11 @@ Use only on an owner-controlled staging host with a disposable or independently 
 5. For Pro, require the separately authenticated host capabilities. Do not force Pro or silently downgrade a Pro key.
 6. Complete database/admin setup and verify the signed installed identity.
 7. Physically delete the entire top-level `install/` directory. Public and administrator routes must remain blocked until deletion is confirmed.
-8. Apply additive Admin Setup migrations, then exercise Site Health, administrator password/MFA, configured email, backup and empty-target restore on staging.
+8. Apply additive Admin Setup migrations, including `m36_staff_mfa_password_recovery_v1`, then exercise Site Health, known-password rotation and MFA-bound forgotten-password recovery with a non-production mailbox. Verify that email alone is refused, an unused enrolled MFA factor is required and every earlier privileged browser session is revoked. Also exercise backup and empty-target restore on staging.
 9. On Pro staging, configure only owner-approved external storage and worker services. Keep remote profiles and alert delivery disabled until the exact credentials, provider policy and host controls are approved.
 
 ## Acceptance record
 
-Record the exact artifact/commit, host/runtime/database versions, selected SKU, domain, activation result, email transport result, worker/storage state, browser/accessibility observations, backup/restore evidence and every unexpected result. Never place raw license keys, SMTP/storage credentials, member data, MFA material or private media in issue comments or logs.
+Record the exact artifact/commit, host/runtime/database versions, selected SKU, domain, activation result, email transport and privileged-recovery results, session-revocation evidence, worker/storage state, browser/accessibility observations, backup/restore evidence and every unexpected result. Never place raw license keys, recovery links, SMTP/storage credentials, member data, MFA material or private media in issue comments or logs.
 
 Do not enable live payment credentials, customer messages, public adult content, production callbacks or production deployment during staging installation.
