@@ -147,25 +147,25 @@ final class StaffRepository
     }
 
     /**
-     * A moderator can rotate ONLY their own credential after proving the old
-     * password. Revoking the epoch invalidates all other active sessions,
-     * including sessions where another browser has not made a request yet.
+     * An active privileged account can rotate ONLY its own credential after
+     * proving the old password. Revoking the epoch invalidates every active
+     * session, including an idle browser that has not made another request.
      */
-    public function changeOwnPassword(int $moderatorId,string $oldPassword,string $newPassword): void
+    public function changeOwnPassword(int $accountId,string $oldPassword,string $newPassword): void
     {
-        if ($moderatorId<1 || strlen($oldPassword)<1 || strlen($oldPassword)>72) {
-            throw new RuntimeException('Current moderator password was not verified.');
+        if ($accountId<1 || strlen($oldPassword)<1 || strlen($oldPassword)>72) {
+            throw new RuntimeException('Current administrator password was not verified.');
         }
         $newPassword=self::validatePassword($newPassword);
         $this->pdo->beginTransaction();
         try {
             $q=$this->pdo->prepare('SELECT role,status,password_hash FROM ac_users WHERE id=? FOR UPDATE');
-            $q->execute([$moderatorId]);
+            $q->execute([$accountId]);
             $staff=$q->fetch(PDO::FETCH_ASSOC);
-            if (!is_array($staff) || $staff['role']!=='moderator'
+            if (!is_array($staff) || !RolePolicy::allows((string)$staff['role'],'admin.access')
                 || $staff['status']!=='active'
                 || !password_verify($oldPassword,(string)$staff['password_hash'])) {
-                throw new RuntimeException('Current moderator password was not verified.');
+                throw new RuntimeException('Current administrator password was not verified.');
             }
             if (password_verify($newPassword,(string)$staff['password_hash'])) {
                 throw new RuntimeException('Choose a new password different from the current password.');
@@ -175,8 +175,8 @@ final class StaffRepository
             $this->pdo->prepare('UPDATE ac_users
                 SET password_hash=?,staff_password_change_required=0,
                     staff_session_epoch=staff_session_epoch+1 WHERE id=?')
-                ->execute([$hash,$moderatorId]);
-            $this->log($moderatorId,$moderatorId,'password_changed');
+                ->execute([$hash,$accountId]);
+            $this->log($accountId,$accountId,'password_changed');
             $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();

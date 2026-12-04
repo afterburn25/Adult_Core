@@ -116,7 +116,7 @@ Visual Design Studio accepts only small verified PNG/WebP/JPEG uploads under an 
 
 - Recovery is member-only, with email confirmation prerequisite, one-use SHA-256-digested tokens, 30-minute expiry, five-minute cooldown and separate per-IP/account throttle. Unknown and known addresses receive the same request response.
 - Token consumption requires CSRF-protected POST; GET is a non-consuming preview. Password changes invalidate all active member sessions on their next request via a database `session_generation`, checked even on `/media/` binary delivery.
-- Reset never modifies membership status or grants adult-age/identity, media moderation, consent or paid privileges. Administrator password recovery is **not implemented**. Production SMTP delivery and administrative MFA are outstanding.
+- Reset never modifies membership status or grants adult-age/identity, media moderation, consent or paid privileges. Administrator password recovery is **not implemented**; authenticated owners/admins/moderators may rotate only their own password through `/admin/security`, which transactionally revokes every privileged browser session. Production SMTP delivery and real-host administrative security acceptance remain outstanding.
 
 
 ## Member email ownership (0.8.3-dev)

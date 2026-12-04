@@ -871,11 +871,20 @@ try {
         || $staff->recentActions((int)$valid['id'])[0]['action']!=='password_changed') {
         throw new RuntimeException('Moderator self-service rotation failed to revoke credentials or audit.');
     }
-    try {
-        $staff->changeOwnPassword((int)$valid['id'],'super-secret-example-password','admin-role-must-not-change');
-        throw new RuntimeException('Moderator password change method touched an administrator.');
-    } catch (RuntimeException $e) {
-        if ($e->getMessage()==='Moderator password change method touched an administrator.') throw $e;
+    $ownerEpoch=$auth->staffSessionEpoch((int)$valid['id']);
+    $staff->changeOwnPassword((int)$valid['id'],'super-secret-example-password','owner-personal-rotated-password');
+    if ($auth->staffSessionEpoch((int)$valid['id'])!==$ownerEpoch+1
+        || $auth->verifyCredentials('owner@example.test','super-secret-example-password')!==null
+        || $auth->verifyCredentials('owner@example.test','owner-personal-rotated-password')===null
+        || $staff->recentActions((int)$valid['id'])[0]['action']!=='password_changed') {
+        throw new RuntimeException('Owner self-service rotation failed to revoke credentials or audit.');
+    }
+    // Restore the disposable fixture credential for later independent tests;
+    // this is a second authenticated rotation and must revoke the epoch again.
+    $staff->changeOwnPassword((int)$valid['id'],'owner-personal-rotated-password','super-secret-example-password');
+    if ($auth->staffSessionEpoch((int)$valid['id'])!==$ownerEpoch+2
+        || $auth->verifyCredentials('owner@example.test','super-secret-example-password')===null) {
+        throw new RuntimeException('Owner fixture credential restoration did not rotate the session epoch.');
     }
     try {
         $staff->createModerator($createdStaff,'unauthorized.staff@example.test','unauthorized-test-password');

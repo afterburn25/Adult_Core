@@ -36,7 +36,7 @@ try {
     $token=AdminSession::csrf();
     $test('Pre-auth session token created',strlen($token)===64);
     AdminSession::beginMfa(7,3);
-    $test('Moderator pending MFA challenge binds password-step revocation epoch',
+    $test('Privileged pending MFA challenge binds password-step revocation epoch',
         AdminSession::pendingStaffEpoch()===3);
     $test('Password stage does not authenticate',AdminSession::authenticatedId()===null);
     $test('Short-lived MFA challenge identifies account',AdminSession::pendingMfaId()===7);

@@ -40,7 +40,7 @@ final class MfaController
                         $pdo=Connection::open($this->root);
                         $accounts=new AdminAccounts($pdo);
                         $admin=$accounts->authorizedById($id);
-                        if ($admin!==null && $admin['role']==='moderator'
+                        if ($admin!==null
                             && AdminSession::pendingStaffEpoch()!==$accounts->staffSessionEpoch($id)) {
                             // A suspension, credential rotation or privilege
                             // change since the password step invalidates the
@@ -51,9 +51,7 @@ final class MfaController
                         if ($admin !== null && (new AdminMfa($pdo,$this->root))->enabledFor($id)
                             && (new AdminMfa($pdo,$this->root))->consume($id,trim($factor))) {
                             AdminSession::authenticate($id,null,true);
-                            if ($admin['role']==='moderator') {
-                                AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($id));
-                            }
+                            AdminSession::bindStaffEpoch($accounts->staffSessionEpoch($id));
                             $route=(new LicenseManager($this->root))->status()==='valid'
                                 ? ($admin['role']==='moderator'
                                     ? ($accounts->mustChangeStaffPassword($id)
@@ -104,11 +102,15 @@ final class MfaController
                         (new LoginRateLimiter($this->root.'/storage','admin-security'))->consume(
                             (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 'mfa-settings-'.$admin['id']
                         );
-                        if ($action==='change_password' && $admin['role']==='moderator') {
+                        if ($action==='change_password') {
                             $old=$_POST['password']??null;
                             $new=$_POST['new_password']??null;
-                            if (!is_string($old) || !is_string($new)) {
+                            $confirm=$_POST['confirm_password']??null;
+                            if (!is_string($old) || !is_string($new) || !is_string($confirm)) {
                                 throw new RuntimeException('Password fields are required.');
+                            }
+                            if (!hash_equals($new,$confirm)) {
+                                throw new RuntimeException('New password confirmation did not match.');
                             }
                             (new StaffRepository($pdo))->changeOwnPassword($admin['id'],$old,$new);
                             // Never leave an authenticated browser open after
@@ -128,9 +130,7 @@ final class MfaController
                             if ($secret===null || !is_string($factor)) throw new RuntimeException('Enrollment expired. Start again.');
                             $codes=$mfa->enable($admin['id'],$secret,trim($factor));
                             AdminSession::authenticate($admin['id'],null,true);
-                            if ($admin['role']==='moderator') {
-                                AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($admin['id']));
-                            }
+                            AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($admin['id']));
                             $enabled=true;
                         } elseif ($action === 'disable' && $enabled) {
                             $this->reauthenticate($pdo,$admin,$_POST['password'] ?? null);
@@ -140,9 +140,7 @@ final class MfaController
                             }
                             $mfa->disable($admin['id']);
                             AdminSession::authenticate($admin['id'],null,false);
-                            if ($admin['role']==='moderator') {
-                                AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($admin['id']));
-                            }
+                            AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($admin['id']));
                             header('Location: /admin/security?disabled=1',true,303);return;
                         } else {
                             throw new RuntimeException('Requested MFA operation is unavailable.');
@@ -192,16 +190,17 @@ final class MfaController
                         .'Replace your manager-issued password to access moderation tools. '
                         .'This security page remains available until you change it.</p>';
                 }
-                $html.='<section class="panel"><h2>Change your moderator password</h2>'
-                    .'<p>Changing your password ends every existing moderator session. '
-                    .'Sign in again with the replacement password. Keep this password private.</p>'
-                    .'<form method="post" action="/admin/security" class="install-form" autocomplete="off">'
-                    .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
-                    .'<input type="hidden" name="action" value="change_password">'
-                    .'<label>Current password<input type="password" name="password" maxlength="72" required autocomplete="current-password"></label>'
-                    .'<label>New password (16–72 bytes)<input type="password" name="new_password" minlength="16" maxlength="72" required autocomplete="new-password"></label>'
-                    .'<button class="button-secondary" type="submit">Change password and sign out</button></form></section>';
             }
+            $html.='<section class="panel"><h2>Change your administrator password</h2>'
+                .'<p>Changing your password ends every existing administrator session on every browser. '
+                .'Sign in again with the replacement password. Keep this password private.</p>'
+                .'<form method="post" action="/admin/security" class="install-form" autocomplete="off">'
+                .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
+                .'<input type="hidden" name="action" value="change_password">'
+                .'<label>Current password<input type="password" name="password" maxlength="72" required autocomplete="current-password"></label>'
+                .'<label>New password (16–72 bytes)<input type="password" name="new_password" minlength="16" maxlength="72" required autocomplete="new-password"></label>'
+                .'<label>Confirm new password<input type="password" name="confirm_password" minlength="16" maxlength="72" required autocomplete="new-password"></label>'
+                .'<button class="button-secondary" type="submit">Change password and sign out</button></form></section>';
             if (($_GET['disabled'] ?? '')==='1') $html.='<p role="status">Authenticator disabled.</p>';
             echo Layout::admin('Account security',$html,'/admin/security',AdminSession::csrf(),(new LicenseManager($this->root))->config()['edition']??'unknown',$admin['role']);
         } catch (Throwable) {

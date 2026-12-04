@@ -11,6 +11,8 @@
 5. Confirm a current authenticator code. The app generates ten 16-hex-character recovery codes; save them offline. They appear exactly once, not again in settings, backups displayed in browser, or email.
 6. On subsequent sign-ins the password phase enters a 5-minute unprivileged challenge session at `/admin/mfa`. Enter a new six-digit code or one unused recovery code to obtain a normal admin session.
 
+An active owner, administrator or moderator can also change only their own password on `/admin/security`. The form requires the current password and matching 16–72-byte replacement fields. Success records the private action, increments the database-backed privileged-session epoch and signs out every browser. MFA remains enrolled and is still required at the next sign-in.
+
 MFA applies to both Lite and Pro using the same installer. It does not change the Cajun Web Pro commercial license or billing term. Account recovery is not an adult-member password reset.
 
 ## Threat model, protections, limitations
@@ -22,11 +24,11 @@ MFA applies to both Lite and Pro using the same installer. It does not change th
 - Session cookie is HTTP-only, `SameSite=Strict`, Secure on HTTPS. Administrator HTTP is refused outside local loopback. CSRF is checked on setup, verification and disabling, and IP/account file-backed rate limits apply to challenges and settings.
 - Enrollment requires current password confirmation. Disabling requires both the password and a fresh authenticator or unused recovery code. No remote disable, staff override or secret recovery endpoint is implemented.
 - A missing MFA database table or record after prior enrollment fails closed using the separate `ac_settings.admin_mfa_enforced` marker. Older installs with no prior enrollment may sign in to apply the migration. Database administrators who can alter *all* tables and the app key are beyond the protection boundary.
-- App clock must be reasonably synchronized. This release does not include passkeys/WebAuthn, backup-code regeneration without disable/re-enroll, QR scanning, phishing resistance, session-wide revocation after changing admin password, or shared-admin account management.
+- App clock must be reasonably synchronized. This release does not include passkeys/WebAuthn, backup-code regeneration without disable/re-enroll, QR scanning, phishing resistance, forgotten-administrator-password recovery, or shared-admin account management.
 - If both device and recovery codes are lost, **restore a verified off-server backup or perform an audited manual owner recovery**. Do not remove a table, config, or installer folder to bypass the gate.
 
 ## Tests and operational verification
 
-`php tests/mfa_tests.php` checks the RFC vector, clock window, counter replay, Base32 key length and authentication session transitions. Disposable MySQL integration tests exercise encryption and persistent one-time factor consumption, destructive-row detection and re-enrollment. Real HTTP tests cover password reauthentication, CSRF, secret enrollment, recovery-code display, password-only denial, challenged sign-in, code reuse, disable and recovery. CI requires an explicit disposable database; no live credentials/charges/identity providers are used.
+`php tests/mfa_tests.php` checks the RFC vector, clock window, counter replay, Base32 key length and authentication session transitions. Disposable MySQL integration tests exercise encryption, persistent one-time factor consumption, destructive-row detection, re-enrollment and transactional password hash/epoch/audit changes. Real HTTP tests cover password reauthentication, CSRF, secret enrollment, recovery-code display, password-only denial, challenged sign-in, code reuse, disable, password rotation and idle-browser revocation. CI requires an explicit disposable database; no live credentials/charges/identity providers are used.
 
 Keep this feature behind a production security review including live HTTPS and actual host/backup certification. Always restore and test an off-site backup before modifying a real deployment.

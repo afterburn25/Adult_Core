@@ -1,3 +1,11 @@
+## Privileged self-service password rotation and all-session revocation — 2026-12-03
+
+- Added owner/admin password rotation to the existing installed `/admin/security` workflow, with current-password verification, matching confirmation, CSRF and rate limiting; moderator first-login rotation remains intact.
+- Bound the existing database revocation epoch to every privileged password/MFA login and pending challenge, so the transactional password update invalidates both the initiating browser and idle privileged sessions.
+- Added direct MySQL/MariaDB hash/epoch/audit coverage and installed browser acceptance for confirmation refusal, real rotation, two-browser invalidation and replacement-password sign-in. This is not forgotten-password recovery or real-host security certification; Gate 8 and all ten gates remain open.
+
+---
+
 ## Fail-closed Pro storage profile retirement — 2026-12-03
 
 - Added manager-step-up, CSRF-protected, rate-limited retirement with exact profile-ID confirmation for unused remote storage profiles.

@@ -1,3 +1,9 @@
+## Gate 8 privileged password rotation implemented; real-host review absent — 2026-12-03
+
+Owners, administrators and moderators can now rotate their own credential through the installed security page after current-password verification and matching confirmation. The row-locked update increments the existing privileged-session epoch and records a private audit; every password/MFA login and pending challenge binds the epoch, so current and idle browsers fail after rotation. Disposable MySQL/MariaDB and authenticated HTTP acceptance exercise persistence, refusal, two-browser invalidation and replacement-password login. No email recovery, offline owner-recovery exercise, real cPanel/VPS browser evidence or independent security assessment exists. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 fail-closed storage profile retirement; migration/provider acceptance absent — 2026-12-03
 
 The Pro storage administrator can now retire an unused remote profile only after manager step-up, CSRF, rate limiting and exact ID confirmation. An exclusive profile mutation lock is coordinated with shared video-binding registration, and every retained descriptor must authenticate before atomic credential removal; referenced, malformed, unsafe or changing inventories fail closed. Installed Pro/MySQL browser acceptance proves local profile persistence/removal and credential redaction only. No remote object is migrated or deleted, and no owner-selected provider, real-host acceptance or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.
