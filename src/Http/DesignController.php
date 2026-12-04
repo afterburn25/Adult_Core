@@ -14,6 +14,7 @@ use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
 use AdultCore\Design\ThemeStarterLayouts;
+use AdultCore\Design\BrandStylePresets;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
@@ -173,6 +174,17 @@ final class DesignController
                     if (!is_string($json)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid bundle import form.');
                     $bundle->import($json,$colorRevision,$textRevision);
                     header('Location: /admin/design?site_bundle=1&result=bundle-imported',true,303);return;
+                }
+                if (($_POST['design_action']??null)==='brand_style_apply') {
+                    if (($_POST['confirm_brand_style']??null)!=='1') throw new RuntimeException('Confirm replacing both private style drafts.');
+                    $preset=$_POST['brand_style_id']??null;
+                    $colorRevision=$_POST['colors_revision']??null;
+                    $textRevision=$_POST['styles_revision']??null;
+                    $colorRevision=is_string($colorRevision)?filter_var($colorRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    $textRevision=is_string($textRevision)?filter_var($textRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_string($preset)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid brand style form.');
+                    (new BrandStylePresets($pdo))->apply($preset,$colorRevision,$textRevision);
+                    header('Location: /admin/design?brand_styles=1&result=brand-style-applied',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['global_colors_save','global_colors_publish'],true)) {
                     $palette=new GlobalColors($pdo);
@@ -349,6 +361,9 @@ final class DesignController
             }
             if (($_GET['site_bundle']??null)==='1') {
                 $this->render(200,'Portable site design bundle',$this->siteBundleEditor($pdo));return;
+            }
+            if (($_GET['brand_styles']??null)==='1') {
+                $this->render(200,'Brand style recipes',$this->brandStylesEditor($pdo));return;
             }
             if (($_GET['global_colors']??null)==='1') {
                 $this->render(200,'Global color palette',$this->globalColorsEditor($pdo));return;
@@ -594,13 +609,53 @@ final class DesignController
             .'<button type="submit">Import private site design</button></form></section><script defer src="/assets/visual-layout-editor.js"></script>';
     }
 
+    private function brandStylesEditor(PDO $pdo): string
+    {
+        if (!GlobalColors::installed($pdo)||!GlobalTextStyles::installed($pdo)) {
+            return '<p>Back up and apply the global color and text style migrations in <a href="/admin/setup">Site setup</a>.</p>';
+        }
+        $colors=(new GlobalColors($pdo))->load();
+        $styles=(new GlobalTextStyles($pdo))->load();
+        $csrf=self::e(AdminSession::csrf());
+        $html='<section class="panel brand-style-studio"><div class="brand-style-heading"><div><span class="eyebrow">Coordinated brand system</span><h2>Professional style recipes</h2></div>'
+            .'<p>Start with a coordinated palette and typography system, then customize either private draft before publishing. Recipes never switch the active theme, alter layouts, or change the live website.</p></div>'
+            .'<p><a href="/admin/design#visual-layout">Return to visual editor</a> · <a href="/admin/design?global_colors=1">Customize colors</a> · <a href="/admin/design?global_styles=1">Customize typography</a></p>'
+            .'<p>Color draft revision '.$colors['revision'].' · Typography draft revision '.$styles['revision'].'. Published snapshots remain independent.</p>';
+        if (($_GET['result']??null)==='brand-style-applied') {
+            $html.='<p role="status">Recipe copied to both private style drafts. Review and customize them before separate publication.</p>';
+        }
+        $html.='<div class="brand-style-grid">';
+        foreach (BrandStylePresets::all() as $id=>$preset) {
+            $theme=ThemeCatalog::THEMES[$id];
+            $paletteDescription=[];
+            foreach ($preset['colors'] as $role=>$color) $paletteDescription[]=ucfirst($role).' '.$color;
+            $html.='<article class="brand-style-card brand-style-'.self::e($id).'">'
+                .'<div class="brand-style-preview" aria-label="'.self::e($preset['name']).' style preview">'
+                .'<span class="brand-style-caption">Private collection</span><strong>Distinctly yours.</strong>'
+                .'<p>A considered space for work, stories and membership.</p><span class="brand-style-action">Explore the edition</span></div>'
+                .'<div class="brand-style-details"><span class="eyebrow">Pairs with '.self::e($theme['name']).'</span><h3>'.self::e($preset['name']).'</h3>'
+                .'<p>'.self::e($preset['description']).'</p><small>Best for: '.self::e($preset['best_for']).'</small>'
+                .'<div class="brand-style-swatches" aria-label="Palette">';
+            foreach (array_keys($preset['colors']) as $role) {
+                $html.='<i class="brand-style-swatch brand-style-swatch-'.self::e($role).'" aria-hidden="true"></i>';
+            }
+            $html.='<span class="sr-only">'.self::e(implode(', ',$paletteDescription)).'</span></div></div><form method="post" action="/admin/design" class="brand-style-apply">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="design_action" value="brand_style_apply">'
+                .'<input type="hidden" name="brand_style_id" value="'.self::e($id).'">'
+                .'<input type="hidden" name="colors_revision" value="'.$colors['revision'].'"><input type="hidden" name="styles_revision" value="'.$styles['revision'].'">'
+                .'<label><input type="checkbox" name="confirm_brand_style" value="1" required> Replace both private style drafts.</label>'
+                .'<button type="submit" class="button-secondary">Use '.self::e($preset['name']).'</button></form></article>';
+        }
+        return $html.'</div><p class="muted">Only visual-builder rows and text explicitly linked to global color or text roles use these settings. Existing local widget styles remain unchanged.</p></section>';
+    }
+
     private function globalColorsEditor(PDO $pdo): string
     {
         if (!GlobalColors::installed($pdo)) return '<p>Back up and apply the global color migration in <a href="/admin/setup">Site setup</a>.</p>';
         $record=(new GlobalColors($pdo))->load();
         $csrf=self::e(AdminSession::csrf());
         $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="colors_revision" value="'.$record['revision'].'">';
-        $html='<section class="panel"><h2>Site-wide linked colors</h2><p>Only explicitly linked text and row backgrounds use these colors. Check contrast before publishing.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>';
+        $html='<section class="panel"><h2>Site-wide linked colors</h2><p>Only explicitly linked text and row backgrounds use these colors. Check contrast before publishing.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a> · <a href="/admin/design?brand_styles=1">Brand style recipes</a></p>';
         if (($_GET['result']??null)==='colors-updated') $html.='<p role="status">Global palette action completed.</p>';
         $html.='<p>Draft revision '.$record['revision'].' · Published '.($record['published_revision']===null?'built-in defaults':('revision '.$record['published_revision'])).'</p>';
         $html.=$start.'<input type="hidden" name="design_action" value="global_colors_save">';
@@ -618,7 +673,7 @@ final class DesignController
         $record=(new GlobalTextStyles($pdo))->load();
         $csrf=self::e(AdminSession::csrf());
         $start='<form method="post" action="/admin/design" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="styles_revision" value="'.$record['revision'].'">';
-        $html='<section class="panel"><h2>Site-wide linked typography</h2><p>Only text widgets explicitly linked to Body, Heading or Caption use these settings. Draft style changes stay private until published.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a></p>';
+        $html='<section class="panel"><h2>Site-wide linked typography</h2><p>Only text widgets explicitly linked to Body, Heading or Caption use these settings. Draft style changes stay private until published.</p><p><a href="/admin/design#visual-layout">Return to visual editor</a> · <a href="/admin/design?brand_styles=1">Brand style recipes</a></p>';
         if (($_GET['result']??null)==='styles-updated') $html.='<p role="status">Global style action completed.</p>';
         $html.='<p>Draft revision '.$record['revision'].' · Published '.($record['published_revision']===null?'built-in defaults':('revision '.$record['published_revision'])).'</p>';
         $html.=$start.'<input type="hidden" name="design_action" value="global_styles_save">';
@@ -803,6 +858,7 @@ final class DesignController
             .($region===null?' · <a href="/admin/design?frontend=1'.($pageId===null?'':'&amp;layout_page='.$pageId).'#visual-layout">Edit in site theme</a>':'')
             .(GlobalVisualLayouts::installed($pdo)?' · <a href="/admin/design?layout_region=header">Shared header</a> · <a href="/admin/design?layout_region=footer">Shared footer</a>':'')
             .(VisualNavigation::installed($pdo)?' · <a href="/admin/design?navigation=1">Custom navigation</a>':'')
+            .(GlobalColors::installed($pdo)&&GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?brand_styles=1">Brand style recipes</a>':'')
             .(GlobalTextStyles::installed($pdo)?' · <a href="/admin/design?global_styles=1">Global text styles</a>':'')
             .(GlobalColors::installed($pdo)?' · <a href="/admin/design?global_colors=1">Global colors</a>':'')
             .(VisualPageTemplates::installed($pdo)?' · <a href="/admin/design?site_bundle=1">Site design bundle</a>':'').'</p>'

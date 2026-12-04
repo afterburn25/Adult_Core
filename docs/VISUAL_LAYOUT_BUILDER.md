@@ -169,6 +169,14 @@ Apply the additive global color migration and open **Global colors** from Design
 
 Use **Linked background color** on a row or **Linked text color** on a text widget to select a role. Selecting Local removes the link and restores the local settings. Linked row backgrounds override custom background colors but do not remove background images. Linked text colors override the local color and the color from a linked global text style. The editor previews published colors; private palette revisions are not delivered through public CSS. Templates retain role links and use the destination site's palette. Check foreground/background contrast before publishing. Encrypted backups retain both draft and published palettes.
 
+### Coordinated brand style recipes
+
+Open **Brand style recipes** from the visual builder, global colors or global typography. Four trusted recipes pair one-to-one with the existing Noir Atelier, Velvet Club, Midnight Studio and Rose Editorial themes. Each card previews the coordinated surface, foreground, accent and typography direction without adding another theme ID or loading external fonts, scripts or images.
+
+Confirm **Replace both private style drafts** to copy the selected palette and typography into the existing global color and text-style drafts in one transaction. Both draft revisions must still match; a stale page changes neither draft. Applying a recipe does not switch the active theme, change a page layout, publish either style set or alter their existing published snapshots. Review and customize colors and typography on their existing editor pages, then publish each saved revision separately when ready.
+
+Only rows and text widgets explicitly linked to global roles use the result. Local widget styles remain unchanged. Recipe values pass the same bounded color, font, weight and line-height validation as manually entered global styles. No database migration is required.
+
 ### Advanced row backgrounds
 
 Use the Advanced background controls to enable a two-color linear gradient and choose one of eight directions in 45-degree increments. A gradient is drawn above the solid or linked palette background and behind any authorized background image. Adjust the image's horizontal and vertical focal point from 0–100% in 5% increments, or reset to center. Enable an optional independent color overlay with 0–100% opacity to improve foreground contrast. The overlay is decorative and cannot intercept clicks.
