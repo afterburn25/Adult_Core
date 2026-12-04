@@ -172,6 +172,8 @@ jobs:
         run: python3 tests/apache_preinstall_smoke.py
       - name: Public page and member-session tests
         run: php tests/site_member_tests.php
+      - name: Real loopback authenticated SMTP delivery and refusal boundaries
+        run: python3 tests/smtp_delivery_integration.py
       - name: Moderation input validation
         run: php tests/moderation_tests.php
       - name: Membership tier label boundaries

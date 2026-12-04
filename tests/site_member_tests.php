@@ -93,6 +93,18 @@ try {
         ===function_exists('mail'),
         'Configured mail needs host PHP mail function without sending an email');
     file_put_contents($emailHealthRoot.'/config/email.php',
+        "<?php return ['enabled'=>true,'from'=>'sender@example.test','base_url'=>'https://example.test','transport'=>'smtp','smtp'=>['host'=>'smtp.example.test','port'=>587,'encryption'=>'starttls','username'=>'fixture','password'=>'fixture-secret','timeout'=>10]];");
+    chmod($emailHealthRoot.'/config/email.php',0600);
+    claim(\AdultCore\Support\SiteHealth::memberEmailConfigured($emailHealthRoot)
+        ===(function_exists('stream_socket_client')&&extension_loaded('openssl')),
+        'Configured SMTP health needs socket and OpenSSL runtime without contacting provider');
+    $linked=$emailHealthRoot.'/config/email-linked.php';
+    if (@link($emailHealthRoot.'/config/email.php',$linked)) {
+        claim(!\AdultCore\Support\SiteHealth::memberEmailConfigured($emailHealthRoot),
+            'Multiply linked SMTP credential configuration is refused');
+        unlink($linked);
+    }
+    file_put_contents($emailHealthRoot.'/config/email.php',
         "<?php return ['enabled'=>true,'from'=>'invalid-sender','base_url'=>'http://example.test'];");
     claim(!\AdultCore\Support\SiteHealth::memberEmailConfigured($emailHealthRoot),
         'Invalid sender or HTTP-only origin must fail health safely');
@@ -215,9 +227,33 @@ foreach (['short',str_repeat('x',73)] as $bad) {
 }
 EmailDelivery::validateConfig(['enabled'=>true,'base_url'=>'https://example.com','from'=>'accounts@example.com']);
 claim(true,'Valid HTTPS email origin');
+EmailDelivery::validateConfig([
+    'enabled'=>true,'base_url'=>'https://example.com','from'=>'accounts@example.com','transport'=>'smtp',
+    'smtp'=>['host'=>'smtp.example.com','port'=>587,'encryption'=>'starttls',
+        'username'=>'account','password'=>'private-app-password','timeout'=>10],
+]);
+claim(EmailDelivery::transport([
+    'enabled'=>true,'base_url'=>'https://example.com','from'=>'accounts@example.com','transport'=>'smtp',
+    'smtp'=>['host'=>'127.0.0.1','port'=>2525,'encryption'=>'none','timeout'=>2],
+])==='smtp','Loopback-only local SMTP relay can be selected without remote plaintext');
 foreach (['http://example.com','https://example.com/path','https://example.com?param=1','https://user@example.com','https://example.com:8080','https://example.com/'] as $invalid) {
     try { EmailDelivery::validateConfig(['enabled'=>true,'base_url'=>$invalid,'from'=>'accounts@example.com']); throw new RuntimeException('Unsafe email origin accepted'); }
     catch (RuntimeException $e) { claim($e->getMessage() !== 'Unsafe email origin accepted','Unsafe email origin rejected'); }
+}
+foreach ([
+    ['host'=>'smtp.example.com','port'=>25,'encryption'=>'none'],
+    ['host'=>'smtp.example.com','port'=>0,'encryption'=>'starttls'],
+    ['host'=>'smtp.example.com','port'=>587,'encryption'=>'optional'],
+    ['host'=>'smtp.example.com','port'=>587,'encryption'=>'starttls','username'=>'only-user'],
+    ['host'=>'bad/host','port'=>587,'encryption'=>'starttls'],
+] as $invalidSmtp) {
+    try {
+        EmailDelivery::validateConfig(['enabled'=>true,'base_url'=>'https://example.com',
+            'from'=>'accounts@example.com','transport'=>'smtp','smtp'=>$invalidSmtp]);
+        throw new RuntimeException('Unsafe SMTP configuration accepted');
+    } catch (RuntimeException $e) {
+        claim($e->getMessage()!=='Unsafe SMTP configuration accepted','Unsafe SMTP configuration rejected');
+    }
 }
 // Session tests use an isolated test directory and can run without MySQL.
 $root = sys_get_temp_dir().'/ac-member-session-'.bin2hex(random_bytes(5));

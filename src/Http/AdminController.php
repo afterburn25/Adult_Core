@@ -175,6 +175,10 @@ final class AdminController
             (new HealthController($this->root))->handle($method, $admin);
             return;
         }
+        if ($path === '/admin/email') {
+            (new EmailDeliveryController($this->root))->handle($method,$admin);
+            return;
+        }
         if ($path === '/admin/creator-review') {
             (new CreatorReviewController($this->root))->handle($method,$admin);
             return;

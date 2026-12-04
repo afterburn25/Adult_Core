@@ -430,7 +430,7 @@ GitHub Actions run 44733014757 passed PHP lint, moderation input validation, dis
 
 ## 0.8.3-dev: email confirmation
 
-Member inbox confirmation is implemented using time-limited hashed one-use tokens and an optional private `config/email.php` shared-host `mail()` adapter. Apply `/admin/setup` after backup. Email confirmation **does not** activate members or verify adult age. GET confirmation links never consume tokens; CSRF-protected POST completes ownership confirmation. See [docs/EMAIL_CONFIRMATION.md](docs/EMAIL_CONFIRMATION.md). Admin MFA, provider approval, compliant adult publishing, real billing, production video, and release 1.0 remain blocked.
+Member inbox confirmation is implemented using time-limited hashed one-use tokens and optional private `config/email.php` delivery through host PHP `mail()` or authenticated certificate-verified SMTP (implicit TLS/required STARTTLS, plus loopback-only local relay). **Admin → Email delivery** provides credential-redacted status and a CSRF/rate-limited neutral test to the signed-in administrator address. Apply `/admin/setup` after backup. Email confirmation **does not** activate members or verify adult age. GET confirmation links never consume tokens; CSRF-protected POST completes ownership confirmation. See [docs/EMAIL_CONFIRMATION.md](docs/EMAIL_CONFIRMATION.md). Provider selection, real-host delivery/inbox acceptance, compliant adult publishing, real billing, production video, and release 1.0 remain blocked.
 
 ## 0.8.4-dev: member password recovery
 

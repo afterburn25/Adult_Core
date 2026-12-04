@@ -603,12 +603,16 @@ Member password recovery added with a confirmed-email prerequisite, 30-minute si
 
 # Adult_Core roadmap — current iteration
 
+## Configurable transactional email delivery — development
+
+The private member-email configuration now selects either host PHP `mail()` or a bounded native SMTP client with AUTH PLAIN/LOGIN, certificate-verified implicit TLS or required STARTTLS, fixed-origin links, and loopback-only plaintext local relay. **Admin → Email delivery** exposes no endpoint or credentials and can send one neutral diagnostic per minute only to the signed-in owner/admin address. Real loopback SMTP plus installed HTTP/MySQL/MariaDB tests cover signup confirmation and password recovery. This is implementation evidence, not provider approval or real cPanel/VPS delivery acceptance; Gate 8 and all ten commercial gates remain open.
+
 **2026-11-20, version 0.8.4-dev (development only).** The project has not reached production 1.0.
 
 | Target | Current status | Verified work | Unfinished prerequisites |
 |---|---|---|---|
 | 0.6 Public frontend & themes | **ALPHA** | Publish/draft plain-text pages, browser editor, public navigation and selected signed CSS | Full layout templates, signed theme updates/rollback, cPanel validation |
-| 0.7 Membership accounts | **ALPHA** | Separate sessions and login, CSRF/rate limits, pending registration, confirmed inbox workflow, member password-reset tokens & browser flow, revocable member sessions, admin member listing | Admin MFA/recovery, production SMTP, real age/identity verification, profile and tier UX, verified email delivery on shared hosting |
+| 0.7 Membership accounts | **ALPHA** | Separate sessions and login, CSRF/rate limits, pending registration, confirmed inbox workflow, member password-reset tokens & browser flow, revocable member sessions, admin member listing, configurable PHP mail/SMTP transport and installed diagnostics | Owner-selected provider approval/credentials, real-host TLS/DNS/bounce/inbox acceptance, administrator recovery review, real age/identity verification, profile and tier UX |
 | 0.8 Private content | **FOUNDATION + VERIFICATION SCAFFOLD** | Private media gate, triage, signed verification protocol tests, revocation and pending performer roster | Real content uploads, contracted independent provider, lawful consent/approval and appeals |
 | 0.9 Payments | **FOUNDATION ONLY** | Existing generic verified event inbox | Approved provider, real processor webhook adapter and checkout, renewals/refunds/disputes |
 | 0.10 Pro streaming | **FOUNDATION ONLY** | Signed job envelope and non-executing replay-safe inbox | Verified VPS, FFmpeg worker, segment authorization, live/realtime streaming |
