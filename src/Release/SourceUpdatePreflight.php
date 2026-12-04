@@ -34,6 +34,7 @@ final class SourceUpdatePreflight
         'scripts/deploy-creator-video-systemd.sh',
         'scripts/ship-backup-s3.php',
         'scripts/fetch-backup-s3.php',
+        'scripts/check-backup-s3.php',
         'examples/pro-worker/adult-core-creator-video.service',
         'examples/pro-worker/adult-core-creator-video.timer',
     ];

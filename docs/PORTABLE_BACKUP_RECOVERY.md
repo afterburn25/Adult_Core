@@ -1,6 +1,6 @@
 ## New in 0.8.9 — verify/copy and coordinated maintenance
 
-The existing archive format and this empty-target restore command are unchanged. Optional read-only `scripts/verify-backup.php`, filesystem `scripts/ship-backup.php`, S3-compatible `scripts/ship-backup-s3.php` / `scripts/fetch-backup-s3.php`, and coordinated `scripts/backup-job.php` are described in [Backup Operations](BACKUP_OPERATIONS.md) and [Remote Backup Vault](REMOTE_BACKUP_VAULT.md). A local vault path is **not** proof of offsite replication, while a successful provider round trip is not proof of recoverability until an isolated restore drill passes. Pause in-flight writes and Pro workers at the host before creating the archive; the fail-closed maintenance marker only blocks new HTTP requests.
+The existing archive format and this empty-target restore command are unchanged. Optional read-only `scripts/verify-backup.php`, filesystem `scripts/ship-backup.php`, S3-compatible `scripts/ship-backup-s3.php` / `scripts/fetch-backup-s3.php` / `scripts/check-backup-s3.php`, and coordinated `scripts/backup-job.php` are described in [Backup Operations](BACKUP_OPERATIONS.md) and [Remote Backup Vault](REMOTE_BACKUP_VAULT.md). A local vault path is **not** proof of offsite replication, while a successful provider round trip or freshness monitor is not proof of recoverability until an isolated restore drill passes. Pause in-flight writes and Pro workers at the host before creating the archive; the fail-closed maintenance marker only blocks new HTTP requests.
 
 ---
 

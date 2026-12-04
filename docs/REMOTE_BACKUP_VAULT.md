@@ -26,7 +26,21 @@ AC_BACKUP_KEY='64-lowercase-hex-offline-key' \
 
 The command deep-verifies the local archive and signed site identity, acquires a conditional site-scoped remote mutex, streams multipart parts with a 64 MiB baseline that scales to stay within the 10,000-part boundary, completes the object, downloads the entire resulting object to a new private local temporary file, and repeats cryptographic and semantic archive verification. Only then may it verify and rotate older same-site objects. Corrupt, unreadable or unrecognized objects are preserved for investigation. The mutex is released only after its random ownership token is read back exactly. A stale mutex is never auto-deleted; investigate provider audit logs and incomplete multipart uploads before removing it through provider administration.
 
-Schedule the existing `scripts/backup-job.php` first and this command second, using the host scheduler on Lite or the reviewed supervisor/timer on Pro. Store `AC_BACKUP_KEY` in an owner-controlled secret facility, not the crontab command line, repository, application config, logs or bucket. Alert on any nonzero exit and on missing expected daily/weekly objects through an independent provider monitor. Running local MinIO in CI proves protocol interoperability only; it is not approved offsite hosting.
+Schedule the existing `scripts/backup-job.php` first and this command second, using the host scheduler on Lite or the reviewed supervisor/timer on Pro. Store `AC_BACKUP_KEY` in an owner-controlled secret facility, not the crontab command line, repository, application config, logs or bucket. Running local MinIO in CI proves protocol interoperability only; it is not approved offsite hosting.
+
+## Read-only scheduled monitoring
+
+Create a reusable owner-only (`0700`) working directory outside the web root, choose an explicit recovery-point threshold, and schedule the monitor after the expected transfer window:
+
+```sh
+mkdir -m 0700 /private/backup-monitor
+AC_BACKUP_KEY='64-lowercase-hex-offline-key' \
+  php scripts/check-backup-s3.php /private/backup-monitor 26
+```
+
+The final argument is 1–8760 whole hours. The command derives only this installed site's opaque prefix, lists the inventory, selects the lexically newest strictly named archive, downloads the entire object, and repeats archive authentication, checksums and signed-site verification. Freshness is measured from authenticated archive `created_at`, not mutable provider metadata or the upload filename. More than five minutes in the future, older than the configured threshold, missing, unreadable or corrupt all exit nonzero. It never acquires the upload mutex and issues no PUT, POST or DELETE. The temporary file is owner-only and removed after every result.
+
+Successful output is deliberately limited to archive basename, SHA-256, authenticated timestamp, age in seconds and recognized-object count. Failure text omits endpoint, bucket, prefix, credentials, signed headers and site binding. Configure the host scheduler or an independent monitoring service to alert on every nonzero exit and on a job that fails to run at all; the command cannot prove its own scheduler executed. Retain provider-side inventory/immutability alerts independently.
 
 ## Recovery and acceptance
 
@@ -41,4 +55,4 @@ AC_BACKUP_KEY='64-lowercase-hex-offline-key' \
 
 On an intact installation, fetch derives the site's opaque prefix from its private application key plus the offline backup key. On a fresh recovery source tree with no application key, provision only the separately retained `backup-remote.php`, and fetch searches beneath the configured vault for exactly one matching randomized archive name; zero or multiple matches fail closed. In both cases the separately recorded SHA-256 is mandatory at the CLI, the full object is downloaded, provider-reported length is checked, and the file is published locally only after archive authentication, content checksums, migration inventory, internally signed installation identity and exact recorded digest pass. Keep the archive name and digest with the offline recovery record but separate from credentials and the backup key. Restore only into the documented empty isolated target with the exact compatible source; never restore over the live installation.
 
-A commercial acceptance record still requires an owner-selected provider, restricted real credentials, an actual Lite and/or Pro host upload, provider inventory/monitoring evidence, retention/versioning review, an independently observed download and isolated restore, measured RPO/RTO, credential-loss and provider-outage procedures, and security/legal approval. No local health result, CI MinIO run or successful upload alone closes Gate 9 or any other commercial gate.
+A commercial acceptance record still requires an owner-selected provider, restricted real credentials, an actual Lite and/or Pro host upload and scheduled monitor, independent proof the scheduler and alert channel work, provider inventory/monitoring evidence, retention/versioning review, an independently observed download and isolated restore, measured RPO/RTO, credential-loss and provider-outage procedures, and security/legal approval. No local health result, CI MinIO run or successful upload/monitor alone closes Gate 9 or any other commercial gate.
