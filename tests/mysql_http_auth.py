@@ -126,7 +126,7 @@ def main():
             csrf_match = re.search(r'name="csrf" value="([a-f0-9]{64})"', body)
             ensure('Login CSRF hidden field', csrf_match is not None)
             csrf = csrf_match.group(1)
-            code, body = req('/admin/login', {'email': 'owner@example.test', 'password': 'bad-password', 'csrf': csrf})
+            code, body = req('/admin/login', {'email': 'missing-owner@example.test', 'password': 'bad-password', 'csrf': csrf})
             ensure('Incorrect password rejected', code == 401 and 'Invalid email or password' in body)
             code, body = req('/admin')
             ensure('Failed login cannot view dashboard', code == 302)
