@@ -20,6 +20,9 @@ try {
         .escapeshellarg($root.'/scripts/build-release.php').' '.escapeshellarg($dest).' 2>&1';
     $lines=[];$code=0;
     exec($command,$lines,$code);
+    if($code!==0||!is_file($dest)||!is_file($dest.'.sha256')){
+        throw new RuntimeException('Distribution build failed: '.implode("\n",$lines));
+    }
     $check($code===0 && is_file($dest) && is_file($dest.'.sha256'),
         'Safe external source ZIP and digest generated');
     $hash=hash_file('sha256',$dest);
