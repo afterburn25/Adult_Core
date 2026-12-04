@@ -430,6 +430,35 @@ try {
             return model.rows.length===${before.rows+1}&&model.rows.at(-1).columns.length===2
                 &&model.rows.at(-1).columns[0].elements[0].text===${JSON.stringify(marker)};
         })()`),'Add row, columns and inline text through actual editor controls');
+        const layers=await evaluate(`(()=>{
+            const widgets=[...document.querySelectorAll('[data-page-layer-kind="widget"]')];
+            const target=widgets.at(-1);
+            target?.click();
+            const inspector=document.querySelector('[data-page-inspector]');
+            const phone=[...inspector?.querySelectorAll('label')||[]].find(label=>label.textContent.includes('Show on phone'))?.querySelector('input');
+            phone?.click();
+            const model=JSON.parse(document.querySelector('[data-layout-json]').value);
+            return {rows:document.querySelectorAll('[data-page-layer-kind="row"]').length,
+                columns:document.querySelectorAll('[data-page-layer-kind="column"]').length,
+                widgets:document.querySelectorAll('[data-page-layer-kind="widget"]').length,
+                selected:!!document.querySelector('[data-page-layer-selected="true"]'),
+                inspector:inspector?.textContent.includes('properties')===true,
+                phoneHidden:model.rows.at(-1).columns[0].elements[0].hidden_on?.includes('phone')===true};
+        })()`);
+        check(layers.rows===before.rows+1&&layers.columns>=2&&layers.widgets>=1
+            &&layers.selected&&layers.inspector&&layers.phoneHidden,
+            'Installed page layer navigator selects a widget and edits responsive private properties');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            for(const [device,width,height] of [['desktop',1440,1000],['tablet',900,1000],['mobile',390,844]]){
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+                const fits=await evaluate('document.documentElement.scrollWidth<=innerWidth+1 && !!document.querySelector(".visual-page-layers")');
+                check(fits,'Installed '+device+' page layer workspace fits viewport');
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta8-page-layers-'+device+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+            await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+        }
         check(await evaluate('!document.querySelector("[data-layout-save]").disabled'),'Save is enabled for changed draft');
         // Dispatch the real submit button; PHP must persist and redirect.
         await evaluate('document.querySelector("[data-layout-save]").click()');
@@ -443,7 +472,8 @@ try {
             const model=JSON.parse(form.querySelector('[data-layout-json]').value);
             return Number(form.querySelector('[name=layout_revision]').value)===${before.revision+1}
                 &&model.rows.length===${before.rows+1}
-                &&model.rows.at(-1).columns[0].elements[0].text===${JSON.stringify(marker)};
+                &&model.rows.at(-1).columns[0].elements[0].text===${JSON.stringify(marker)}
+                &&model.rows.at(-1).columns[0].elements[0].hidden_on?.includes('phone');
         })()`),'Reload recovers browser-edited text and incremented SQL revision');
         await visit('/');
         check(await evaluate('!document.body.innerText.includes('+JSON.stringify(marker)+') && !document.querySelector("[data-visual-layout-editor]")'),'Private draft absent from public rendering');
