@@ -1,3 +1,9 @@
+## Beta.12 member favorites and collections handoff — 2026-12-04
+
+Branch `feat/beta12-member-favorites` starts from exact main `8a8d4b3e0a231824c90fcc787c160a8a78a65fc2`. It reserves append-only m37 and adds three reference-only tables, member-session-scoped mutations, fresh entitlement filtering and a responsive saved-content workspace. The signed contract advances to revision 16 without rewriting m23–m36. Qualify the exact head through focused PHP, disposable MySQL 8/MariaDB 10.11 persistence/rollback/isolation, installed HTTP, authenticated Chromium at 390/1280 px, full Actions and independent review before merge. Do not package or publish from this branch. Real Lite/Pro hosting and all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.11 release-preparation handoff — 2026-12-04
 
 Branch `release/beta11-private-staging` starts at exact merged main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`. It advances `VERSION` and the owner-only private workflow to beta.11 and binds consolidated release/install/beta.7-upgrade documents into the source inventory and signed release set. The feature PRs have merged and their exact heads passed Linux, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering and S3 protocol checks. Qualify this release branch with fresh Actions and review, merge only the exact accepted head, then dispatch only from the resulting exact main commit. Keep the GitHub release draft unpublished; no commercial gate is closed.

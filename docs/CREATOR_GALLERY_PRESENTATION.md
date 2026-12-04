@@ -9,7 +9,7 @@ After a verified backup, an authenticated owner/admin applies **Admin → Setup*
 - `ac_creator_gallery_revisions`: append-only content revision, actor, private change reason and timestamp;
 - `ac_creator_gallery_items`: the complete exact media set for that revision, with one unique position per item, one selected cover and a required accessible description.
 
-m32 introduced signed database contract revision 11; the current append-only contract is revision 15 after m36. No prior migration is rewritten.
+m32 introduced signed database contract revision 11; the current append-only contract is revision 16 after m37. No prior migration is rewritten.
 
 ## Owner workflow
 

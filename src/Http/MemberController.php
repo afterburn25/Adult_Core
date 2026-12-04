@@ -34,10 +34,12 @@ use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\EmailDelivery;
 use AdultCore\Member\MemberSession;
+use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Media\PrivateMedia;
 use AdultCore\Membership\MemberLibrary;
+use AdultCore\Membership\MemberSavedContent;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Pro\PrivateVideoAccess;
 use AdultCore\Pro\VideoAssetBinding;
@@ -172,6 +174,10 @@ final class MemberController
                 $this->report($pdo, $method, $accounts);
                 return;
             }
+            if ($path === '/members/saved') {
+                $this->savedContent($pdo,$method,$accounts);
+                return;
+            }
             if (str_starts_with($path, '/members/library/')) {
                 if ($method !== 'GET') { $this->denyMethod('GET'); return; }
                 if (preg_match('#^/members/library/([1-9][0-9]{0,17})$#D', $path, $match) !== 1) {
@@ -211,17 +217,21 @@ final class MemberController
                 $localPlayer=$hasVideo&&!$purchased&&($licensed['edition']??null)==='pro'
                     &&\AdultCore\Pro\HlsBrowserRuntime::read($this->root)!==null;
                 $privateDownloads=$hasVideo&&$purchased&&$purchasesEnabled;
+                $galleryHtml=MemberLibrary::renderDetail($gallery,$localPlayer,$purchasesEnabled);
+                if (MemberCollectionsSchema::installed($pdo)) {
+                    $saved=new MemberSavedContent($pdo,$purchasesEnabled,false,$this->verifiedPurchaseProvider);
+                    $controls=$saved->controls((int)$member['id'],[$gallery]);
+                    $galleryHtml.=MemberSavedContent::renderControls((int)$gallery['id'],
+                        isset($controls['favorites'][(int)$gallery['id']]),$controls['collections'],
+                        MemberSession::csrf(),'detail');
+                }
                 if($localPlayer||$privateDownloads){
                     // Only an authorized gallery loads its same-origin player
                     // or bounded purchased-download controls.
                     header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-                    echo Layout::member('Private gallery',MemberLibrary::renderDetail(
-                        $gallery,$localPlayer,$purchasesEnabled
-                    ),$localPlayer,$privateDownloads);
+                    echo Layout::member('Private gallery',$galleryHtml,$localPlayer,$privateDownloads);
                 }else{
-                    $this->view(200,'Private gallery',MemberLibrary::renderDetail(
-                        $gallery,false,$purchasesEnabled
-                    ));
+                    $this->view(200,'Private gallery',$galleryHtml);
                 }
                 return;
             }
@@ -250,10 +260,17 @@ final class MemberController
                 }
                 $library = (new MemberLibrary($pdo,$purchasesEnabled,false,
                     $this->verifiedPurchaseProvider))->page((int)$member['id'],$before,24,$search,$access);
+                $savedControls=null;
+                if (MemberCollectionsSchema::installed($pdo)) {
+                    $savedControls=(new MemberSavedContent($pdo,$purchasesEnabled,false,
+                        $this->verifiedPurchaseProvider))->controls((int)$member['id'],$library['items']);
+                    $savedControls['csrf']=MemberSession::csrf();
+                }
                 $this->view(200, 'Private member library',
                     '<p>Only approved content authorized for your account appears here. '
                     . 'Unverified or unpublished content is never listed.</p>'
-                    . MemberLibrary::render($library['items'],$purchasesEnabled,$library['next'],$before!==null,$search,$access)
+                    . MemberLibrary::render($library['items'],$purchasesEnabled,$library['next'],$before!==null,$search,$access,$savedControls)
+                    . '<p><a href="/members/saved">View favorites and collections</a></p>'
                     . '<p><a href="/members">Back to your account</a></p>',true);
                 return;
             }
@@ -292,6 +309,65 @@ final class MemberController
         } catch (Throwable) {
             $this->view(503,'Temporarily unavailable','<p>The member service is not available.</p>');
         }
+    }
+
+    private function savedContent(PDO $pdo,string $method,MemberAccounts $accounts):void
+    {
+        if (!in_array($method,['GET','POST'],true)) {$this->denyMethod('GET, POST');return;}
+        $member=$this->member($accounts);
+        if ($member===null) {$this->redirect('/members/login');return;}
+        if (!MemberCollectionsSchema::installed($pdo)) {
+            $this->view(503,'Saved content setup required',
+                '<p>Back up the database, then apply the latest additive migration from the administrator setup page.</p>');
+            return;
+        }
+        $licensed=(new LicenseManager($this->root))->config();
+        $purchasesEnabled=$this->verifiedPurchaseProvider!==null&&($licensed['edition']??null)==='pro';
+        $saved=new MemberSavedContent($pdo,$purchasesEnabled,false,$this->verifiedPurchaseProvider);
+        $memberId=(int)$member['id'];
+        if ($method==='POST') {
+            if (!MemberSession::csrfValid($_POST['csrf']??null)) {
+                $this->view(403,'Invalid token','<p>Reload your saved-content page and retry.</p>');return;
+            }
+            $action=$_POST['action']??null;
+            if (!is_string($action)) {$this->view(422,'Invalid saved-content request','<p>Reload and retry.</p>');return;}
+            $contentId=self::positiveId($_POST['content_id']??null);
+            $collectionId=self::positiveId($_POST['collection_id']??null);
+            try {
+                $ok=match($action){
+                    'favorite'=>$contentId!==null&&$saved->setFavorite($memberId,$contentId,true),
+                    'unfavorite'=>$contentId!==null&&$saved->setFavorite($memberId,$contentId,false),
+                    'create_collection'=>$saved->createCollection($memberId,$_POST['name']??null)>0,
+                    'rename_collection'=>$collectionId!==null&&$saved->renameCollection($memberId,$collectionId,$_POST['name']??null),
+                    'delete_collection'=>$collectionId!==null&&$saved->deleteCollection($memberId,$collectionId),
+                    'add_collection'=>$collectionId!==null&&$contentId!==null
+                        &&$saved->setCollectionItem($memberId,$collectionId,$contentId,true),
+                    'remove_collection'=>$collectionId!==null&&$contentId!==null
+                        &&$saved->setCollectionItem($memberId,$collectionId,$contentId,false),
+                    default=>false,
+                };
+            } catch (RuntimeException $e) {
+                $allowed=['You can keep up to 20 saved collections.','Choose a different collection name.',
+                    'Collection names must be valid single-line text.','Collection names must be 2–80 UTF-8 bytes.',
+                    'A collection can hold up to 200 saved items.'];
+                $this->view(422,'Unable to save',
+                    '<p>'.self::e(in_array($e->getMessage(),$allowed,true)?$e->getMessage():'The saved-content request is invalid.').'</p>');
+                return;
+            }
+            if (!$ok) {
+                // Missing, unowned and newly unauthorized references are
+                // deliberately indistinguishable and expose no metadata.
+                $this->view(404,'Saved item unavailable','<p>The saved-content request is unavailable.</p>');return;
+            }
+            $return=$_POST['return']??null;
+            if ($return==='detail'&&$contentId!==null) {$this->redirect('/members/library/'.$contentId);return;}
+            if ($return==='library') {$this->redirect('/members/library');return;}
+            $this->redirect('/members/saved?result=updated');return;
+        }
+        $notice=($_GET['result']??null)==='updated'?'Your private saved-content list was updated.':null;
+        $this->view(200,'Favorites and collections',MemberSavedContent::renderPage(
+            $saved->page($memberId),MemberSession::csrf(),$notice
+        ),true);
     }
 
     /**
@@ -1277,5 +1353,9 @@ final class MemberController
 
     private function denyMethod(string $allowed): void { header('Allow: '.$allowed);$this->view(405,'Method not allowed','<p>Unsupported method.</p>'); }
     private function redirect(string $path): void {header('Location: '.$path,true,303);}
+    private static function positiveId(mixed $value):?int
+    {
+        return is_string($value)&&preg_match('/^[1-9][0-9]{0,17}$/D',$value)===1?(int)$value:null;
+    }
     private static function e(string $v): string {return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 }

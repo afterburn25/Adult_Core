@@ -36,6 +36,7 @@ use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
+use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
@@ -254,6 +255,7 @@ final class SiteAdminController
             PerformerConsentScopeSchema::migrate($pdo);
             BillingSchema::migrate($pdo);
             StaffPasswordRecoverySchema::migrate($pdo);
+            MemberCollectionsSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -308,6 +310,7 @@ final class SiteAdminController
             'Exact-media performer consent scopes'=>PerformerConsentScopeSchema::VERSION,
             'Verified billing lifecycle storage'=>BillingSchema::VERSION,
             'MFA-bound privileged password recovery'=>StaffPasswordRecoverySchema::VERSION,
+            'Private member favorites and collections'=>MemberCollectionsSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

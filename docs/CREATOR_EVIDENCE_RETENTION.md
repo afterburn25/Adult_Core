@@ -4,7 +4,7 @@ This is a fail-closed local hold ledger, not a retention schedule or legal erasu
 
 ## Apply m31
 
-After a verified backup, an authenticated owner/admin applies **Admin → Setup**. `m31_creator_evidence_retention_holds_v1` requires m30 and creates `ac_creator_evidence_holds`. m31 introduced signed database contract revision 10; the current append-only contract is revision 15 after m36.
+After a verified backup, an authenticated owner/admin applies **Admin → Setup**. `m31_creator_evidence_retention_holds_v1` requires m30 and creates `ac_creator_evidence_holds`. m31 introduced signed database contract revision 10; the current append-only contract is revision 16 after m37.
 
 ## Operational boundary
 

@@ -6,8 +6,8 @@ namespace AdultCore\Support;
 
 use AdultCore\Auth\AdminMfa;
 use AdultCore\Auth\AdminMfaSchema;
-use AdultCore\Auth\StaffPasswordRecoverySchema;
 use AdultCore\Member\EmailDelivery;
+use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Website\SiteSchema;
 use PDO;
@@ -28,7 +28,7 @@ final class AdminSetupGuide
     public function read(int $adminId): array
     {
         $versions=$this->migrationVersions();
-        $schemaReady=isset($versions[StaffPasswordRecoverySchema::VERSION]);
+        $schemaReady=isset($versions[MemberCollectionsSchema::VERSION]);
         $mfaReady=false;
         if ($adminId>0 && isset($versions[AdminMfaSchema::VERSION])) {
             try {

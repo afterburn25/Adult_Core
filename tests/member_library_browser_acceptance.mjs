@@ -84,24 +84,31 @@ try{
                 query:query?.value,queryLabel:query?.labels?.[0]?.textContent.trim(),
                 access:access?.value,accessLabel:access?.labels?.[0]?.textContent.trim(),
                 cards:document.querySelectorAll('.member-library>li').length,
+                saveButtons:document.querySelectorAll('.member-save-controls button').length,
+                pressed:document.querySelector('.member-save-controls button')?.getAttribute('aria-pressed'),
+                collectionLabel:document.querySelector('.member-save-controls select')?.getAttribute('aria-label'),
                 searchRole:document.querySelector('.member-library-search')?.getAttribute('role'),
                 continuation:document.querySelector('.pagination a[href*="before="]')?.getAttribute('href')};
         })()`);
         check(facts.width===width&&!facts.overflow&&facts.query==='story'
             &&facts.queryLabel==='Search by title'&&facts.access==='all'
-            &&facts.accessLabel==='Access type'&&facts.cards===12&&facts.searchRole==='search'
+            &&facts.accessLabel==='Access type'&&facts.cards===12&&facts.saveButtons===24
+            &&facts.pressed==='true'&&facts.collectionLabel==='Choose a saved collection'&&facts.searchRole==='search'
             &&facts.continuation.includes('q=story')&&facts.continuation.includes('before=88'),
             width+'px discovery controls, cards and continuation are usable');
         await evaluate('document.querySelector("#member-library-query").focus()');
         check(await evaluate('document.activeElement===document.querySelector("#member-library-query")'),
             width+'px title search accepts keyboard focus');
+        await evaluate('document.querySelector(".member-save-controls button").focus()');
+        check(await evaluate('document.activeElement===document.querySelector(".member-save-controls button")'),
+            width+'px save control accepts keyboard focus');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
             const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
             check(typeof screenshot.data==='string'&&screenshot.data.length>1000,
                 width+'px screenshot bytes captured');
             writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
-                'adult-core-beta7-member-library-rendered-'+(width===390?'mobile':'desktop')+'.png'),
+                'adult-core-beta12-member-saved-rendered-'+(width===390?'mobile':'desktop')+'.png'),
                 Buffer.from(screenshot.data,'base64'));
         }
     }
