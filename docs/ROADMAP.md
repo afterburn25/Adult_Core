@@ -1,3 +1,9 @@
+## Coordinated brand-style recipes — post-beta.6 development
+
+Four trusted recipes now connect the existing audited theme identities to coordinated private color and typography drafts. Focused design and Chrome desktop/mobile tests pass; disposable MySQL/HTTP must prove atomic dual-draft persistence, stale all-or-nothing refusal, unchanged published snapshots and installed authenticated rendering before merge. User-saved named recipes, custom-font management and per-page shell overrides remain future visible improvements. No recipe publishes, switches theme, loads external assets or changes a release gate.
+
+---
+
 ## Guided signed add-on configuration — post-beta.6 development
 
 The next visible package-management increment separates add-on configuration from discovery. Approved signed information extensions receive a dedicated responsive workspace, exact generation identity, explicit saved/default state and canonical setup/configured filters while retaining the existing bounded enum-only storage. Qualifying the change requires focused pure UI tests, full signed-package suites, installed MySQL/MariaDB HTTP acceptance, authenticated browser evidence, review and exact-main Actions. Provider credentials, arbitrary settings, executable browser plug-ins, real-host acceptance and all commercial gates remain out of scope and open.

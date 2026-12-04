@@ -1,3 +1,11 @@
+## Decision: brand recipes replace private drafts atomically, never publication state — 2026-12-04
+
+Professional starting points should coordinate the existing global palette and typography systems without creating another theme, CSS execution path or one-click publication authority. Each trusted recipe therefore maps to one existing theme identity and passes the same bounded color/font/weight/line-height validators as manual edits. The server locks both draft rows, checks both optimistic revisions and commits both replacements in one database transaction; any stale or failed write rolls back the pair.
+
+The operation does not switch the active theme, touch layouts or media, or change either published snapshot. Owners review/customize the resulting drafts and publish colors and typography separately through their existing guarded actions. Recipe previews use local CSS only. This provides a coordinated visible builder experience while preserving self-hosting, established data boundaries and all still-open external acceptance gates.
+
+---
+
 ## Decision: visual add-on configuration remains signed and nonsecret — 2026-12-04
 
 Improving configuration usability must not turn the browser into a general credential store or a second extension runtime. The dedicated add-on workspace is therefore available only for an enabled, compatible, explicitly approved `admin-info` generation whose signed manifest declares bounded enum choices. It binds package ID, version, manifest digest and optimistic settings revision, and saves through the existing manager-only CSRF/recent-login path. A zero revision means signed defaults are in effect; only an actual registry write yields the configured state.

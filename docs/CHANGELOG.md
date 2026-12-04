@@ -1,3 +1,11 @@
+## Coordinated professional brand-style recipes — 2026-12-04
+
+- Added four trusted palette/typography recipes mapped one-to-one to the original built-in themes, with responsive preview cards and explicit replacement confirmation.
+- Applying a recipe atomically updates only both private global-style drafts under their existing revision locks; stale requests roll back both and published snapshots remain unchanged.
+- Added focused design/model, disposable MySQL, authenticated HTTP and Chrome desktop/mobile coverage. No theme switch, layout/media mutation, external asset or automatic publication was added.
+
+---
+
 ## Guided visual add-on configuration workspace — 2026-12-04
 
 - Added a dedicated responsive configuration workspace for approved signed information add-ons instead of embedding settings inside package cards.

@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Coordinated brand style recipes — post-beta.6 development
+
+The advanced visual builder now offers four coordinated professional brand recipes paired one-to-one with the original audited theme IDs. Each recipe previews a trusted local palette and typography direction, then atomically replaces only the two private global-style drafts under their existing optimistic revision locks. Applying a recipe never switches themes, changes layouts, authorizes media or publishes either style snapshot. Owners can continue customizing colors and typography through the existing editors and publish each explicitly. No external fonts, assets, scripts, schema migration or arbitrary CSS are introduced.
+
+---
+
 ## Guided add-on configuration — post-beta.6 development
 
 Approved signed information add-ons now leave the crowded package card for a dedicated `/admin/packages/configure` workspace. The package manager distinguishes signed defaults that still need an explicit save from persisted local choices, supports matching setup/configured filters, and links each eligible generation to a responsive three-step configuration view. The form accepts only the existing publisher-declared enum choices and binds the exact package version, manifest digest and optimistic revision. It cannot accept passwords, API keys, URLs, scripts or free-form commands, and every save retains CSRF, recent-manager, edition, license, dependency and signed-generation checks. This is visible local add-on configuration, not provider configuration, executable plug-in activation, real-host acceptance or a closed commercial gate.

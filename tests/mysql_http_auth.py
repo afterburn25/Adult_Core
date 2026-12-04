@@ -992,6 +992,43 @@ def main():
                        for i in (1,2,3)))
             ensure('Live drag/resize slider controls are rendered',
                    all(f'name="{field}"' in studio for field in ('cutout_x','cutout_y','cutout_width')))
+            code, brand_styles=req('/admin/design?brand_styles=1')
+            brand_color_revision=re.search(r'name="colors_revision" value="(\d+)"',brand_styles)
+            brand_text_revision=re.search(r'name="styles_revision" value="(\d+)"',brand_styles)
+            ensure('Installed design studio exposes four coordinated private brand recipes',
+                   code==200 and brand_styles.count('class="brand-style-card ') == 4
+                   and 'Noir Atelier' in brand_styles and 'Rose Editorial' in brand_styles
+                   and brand_color_revision is not None and brand_text_revision is not None)
+            brand_request={
+                'csrf':studio_csrf.group(1),'design_action':'brand_style_apply',
+                'brand_style_id':'midnight-teal',
+                'colors_revision':brand_color_revision.group(1),
+                'styles_revision':brand_text_revision.group(1),
+            }
+            code, _=req('/admin/design',dict(brand_request,csrf='bad',confirm_brand_style='1'))
+            ensure('Brand recipe application requires administrator CSRF',code==403)
+            code, refused_brand=req('/admin/design',brand_request)
+            ensure('Brand recipe application requires explicit replacement confirmation',
+                   code==422 and 'Confirm replacing both private style drafts' in refused_brand)
+            code, _=req('/admin/design',dict(brand_request,confirm_brand_style='1'))
+            ensure('Confirmed brand recipe atomically updates private style drafts',code==303)
+            code, brand_styles=req('/admin/design?brand_styles=1&result=brand-style-applied')
+            ensure('Installed brand workspace reports private draft application without publication',
+                   code==200 and 'Recipe copied to both private style drafts' in brand_styles
+                   and 'Published snapshots remain independent' in brand_styles)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                brand_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': brand_cookies, 'mode': 'brand-styles'}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, invalid= req('/admin/design', {
                 'csrf':studio_csrf.group(1), 'theme':'noir-gold','accent':'#d9ae75',
                 'image_side':'right','image_size':'large','hero_asset':'none',

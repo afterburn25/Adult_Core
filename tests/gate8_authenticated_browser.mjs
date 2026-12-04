@@ -76,7 +76,11 @@ try {
     }
     await send('Page.enable');
     await send('Network.enable');
-    if(input.mode==='theme-preview'){
+    if(input.mode==='brand-styles'){
+        await visit('/admin/design?brand_styles=1','/admin/login');
+        check(await evaluate('!document.body.innerText.includes("Professional style recipes")'),
+            'Anonymous brand style workspace refused');
+    }else if(input.mode==='theme-preview'){
         if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid synthetic theme fixture');
         await visit('/admin/theme-preview?id='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW")'),
@@ -97,7 +101,27 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='playback'){
+    if(input.mode==='brand-styles'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/design?brand_styles=1&result=brand-style-applied');
+        const brandStyles=await evaluate(`(()=>({
+            cards:document.querySelectorAll('.brand-style-card').length,
+            forms:[...document.querySelectorAll('.brand-style-apply')].every(form=>!form.checkValidity()),
+            colors:new Set([...document.querySelectorAll('.brand-style-preview')].map(node=>getComputedStyle(node).backgroundColor)).size,
+            status:document.body.innerText.includes('Recipe copied to both private style drafts'),
+            boundary:document.body.innerText.includes('Published snapshots remain independent'),
+            noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+        }))()`);
+        check(brandStyles.cards===4&&brandStyles.forms&&brandStyles.colors===4
+            &&brandStyles.status&&brandStyles.boundary&&brandStyles.noOverflow,
+            'Installed coordinated brand style workspace is complete and private');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta7-brand-styles-installed.png'),Buffer.from(screenshot.data,'base64'));
+        }
+        console.log('Installed coordinated brand style workspace: '+checks+' checks.');
+    }else if(input.mode==='playback'){
         if(!/^\/members\/library\/[1-9][0-9]{0,17}$/.test(input.gallery)||!Number.isSafeInteger(input.asset)||input.asset<1)
             throw Error('Invalid synthetic gallery fixture');
         await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
