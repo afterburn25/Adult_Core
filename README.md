@@ -1,6 +1,6 @@
-## Adult Core 1.0.0-beta.6 private staging release
+## Adult Core 1.0.0-beta.7 private staging release
 
-This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.6.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.6.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.6.md).
+This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.7.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.7.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.7.md).
 
 The owner-only `Export preserved 1.0.0-beta.1 release` workflow can copy the 16 existing assets from immutable draft release `466750827` into short-lived GitHub Actions artifacts. It pins the exact asset IDs, names, byte sizes, source commit, checksums and detached-signature release set before upload. GitHub requires `contents: write` on its ephemeral workflow token to read an unpublished draft; the workflow issues only GET requests, disables persisted checkout credentials, never rebuilds or resigns the packages, never reads a private signing key, and contains no release mutation or publication step.
 
@@ -8,25 +8,25 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
-## Coordinated brand style recipes — post-beta.6 development
+## Coordinated brand style recipes — beta.7 staging increment
 
 The advanced visual builder now offers four coordinated professional brand recipes paired one-to-one with the original audited theme IDs. Each recipe previews a trusted local palette and typography direction, then atomically replaces only the two private global-style drafts under their existing optimistic revision locks. Applying a recipe never switches themes, changes layouts, authorizes media or publishes either style snapshot. Owners can continue customizing colors and typography through the existing editors and publish each explicitly. No external fonts, assets, scripts, schema migration or arbitrary CSS are introduced.
 
 ---
 
-## Guided add-on configuration — post-beta.6 development
+## Guided add-on configuration — beta.7 staging increment
 
 Approved signed information add-ons now leave the crowded package card for a dedicated `/admin/packages/configure` workspace. The package manager distinguishes signed defaults that still need an explicit save from persisted local choices, supports matching setup/configured filters, and links each eligible generation to a responsive three-step configuration view. The form accepts only the existing publisher-declared enum choices and binds the exact package version, manifest digest and optimistic revision. It cannot accept passwords, API keys, URLs, scripts or free-form commands, and every save retains CSRF, recent-manager, edition, license, dependency and signed-generation checks. This is visible local add-on configuration, not provider configuration, executable plug-in activation, real-host acceptance or a closed commercial gate.
 
 ---
 
-## Guided administrator workspace — development
+## Guided administrator workspace — beta.7 staging increment
 
 The authenticated administrator sidebar now groups existing tools into Start here, Website, People & access, Safety and Operations, with contextual descriptions available to pointer, keyboard and assistive-technology users. The dashboard adds a responsive five-step **Finish the essentials** guide based on persisted local schema, current-account MFA, homepage publication, staged tier and private email-runtime state. It is read-only and links to the existing guarded routes; it does not bypass permissions, CSRF, MFA, licensing or publication controls and cannot certify payments, adult verification, provider delivery, hosting or production readiness. Disposable installed HTTP/Chromium acceptance and private screenshot artifacts cover the integration; real-host and independent review remain open.
 
 ---
 
-## Private member library discovery — beta.7 development
+## Private member library discovery — beta.7 staging increment
 
 Signed-in members can search their authorized library by title and organize it by member, paid-membership or independently activated one-time-purchase access. Discovery is server-rendered, bounded and preserved across the existing keyset continuation. It never publishes unavailable titles, IDs or totals: every result still passes the complete current entitlement policy, and every gallery/media request rechecks authorization. Disposable installed Chromium captures private mobile/desktop evidence; real hosting, cross-browser/manual accessibility/security review and Gate 8 acceptance remain outstanding.
 
@@ -415,7 +415,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current staging version: `1.0.0-beta.6` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current staging version: `1.0.0-beta.7` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 

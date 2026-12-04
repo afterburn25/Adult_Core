@@ -1,3 +1,9 @@
+## 1.0.0-beta.7 visible-workspace package — release preparation
+
+Build beta.7 only from accepted exact main after PR #269 and its Linux/MySQL/MariaDB/installed-browser matrix. Require the sanitized universal web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.6 and every earlier draft. Real Lite cPanel and Pro VPS installation/upgrade persistence, manual accessibility/cross-browser review, external provider acceptance and independent security/legal review remain required; all ten gates stay OPEN.
+
+---
+
 ## Coordinated brand-style recipes — post-beta.6 development
 
 Four trusted recipes now connect the existing audited theme identities to coordinated private color and typography drafts. Focused design and Chrome desktop/mobile tests pass; disposable MySQL/HTTP must prove atomic dual-draft persistence, stale all-or-nothing refusal, unchanged published snapshots and installed authenticated rendering before merge. User-saved named recipes, custom-font management and per-page shell overrides remain future visible improvements. No recipe publishes, switches theme, loads external assets or changes a release gate.
