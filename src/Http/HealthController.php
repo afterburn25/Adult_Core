@@ -60,12 +60,18 @@ final class HealthController
                 return;
             }
             $html='<p class="intro">Local checks for this independently hosted Lite/Pro installation. '
-                .'Nothing is changed or sent to a vendor. This screen never displays private paths, '
+                .'Nothing is changed or sent to a vendor. This screen never displays absolute private paths, '
                 .'license keys, passwords, performer evidence or member data.</p>'
                 .'<p role="status"><strong>Local checks: '
                 .($passed?'Passed':'Needs attention').'</strong>. '
                 .'Production release is still blocked pending real host acceptance, approved adult-compatible '
                 .'merchant billing, independent age/performer consent verification and security/compliance review.</p>'
+                .'<section class="panel"><h2>External bridge setup</h2><p>After contracting and reviewing '
+                .'each provider adapter, copy the matching disabled example to <code>config/verification.php</code>, '
+                .'<code>config/media-scan.php</code> or <code>config/creator-video-scan.php</code> outside the public '
+                .'webroot. Set <code>enabled</code> to <code>true</code>, use a 3–40 character lowercase provider ID '
+                .'and 32–64 random bytes encoded as lowercase hexadecimal, restrict each file to its PHP owner '
+                .'and apply Admin → Setup migrations. Never paste these secrets into the browser.</p></section>'
                 .'<section class="panel"><h2>Current local checks</h2>'
                 .'<table class="page-table"><thead><tr><th>Check</th><th>Result</th><th>Requirement</th></tr></thead><tbody>';
             foreach ($checks as $item) {

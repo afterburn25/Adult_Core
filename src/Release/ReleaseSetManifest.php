@@ -23,6 +23,7 @@ final class ReleaseSetManifest
         'docs/CWP_CATALOG_SETUP.md',
         'docs/ADMIN_GUIDE.md',
         'docs/PRIVILEGED_PASSWORD_RECOVERY.md',
+        'docs/EXTERNAL_INTEGRATION_READINESS.md',
         'docs/MEMBER_GUIDE.md',
         'docs/BACKUP_OPERATIONS.md',
         'docs/PORTABLE_BACKUP_RECOVERY.md',

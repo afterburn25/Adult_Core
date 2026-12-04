@@ -212,6 +212,8 @@ Authenticated moderators can now inspect older recorded moderation decisions 50 
 
 Under **Admin → Site health**, a site owner can inspect local, read-only installation and environment checks. This does not reveal credentials, contact the vendor or certify adult-content release readiness; real hosting, merchant billing, age/performer consent and independent security approval are still required.
 
+The same screen now reports redacted local readiness for the age/identity, private-image scanner and creator-video scanner bridges. It checks private configuration custody, strict adapter/secret syntax and the corresponding installed schema, and shows the exact HTTPS callback headers without revealing configured provider IDs or secrets. Follow [External verification and scanner bridge readiness](docs/EXTERNAL_INTEGRATION_READINESS.md) for server-side setup. A passing local bridge check is not provider approval or external acceptance.
+
 ## Pending image moderation beyond 80 records (development)
 
 Authenticated moderators can now page through pending, private draft images without losing older items from the review list. Preview access is still separately checked and no upload, review or publication safety gate has been opened.

@@ -16,11 +16,14 @@ The installation gate rejects missing, altered, redirected, weak-permission, or 
 The repository includes only non-secret examples:
 
 - `config/email.example.php`
+- `config/verification.example.php`
 - `config/media-scan.example.php`
 - `config/creator-video-scan.example.php`
 - `config/purchase-delivery.example.json`
 
 An example is a schema aid, not an approved provider adapter or credential. The corresponding feature remains fail-closed until the real owner-private activation record has exact permissions, the adapter authenticates provider evidence, and its acceptance gate is complete. Do not put API secrets, webhook secrets, signing keys, storage credentials, personal data, or license keys in the signed source tree.
+
+For the age/identity, private-image scanner and creator-video scanner bridges, follow [External verification and scanner bridge readiness](EXTERNAL_INTEGRATION_READINESS.md). **Admin → Site health** validates local private-file custody, required fields and installed schema without contacting a provider or displaying the provider ID or HMAC secret. A local pass is not external acceptance.
 
 `config/email.php` is the optional installed delivery configuration. Select host-managed PHP `mail()` or certificate-verified SMTP/STARTTLS; remote plaintext SMTP is refused. Its HTTPS `base_url` supplies fixed-origin member and privileged recovery links, never the request Host header. Keep authenticated SMTP credentials owner-readable only. Privileged recovery also requires pre-enrolled MFA and cannot become email-only. On Pro, worker warnings remain off unless the same file contains `worker_alerts => ['enabled'=>true, 'minimum_interval_seconds'=>21600]`; the interval must be 300–86400 seconds. Test the neutral administrator diagnostic first, then exercise recovery and worker warning/recovery on the staging host. The administrator pages never display recipients, endpoints or credentials, and a local transport acceptance is not provider or inbox certification. See `docs/EMAIL_CONFIRMATION.md`, `docs/PRIVILEGED_PASSWORD_RECOVERY.md` and `docs/CREATOR_VIDEO_WORKER.md`.
 

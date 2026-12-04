@@ -126,6 +126,11 @@ final class SiteHealth
             $pending===0?'All monitored local migrations recorded.':
                 $pending.' monitored schema change(s) pending; back up before running Admin → Setup.');
         $edition=$this->pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn();
+        foreach(ExternalIntegrationHealth::checks(
+            $this->root,$have,is_string($edition)?$edition:''
+        ) as $integrationCheck){
+            $result[]=$integrationCheck;
+        }
         $add('Local edition marker',in_array($edition,['lite','pro'],true),
             'Installed database edition must be Lite or Pro.');
         // Read validated site-local config only; do not call the paid vendor,

@@ -1,3 +1,11 @@
+## Redacted external bridge readiness diagnostics — 2026-12-04
+
+- Added three read-only **Admin → Site health** checks for the independent age/identity, private-image scanner and creator-video scanner bridges. Each validates private configuration custody, strict provider/secret syntax and the corresponding installed migration while exposing only the required HTTPS callback contract.
+- Added exact server-side setup, Linux permission, HMAC and staging-acceptance instructions. The HTML and JSON diagnostics never expose configured provider IDs, secrets or absolute private paths, and they never contact a provider.
+- Missing or unsafe configuration remains fail-closed. Local readiness is not a contracted-provider result or independent acceptance; Gates 3 and 5 and all ten commercial gates remain open.
+
+---
+
 ## Upgrade-packaged Pro worker operator runtime — 2026-12-04
 
 - Expanded the authenticated runtime-upgrade selection by an exact six-file allowlist: the creator-video processor, lifecycle, alert and systemd deployment commands plus the two systemd unit templates. This makes the already implemented beta.2 Pro worker deployment/rollback increment available to a preserved beta.1 installation.

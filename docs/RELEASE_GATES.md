@@ -1,3 +1,9 @@
+## Gates 3 and 5 local bridge diagnostics implemented; provider acceptance absent — 2026-12-04
+
+The owner-only Site Health page and redacted JSON now inspect the three existing external callback bridges for private regular-file custody, strict local configuration and the matching installed migration. They disclose only a local pass/failure reason and the fixed HTTPS callback contract; configured provider IDs, HMAC secrets and absolute paths remain absent, and no outbound provider request occurs. This makes missing, unsafe and pending-schema setup visible to an installed administrator. It does not supply a contracted provider, official adapter, real callback evidence, legal/security review or independent acceptance. Gates 3 and 5 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 durable managed-unit rollback implemented; VPS exercise absent — 2026-12-04
 
 The root-only Pro worker deployment command now writes and fsyncs one exact pre-update service/timer pair to fixed mode-0700 `/var/lib/adult-core` custody, with mode-0600 files and metadata bound to the canonical app root, service identity and SHA-256 digests. Another update cannot replace unresolved custody. Explicit rollback requires recognized installed units, disabled/inactive supervision and the authenticated locally quiesced application drain; successful restoration reloads and byte-verifies both prior units while leaving reactivation separate. Explicit finalization requires the active reviewed current pair and resumed application before deleting the prior snapshot. Linux CI can parse the command and validate real unit syntax, but no owner-approved VPS, forced crash/power-loss, independent worker/database quiescence, journal/heartbeat/load exercise or independent reviewer exists. Gate 6 and all ten commercial gates remain OPEN.

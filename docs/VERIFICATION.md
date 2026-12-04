@@ -7,6 +7,7 @@ This is a **protocol scaffold**, not a configured age-verification vendor and no
 - Contract with a provider whose API and jurisdictional coverage meets the site's requirements. Obtain written specifications and validate the provider's genuine signature format, adult-age rules, performer identification, consent and revocation semantics, retention, and response times. The current HMAC envelope is *Adult Core's own proposed transport*, not any vendor's official webhook format.
 - Build and review a vendor-specific adapter that converts authenticated provider results into the six-field internal claim format below. The provider must issue the results; a website operator must **not** be able to self-issue a successful verification event. Never log the raw provider body, documents, legal names or biometric identifiers.
 - Store the adapter secret only in `config/verification.php` outside `public/`, owned by the PHP user, with restricted permissions. Use HTTPS and rotate shared keys through a coordinated maintenance window. `config/verification.example.php` is intentionally disabled.
+- Follow [EXTERNAL_INTEGRATION_READINESS.md](EXTERNAL_INTEGRATION_READINESS.md) for the exact private file format, Linux custody, migration and redacted **Admin → Site health** check. A passing local check is not provider acceptance.
 
 ## Internal signed claim contract
 

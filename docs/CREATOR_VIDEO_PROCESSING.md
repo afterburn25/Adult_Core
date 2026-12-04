@@ -5,6 +5,7 @@ Additive m28 connects an m27 one-time claim to the existing bounded local Pro FF
 ## m29 signed scan and owner result
 
 - `/webhooks/creator-video-scan` is absent/disabled until private `config/creator-video-scan.php` explicitly names a contracted adapter and secret. It requires verified HTTPS, a bounded JSON body, a five-minute HMAC envelope and exact event/manifest identity.
+- [EXTERNAL_INTEGRATION_READINESS.md](EXTERNAL_INTEGRATION_READINESS.md) defines the exact private configuration, Linux custody, schema and redacted **Admin → Site health** check. A local pass does not certify a scanner or Pro host.
 - The append-only receipt stores a hashed provider reference and rejects conflicting or stale events. Admission reauthenticates the m28 site-HMAC manifest, normalized MP4, thumbnail and every HLS object.
 - `clean` and `infected` advance only to `pending_review`; `error` remains `pending_scan`. An infected result cannot be owner-approved, while rejection still requires a separate owner/admin decision and retains evidence.
 - A current owner/admin must separately act through the protected moderation page. Approval requires a fresh latest clean receipt, current Pro submitted-plan/private-draft state and another complete output verification.

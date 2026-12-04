@@ -1,3 +1,9 @@
+## External bridge diagnostic handoff — 2026-12-04
+
+Branch `feat/external-integration-readiness` adds `ExternalIntegrationHealth` to the existing owner/admin Site Health path. It reports age/identity verification, image scanning and creator-video scanning separately; verifies owner-private regular config custody, strict enabled/provider/HMAC fields and each installed migration; and returns no configured value or absolute path. The installed HTTP fixture must show all three default-off checks and exact callback requirements in both HTML and JSON. Complete focused, MySQL/MariaDB, installed HTTP, package and exact-main Actions before packaging. No provider was contacted and no gate may be closed from a local pass.
+
+---
+
 ## Upgrade operator-runtime packaging handoff — 2026-12-04
 
 Branch `codex/upgrade-operator-runtime-allowlist-20261204` corrects the beta.2 upgrade-package gap identified after the durable systemd rollback merge. `SourceUpdatePreflight::runtimePath()` now admits exactly six installed Pro worker paths: processor, lifecycle, alert and deployment commands plus the service/timer templates. `UpgradeArchive` requires them, runtime staging and signed transition logic carry them, and non-allowlisted repository tools remain refused. Regression must prove a predecessor missing the two new beta.2 commands can add and exactly reverse them, while the upgrade contains no build/signing tools. After PR/exact-main acceptance, create and reverify a new unpublished beta.2 draft from the merged commit; do not mutate beta.1 or claim real VPS/upgrade acceptance. Gate 6, Gate 9 and all ten gates remain open.
