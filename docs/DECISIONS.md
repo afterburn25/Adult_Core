@@ -1,3 +1,9 @@
+## Decision: beta.6 packages visual discovery without a marketplace authority — 2026-12-04
+
+Beta.6 exposes the existing verified package inventory through metrics, filters and cards; it does not add a remote marketplace or a second source of install/activation truth. Every state mutation remains in the signed, CSRF-protected, recent-manager package lifecycle, and the release upgrade preserves mutable package storage/configuration. The customer ZIP remains free of repository workflows/tests. This is private staging evidence only; no real-host or commercial gate is inferred.
+
+---
+
 ## Decision: package discovery is a read-only view over verified state — 2026-12-04
 
 Making add-ons easier to find must not create a second package-state authority. The visual catalog therefore receives only `PackageStore::listPackages()` output after the normal installed-edition, host-capability, signature, dependency and paid-license checks. Search is capped at 80 bytes and matches only already displayed package metadata; canonical type/status filters are presentation-only. Summary counts and badges never imply runtime authorization: **Active** requires enabled with no current blocker, while **Needs attention** keeps every existing fail-closed action and runtime check.

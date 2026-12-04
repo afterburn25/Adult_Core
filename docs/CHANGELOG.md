@@ -1,3 +1,11 @@
+## 1.0.0-beta.6 add-on-management staging preparation — 2026-12-04
+
+- Advanced the private candidate after the visual add-on discovery/management milestone.
+- Bound beta.6 release, installation and beta.5-to-beta.6 upgrade instructions into the signed release set and sanitized customer-package contract.
+- Preserved the existing signed package-state authority and owner-only unpublished signing/fetch-back verification. Real-host acceptance and all ten gates remain open.
+
+---
+
 ## Visual add-on discovery and configuration dashboard — 2026-12-04
 
 - Added installed-package summary metrics, bounded search, type/status filters, responsive package cards and clear blocker/configuration badges to the authenticated package manager.
