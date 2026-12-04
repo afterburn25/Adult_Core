@@ -1,3 +1,9 @@
+## Gate 6 fail-closed storage profile retirement; migration/provider acceptance absent — 2026-12-03
+
+The Pro storage administrator can now retire an unused remote profile only after manager step-up, CSRF, rate limiting and exact ID confirmation. An exclusive profile mutation lock is coordinated with shared video-binding registration, and every retained descriptor must authenticate before atomic credential removal; referenced, malformed, unsafe or changing inventories fail closed. Installed Pro/MySQL browser acceptance proves local profile persistence/removal and credential redaction only. No remote object is migrated or deleted, and no owner-selected provider, real-host acceptance or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 authenticated object-storage diagnostic; provider acceptance absent — 2026-12-03
 
 Configured S3-compatible profiles now have a manager-step-up, CSRF-protected and rate-limited action that uses the production Signature V4 adapter to request and discard exactly one byte from a known private object over verified HTTPS. The result is credential-, key- and byte-redacted and explicitly excludes provider policy, upload, full-object integrity, load, backup and production-readiness claims. Focused tests and installed Pro/MySQL browser acceptance cover local dispatch/refusal, profile persistence and redaction only. No owner-selected content-permitted provider, real credential, staging object, host-network receipt or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.

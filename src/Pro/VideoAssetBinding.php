@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace AdultCore\Pro;
 
 use AdultCore\Pro\MediaStore\ProMediaStorage;
+use AdultCore\Pro\MediaStore\ProMediaProfileLock;
 use PDO;
 use RuntimeException;
 
@@ -35,8 +36,9 @@ final class VideoAssetBinding
             ||!self::digest($downloadSha256)||$manifestBytes<1||$manifestBytes>32768)
             throw new RuntimeException('Invalid video binding inputs.');
         $guard=ProWorkerExecutionGuard::enter($this->root);
-        $temp=null;$opened=null;
+        $profileLock=null;$temp=null;$opened=null;
         try{
+            $profileLock=ProMediaProfileLock::shared($this->root);
             $this->assertDatabase();
             $row=$this->media($assetId);
             if($row===null||$row['review_status']!=='pending')
@@ -80,6 +82,7 @@ final class VideoAssetBinding
                     ||!fflush($fp)||(function_exists('fsync')&&!fsync($fp)))
                     throw new RuntimeException('Cannot persist private binding.');
                 $this->assertDatabase();
+                ProMediaProfileLock::assertOwned($this->root,$profileLock);
                 if($this->media($assetId)!==$row||!self::same($temp,$opened)||!@link($temp,$path))
                     throw new RuntimeException('Video binding publication refused.');
             }finally{fclose($fp);}
@@ -95,8 +98,57 @@ final class VideoAssetBinding
                     &&$remaining['ino']===$opened['ino']
                     &&$remaining['dev']===$opened['dev'])@unlink($temp);
             }
+            if(is_resource($profileLock))fclose($profileLock);
             fclose($guard);
         }
+    }
+
+    /**
+     * Inspect authenticated retained descriptors without requiring a current
+     * media row. Caller must hold the exclusive profile lock so registration
+     * cannot publish a new reference after this check.
+     */
+    public static function referencesProfile(string $root,string $profile):bool
+    {
+        if(!self::profileId($profile)||$profile==='local')
+            throw new RuntimeException('Invalid remote storage profile.');
+        $storage=$root.'/storage';self::privateDirectory($storage);
+        $dir=$storage.'/pro-video-bindings';
+        if(!file_exists($dir)&&!is_link($dir))return false;
+        self::privateDirectory($dir);
+        $key=require $root.'/config/app-key.php';
+        if(!self::digest($key))throw new RuntimeException('Video binding key unavailable.');
+        foreach(new \FilesystemIterator($dir,\FilesystemIterator::SKIP_DOTS) as $entry){
+            $name=$entry->getFilename();
+            if(preg_match('/^([1-9][0-9]*)\.json$/D',$name,$m)!==1)
+                throw new RuntimeException('Unexpected private video binding entry.');
+            $path=$entry->getPathname();clearstatcache(true,$path);$named=@lstat($path);
+            if(!is_array($named)||($named['mode']&0170000)!==0100000||($named['mode']&0077)!==0
+                ||$named['nlink']!==1||$named['size']<1||$named['size']>self::MAX_RECORD)
+                throw new RuntimeException('Unsafe private video binding inventory.');
+            $fp=@fopen($path,'rb');
+            if(!is_resource($fp))throw new RuntimeException('Cannot inspect private video binding inventory.');
+            try{
+                $opened=fstat($fp);$raw=stream_get_contents($fp,self::MAX_RECORD+1);$after=fstat($fp);
+                if(!is_array($opened)||!is_array($after)||!self::same($path,$opened)
+                    ||$opened['ino']!==$named['ino']||$opened['dev']!==$named['dev']
+                    ||!is_string($raw)||strlen($raw)!==$opened['size'])
+                    throw new RuntimeException('Private video binding inventory changed during inspection.');
+                foreach(['size','mtime','ctime','nlink','mode'] as $field)
+                    if($after[$field]!==$opened[$field])
+                        throw new RuntimeException('Private video binding inventory changed during inspection.');
+            }finally{fclose($fp);}
+            try{$record=json_decode($raw,true,8,JSON_THROW_ON_ERROR);}
+            catch(\JsonException){throw new RuntimeException('Invalid private video binding inventory.');}
+            if(!is_array($record)||array_keys($record)!==['schema','asset_id','content_id','provider','bundle_key',
+                'manifest_bytes','manifest_sha256','download_key','download_bytes','download_sha256','chunks','mac']
+                ||$record['schema']!=='adult-core-video-binding-v1'||$record['asset_id']!==(int)$m[1]
+                ||!self::profileId($record['provider'])||!self::digest($record['mac'])
+                ||!hash_equals(self::mac(array_slice($record,0,11,true),$key),$record['mac']))
+                throw new RuntimeException('Unauthenticated private video binding inventory.');
+            if($record['provider']===$profile)return true;
+        }
+        return false;
     }
 
     /**

@@ -1,3 +1,11 @@
+## Fail-closed Pro storage profile retirement — 2026-12-03
+
+- Added manager-step-up, CSRF-protected, rate-limited retirement with exact profile-ID confirmation for unused remote storage profiles.
+- Serialized profile publication against video-binding registration and authenticated every retained descriptor before removing a profile, refusing referenced, malformed or unsafe binding inventories.
+- Retirement atomically removes only the local profile and credentials; it never contacts the provider or deletes remote objects. Added focused refusal/persistence coverage and installed Pro/MySQL browser acceptance. Gate 6 and all ten gates remain open.
+
+---
+
 ## Authenticated Pro object-storage connectivity diagnostic — 2026-12-03
 
 - Added a manager-step-up, CSRF-protected and rate-limited diagnostic for configured S3-compatible profiles. It uses the production Signature V4 adapter to request exactly one byte from an existing private object over certificate-verified HTTPS, then discards the byte.

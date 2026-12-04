@@ -1,3 +1,9 @@
+## Fail-closed Pro storage profile retirement — development
+
+The next Gate 6 increment allows a recently verified manager to retire an unused remote profile after exact ID confirmation. Profile publication is serialized against video-binding registration, retained descriptors are authenticated, and any referenced, malformed or unsafe inventory refuses removal. Only the local profile and credentials are atomically removed; remote objects are untouched. Provider-side key revocation, media migration, remote retention/deletion, backup/recovery, real-host exercise and owner-approved provider acceptance remain open. Gate 6 and all ten gates remain OPEN.
+
+---
+
 ## Authenticated Pro object-storage connectivity diagnostic — development
 
 The next Gate 6 increment adds a manager-step-up, CSRF-protected and rate-limited diagnostic for configured S3-compatible profiles. It uses the production Signature V4/TLS/range adapter to request and discard one byte from an existing private object while withholding the object key, byte, credentials and signed headers from the response. Disposable tests prove installed profile persistence, redaction and invalid-key refusal; they do not contact or approve a live provider. Owner selection of a content-permitted service, restricted credentials, a known staging object, real-host network acceptance, policy review, load and recovery evidence remain required. Gate 6 and all ten gates remain OPEN.

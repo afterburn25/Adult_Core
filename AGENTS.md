@@ -1,3 +1,9 @@
+## Current Gate 6 Pro storage profile retirement boundary — 2026-12-03
+
+Remote S3-compatible profiles may be retired only from a signed Pro installation after manager step-up, CSRF, rate limiting and exact profile-ID confirmation. Preserve exclusive profile publication versus shared video-binding registration, authenticated inspection of every retained binding descriptor, atomic private config replacement and fail-closed handling of malformed/unsafe inventory. Never retire `local`, a missing profile, a profile referenced by any retained binding, or delete/mutate remote objects. Retirement proves no provider acceptance, migration, remote erasure or production readiness; Gate 6 and all ten gates remain open.
+
+---
+
 ## Current Gate 6 Pro worker email alert boundary — 2026-12-03
 
 Pro worker alerts are explicit opt-in under private `config/email.php` and use only the installed PHP-mail/authenticated-SMTP transport. Preserve aggregate-only warning/recovery content, active manager recipients, 300–86400-second cooldown, database advisory-lock serialization and bounded `ac_settings` state. The stable existing worker CLI reaches alert dispatch through `CreatorVideoProcessor`, so runtime-only upgrades receive the behavior without widening the signed upgrade inventory. Email failure must never change job outcome, and HTML/JSON/CLI reports must never expose recipients, endpoints or credentials. Transport acceptance is not provider/inbox/systemd/VPS certification; Gate 6 and all ten gates remain open.

@@ -76,6 +76,14 @@ final class ProMediaStorageController
                     if(($report['authenticated_range_accepted']??false)!==true)
                         throw new \RuntimeException('Connectivity probe was not accepted.');
                     header('Location: /admin/pro-media-storage?result=probe-accepted',true,303);return;
+                }elseif($action==='remove'&&AdminSession::managerVerifiedRecently()){
+                    $profile=$_POST['profile_id']??null;$confirmation=$_POST['retire_confirmation']??null;
+                    if(!is_string($profile)||!is_string($confirmation)||!hash_equals($profile,$confirmation))
+                        throw new \RuntimeException('Invalid storage profile retirement confirmation.');
+                    (new InstallRateLimiter($this->root.'/storage'))->consume(
+                        'pro-media-remove:'.(string)($_SERVER['REMOTE_ADDR']??'unknown'));
+                    ProMediaStorage::removeProfile($this->root,$profile);
+                    header('Location: /admin/pro-media-storage?result=profile-retired',true,303);return;
                 }else throw new \RuntimeException('Unsupported or unauthorized action.');
                 header('Location: /admin/pro-media-storage',true,303);return;
             }
@@ -84,6 +92,8 @@ final class ProMediaStorageController
             $html='<p>Private per-site provider profiles. Configuration and a bounded authenticated read diagnostic only; upload, streaming and purchase are not enabled here.</p>';
             if(($_GET['result']??null)==='probe-accepted'){
                 $html.='<p role="status">The configured remote profile accepted one authenticated private byte-range read over verified HTTPS. This does not verify provider policy, upload, the complete object, delivery load, backup, or production readiness.</p>';
+            }elseif(($_GET['result']??null)==='profile-retired'){
+                $html.='<p role="status">The unused remote profile and its stored credentials were retired. No remote object was changed or deleted.</p>';
             }
             $html.='<section class="panel"><h2>Configured profiles</h2><table class="page-table"><thead><tr><th>ID</th><th>Type</th><th>Endpoint</th><th>Bucket</th></tr></thead><tbody>';
             foreach($profiles as $p){
@@ -126,6 +136,14 @@ final class ProMediaStorageController
                         .'<label>New access key<input type="password" name="access_key" maxlength="128" required autocomplete="off"></label>'
                         .'<label>New secret key<input type="password" name="secret_key" maxlength="256" required autocomplete="off"></label>'
                         .'<button type="submit">Replace credentials</button></form></section>';
+                    $html.='<section class="panel"><h2>Retire unused profile: '.$e($p['id']).'</h2>'
+                        .'<p>This removes only the local profile and credentials. It refuses any profile referenced by an authenticated retained video binding and never deletes remote objects.</p>'
+                        .'<form method="post" action="/admin/pro-media-storage">'
+                        .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+                        .'<input type="hidden" name="action" value="remove">'
+                        .'<input type="hidden" name="profile_id" value="'.$e($p['id']).'">'
+                        .'<label>Type '.$e($p['id']).' to confirm<input name="retire_confirmation" maxlength="40" required autocomplete="off"></label>'
+                        .'<button type="submit">Retire unused profile</button></form></section>';
                 }
             }
             $this->render(200,$edition,$html);

@@ -119,6 +119,14 @@ def main():
                 'profile_id':'fixture-store','object_key':'../private-key'})
             assert ('Storage configuration could not be verified or saved' in rejected
                     and '../private-key' not in rejected and 'fixture-store' not in rejected)
+            storage=require('/admin/pro-media-storage')
+            require('/admin/pro-media-storage',303,{
+                'csrf':field(storage,'csrf','[a-f0-9]{64}'),'action':'remove',
+                'profile_id':'fixture-store','retire_confirmation':'fixture-store'})
+            storage=require('/admin/pro-media-storage?result=profile-retired')
+            assert ('unused remote profile and its stored credentials were retired' in storage
+                    and 'objects.example.com' not in storage and 'private-video' not in storage
+                    and 'FIXTUREACCESS123' not in storage and 'fixture-secret-key-only' not in storage)
             pages=require('/admin/pages')
             home=re.search(r'<tr><td>Welcome</td><td>home</td><td>draft</td><td><a href="/admin/page\?id=(\d+)"',pages)
             assert home is not None,'Default draft home missing'

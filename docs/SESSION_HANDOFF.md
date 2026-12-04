@@ -1,3 +1,9 @@
+## Fail-closed Pro storage profile retirement handoff — 2026-12-03
+
+Branch `codex/pro-storage-profile-retirement-20261203` adds typed-confirmation profile retirement to `/admin/pro-media-storage`. `ProMediaProfileLock` serializes atomic profile publication against trusted video-binding registration; retirement authenticates every retained binding and refuses referenced, malformed, unsafe or changing inventories. It removes only the private local profile record and credentials, never provider objects. Validate focused storage tests, installed Pro/MySQL browser persistence/removal/redaction, release inventory and exact-head Linux Actions before merge. Media migration, provider-side key revocation/retention, real provider/VPS acceptance and independent review remain external; Gate 6 and all ten gates remain open.
+
+---
+
 ## Authenticated Pro object-storage diagnostic handoff — 2026-12-03
 
 Branch `codex/next-commercial-blocker-20261203` adds `ProMediaStorage::probe()` and a manager-stepped, CSRF-protected, rate-limited `/admin/pro-media-storage` action. It runs the existing production S3-compatible Signature V4 adapter for a one-byte private range read and returns only bounded negative readiness flags; object keys, bytes, credentials and signed headers are not rendered. Validate focused storage/UI tests, installed Pro/MySQL HTTP persistence and redaction, the release inventory and exact-head Linux Actions before merge. This is diagnostic implementation, not external acceptance: an owner-selected content-permitted provider, endpoint/region/bucket, restricted credentials, known nonempty private staging object, approved host/network and independent provider/load/recovery evidence remain required. Gate 6 and all ten gates remain open.
