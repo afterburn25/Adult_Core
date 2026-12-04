@@ -84,10 +84,11 @@ $integrationMigrations=[
     \AdultCore\Verification\VerificationSchema::VERSION=>true,
     \AdultCore\Moderation\MediaScanSchema::VERSION=>true,
     \AdultCore\Creator\CreatorVideoReviewSchema::VERSION=>true,
+    \AdultCore\Billing\BillingSchema::VERSION=>true,
 ];
 $missingIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks(
     $integrationRoot,$integrationMigrations,'pro');
-uiCheck(count($missingIntegrations)===3
+uiCheck(count($missingIntegrations)===4
     &&array_reduce($missingIntegrations,
         static fn(bool $carry,array $item):bool=>$carry&&$item['pass']===false
             &&str_contains($item['detail'],'Not configured')
@@ -95,7 +96,7 @@ uiCheck(count($missingIntegrations)===3
     'External bridge readiness reports every absent private provider configuration without acceptance claims');
 $privateSecret=str_repeat('ab',32);
 $privateProvider='private_provider_fixture';
-foreach(['verification.php','media-scan.php','creator-video-scan.php'] as $privateConfig){
+foreach(['verification.php','media-scan.php','creator-video-scan.php','payment-adapter.php'] as $privateConfig){
     file_put_contents($integrationRoot.'/config/'.$privateConfig,
         "<?php return ['enabled'=>true,'provider'=>'$privateProvider','hmac_secret_hex'=>'$privateSecret'];");
     chmod($integrationRoot.'/config/'.$privateConfig,0600);
@@ -143,7 +144,7 @@ uiCheck($liteIntegrations[2]['pass']===true
     &&str_contains($liteIntegrations[2]['detail'],'Not applicable to the installed Lite edition')
     &&str_contains($liteIntegrations[2]['detail'],'Pro activation requires POST /webhooks/creator-video-scan'),
     'Lite health identifies the absent Pro-only scanner bridge as not applicable without hiding Pro requirements');
-foreach(['verification.php','media-scan.php','creator-video-scan.php'] as $privateConfig){
+foreach(['verification.php','media-scan.php','creator-video-scan.php','payment-adapter.php'] as $privateConfig){
     if(file_exists($integrationRoot.'/config/'.$privateConfig))unlink($integrationRoot.'/config/'.$privateConfig);
 }
 rmdir($integrationRoot.'/config');

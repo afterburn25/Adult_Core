@@ -24,6 +24,7 @@ final class ReleaseSetManifest
         'docs/ADMIN_GUIDE.md',
         'docs/PRIVILEGED_PASSWORD_RECOVERY.md',
         'docs/EXTERNAL_INTEGRATION_READINESS.md',
+        'docs/PAYMENT_ADAPTER.md',
         'docs/MEMBER_GUIDE.md',
         'docs/BACKUP_OPERATIONS.md',
         'docs/PORTABLE_BACKUP_RECOVERY.md',

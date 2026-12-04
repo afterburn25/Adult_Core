@@ -12,6 +12,7 @@ Apply the latest additive migrations in **Admin → Setup** after a verified bac
 
 - Use the dashboard and site-health report to review installation, licensing, capabilities and blocked release conditions.
 - In **Site health**, review each external bridge independently. Configure verification and scanners only through owner-private server files described in [External integration readiness](EXTERNAL_INTEGRATION_READINESS.md); the screen is read-only and a local pass is not provider approval.
+- Configure the [generic payment-adapter bridge](PAYMENT_ADAPTER.md) only after processor selection and official adapter review. A green local check means only that private ingress configuration and billing schema are ready; it does not mean checkout, refunds, settlement or merchant acceptance passed.
 - Manage pages and Design Studio layouts as drafts. Publishing is a separate CSRF-, role-, revision- and confirmation-guarded action; restoring history always creates a new draft.
 - Manage members, tiers and creator accounts without treating email confirmation as age or identity verification.
 - Keep creator media private until exact-byte normalization, contracted scan evidence, performer age/consent assertions, human review, presentation, moderation and publication checks all pass.

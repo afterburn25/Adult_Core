@@ -57,12 +57,22 @@ final class SubscriptionLifecycle
     {
         $this->idle();
         self::identity($provider,$subscription);
-        if($member<1||$tier<1||$amount<1||$amount>999999999999||!preg_match('/^[A-Z]{3}$/D',$currency))
-            throw new RuntimeException('Invalid subscription contract.');
-        $q=$this->pdo->prepare("INSERT INTO ac_billing_subscriptions
-            (provider,subscription_ref,member_id,tier_id,amount_minor,currency,state) VALUES (?,?,?,?,?,?,'open')");
-        $q->execute([$provider,$subscription,$member,$tier,$amount,$currency]);
-        if($q->rowCount()!==1)throw new RuntimeException('Subscription not registered.');
+        self::validateContract($member,$tier,$amount,$currency);
+        self::insertContract($this->pdo,$provider,$subscription,$member,$tier,$amount,$currency);
+    }
+
+    /** Canonical adapter registration; records no paid period or entitlement. */
+    public function registerVerified(string $provider,string $event,string $hash,string $subscription,
+        int $member,int $tier,int $amount,string $currency):bool
+    {
+        self::identity($provider,$subscription);
+        self::validateContract($member,$tier,$amount,$currency);
+        return (new WebhookInbox($this->pdo))->recordAndApplyVerified(
+            $provider,$event,'subscription.registered',$hash,
+            static function(PDO $db)use($provider,$subscription,$member,$tier,$amount,$currency):void{
+                self::insertContract($db,$provider,$subscription,$member,$tier,$amount,$currency);
+            }
+        );
     }
 
     /** Trusted invoice registration, before confirmation; no overlapping periods. */
@@ -74,19 +84,26 @@ final class SubscriptionLifecycle
         self::period($starts,$expires);
         $this->pdo->beginTransaction();
         try{
-            $contract=self::lockedContract($this->pdo,$provider,$subscription);
-            if($contract['state']!=='open')throw new RuntimeException('Subscription is canceled.');
-            $q=$this->pdo->prepare('SELECT 1 FROM ac_billing_subscription_periods
-                WHERE subscription_id=? AND starts_at<? AND expires_at>? LIMIT 1 FOR UPDATE');
-            $q->execute([$contract['id'],$expires,$starts]);$overlap=$q->fetchColumn();$q->closeCursor();
-            if($overlap)throw new RuntimeException('Overlapping subscription period.');
-            PaymentIdentity::claim($this->pdo,$provider,$payment,'subscription',$subscription);
-            $q=$this->pdo->prepare("INSERT INTO ac_billing_subscription_periods
-                (subscription_id,provider,payment_ref,starts_at,expires_at,state) VALUES (?,?,?,?,?,'pending')");
-            $q->execute([$contract['id'],$provider,$payment,$starts,$expires]);
-            if($q->rowCount()!==1)throw new RuntimeException('Subscription period not registered.');
+            self::insertPeriod($this->pdo,$provider,$subscription,$payment,$starts,$expires,null,null);
             $this->pdo->commit();
         }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
+
+    /** Canonical adapter invoice registration; pending until a separate verified payment event. */
+    public function registerPeriodVerified(string $provider,string $event,string $hash,
+        string $subscription,string $payment,string $starts,string $expires,
+        int $amount,string $currency):bool
+    {
+        self::identity($provider,$subscription);self::identity($provider,$payment);
+        self::period($starts,$expires);
+        if($amount<1||$amount>999999999999||preg_match('/^[A-Z]{3}$/D',$currency)!==1)
+            throw new RuntimeException('Invalid subscription amount or currency.');
+        return (new WebhookInbox($this->pdo))->recordAndApplyVerified(
+            $provider,$event,'subscription.period.registered',$hash,
+            static function(PDO $db)use($provider,$subscription,$payment,$starts,$expires,$amount,$currency):void{
+                self::insertPeriod($db,$provider,$subscription,$payment,$starts,$expires,$amount,$currency);
+            }
+        );
     }
 
     /** Immutable period and original amount/currency must match exactly. */
@@ -203,6 +220,41 @@ final class SubscriptionLifecycle
             ||($row['state']==='nonrenewing'&&!is_string($row['cancel_at'])))
             throw new RuntimeException('Subscription contract missing or invalid.');
         return $row;
+    }
+
+    private static function validateContract(int $member,int $tier,int $amount,string $currency):void
+    {
+        if($member<1||$tier<1||$amount<1||$amount>999999999999
+            ||preg_match('/^[A-Z]{3}$/D',$currency)!==1)
+            throw new RuntimeException('Invalid subscription contract.');
+    }
+
+    private static function insertContract(PDO $db,string $provider,string $subscription,
+        int $member,int $tier,int $amount,string $currency):void
+    {
+        $q=$db->prepare("INSERT INTO ac_billing_subscriptions
+            (provider,subscription_ref,member_id,tier_id,amount_minor,currency,state) VALUES (?,?,?,?,?,?,'open')");
+        $q->execute([$provider,$subscription,$member,$tier,$amount,$currency]);
+        if($q->rowCount()!==1)throw new RuntimeException('Subscription not registered.');
+    }
+
+    private static function insertPeriod(PDO $db,string $provider,string $subscription,string $payment,
+        string $starts,string $expires,?int $amount,?string $currency):void
+    {
+        $contract=self::lockedContract($db,$provider,$subscription);
+        if($contract['state']!=='open')throw new RuntimeException('Subscription is canceled.');
+        if($amount!==null&&((string)$contract['amount_minor']!==(string)$amount
+            ||$contract['currency']!==$currency))
+            throw new RuntimeException('Subscription amount or currency mismatch.');
+        $q=$db->prepare('SELECT 1 FROM ac_billing_subscription_periods
+            WHERE subscription_id=? AND starts_at<? AND expires_at>? LIMIT 1 FOR UPDATE');
+        $q->execute([$contract['id'],$expires,$starts]);$overlap=$q->fetchColumn();$q->closeCursor();
+        if($overlap)throw new RuntimeException('Overlapping subscription period.');
+        PaymentIdentity::claim($db,$provider,$payment,'subscription',$subscription);
+        $q=$db->prepare("INSERT INTO ac_billing_subscription_periods
+            (subscription_id,provider,payment_ref,starts_at,expires_at,state) VALUES (?,?,?,?,?,'pending')");
+        $q->execute([$contract['id'],$provider,$payment,$starts,$expires]);
+        if($q->rowCount()!==1)throw new RuntimeException('Subscription period not registered.');
     }
 
     private function idle():void

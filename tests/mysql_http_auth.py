@@ -55,6 +55,8 @@ def main():
             smtp_thread = threading.Thread(target=smtp_server.serve_forever, daemon=True)
             smtp_thread.start()
             smtp_port = smtp_server.server_address[1]
+            config_dir = root / 'config'
+            config_dir.chmod(0o700)
             email_config = root / 'config' / 'email.php'
             email_config.write_text(
                 "<?php return ['enabled'=>true,'base_url'=>'https://members.example.test',"
@@ -88,6 +90,24 @@ def main():
                 with resp:
                     return (resp.status, resp.headers.get('Content-Type', ''),
                             resp.headers.get('Cache-Control', ''), resp.read())
+
+            def req_signed_json(path, event, secret_hex, signature_override=None):
+                body=json.dumps(event,separators=(',',':')).encode('utf-8')
+                timestamp=str(int(time.time()))
+                signature='sha256='+hmac.new(bytes.fromhex(secret_hex),
+                    timestamp.encode('ascii')+b'.'+body,hashlib.sha256).hexdigest()
+                request=urllib.request.Request(f'http://127.0.0.1:{port}{path}',data=body,
+                    method='POST',headers={
+                        'Content-Type':'application/json',
+                        'X-AC-Timestamp':timestamp,
+                        'X-AC-Signature':signature_override or signature,
+                    })
+                try:
+                    response=opener.open(request,timeout=HTTP_TIMEOUT)
+                except urllib.error.HTTPError as err:
+                    response=err
+                with response:
+                    return response.status,response.read().decode('utf-8',errors='replace')
 
             for _ in range(50):
                 try:
@@ -255,6 +275,88 @@ def main():
             ensure('Setup has CSRF token', setup_token is not None)
             code, _ = req('/admin/setup', {'csrf': setup_token.group(1)})
             ensure('Schema setup redirects after migrations', code == 303)
+            code, missing_billing=req('/webhooks/billing')
+            ensure('Billing adapter ingress permits POST only',
+                   code==405 and 'method' in missing_billing)
+            billing_now=int(time.time())
+            billing_ids=json.loads(subprocess.check_output(
+                php_fixture+['billing-fixture-ids'],cwd=root,text=True))
+            payment_secret='ab'*32
+            purchase_fields={
+                'order_ref':'http-order-1','payment_ref':'http-payment-1',
+                'member_id':billing_ids['member_id'],'content_id':billing_ids['content_id'],
+                'amount_minor':3499,'currency':'USD','occurred_at':billing_now,
+            }
+            registration={
+                'event_id':'http_purchase_registered_001','type':'purchase.registered',
+                **purchase_fields,
+            }
+            code, missing_billing=req_signed_json('/webhooks/billing',registration,payment_secret)
+            ensure('Billing adapter ingress is absent until private configuration exists',
+                   code==404 and 'not configured' in missing_billing)
+            payment_config=root/'config'/'payment-adapter.php'
+            payment_config.write_text(
+                "<?php return ['enabled'=>true,'provider'=>'approved_processor',"
+                f"'hmac_secret_hex'=>'{payment_secret}'];",encoding='utf-8')
+            payment_config.chmod(0o644)
+            code, unsafe_billing=req_signed_json('/webhooks/billing',registration,payment_secret)
+            ensure('Installed billing adapter refuses non-private configuration custody',
+                   code==401 and unsafe_billing=='{"error":"billing event rejected"}')
+            payment_config.chmod(0o600)
+            try:
+                out_of_order={
+                    'event_id':'http_purchase_out_of_order_001','type':'payment.confirmed',
+                    **purchase_fields,
+                }
+                code, conflict=req_signed_json('/webhooks/billing',out_of_order,payment_secret)
+                ensure('Installed billing adapter redacts authenticated prerequisite conflicts',
+                       code==409 and conflict=='{"error":"billing event not applicable"}')
+                code, registered=req_signed_json('/webhooks/billing',registration,payment_secret)
+                ensure('Installed signed billing adapter registers a pending purchase through real HTTP',
+                       code==202 and json.loads(registered)=={'accepted':True,'duplicate':False})
+                code, duplicate=req_signed_json('/webhooks/billing',registration,payment_secret)
+                ensure('Exact installed billing adapter retry is idempotent',
+                       code==200 and json.loads(duplicate)=={'accepted':True,'duplicate':True})
+                confirmation={
+                    'event_id':'http_purchase_confirmed_001','type':'payment.confirmed',
+                    **purchase_fields,
+                }
+                code, confirmed=req_signed_json('/webhooks/billing',confirmation,payment_secret)
+                ensure('Installed signed billing adapter confirms the exact registered purchase',
+                       code==202 and json.loads(confirmed)=={'accepted':True,'duplicate':False})
+                rejected={
+                    'event_id':'http_purchase_forged_001','type':'payment.refunded',
+                    **purchase_fields,
+                }
+                code, bad_signature=req_signed_json('/webhooks/billing',rejected,payment_secret,
+                    'sha256='+'0'*64)
+                ensure('Installed billing adapter rejects a forged signature without details',
+                       code==401 and bad_signature=='{"error":"billing event rejected"}')
+                billing_state=json.loads(subprocess.check_output(
+                    php_fixture+['billing-state'],cwd=root,text=True))
+                ensure('Real HTTP billing registration and confirmation persist exactly two events',
+                       billing_state=={'state':'paid','events':2})
+                code, configured_health=req('/admin/health?format=json')
+                configured_report=json.loads(configured_health) if code==200 else {}
+                configured_raw=json.dumps(configured_report)
+                ensure('Owner diagnostics report local billing bridge readiness without secrets',
+                       code==200 and any(
+                           check.get('name')=='Member payment adapter bridge'
+                           and check.get('pass') is True
+                           for check in configured_report.get('checks',[]))
+                       and payment_secret not in configured_raw
+                       and 'approved_processor' not in configured_raw)
+                refund={
+                    'event_id':'http_purchase_refunded_001','type':'payment.refunded',
+                    **purchase_fields,
+                }
+                code, refunded=req_signed_json('/webhooks/billing',refund,payment_secret)
+                billing_state=json.loads(subprocess.check_output(
+                    php_fixture+['billing-state'],cwd=root,text=True))
+                ensure('Installed signed refund revokes paid state and persists its event',
+                       code==202 and billing_state=={'state':'refunded','events':3})
+            finally:
+                payment_config.unlink(missing_ok=True)
             code, branding=req('/admin/site')
             brand_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',branding)
             brand_revision=re.search(r'name="revision" value="(\d+)"',branding)
@@ -303,7 +405,9 @@ def main():
                    and 'Independent age/identity verification bridge' in health
                    and 'Private image malware-scanner bridge' in health
                    and 'Private creator-video scanner bridge' in health
+                   and 'Member payment adapter bridge' in health
                    and 'POST /webhooks/verification' in health
+                   and 'POST /webhooks/billing' in health
                    and 'X-AC-Timestamp and X-AC-Signature' in health
                    and 'contracted adapter and independent acceptance remain required' in health
                    and 'Production release is still blocked' in health
@@ -324,7 +428,8 @@ def main():
                                and 'Not configured' in check.get('detail','')
                                for check in local_report.get('checks',[]))
                            for name in ['Independent age/identity verification bridge',
-                                        'Private image malware-scanner bridge'])
+                                        'Private image malware-scanner bridge',
+                                        'Member payment adapter bridge'])
                    and any(check.get('name')=='Private creator-video scanner bridge'
                            and check.get('pass') is True
                            and 'Not applicable to the installed Lite edition' in check.get('detail','')

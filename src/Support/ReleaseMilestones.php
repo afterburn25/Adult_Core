@@ -40,8 +40,8 @@ final class ReleaseMilestones
             [
                 'id'=>4, 'name'=>'Member payments and subscription access',
                 'status'=>'incomplete',
-                'implemented'=>'Provider-neutral verified-event inbox with conflicting-replay rejection, payment-required entitlement predicates, installed default-off billing lifecycle storage for purchases, subscriptions and cancellation reconciliation, and installed Pro HTTP paid-tier tests for absent/active/expired/disabled/canceled/restored synthetic memberships (PR #150).',
-                'remaining'=>'Approved adult-friendly processor, signed provider adapter, checkout, refunds/chargebacks, settlement, operational reconciliation and independent acceptance.',
+                'implemented'=>'Provider-neutral verified-event inbox with conflicting-replay rejection, payment-required entitlement predicates, installed default-off billing lifecycle storage for purchases, subscriptions and cancellation reconciliation, and installed Pro HTTP paid-tier tests for absent/active/expired/disabled/canceled/restored synthetic memberships (PR #150). A default-off HTTPS canonical adapter ingress atomically persists authenticated checkout registrations, invoice periods, confirmations, failures, refunds, chargebacks and cancellation events; owner-only Site Health reports redacted local configuration/schema readiness.',
+                'remaining'=>'Owner-selected adult-content-compatible processor, independently reviewed official provider adapter and hosted checkout/customer mapping, real sandbox one-time/recurring payment, renewal, cancellation, refund/chargeback/settlement and reconciliation exercises, real-host security acceptance and independent signoff.',
                 'needs_external'=>true,
             ],
             [

@@ -87,6 +87,7 @@ try {
     }
     foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
         'config/verification.example.php','config/media-scan.example.php','config/creator-video-scan.example.php',
+        'config/payment-adapter.example.php',
         'config/purchase-delivery.example.json'] as $name) {
         if (is_file($root.'/'.$name) && !is_link($root.'/'.$name)) {
             $inventory[$name] = $root.'/'.$name;
@@ -149,7 +150,7 @@ try {
         'src/Http/CreatorVideoScanWebhookController.php',
         'src/Moderation/MediaScanSchema.php','src/Moderation/SignedMediaScan.php',
         'src/Moderation/MediaScanRegistry.php','src/Http/MediaScanWebhookController.php',
-        'config/verification.example.php','config/media-scan.example.php','config/creator-video-scan.example.php','docs/VERIFICATION.md','docs/MEDIA_SCAN_AND_PUBLICATION.md','docs/EXTERNAL_INTEGRATION_READINESS.md','docs/CREATOR_EVIDENCE_RETENTION.md',
+        'config/verification.example.php','config/media-scan.example.php','config/creator-video-scan.example.php','config/payment-adapter.example.php','docs/VERIFICATION.md','docs/MEDIA_SCAN_AND_PUBLICATION.md','docs/EXTERNAL_INTEGRATION_READINESS.md','docs/PAYMENT_ADAPTER.md','docs/CREATOR_EVIDENCE_RETENTION.md',
         'docs/CREATOR_VIDEO_INTAKE.md','docs/CREATOR_VIDEO_JOBS.md','docs/CREATOR_VIDEO_PROCESSING.md',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php','src/Http/ThemePreviewController.php',
@@ -162,7 +163,7 @@ try {
         'scripts/sign-source-release.php', 'scripts/verify-source-release.php', 'scripts/build-upgrade-release.php', 'scripts/sign-upgrade-release.php', 'scripts/verify-upgrade-release.php', 'scripts/verify-release-set.php', 'scripts/sign-release-set.php', 'scripts/verify-signed-release-set.php', 'scripts/derive-commercial-candidate.php', 'scripts/verify-commercial-acceptance.php', 'scripts/verify-commercial-release-candidate.php', 'scripts/recover-package-update.php', 'scripts/package-archives.php',
         'scripts/audit-cwp-staging.php', 'scripts/review-cwp-staging-reports.php', 'src/Licensing/CwpStagingAudit.php',
         'scripts/staging-host-audit.py', 'scripts/verify-hls-runtime.py', 'scripts/deployment-preflight.php', 'src/Capability/DeploymentPreflight.php',
-        'src/Billing/WebhookInbox.php', 'src/Billing/PurchaseDeliveryPolicy.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/DownloadRangeRequest.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Http/PrivateDownloadController.php', 'src/Membership/PurchasedDownloadControls.php', 'public/assets/private-mp4-download.js', 'public/assets/private-mp4-controls.js', 'config/purchase-delivery.example.json', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaProfileLock.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
+        'src/Billing/WebhookInbox.php', 'src/Billing/SignedBillingEvent.php', 'src/Billing/BillingAdapterIngress.php', 'src/Http/BillingWebhookController.php', 'src/Billing/PurchaseDeliveryPolicy.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/DownloadRangeRequest.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Http/PrivateDownloadController.php', 'src/Membership/PurchasedDownloadControls.php', 'public/assets/private-mp4-download.js', 'public/assets/private-mp4-controls.js', 'config/purchase-delivery.example.json', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaProfileLock.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
         'src/Media/PrivateMediaAudit.php', 'src/Media/ImageMetadataPolicy.php',
         'src/Media/ImageNormalizer.php',
         'scripts/audit-private-media.php',

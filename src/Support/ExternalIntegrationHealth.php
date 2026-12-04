@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Support;
 
 use AdultCore\Creator\CreatorVideoReviewSchema;
+use AdultCore\Billing\BillingSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Verification\VerificationSchema;
 
@@ -44,6 +45,13 @@ final class ExternalIntegrationHealth
                 'migration'=>CreatorVideoReviewSchema::VERSION,
                 'callback'=>'POST /webhooks/creator-video-scan',
                 'pro_only'=>true,
+            ],
+            [
+                'name'=>'Member payment adapter bridge',
+                'config'=>'payment-adapter.php',
+                'migration'=>BillingSchema::VERSION,
+                'callback'=>'POST /webhooks/billing',
+                'pro_only'=>false,
             ],
         ];
         $checks=[];

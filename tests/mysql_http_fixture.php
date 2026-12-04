@@ -21,7 +21,8 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'stage-gallery', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
-    'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit'], true)) {
+    'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
+    'billing-fixture-ids','billing-state'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -34,6 +35,30 @@ if (!is_string($name) || !is_string($user) || !is_string($pass)
     throw new RuntimeException('Missing or unsafe disposable test database configuration.');
 }
 $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if ($action === 'billing-fixture-ids') {
+    if (!\AdultCore\Billing\BillingSchema::installed($pdo)) {
+        throw new RuntimeException('Disposable billing fixture requires installed billing schema.');
+    }
+    $hash=password_hash('disposable-billing-member-password',PASSWORD_DEFAULT);
+    $q=$pdo->prepare("INSERT INTO ac_users(email,password_hash,role,status,created_at)
+        VALUES ('billing-member@example.test',?,'member','pending',UTC_TIMESTAMP())");
+    $q->execute([$hash]);$member=(int)$pdo->lastInsertId();
+    $pdo->exec("INSERT INTO ac_content(title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Disposable billing adapter content','draft','private','pending',1,0,UTC_TIMESTAMP())");
+    $content=(int)$pdo->lastInsertId();
+    $pdo->exec("INSERT INTO ac_membership_tiers(name,is_active) VALUES ('Disposable billing adapter tier',0)");
+    $tier=(int)$pdo->lastInsertId();
+    if($member<1||$content<1||$tier<1)throw new RuntimeException('Disposable billing fixture IDs unavailable.');
+    echo json_encode(['member_id'=>$member,'content_id'=>$content,'tier_id'=>$tier],JSON_THROW_ON_ERROR);
+    exit;
+}
+if ($action === 'billing-state') {
+    $q=$pdo->prepare('SELECT state FROM ac_purchase_intents WHERE provider=? AND order_ref=?');
+    $q->execute(['approved_processor','http-order-1']);$state=$q->fetchColumn();
+    $events=(int)$pdo->query("SELECT COUNT(*) FROM ac_billing_events WHERE provider='approved_processor'")->fetchColumn();
+    echo json_encode(['state'=>$state===false?null:$state,'events'=>$events],JSON_THROW_ON_ERROR);
+    exit;
+}
 if ($action === 'suspend-owner' || $action === 'reactivate-owner') {
     // Disposable-only admin security regression; never parameterize user IDs.
     $state=$action==='suspend-owner'?'suspended':'active';

@@ -249,6 +249,12 @@ if ($path === '/webhooks/creator-video-scan') {
     (new \AdultCore\Http\CreatorVideoScanWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     exit;
 }
+// A provider-specific adapter may submit canonical billing events only after
+// independently authenticating the processor. No browser checkout is exposed.
+if ($path === '/webhooks/billing') {
+    (new \AdultCore\Http\BillingWebhookController($root))->handle((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    exit;
+}
 
 // This same-origin purchased MP4 route is registered but default-off. It is
 // externally indistinguishable from absence unless an owner-private record
