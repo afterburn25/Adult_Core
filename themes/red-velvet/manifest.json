@@ -1,0 +1,19 @@
+{
+  "id": "red-velvet",
+  "name": "Red Velvet",
+  "type": "theme",
+  "publisher": "adult-core-studio",
+  "version": "1.0.0",
+  "minimum_core_version": "0.8.6",
+  "editions": ["lite", "pro"],
+  "required_capabilities": [],
+  "dependencies": [],
+  "theme_catalog": {
+    "description": "Deep crimson cinema styling with framed content, warm ivory type and dramatic rhythm.",
+    "access": "premium",
+    "desktop_layout": "cinema-panel",
+    "mobile_layout": "stacked-panel",
+    "palette": ["#120607", "#3B0D14", "#B9273E", "#F3DFD1"],
+    "features": ["Cinema-panel hero", "Crimson feature rails", "Warm editorial type"]
+  }
+}

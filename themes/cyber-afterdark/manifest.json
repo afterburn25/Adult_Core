@@ -1,0 +1,19 @@
+{
+  "id": "cyber-afterdark",
+  "name": "Cyber Afterdark",
+  "type": "theme",
+  "publisher": "adult-core-studio",
+  "version": "1.0.0",
+  "minimum_core_version": "0.8.6",
+  "editions": ["lite", "pro"],
+  "required_capabilities": [],
+  "dependencies": [],
+  "theme_catalog": {
+    "description": "Futurist console layout with acid-lime signals, cyan detail and angular asymmetric panels.",
+    "access": "premium",
+    "desktop_layout": "asymmetric-console",
+    "mobile_layout": "stacked-console",
+    "palette": ["#050A0C", "#102126", "#B7FF35", "#38E8E1"],
+    "features": ["Console-style asymmetry", "Signal-color highlights", "Angular information panels"]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "midnight-luxury",
+  "name": "Midnight Luxury",
+  "type": "theme",
+  "publisher": "adult-core-studio",
+  "version": "1.0.0",
+  "minimum_core_version": "0.8.6",
+  "editions": ["lite", "pro"],
+  "required_capabilities": [],
+  "dependencies": [],
+  "theme_catalog": {
+    "description": "Refined midnight editorial with champagne accents and a generous split presentation.",
+    "access": "premium",
+    "desktop_layout": "editorial-split",
+    "mobile_layout": "stacked-editorial",
+    "palette": ["#080A10", "#161B28", "#E2C18B", "#F7F1E7"],
+    "features": ["Editorial split hero", "Champagne call to action", "Quiet luxury spacing"]
+  }
+}

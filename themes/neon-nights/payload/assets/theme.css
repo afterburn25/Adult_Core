@@ -1,0 +1,10 @@
+/* Neon Nights — data-only Adult Core theme. */
+.public-site .site-frame{background:radial-gradient(circle at 25% 20%,#b95cff30,transparent 28%),radial-gradient(circle at 78% 54%,#00e5ff24,transparent 32%),#05040d}
+.public-site .site-header{background:#080611dd;border-bottom:1px solid #00e5ff45;box-shadow:0 0 24px #b95cff22}
+.public-site .site-hero-grid{display:flex;flex-direction:column;text-align:center;justify-content:center;gap:8px;min-height:680px}.public-site .site-hero-content{display:flex;flex-direction:column;align-items:center;max-width:950px;padding-top:70px}
+.public-site .site-hero h1{font-size:clamp(52px,8vw,104px);line-height:.92;text-transform:uppercase;letter-spacing:-.06em;text-shadow:0 0 34px #b95cff5c}
+.public-site .hero-kicker{color:#00e5ff}.public-site .site-copy{max-width:720px;color:#c9c2e9}.public-site .hero-actions{justify-content:center}
+.public-site .site-join,.public-site .btn-primary{background:linear-gradient(90deg,#00e5ff,#b95cff)!important;color:#05040d!important;border-radius:999px;box-shadow:0 0 26px #00e5ff44}.public-site .btn-outline{border-color:#b95cff;color:#fff;border-radius:999px}
+.public-site .hero-art{width:min(780px,100%);min-height:290px}.public-site .art-glass{border-color:#00e5ff66;background:#15102dcc;box-shadow:0 0 50px #b95cff3d,inset 0 0 40px #00e5ff16}
+.public-site .site-highlights{border-color:#b95cff55}.public-site .highlight-number{color:#00e5ff}
+@media(max-width:760px){.public-site .site-hero-grid{min-height:auto}.public-site .site-hero-content{padding-top:45px}.public-site .site-hero h1{font-size:clamp(42px,15vw,66px)}.public-site .hero-art{min-height:260px}.public-site .hero-actions{width:100%}}

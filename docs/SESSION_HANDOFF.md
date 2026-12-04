@@ -4,6 +4,14 @@ Branch `feat/beta10-advanced-content-management` starts from beta.7 main `fa00b3
 
 ---
 
+## Professional Themes and Marketplace handoff — 2026-12-04
+
+Branch `feat/beta9-professional-themes` is rebased on exact main `83e33629514f6371397e28815e03adf0bf9f8e6f`, including the accepted beta.10 content-operations increment, and owns only theme/package-preview surfaces. It adds the six Professional Theme source packs, strict signed metadata/CSS policies, authenticated responsive marketplace, full bundled preview and installed browser evidence. It deliberately does not modify the four Design Studio `ThemeCatalog` IDs or editor core.
+
+Local focused catalog/UI/PHP/Node/Python checks pass. The Windows host cannot run OpenSSL package lifecycle, PDO MySQL/MariaDB, installed authenticated browser, POSIX permission or symlink fixtures; those must pass in Linux Actions. Publisher signing/download, Premium entitlement, real cPanel/VPS install, independent accessibility/security review, beta.9 packaging and any release publication remain outstanding. Do not merge until review and required Actions pass; no gate is closed.
+
+---
+
 ## 1.0.0-beta.7 release-preparation handoff — 2026-12-04
 
 Branch `release/beta7-private-staging` starts at exact merged main `5b02d6998d2cc421a712d350e2faf7543fde2d4b`, advances VERSION and the owner-only private workflow to beta.7, and binds beta.7 release/install/beta.6-upgrade documents into the source inventory and signed release set. PR #269 passed PHP, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering, S3 protocol and release-contract checks; run `47397820772` exported ten installed screenshots as artifact `15873488596`. Merge this release branch only after its fresh Actions pass, then dispatch only from the resulting exact main commit. The draft must remain unpublished and all ten gates remain open.

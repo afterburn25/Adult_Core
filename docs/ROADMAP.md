@@ -4,6 +4,14 @@ The authenticated administrator now has a bounded read-only content library with
 
 ---
 
+## Professional Themes and Marketplace — beta.9 development
+
+Implemented in this branch: six image-free CSS/JSON source packs; bounded signed catalog metadata; strict no-import/no-URL theme CSS policy; authenticated marketplace cards with desktop/mobile previews; installed-state mapping; and full non-active preview routes. Existing signed install, activation, update and rollback remains the only mutation path, and saved Design Studio records remain separate.
+
+Qualification still requires PR review, full Linux/MySQL/MariaDB/installed Chromium Actions, merge on exact main, separately controlled publisher signing, delivery/entitlement decisions for Premium packs, real Lite/Pro host installation, cross-browser/accessibility and independent security review, then signed beta.9 install/upgrade packages. No commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.7 visible-workspace package — release preparation
 
 Build beta.7 only from accepted exact main after PR #269 and its Linux/MySQL/MariaDB/installed-browser matrix. Require the sanitized universal web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.6 and every earlier draft. Real Lite cPanel and Pro VPS installation/upgrade persistence, manual accessibility/cross-browser review, external provider acceptance and independent security/legal review remain required; all ten gates stay OPEN.

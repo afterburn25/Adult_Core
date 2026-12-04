@@ -1,0 +1,10 @@
+/* Midnight Luxury — data-only Adult Core theme. No remote assets or executable code. */
+.public-site .site-frame{background:radial-gradient(circle at 82% 22%,#5c482638,transparent 30%),linear-gradient(135deg,#080a10 0%,#101522 62%,#080a10 100%);color:#f7f1e7}
+.public-site .site-header{background:#080a10e8;border-bottom-color:#e2c18b35}
+.public-site .site-hero-grid{grid-template-columns:minmax(0,1.15fr) minmax(340px,.75fr);gap:7vw;min-height:610px}
+.public-site .site-hero-content{padding:60px 0}.public-site .site-hero h1{font-family:Georgia,serif;font-size:clamp(48px,7vw,94px);font-weight:500;line-height:.96;letter-spacing:-.055em}
+.public-site .hero-kicker,.public-site .highlight-number{color:#e2c18b}.public-site .site-copy{max-width:620px;color:#c7c0b5}
+.public-site .site-join,.public-site .btn-primary{background:#e2c18b!important;color:#11141b!important;border-radius:1px}.public-site .btn-outline{border-color:#e2c18b66;color:#f7f1e7}
+.public-site .art-glass{border-radius:180px 180px 18px 18px;border-color:#e2c18b55;background:linear-gradient(160deg,#e2c18b18,#161b28cc)}
+.public-site .site-highlights{border-color:#e2c18b33}.public-site .site-highlights>div{border-right-color:#e2c18b22}
+@media(max-width:760px){.public-site .site-hero-grid{grid-template-columns:1fr;gap:20px;min-height:auto}.public-site .site-hero-content{padding:46px 0 10px}.public-site .site-hero h1{font-size:clamp(44px,16vw,68px)}.public-site .hero-art{min-height:300px}}
