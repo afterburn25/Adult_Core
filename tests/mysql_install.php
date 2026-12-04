@@ -805,10 +805,10 @@ try {
         'colors'=>$changedColors,'text_styles'=>$changedStyles];
     $bundleJson=\AdultCore\Design\SiteDesignBundle::encode($bundle);
     $beforeColors=$palette->load();$beforeStyles=$globalText->load();
-    $refused=false;try {$bundleService->import($bundleJson,3,2);} catch (RuntimeException) {$refused=true;}
+    $refused=false;try {$bundleService->import($bundleJson,4,3);} catch (RuntimeException) {$refused=true;}
     if (!$refused||$templates->all()!==[]||$palette->load()!==$beforeColors||$globalText->load()!==$beforeStyles) throw new RuntimeException('Stale bundle import did not roll back.');
-    if ($bundleService->import($bundleJson,3,3)!==1||count($templates->all())!==1
-        ||$palette->load()['revision']!==4||$globalText->load()['revision']!==4
+    if ($bundleService->import($bundleJson,4,4)!==1||count($templates->all())!==1
+        ||$palette->load()['revision']!==5||$globalText->load()['revision']!==5
         ||$palette->published()!==$changedColors||$globalText->published()!==$changedStyles
         ||$publication->snapshot()!==null||$drafts->load()['layout']!==$portable) throw new RuntimeException('Bundle import failed or modified live state.');
     $templates->delete((int)$templates->all()[0]['id']);
