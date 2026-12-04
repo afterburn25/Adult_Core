@@ -76,8 +76,15 @@ try {
     }
     await send('Page.enable');
     await send('Network.enable');
-    await visit('/members/creator','/members/login');
-    check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
+    if(input.mode==='theme-preview'){
+        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid synthetic theme fixture');
+        await visit('/admin/theme-preview?id='+encodeURIComponent(input.theme),'/admin/login');
+        check(await evaluate('!document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW")'),
+            'Anonymous theme preview refused');
+    }else{
+        await visit('/members/creator','/members/login');
+        check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
+    }
     for(const cookie of input.cookies){
         if(!/^[A-Za-z0-9_-]+$/.test(cookie.name)||typeof cookie.value!=='string'||typeof cookie.path!=='string')
             throw Error('Malformed fixture cookie');
@@ -154,7 +161,6 @@ try {
         await send('Fetch.disable');
         console.log('Gate 8 installed Pro Chromium HLS live consent revocation: '+checks+' checks.');
     }else if(input.mode==='theme-preview'){
-        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid synthetic theme fixture');
         await visit('/admin/packages');
         const previewHref='/admin/theme-preview?id='+encodeURIComponent(input.theme);
         check(await evaluate(`!!document.querySelector('a[href=${JSON.stringify(previewHref)}]')`),
