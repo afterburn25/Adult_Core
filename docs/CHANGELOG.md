@@ -1,3 +1,11 @@
+## Upgrade-packaged Pro worker operator runtime — 2026-12-04
+
+- Expanded the authenticated runtime-upgrade selection by an exact six-file allowlist: the creator-video processor, lifecycle, alert and systemd deployment commands plus the two systemd unit templates. This makes the already implemented beta.2 Pro worker deployment/rollback increment available to a preserved beta.1 installation.
+- Kept all other `scripts/**` and `examples/**` files outside upgrade and runtime staging. Distribution tests require every approved entrypoint, reject signing/build tools, and the signed transition rehearsal covers beta.2 command additions with exact inverse removal.
+- This is package completeness and transition coverage, not a real VPS deployment, database cutover, crash/power-loss drill or independent acceptance. Gate 6, Gate 9 and all ten commercial gates remain open.
+
+---
+
 ## Durable Pro worker systemd update rollback — 2026-12-04
 
 - Added a fixed root-only, fsynced pre-update service/timer snapshot whose metadata binds the exact application root, service account/group and both SHA-256 digests; unresolved, linked, altered or extra state blocks another install/update.

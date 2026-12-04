@@ -1,3 +1,11 @@
+## Decision: upgrade carries only an exact installed operator allowlist — 2026-12-04
+
+The core runtime-upgrade trees remain `VERSION`, `src/**`, `public/**` and `config/editions/**`, but beta.2 Pro worker operation also depends on executable entrypoints and systemd templates outside those trees. Excluding them made a full installation complete while leaving a preserved beta.1 upgrade unable to receive the new alert and deployment/rollback commands. The upgrade therefore admits exactly four installed worker commands and two unit templates. It does not admit a `scripts/**` or `examples/**` wildcard; build, signing, verification, test and general maintainer assets remain full-package-only. The selected bytes are still derived from and checked against the independently signed universal source inventory.
+
+This fixes distribution reachability only. It does not provide automatic activation, prove predecessor/database compatibility, authorize deployment or close Gate 6/Gate 9.
+
+---
+
 ## Decision: keep prior worker units in explicit durable custody — 2026-12-04
 
 An update that validates successfully can still fail after reactivation, so invocation-local `/tmp` copies are not an adequate rollback boundary. Before either installed worker unit changes, the deployment command now creates one fixed root-owned mode-0700 custody directory outside the application tree, stores the exact prior pair mode 0600, binds it to the canonical app root and service identity with SHA-256 metadata, fsyncs every file/directory and revalidates the complete inventory. A second update, first install or damaged snapshot fails closed rather than replacing evidence.
@@ -172,7 +180,7 @@ This is only the deterministic construction layer. An official candidate must ad
 
 A second package assembled independently from the working tree could silently diverge from the install artifact or become an unofficial Pro build. The upgrade builder therefore accepts only a complete source ZIP with a valid detached source signature and independently pinned public key, selects the established runtime allowlist from those authenticated bytes, and requires exact digest equality afterward. The upgrade has its own signed `adult-core-upgrade-v1` type so neither artifact's signature can be substituted for the other. Joint verification binds both checksum files, signatures, versions and inventories.
 
-The upgrade deliberately omits installer, tests, maintainer scripts, docs, themes/modules and all customer-owned configuration/storage. It is not independently installable and does not activate or overwrite a site. A positive cryptographic receipt always retains `production_ready=false` and `owner_authorized=false`; real predecessor compatibility, database migration, quiescence, rollback, host drills, key custody and ten-gate authorization are separate evidence.
+The upgrade deliberately omits installer, tests, general maintainer/build/signing scripts, docs, themes/modules and all customer-owned configuration/storage. It is not independently installable and does not activate or overwrite a site. A positive cryptographic receipt always retains `production_ready=false` and `owner_authorized=false`; real predecessor compatibility, database migration, quiescence, rollback, host drills, key custody and ten-gate authorization are separate evidence.
 
 ---
 

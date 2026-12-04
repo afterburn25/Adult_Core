@@ -11,7 +11,9 @@ use ZipArchive;
  * Strict offline inventory for a runtime-only Adult Core upgrade ZIP.
  *
  * This artifact is never an installer and never contains customer-owned
- * configuration, packages, themes, storage, tests or maintainer tools.
+ * configuration, packages, themes, storage, tests or general maintainer
+ * tooling. It contains only the exact signed runtime selection, including a
+ * narrow allowlist of installed Pro worker operator entrypoints.
  */
 final class UpgradeArchive
 {
@@ -42,6 +44,21 @@ final class UpgradeArchive
             throw new RuntimeException('Upgrade ZIP could not be opened.');
         }
         try {
+            $versionIndex = $zip->locateName('VERSION');
+            $versionEntry = $versionIndex === false ? false : $zip->statIndex($versionIndex);
+            $versionSize = is_array($versionEntry) ? ($versionEntry['size'] ?? null) : null;
+            if ($versionIndex === false || !is_int($versionSize)
+                || $versionSize < 1 || $versionSize > 128) {
+                throw new RuntimeException('Upgrade ZIP version is invalid.');
+            }
+            $versionBytes = $zip->getFromIndex($versionIndex, 128);
+            if (!is_string($versionBytes) || strlen($versionBytes) !== $versionSize) {
+                throw new RuntimeException('Upgrade ZIP version is unreadable.');
+            }
+            $version = is_string($versionBytes) ? trim($versionBytes) : '';
+            if (!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/D', $version)) {
+                throw new RuntimeException('Upgrade ZIP version is invalid.');
+            }
             if ($zip->numFiles < count(self::REQUIRED)
                 || $zip->numFiles > SourceArchive::MAX_ENTRIES) {
                 throw new RuntimeException('Upgrade ZIP has an invalid number of files.');
@@ -52,7 +69,7 @@ final class UpgradeArchive
             for ($i = 0; $i < $zip->numFiles; ++$i) {
                 $entry = $zip->statIndex($i);
                 $name = is_array($entry) ? ($entry['name'] ?? null) : null;
-                if (!is_string($name) || !SourceUpdatePreflight::runtimePath($name)
+                if (!is_string($name) || !SourceUpdatePreflight::upgradePath($name, $version)
                     || isset($files[$name])) {
                     throw new RuntimeException('Upgrade ZIP contains a non-runtime or duplicate path.');
                 }
@@ -106,10 +123,11 @@ final class UpgradeArchive
                     throw new RuntimeException('Upgrade ZIP lacks a required runtime file.');
                 }
             }
-            $versionBytes = $zip->getFromName('VERSION');
-            $version = is_string($versionBytes) ? trim($versionBytes) : '';
-            if (!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/D', $version)) {
-                throw new RuntimeException('Upgrade ZIP version is invalid.');
+            foreach (SourceUpdatePreflight::operatorRuntimePaths() as $operatorRuntime) {
+                if (SourceUpdatePreflight::upgradePath($operatorRuntime, $version)
+                    && !isset($files[$operatorRuntime])) {
+                    throw new RuntimeException('Upgrade ZIP lacks a required operator runtime file.');
+                }
             }
             ksort($files, SORT_STRING);
             $records = [];
@@ -180,12 +198,13 @@ final class UpgradeArchive
      */
     public static function assertExactSourceSubset(array $source, array $upgrade): void
     {
-        if (($source['version'] ?? null) !== ($upgrade['version'] ?? null)) {
+        $version = $source['version'] ?? null;
+        if (!is_string($version) || $version !== ($upgrade['version'] ?? null)) {
             throw new RuntimeException('Source and upgrade versions differ.');
         }
         $expected = [];
         foreach ($source['files'] ?? [] as $record) {
-            if (SourceUpdatePreflight::runtimePath($record['path'])) {
+            if (SourceUpdatePreflight::upgradePath($record['path'], $version)) {
                 $expected[$record['path']] = $record['sha256'];
             }
         }
