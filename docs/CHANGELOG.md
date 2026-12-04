@@ -1,3 +1,11 @@
+## 1.0.0-beta.2 private staging preparation — 2026-12-03
+
+- Advanced the private candidate metadata and authenticated package documentation set to `1.0.0-beta.2` after substantial post-beta.1 implementation: signed theme preview, authenticated SMTP, Pro worker diagnostics/alerts and controlled systemd tooling, remote-storage diagnostics/retirement, and privileged password rotation with all-session revocation.
+- Updated the exact-main owner-only workflow to build and sign the beta.2 installation and upgrade packages, create an unpublished commit-qualified draft, fetch back and reverify all 16 assets, and export the verified ZIPs and public verification material as finite-retention Actions artifacts.
+- Preserved the existing beta.1 draft, asset bytes, signatures, checksums and immutable exporter without modification. Beta.2 preparation, packaging and installed CI are not real-host/provider acceptance; all ten commercial gates remain open and production/public publication remain unauthorized.
+
+---
+
 ## Privileged self-service password rotation and all-session revocation — 2026-12-03
 
 - Added owner/admin password rotation to the existing installed `/admin/security` workflow, with current-password verification, matching confirmation, CSRF and rate limiting; moderator first-login rotation remains intact.

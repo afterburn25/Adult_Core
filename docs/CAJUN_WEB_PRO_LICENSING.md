@@ -17,7 +17,7 @@ Automated isolated HTTP contract simulation exercises product binding, initial m
 
 The administrator's `/admin/license` screen has **Check license now**: an authenticated CSRF-protected, rate-limited POST, available only to `site.settings.manage`. It bypasses the usual one-hour signed verdict cache while keeping single-flight locking, exact SKU/domain and 72-hour grace semantics. It displays `valid`/`denied`/`transient` *for the current attempt* without exposing keys or treating an outage as revocation. The same edition remains selected by the already-validated key; check now never changes edition. Six catalog entries, pricing and real subscription staging work remain pending at Cajun Web Pro; see `docs/CWP_CATALOG_SETUP.md`.
 
-# Adult_Core licensing — Cajun Web Pro integration (1.0.0-beta.1 staging)
+# Adult_Core licensing — Cajun Web Pro integration (1.0.0-beta.2 staging)
 
 **One universal Adult_Core installer. The verified license KEY determines Lite/Pro and billing term.** Never choose an edition from host type, a browser dropdown, or a query string. Licensed Pro still requires the actual Pro agent/persistent process capabilities; a Pro key on a Lite-only server blocks installation, never silently downgrades. Licenses are issued and billed exclusively in [Cajun_Web](https://github.com/afterburn25/Cajun_Web) (`site/api/validate.php`, software catalog and license/recurring billing modules).
 

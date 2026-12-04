@@ -1,3 +1,9 @@
+## 1.0.0-beta.2 coordinated private staging — release preparation
+
+Package the substantial post-beta.1 implementation as one signed universal install ZIP and one signed runtime-only upgrade ZIP from an accepted exact-main commit. The owner-only workflow must keep the release unpublished, fetch back and verify every asset, and expose the verified files only through private draft assets and finite-retention Actions artifacts. Preserve beta.1 byte-for-byte. After packaging, the remaining work is genuine owner-provided Lite cPanel, Pro VPS, provider, browser/accessibility, security, legal, merchant and operations evidence; beta.2 alone closes no gate.
+
+---
+
 ## Privileged self-service password rotation — development
 
 The installed `/admin/security` page now lets an active owner, administrator or moderator replace only their own password after current-password verification, matching confirmation, CSRF and rate limiting. The password hash, private audit and shared privileged-session epoch change transactionally; every password/MFA login and pending challenge binds that epoch, invalidating current and idle browsers after success. Disposable database and real HTTP fixtures cover persistence and two-browser denial. Forgotten-password recovery, real-host exercise and independent security review remain open; Gate 8 and all ten commercial gates remain OPEN.

@@ -1,3 +1,11 @@
+## Decision: advance beta.2 without mutating beta.1 — 2026-12-03
+
+Substantial installed implementation has merged since the first private beta, so the next evidence vehicle is `1.0.0-beta.2`. Its packages are built and signed only from an accepted exact-main commit into a new commit-qualified unpublished draft. The workflow must fetch back and reverify all draft assets before exporting the two ZIPs and public verification material as private finite-retention Actions artifacts.
+
+The beta.1 draft, its 16 signed assets and its immutable retrieval workflow remain historical evidence and are never rebuilt, renamed, replaced or deleted. Beta.2 package integrity does not supply real-host, provider or independent acceptance, cannot close a commercial gate, and cannot grant production or publication authorization.
+
+---
+
 ## Decision: derive bounded worker alerts from authenticated local diagnostics — 2026-12-03
 
 Worker alerting is explicitly opt-in inside the existing private email configuration. The application sends only aggregate state to active manager addresses already retained by the installation; it never copies job, media, member, path or transport-credential data into the message or administrator export. A database-scoped advisory lock serializes dispatch and a bounded `ac_settings` record suppresses unchanged warnings. Recovery is sent only after a transport-accepted warning, preventing a misleading recovery for an alert that was never accepted locally.

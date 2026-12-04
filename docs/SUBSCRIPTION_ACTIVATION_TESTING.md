@@ -1,6 +1,6 @@
 # Adult_Core ↔ Cajun Web Pro subscription activation tests
 
-**Version:** `1.0.0-beta.1`, private staging. **Status:** automated contract simulation, **not live commerce testing, not merchant authorization, and not a completed Cajun Web Pro product onboarding.** No live Cajun Web Pro server, customer account, license key, issuer DB or payment gateway is contacted by these tests.
+**Version:** `1.0.0-beta.2`, private staging. **Status:** automated contract simulation, **not live commerce testing, not merchant authorization, and not a completed Cajun Web Pro product onboarding.** No live Cajun Web Pro server, customer account, license key, issuer DB or payment gateway is contacted by these tests.
 
 ## What this adds
 

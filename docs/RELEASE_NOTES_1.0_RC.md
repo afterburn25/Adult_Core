@@ -1,6 +1,6 @@
 # Adult Core 1.0 release-candidate notes — draft
 
-The private installable staging candidate is `1.0.0-beta.1`; see `docs/RELEASE_NOTES_1.0.0-BETA.1.md`. This file remains the future stable/RC note destination and does not relabel the beta as a stable 1.0 candidate.
+The private installable staging candidate is `1.0.0-beta.2`; see `docs/RELEASE_NOTES_1.0.0-BETA.2.md`. This file remains the future stable/RC note destination and does not relabel the beta as a stable 1.0 candidate.
 
 There is no authorized Adult Core 1.0 release candidate yet. The repository version is a private beta prerelease and all ten commercial acceptance gates remain open. This file is the maintained candidate-note destination so the eventual exact signed candidate can ship one complete, reviewable note rather than reconstructing history at authorization time.
 
