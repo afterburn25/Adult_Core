@@ -1,3 +1,9 @@
+## 1.0.0-beta.2 packaging does not close acceptance gates — 2026-12-03
+
+The repository now targets a second private staging candidate containing the substantial merged implementation since beta.1. The owner-only exact-main workflow may create an unpublished signed draft and finite-retention Actions exports only after full fetch-back verification. This provides an installable evidence vehicle; it is not independently witnessed cPanel/VPS, provider, browser/accessibility, legal, security, merchant or operations acceptance. The preserved beta.1 release remains immutable. Gate status remains **0/10 accepted, 10/10 OPEN**, with production deployment and public publication unauthorized.
+
+---
+
 ## Gate 8 privileged password rotation implemented; real-host review absent — 2026-12-03
 
 Owners, administrators and moderators can now rotate their own credential through the installed security page after current-password verification and matching confirmation. The row-locked update increments the existing privileged-session epoch and records a private audit; every password/MFA login and pending challenge binds the epoch, so current and idle browsers fail after rotation. Disposable MySQL/MariaDB and authenticated HTTP acceptance exercise persistence, refusal, two-browser invalidation and replacement-password login. No email recovery, offline owner-recovery exercise, real cPanel/VPS browser evidence or independent security assessment exists. Gate 8 and all ten commercial gates remain OPEN.

@@ -1,3 +1,9 @@
+## Current 1.0.0-beta.2 private staging boundary — 2026-12-03
+
+The current source candidate is the private `1.0.0-beta.2` successor to the preserved `1.0.0-beta.1` release. Preserve one universal Lite/Pro installation ZIP, one authenticated runtime-only upgrade ZIP, the six existing license contracts, exact-main provenance, detached signatures, checksums, signed open-gate evidence and owner-only unpublished draft creation. Export the two ZIPs and public verification files as finite-retention Actions artifacts only after the uploaded draft bytes have been fetched back and reverified. Never rebuild, modify, replace or delete the beta.1 release or its exporter. This beta.2 candidate does not authorize production deployment, live commerce or public publication, and all ten commercial gates remain open pending genuine external acceptance.
+
+---
+
 ## Current privileged password rotation boundary — 2026-12-03
 
 Every active owner, administrator and moderator may rotate only their own password from `/admin/security` after current-password verification, CSRF, rate limiting and exact new-password confirmation. Preserve the row-locked hash change, private `password_changed` audit and atomic `staff_session_epoch` increment. Every privileged password-only or MFA login must bind that epoch, every request and pending MFA completion must reject a mismatch, and the initiating session must be revoked after success. Do not turn this into email recovery, manager password reset, role change or MFA bypass. Existing upgraded privileged sessions without an epoch intentionally require a fresh login. This is installed implementation evidence only; real-host security review, recovery procedure exercise and Gate 8 acceptance remain open, as do all ten commercial gates.

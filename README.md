@@ -1,10 +1,10 @@
-## Adult Core 1.0.0-beta.1 private staging release
+## Adult Core 1.0.0-beta.2 private staging release
 
-This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.1.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.1.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.1.md).
+This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.2.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.2.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.2.md).
 
 The owner-only `Export preserved 1.0.0-beta.1 release` workflow can copy the 16 existing assets from immutable draft release `466750827` into short-lived GitHub Actions artifacts. It pins the exact asset IDs, names, byte sizes, source commit, checksums and detached-signature release set before upload. GitHub requires `contents: write` on its ephemeral workflow token to read an unpublished draft; the workflow issues only GET requests, disables persisted checkout credentials, never rebuilds or resigns the packages, never reads a private signing key, and contains no release mutation or publication step.
 
-Current development after the preserved beta adds a manager-only, GET-only preview for compatible installed publisher-signed CSS themes plus configurable authenticated SMTP delivery. On Pro, an explicit email opt-in can send cooldown-bound, redacted video-worker warning and recovery messages to active managers; attempt state is retained in MySQL and shown without recipients or credentials at **Admin → Video processing**. These are repository and installed-CI implementations only—not real cPanel/VPS, provider inbox or commercial-gate acceptance.
+Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, configurable authenticated SMTP delivery, Pro worker diagnostics/alerts and controlled systemd deployment/update tooling, authenticated remote-storage diagnostics and retirement, plus privileged self-service password rotation with all-session revocation. These are repository and installed-CI implementations only—not real cPanel/VPS, provider inbox/storage or commercial-gate acceptance.
 
 ---
 
@@ -335,7 +335,7 @@ Adult_Core uses a single installer with six vendor-licensed product SKUs: Lite/P
 
 One Adult_Core installation remains on the original database and host; the Cajun Web Pro Pro-edition license, not a browser dropdown, authorizes the transition. An authenticated administrator opens `/admin/upgrade`, provides a separately purchased Pro one-time, monthly, or annual key, reenters their password, and confirms a verified **external** site+database backup. The site verifies the Pro agent and required host capabilities before changing the single installation's edition, cached license and signed state. No member, page, theme, moderation, or media records are migrated or deleted. Pro-only navigation remains **In development**; this is not production streaming support. Emergency rollback of an interrupted upgrade is CLI-only: `php scripts/recover-edition-upgrade.php --rollback`; the public site stays locked while the maintenance sentinel exists. This does not replace external backup/restore certification. See `docs/LITE_TO_PRO_UPGRADE.md`.
 
-## 1.0.0-beta.1 — one installer, license-selected Lite/Pro, monthly and annual plans
+## 1.0.0-beta.2 — one installer, license-selected Lite/Pro, monthly and annual plans
 
 Adult_Core recognizes six product-specific Cajun Web Pro SKUs (Lite/Pro × one-time/monthly/annual), with the **key determining the installed edition and term** before any database creation. Pro keys require verified Pro host capability; no silent downgrade. Lite administrators see disabled Pro-only features labelled **Pro Version Only**, plus an upgrade button temporarily linking to https://cajunwebpro.com. Signed data-only modules may carry their own licensed SKU and require a separate key to activate. This adds no live payment processing; Cajun Web Pro owner catalog registration and real subscription acceptance remain pending. See [licensing guide](docs/CAJUN_WEB_PRO_LICENSING.md).
 
@@ -357,7 +357,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current staging version: `1.0.0-beta.1` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current staging version: `1.0.0-beta.2` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 

@@ -1,3 +1,9 @@
+## 1.0.0-beta.2 private staging handoff — 2026-12-03
+
+Branch `codex/private-staging-beta2-20261204` advances the current package metadata and required operator documents to beta.2 while leaving the preserved beta.1 draft and exporter untouched. Merge only after the private-release contract and repository acceptance workflows pass on the PR and exact main. Then dispatch `private-staging-release.yml` as the repository owner with that exact main SHA. Success requires an unpublished prerelease draft with 16 uploaded assets, byte-for-byte fetch-back, checksum and detached-signature verification, plus three private finite-retention Actions artifacts for the full ZIP, upgrade ZIP and public verification files. Record the run, release and artifact IDs. Do not publish or deploy; all ten gates remain open until real external acceptance exists.
+
+---
+
 ## Privileged password rotation handoff — 2026-12-03
 
 Branch `codex/admin-password-rotation-20261203` generalizes the existing row-locked moderator self-rotation service to every active `admin.access` account. `/admin/security` requires current password, matching new-password confirmation, CSRF and the existing security limiter, then revokes the initiating session. Password-only login, MFA password stage/completion and ordinary privileged requests now bind/check `staff_session_epoch`, invalidating an idle copied browser after the atomic hash/epoch/audit update. Validate focused PHP/Python syntax, direct MySQL/MariaDB old/new hash and audit persistence, installed two-browser HTTP rotation and exact-head Linux Actions before merge. Forgotten-password recovery, owner-approved real-host exercise and independent security review remain external; Gate 8 and all ten gates remain open.
