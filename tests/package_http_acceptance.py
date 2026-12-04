@@ -129,10 +129,13 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Package manager links disabled compatible theme to private preview',
                code == 200 and '/admin/theme-preview?id=http-theme' in page)
         code, page = req('/admin/theme-preview?id=http-theme')
-        ensure('Authenticated HTML theme preview uses isolated signed stylesheet',
-               code == 200 and 'PRIVATE SIGNED THEME PREVIEW' in page
-               and '/admin/theme-preview.css?id=http-theme' in page
-               and registry.read_bytes() == preview_state)
+        html_preview_ok = (code == 200 and 'PRIVATE SIGNED THEME PREVIEW' in page
+                           and '/admin/theme-preview.css?id=http-theme' in page
+                           and registry.read_bytes() == preview_state)
+        if not html_preview_ok:
+            raise AssertionError('Authenticated HTML theme preview contract failed: '
+                                 f'status={code}, body={page[:500]!r}')
+        ensure('Authenticated HTML theme preview uses isolated signed stylesheet', True)
         code, css = req('/admin/theme-preview.css?id=http-theme')
         ensure('Authenticated theme preview serves exact signed CSS without activation',
                code == 200 and css.encode() == theme_css and registry.read_bytes() == preview_state)
