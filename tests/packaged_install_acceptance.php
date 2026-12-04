@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__).'/src/Support/Autoload.php';
-
 use AdultCore\Auth\AdminAccounts;
 use AdultCore\Capability\HostInspector;
 use AdultCore\Database\Schema;
@@ -12,12 +10,17 @@ use AdultCore\Installer\InstallationGate;
 use AdultCore\Licensing\CajunWebClient;
 use AdultCore\Licensing\LicenseManager;
 
+$root=count($argv)===3?realpath($argv[2]):false;
+if ($root===false || !is_file($root.'/src/Support/Autoload.php')) {
+    throw new RuntimeException('The extracted package root is required.');
+}
+require $root.'/src/Support/Autoload.php';
+
 if (PHP_SAPI !== 'cli' || getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE'
     || getenv('AC_TEST_DB_HOST') !== '127.0.0.1' || getenv('AC_TEST_DB_NAME') !== 'adultcore_ci'
-    || count($argv) !== 2 || !isset(CajunWebClient::products()[$argv[1]])) {
+    || count($argv) !== 3 || !isset(CajunWebClient::products()[$argv[1]])) {
     throw new RuntimeException('Only the explicit disposable CI acceptance fixture is supported.');
 }
-$root=dirname(__DIR__);
 $sku=$argv[1];
 $identity=CajunWebClient::identity($sku);
 $check=static function(bool $ok,string $label):void {
