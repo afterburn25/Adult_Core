@@ -63,6 +63,45 @@ def main():
                 raise AssertionError('Authenticated Pro fixture agent unavailable')
             subprocess.check_call(fixture + ['setup-pro'], cwd=root, env=env)
             setup = True
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            server = subprocess.Popen(
+                ['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'],
+                cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            opener = urllib.request.build_opener(
+                NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+            def request(path, data=None):
+                payload = urllib.parse.urlencode(data).encode() if data is not None else None
+                try:
+                    response = opener.open(f'http://127.0.0.1:{port}{path}', data=payload, timeout=8)
+                except urllib.error.HTTPError as error:
+                    response = error
+                with response:
+                    return response.status, response.read().decode('utf-8', errors='replace')
+
+            for _ in range(50):
+                try:
+                    code, login = request('/admin/login')
+                    if code == 200:
+                        break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise AssertionError('Disposable Pro HTTP server did not start')
+            token = re.search(r'name="csrf" value="([a-f0-9]{64})"', login)
+            ensure(token is not None, 'Pro login must include CSRF')
+            code, _ = request('/admin/login', {'csrf': token.group(1),
+                'email': 'owner@example.test', 'password': 'strong-example-admin-password'})
+            ensure(code == 303, 'Pro owner must authenticate')
+            code, setup_page = request('/admin/setup')
+            setup_token = re.search(r'name="csrf" value="([a-f0-9]{64})"', setup_page)
+            ensure(code == 200 and setup_token is not None,
+                   'Installed Pro setup must expose an authenticated migration action')
+            code, _ = request('/admin/setup', {'csrf': setup_token.group(1)})
+            ensure(code == 303, 'Installed Pro administrator setup must apply migrations')
+
             state = SmtpState()
             smtp = SmtpServer(('127.0.0.1', 0), state)
             thread = threading.Thread(target=smtp.serve_forever, daemon=True)
@@ -108,38 +147,6 @@ def main():
                    and persisted.get('delivery_failures') == 0,
                    'Accepted warning state must persist in the installed database')
 
-            with socket.socket() as sock:
-                sock.bind(('127.0.0.1', 0))
-                port = sock.getsockname()[1]
-            server = subprocess.Popen(
-                ['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'],
-                cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            opener = urllib.request.build_opener(
-                NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-
-            def request(path, data=None):
-                payload = urllib.parse.urlencode(data).encode() if data is not None else None
-                try:
-                    response = opener.open(f'http://127.0.0.1:{port}{path}', data=payload, timeout=8)
-                except urllib.error.HTTPError as error:
-                    response = error
-                with response:
-                    return response.status, response.read().decode('utf-8', errors='replace')
-
-            for _ in range(50):
-                try:
-                    code, login = request('/admin/login')
-                    if code == 200:
-                        break
-                except OSError:
-                    time.sleep(0.1)
-            else:
-                raise AssertionError('Disposable Pro HTTP server did not start')
-            token = re.search(r'name="csrf" value="([a-f0-9]{64})"', login)
-            ensure(token is not None, 'Pro login must include CSRF')
-            code, _ = request('/admin/login', {'csrf': token.group(1),
-                'email': 'owner@example.test', 'password': 'strong-example-admin-password'})
-            ensure(code == 303, 'Pro owner must authenticate')
             code, page = request('/admin/pro-video-worker')
             ensure(code == 200 and 'Email alerts' in page and 'Warning currently retained' in page
                    and 'accepted' in page and 'owner@example.test' not in page
