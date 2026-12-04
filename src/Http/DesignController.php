@@ -13,6 +13,7 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
+use AdultCore\Design\ThemeStarterLayouts;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
@@ -780,6 +781,21 @@ final class DesignController
         $json=json_encode($draft['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         $globalStyles=(new GlobalTextStyles($pdo))->published();
         $globalColors=(new GlobalColors($pdo))->published();
+        $starterHtml='';
+        if ($region===null) {
+            $starterHtml='<div class="theme-starter-library"><div class="theme-starter-heading"><div><span class="eyebrow">Professional starting points</span><h3>Start polished, then make it yours</h3></div><p>Each image-free layout is paired with one of the four built-in themes. Loading one replaces only the unsaved builder canvas; review it, undo it, or save it as a private draft.</p></div><div class="theme-starter-grid">';
+            foreach (ThemeStarterLayouts::all() as $id=>$starter) {
+                $layout=json_encode($starter['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+                $theme=ThemeCatalog::THEMES[$id];
+                $starterHtml.='<article class="theme-starter-card theme-starter-'.self::e($id).'">'
+                    .'<div class="theme-starter-preview" aria-hidden="true"><span></span><span></span><span></span><i></i></div>'
+                    .'<div class="theme-starter-copy"><span class="eyebrow">Pairs with '.self::e($theme['name']).'</span>'
+                    .'<h4>'.self::e($starter['name']).'</h4><p>'.self::e($starter['description']).'</p>'
+                    .'<small>Best for: '.self::e($starter['best_for']).'</small></div>'
+                    .'<button class="button-secondary" type="button" data-starter-layout="'.self::e($layout).'" data-starter-name="'.self::e($starter['name']).'">Load this layout</button></article>';
+            }
+            $starterHtml.='</div></div>';
+        }
         $html='<section class="panel visual-layout-editor" id="visual-layout" data-visual-layout-editor data-global-text-styles="'.self::e(json_encode($globalStyles,JSON_THROW_ON_ERROR)).'" data-global-colors="'.self::e(json_encode($globalColors,JSON_THROW_ON_ERROR)).'">'
             .'<h2>Visual page builder'.($region!==null?' — Shared '.ucfirst($region):($page===null?' — Homepage':' — '.self::e((string)$page['title']))).'</h2>'
             .'<p>Build a private layout with rows, columns, text and local design images. Saving does not change the published website.</p>'
@@ -791,6 +807,7 @@ final class DesignController
             .(GlobalColors::installed($pdo)?' · <a href="/admin/design?global_colors=1">Global colors</a>':'')
             .(VisualPageTemplates::installed($pdo)?' · <a href="/admin/design?site_bundle=1">Site design bundle</a>':'').'</p>'
             .($region===null?'':'<p>Shared decorative content appears on all published CMS pages. Built-in navigation and account links remain available.</p>')
+            .$starterHtml
             .'<form method="post" action="/admin/design">'
             .'<input type="hidden" name="csrf" value="'.self::e(AdminSession::csrf()).'">'
             .'<input type="hidden" name="design_action" value="'.($region!==null?'global_layout_draft':($pageId===null?'layout_draft':'page_layout_draft')).'">'
