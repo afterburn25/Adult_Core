@@ -9,6 +9,7 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Design\ThemeCatalog;
+use AdultCore\Design\ThemeStarterLayouts;
 use AdultCore\UI\Layout;
 
 $checks=0;
@@ -20,6 +21,30 @@ function designCheck(bool $truth, string $reason): void {
 
 designCheck(count(ThemeCatalog::THEMES) === 4,'Four distinct layout presets');
 designCheck(array_keys(ThemeCatalog::THEMES) === ['noir-gold','velvet-plum','midnight-teal','rose-ivory'],'Original four keys unchanged, without duplicates');
+designCheck(array_keys(ThemeStarterLayouts::STARTERS)===array_keys(ThemeCatalog::THEMES),
+    'Professional starters pair one-to-one with the original themes');
+$starterSignatures=[];
+foreach (ThemeStarterLayouts::all() as $starterId=>$starter) {
+    $starterLayout=ThemeStarterLayouts::layout($starterId);
+    designCheck($starter['layout']===$starterLayout&&count($starterLayout['rows'])===4,
+        'Professional starter is canonical and provides a complete four-band page');
+    designCheck(\AdultCore\Design\VisualLayoutPublication::imageIds($starterLayout)===[],
+        'Professional starter is useful before any design image is uploaded');
+    $starterMarkup=\AdultCore\Design\VisualLayoutRenderer::render($starterLayout);
+    designCheck(str_contains($starterMarkup,'class="structured-layout ')
+        &&!str_contains($starterMarkup,'<script')&&!str_contains($starterMarkup,'/design/asset/'),
+        'Professional starter renders through the safe structured renderer without asset routes');
+    designCheck(trim($starter['name'])!==''&&trim($starter['description'])!==''&&trim($starter['best_for'])!=='',
+        'Professional starter includes visible selection guidance');
+    $starterSignatures[]=json_encode($starterLayout,JSON_THROW_ON_ERROR);
+}
+designCheck(count(array_unique($starterSignatures))===4,'Professional starters have four distinct compositions');
+try {
+    ThemeStarterLayouts::layout('untrusted-layout');
+    throw new RuntimeException('Unknown professional starter accepted.');
+} catch (RuntimeException $e) {
+    designCheck($e->getMessage()!=='Unknown professional starter accepted.','Unknown professional starter rejected');
+}
 designCheck(DesignSchema::VERSION==='m11_visual_design_v1','Original design schema remains stable');
 designCheck(CutoutPlacement::VERSION==='m12_cutout_placement_v1','Additive placement schema');
 designCheck(HighlightSchema::VERSION==='m18_home_highlights_v1','Additive safe homepage cards schema');
@@ -130,6 +155,20 @@ designCheck(str_contains((string)$source,'cutout-placement-controls') && str_con
 designCheck(str_contains((string)$source,'PageHistorySchema::installed'),
     'Design Studio refuses writes before transactional private page-history migration');
 $studioCSS=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
+$builder=(string)file_get_contents(dirname(__DIR__).'/public/assets/visual-layout-editor.js');
+designCheck(str_contains((string)$source,'ThemeStarterLayouts::all()')
+    &&str_contains((string)$source,'data-starter-layout')
+    &&str_contains((string)$source,'Loading one replaces only the unsaved builder canvas'),
+    'Professional starter chooser is integrated into the installed private builder');
+designCheck(str_contains((string)$builder,'function applyStarterLayout')
+    &&str_contains((string)$builder,"window.confirm('Replace the current unsaved canvas")
+    &&str_contains((string)$builder,"doc=clone(starter)")
+    &&str_contains((string)$builder,'autoToggle.checked=false'),
+    'Starter replacement is explicit, undoable and cannot silently autosave');
+designCheck(str_contains($studioCSS,'.theme-starter-grid')
+    &&str_contains($studioCSS,'.theme-starter-midnight-teal')
+    &&str_contains($studioCSS,'.theme-starter-rose-ivory'),
+    'Professional starter cards have responsive theme-specific previews');
 designCheck(str_contains($studioCSS,'.cutout-positioner') && str_contains($studioCSS,'touch-action:none'), 'Cutout image placement is styled for touch input');
 
 $layout=['version'=>1,'rows'=>[['columns'=>[
@@ -159,7 +198,6 @@ foreach(['{broken',str_repeat(' ',131073)] as $raw){
     try{$layoutClass::decode($raw);}catch(RuntimeException){$rejected=true;}
     designCheck($rejected,'Malformed or oversized layout refused');
 }
-$builder=(string)file_get_contents(dirname(__DIR__).'/public/assets/visual-layout-editor.js');
 designCheck(str_contains($builder,'visual-clean-preview')&&str_contains($builder,'data-preview-size')
     &&str_contains($builder,'textContent=text')&&!str_contains($builder,'innerHTML'),
     'Private preview uses inert DOM text and device controls');

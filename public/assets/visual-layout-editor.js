@@ -31,7 +31,7 @@
     function sync() {
         field.value=JSON.stringify(doc);
         save.disabled=autosaving||new TextEncoder().encode(field.value).length>131072;
-        root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert],[data-section-position]').forEach(b=>{b.disabled=preview;});
+        root.querySelectorAll('[data-add-columns],[data-layout-template],[data-section-insert],[data-section-position],[data-starter-layout]').forEach(b=>{b.disabled=preview;});
         const position=root.querySelector('[data-section-position]');
         if(position){
             const previous=position.value;
@@ -417,6 +417,24 @@
             say('Layout limit reached.');return false;
         }
         doc.rows.push(row);
+    }
+    function applyStarterLayout(button) {
+        let starter;
+        try { starter=JSON.parse(button.dataset.starterLayout||''); }
+        catch { say('This starter layout could not be read. Reload the editor.');return; }
+        if(starter?.version!==1||!Array.isArray(starter.rows)||starter.rows.length<1||starter.rows.length>30){
+            say('This starter layout is invalid. Reload the editor.');return;
+        }
+        const name=button.dataset.starterName||'Professional starter';
+        if(doc.rows.length&&!window.confirm('Replace the current unsaved canvas with '+name+'? You can undo this change until you leave the editor.'))return;
+        // A full-page replacement always requires a deliberate save, even if
+        // the administrator had autosave enabled for smaller canvas edits.
+        if(autoToggle?.checked){autoToggle.checked=false;clearTimeout(autosaveTimer);}
+        change(()=>{
+            doc=clone(starter);
+            selectedCanvasImage=null;selectedLayerWidget=null;copiedWidget=null;
+        });
+        say(name+' loaded. Review and customize it, then save the private draft when ready.');
     }
     function insertSavedSection() {
         const select=root.querySelector('[data-section-choice]');
@@ -1623,6 +1641,7 @@
     });
     root.querySelector('[data-section-insert]')?.addEventListener('click',()=>change(insertSavedSection));
     root.querySelectorAll('[data-layout-template]').forEach(b=>b.addEventListener('click',()=>change(()=>insertTemplate(b.dataset.layoutTemplate))));
+    root.querySelectorAll('[data-starter-layout]').forEach(b=>b.addEventListener('click',()=>applyStarterLayout(b)));
     root.querySelectorAll('[data-add-columns]').forEach(b=>b.addEventListener('click',()=>change(()=>{
         const count=Number(b.dataset.addColumns);
         if(doc.rows.length>=30||![1,2,3,4,5,6].includes(count)){say('Row limit reached.');return false;}

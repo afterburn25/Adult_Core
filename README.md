@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Professional theme starter layouts — beta.3 development
+
+The existing private visual builder now offers four image-free full-page starter layouts paired one-to-one with the built-in Noir Gold, Velvet Plum, Midnight Teal and Rose Ivory themes. Loading a starter replaces only the unsaved canvas after confirmation, participates in undo, pauses autosave for explicit review, and never changes the active theme, publishes content or authorizes media. Installed disposable Chromium acceptance verifies the real authenticated builder and captures a short-lived private screenshot artifact. Real-host/browser/accessibility review, merge and signed beta.3 packages are still required; all ten commercial gates remain open.
+
+---
+
 ## Authorized private-library pagination — development
 
 The member library now uses bounded descending-ID keyset pages after applying the complete current entitlement policy to every candidate. Each page exposes at most 24 authorized titles; its next cursor comes from the final authorized row, while unauthorized IDs, titles and candidate counts never enter HTML. Newer unauthorized rows cannot crowd an older entitled gallery out of navigation, invalid cursors return a neutral client error, and every gallery/detail/media request still performs its independent authorization checks. This is local member-experience implementation, not provider, payment, hosting or Gate 8 acceptance; all ten commercial gates remain open.

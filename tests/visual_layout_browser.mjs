@@ -11,7 +11,7 @@ try {
     copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
     copyFileSync(fileURLToPath(new URL('../public/assets/visual-navigation.js',import.meta.url)),join(directory,'navigation.js'));
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body>
-<section data-visual-layout-editor><form>
+<section data-visual-layout-editor><button type="button" data-starter-name="Noir Editorial" data-starter-layout='{"version":1,"rows":[{"columns":[{"width":12,"elements":[{"type":"text","text":"Starter headline","size":48,"align":"center"}]}],"gap":16,"padding":24,"background":"ink"}]}'>Load starter</button><form>
 <input type="hidden" name="layout_revision" value="1"><input type="hidden" name="layout_json" data-layout-json value='{"version":1,"rows":[]}'>
 <select data-layout-assets><option value="42">Image 42</option><option value="43">Image 43</option></select>
 <select data-section-choice><option value="1" data-section-row='{"columns":[{"width":12,"elements":[{"type":"text","text":"Reusable","size":24,"align":"left"}]}],"gap":16}'>Reusable</option></select>
@@ -734,6 +734,17 @@ try {
         check(dropdown.open&&getComputedStyle(dropdown.querySelector('.site-nav-children')).display!=='none','native dropdown opens on activation');
         dropdown.querySelector('summary').click();
         check(!dropdown.open,'native dropdown closes on second activation');
+        result.textContent='RUNNING: professional starter layout';
+        const beforeStarter=JSON.stringify(layout()),nativeConfirm=window.confirm;
+        window.confirm=()=>false;click('[data-starter-layout]');
+        check(JSON.stringify(layout())===beforeStarter,'starter replacement can be cancelled');
+        q('[data-layout-autosave]').checked=true;
+        window.confirm=()=>true;click('[data-starter-layout]');window.confirm=nativeConfirm;
+        check(layout().rows.length===1&&layout().rows[0].columns[0].elements[0].text==='Starter headline','starter replaces only the browser draft canvas');
+        check(!q('[data-layout-autosave]').checked,'full-layout replacement pauses autosave until deliberate save');
+        check(q('[data-layout-status]').textContent.includes('Review and customize'),'starter gives private-save guidance');
+        click('[data-action="undo"]');
+        check(JSON.stringify(layout())===beforeStarter,'starter replacement participates in builder undo');
         result.textContent='VISUAL_BROWSER_PASS';
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
