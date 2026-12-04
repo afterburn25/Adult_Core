@@ -9,6 +9,12 @@ Run `php tests/backup_tests.php` for wrong-key/truncation/tamper/replay/path che
 
 ---
 
+## Pro worker email alerts
+
+Run `php tests/creator_video_worker_diagnostics_tests.php` for the local telemetry/route contract. `python3 tests/pro_worker_alert_integration.py` requires the explicitly confirmed disposable MySQL/MariaDB environment variables; it installs a Pro fixture, uses a real authenticated loopback SMTP server, persists warning state, verifies cooldown suppression and browser/JSON redaction, then sends and persists recovery. It never contacts a provider or proves inbox/VPS acceptance.
+
+---
+
 ## Administrator MFA (0.8.7-mfa-dev)
 
 Run `php tests/mfa_tests.php` for TOTP test vectors, clock windows and session controls. Disposable MySQL integration tests in `php tests/mysql_install.php` validate persisted encrypted MFA, replay, recovery and removal detection. Real PHP HTTP integration in `python3 tests/mysql_http_auth.py` exercises enrollment, passwords, challenge, CSRF, backup codes, replay and disabling. Both integration suites *refuse* any database without `AC_TEST_DB_CONFIRM=YES_THIS_IS_A_DISPOSABLE_DATABASE` and environment-provided credentials. No live licensing endpoint or merchant gateway is used.

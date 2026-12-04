@@ -6,6 +6,7 @@ namespace AdultCore\Http;
 
 use AdultCore\Auth\AdminSession;
 use AdultCore\Auth\RolePolicy;
+use AdultCore\Creator\CreatorVideoWorkerAlert;
 use AdultCore\Creator\CreatorVideoWorkerMonitor;
 use AdultCore\Database\Connection;
 use AdultCore\Licensing\LicenseManager;
@@ -40,6 +41,7 @@ final class ProVideoWorkerController
                 $this->render(403,$edition,$admin['role'],'<p>Installation edition does not match the Pro license.</p>');return;
             }
             $report=(new CreatorVideoWorkerMonitor($this->root,$pdo))->report();
+            $report['alert_delivery']=(new CreatorVideoWorkerAlert($this->root,$pdo))->status();
             if($format==='json'){
                 header('Content-Type: application/json; charset=utf-8');
                 header('Content-Disposition: attachment; filename="adult-core-pro-video-worker-diagnostics.json"');
@@ -71,6 +73,20 @@ final class ProVideoWorkerController
                 .self::row('Attempts pending scan',(string)(int)$report['pending_scan_attempts'])
                 .self::row('Attempts pending owner review',(string)(int)$report['pending_review_attempts'])
                 .'</tbody></table></section>'
+                .'<section class="panel"><h2>Email alerts</h2><table class="page-table"><tbody>'
+                .self::row('Configured',$yes((bool)$report['alert_delivery']['configured']))
+                .self::row('Transport locally available',$yes((bool)$report['alert_delivery']['runtime_available']))
+                .self::row('Persisted state valid',$yes((bool)$report['alert_delivery']['state_valid']))
+                .self::row('Warning currently retained',$yes((bool)$report['alert_delivery']['warning_active']))
+                .self::row('Last transport result',(string)$report['alert_delivery']['last_result'])
+                .self::row('Last delivery attempt',is_string($report['alert_delivery']['last_attempt_at'])
+                    ?$report['alert_delivery']['last_attempt_at']:'Not attempted')
+                .self::row('Last accepted warning',is_string($report['alert_delivery']['last_accepted_at'])
+                    ?$report['alert_delivery']['last_accepted_at']:'Not accepted')
+                .self::row('Last accepted recovery',is_string($report['alert_delivery']['last_recovery_at'])
+                    ?$report['alert_delivery']['last_recovery_at']:'Not accepted')
+                .'</tbody></table><p class="muted">Recipients and transport credentials are never displayed. '
+                .'Accepted means only that the configured local transport accepted the message; it does not prove provider or inbox delivery.</p></section>'
                 .'<p><a href="/admin/pro-video-worker?format=json" download="adult-core-pro-video-worker-diagnostics.json">Export redacted worker diagnostics (JSON)</a> · '
                 .'<a href="/admin/health">Review site health</a></p>'
                 .'<p class="muted">A recent heartbeat proves only that one cooperating local command ran. It does not prove systemd supervision, '

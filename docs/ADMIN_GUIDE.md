@@ -14,7 +14,7 @@ Complete the browser installer only on the licensed HTTPS hostname and correct `
 - Keep creator media private until exact-byte normalization, contracted scan evidence, performer age/consent assertions, human review, presentation, moderation and publication checks all pass.
 - Treat quarantine, report handling, takedown disposition, appeal review, renewed media review and restoration as separate decisions. None automatically republishes content.
 - Enable signed themes/modules only from approved publishers and only when edition, version, dependency, entitlement and capability checks pass.
-- On Pro, review **Video processing** for authenticated local worker heartbeat, failure, drain and queue diagnostics. A recent local invocation is not proof of systemd supervision or production readiness; reconcile warnings with the private service journal and retained job evidence.
+- On Pro, review **Video processing** for authenticated local worker heartbeat, failure, drain, queue and redacted email-alert diagnostics. Worker alerting is explicit opt-in in private `config/email.php`; transport acceptance is not provider/inbox proof. Reconcile every warning with the private service journal and retained job evidence because a recent local invocation or accepted email is not proof of systemd supervision or production readiness.
 
 ## Operations
 

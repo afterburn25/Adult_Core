@@ -33,6 +33,18 @@ final class CreatorVideoProcessor
     public function processNext():?array
     {
         if(PHP_SAPI!=='cli')throw new RuntimeException('Creator video processing is console-only.');
+        // Existing runtime-upgrade installations already invoke this class
+        // through the stable CLI wrapper, so alert dispatch belongs here.
+        if(CreatorVideoWorkerTelemetry::inspect($this->root)!==null)$this->dispatchAlert('preflight');
+        try{$result=$this->processNextLocked();}
+        catch(Throwable $error){$this->dispatchAlert('warning');throw $error;}
+        $this->dispatchAlert('settlement');
+        return $result;
+    }
+
+    /** @return null|array{job_id:int,attempt:int,status:string} */
+    private function processNextLocked():?array
+    {
         $worker=CreatorVideoWorkerLifecycle::begin($this->root);
         $lifetime=null;$claim=null;$attempt=null;$jobLock=null;$telemetryStarted=false;$telemetrySettled=false;$outputsStaged=false;
         try{
@@ -68,6 +80,12 @@ final class CreatorVideoProcessor
             if(is_resource($lifetime))fclose($lifetime);
             fclose($worker);
         }
+    }
+
+    private function dispatchAlert(string $phase):void
+    {
+        try{(new CreatorVideoWorkerAlert($this->root,$this->pdo))->dispatch();}
+        catch(Throwable){error_log('Pro video worker alert '.$phase.' was unavailable; inspect private diagnostics.');}
     }
 
     /** Owner-triggered recovery of a locally abandoned cooperating attempt. */

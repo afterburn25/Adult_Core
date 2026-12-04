@@ -31,9 +31,26 @@ On a licensed Pro installation, **Admin → Video processing** (`/admin/pro-vide
 
 The default timer polls every 30 seconds, so a heartbeat older than three minutes is flagged as stale. A recent heartbeat proves only that the cooperating command ran; it cannot identify systemd as the caller. `never_observed`, `stale`, `interrupted`, `failed`, `unsafe` and `queue_attention` require review of `journalctl -u adult-core-creator-video.service`, the private telemetry record and retained database evidence. Do not delete or edit the record to clear a warning.
 
+## Opt-in email warning and recovery delivery
+
+After configuring and testing the private email transport, a Pro operator may opt in by adding this exact block to `config/email.php`:
+
+```php
+'worker_alerts' => [
+    'enabled' => true,
+    'minimum_interval_seconds' => 21600,
+],
+```
+
+The interval must be 300–86400 seconds. Every real `process-creator-video.php --once` invocation checks retained warning state before processing when prior telemetry exists, then checks again after success or failure. `scripts/check-creator-video-worker-alert.php --dispatch` performs the same bounded check without processing a job; `--status` is read-only. Use the standalone command only from the reviewed service account or a protected operator shell.
+
+Warning messages go separately to at most ten active `owner`/`admin` accounts. They include only aggregate diagnostic state and a fixed link to the administrator page—never job IDs, titles, media, member data, filesystem paths, SMTP endpoints, usernames or passwords. An unchanged warning is suppressed until the configured interval. The alert fingerprint, transport attempt/result and accepted warning/recovery times are persisted under the installation's existing `ac_settings` table while a database advisory lock prevents duplicate local dispatch. A later healthy observation sends one recovery only when the prior warning was transport-accepted.
+
+`accepted` means PHP `mail()` or the configured SMTP server accepted the message. It does not prove provider delivery, inbox placement, real systemd supervision, content-permitted hosting or production readiness. Review **Admin → Email delivery**, provider policy, SPF/DKIM/DMARC and bounce handling, then exercise failure/recovery on the actual VPS before relying on alerts. If delivery fails, the worker still fails closed on its original processing outcome and emits a generic journal warning; email failure never turns a failed job into success.
+
 ## Controlled systemd deployment
 
-`examples/pro-worker/adult-core-creator-video.service` and `.timer` run exactly one job per activation under a dedicated unprivileged account and include baseline systemd hardening, journald output and `Restart=on-failure` bounded to three starts per ten minutes. The first poll is delayed for two minutes after the timer starts, leaving a bounded verification/rollback window. Before installation, the operator must review the service dependencies, database connectivity, read/write paths, user/group ownership, resource limits, centralized logging/alerting and restart policy for the actual host.
+`examples/pro-worker/adult-core-creator-video.service` and `.timer` run exactly one job per activation under a dedicated unprivileged account and include baseline systemd hardening, journald output and `Restart=on-failure` bounded to three starts per ten minutes. The first poll is delayed for two minutes after the timer starts, leaving a bounded verification/rollback window. Before installation, the operator must review the service dependencies, database connectivity, read/write paths, user/group ownership, resource limits, centralized logging, configured email alerts and restart policy for the actual host.
 
 The shipped root-only deployment command renders the reviewed templates for an exact canonical application path and service identity. It checks that systemd is the active init, `/usr/bin/php`, `/usr/bin/ffmpeg` and `/usr/bin/ffprobe` resolve to non-writable executables, the service account owns mode-0700 storage but cannot modify source, the installed license is Pro, the database is reachable and the creator-video processing schema exists. `plan` makes no host changes:
 

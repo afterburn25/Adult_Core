@@ -15,11 +15,14 @@ The installation gate rejects missing, altered, redirected, weak-permission, or 
 
 The repository includes only non-secret examples:
 
+- `config/email.example.php`
 - `config/media-scan.example.php`
 - `config/creator-video-scan.example.php`
 - `config/purchase-delivery.example.json`
 
 An example is a schema aid, not an approved provider adapter or credential. The corresponding feature remains fail-closed until the real owner-private activation record has exact permissions, the adapter authenticates provider evidence, and its acceptance gate is complete. Do not put API secrets, webhook secrets, signing keys, storage credentials, personal data, or license keys in the signed source tree.
+
+`config/email.php` is the optional installed delivery configuration. Select host-managed PHP `mail()` or certificate-verified SMTP/STARTTLS; remote plaintext SMTP is refused. Keep authenticated SMTP credentials owner-readable only. On Pro, worker warnings remain off unless the same file contains `worker_alerts => ['enabled'=>true, 'minimum_interval_seconds'=>21600]`; the interval must be 300–86400 seconds. Test the neutral administrator diagnostic first, then exercise worker warning/recovery on the staging VPS. The administrator pages never display recipients, endpoints or credentials, and a local transport acceptance is not provider or inbox certification. See `docs/EMAIL_CONFIRMATION.md` and `docs/CREATOR_VIDEO_WORKER.md`.
 
 ## Web server and PHP
 

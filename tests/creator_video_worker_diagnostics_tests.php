@@ -58,15 +58,21 @@ try{
 
     $controller=(string)file_get_contents(dirname(__DIR__).'/src/Http/ProVideoWorkerController.php');
     $monitor=(string)file_get_contents(dirname(__DIR__).'/src/Creator/CreatorVideoWorkerMonitor.php');
+    $alert=(string)file_get_contents(dirname(__DIR__).'/src/Creator/CreatorVideoWorkerAlert.php');
+    $processor=(string)file_get_contents(dirname(__DIR__).'/src/Creator/CreatorVideoProcessor.php');
     $admin=(string)file_get_contents(dirname(__DIR__).'/src/Http/AdminController.php');
     $service=(string)file_get_contents(dirname(__DIR__).'/examples/pro-worker/adult-core-creator-video.service');
     $check(str_contains($monitor,'adult-core-pro-video-worker-diagnostics-v1')
         &&str_contains($monitor,"'production_ready'=>false")
         &&str_contains($controller,'Export redacted worker diagnostics')
+        &&str_contains($controller,'Recipients and transport credentials are never displayed')
+        &&str_contains($alert,'adult-core-pro-video-worker-alert-v1')
+        &&str_contains($alert,"SELECT GET_LOCK(?,0)")
+        &&str_contains($processor,'CreatorVideoWorkerAlert')
         &&str_contains($admin,"'/admin/pro-video-worker'")
         &&str_contains($service,'Restart=on-failure')&&str_contains($service,'StartLimitBurst=3')
         &&str_contains($service,'StandardError=journal'),
-        'Installed Pro diagnostics route and bounded systemd restart/journal policy must remain wired.');
+        'Installed Pro diagnostics, bounded email alerts and systemd restart/journal policy must remain wired.');
 }finally{
     foreach(array_reverse(glob($storage.'/*')?:[]) as $path)@unlink($path);
     foreach(array_reverse(glob($storage.'/.*')?:[]) as $path)

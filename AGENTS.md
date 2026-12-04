@@ -1,3 +1,9 @@
+## Current Gate 6 Pro worker email alert boundary — 2026-12-03
+
+Pro worker alerts are explicit opt-in under private `config/email.php` and use only the installed PHP-mail/authenticated-SMTP transport. Preserve aggregate-only warning/recovery content, active manager recipients, 300–86400-second cooldown, database advisory-lock serialization and bounded `ac_settings` state. The stable existing worker CLI reaches alert dispatch through `CreatorVideoProcessor`, so runtime-only upgrades receive the behavior without widening the signed upgrade inventory. Email failure must never change job outcome, and HTML/JSON/CLI reports must never expose recipients, endpoints or credentials. Transport acceptance is not provider/inbox/systemd/VPS certification; Gate 6 and all ten gates remain open.
+
+---
+
 ## Current 1.0.0-beta.1 private staging boundary — 2026-12-02
 
 The beta is an installable private acceptance candidate, not stable 1.0 and not production authorization. Preserve one universal Lite/Pro installation ZIP, one authenticated runtime-only upgrade ZIP, all six Lite/Pro × once/month/year licensing contracts, exact clean-commit provenance, detached signatures, checksums and signed release-set evidence. Keep every commercial gate open unless genuine external evidence and the existing independent authorization process close it. Never add a second edition package, a signing key, hardcoded price, live charge/provider action, customer message, deployment or public publication while assembling this beta.

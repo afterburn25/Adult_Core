@@ -1,3 +1,11 @@
+## Decision: derive bounded worker alerts from authenticated local diagnostics — 2026-12-03
+
+Worker alerting is explicitly opt-in inside the existing private email configuration. The application sends only aggregate state to active manager addresses already retained by the installation; it never copies job, media, member, path or transport-credential data into the message or administrator export. A database-scoped advisory lock serializes dispatch and a bounded `ac_settings` record suppresses unchanged warnings. Recovery is sent only after a transport-accepted warning, preventing a misleading recovery for an alert that was never accepted locally.
+
+Email failure cannot alter video-job state or make the systemd command succeed. The real worker checks prior retained telemetry before a retry and checks again after settlement, while a separate CLI supports protected monitoring invocations. Transport acceptance remains distinct from provider/inbox delivery and does not certify systemd, hosting or production readiness; real VPS/provider exercises and independent review remain Gate 6 requirements.
+
+---
+
 ## Decision: require drain and keep reactivation separate for unit updates — 2026-12-03
 
 An installed systemd unit may coordinate active FFmpeg work and may have been changed outside the application. The update command therefore recognizes only the exact Adult Core marker and root-owned mode, refuses an enabled/active timer or active service, and requires the authenticated application drain to be requested, valid and locally quiesced. It keeps both originals until replacement validation and restores them on interruption; an incomplete rollback preserves the recovery directory rather than deleting the last copies.

@@ -1,3 +1,12 @@
+## Pro worker warning and recovery email delivery — 2026-12-03
+
+- Added explicit Pro-only worker alert configuration with a bounded 5-minute-to-24-hour interval, active-manager recipients and neutral aggregate-only warning/recovery messages through the installed PHP-mail/SMTP transport.
+- Added database advisory-lock deduplication and persisted warning fingerprint, delivery result and recovery state in `ac_settings`; the real one-job worker checks retained state before/after processing without allowing email failure to change job outcome.
+- Added a packaged status/dispatch CLI and recipient/credential-redacted alert state to the read-only Pro worker HTML/JSON diagnostics.
+- Added disposable installed Pro/MySQL/HTTP acceptance using a real authenticated loopback SMTP server for warning, cooldown suppression, database persistence, browser redaction and recovery. No real provider inbox or VPS supervisor acceptance is claimed; all ten gates remain open.
+
+---
+
 ## Drained managed systemd unit update — 2026-12-03
 
 - Added an `update` mode that accepts only the two recognized root-owned Adult Core units while the timer is disabled/inactive, the service is inactive, and the authenticated application drain is requested and locally quiesced.
