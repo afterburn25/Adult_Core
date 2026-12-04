@@ -206,6 +206,8 @@ jobs:
         run: php tests/performer_consent_scope_tests.php
       - name: Installed default-off billing lifecycle schema boundaries
         run: php tests/billing_schema_tests.php
+      - name: Default-off generic billing adapter ingress boundaries
+        run: php tests/billing_adapter_tests.php
       - name: Release manifest and encrypted snapshot authentication
         run: php tests/release_security_tests.php
       - name: Encrypted portable recovery integrity and unsafe-path tests

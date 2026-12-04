@@ -1,3 +1,9 @@
+## Current Gate 4 canonical payment-adapter ingress boundary — 2026-12-04
+
+`POST /webhooks/billing` is a default-off internal contract for a separately reviewed official processor adapter. Preserve verified HTTPS, exact owner-private configuration custody, bounded timestamped HMAC envelopes, exact canonical event schemas, prerequisite registration, transactionally coupled receipt/projection, immutable payment identity/amount/currency/period checks and irreversible negative outcomes. Member cancellation transport stays behind the existing one-shot `CancellationDispatch` and ambiguity-first `CancellationReconciliation` APIs; acknowledgements never change access. Never add browser checkout, trust customer/provider metadata without server binding, embed merchant credentials, retry ambiguous dispatch, claim processor/financial acceptance or close Gate 4. All ten gates remain open.
+
+---
+
 ## Current Gate 6 durable Pro worker unit rollback boundary — 2026-12-04
 
 Managed creator-video systemd updates must preserve one fixed root-owned mode-0700 rollback directory outside the application tree before replacing either unit. Keep the exact three-file inventory, mode-0600 prior service/timer/metadata, canonical app-root and service-identity binding, SHA-256 checks, fsync ordering and refusal to overwrite unresolved custody. `rollback-update` may restore only the authenticated prior pair while recognized current units, timer/service inactivity and a valid locally quiesced application drain all hold. `finalize-update` may retire custody only when exact current templates are enabled/active and the application drain is removed. Never auto-resume, auto-enable after update/rollback, accept links/extra files, treat local drain as database/remote quiescence or claim real-VPS/power-loss acceptance. Gate 6 and all ten gates remain open.

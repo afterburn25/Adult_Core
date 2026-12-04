@@ -1,3 +1,9 @@
+## Generic payment-adapter ingress handoff — 2026-12-04
+
+Branch `feat/generic-billing-adapter-ingress` adds a default-off `/webhooks/billing` canonical HMAC bridge. `SignedBillingEvent` validates exact event schemas and freshness; `BillingAdapterIngress` dispatches only to atomic verified registration/projection methods in the existing purchase/subscription ledgers. The private `payment-adapter.php` readiness check, disabled example, operator contract and package inventory are included. MySQL/MariaDB and installed HTTP tests cover persistence, exact retry, unsafe configuration custody, forged signatures, refund revocation and redaction. The existing one-shot cancellation reservation/reconciliation classes remain the outbound site-owned adapter boundary. This does not choose or emulate an official processor, expose checkout, or close Gate 4; real provider adapter and financial acceptance remain owner/external work.
+
+---
+
 ## External bridge diagnostic handoff — 2026-12-04
 
 Branch `feat/external-integration-readiness` adds `ExternalIntegrationHealth` to the existing owner/admin Site Health path. It reports age/identity verification, image scanning and creator-video scanning separately; verifies owner-private regular config custody, strict enabled/provider/HMAC fields and each installed migration; and returns no configured value or absolute path. The installed HTTP fixture must show all three default-off checks and exact callback requirements in both HTML and JSON. Complete focused, MySQL/MariaDB, installed HTTP, package and exact-main Actions before packaging. No provider was contacted and no gate may be closed from a local pass.

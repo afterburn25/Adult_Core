@@ -10,6 +10,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Billing\WebhookInbox;
 use AdultCore\Billing\PurchaseLifecycle;
+use AdultCore\Billing\BillingAdapterIngress;
 use AdultCore\Database\Schema;
 
 if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
@@ -253,6 +254,74 @@ try{
     $check(!$subscriptions->hasPaidPeriod(18,2,$now),'Missing registry claim denies paid subscription');
     \AdultCore\Billing\PaymentIdentity::migrate($pdo);
     $check($subscriptions->hasPaidPeriod(18,2,$now),'Unambiguous historical claim restored by explicit migration');
+
+    // Exercise the real canonical adapter dispatcher against persistent
+    // ledgers. These are synthetic signed-boundary fixtures, never evidence
+    // of an external processor or merchant acceptance.
+    $adapter=new BillingAdapterIngress($pdo);
+    $adapterEvent=static function(string $type,string $id,array $fields):array{
+        return ['event_id'=>$id,'type'=>$type]+$fields+['occurred_at'=>1796360000];
+    };
+    $adapterHash=static fn(array $event):string=>hash('sha256',json_encode($event,JSON_THROW_ON_ERROR));
+    $purchaseFields=[
+        'order_ref'=>'adapter-order-1','payment_ref'=>'adapter-payment-1',
+        'member_id'=>31,'content_id'=>71,'amount_minor'=>2499,'currency'=>'USD',
+    ];
+    $registered=$adapterEvent('purchase.registered','adapter_purchase_registered_1',$purchaseFields);
+    $check($adapter->apply('approved_processor',$registered,$adapterHash($registered)),
+        'Canonical adapter purchase registration persisted');
+    $check(!$adapter->apply('approved_processor',$registered,$adapterHash($registered)),
+        'Canonical adapter purchase registration retry idempotent');
+    $adapterState=static function(string $order)use($pdo):string{
+        $q=$pdo->prepare('SELECT state FROM ac_purchase_intents WHERE provider=? AND order_ref=?');
+        $q->execute(['approved_processor',$order]);return (string)$q->fetchColumn();
+    };
+    $check($adapterState('adapter-order-1')==='pending',
+        'Canonical registration alone grants no paid purchase');
+    $confirmed=$adapterEvent('payment.confirmed','adapter_purchase_confirmed_1',$purchaseFields);
+    $check($adapter->apply('approved_processor',$confirmed,$adapterHash($confirmed))
+        &&$adapterState('adapter-order-1')==='paid',
+        'Canonical adapter confirmation commits receipt and paid state');
+    $refunded=$adapterEvent('payment.refunded','adapter_purchase_refunded_1',$purchaseFields);
+    $check($adapter->apply('approved_processor',$refunded,$adapterHash($refunded))
+        &&$adapterState('adapter-order-1')==='refunded',
+        'Canonical adapter refund revokes purchase state');
+
+    $subscriptionFields=[
+        'subscription_ref'=>'adapter-subscription-1','member_id'=>32,'tier_id'=>8,
+        'amount_minor'=>1999,'currency'=>'USD',
+    ];
+    $registeredSub=$adapterEvent('subscription.registered','adapter_subscription_registered_1',$subscriptionFields);
+    $check($adapter->apply('approved_processor',$registeredSub,$adapterHash($registeredSub)),
+        'Canonical adapter subscription registration persisted');
+    $periodFields=[
+        'subscription_ref'=>'adapter-subscription-1','payment_ref'=>'adapter-invoice-1',
+        'starts_at'=>'2026-12-01 00:00:00','expires_at'=>'2027-01-01 00:00:00',
+        'amount_minor'=>1999,'currency'=>'USD',
+    ];
+    $periodRegistered=$adapterEvent('subscription.period.registered','adapter_period_registered_1',$periodFields);
+    $check($adapter->apply('approved_processor',$periodRegistered,$adapterHash($periodRegistered)),
+        'Canonical adapter pending subscription period persisted');
+    $periodConfirmed=$adapterEvent('subscription.payment.confirmed','adapter_period_confirmed_1',$periodFields);
+    $check($adapter->apply('approved_processor',$periodConfirmed,$adapterHash($periodConfirmed))
+        &&$subscriptions->hasPaidPeriod(32,8,new DateTimeImmutable('2026-12-15T00:00:00Z')),
+        'Canonical adapter paid period grants only the payment predicate');
+    $nonrenewingFields=[
+        'subscription_ref'=>'adapter-subscription-1','payment_ref'=>'adapter-invoice-1',
+        'starts_at'=>'2026-12-01 00:00:00','expires_at'=>'2027-01-01 00:00:00',
+    ];
+    $nonrenewing=$adapterEvent('subscription.nonrenewing','adapter_subscription_nonrenewing_1',$nonrenewingFields);
+    $check($adapter->apply('approved_processor',$nonrenewing,$adapterHash($nonrenewing))
+        &&$subscriptions->hasPaidPeriod(32,8,new DateTimeImmutable('2026-12-15T00:00:00Z'))
+        &&!$subscriptions->hasPaidPeriod(32,8,new DateTimeImmutable('2027-01-01T00:00:00Z')),
+        'Canonical end-of-term cancellation preserves only the paid final term');
+    $before=$receiptCount();
+    $missing=$adapterEvent('payment.confirmed','adapter_missing_purchase_1',array_replace(
+        $purchaseFields,['order_ref'=>'missing-order','payment_ref'=>'missing-payment']
+    ));
+    $refuse(static fn()=>$adapter->apply('approved_processor',$missing,$adapterHash($missing)),
+        'Out-of-order canonical payment event refused');
+    $check($receiptCount()===$before,'Rejected canonical event leaves no receipt');
     echo "Passed {$checks} disposable MySQL billing, purchase and subscription lifecycle checks.\n";
 
 }finally{

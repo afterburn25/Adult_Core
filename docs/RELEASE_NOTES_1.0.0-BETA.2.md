@@ -11,6 +11,7 @@ This is the second private, installable staging beta for commercial acceptance. 
 - Added owner/admin/moderator self-service password rotation with matching confirmation, private audit and database-backed invalidation of current, idle and pending-MFA privileged sessions.
 - Added MFA-bound privileged forgotten-password recovery: a fixed-origin 30-minute email token and pre-enrolled authenticator or unused recovery code are both required; success atomically consumes the factor, rotates the password, clears the token, audits the action and revokes all privileged sessions. Email alone is never sufficient.
 - Added redacted owner-only readiness checks and exact server setup guidance for the independent verification, private-image scanner and creator-video scanner bridges; a local pass never represents provider acceptance.
+- Added a default-off canonical billing adapter ingress for atomic purchase/subscription registration and verified payment, refund, chargeback and cancellation projections. No processor checkout or merchant credentials are bundled.
 - Retained the universal Lite/Pro installer, all six one-time/monthly/annual software-license contracts, exact runtime-only upgrade subset and signed release-set custody.
 
 ## Staging boundaries

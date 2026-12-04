@@ -49,17 +49,30 @@ final class PurchaseLifecycle
             throw new RuntimeException('Invalid purchase intent registration.');
         $this->pdo->beginTransaction();
         try {
-            PaymentIdentity::claim($this->pdo,$provider,$payment,'purchase',$order);
-            $q=$this->pdo->prepare("INSERT INTO ac_purchase_intents
-                (provider,order_ref,payment_ref,member_id,content_id,amount_minor,currency,state,created_at,updated_at)
-                VALUES (?,?,?,?,?,?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
-            $q->execute([$provider,$order,$payment,$member,$content,$amount,$currency]);
-            if($q->rowCount()!==1)throw new RuntimeException('Purchase intent was not registered.');
+            self::insert($this->pdo,$provider,$order,$payment,$member,$content,$amount,$currency);
             $this->pdo->commit();
         } catch (\Throwable $error) {
             if($this->pdo->inTransaction())$this->pdo->rollBack();
             throw $error;
         }
+    }
+
+    /**
+     * Canonical adapter registration after the adapter authenticated checkout.
+     * This records the exact signed adapter event and pending purchase together;
+     * it never confirms payment or grants delivery.
+     */
+    public function registerVerified(string $provider,string $eventId,string $payloadHash,
+        string $order,string $payment,int $member,int $content,int $amount,string $currency):bool
+    {
+        self::validateIdentity($provider,$order,$payment,$amount,$currency);
+        if($member<1||$content<1)throw new RuntimeException('Invalid purchase intent registration.');
+        return (new WebhookInbox($this->pdo))->recordAndApplyVerified(
+            $provider,$eventId,'purchase.registered',$payloadHash,
+            static function(PDO $db)use($provider,$order,$payment,$member,$content,$amount,$currency):void{
+                self::insert($db,$provider,$order,$payment,$member,$content,$amount,$currency);
+            }
+        );
     }
 
     /**
@@ -134,5 +147,16 @@ final class PurchaseLifecycle
             ||!preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,189}$/D',$payment)
             ||$amount<1||$amount>999999999999||!preg_match('/^[A-Z]{3}$/D',$currency))
             throw new RuntimeException('Invalid purchase identity or money fields.');
+    }
+
+    private static function insert(PDO $pdo,string $provider,string $order,string $payment,
+        int $member,int $content,int $amount,string $currency):void
+    {
+        PaymentIdentity::claim($pdo,$provider,$payment,'purchase',$order);
+        $q=$pdo->prepare("INSERT INTO ac_purchase_intents
+            (provider,order_ref,payment_ref,member_id,content_id,amount_minor,currency,state,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+        $q->execute([$provider,$order,$payment,$member,$content,$amount,$currency]);
+        if($q->rowCount()!==1)throw new RuntimeException('Purchase intent was not registered.');
     }
 }

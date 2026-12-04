@@ -1,3 +1,9 @@
+## Generic payment-adapter ingress — development
+
+The existing verified purchase/subscription ledgers now have a default-off installed HTTPS ingress for a separately reviewed official provider adapter. Canonical signed events register pending purchases/contracts/periods and atomically project confirmations, failures, refunds, chargebacks and cancellations with exact idempotency and prerequisite ordering. Site Health validates only local private configuration and schema readiness. Owner processor selection, hosted checkout/customer binding, official signature translation, real sandbox/settlement/reconciliation evidence and independent acceptance remain required; Gate 4 and all ten gates remain OPEN.
+
+---
+
 ## External verification/scanner readiness diagnostics — development
 
 The installed owner-only Site Health screen now reports local readiness for the three existing callback bridges without sending a provider request. It requires a real owner-private regular configuration file, strict adapter ID and HMAC secret syntax, and the corresponding recorded schema migration; its HTML and JSON show only redacted state and the exact callback headers. Missing, unsafe, disabled or pending-schema states fail closed. Contracted providers, official adapters, real staging callbacks, legal/security review and independent acceptance are still required, so Gates 3 and 5 and all ten commercial gates remain OPEN.

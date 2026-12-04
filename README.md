@@ -214,6 +214,8 @@ Under **Admin → Site health**, a site owner can inspect local, read-only insta
 
 The same screen now reports redacted local readiness for the age/identity, private-image scanner and creator-video scanner bridges. It checks private configuration custody, strict adapter/secret syntax and the corresponding installed schema, and shows the exact HTTPS callback headers without revealing configured provider IDs or secrets. Follow [External verification and scanner bridge readiness](docs/EXTERNAL_INTEGRATION_READINESS.md) for server-side setup. A passing local bridge check is not provider approval or external acceptance.
 
+The default-off [generic payment-provider adapter bridge](docs/PAYMENT_ADAPTER.md) gives a reviewed official adapter an installed HTTPS ingress for atomic purchase/subscription registrations and confirmed, failed, refunded, chargeback and cancellation lifecycle events. Adult Core does not bundle a processor checkout or merchant credentials, and local bridge acceptance is not financial-provider approval.
+
 ## Pending image moderation beyond 80 records (development)
 
 Authenticated moderators can now page through pending, private draft images without losing older items from the review list. Preview access is still separately checked and no upload, review or publication safety gate has been opened.

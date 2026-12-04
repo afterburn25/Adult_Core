@@ -1,3 +1,9 @@
+## Gate 4 canonical adapter ingress implemented; processor acceptance absent — 2026-12-04
+
+The installed application now exposes a default-off HTTPS/HMAC billing route for a separately reviewed official adapter. Strict canonical events atomically bind pending purchase, subscription and invoice registrations to the existing verified event/payment-identity ledgers, then project exact confirmations, failures, refunds, chargebacks and cancellation semantics. Conflicting replays, out-of-order events, amount/currency mismatches and identity reuse fail closed; Site Health discloses no configured provider or secret. There is still no owner-approved processor, hosted checkout, official provider signature translator, real sandbox or settlement/reconciliation evidence, real-host financial exercise or independent signoff. Gate 4 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gates 3 and 5 local bridge diagnostics implemented; provider acceptance absent — 2026-12-04
 
 The owner-only Site Health page and redacted JSON now inspect the three existing external callback bridges for private regular-file custody, strict local configuration and the matching installed migration. They disclose only a local pass/failure reason and the fixed HTTPS callback contract; configured provider IDs, HMAC secrets and absolute paths remain absent, and no outbound provider request occurs. This makes missing, unsafe and pending-schema setup visible to an installed administrator. It does not supply a contracted provider, official adapter, real callback evidence, legal/security review or independent acceptance. Gates 3 and 5 and all ten commercial gates remain OPEN.

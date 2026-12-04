@@ -1,3 +1,11 @@
+## Default-off canonical payment-adapter ingress — 2026-12-04
+
+- Added a strict HTTPS/HMAC canonical billing endpoint for a separately contracted and reviewed official processor adapter. It handles atomic purchase/subscription registrations, invoice periods, confirmations, failures, refunds, chargebacks and immediate/end-of-term cancellation through the existing verified ledgers.
+- Added exact replay, prerequisite ordering, amount/currency, payment-identity and fail-closed projection boundaries, plus redacted Site Health configuration/schema diagnostics. Authentication rejection, authenticated semantic conflict and transient processing failure have distinct redacted HTTP statuses so a real adapter can retry only safe infrastructure failures. No browser checkout, processor credentials or outbound merchant call is included.
+- Added direct MySQL/MariaDB lifecycle persistence and installed real-HTTP acceptance. Synthetic adapter events are implementation evidence only; Gate 4 and all ten commercial gates remain open for a real approved processor, official adapter, sandbox/host financial exercises and independent acceptance.
+
+---
+
 ## Redacted external bridge readiness diagnostics — 2026-12-04
 
 - Added three read-only **Admin → Site health** checks for the independent age/identity, private-image scanner and creator-video scanner bridges. Each validates private configuration custody, strict provider/secret syntax and the corresponding installed migration while exposing only the required HTTPS callback contract.

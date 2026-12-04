@@ -38,7 +38,8 @@ $check(($contract['revision']??null)===15
         'm36_staff_mfa_password_recovery_v1'],
     'signed contract retains m35 before appended m36');
 $check(str_contains($milestones,'installed default-off billing lifecycle storage')
-    &&str_contains($milestones,'Approved adult-friendly processor'),
+    &&str_contains($milestones,'default-off HTTPS canonical adapter ingress')
+    &&str_contains($milestones,'Owner-selected adult-content-compatible processor'),
     'release matrix records internal progress without claiming provider acceptance');
 
 echo "Passed {$checks} installed billing schema checks.\n";
