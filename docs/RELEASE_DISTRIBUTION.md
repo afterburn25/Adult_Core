@@ -96,6 +96,7 @@ The full ZIP carries the documentation needed to evaluate and operate the candid
 - Lite/Pro comparison: `docs/LITE_PRO_COMPARISON.md`
 - licensing: `docs/CAJUN_WEB_PRO_LICENSING.md`, `docs/CWP_CATALOG_SETUP.md`
 - administrator and member behavior: `docs/ADMIN_GUIDE.md`, `docs/MEMBER_GUIDE.md`
+- beta.8–beta.11 feature boundaries: `docs/VISUAL_LAYOUT_BUILDER.md`, `docs/PROFESSIONAL_THEMES.md`, `docs/ADVANCED_CONTENT_MANAGEMENT.md`
 - backup, restore, update and incident response: `docs/BACKUP_OPERATIONS.md`, `docs/PORTABLE_BACKUP_RECOVERY.md`, `docs/PARTIAL_DDL_RECOVERY.md`, `docs/INCIDENT_RESPONSE.md`
 - release assembly, authenticity and testing: `docs/RELEASE_DISTRIBUTION.md`, `docs/SIGNED_SOURCE_RELEASES.md`, `docs/TESTING.md`
 - candidate status and changes: `docs/RELEASE_NOTES_1.0_RC.md`, `docs/RELEASE_NOTES_1.0.0-BETA.11.md`, `docs/CHANGELOG.md`, `docs/RELEASE_GATES.md`

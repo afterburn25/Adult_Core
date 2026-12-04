@@ -59,7 +59,7 @@ try {
         'public/index.php','src/Membership/MemberLibrary.php',
         'src/Membership/TierCatalog.php','src/Http/TierController.php',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
-        'public/assets/page-editor.js','public/assets/visual-layout-editor.js',
+        'public/assets/page-editor.js','public/assets/visual-layout-editor.js','docs/VISUAL_LAYOUT_BUILDER.md',
         'public/assets/membership-wizard.js','src/Membership/TierPlanDrafts.php',
         'src/Member/MemberDirectory.php',
         'src/Member/MemberSafetySchema.php','src/Member/LocalMemberSafety.php',

@@ -2,6 +2,7 @@ name: Visual layout browser
 on:
   pull_request:
     paths:
+      - 'VERSION'
       - 'public/assets/visual-layout-editor.js'
       - 'public/assets/visual-widgets.js'
       - 'src/UI/Layout.php'
