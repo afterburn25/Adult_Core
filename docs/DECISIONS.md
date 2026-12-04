@@ -1,3 +1,11 @@
+## Decision: package the qualified beta.8–beta.11 increments once as beta.11 — 2026-12-04
+
+The feature pull requests were integrated by dependency and qualification order rather than version-number order: content, builder, themes, then membership. Retroactively labeling intermediate main commits as separate sequential beta.8, beta.9 and beta.10 releases would misrepresent their contents and could imply a downgrade. The next private package is therefore one consolidated `1.0.0-beta.11` candidate from exact accepted main.
+
+Beta.7 remains the authenticated predecessor for upgrade acceptance and must not be overwritten. The beta.11 package names every bounded increment and every known gap, retains the ten-open-gate matrix, and stays an unpublished collaborator-private draft. CI installation/browser evidence is not real-host, provider, legal, accessibility or independent-security acceptance.
+
+---
+
 ## Decision: membership plans are disabled provider-neutral drafts — 2026-12-04
 
 A guided monetization interface must not turn unverified administrator input into payment or content authority. The membership wizard therefore persists only bounded descriptive configuration in the installed database and atomically creates the associated tier with `is_active=0`. Price uses integer minor units; free, monthly, annual and fixed-duration modes have strict renewal compatibility. Benefits and descriptions are data, never executable markup.

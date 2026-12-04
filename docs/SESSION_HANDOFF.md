@@ -1,3 +1,9 @@
+## 1.0.0-beta.11 release-preparation handoff — 2026-12-04
+
+Branch `release/beta11-private-staging` starts at exact merged main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`. It advances `VERSION` and the owner-only private workflow to beta.11 and binds consolidated release/install/beta.7-upgrade documents into the source inventory and signed release set. The feature PRs have merged and their exact heads passed Linux, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering and S3 protocol checks. Qualify this release branch with fresh Actions and review, merge only the exact accepted head, then dispatch only from the resulting exact main commit. Keep the GitHub release draft unpublished; no commercial gate is closed.
+
+---
+
 ## Beta.11 guided membership plan handoff — 2026-12-04
 
 Branch `feat/beta11-membership-wizard` adds `TierPlanDrafts` and a four-step `/admin/tiers?view=wizard` workflow. The normalized v1 draft stores name, description, up to 12 benefits, provider-neutral display price in integer minor units, duration and renewal metadata under a private `ac_settings` key; the associated `ac_membership_tiers` row is inserted atomically with `is_active=0`. Rendering escapes all customer text, the browser review uses `textContent`, and only active owner/admin records can persist. No `ac_memberships` or billing lifecycle row is created or modified. Focused unit, syntax and UI tests pass locally. Run disposable MySQL/MariaDB `mysql_http_auth.py`, authenticated Chromium, full PHP suite, review and Actions before merge; real processor/provider acceptance and all commercial gates remain open.

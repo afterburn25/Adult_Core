@@ -105,6 +105,11 @@ try {
     }
     $upgradePaths = array_column($upgradeInventory['files'], 'path');
     foreach ([
+        'public/assets/visual-layout-editor.js',
+        'src/Media/AdminContentCatalog.php',
+        'src/Http/AdminContentLibraryController.php',
+        'src/Membership/TierPlanDrafts.php',
+        'public/assets/membership-wizard.js',
         'src/Theme/ProfessionalThemeCatalog.php',
         'src/Theme/ThemePackageMetadata.php',
         'src/Theme/ThemeCssPolicy.php',
