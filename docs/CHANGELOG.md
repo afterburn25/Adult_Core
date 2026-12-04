@@ -1,3 +1,11 @@
+## Encrypted S3-compatible offsite backup vault — 2026-12-04
+
+- Added default-off owner-private S3-compatible backup configuration, pinned public-HTTPS SigV4 transport, conditional remote locking and streaming multipart upload for existing encrypted full-site archives.
+- Added mandatory full-object post-upload retrieval with archive authentication, signed-site binding and checksum verification before site-isolated count retention; corrupt/unreadable objects remain untouched. Added exact named-object retrieval that publishes locally only after the same deep verification.
+- Added redacted Site Health readiness, operator/provider/recovery documentation, unit boundaries and a disposable real MinIO protocol workflow. No owner provider, real cPanel/VPS schedule, independent restore, RPO/RTO, immutable retention or legal/security acceptance is claimed; Gate 9 and all ten gates remain open.
+
+---
+
 ## Default-off canonical payment-adapter ingress — 2026-12-04
 
 - Added a strict HTTPS/HMAC canonical billing endpoint for a separately contracted and reviewed official processor adapter. It handles atomic purchase/subscription registrations, invoice periods, confirmations, failures, refunds, chargebacks and immediate/end-of-term cancellation through the existing verified ledgers.
@@ -16,7 +24,7 @@
 
 ## Upgrade-packaged Pro worker operator runtime — 2026-12-04
 
-- Expanded the authenticated runtime-upgrade selection by an exact six-file allowlist: the creator-video processor, lifecycle, alert and systemd deployment commands plus the two systemd unit templates. This makes the already implemented beta.2 Pro worker deployment/rollback increment available to a preserved beta.1 installation.
+- Expanded the authenticated runtime-upgrade selection by an exact allowlist: the creator-video processor, lifecycle, alert and systemd deployment commands, the two systemd unit templates, and—through the later remote-vault increment—the two installed backup transfer/retrieval commands. This makes beta.2 operator runtime available to a preserved beta.1 installation.
 - Kept all other `scripts/**` and `examples/**` files outside upgrade and runtime staging. Distribution tests require every approved entrypoint, reject signing/build tools, and the signed transition rehearsal covers beta.2 command additions with exact inverse removal.
 - This is package completeness and transition coverage, not a real VPS deployment, database cutover, crash/power-loss drill or independent acceptance. Gate 6, Gate 9 and all ten commercial gates remain open.
 

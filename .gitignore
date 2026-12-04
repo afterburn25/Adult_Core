@@ -21,6 +21,7 @@ __pycache__/
 /config/media-scan.php
 /config/creator-video-scan.php
 /config/payment-adapter.php
+/config/backup-remote.php
 /config/purchase-delivery.json
 
 # Private shared-host email transport settings

@@ -23,7 +23,7 @@ final class SourceUpdatePreflight
 
     /**
      * Exact publisher-owned operator entrypoints required by installed Pro
-     * creator-video processing. This deliberately is not a scripts/** or
+     * processing and Lite/Pro encrypted remote recovery. This deliberately is not a scripts/** or
      * examples/** wildcard: build, signing, test and maintainer commands stay
      * outside the installed runtime transition and upgrade artifact.
      */
@@ -32,6 +32,8 @@ final class SourceUpdatePreflight
         'scripts/creator-video-worker-lifecycle.php',
         'scripts/check-creator-video-worker-alert.php',
         'scripts/deploy-creator-video-systemd.sh',
+        'scripts/ship-backup-s3.php',
+        'scripts/fetch-backup-s3.php',
         'examples/pro-worker/adult-core-creator-video.service',
         'examples/pro-worker/adult-core-creator-video.timer',
     ];

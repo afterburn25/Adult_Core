@@ -144,6 +144,23 @@ uiCheck($liteIntegrations[2]['pass']===true
     &&str_contains($liteIntegrations[2]['detail'],'Not applicable to the installed Lite edition')
     &&str_contains($liteIntegrations[2]['detail'],'Pro activation requires POST /webhooks/creator-video-scan'),
     'Lite health identifies the absent Pro-only scanner bridge as not applicable without hiding Pro requirements');
+$remoteSecret='remote-backup-secret-fixture-1234567890';
+$remoteConfig=['enabled'=>true,'host'=>'s3.example.com','region'=>'us-east-1','bucket'=>'private-backups',
+    'prefix'=>'adult-core','access_key'=>'REMOTEACCESS123','secret_key'=>$remoteSecret,
+    'retain'=>7,'timeout_seconds'=>3600];
+file_put_contents($integrationRoot.'/config/backup-remote.php',
+    "<?php return ".var_export($remoteConfig,true).";\n");
+chmod($integrationRoot.'/config/backup-remote.php',0600);
+$loadedRemote=\AdultCore\Backup\RemoteBackupConfig::load($integrationRoot);
+uiCheck(is_array($loadedRemote)&&$loadedRemote['bucket']==='private-backups'
+    &&\AdultCore\Backup\RemoteBackupConfig::ready($integrationRoot)===(function_exists('curl_init')&&extension_loaded('openssl')),
+    'Remote backup readiness validates owner-private configuration and required local runtime only');
+$remoteDebug=print_r(new \AdultCore\Backup\S3BackupClient($remoteConfig,new class implements \AdultCore\Backup\S3BackupTransport{
+    public function send(array $request,?string $body=null,?array $upload=null,mixed $download=null,int $maxResponse=1048576):array{return ['status'=>500,'headers'=>[],'body'=>'','bytes'=>0];}
+}),true);
+uiCheck(!str_contains($remoteDebug,$remoteSecret)&&str_contains($remoteDebug,'[redacted]'),
+    'Remote backup client diagnostics redact static credentials');
+unlink($integrationRoot.'/config/backup-remote.php');
 foreach(['verification.php','media-scan.php','creator-video-scan.php','payment-adapter.php'] as $privateConfig){
     if(file_exists($integrationRoot.'/config/'.$privateConfig))unlink($integrationRoot.'/config/'.$privateConfig);
 }

@@ -22,6 +22,6 @@ Apply the latest additive migrations in **Admin → Setup** after a verified bac
 
 ## Operations
 
-Retain encrypted offsite backups and exercise a fresh-host restore before release. Follow the source-maintenance, Pro-worker drain, migration journal and partial-DDL procedures; never delete or hand-edit recovery markers. Verify both detached signatures and checksums before evaluating a source/upgrade set. Incident response requires hosting-edge containment and independent reopen approval, not only application maintenance mode.
+Retain encrypted offsite backups and exercise a fresh-host restore before release. The optional [S3-compatible remote vault](REMOTE_BACKUP_VAULT.md) performs a verified upload/download round trip but still requires an approved provider, monitoring and an independent restore drill. Follow the source-maintenance, Pro-worker drain, migration journal and partial-DDL procedures; never delete or hand-edit recovery markers. Verify both detached signatures and checksums before evaluating a source/upgrade set. Incident response requires hosting-edge containment and independent reopen approval, not only application maintenance mode.
 
 Provider integrations remain default-off. Do not enable payments, identity/age/consent verification, scanning, email, storage, downloads or video delivery until the selected provider contract permits the content and the exact adapter has real sandbox/host evidence. Consult `docs/RELEASE_GATES.md` before any launch decision.

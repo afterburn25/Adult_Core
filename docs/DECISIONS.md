@@ -1,3 +1,11 @@
+## Decision: verify remote backup bytes after provider completion — 2026-12-04
+
+An S3 success status, multipart ETag or object metadata does not prove that an Adult Core archive is recoverable. Remote backup therefore begins with deep local archive verification, uploads through a conditional site-scoped mutex, then downloads the entire completed object into a new owner-private file and repeats authentication, per-file checksums, signed installation identity and exact archive SHA-256 comparison. Rotation begins only after that round trip. Older objects count toward retention only when they also verify for the same backup-key-scoped installation; corrupt or unreadable records are preserved.
+
+The object prefix uses an opaque HMAC binding rather than a hostname or raw application key. Fetch derives that binding locally and publishes only a fully verified named archive. This is intentionally more network-intensive than trusting provider metadata. Disposable MinIO establishes S3 protocol interoperability but cannot replace owner provider selection, real-host scheduling/monitoring, versioning and object-lock policy review, independent isolated restoration or Gate 9 acceptance.
+
+---
+
 ## Decision: use one canonical signed billing ingress and retain the one-shot cancellation handoff — 2026-12-04
 
 An approved processor adapter must translate official provider evidence into a small stable Adult Core contract without making browser input or provider-specific payloads authoritative. The installed application therefore accepts exact HMAC-authenticated canonical purchase/subscription registration and lifecycle events through one default-off HTTPS endpoint. Event receipt and ledger projection commit in the same transaction; registration precedes fulfillment; immutable amount, currency, period and payment ownership are rechecked; conflicting replay and terminal reversal remain fail-closed. Redacted responses distinguish unauthenticated rejection (`401`), authenticated semantic conflict (`409`) and retryable local processing unavailability (`503`) without disclosing which identity or ledger check failed.
@@ -8,7 +16,7 @@ Outbound member cancellation keeps the existing internal reservation/reconciliat
 
 ## Decision: upgrade carries only an exact installed operator allowlist — 2026-12-04
 
-The core runtime-upgrade trees remain `VERSION`, `src/**`, `public/**` and `config/editions/**`, but beta.2 Pro worker operation also depends on executable entrypoints and systemd templates outside those trees. Excluding them made a full installation complete while leaving a preserved beta.1 upgrade unable to receive the new alert and deployment/rollback commands. The upgrade therefore admits exactly four installed worker commands and two unit templates. It does not admit a `scripts/**` or `examples/**` wildcard; build, signing, verification, test and general maintainer assets remain full-package-only. The selected bytes are still derived from and checked against the independently signed universal source inventory.
+The core runtime-upgrade trees remain `VERSION`, `src/**`, `public/**` and `config/editions/**`, but beta.2 Pro worker operation and Lite/Pro remote recovery also depend on executable entrypoints and systemd templates outside those trees. Excluding them made a full installation complete while leaving a preserved beta.1 upgrade unable to receive the new alert, deployment/rollback or remote backup commands. The upgrade therefore admits exactly four installed worker commands, two remote-backup commands and two unit templates. It does not admit a `scripts/**` or `examples/**` wildcard; build, signing, verification, test and general maintainer assets remain full-package-only. The selected bytes are still derived from and checked against the independently signed universal source inventory.
 
 This fixes distribution reachability only. It does not provide automatic activation, prove predecessor/database compatibility, authorize deployment or close Gate 6/Gate 9.
 

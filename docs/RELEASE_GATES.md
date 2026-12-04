@@ -1,3 +1,9 @@
+## Gate 9 encrypted remote backup vault implemented; real-host recovery acceptance absent — 2026-12-04
+
+Lite and Pro installations now have a default-off S3-compatible vault for already encrypted `.acfull` archives. It performs public-HTTPS SigV4 transport, conditional site-scoped locking, multipart upload, complete-object retrieval and cryptographic/semantic re-verification before verified same-site rotation; a separate command retrieves and verifies an exact named archive for empty-target recovery. Site Health reports only redacted local configuration/runtime readiness. Disposable MinIO protocol acceptance is not an owner-approved offsite provider, real cPanel/VPS schedule, independent recovery drill, RPO/RTO result, immutable retention review, monitoring evidence or security/legal signoff. Gate 9 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 4 canonical adapter ingress implemented; processor acceptance absent — 2026-12-04
 
 The installed application now exposes a default-off HTTPS/HMAC billing route for a separately reviewed official adapter. Strict canonical events atomically bind pending purchase, subscription and invoice registrations to the existing verified event/payment-identity ledgers, then project exact confirmations, failures, refunds, chargebacks and cancellation semantics. Conflicting replays, out-of-order events, amount/currency mismatches and identity reuse fail closed; Site Health discloses no configured provider or secret. There is still no owner-approved processor, hosted checkout, official provider signature translator, real sandbox or settlement/reconciliation evidence, real-host financial exercise or independent signoff. Gate 4 and all ten commercial gates remain OPEN.

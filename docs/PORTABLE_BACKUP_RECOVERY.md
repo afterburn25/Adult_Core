@@ -1,6 +1,6 @@
 ## New in 0.8.9 — verify/copy and coordinated maintenance
 
-The existing archive format and this empty-target restore command are unchanged. Optional read-only `scripts/verify-backup.php`, `scripts/ship-backup.php` and coordinated `scripts/backup-job.php` are described in [Backup Operations](BACKUP_OPERATIONS.md). A private vault path is **not** proof of offsite replication. Pause in-flight writes and Pro workers at the host before running the job; the new fail-closed maintenance marker only blocks new HTTP requests. Always rehearse a full isolated restore.
+The existing archive format and this empty-target restore command are unchanged. Optional read-only `scripts/verify-backup.php`, filesystem `scripts/ship-backup.php`, S3-compatible `scripts/ship-backup-s3.php` / `scripts/fetch-backup-s3.php`, and coordinated `scripts/backup-job.php` are described in [Backup Operations](BACKUP_OPERATIONS.md) and [Remote Backup Vault](REMOTE_BACKUP_VAULT.md). A local vault path is **not** proof of offsite replication, while a successful provider round trip is not proof of recoverability until an isolated restore drill passes. Pause in-flight writes and Pro workers at the host before creating the archive; the fail-closed maintenance marker only blocks new HTTP requests.
 
 ---
 
@@ -62,4 +62,4 @@ Restore binds the database row import to the exact authenticated archive fingerp
 
 - Local: `php tests/backup_tests.php` and the existing test suites (archive cryptography, tampering/truncation/replay and unsafe-path handling).
 - Disposable MySQL CI: `php tests/mysql_backup_restore.php` creates a throwaway site, migrates page/design/member data, stores private photos, exports, rejects wrong-key/truncated restores, restores to a fresh target, compares exact private bytes and data, rejects a second restore, and requires manual installer deletion. This does **not** touch a real site.
-- **Still open:** independent operator drill on cPanel/shared hosting and a Pro VPS, remote offsite storage and rotation/retention, real large media sets, high-availability write quiescence, binlog/PITR, security review, application source/package restore across upgrades and disaster recovery RTO/RPO guarantees. These are required before a production 1.0 claim.
+- **Still open:** independent operator drill on cPanel/shared hosting and a Pro VPS, owner-approved remote provider configuration and monitored rotation/retention, real large media sets, high-availability write quiescence, binlog/PITR, security review, application source/package restore across upgrades and disaster recovery RTO/RPO guarantees. These are required before a production 1.0 claim.

@@ -13,7 +13,7 @@ use ZipArchive;
  * This artifact is never an installer and never contains customer-owned
  * configuration, packages, themes, storage, tests or general maintainer
  * tooling. It contains only the exact signed runtime selection, including a
- * narrow allowlist of installed Pro worker operator entrypoints.
+ * narrow allowlist of installed Pro worker and remote-recovery entrypoints.
  */
 final class UpgradeArchive
 {
