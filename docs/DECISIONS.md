@@ -1,3 +1,11 @@
+## Decision: membership plans are disabled provider-neutral drafts — 2026-12-04
+
+A guided monetization interface must not turn unverified administrator input into payment or content authority. The membership wizard therefore persists only bounded descriptive configuration in the installed database and atomically creates the associated tier with `is_active=0`. Price uses integer minor units; free, monthly, annual and fixed-duration modes have strict renewal compatibility. Benefits and descriptions are data, never executable markup.
+
+The wizard does not write memberships, provider billing ledgers or entitlements, and cannot activate checkout, confirm a payment, assign content or change existing customer state. The only represented access policy is explicit tier assignment, after which every existing age, consent, moderation, verified-provider and delivery authorization check remains mandatory. Installed disposable browser evidence is implementation acceptance, not processor, real-host, legal or commercial-gate acceptance.
+
+---
+
 ## Decision: content operations is a projection, never publication authority — 2026-12-04
 
 A searchable administrator library is useful only if it does not become a shortcut around the exact-media safety model. `/admin/content` therefore performs bounded reads from the installed authoritative ledgers, returns at most 24 descending-ID records and supports only canonical server-side filters. The SELECT list excludes private storage/input/output keys, provider references, evidence documents, manifests, paths, credentials and bytes. Counts and retained presentation revisions are operational context, not approval or readiness claims.

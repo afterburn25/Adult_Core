@@ -1,3 +1,9 @@
+## Beta.11 guided membership plan handoff — 2026-12-04
+
+Branch `feat/beta11-membership-wizard` adds `TierPlanDrafts` and a four-step `/admin/tiers?view=wizard` workflow. The normalized v1 draft stores name, description, up to 12 benefits, provider-neutral display price in integer minor units, duration and renewal metadata under a private `ac_settings` key; the associated `ac_membership_tiers` row is inserted atomically with `is_active=0`. Rendering escapes all customer text, the browser review uses `textContent`, and only active owner/admin records can persist. No `ac_memberships` or billing lifecycle row is created or modified. Focused unit, syntax and UI tests pass locally. Run disposable MySQL/MariaDB `mysql_http_auth.py`, authenticated Chromium, full PHP suite, review and Actions before merge; real processor/provider acceptance and all commercial gates remain open.
+
+---
+
 ## Advanced content management handoff — 2026-12-04
 
 Branch `feat/beta10-advanced-content-management` starts from beta.7 main `fa00b32dbb0dc1ac1064d265d97622191f39c1d0`. It adds `/admin/content`, a moderator-authorized GET-only catalog over existing `ac_content`/media/safety/creator/video ledgers. Search and canonical filters are bounded, continuation is keyset-based, and the query never selects private storage keys, provider references, evidence or media bytes. The responsive cards report only generic retained state and link to existing authoritative moderation routes. Focused PHP/syntax checks pass locally; Windows cannot run the Unix symlink suite or disposable MySQL/Chromium acceptance. Require Linux MySQL 8/MariaDB 10.11 installed HTTP, authenticated 320/1280 px Chromium and private `adult-core-beta10-content-library-{mobile,desktop}.png` evidence before merge. Categories/tags, collections, scheduling and bulk metadata remain separate work; scheduling must revalidate all publication gates when it executes. No gate is closed.

@@ -1,3 +1,12 @@
+## Guided membership creation wizard — 2026-12-04
+
+- Added a responsive four-step administrator wizard for plan identity, benefits, price/duration, renewal behavior and final safe-state review.
+- Persisted versioned provider-neutral plan drafts in the existing installed database while atomically creating the associated tier with `is_active=0`.
+- Added free, monthly, annual and fixed-duration validation using integer minor units, bounded text/list fields and explicit compatibility rules for renewal behavior.
+- Extended focused unit, disposable installed HTTP and authenticated Chromium coverage, including a private screenshot artifact. The wizard cannot create checkout, record payment, grant entitlement or close a commercial gate.
+
+---
+
 ## 2026-12-04 — beta.10 advanced content operations increment
 
 - Added an authenticated, GET-only `/admin/content` library for owners,
