@@ -76,7 +76,7 @@ The install mode refuses any existing service or timer rather than overwriting a
 
 ### Updating managed units
 
-`update` replaces only a pair of regular root-owned mode-0644 units carrying the exact Adult Core managed marker. It requires the timer to be disabled and inactive, the service to be inactive, and the application lifecycle to report a valid requested drain with local worker quiescence. It backs up both original units in a root-only temporary directory, installs and validates the newly rendered bytes, reloads systemd, and deliberately leaves both the timer and application drain stopped. Any failure restores both original units; if that rollback itself is incomplete, the original root-only files are retained and their exact temporary path is reported.
+`update` replaces only a pair of regular root-owned mode-0644 units carrying the exact Adult Core managed marker. It requires the timer to be disabled and inactive, the service to be inactive, and the application lifecycle to report a valid requested drain with local worker quiescence. Before either installed byte changes, it writes the exact prior pair plus bounded app-root/service-identity/SHA-256 metadata to `/var/lib/adult-core/creator-video-systemd-rollback-v1`, with root-only directory/file modes and explicit file/directory sync. An existing, linked, altered, incomplete or extra snapshot blocks another install/update. The command also keeps invocation-local originals, installs and validates the newly rendered bytes, reloads systemd, and deliberately leaves both the timer and application drain stopped. Any failure restores both original units and preserves the durable snapshot; if the immediate rollback itself is incomplete, its additional root-only temporary path is reported.
 
 Use this order during a controlled package/unit update:
 
@@ -94,9 +94,34 @@ sudo bash scripts/deploy-creator-video-systemd.sh \
   --mode=verify --app-root=/srv/adult-core \
   --service-user=adult-core --service-group=adult-core
 php scripts/creator-video-worker-lifecycle.php --resume
+
+# After the delayed poll, inspect the journal and Admin → Video processing.
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=verify --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=finalize-update --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
 ```
 
-After resume and the delayed first poll, inspect the journal/administrator heartbeat and run `--mode=verify` again. If any precondition fails, preserve the units and drain evidence; do not bypass the check with manual deletion or marker editing.
+`verify` reports `rollback_snapshot_pending=true` while authenticated prior-unit custody exists. `finalize-update` refuses until the current reviewed templates are exact, the timer is enabled/active, lifecycle status is safe and the drain marker has been removed. Run it only after the delayed poll, journal and administrator heartbeat are satisfactory. If any precondition fails, preserve the units, snapshot and drain evidence; do not bypass the check with manual deletion or marker editing.
+
+To restore the prior pair before finalization, disable supervision and request/poll the application drain exactly as for an update, then run:
+
+```sh
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=rollback-update --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+
+# The restored pair remains disabled and the application remains drained.
+sudo systemctl enable --now adult-core-creator-video.timer
+sudo bash scripts/deploy-creator-video-systemd.sh \
+  --mode=verify --app-root=/srv/adult-core \
+  --service-user=adult-core --service-group=adult-core
+php scripts/creator-video-worker-lifecycle.php --resume
+```
+
+Rollback authenticates the complete fixed snapshot, restores both units, reloads systemd, verifies exact bytes/load state and retires custody only after success. If an interrupted update already restored the old bytes, the same command revalidates that state before retiring the snapshot. It never starts supervision or removes the application drain.
 
 After two minutes, require a successful local heartbeat at **Admin → Video processing**, inspect `journalctl -u adult-core-creator-video.service`, and run `--mode=verify` again. The command deliberately prints `production_ready=false` and `external_acceptance_required=true`; root execution and a green local result are not independent acceptance.
 

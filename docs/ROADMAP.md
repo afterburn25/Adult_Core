@@ -4,6 +4,12 @@ Package the substantial post-beta.1 implementation as one signed universal insta
 
 ---
 
+## Durable creator-video systemd update rollback — development
+
+The packaged Pro worker deployment command now retains the exact pre-update service/timer pair under fixed root-only `/var/lib/adult-core` custody before replacing either installed unit. Snapshot metadata binds the canonical application root, service identity and SHA-256 digests; changed, linked, incomplete or unexpected custody fails closed. A separate `rollback-update` action requires the timer/service stopped and the authenticated application drain locally quiescent before restoring and revalidating the prior bytes. A successful update keeps its snapshot until an active exact-template verification, application resume and explicit `finalize-update`. Interrupted update rollback still restores from the invocation-local copies while preserving durable recovery material. Real VPS execution, forced-crash and power-loss drills, external/database writer quiescence, supervisor journal/heartbeat review and independent acceptance remain required; Gate 6 and all ten gates remain OPEN.
+
+---
+
 ## MFA-bound privileged password recovery — development
 
 The installed `/admin/security` page lets active privileged operators rotate their own password after proving the current one. The new `/admin/recover` path handles a forgotten password only for an active owner, administrator or moderator with pre-enrolled MFA. A 30-minute emailed token and current TOTP or one unused recovery code are both required; the password hash, factor consumption, private audit, token removal and session epoch change transactionally. Neutral responses, CSRF, cooldown and rate limits are preserved. Real provider delivery, no-factor offline owner recovery, real-host exercise, accessibility acceptance and independent security review remain open; Gate 8 and all ten commercial gates remain OPEN.
@@ -36,7 +42,7 @@ The authenticated package manager now links every compatible installed signed CS
 
 ## Drained creator-video systemd unit update — development
 
-The next Gate 6 increment extends the packaged deployment command with a bounded managed-unit update. Only the recognized root-owned pair can change, and only after the timer is disabled/inactive, the service is inactive and the authenticated application drain is locally quiesced. Both originals are kept for interruption rollback; replacements are revalidated/reloaded; timer enablement and application resume remain explicit separate steps. Real-VPS execution, failure/power-loss drills, durable post-success rollback, external/database quiescence and independent review remain required.
+The packaged deployment command performs a bounded managed-unit update. Only the recognized root-owned pair can change, and only after the timer is disabled/inactive, the service is inactive and the authenticated application drain is locally quiesced. Both originals are kept for interruption rollback and in durable post-success custody; replacements are revalidated/reloaded; timer enablement, application resume and rollback finalization remain explicit separate steps. Real-VPS execution, forced-failure/power-loss drills, external/database quiescence and independent review remain required.
 
 ---
 

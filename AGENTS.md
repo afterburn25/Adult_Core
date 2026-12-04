@@ -1,3 +1,9 @@
+## Current Gate 6 durable Pro worker unit rollback boundary — 2026-12-04
+
+Managed creator-video systemd updates must preserve one fixed root-owned mode-0700 rollback directory outside the application tree before replacing either unit. Keep the exact three-file inventory, mode-0600 prior service/timer/metadata, canonical app-root and service-identity binding, SHA-256 checks, fsync ordering and refusal to overwrite unresolved custody. `rollback-update` may restore only the authenticated prior pair while recognized current units, timer/service inactivity and a valid locally quiesced application drain all hold. `finalize-update` may retire custody only when exact current templates are enabled/active and the application drain is removed. Never auto-resume, auto-enable after update/rollback, accept links/extra files, treat local drain as database/remote quiescence or claim real-VPS/power-loss acceptance. Gate 6 and all ten gates remain open.
+
+---
+
 ## Current 1.0.0-beta.2 private staging boundary — 2026-12-03
 
 The current source candidate is the private `1.0.0-beta.2` successor to the preserved `1.0.0-beta.1` release. Preserve one universal Lite/Pro installation ZIP, one authenticated runtime-only upgrade ZIP, the six existing license contracts, exact-main provenance, detached signatures, checksums, signed open-gate evidence and owner-only unpublished draft creation. Export the two ZIPs and public verification files as finite-retention Actions artifacts only after the uploaded draft bytes have been fetched back and reverified. Never rebuild, modify, replace or delete the beta.1 release or its exporter. This beta.2 candidate does not authorize production deployment, live commerce or public publication, and all ten commercial gates remain open pending genuine external acceptance.

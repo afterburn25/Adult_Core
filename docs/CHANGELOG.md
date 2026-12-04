@@ -1,3 +1,11 @@
+## Durable Pro worker systemd update rollback — 2026-12-04
+
+- Added a fixed root-only, fsynced pre-update service/timer snapshot whose metadata binds the exact application root, service account/group and both SHA-256 digests; unresolved, linked, altered or extra state blocks another install/update.
+- Added explicit drained `rollback-update` restoration with exact-byte/systemd verification and active-template `finalize-update` retirement only after supervision is running and the application drain is removed. Interrupted updates retain the durable snapshot in addition to invocation-local automatic rollback.
+- Extended the deployment contract, operator procedure, release matrix description and source-line-ending custody. No owner-approved VPS was changed and no crash/power-loss, independent quiescence, load or external acceptance is claimed; Gate 6 and all ten commercial gates remain open.
+
+---
+
 ## MFA-bound privileged forgotten-password recovery — 2026-12-03
 
 - Added neutral `/admin/recover` browser requests for active privileged accounts with pre-enrolled MFA, fixed-origin 30-minute email links, five-minute resend cooldown and separate rate limiting.
