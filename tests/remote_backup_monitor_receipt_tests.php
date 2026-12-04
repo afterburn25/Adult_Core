@@ -36,6 +36,17 @@ try{
     $check($health['pass']===true&&!str_contains($rendered,$result['archive'])
         &&!str_contains($rendered,$result['sha256'])&&!str_contains($rendered,$tmp),
         'Current health is generic and redacted');
+    $failed=RemoteBackupMonitorReceipt::publishFailure($tmp,2,new DateTimeImmutable('2026-12-04T01:01:00Z'));
+    $failedRaw=json_encode($failed,JSON_THROW_ON_ERROR);
+    $check(array_keys($failed)===['schema','status','checked_at','max_age_hours','mac']
+        &&$failed['status']==='failure'&&!str_contains($failedRaw,$result['archive'])
+        &&!str_contains($failedRaw,$result['sha256'])&&!str_contains($failedRaw,$tmp)
+        &&RemoteBackupMonitorReceipt::health($tmp,new DateTimeImmutable('2026-12-04T01:01:01Z'))['pass']===false,
+        'Later failure immediately replaces success with generic authenticated state');
+    $recovered=$result;$recovered['age_seconds']=3720;
+    RemoteBackupMonitorReceipt::publish($tmp,$recovered,2,new DateTimeImmutable('2026-12-04T01:02:00Z'));
+    $check(RemoteBackupMonitorReceipt::health($tmp,new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']===true,
+        'Later fully verified success recovers health after failure');
     $check(RemoteBackupMonitorReceipt::health($tmp,new DateTimeImmutable('2026-12-04T03:00:01Z'))['pass']===false,
         'Recorded threshold expires archive and check evidence');
     $check(RemoteBackupMonitorReceipt::health($tmp,new DateTimeImmutable('2026-12-03T23:00:00Z'))['pass']===false,
@@ -53,11 +64,26 @@ try{
     $check($replacement['checked_at']==='2026-12-04T01:01:00Z'
         &&RemoteBackupMonitorReceipt::inspect($tmp)===$replacement,'Atomic replacement publishes and rereads exact new record');
     $reject(static fn()=>RemoteBackupMonitorReceipt::publish($tmp,$result,0),'zero maximum age');
+    $reject(static fn()=>RemoteBackupMonitorReceipt::publishFailure($tmp,0),'zero failure maximum age');
     $wrongAge=$result;$wrongAge['age_seconds']=1;
     $reject(static fn()=>RemoteBackupMonitorReceipt::publish($tmp,$wrongAge,2,new DateTimeImmutable('2026-12-04T01:00:00Z')),
         'freshness result detached from authenticated archive time');
     $invalid=$result;$invalid['archive']='../escape.acfull';
     $reject(static fn()=>RemoteBackupMonitorReceipt::publish($tmp,$invalid,2),'unsafe archive identity');
+    $legacy=['schema'=>'adult-core-remote-backup-monitor-v1','archive'=>$result['archive'],
+        'sha256'=>$result['sha256'],'archive_created_at'=>$result['created_at'],
+        'checked_at'=>'2026-12-04T01:01:00Z','max_age_hours'=>2,
+        'recognized_objects'=>$result['recognized_objects']];
+    $legacy['mac']=hash_hmac('sha256',$legacy['schema']."\n".json_encode($legacy,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+        (string)hex2bin($appKey));
+    file_put_contents($path,json_encode($legacy,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n");chmod($path,0600);
+    $check(RemoteBackupMonitorReceipt::inspect($tmp)===$legacy
+        &&RemoteBackupMonitorReceipt::health($tmp,new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']===true,
+        'Existing v1 success receipt remains readable across runtime upgrade');
+    $beforeMissingKey=(string)file_get_contents($path);unlink($tmp.'/config/app-key.php');
+    $reject(static fn()=>RemoteBackupMonitorReceipt::publishFailure($tmp,2),'unavailable installation identity');
+    $check(file_get_contents($path)===$beforeMissingKey,'Identity failure cannot replace existing monitor state');
+    file_put_contents($tmp.'/config/app-key.php',"<?php return '$appKey';\n");chmod($tmp.'/config/app-key.php',0600);
     unlink($path);
     $check(RemoteBackupMonitorReceipt::inspect($tmp)===null
         &&RemoteBackupMonitorReceipt::health($tmp)['pass']===false,'Missing receipt remains an explicit local failure');

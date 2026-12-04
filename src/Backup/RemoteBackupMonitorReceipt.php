@@ -7,11 +7,12 @@ namespace AdultCore\Backup;
 use RuntimeException;
 use Throwable;
 
-/** Installation-authenticated local evidence of the last successful deep remote check. */
+/** Installation-authenticated local state of the last attempted deep remote check. */
 final class RemoteBackupMonitorReceipt
 {
     private const FILE='.remote-backup-monitor.json';
-    private const SCHEMA='adult-core-remote-backup-monitor-v1';
+    private const SCHEMA='adult-core-remote-backup-monitor-v2';
+    private const LEGACY_SCHEMA='adult-core-remote-backup-monitor-v1';
     private const MAX_BYTES=2048;
     private const ARCHIVE='/^adult-core-\d{8}T\d{6}Z(?:\.\d{6})?-[a-f0-9]{12}\.acfull$/D';
 
@@ -27,7 +28,7 @@ final class RemoteBackupMonitorReceipt
             ||$result['recognized_objects']<1||$result['recognized_objects']>5000
             ||$maxAgeHours<1||$maxAgeHours>8760)
             throw new RuntimeException('Remote backup monitor result cannot be recorded.');
-        $root=self::root($installedRoot);$storage=$root.'/storage';$parent=self::privateStorage($storage);
+        $root=self::root($installedRoot);
         $now??=new \DateTimeImmutable('now',new \DateTimeZone('UTC'));
         $archiveTime=\DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:sP',$result['created_at']);
         if($archiveTime===false)throw new RuntimeException('Remote backup monitor result timestamp is invalid.');
@@ -35,11 +36,32 @@ final class RemoteBackupMonitorReceipt
         if($calculatedAge < -300||$calculatedAge>$maxAgeHours*3600
             ||abs(max(0,$calculatedAge)-$result['age_seconds'])>300)
             throw new RuntimeException('Remote backup monitor result freshness cannot be recorded.');
-        $record=['schema'=>self::SCHEMA,'archive'=>$result['archive'],'sha256'=>$result['sha256'],
+        $record=['schema'=>self::SCHEMA,'status'=>'success','archive'=>$result['archive'],'sha256'=>$result['sha256'],
             'archive_created_at'=>$result['created_at'],
             'checked_at'=>$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'max_age_hours'=>$maxAgeHours,'recognized_objects'=>$result['recognized_objects']];
-        $record['mac']=self::mac($root,$record);
+        return self::persist($root,$record);
+    }
+
+    /** Record only that a fully attempted remote check failed; never persist provider error details. @return array<string,mixed> */
+    public static function publishFailure(string $installedRoot,int $maxAgeHours,
+        ?\DateTimeImmutable $now=null):array
+    {
+        if($maxAgeHours<1||$maxAgeHours>8760)
+            throw new RuntimeException('Remote backup monitor failure cannot be recorded.');
+        $root=self::root($installedRoot);
+        $now??=new \DateTimeImmutable('now',new \DateTimeZone('UTC'));
+        $record=['schema'=>self::SCHEMA,'status'=>'failure',
+            'checked_at'=>$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
+            'max_age_hours'=>$maxAgeHours];
+        return self::persist($root,$record);
+    }
+
+    /** @param array<string,mixed> $record @return array<string,mixed> */
+    private static function persist(string $root,array $record):array
+    {
+        $storage=$root.'/storage';$parent=self::privateStorage($storage);
+        $record['mac']=self::mac($root,$record,self::SCHEMA);
         $raw=json_encode($record,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
         if(strlen($raw)>self::MAX_BYTES)throw new RuntimeException('Remote backup monitor receipt is too large.');
         $path=$storage.'/'.self::FILE;$previous=self::safeExisting($path);
@@ -107,17 +129,24 @@ final class RemoteBackupMonitorReceipt
         }
         try{$record=json_decode($raw,true,8,JSON_THROW_ON_ERROR);}
         catch(\JsonException $error){throw new RuntimeException('Remote backup monitor receipt is malformed.',0,$error);}
-        if(!is_array($record)||array_is_list($record)||array_keys($record)!==[
-            'schema','archive','sha256','archive_created_at','checked_at','max_age_hours','recognized_objects','mac'
-        ]||$record['schema']!==self::SCHEMA||!is_string($record['archive'])
-            ||preg_match(self::ARCHIVE,$record['archive'])!==1||!is_string($record['sha256'])
-            ||preg_match('/^[a-f0-9]{64}$/D',$record['sha256'])!==1
-            ||!self::archiveTimestamp($record['archive_created_at'])||!self::checkedTimestamp($record['checked_at'])
-            ||!is_int($record['max_age_hours'])||$record['max_age_hours']<1||$record['max_age_hours']>8760
-            ||!is_int($record['recognized_objects'])||$record['recognized_objects']<1
-            ||$record['recognized_objects']>5000||!is_string($record['mac'])
-            ||preg_match('/^[a-f0-9]{64}$/D',$record['mac'])!==1
-            ||!hash_equals($record['mac'],self::mac($root,array_slice($record,0,-1,true))))
+        $schema=is_array($record)&&is_string($record['schema']??null)?$record['schema']:'';
+        $legacy=$schema===self::LEGACY_SCHEMA;
+        $success=$legacy||($schema===self::SCHEMA&&($record['status']??null)==='success');
+        $failure=$schema===self::SCHEMA&&($record['status']??null)==='failure';
+        $expected=$legacy
+            ?['schema','archive','sha256','archive_created_at','checked_at','max_age_hours','recognized_objects','mac']
+            :($success
+                ?['schema','status','archive','sha256','archive_created_at','checked_at','max_age_hours','recognized_objects','mac']
+                :['schema','status','checked_at','max_age_hours','mac']);
+        if(!is_array($record)||array_is_list($record)||(!$success&&!$failure)||array_keys($record)!==$expected
+            ||!self::checkedTimestamp($record['checked_at'])||!is_int($record['max_age_hours'])
+            ||$record['max_age_hours']<1||$record['max_age_hours']>8760
+            ||($success&&(!is_string($record['archive'])||preg_match(self::ARCHIVE,$record['archive'])!==1
+                ||!is_string($record['sha256'])||preg_match('/^[a-f0-9]{64}$/D',$record['sha256'])!==1
+                ||!self::archiveTimestamp($record['archive_created_at'])||!is_int($record['recognized_objects'])
+                ||$record['recognized_objects']<1||$record['recognized_objects']>5000))
+            ||!is_string($record['mac'])||preg_match('/^[a-f0-9]{64}$/D',$record['mac'])!==1
+            ||!hash_equals($record['mac'],self::mac($root,array_slice($record,0,-1,true),$schema)))
             throw new RuntimeException('Remote backup monitor receipt authentication failed.');
         return $record;
     }
@@ -129,6 +158,7 @@ final class RemoteBackupMonitorReceipt
         try{
             $record=self::inspect($installedRoot);
             if(!is_array($record))return $failure;
+            if(($record['status']??'success')!=='success')return $failure;
             $archive=\DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:sP',$record['archive_created_at']);
             $checked=\DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z',$record['checked_at'],new \DateTimeZone('UTC'));
             if($archive===false||$checked===false)return $failure;
@@ -184,14 +214,22 @@ final class RemoteBackupMonitorReceipt
     }
 
     /** @param array<string,mixed> $record */
-    private static function mac(string $root,array $record):string
+    private static function mac(string $root,array $record,string $schema):string
     {
-        $key=require $root.'/config/app-key.php';
+        $path=$root.'/config/app-key.php';clearstatcache(true,$path);$before=@lstat($path);
+        if(!self::privateFile($before)||is_link($path))
+            throw new RuntimeException('Remote backup monitor receipt key is unavailable.');
+        $key=@require $path;
+        clearstatcache(true,$path);$after=@lstat($path);
+        if(!self::privateFile($after)||!self::sameExisting($before,$after)||is_link($path))
+            throw new RuntimeException('Remote backup monitor receipt key changed during use.');
         if(!is_string($key)||preg_match('/^[a-f0-9]{64}$/D',$key)!==1)
             throw new RuntimeException('Remote backup monitor receipt key is unavailable.');
         $binary=hex2bin($key);
         if(!is_string($binary))throw new RuntimeException('Remote backup monitor receipt key is invalid.');
-        return hash_hmac('sha256',self::SCHEMA."\n".json_encode($record,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),$binary);
+        if(!in_array($schema,[self::SCHEMA,self::LEGACY_SCHEMA],true))
+            throw new RuntimeException('Remote backup monitor receipt schema is invalid.');
+        return hash_hmac('sha256',$schema."\n".json_encode($record,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),$binary);
     }
 
     private static function archiveTimestamp(mixed $value):bool
