@@ -36,8 +36,16 @@ final class MemberLibrary
      *
      * @return array{items:list<array{id:int,title:string,visibility:string}>,next:?int}
      */
-    public function page(int $memberId, ?int $before = null, int $limit = 24): array
+    public function page(
+        int $memberId,
+        ?int $before = null,
+        int $limit = 24,
+        ?string $search = null,
+        string $access = 'all'
+    ): array
     {
+        $search=self::searchTerm($search);
+        $access=self::accessFilter($access,$this->allowVerifiedPurchases);
         if ($memberId < 1 || ($before !== null && $before < 1) || $limit < 1 || $limit > 50) {
             throw new RuntimeException('Invalid private library request.');
         }
@@ -55,13 +63,32 @@ final class MemberLibrary
         $scanned = 0;
         while ($scanned < 5000 && count($visible) <= $limit) {
             $batch = min(250, 5000 - $scanned);
-            $sql = "SELECT id,title,visibility FROM ac_content
+            $visibilitySql=match($access){
+                'members'=>"'members'",
+                'paid'=>"'paid'",
+                'purchase'=>"'purchase'",
+                default=>"'members','paid'".($this->allowVerifiedPurchases?",'purchase'":""),
+            };
+            $parameters=[];
+            $sql = "SELECT id,title,visibility";
+            if ($search !== null) {
+                // Compute a parameterized match flag without filtering the SQL
+                // result set. The original 5,000-candidate budget therefore
+                // remains real even for a rare or absent title, and the flag
+                // is considered only after entitlement succeeds below.
+                $sql .= ",LOCATE(LOWER(?),LOWER(title)) AS search_match";
+                $parameters[]=$search;
+            }
+            $sql .= " FROM ac_content
                 WHERE status='published' AND review_status='approved'
-                  AND visibility IN ('members','paid'".($this->allowVerifiedPurchases?",'purchase'":"").")";
-            if ($cursor !== null) $sql .= " AND id < ?";
+                  AND visibility IN (".$visibilitySql.")";
+            if ($cursor !== null) {
+                $sql .= " AND id < ?";
+                $parameters[]=$cursor;
+            }
             $sql .= " ORDER BY id DESC LIMIT " . $batch;
             $stmt = $this->pdo->prepare($sql);
-            $stmt->execute($cursor === null ? [] : [$cursor]);
+            $stmt->execute($parameters);
             $seen = 0;
             while (($row = $stmt->fetch(PDO::FETCH_ASSOC)) !== false) {
                 $seen++;
@@ -75,6 +102,7 @@ final class MemberLibrary
                     || !$gate->canView($memberId, $id)) {
                     continue;
                 }
+                if($search!==null&&(int)($row['search_match']??0)<1)continue;
                 $visible[] = ['id'=>$id, 'title'=>$title, 'visibility'=>$visibility];
                 if (count($visible) > $limit) break;
             }
@@ -88,6 +116,37 @@ final class MemberLibrary
             if ($next !== null && $next < 1) throw new RuntimeException('Invalid private library result.');
         }
         return ['items'=>$visible, 'next'=>$next];
+    }
+
+    /**
+     * Normalize a browser-supplied title search without reflecting malformed
+     * bytes or control characters. Null/blank means no title filter.
+     */
+    public static function searchTerm(mixed $value):?string
+    {
+        if($value===null)return null;
+        if(!is_string($value))throw new RuntimeException('Invalid private library search.');
+        if(preg_match('/[\x00-\x08\x0A-\x1F\x7F]/D',$value)===1){
+            throw new RuntimeException('Invalid private library search.');
+        }
+        $value=trim($value);
+        if($value==='')return null;
+        $value=preg_replace('/[ \t]+/u',' ',$value);
+        if(!is_string($value)||preg_match('/^[^\x00-\x1F\x7F]{1,80}$/uD',$value)!==1){
+            throw new RuntimeException('Invalid private library search.');
+        }
+        return $value;
+    }
+
+    /** The filter is presentation-only until every returned row is entitled. */
+    public static function accessFilter(mixed $value,bool $allowVerifiedPurchases=false):string
+    {
+        if($value===null||$value==='')return 'all';
+        if(!is_string($value)||!in_array($value,['all','members','paid','purchase'],true)
+            ||($value==='purchase'&&!$allowVerifiedPurchases)){
+            throw new RuntimeException('Invalid private library filter.');
+        }
+        return $value;
     }
 
     /**
@@ -243,19 +302,47 @@ final class MemberLibrary
         array $visible,
         bool $allowVerifiedPurchases=false,
         ?int $nextBefore=null,
-        bool $olderPage=false
+        bool $olderPage=false,
+        ?string $search=null,
+        string $access='all'
     ): string
     {
+        $search=self::searchTerm($search);
+        $access=self::accessFilter($access,$allowVerifiedPurchases);
         if ($nextBefore !== null && $nextBefore < 1) {
             throw new RuntimeException('Invalid private library cursor.');
         }
-        $out = '<section class="panel"><h2>Your approved library</h2>';
+        $safeSearch=$search===null?'':htmlspecialchars($search,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        $active=$search!==null||$access!=='all';
+        $out='<section class="member-library-discovery" aria-labelledby="member-library-discovery-heading">'
+            .'<div><p class="member-library-kicker">AUTHORIZED CONTENT ONLY</p>'
+            .'<h2 id="member-library-discovery-heading">Find something in your library</h2>'
+            .'<p>Search and organize only titles already available to this signed-in account.</p></div>'
+            .'<form method="get" action="/members/library" role="search" class="member-library-search">'
+            .'<div class="member-library-field"><label for="member-library-query">Search by title</label>'
+            .'<input id="member-library-query" name="q" type="search" maxlength="80" value="'.$safeSearch.'"'
+            .' placeholder="Enter part of a title" autocomplete="off"></div>'
+            .'<div class="member-library-field"><label for="member-library-access">Access type</label>'
+            .'<select id="member-library-access" name="access">'
+            .self::filterOption('all','All authorized content',$access)
+            .self::filterOption('members','Member access',$access)
+            .self::filterOption('paid','Paid membership',$access)
+            .($allowVerifiedPurchases?self::filterOption('purchase','One-time purchases',$access):'')
+            .'</select></div><button class="button-secondary" type="submit">Show results</button>'
+            .($active?'<a class="member-library-clear" href="/members/library">Clear search and filters</a>':'')
+            .'</form></section>';
+        $out.='<section class="panel member-library-results" aria-labelledby="member-library-results-heading">'
+            .'<div class="member-library-results-heading"><h2 id="member-library-results-heading">Your approved library</h2>'
+            .'<p role="status" aria-live="polite">'.self::resultSummary($search,$access).'</p></div>';
         if ($visible === []) {
-            $out .= '<p>'.($olderPage ? 'No older approved content is currently available for this account. '
-                : 'No content is currently available for this account. ')
+            $out .= '<p>'.($active
+                ? 'No approved content matches this search and access filter for this account. '
+                : ($olderPage ? 'No older approved content is currently available for this account. '
+                    : 'No content is currently available for this account. '))
                 . 'Access requires independent age verification, approved consent, '
                 . 'moderation review and any applicable paid membership.</p>';
-            if ($olderPage) $out.='<p><a href="/members/library">Back to newest approved content</a></p>';
+            if ($olderPage) $out.='<p><a href="'.self::libraryUrl(null,$search,$access).'">Back to newest '
+                .($active?'matching':'approved').' content</a></p>';
             return $out.'</section>';
         }
         $out .= '<ul class="member-library">';
@@ -274,13 +361,46 @@ final class MemberLibrary
         $out.='</ul>';
         if ($nextBefore !== null || $olderPage) {
             $out.='<nav class="pagination" aria-label="Private library pages">';
-            if ($olderPage) $out.='<a href="/members/library">Newest approved content</a>';
+            if ($olderPage) $out.='<a href="'.self::libraryUrl(null,$search,$access).'">Newest '
+                .($active?'matching':'approved').' content</a>';
             if ($nextBefore !== null) {
                 if ($olderPage) $out.=' · ';
-                $out.='<a href="/members/library?before='.$nextBefore.'">Older approved content</a>';
+                $out.='<a href="'.self::libraryUrl($nextBefore,$search,$access).'">Older '
+                    .($active?'matching':'approved').' content</a>';
             }
             $out.='</nav>';
         }
         return $out.'</section>';
+    }
+
+    private static function filterOption(string $value,string $label,string $selected):string
+    {
+        return '<option value="'.$value.'"'.($selected===$value?' selected':'').'>'.$label.'</option>';
+    }
+
+    private static function resultSummary(?string $search,string $access):string
+    {
+        $parts=[];
+        if($search!==null)$parts[]='Title contains “'.htmlspecialchars($search,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'”';
+        $accessLabel=match($access){
+            'members'=>'Member access',
+            'paid'=>'Paid membership',
+            'purchase'=>'One-time purchases',
+            default=>null,
+        };
+        if($accessLabel!==null)$parts[]=$accessLabel;
+        return $parts===[]?'Showing newest authorized content.':implode(' · ',$parts).'.';
+    }
+
+    private static function libraryUrl(?int $before,?string $search,string $access):string
+    {
+        $parameters=[];
+        if($search!==null)$parameters['q']=$search;
+        if($access!=='all')$parameters['access']=$access;
+        if($before!==null)$parameters['before']=$before;
+        if($parameters===[])return '/members/library';
+        return '/members/library?'.htmlspecialchars(
+            http_build_query($parameters,'','&',PHP_QUERY_RFC3986),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'
+        );
     }
 }

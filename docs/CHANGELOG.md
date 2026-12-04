@@ -23,6 +23,14 @@
 
 ---
 
+## Authorized member-library discovery — 2026-12-04
+
+- Added bounded title search and access-type organization to the authenticated member library while retaining authorization-first keyset traversal.
+- Search and continuation expose only already-entitled IDs/titles; unavailable candidate titles and counts never enter HTML, and gallery/media routes still reauthorize independently.
+- Added focused renderer/parser coverage, disposable installed HTTP cases and authenticated Chromium mobile/desktop screenshot artifacts. Real-host and independent accessibility/security acceptance remains open; no commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.6 add-on-management staging preparation — 2026-12-04
 
 - Advanced the private candidate after the visual add-on discovery/management milestone.

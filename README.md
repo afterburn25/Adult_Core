@@ -26,6 +26,12 @@ The authenticated administrator sidebar now groups existing tools into Start her
 
 ---
 
+## Private member library discovery — beta.7 development
+
+Signed-in members can search their authorized library by title and organize it by member, paid-membership or independently activated one-time-purchase access. Discovery is server-rendered, bounded and preserved across the existing keyset continuation. It never publishes unavailable titles, IDs or totals: every result still passes the complete current entitlement policy, and every gallery/media request rechecks authorization. Disposable installed Chromium captures private mobile/desktop evidence; real hosting, cross-browser/manual accessibility/security review and Gate 8 acceptance remain outstanding.
+
+---
+
 ## Visual add-on management — beta.6 development
 
 The authenticated `/admin/packages` screen now summarizes installed, active, blocked, theme and configurable packages; supports bounded server-side search plus type/status filters; and visibly distinguishes disabled, configurable and attention-required generations. Direct section navigation keeps installation, update preflight and capability boundaries reachable without changing the existing signed ZIP, license, dependency, CSRF or recent-manager requirements. The disposable installed Chromium path captures the package manager as a short-lived private CI artifact. This is an interface and discovery increment over the existing data-only package lifecycle, not executable browser plug-ins, external provider acceptance, real hosting evidence or a closed commercial gate.

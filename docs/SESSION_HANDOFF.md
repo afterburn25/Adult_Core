@@ -16,6 +16,12 @@ Branch `feat/beta7-admin-guidance` starts from exact beta.6 main and groups the 
 
 ---
 
+## Member library discovery handoff — 2026-12-04
+
+Branch `feat/beta7-member-library-discovery` adds normalized 80-character title search and canonical access-type filters to `/members/library`. `MemberLibrary::page()` computes the parameterized title match inside its existing 5,000-row bounded published-candidate scan, then considers that flag only after `Entitlements::canView()` succeeds; an unavailable row cannot become a result or cursor. The server-rendered controls preserve filter state across authorized keyset continuation, publish no totals, and return neutral empty/error states. Focused member/UI/syntax checks run locally; the disposable MySQL HTTP suite and `mode=member-library` authenticated Chromium path must run on Linux CI and write `adult-core-beta7-member-library-{mobile,desktop}.png` to the existing private browser-evidence artifact. Real hosting, cross-browser/manual accessibility/security review and every gate remain open.
+
+---
+
 ## 1.0.0-beta.6 release-preparation handoff — 2026-12-04
 
 Branch `release/beta6-private-staging` advances VERSION and the owner-only private workflow to beta.6 on top of the exact package-manager feature branch, adds add-on-focused release/install/upgrade documents, and requires them in the release manifest and distribution regression. It inherits the sanitized customer ZIP and external package-install harness. Rebase to resulting main after the feature merge, then merge only after Actions pass and dispatch only from exact main. The draft remains unpublished and all ten gates remain open.

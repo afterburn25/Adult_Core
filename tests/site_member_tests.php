@@ -174,7 +174,10 @@ claim(str_contains($memberDirectorySource,"WHERE role='member'")
     'Read-only member directory returns no credentials or entitlement records');
 $emptyLibrary=MemberLibrary::render([]);
 claim(str_contains($emptyLibrary,'No content is currently available')
-    && !str_contains($emptyLibrary,'<img'), 'Unverified member library is neutral and text-only');
+    && str_contains($emptyLibrary,'role="search"')
+    && str_contains($emptyLibrary,'for="member-library-query"')
+    && str_contains($emptyLibrary,'for="member-library-access"')
+    && !str_contains($emptyLibrary,'<img'), 'Unverified member library is neutral, searchable and text-only');
 $escapedLibrary=MemberLibrary::render([['id'=>12,'title'=>'<script>secret</script>','visibility'=>'paid']]);
 claim(!str_contains($escapedLibrary,'<script>') && str_contains($escapedLibrary,'&lt;script&gt;')
     && str_contains($escapedLibrary,'Paid membership')
@@ -188,6 +191,49 @@ claim(str_contains($pagedLibrary,'href="/members/library?before=42"')
     && str_contains($pagedLibrary,'href="/members/library">Newest approved content</a>')
     && str_contains($pagedLibrary,'aria-label="Private library pages"'),
     'Private library renders bounded older/newest keyset navigation');
+$searchedLibrary=MemberLibrary::render(
+    [['id'=>42,'title'=>'Private <Match>','visibility'=>'paid']],false,42,true,
+    '  Private   <Match>  ','paid'
+);
+claim(str_contains($searchedLibrary,'value="Private &lt;Match&gt;"')
+    && str_contains($searchedLibrary,'Title contains “Private &lt;Match&gt;”')
+    && str_contains($searchedLibrary,'value="paid" selected')
+    && !str_contains($searchedLibrary,'<Match>'),
+    'Private library search state is normalized, escaped and visibly retained');
+claim(str_contains($searchedLibrary,
+        'href="/members/library?q=Private%20%3CMatch%3E&amp;access=paid&amp;before=42"')
+    && str_contains($searchedLibrary,
+        'href="/members/library?q=Private%20%3CMatch%3E&amp;access=paid">Newest matching content</a>')
+    && str_contains($searchedLibrary,'Older matching content</a>'),
+    'Authorized keyset continuation preserves title and access discovery state');
+$noSearchMatches=MemberLibrary::render([],false,null,false,'not here','members');
+claim(str_contains($noSearchMatches,'No approved content matches this search and access filter')
+    && str_contains($noSearchMatches,'href="/members/library">Clear search and filters</a>')
+    && !str_contains($noSearchMatches,'before='),
+    'Empty discovery results remain neutral and offer a complete reset');
+claim(MemberLibrary::searchTerm("  one\t two  ")==='one two'
+    && MemberLibrary::searchTerm('  ')===null
+    && MemberLibrary::accessFilter(null)==='all'
+    && MemberLibrary::accessFilter('purchase',true)==='purchase',
+    'Library discovery values have stable normalization and defaults');
+foreach ([[['array']], ["bad\nquery"], [str_repeat('x',81)]] as $badSearch) {
+    try {
+        MemberLibrary::searchTerm($badSearch[0]);
+        throw new RuntimeException('Invalid private library search accepted.');
+    } catch (RuntimeException $e) {
+        claim($e->getMessage()!=='Invalid private library search accepted.',
+            'Malformed private library search is rejected');
+    }
+}
+foreach (['unknown','purchase'] as $badFilter) {
+    try {
+        MemberLibrary::accessFilter($badFilter,false);
+        throw new RuntimeException('Invalid private library filter accepted.');
+    } catch (RuntimeException $e) {
+        claim($e->getMessage()!=='Invalid private library filter accepted.',
+            'Unavailable private library access filter is rejected');
+    }
+}
 $emptyOlderLibrary=MemberLibrary::render([],false,null,true);
 claim(str_contains($emptyOlderLibrary,'No older approved content')
     && str_contains($emptyOlderLibrary,'href="/members/library"'),

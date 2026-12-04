@@ -22,6 +22,14 @@ A Ready label proves only the local condition named on that card. It cannot appr
 
 ---
 
+## Decision: library discovery cannot become a metadata oracle — 2026-12-04
+
+Member search and organization reuse the private catalog's existing bounded candidate scan rather than creating a public index or separate title endpoint. SQL computes a parameterized title-match flag for each row in that unchanged bounded scan, but the application considers it only after the complete `Entitlements::canView()` policy succeeds; rare searches therefore cannot turn the 5,000-row budget into an unbounded database scan. The UI reports neither total candidate counts nor unavailable matches, and malformed/unsupported filters fail with neutral member-only errors. Detail and media delivery continue their independent fresh authorization checks.
+
+Search state is normalized, bounded and escaped; continuation carries only the member's own search text, canonical access type and an authorized cursor. Screenshot/HTTP fixtures use synthetic disposable data and do not establish real-host, provider, accessibility, privacy-audit or Gate 8 acceptance. All ten commercial gates remain open.
+
+---
+
 ## Decision: beta.6 packages visual discovery without a marketplace authority — 2026-12-04
 
 Beta.6 exposes the existing verified package inventory through metrics, filters and cards; it does not add a remote marketplace or a second source of install/activation truth. Every state mutation remains in the signed, CSRF-protected, recent-manager package lifecycle, and the release upgrade preserves mutable package storage/configuration. The customer ZIP remains free of repository workflows/tests. This is private staging evidence only; no real-host or commercial gate is inferred.

@@ -210,6 +210,55 @@ try {
             writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta7-addon-configuration.png'),Buffer.from(screenshot.data,'base64'));
         }
         console.log('Installed signed add-on configuration: '+checks+' checks.');
+    }else if(input.mode==='member-library'){
+        for(const width of [390,1280]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+            await visit('/members/library?q=HTTP%20authorized%20page&access=members');
+            const first=await evaluate(`(()=>{
+                const main=document.querySelector('main#main-content');
+                const query=main?.querySelector('#member-library-query');
+                const access=main?.querySelector('#member-library-access');
+                return {heading:main?.querySelector('h1')?.textContent,
+                    role:main?.querySelector('.member-library-search')?.getAttribute('role'),
+                    query:query?.value,queryLabel:query?.labels?.[0]?.textContent.trim(),
+                    access:access?.value,accessLabel:access?.labels?.[0]?.textContent.trim(),
+                    cards:main?.querySelectorAll('.member-library>li').length||0,
+                    text:main?.innerText||'',
+                    older:main?.querySelector('.pagination a[href*="before="]')?.getAttribute('href'),
+                    noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+            })()`);
+            const label=width+'px member library';
+            check(first.heading==='Private member library'&&first.role==='search'
+                &&first.query==='HTTP authorized page'&&first.queryLabel==='Search by title'
+                &&first.access==='members'&&first.accessLabel==='Access type',label+' labelled discovery controls');
+            check(first.cards===24&&first.text.includes('HTTP authorized page 29')
+                &&first.text.includes('HTTP authorized page 06')
+                &&!first.text.includes('HTTP unauthorized noise')&&first.noOverflow,
+                label+' authorized results without unavailable metadata');
+            check(typeof first.older==='string'&&first.older.includes('q=HTTP%20authorized%20page')
+                &&first.older.includes('access=members')&&first.older.includes('before='),
+                label+' continuation retains discovery state');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta7-member-library-'+(width===390?'mobile':'desktop')+'.png'),
+                    Buffer.from(screenshot.data,'base64'));
+            }
+            await visit(first.older);
+            check(await evaluate(`document.body.innerText.includes('HTTP authorized page 05')
+                &&document.body.innerText.includes('HTTP authorized page 00')
+                &&!document.body.innerText.includes('HTTP authorized page 06')
+                &&!document.body.innerText.includes('HTTP unauthorized noise')
+                &&!!document.querySelector('a[href*="q=HTTP%20authorized%20page"][href*="access=members"]')`),
+                label+' matching older page remains scoped and private');
+            await visit('/members/library?q=noise%20259&access=members');
+            check(await evaluate(`document.querySelectorAll('.member-library>li').length===0
+                &&document.body.innerText.includes('No approved content matches this search and access filter')
+                &&!document.body.innerText.includes('HTTP unauthorized noise 259')`),
+                label+' unavailable-title search is neutral');
+        }
+        console.log('Gate 8 disposable authenticated member-library discovery: '+checks+' checks across mobile and desktop.');
     }else if(input.mode==='theme-preview'){
         await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
         await visit('/admin/packages');

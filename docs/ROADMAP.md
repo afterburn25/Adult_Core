@@ -16,6 +16,12 @@ The existing administrator routes are now grouped into task-oriented navigation 
 
 ---
 
+## Member library discovery — beta.7 development
+
+The authenticated private library now supports bounded server-side title search and access-type filters over the same entitlement-gated candidate scan used by keyset pagination. Filtered continuation retains normalized search state without publishing totals, unavailable IDs or unavailable titles. Disposable installed HTTP covers older authorized matches behind newer unauthorized noise, neutral hidden-title results, malformed inputs and continuation; Chromium covers mobile/desktop controls, labelled fields, keyboard focus, overflow and private screenshot evidence. Qualification still requires exact-main Actions, review/merge, real Lite/Pro hosting and independent browser/accessibility/security acceptance. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## 1.0.0-beta.6 visual add-on package — release preparation
 
 Build beta.6 only after the exact add-on-manager implementation passes the full Linux/MySQL/MariaDB/browser matrix and merges normally. Require the sanitized full web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.5 and earlier drafts. Real Lite cPanel and Pro VPS persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.
