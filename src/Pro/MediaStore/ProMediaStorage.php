@@ -193,6 +193,29 @@ final class ProMediaStorage
         return $bytes;
     }
 
+    /**
+     * Perform one real authenticated range read without returning object bytes
+     * or the private key to the administrator UI. This proves only that the
+     * configured endpoint accepted this exact read at this moment.
+     * @return array<string,bool|int|string>
+     */
+    public function probe(string $providerId,#[\SensitiveParameter] string $key):array
+    {
+        if($providerId==='local'||preg_match('/^[a-z][a-z0-9-]{0,39}$/D',$providerId)!==1
+            ||!isset($this->providers[$providerId]))
+            throw new RuntimeException('Remote storage profile unavailable.');
+        $this->read($providerId,$key,0,1);
+        return [
+            'schema'=>'adult-core-pro-storage-probe-v1',
+            'provider_id'=>$providerId,
+            'authenticated_range_accepted'=>true,
+            'verified_bytes'=>1,
+            'provider_policy_verified'=>false,
+            'upload_verified'=>false,
+            'production_ready'=>false,
+        ];
+    }
+
     public function read(string $providerId,string $key,int $offset,int $length):string
     {
         MediaObjectKey::assertValid($key,$offset,$length);

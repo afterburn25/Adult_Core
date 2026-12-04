@@ -1,3 +1,9 @@
+## Authenticated Pro object-storage connectivity diagnostic — development
+
+The next Gate 6 increment adds a manager-step-up, CSRF-protected and rate-limited diagnostic for configured S3-compatible profiles. It uses the production Signature V4/TLS/range adapter to request and discard one byte from an existing private object while withholding the object key, byte, credentials and signed headers from the response. Disposable tests prove installed profile persistence, redaction and invalid-key refusal; they do not contact or approve a live provider. Owner selection of a content-permitted service, restricted credentials, a known staging object, real-host network acceptance, policy review, load and recovery evidence remain required. Gate 6 and all ten gates remain OPEN.
+
+---
+
 ## Pro worker warning and recovery email delivery — development
 
 An explicitly enabled Pro installation now derives redacted warning/recovery messages from the authenticated local worker diagnostics, delivers them through the configured PHP-mail/SMTP transport to active managers, suppresses unchanged warnings for a bounded interval and persists delivery state in MySQL under a database advisory lock. The real worker command performs pre/post checks, a packaged CLI supports protected operator checks, and **Admin → Video processing** exposes credential- and recipient-redacted state. Disposable installed Pro/MySQL HTTP acceptance uses a real loopback authenticated SMTP server for warning, suppression and recovery. Owner-selected provider approval, DNS/bounces/inbox placement, actual VPS failure/restart/load drills, external monitoring and independent acceptance remain required; Gate 6 and all ten gates remain OPEN.

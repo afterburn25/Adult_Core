@@ -1,3 +1,9 @@
+## Gate 6 authenticated object-storage diagnostic; provider acceptance absent — 2026-12-03
+
+Configured S3-compatible profiles now have a manager-step-up, CSRF-protected and rate-limited action that uses the production Signature V4 adapter to request and discard exactly one byte from a known private object over verified HTTPS. The result is credential-, key- and byte-redacted and explicitly excludes provider policy, upload, full-object integrity, load, backup and production-readiness claims. Focused tests and installed Pro/MySQL browser acceptance cover local dispatch/refusal, profile persistence and redaction only. No owner-selected content-permitted provider, real credential, staging object, host-network receipt or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 Pro worker email alert implementation; provider/VPS acceptance absent — 2026-12-03
 
 Explicitly opted-in Pro sites can now send cooldown-bound aggregate worker warnings and recoveries through the installed email transport to active managers. A database advisory lock and `ac_settings` record retain the alert fingerprint and transport result; the actual worker checks before/after processing, a packaged CLI supports protected checks, and the administrator diagnostics remain recipient/credential-redacted. Disposable Pro/MySQL/HTTP acceptance exercises real SMTP warning, suppression, persistence and recovery. No owner-approved provider, DNS/bounce/inbox evidence, actual VPS supervisor failure/restart/load drill, external monitoring or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.

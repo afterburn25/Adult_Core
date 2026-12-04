@@ -108,6 +108,19 @@ try{
         $reject(static fn()=>$storage->read('remote-test',$key,0,1),'Maintenance blocks remote media read');
     }finally{BackupMaintenanceAdmission::finish($root,$guard['finish_token']);}
     $check($fake->calls===2,'Invalid and maintenance-denied reads never invoke remote provider');
+    $probe=$storage->probe('remote-test',$key);
+    $encodedProbe=json_encode($probe,JSON_THROW_ON_ERROR);
+    $check($probe===[
+        'schema'=>'adult-core-pro-storage-probe-v1','provider_id'=>'remote-test',
+        'authenticated_range_accepted'=>true,'verified_bytes'=>1,
+        'provider_policy_verified'=>false,'upload_verified'=>false,'production_ready'=>false,
+    ]&&!str_contains($encodedProbe,$key)&&!str_contains($encodedProbe,'abcdefghij'),
+        'Remote probe reads one byte and returns only redacted limited evidence');
+    $probeCalls=$fake->calls;
+    $reject(static fn()=>$storage->probe('local',$key),'Local profile cannot be misrepresented as remote connectivity');
+    $reject(static fn()=>$storage->probe('unknown',$key),'Unknown remote probe profile refused');
+    $reject(static fn()=>$storage->probe('remote-test','../secret'),'Invalid remote probe key refused before dispatch');
+    $check($fake->calls===$probeCalls,'Rejected probes never invoke a provider');
     $check($storage->readVerified('local',$key,2,4,hash('sha256','2345'))==='2345','Verified local range');
     $check($storage->readVerified('remote-test',$key,2,4,hash('sha256','cdef'))==='cdef','Verified remote range');
     $reject(static fn()=>$storage->readVerified('remote-test',$key,2,4,hash('sha256','xxxx')),'Same-length tampered bytes refused');
@@ -137,6 +150,9 @@ try{
     $parameter=(new ReflectionMethod(ProMediaStorage::class,'buildProviders'))->getParameters()[1];
     $check(count($parameter->getAttributes(SensitiveParameter::class))===1,
         'Provider record argument marked sensitive');
+    $parameter=(new ReflectionMethod(ProMediaStorage::class,'probe'))->getParameters()[1];
+    $check(count($parameter->getAttributes(SensitiveParameter::class))===1,
+        'Connectivity probe object key marked sensitive');
     $signed=$s3->signedRequest($key,2,4,new DateTimeImmutable('2026-11-28T12:00:00Z'));
     $check($signed['url']==='https://objects.example.com/private-video/'.$key
         &&$signed['headers']['range']==='bytes=2-5'

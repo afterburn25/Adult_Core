@@ -1,3 +1,11 @@
+## Authenticated Pro object-storage connectivity diagnostic — 2026-12-03
+
+- Added a manager-step-up, CSRF-protected and rate-limited diagnostic for configured S3-compatible profiles. It uses the production Signature V4 adapter to request exactly one byte from an existing private object over certificate-verified HTTPS, then discards the byte.
+- The administrator response exposes no object key, object bytes, credential, signed header or provider debug data and explicitly reports that provider policy, upload, full-object integrity, delivery load, backup and production readiness remain unverified.
+- Added focused adapter/refusal coverage and installed Pro/MySQL browser acceptance for profile persistence, credential redaction and invalid-key refusal. No owner-selected external provider was contacted; Gate 6 and all ten gates remain open.
+
+---
+
 ## Pro worker warning and recovery email delivery — 2026-12-03
 
 - Added explicit Pro-only worker alert configuration with a bounded 5-minute-to-24-hour interval, active-manager recipients and neutral aggregate-only warning/recovery messages through the installed PHP-mail/SMTP transport.
