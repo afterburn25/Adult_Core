@@ -1,3 +1,11 @@
+## Drained managed systemd unit update — 2026-12-03
+
+- Added an `update` mode that accepts only the two recognized root-owned Adult Core units while the timer is disabled/inactive, the service is inactive, and the authenticated application drain is requested and locally quiesced.
+- Both originals are retained for interruption rollback. New bytes are revalidated and reloaded, reactivation remains a separate operator step, and incomplete rollback preserves/reports the root-only recovery directory.
+- Added static safety, documentation and full distribution regression coverage. No real VPS update was executed; Gate 6 and all ten gates remain open.
+
+---
+
 ## Controlled first-install systemd deployment command — 2026-12-03
 
 - Added a packaged root-only `plan|install|verify` command for the creator-video systemd service/timer. It renders the reviewed units for the exact canonical app root and service identity, checks installed Pro/database/schema readiness as the service account, validates private ownership and fixed FFmpeg tools, and refuses to overwrite existing units.

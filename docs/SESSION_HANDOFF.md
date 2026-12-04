@@ -1,3 +1,9 @@
+## Drained systemd unit update handoff — 2026-12-03
+
+Branch `codex/pro-video-systemd-update-20261203` adds `--mode=update` to the packaged deployment command. It refuses missing/linked/unrecognized units or wrong root ownership/mode; requires the timer disabled/inactive, service inactive and a valid requested/quiesced application drain; backs up both originals; validates/reloads exact new bytes; restores originals on any failure; retains/reports the root-only recovery directory if rollback is incomplete; and leaves timer enable/start plus application resume to explicit ordered operator steps. Validate Bash syntax, static contract, `systemd-analyze`, distribution and full Ubuntu acceptance. No real host update is claimed, and all ten gates remain open.
+
+---
+
 ## Creator-video systemd deployment handoff — 2026-12-03
 
 Branch `codex/pro-video-systemd-deployment-20261203` adds packaged `scripts/deploy-creator-video-systemd.sh` with root-only `plan`, first `install` and exact `verify` modes. It validates canonical paths and identifiers, systemd, fixed PHP/FFmpeg binaries, regular non-writable templates/commands, mode-0700 service-owned storage, service-user read/write boundaries, installed signed Pro license, live DB access and processing schema. Install validates rendered units, refuses existing targets, creates only the two fixed root-owned units, enables/starts the delayed timer and rolls back bounded new targets on failure. Verify compares exact bytes and checks enabled/active/load/lifecycle state. Run Bash syntax, static contract, distribution and full Ubuntu acceptance; do not claim real-host evidence. Existing-unit updates, actual VPS journal/heartbeat, alerting, crash/load drills and independent review remain open, so all ten gates stay open.

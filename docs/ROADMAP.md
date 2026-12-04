@@ -1,3 +1,9 @@
+## Drained creator-video systemd unit update — development
+
+The next Gate 6 increment extends the packaged deployment command with a bounded managed-unit update. Only the recognized root-owned pair can change, and only after the timer is disabled/inactive, the service is inactive and the authenticated application drain is locally quiesced. Both originals are kept for interruption rollback; replacements are revalidated/reloaded; timer enablement and application resume remain explicit separate steps. Real-VPS execution, failure/power-loss drills, durable post-success rollback, external/database quiescence and independent review remain required.
+
+---
+
 ## Pro creator-video systemd first-install and verification — development
 
 The next Gate 6 increment packages a root-only command that plans, performs or verifies the first systemd deployment without replacing existing host units. It binds the reviewed templates to the exact canonical app root and service identity, validates installed Pro/database/schema readiness and private ownership as the service account, checks fixed PHP/FFmpeg executables, delays the first timer poll for a rollback window, and compares installed root-owned unit bytes during verification. This is deployable implementation, not deployment evidence. A controlled existing-unit update path, actual VPS execution, journal/heartbeat capture, alert delivery, crash/restart and load drills, independent review and remote/database quiescence remain open.

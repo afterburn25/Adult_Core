@@ -34,6 +34,19 @@ $check(str_contains($script,'refusing to replace existing unit')
     &&str_contains($script,'systemctl disable --now')
     &&!str_contains($script,'eval ')&&!str_contains($script,'curl ')&&!str_contains($script,'wget '),
     'First install must refuse overwrite, roll back bounded targets and avoid dynamic or network execution.');
+$check(str_contains($script,'--mode=plan|install|update|verify')
+    &&str_contains($script,'refusing to replace an unrecognized unit')
+    &&str_contains($script,'[ "$timer_enabled" = disabled ]')
+    &&str_contains($script,'[ "$service_state" = inactive ]')
+    &&str_contains($script,'($d["drain_marker_valid"]??false)!==true')
+    &&str_contains($script,'($d["local_worker_quiesced"]??false)!==true'),
+    'Managed update must require recognized units, disabled supervision and authenticated local drain quiescence.');
+$check(str_contains($script,'cp --preserve=mode,ownership,timestamps')
+    &&str_contains($script,'[ "$UPDATE_SUCCEEDED" -eq 0 ]')
+    &&str_contains($script,'unit rollback was incomplete')
+    &&str_contains($script,'original root-only files are retained')
+    &&str_contains($script,"'worker_reactivation_required=true'"),
+    'Managed update must retain originals for interruption rollback and leave reactivation explicit.');
 $check(substr_count($service,'# Managed-By: Adult-Core creator-video systemd deployment v1')===1
     &&str_contains($service,'Restart=on-failure')&&str_contains($service,'StartLimitBurst=3')
     &&str_contains($service,'ProtectSystem=strict')&&str_contains($service,'ReadWritePaths=/srv/adult-core/storage'),
