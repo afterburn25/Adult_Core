@@ -18,9 +18,9 @@ on:
       - scripts/release-matrix.php
       - tests/release_distribution_tests.php
       - tests/upgrade_distribution_tests.php
-      - docs/RELEASE_NOTES_1.0.0-BETA.4.md
-      - docs/STAGING_INSTALL_1.0.0-BETA.4.md
-      - docs/STAGING_UPGRADE_1.0.0-BETA.4.md
+      - docs/RELEASE_NOTES_1.0.0-BETA.5.md
+      - docs/STAGING_INSTALL_1.0.0-BETA.5.md
+      - docs/STAGING_UPGRADE_1.0.0-BETA.5.md
       - .github/workflows/private-staging-release.yml
       - .github/workflows/export-private-staging-beta1.yml
   workflow_dispatch:
@@ -34,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: adult-core-private-staging-1.0.0-beta.4-${{ github.event.pull_request.number || github.sha }}
+  group: adult-core-private-staging-1.0.0-beta.5-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(cat VERSION)" = '1.0.0-beta.4'
+          test "$(cat VERSION)" = '1.0.0-beta.5'
           bash -n .github/scripts/export-preserved-beta1-assets.sh
           php tests/release_distribution_tests.php
           php tests/upgrade_distribution_tests.php
@@ -94,49 +94,49 @@ jobs:
           set -euo pipefail
           test "$GITHUB_SHA" = '${{ inputs.exact_main_commit }}'
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(cat VERSION)" = '1.0.0-beta.4'
+          test "$(cat VERSION)" = '1.0.0-beta.5'
           test -n "$ADULT_CORE_STAGING_PRIVATE_KEY"
           git diff --exit-code
           git diff --cached --exit-code
-          out="$RUNNER_TEMP/adult-core-1.0.0-beta.4"
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.5"
           key="$RUNNER_TEMP/adult-core-staging-private.pem"
           mkdir "$out"
           umask 077
           printf '%s' "$ADULT_CORE_STAGING_PRIVATE_KEY" > "$key"
           chmod 600 "$key"
           openssl pkey -in "$key" -noout -check
-          openssl pkey -in "$key" -pubout -out "$out/adult-core-1.0.0-beta.4-STAGING-PUBLIC-KEY.pem"
+          openssl pkey -in "$key" -pubout -out "$out/adult-core-1.0.0-beta.5-STAGING-PUBLIC-KEY.pem"
       - name: Build and sign universal installation and exact runtime upgrade
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/adult-core-1.0.0-beta.4"
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.5"
           key="$RUNNER_TEMP/adult-core-staging-private.pem"
-          source="$out/adult-core-1.0.0-beta.4.zip"
-          upgrade="$out/adult-core-1.0.0-beta.4-upgrade.zip"
+          source="$out/adult-core-1.0.0-beta.5.zip"
+          upgrade="$out/adult-core-1.0.0-beta.5-upgrade.zip"
           php scripts/build-release.php "$source"
           php scripts/sign-source-release.php "$source" "$key" \
-            "$out/adult-core-1.0.0-beta.4.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4.manifest.sig"
+            "$out/adult-core-1.0.0-beta.5.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5.manifest.sig"
           php scripts/build-upgrade-release.php \
             "$source" \
-            "$out/adult-core-1.0.0-beta.4.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4.manifest.sig" \
-            "$out/adult-core-1.0.0-beta.4-STAGING-PUBLIC-KEY.pem" \
+            "$out/adult-core-1.0.0-beta.5.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.5-STAGING-PUBLIC-KEY.pem" \
             "$upgrade"
           php scripts/sign-upgrade-release.php "$upgrade" "$key" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.manifest.sig"
+            "$out/adult-core-1.0.0-beta.5-upgrade.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.manifest.sig"
       - name: Sign exact open-gate staging evidence and verify the complete set
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/adult-core-1.0.0-beta.4"
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.5"
           key="$RUNNER_TEMP/adult-core-staging-private.pem"
           set +e
-          php scripts/release-matrix.php --json > "$out/adult-core-1.0.0-beta.4.release-matrix.json"
+          php scripts/release-matrix.php --json > "$out/adult-core-1.0.0-beta.5.release-matrix.json"
           matrix_status=$?
           set -e
           test "$matrix_status" -eq 1
-          python3 - "$out/adult-core-1.0.0-beta.4.release-matrix.json" <<'PY'
+          python3 - "$out/adult-core-1.0.0-beta.5.release-matrix.json" <<'PY'
           import json, sys
           from pathlib import Path
           data = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
@@ -153,46 +153,46 @@ jobs:
           print('Exact ten-open-gate private staging matrix: PASS')
           PY
           php scripts/sign-release-set.php \
-            "$out/adult-core-1.0.0-beta.4.zip" \
-            "$out/adult-core-1.0.0-beta.4.zip.sha256" \
-            "$out/adult-core-1.0.0-beta.4.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4.manifest.sig" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.zip" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.zip.sha256" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.manifest.sig" \
-            "$out/adult-core-1.0.0-beta.4.release-matrix.json" \
-            "$out/adult-core-1.0.0-beta.4-STAGING-PUBLIC-KEY.pem" \
+            "$out/adult-core-1.0.0-beta.5.zip" \
+            "$out/adult-core-1.0.0-beta.5.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.5.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.zip" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.5.release-matrix.json" \
+            "$out/adult-core-1.0.0-beta.5-STAGING-PUBLIC-KEY.pem" \
             "$key" \
-            "$out/adult-core-1.0.0-beta.4.release-set.json" \
-            "$out/adult-core-1.0.0-beta.4.release-set.sig"
+            "$out/adult-core-1.0.0-beta.5.release-set.json" \
+            "$out/adult-core-1.0.0-beta.5.release-set.sig"
           rm -- "$key"
           php scripts/verify-signed-release-set.php \
-            "$out/adult-core-1.0.0-beta.4.zip" \
-            "$out/adult-core-1.0.0-beta.4.zip.sha256" \
-            "$out/adult-core-1.0.0-beta.4.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4.manifest.sig" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.zip" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.zip.sha256" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.manifest.json" \
-            "$out/adult-core-1.0.0-beta.4-upgrade.manifest.sig" \
-            "$out/adult-core-1.0.0-beta.4.release-matrix.json" \
-            "$out/adult-core-1.0.0-beta.4-STAGING-PUBLIC-KEY.pem" \
-            "$out/adult-core-1.0.0-beta.4.release-set.json" \
-            "$out/adult-core-1.0.0-beta.4.release-set.sig"
+            "$out/adult-core-1.0.0-beta.5.zip" \
+            "$out/adult-core-1.0.0-beta.5.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.5.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.zip" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.zip.sha256" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.manifest.json" \
+            "$out/adult-core-1.0.0-beta.5-upgrade.manifest.sig" \
+            "$out/adult-core-1.0.0-beta.5.release-matrix.json" \
+            "$out/adult-core-1.0.0-beta.5-STAGING-PUBLIC-KEY.pem" \
+            "$out/adult-core-1.0.0-beta.5.release-set.json" \
+            "$out/adult-core-1.0.0-beta.5.release-set.sig"
       - name: Add exact operator documents and an aggregate checksum inventory
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/adult-core-1.0.0-beta.4"
-          cp docs/RELEASE_NOTES_1.0.0-BETA.4.md "$out/adult-core-1.0.0-beta.4-RELEASE-NOTES.md"
-          cp docs/STAGING_INSTALL_1.0.0-BETA.4.md "$out/adult-core-1.0.0-beta.4-INSTALL.md"
-          cp docs/STAGING_UPGRADE_1.0.0-BETA.4.md "$out/adult-core-1.0.0-beta.4-UPGRADE.md"
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.5"
+          cp docs/RELEASE_NOTES_1.0.0-BETA.5.md "$out/adult-core-1.0.0-beta.5-RELEASE-NOTES.md"
+          cp docs/STAGING_INSTALL_1.0.0-BETA.5.md "$out/adult-core-1.0.0-beta.5-INSTALL.md"
+          cp docs/STAGING_UPGRADE_1.0.0-BETA.5.md "$out/adult-core-1.0.0-beta.5-UPGRADE.md"
           (
             cd "$out"
-            find . -maxdepth 1 -type f ! -name 'adult-core-1.0.0-beta.4-SHA256SUMS.txt' \
+            find . -maxdepth 1 -type f ! -name 'adult-core-1.0.0-beta.5-SHA256SUMS.txt' \
               -printf '%f\n' | LC_ALL=C sort | xargs sha256sum \
-              > adult-core-1.0.0-beta.4-SHA256SUMS.txt
-            sha256sum --check adult-core-1.0.0-beta.4-SHA256SUMS.txt
+              > adult-core-1.0.0-beta.5-SHA256SUMS.txt
+            sha256sum --check adult-core-1.0.0-beta.5-SHA256SUMS.txt
             test "$(find . -maxdepth 1 -type f | wc -l)" -eq 16
           )
       - name: Create an unpublished collaborator-private draft and upload without replacement
@@ -201,8 +201,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/adult-core-1.0.0-beta.4"
-          tag="v1.0.0-beta.4-private-staging-${GITHUB_SHA:0:12}"
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.5"
+          tag="v1.0.0-beta.5-private-staging-${GITHUB_SHA:0:12}"
           if git show-ref --verify --quiet "refs/tags/$tag"; then
             echo 'The commit-qualified staging tag ref already exists; refusing reuse.' >&2
             exit 1
@@ -214,7 +214,7 @@ jobs:
           release_json="$RUNNER_TEMP/adult-core-staging-draft.json"
           gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
             -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
-            -f name='Adult Core 1.0.0-beta.4 — private staging' \
+            -f name='Adult Core 1.0.0-beta.5 — private staging' \
             -f body='Owner-dispatched unpublished staging draft; visible to authorized repository collaborators, not the public. All ten commercial gates remain open and production/publication authorization is false. No live payment, customer message, deployment or public stable release is authorized.' \
             -F draft=true -F prerelease=true > "$release_json"
           test "$(jq -r .draft "$release_json")" = true
@@ -233,7 +233,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/adult-core-1.0.0-beta.4"
+          out="$RUNNER_TEMP/adult-core-1.0.0-beta.5"
           received="$RUNNER_TEMP/adult-core-staging-received"
           mkdir "$received"
           gh release download '${{ steps.draft.outputs.tag }}' --dir "$received"
@@ -242,20 +242,20 @@ jobs:
             name="$(basename "$source")"
             cmp "$source" "$received/$name"
           done
-          (cd "$received" && sha256sum --check adult-core-1.0.0-beta.4-SHA256SUMS.txt)
+          (cd "$received" && sha256sum --check adult-core-1.0.0-beta.5-SHA256SUMS.txt)
           php scripts/verify-signed-release-set.php \
-            "$received/adult-core-1.0.0-beta.4.zip" \
-            "$received/adult-core-1.0.0-beta.4.zip.sha256" \
-            "$received/adult-core-1.0.0-beta.4.manifest.json" \
-            "$received/adult-core-1.0.0-beta.4.manifest.sig" \
-            "$received/adult-core-1.0.0-beta.4-upgrade.zip" \
-            "$received/adult-core-1.0.0-beta.4-upgrade.zip.sha256" \
-            "$received/adult-core-1.0.0-beta.4-upgrade.manifest.json" \
-            "$received/adult-core-1.0.0-beta.4-upgrade.manifest.sig" \
-            "$received/adult-core-1.0.0-beta.4.release-matrix.json" \
-            "$received/adult-core-1.0.0-beta.4-STAGING-PUBLIC-KEY.pem" \
-            "$received/adult-core-1.0.0-beta.4.release-set.json" \
-            "$received/adult-core-1.0.0-beta.4.release-set.sig"
+            "$received/adult-core-1.0.0-beta.5.zip" \
+            "$received/adult-core-1.0.0-beta.5.zip.sha256" \
+            "$received/adult-core-1.0.0-beta.5.manifest.json" \
+            "$received/adult-core-1.0.0-beta.5.manifest.sig" \
+            "$received/adult-core-1.0.0-beta.5-upgrade.zip" \
+            "$received/adult-core-1.0.0-beta.5-upgrade.zip.sha256" \
+            "$received/adult-core-1.0.0-beta.5-upgrade.manifest.json" \
+            "$received/adult-core-1.0.0-beta.5-upgrade.manifest.sig" \
+            "$received/adult-core-1.0.0-beta.5.release-matrix.json" \
+            "$received/adult-core-1.0.0-beta.5-STAGING-PUBLIC-KEY.pem" \
+            "$received/adult-core-1.0.0-beta.5.release-set.json" \
+            "$received/adult-core-1.0.0-beta.5.release-set.sig"
           release_id='${{ steps.draft.outputs.release_id }}'
           case "$release_id" in
             ''|*[!0-9]*) echo 'The created draft release ID was not preserved safely.' >&2; exit 1 ;;
@@ -281,8 +281,8 @@ jobs:
         id: full
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: adult-core-1.0.0-beta.4-full
-          path: ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.zip
+          name: adult-core-1.0.0-beta.5-full
+          path: ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 90
@@ -290,8 +290,8 @@ jobs:
         id: upgrade
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: adult-core-1.0.0-beta.4-upgrade
-          path: ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-upgrade.zip
+          name: adult-core-1.0.0-beta.5-upgrade
+          path: ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-upgrade.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 90
@@ -299,22 +299,22 @@ jobs:
         id: evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: adult-core-1.0.0-beta.4-verification
+          name: adult-core-1.0.0-beta.5-verification
           path: |
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-INSTALL.md
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-RELEASE-NOTES.md
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-SHA256SUMS.txt
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-STAGING-PUBLIC-KEY.pem
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-UPGRADE.md
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-upgrade.manifest.json
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-upgrade.manifest.sig
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4-upgrade.zip.sha256
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.manifest.json
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.manifest.sig
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.release-matrix.json
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.release-set.json
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.release-set.sig
-            ${{ runner.temp }}/adult-core-1.0.0-beta.4/adult-core-1.0.0-beta.4.zip.sha256
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-INSTALL.md
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-RELEASE-NOTES.md
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-SHA256SUMS.txt
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-STAGING-PUBLIC-KEY.pem
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-UPGRADE.md
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-upgrade.manifest.json
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-upgrade.manifest.sig
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5-upgrade.zip.sha256
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.manifest.json
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.manifest.sig
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.release-matrix.json
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.release-set.json
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.release-set.sig
+            ${{ runner.temp }}/adult-core-1.0.0-beta.5/adult-core-1.0.0-beta.5.zip.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 90
@@ -332,7 +332,7 @@ jobs:
         run: |
           {
             echo
-            echo '## Private beta.4 Actions exports'
+            echo '## Private beta.5 Actions exports'
             echo "- Workflow run ID: $GITHUB_RUN_ID"
             echo "- Full ZIP artifact: [$FULL_ID]($FULL_URL), digest \`$FULL_DIGEST\`"
             echo "- Upgrade ZIP artifact: [$UPGRADE_ID]($UPGRADE_URL), digest \`$UPGRADE_DIGEST\`"
