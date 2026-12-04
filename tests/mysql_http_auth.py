@@ -3074,6 +3074,35 @@ def main():
                    and 'Private content and paid access remain unavailable' in back_pending)
 
             subprocess.check_output(php_fixture+['seed-content-queue'],cwd=root)
+            code, content_library=req('/admin/content')
+            content_library_next=re.search(r'href="/admin/content\?[^\"]*before%3D(\d+)',content_library)
+            if content_library_next is None:
+                content_library_next=re.search(r'before=(\d+)',content_library)
+            ensure('Installed owner content library exposes bounded retained records',
+                   code==200 and content_library_next is not None
+                   and 'Bulk moderation 50' in content_library
+                   and 'private_storage_key' not in content_library
+                   and 'input_key' not in content_library)
+            code, filtered_content=req('/admin/content?q=Bulk+moderation+00&status=draft&review=pending&media=empty&source=site')
+            ensure('Installed content library combines private search and operational filters',
+                   code==200 and 'Bulk moderation 00' in filtered_content
+                   and 'Bulk moderation 01' not in filtered_content
+                   and 'No active video work' in filtered_content)
+            code, malformed_content=req('/admin/content?media%5B%5D=image')
+            ensure('Malformed content library filter fails without content disclosure',
+                   code==422 and 'Invalid content library filters' in malformed_content
+                   and 'Bulk moderation 00' not in malformed_content)
+            code, post_content=req('/admin/content',{'unsafe':'POST'})
+            ensure('Content operations workspace is GET-only',code==405
+                   and 'read-only' in post_content)
+            code, moderator_content=mod_req('/admin/content')
+            ensure('Active moderator receives the same read-only content operations view',
+                   code==200 and 'Content library' in moderator_content
+                   and 'name="action"' not in moderator_content)
+            anonymous_code,anonymous_headers,anonymous_content=anonymous('/admin/content')
+            ensure('Anonymous content operations request redirects without private metadata',
+                   anonymous_code==302 and anonymous_headers.get('Location')=='/admin/login'
+                   and 'Bulk moderation' not in anonymous_content)
             code, content_first=req('/admin/moderation')
             content_next=re.search(r'href="/admin/moderation\?before_content=(\d+)"',content_first)
             ensure('Moderation dashboard can reach beyond 50 private content records',
@@ -3088,6 +3117,20 @@ def main():
             code, content_invalid=req('/admin/moderation?before_content=not-an-id')
             ensure('Forged moderation content cursor fails without changing review state',
                    code==422 and 'Invalid moderation queue cursor' in content_invalid)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                content_browser_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': content_browser_cookies,
+                                      'mode': 'content-library'}),
+                    text=True, cwd=root, timeout=120, check=True)
             subprocess.check_output(php_fixture+['seed-reports'],cwd=root)
             code, report_first=req('/admin/moderation')
             report_next=re.search(r'href="/admin/moderation\?report_after=(0%3A\d+)"',report_first)

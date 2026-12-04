@@ -1,3 +1,22 @@
+## 2026-12-04 — beta.10 advanced content operations increment
+
+- Added an authenticated, GET-only `/admin/content` library for owners,
+  administrators and restricted moderators.
+- Added bounded title search, canonical lifecycle/review/media/source filters
+  and descending-ID keyset continuation over retained content.
+- Added privacy-safe generic media/scan/performer/safety, creator presentation
+  revision and video processing summaries without selecting private keys,
+  provider references, evidence documents or bytes.
+- Added responsive administrator navigation, focused PHP coverage, installed
+  MySQL/MariaDB HTTP authorization/filter/redaction acceptance and authenticated
+  Chromium mobile/desktop screenshot evidence.
+- Kept all approval, publication, restoration, entitlement and storage
+  authority in the existing guarded services. Categories/tags, collections,
+  scheduling and bulk metadata remain separate beta.10 work. All ten commercial
+  gates remain open.
+
+---
+
 ## 1.0.0-beta.7 visible-workspace staging preparation — 2026-12-04
 
 - Advanced the private candidate after coordinated brand recipes, guided administration, signed add-on configuration and authorized member-library discovery passed the exact merged Linux/MySQL/MariaDB/installed-browser matrix.

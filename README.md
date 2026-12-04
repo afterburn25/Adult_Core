@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Advanced content management — beta.10 development
+
+Authorized staff now have a dedicated read-only `/admin/content` library for bounded title search, lifecycle/review/media/source organization, generic media and scan counts, creator presentation revision visibility, safety flags and private video processing state. The page selects no private storage keys, provider references, evidence documents or bytes and contains no state-changing form. Every review link returns to the existing moderation authority; no scan, performer-consent, publication, entitlement, takedown or storage gate is weakened. Categories/tags, scheduling and bulk metadata mutation remain separate beta.10 work because they require additive persistence and execution-time revalidation. See [Advanced content management](docs/ADVANCED_CONTENT_MANAGEMENT.md). All commercial gates remain open.
+
+---
+
 ## Coordinated brand style recipes — beta.7 staging increment
 
 The advanced visual builder now offers four coordinated professional brand recipes paired one-to-one with the original audited theme IDs. Each recipe previews a trusted local palette and typography direction, then atomically replaces only the two private global-style drafts under their existing optimistic revision locks. Applying a recipe never switches themes, changes layouts, authorizes media or publishes either style snapshot. Owners can continue customizing colors and typography through the existing editors and publish each explicitly. No external fonts, assets, scripts, schema migration or arbitrary CSS are introduced.

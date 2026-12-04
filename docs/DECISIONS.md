@@ -1,3 +1,13 @@
+## Decision: content operations is a projection, never publication authority — 2026-12-04
+
+A searchable administrator library is useful only if it does not become a shortcut around the exact-media safety model. `/admin/content` therefore performs bounded reads from the installed authoritative ledgers, returns at most 24 descending-ID records and supports only canonical server-side filters. The SELECT list excludes private storage/input/output keys, provider references, evidence documents, manifests, paths, credentials and bytes. Counts and retained presentation revisions are operational context, not approval or readiness claims.
+
+The workspace is GET-only. Owners, administrators and moderators need the existing `content.moderate` permission; anonymous users retain the normal login boundary. Review links return to the established moderation controllers, whose independent role, CSRF, scan, performer-consent, report, takedown, tier and publication checks remain unchanged. Lite needs no background process, and Pro worker/storage internals remain in separately guarded diagnostics.
+
+Categories/tags, collection mutation, scheduling and bulk metadata are deliberately absent until their additive schema, rollback and installed upgrade contracts are reviewed. A future scheduler must revalidate every approval, exact-media/manifest, performer-consent, report/takedown, entitlement/tier and actor-permission condition at execution time; storing a future timestamp can never authorize publication. Disposable acceptance is not real hosting or independent review, and all ten commercial gates remain open.
+
+---
+
 ## Decision: beta.7 packages visible workspaces without expanding authority — 2026-12-04
 
 Beta.7 combines four visible increments that already passed exact merged disposable acceptance: trusted brand recipes, read-only setup guidance, signed enum-only add-on configuration and authorization-first member-library discovery. The version advance changes package identity only after those bytes merged normally. It does not make dashboard readiness authoritative, publish style drafts, accept provider secrets or reveal unavailable content metadata.

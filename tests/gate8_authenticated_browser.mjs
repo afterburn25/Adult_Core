@@ -90,6 +90,10 @@ try {
         await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("ADD-ON CONFIGURATION")'),
             'Anonymous add-on configuration refused');
+    }else if(input.mode==='content-library'){
+        await visit('/admin/content','/admin/login');
+        check(await evaluate('!document.body.innerText.includes("ADVANCED CONTENT MANAGEMENT")'),
+            'Anonymous content operations workspace refused');
     }else{
         await visit('/members/creator','/members/login');
         check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
@@ -101,7 +105,38 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='brand-styles'){
+    if(input.mode==='content-library'){
+        for(const width of [320,1280]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+            await visit('/admin/content');
+            const facts=await evaluate(`(()=>{
+                const main=document.querySelector('main#main-content');
+                const fields=[...main.querySelectorAll('input:not([type=hidden]),select')];
+                return {heading:main.querySelector('h1')?.textContent,
+                    cards:main.querySelectorAll('.content-library-card').length,
+                    filters:main.querySelectorAll('.content-library-filters select').length,
+                    labelled:fields.every(field=>field.labels?.length),
+                    noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+                    noMutation:!main.querySelector('form[method=post]'),
+                    secrets:main.innerText.includes('private_storage_key')||main.innerText.includes('input_key')};
+            })()`);
+            check(facts.heading==='Content library'&&facts.cards>0&&facts.cards<=24,
+                width+'px installed bounded content catalog');
+            check(facts.filters===4&&facts.labelled&&facts.noMutation&&!facts.secrets,
+                width+'px labelled read-only filters without private keys');
+            check(facts.noOverflow,width+'px content library has no document overflow');
+            await evaluate('document.querySelector(".skip-link").focus()');
+            check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),
+                width+'px content library skip link focus');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta10-content-library-'+(width===320?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.10 disposable installed content-library Chromium: '+checks+' checks.');
+    }else if(input.mode==='brand-styles'){
         await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
         await visit('/admin/design?brand_styles=1&result=brand-style-applied');
         const brandStyles=await evaluate(`(()=>({

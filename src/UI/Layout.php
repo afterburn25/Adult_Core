@@ -286,6 +286,7 @@ final class Layout
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/creators','label'=>'Local creators','icon'=>'members','description'=>'Manage local creator access and private drafts.'],
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/tiers','label'=>'Membership tiers','icon'=>'members','description'=>'Stage tier labels without enabling sales or entitlement.'],
             ['group'=>'SAFETY','url'=>'/admin/moderation','label'=>'Moderation','icon'=>'shield','description'=>'Review local reports and retained safety decisions.'],
+            ['group'=>'SAFETY','url'=>'/admin/content','label'=>'Content library','icon'=>'pages','description'=>'Search retained content and inspect media, safety, presentation, and processing state.'],
             ['group'=>'SAFETY','url'=>'/admin/creator-review','label'=>'Creator text review','icon'=>'shield','description'=>'Review submitted private creator text plans.'],
             ['group'=>'SAFETY','url'=>'/admin/staff','label'=>'Moderation team','icon'=>'members','description'=>'Manage restricted staff roles and audit history.'],
             ['group'=>'SAFETY','url'=>'/admin/security','label'=>'Account security','icon'=>'shield','description'=>'Manage your password, MFA, and recovery codes.'],
@@ -300,6 +301,7 @@ final class Layout
         if ($role==='moderator') {
             $links=[
                 ['group'=>'REVIEW','url'=>'/admin/moderation','label'=>'Moderation','icon'=>'shield','description'=>'Review only the safety work assigned to this role.'],
+                ['group'=>'REVIEW','url'=>'/admin/content','label'=>'Content library','icon'=>'pages','description'=>'Search retained content through a read-only private operations view.'],
                 ['group'=>'REVIEW','url'=>'/admin/creator-review','label'=>'Creator text review','icon'=>'shield','description'=>'Review submitted creator text within moderator authority.'],
                 ['group'=>'ACCOUNT','url'=>'/admin/security','label'=>'Account security','icon'=>'shield','description'=>'Change your password and manage your own MFA.'],
             ];
