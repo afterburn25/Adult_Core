@@ -20,7 +20,7 @@ This artifact is reviewable staging upgrade material, not a push-button updater 
 4. Stage and reverify both exact predecessor and candidate source. Run transition preflight, signed database-contract review and the disposable forward/inverse rehearsal against an isolated restore.
 5. Use only the authenticated journal/coordinator paths. Never manually replace files, edit/delete recovery markers, skip VERSION-last ordering or bypass an ambiguous partial-DDL state.
 6. Apply the additive Admin Setup migrations only through the installed administrator flow after source activation reaches its documented checkpoint.
-7. Verify installed source, migration ledger, license edition/term, administrator/member routes, MFA/password rotation, configured email, Lite denial, Pro worker/storage state, backups and empty-target restoration before explicit staging reopen.
+7. Verify installed source and migration ledger include m36, then exercise administrator/member routes, known-password rotation and MFA-bound forgotten-password recovery through configured email. Confirm the emailed link is insufficient without a pre-enrolled authenticator or unused recovery code and that success revokes old sessions. Verify license edition/term, Lite denial, Pro worker/storage state, backups and empty-target restoration before explicit staging reopen.
 
 ## Preservation and rollback
 
