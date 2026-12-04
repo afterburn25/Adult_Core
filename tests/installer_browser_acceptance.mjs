@@ -1,6 +1,6 @@
 // Real Chromium interaction with the browser-only installer over loopback HTTP.
 import {spawn} from 'node:child_process';
-import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -136,6 +136,11 @@ try{
     check(review.storage===0,'Guided setup still leaves browser storage empty');
     check(!existsSync(join(root,'config','license.php'))&&!existsSync(join(root,'storage','install-state.json')),
         'Review-only interaction does not create installation state');
+    if(process.env.AC_BROWSER_ARTIFACT_DIR){
+        const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+        mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+        writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta4-installer-review.png'),Buffer.from(screenshot.data,'base64'));
+    }
     console.log('Installer Chromium acceptance: '+checks+' checks.');
 }finally{
     if(ws)ws.close();
