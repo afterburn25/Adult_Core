@@ -1,3 +1,9 @@
+## Beta.4 guided installer handoff — 2026-12-04
+
+Branch `feat/beta4-admin-installer` commit `bc487d8` turns the existing one-page `/install/` form into a five-step progressively enhanced wizard while retaining one final POST into the unchanged `InstallService`. `InstallInput::safeBrowserValues()` is the only sticky-value source and excludes the license key and both password fields. Local focused input/UI/rendered acceptance and syntax checks pass; Windows cannot satisfy the repository's POSIX private-directory/symlink and PDO/OpenSSL/Fileinfo requirements. The Linux rendered-site workflow now walks all five real HTTP steps and captures a private review screenshot. Full Actions, real cPanel/VPS database persistence, review/merge and signed beta.4 packages remain pending; no gate is closed.
+
+---
+
 ## 1.0.0-beta.3 release-preparation handoff — 2026-12-04
 
 Branch `release/beta3-private-staging` advances `VERSION` and the owner-only draft workflow to `1.0.0-beta.3`, adds exact beta.3 release/install/upgrade documents and binds those documents plus `ThemeStarterLayouts` into distribution/release-set checks. It must merge only after the beta.3 feature PR and green exact-main evidence. Dispatch only from the resulting accepted exact main commit; the workflow creates a new commit-qualified unpublished prerelease draft, retrieves and reauthenticates all 16 assets and publishes three private Actions artifacts. Do not overwrite beta.1 or beta.2. This does not provide real hosting or gate acceptance.

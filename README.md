@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Guided browser installer — beta.4 development
+
+The universal license-selected Lite/Pro installer now presents one accessible five-step browser journey for license, website, MySQL/MariaDB, administrator and review details. Progressive enhancement keeps a complete non-JavaScript form, while failed submissions repopulate only allowlisted non-secrets; the license key and database/administrator passwords never return to HTML or browser storage. Final submission still uses the existing real `InstallService` license, capability, database and persistence path. Linux Chromium exercises the real loopback HTTP wizard and captures a private review screenshot; actual cPanel/VPS installation persistence, merge and signed beta.4 packages remain outstanding, and no gate is closed.
+
+---
+
 ## Professional theme starter layouts — beta.3 development
 
 The existing private visual builder now offers four image-free full-page starter layouts paired one-to-one with the built-in Noir Gold, Velvet Plum, Midnight Teal and Rose Ivory themes. Loading a starter replaces only the unsaved canvas after confirmation, participates in undo, pauses autosave for explicit review, and never changes the active theme, publishes content or authorizes media. Installed disposable Chromium acceptance verifies the real authenticated builder and captures a short-lived private screenshot artifact. Real-host/browser/accessibility review, merge and signed beta.3 packages are still required; all ten commercial gates remain open.

@@ -75,6 +75,20 @@ def run():
             assert_http("scanner endpoint cannot bypass installer", "/webhooks/media-scan", 302)
             assert_http("video scanner endpoint cannot bypass installer", "/webhooks/creator-video-scan", 302)
             assert_http("installer wizard accessible", "/install/", 200, "Install Adult Core")
+            code, wizard_page = request("/install/")
+            required_wizard_markup = [
+                'data-install-wizard',
+                'data-install-step="4"',
+                'Shared hosting and cPanel guidance',
+                'data-install-review',
+                '/assets/install-wizard.js',
+            ]
+            if code != 200 or any(marker not in wizard_page for marker in required_wizard_markup):
+                raise AssertionError("Guided browser installer markup unavailable")
+            code, wizard_script = request("/assets/install-wizard.js")
+            if code != 200 or "textContent" not in wizard_script or "localStorage" in wizard_script:
+                raise AssertionError("Installer progressive enhancement asset is missing or persists browser data")
+            checks += 2
             code, content = request("/install/", {"csrf": "incorrect"})
             if code != 200 or "security token invalid" not in content:
                 raise AssertionError("invalid CSRF was not blocked")
@@ -104,9 +118,25 @@ def run():
             code, wrong_domain_page = request("/install/", wrong_domain_form)
             if code != 200 or "installation hostname does not match" not in wrong_domain_page:
                 raise AssertionError("Browser installer accepted mismatched licensed hostname")
+            for safe_value in [
+                'value="wrong.example.test"',
+                'value="Disposable Test Site"',
+                'value="disposable_db"',
+                'value="disposable_user"',
+                'value="owner@example.test"',
+            ]:
+                if safe_value not in wrong_domain_page:
+                    raise AssertionError(f"Installer did not retain safe value after error: {safe_value}")
+            for secret in [
+                "ABCD-EF12-3456-7890",
+                "disposable_password",
+                "example-long-install-password",
+            ]:
+                if secret in wrong_domain_page:
+                    raise AssertionError("Installer repopulated a submitted credential after an error")
             if (root / "config" / "license.php").exists() or (root / "storage" / "install-state.json").exists():
                 raise AssertionError("Mismatched hostname created private installation state")
-            checks += 2
+            checks += 4
 
             # Create synthetic fixture using trusted test helper, never manually
             # forging an unsigned state or writing to the actual repository.

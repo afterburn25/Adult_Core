@@ -1,3 +1,9 @@
+## Decision: progressive installer UI does not become installation authority — 2026-12-04
+
+Breaking setup into browser steps improves comprehension but must not turn client state into a licensing or persistence decision. All fields remain in one ordinary server form, every step remains visible without JavaScript, and only the final POST reaches the existing `InstallService`. JavaScript controls navigation/review only; it stores nothing locally and cannot mark installation complete, select Lite/Pro or write a database. On refusal, the server repopulates only a fixed allowlist of non-secret site/database identifiers and administrator email. License keys and passwords always clear. The CI screenshot stops at review before persistence and therefore cannot substitute for real cPanel/VPS installation, provider authorization or any commercial gate.
+
+---
+
 ## Decision: beta.3 receives a new signed release identity — 2026-12-04
 
 The builder/theme increment changes installed runtime bytes and therefore cannot be attached to, substituted for or rebuilt as beta.2. Beta.3 uses a new version, exact-main commit, commit-qualified unpublished draft, signed install/upgrade manifests, aggregate release-set signature and Actions artifact IDs. Beta.1 and beta.2 remain historical immutable evidence. Package assembly still records the exact ten-open-gate matrix and false owner/publication/production authorization; a successful build is custody evidence, not real-host or commercial acceptance.

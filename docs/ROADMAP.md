@@ -1,3 +1,9 @@
+## Guided administration installation — beta.4 development
+
+The secure universal browser installer now has a professional five-step experience without changing `InstallService`, verified-key edition selection or database persistence authority. Focused local checks pass and the hosted Linux rendered-site workflow now walks the real HTTP wizard at mobile width, verifies labels/overflow/review/secrets/no storage/no premature install write and captures private screenshot evidence. Qualifying beta.4 still requires PR review/merge, full exact-main Actions, real Lite cPanel and Pro VPS install/upgrade persistence, and signed web packages. All ten commercial gates remain OPEN.
+
+---
+
 ## 1.0.0-beta.3 coordinated private staging — release preparation
 
 After the beta.3 builder/theme change is accepted on exact main, build a new signed universal installation ZIP and authenticated runtime-only upgrade ZIP. The owner-only workflow must keep the GitHub draft unpublished, fetch back and verify every asset and export the full, upgrade and verification sets through finite-retention Actions artifacts. Preserve beta.1 and beta.2 bytes and draft identities. Packaging is candidate custody only; real Lite/Pro hosting, browser/accessibility, provider, security, legal and operations acceptance remains required and all ten gates stay OPEN.

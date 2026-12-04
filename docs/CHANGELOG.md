@@ -1,3 +1,11 @@
+## Guided universal browser installer — 2026-12-04
+
+- Reorganized the existing real installer into an accessible five-step progressive browser wizard with cPanel/MySQL guidance, responsive progress and a non-JavaScript fallback.
+- Added a strict non-secret sticky-value allowlist; license keys and database/administrator passwords never repopulate or enter browser storage.
+- Added focused input/HTTP checks and real Linux Chromium journey/screenshot evidence over the actual `/install/` route. Real cPanel/VPS persistence and every commercial gate remain open.
+
+---
+
 ## 1.0.0-beta.3 private staging preparation — 2026-12-04
 
 - Advanced the private staging identity only after the professional builder/theme increment and its browser evidence were isolated for review.
