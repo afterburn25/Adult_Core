@@ -1,3 +1,11 @@
+## Decision: package discovery is a read-only view over verified state — 2026-12-04
+
+Making add-ons easier to find must not create a second package-state authority. The visual catalog therefore receives only `PackageStore::listPackages()` output after the normal installed-edition, host-capability, signature, dependency and paid-license checks. Search is capped at 80 bytes and matches only already displayed package metadata; canonical type/status filters are presentation-only. Summary counts and badges never imply runtime authorization: **Active** requires enabled with no current blocker, while **Needs attention** keeps every existing fail-closed action and runtime check.
+
+No client script, remote marketplace call or executable extension path is introduced. State changes continue through the existing POST, CSRF, signed-generation, current-version and recent-manager contracts. The CI screenshot is taken only inside the disposable authenticated installation fixture and contains synthetic package records. Real-host accessibility/security review, independent acceptance and all ten commercial gates remain open.
+
+---
+
 ## Decision: beta.5 packages the member dashboard without changing authorization — 2026-12-04
 
 The beta.5 release identity advances only after the member dashboard passed installed MySQL HTTP and authenticated Chromium checks. Its presentation keeps local account, email, payment and creator state distinct and does not grant membership, identity, consent or content access. The signed runtime upgrade preserves configuration, storage, mutable packages and installed identity, and the full ZIP remains free of repository automation/tests. This is private staging evidence only; no real-host or commercial gate is inferred.

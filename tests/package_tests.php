@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageVerifier;
+use AdultCore\Package\PackageCatalog;
 use AdultCore\Theme\ThemeAssets;
 
 $passed = 0;
@@ -91,6 +92,27 @@ $verifier = new PackageVerifier($root . '/config/trusted-publishers');
 $store = new PackageStore($root);
 $caps = ['fileinfo', 'storage_writable'];
 try {
+    $catalogFixtures = [
+        ['id'=>'search-module','name'=>'Searchable Module','type'=>'module','version'=>'1.0.0','publisher'=>'publisher-one','enabled'=>true,'blocked'=>[]],
+        ['id'=>'blocked-module','name'=>'License Helper','type'=>'module','version'=>'2.0.0','publisher'=>'publisher-two','enabled'=>true,'blocked'=>['License required']],
+        ['id'=>'quiet-theme','name'=>'Quiet Theme','type'=>'theme','version'=>'1.2.0','publisher'=>'publisher-one','enabled'=>false,'blocked'=>[]],
+        ['id'=>'choice-module','name'=>'Choice Module','type'=>'module','version'=>'1.0.0','publisher'=>'publisher-one','enabled'=>true,'blocked'=>[],
+            'admin_info_settings'=>['schema'=>['mode'=>['label'=>'Mode','choices'=>['One']]],'values'=>['mode'=>'One']]],
+    ];
+    $catalogSummary = PackageCatalog::summary($catalogFixtures);
+    verifyPackageTest('Package catalog summarizes visible operational state', $catalogSummary === [
+        'installed'=>4,'active'=>2,'attention'=>1,'themes'=>1,'configurable'=>1,
+    ]);
+    verifyPackageTest('Package catalog normalizes hostile and unsupported filters', PackageCatalog::filters([
+        'q'=>str_repeat('x', 100),'type'=>'executable','status'=>['enabled'],
+    ]) === ['q'=>str_repeat('x', 80),'type'=>'all','status'=>'all']);
+    verifyPackageTest('Package catalog searches publisher metadata case-insensitively', count(PackageCatalog::filter(
+        $catalogFixtures, PackageCatalog::filters(['q'=>'PUBLISHER-TWO'])
+    )) === 1);
+    verifyPackageTest('Package catalog combines type and status filters', array_column(PackageCatalog::filter(
+        $catalogFixtures, PackageCatalog::filters(['type'=>'module','status'=>'configurable'])
+    ), 'id') === ['choice-module']);
+
     $baseZip = $fixtureDir . '/base-module.zip';
     packageFixture($baseZip, manifestFixture('base-module'), ['readme.txt' => 'This is a metadata-only test module.'], $privateKey);
     $verified = $verifier->inspect($baseZip);

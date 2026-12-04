@@ -1,3 +1,9 @@
+## Visual add-on management — beta.6 development
+
+The authenticated package manager now turns the existing signed package lifecycle into a searchable visual catalog with operational metrics, blocker/configuration badges and direct install/update/capability navigation. The real disposable installed HTTP path verifies combined filters and empty states, while its authenticated Chromium step checks the responsive dashboard and captures private screenshot evidence. Before beta.6 can qualify, merge the exact implementation, pass full Linux/MySQL/MariaDB/browser Actions, install the resulting candidate on applicable real hosts, obtain required independent review and build signed web installation/upgrade packages from accepted exact main. Executable extension activation and external provider acceptance remain separate; all ten commercial gates stay OPEN.
+
+---
+
 ## 1.0.0-beta.5 member-account package — release preparation
 
 Build beta.5 from accepted exact main before beta.6 add-on-manager integration. Require the sanitized full web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.4 and earlier drafts. Real Lite cPanel and Pro VPS persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.

@@ -97,6 +97,9 @@ def exercise_packages(root, port, opener, req, ensure):
         token = re.search(r'name="csrf" value="([a-f0-9]{64})"', page)
         ensure('Authenticated package manager has CSRF', code == 200 and token is not None)
         csrf = token.group(1)
+        ensure('Package manager exposes visual overview and discovery controls',
+               'class="package-summary"' in page and 'id="package-search"' in page
+               and 'id="package-status"' in page and 'id="package-install"' in page)
         ensure('Executable extensions remain visible but blocked in package manager',
                'Pro Version Only' in page and 'Executable worker unavailable' in page
                and 'name="action" value="pro_guest_grant"' not in page)
@@ -127,7 +130,15 @@ def exercise_packages(root, port, opener, req, ensure):
         preview_state = registry.read_bytes()
         code, page = req('/admin/packages')
         ensure('Package manager links disabled compatible theme to private preview',
-               code == 200 and '/admin/theme-preview?id=http-theme' in page)
+               code == 200 and '/admin/theme-preview?id=http-theme' in page
+               and '>1 shown<' in page)
+        code, filtered = req('/admin/packages?type=theme&status=disabled&q=http-theme')
+        ensure('Installed browser package catalog combines safe GET filters',
+               code == 200 and 'HTTP package fixture' in filtered and '>1 shown<' in filtered
+               and 'name="q" maxlength="80" value="http-theme"' in filtered)
+        code, filtered = req('/admin/packages?type=module&status=enabled&q=does-not-exist')
+        ensure('Installed browser package catalog has a clear empty-filter state',
+               code == 200 and 'No matching packages' in filtered and '>0 shown<' in filtered)
         code, page = req('/admin/theme-preview?id=http-theme')
         html_preview_ok = (code == 200 and 'PRIVATE SIGNED THEME PREVIEW' in page
                            and '/admin/theme-preview.css?id=http-theme' in page

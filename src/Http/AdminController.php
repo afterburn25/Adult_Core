@@ -13,6 +13,7 @@ use AdultCore\Database\Connection;
 use AdultCore\Installer\InstallInput;
 use AdultCore\Capability\HostInspector;
 use AdultCore\Package\PackageStore;
+use AdultCore\Package\PackageCatalog;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Licensing\EditionUpgrade;
 use AdultCore\UI\Layout;
@@ -640,15 +641,20 @@ final class AdminController
                 }
             }
             $packages = $store->listPackages($edition, $capabilities);
-            $this->page('Add-ons and themes', self::packagesContent($edition, $packages, $error, $success, $preview,
-                $store->adminInfoPanels($edition,$capabilities,(string)($_SERVER['HTTP_HOST']??''))));
+            $filters = PackageCatalog::filters($_GET);
+            $summary = PackageCatalog::summary($packages);
+            $visiblePackages = PackageCatalog::filter($packages, $filters);
+            $this->page('Add-ons and themes', self::packagesContent($edition, $visiblePackages, $error, $success, $preview,
+                $store->adminInfoPanels($edition,$capabilities,(string)($_SERVER['HTTP_HOST']??'')), $filters, $summary));
         } catch (Throwable) {
             $this->error(503, 'Package manager unavailable', 'Could not access the private package store.');
         }
     }
 
     /** @param list<array{id:string,type:string,name:string,version:string,enabled:bool,publisher:string,blocked:list<string>}> $packages */
-    private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null,array $panels=[]): string
+    private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null,
+        array $panels=[], array $filters=['q'=>'','type'=>'all','status'=>'all'],
+        array $summary=['installed'=>0,'active'=>0,'attention'=>0,'themes'=>0,'configurable'=>0]): string
     {
         $csrf = self::escape(AdminSession::csrf());
         $notice = $error === null ? '' : '<div class="alert-error" role="alert">' . self::escape($error) . '</div>';
@@ -658,10 +664,19 @@ final class AdminController
         $out = '<div class="admin-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Add-ons and themes</h1>'
             . '<p class="muted">' . self::escape(strtoupper($edition)) . ' edition · Publisher-signed packages</p></div>'
             . '<a class="button-secondary" href="/admin">Dashboard</a></div>' . $notice
-            . '<section class="panel"><h2>Executable extensions</h2><p class="muted">Pro Version Only · '.($edition==='lite'?'Upgrade required.':'Experimental worker; production isolation verification required.').'</p>'
+            . '<nav class="package-jump-links" aria-label="Package manager sections"><a href="#package-catalog">Installed</a>'
+            . '<a href="#package-install">Install</a><a href="#package-update">Updates</a><a href="#package-capabilities">Capabilities</a></nav>'
+            . '<section class="package-summary" aria-label="Package overview">'
+            . self::packageMetric('Installed', (int)$summary['installed'], 'Signed packages in this site')
+            . self::packageMetric('Active', (int)$summary['active'], 'Enabled with no current blocker')
+            . self::packageMetric('Needs attention', (int)$summary['attention'], 'Compatibility or license blocker')
+            . self::packageMetric('Themes', (int)$summary['themes'], 'Installed visual theme packages')
+            . self::packageMetric('Configurable', (int)$summary['configurable'], 'Local administrator choices available')
+            . '</section>'
+            . '<section class="panel" id="package-capabilities"><h2>Executable extensions</h2><p class="muted">Pro Version Only · '.($edition==='lite'?'Upgrade required.':'Experimental worker; production isolation verification required.').'</p>'
             . '<p>Executable modules are not available for browser activation. Existing bounded information extensions remain supported.</p>'
             . '<button class="button-secondary" type="button" disabled>Executable worker unavailable</button></section>'
-            . '<section class="panel"><h2>Install signed ZIP</h2><p>Before uploading, configure a trusted publisher public key '
+            . '<section class="panel" id="package-install"><h2>Install signed ZIP</h2><p>Before uploading, configure a trusted publisher public key '
             . 'in the private config/trusted-publishers directory. Uploaded packages are not executed automatically.</p>'
             . '<form method="post" action="/admin/packages" enctype="multipart/form-data" class="install-form">'
             . '<input type="hidden" name="csrf" value="' . $csrf . '">'
@@ -669,7 +684,7 @@ final class AdminController
             . '<label for="extension-upload">Package ZIP (max 8 MiB)</label>'
             . '<input id="extension-upload" type="file" name="package" accept=".zip,application/zip" required>'
             . '<button class="install-button" type="submit">Verify and install</button></form></section>'
-            . '<section class="panel"><h2>Check signed update compatibility</h2>'
+            . '<section class="panel" id="package-update"><h2>Check signed update compatibility</h2>'
             . '<p>This checks a newer signed data-only ZIP against a disabled installed package. '
             . 'It does not apply, replace or execute the update.</p>'
             . '<form method="post" action="/admin/packages" enctype="multipart/form-data" class="install-form">'
@@ -691,14 +706,32 @@ final class AdminController
                 .'<label><input type="checkbox" name="confirm_change" value="1" required> Confirm verified version replacement</label>'
                 .'<button class="button-secondary" type="submit">Apply update</button></form></section>';
         }
-        $out.='<section class="panel packages-list"><h2>Installed packages</h2>';
+        $out.='<section class="panel packages-list" id="package-catalog"><div class="package-catalog-heading"><div><h2>Installed packages</h2>'
+            .'<p class="muted">Find signed modules, themes, blockers, and available local configuration.</p></div>'
+            .'<span class="pill pill-neutral">'.count($packages).' shown</span></div>'
+            .'<form method="get" action="/admin/packages" class="package-filters" aria-label="Filter installed packages">'
+            .'<label for="package-search">Search<span class="sr-only"> installed packages</span></label>'
+            .'<input id="package-search" type="search" name="q" maxlength="80" value="'.self::escape($filters['q']).'" placeholder="Name, ID, publisher, version">'
+            .'<label for="package-type">Type</label><select id="package-type" name="type">'
+            .self::packageOptions(['all'=>'All types','module'=>'Modules','theme'=>'Themes'],$filters['type']).'</select>'
+            .'<label for="package-status">Status</label><select id="package-status" name="status">'
+            .self::packageOptions(['all'=>'All statuses','enabled'=>'Enabled','disabled'=>'Disabled','attention'=>'Needs attention','configurable'=>'Configurable'],$filters['status']).'</select>'
+            .'<button class="button-secondary" type="submit">Apply filters</button><a href="/admin/packages#package-catalog">Clear</a></form>';
         if ($packages === []) {
-            $out .= '<p>No packages installed yet. The example manifests in modules/ are demonstrations, not installed extensions.</p>';
+            $hasFilters=$filters['q']!==''||$filters['type']!=='all'||$filters['status']!=='all';
+            $out .= '<div class="package-empty"><h3>'.($hasFilters?'No matching packages':'No packages installed yet').'</h3><p>'
+                .($hasFilters?'Change or clear the current filters to see other installed packages.':'The example manifests in modules/ are demonstrations, not installed extensions.')
+                .'</p></div>';
         }
         foreach ($packages as $package) {
             $status = $package['enabled'] ? 'Enabled' : 'Disabled';
-            $out .= '<div class="module"><div class="module-head"><strong>' . self::escape($package['name']) . '</strong>'
-                . '<span class="pill ' . ($package['enabled'] ? 'pill-yes' : 'pill-no') . '">' . $status . '</span></div>'
+            $settings=$package['admin_info_settings']??null;
+            $configurable=is_array($settings)&&$settings['schema']!==[];
+            $out .= '<article class="module package-card"><div class="module-head"><div><strong>' . self::escape($package['name']) . '</strong>'
+                . '<small class="package-kind">'.self::escape(ucfirst($package['type'])).'</small></div><div class="package-badges">'
+                . ($package['blocked']!==[]?'<span class="pill pill-warning">Needs attention</span>':'')
+                . ($configurable?'<span class="pill pill-neutral">Configurable</span>':'')
+                . '<span class="pill ' . ($package['enabled'] ? 'pill-yes' : 'pill-no') . '">' . $status . '</span></div></div>'
                 . '<small>' . self::escape($package['type']) . ' · ' . self::escape($package['id'])
                 . ' · v' . self::escape($package['version']) . ' · ' . self::escape($package['publisher']) . '</small>';
             if(($package['pro_guest']??false)===true){
@@ -754,7 +787,6 @@ final class AdminController
                     .'<label><input type="checkbox" name="confirm_change" value="1" required> Confirm panel permission change</label>'
                     .'<button class="button-secondary" type="submit">'.($allowed?'Revoke panel permission':'Allow information panel').'</button></form>';
             }
-            $settings=$package['admin_info_settings']??null;
             if(is_array($settings)&&$settings['schema']!==[]){
                 $out.='<form method="post" action="/admin/packages" class="package-action">'
                     .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="admin_info_settings">';
@@ -789,7 +821,7 @@ final class AdminController
                     . '" name="module_license_key" autocomplete="off" required placeholder="Enter authorized add-on key">'
                     . '<button class="button-secondary" type="submit">Repair paid module license</button></form>';
             }
-            $out .= '</div>';
+            $out .= '</article>';
         }
         $out.='</section>';
         foreach($panels as $panel){
@@ -807,6 +839,22 @@ final class AdminController
         }
         return $out.'<section class="notice"><p>Signed administrative information panels are supported. No uploaded PHP or JavaScript is executed. '
             .'Verified signed CSS themes can be privately previewed and rendered on the public site; general executable extensions remain unavailable.</p></section>';
+    }
+
+    private static function packageMetric(string $label, int $value, string $detail): string
+    {
+        return '<article class="package-metric"><span>'.self::escape($label).'</span><strong>'.$value.'</strong><small>'
+            .self::escape($detail).'</small></article>';
+    }
+
+    /** @param array<string,string> $options */
+    private static function packageOptions(array $options, string $selected): string
+    {
+        $html='';
+        foreach($options as $value=>$label){
+            $html.='<option value="'.self::escape($value).'"'.($value===$selected?' selected':'').'>'.self::escape($label).'</option>';
+        }
+        return $html;
     }
 
     private function error(int $status, string $heading, string $message): void
