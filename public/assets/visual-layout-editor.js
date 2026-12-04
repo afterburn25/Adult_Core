@@ -13,12 +13,17 @@
     if (doc.version!==1 || !Array.isArray(doc.rows)) return;
     const undo=[], redo=[];
     let drag=null, preview=false, inlinePreview=false, expanded=false;
-    let viewport='desktop', selectedCanvasImage=null, copiedWidget=null, canvasZoom=100;
+    let viewport='desktop', selectedCanvasImage=null, selectedPageNode=null, copiedWidget=null, canvasZoom=100;
     let gridStep=0,smartSnap=false,showRulers=false,selectedLayerWidget=null;
-    const pointerLocked=new WeakSet();
+    const pointerLocked=new WeakSet(),pageLayerButtons=new WeakMap();
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
+    const pageLayers=el('aside',null,'visual-page-layers');
+    const canvasHost=el('div',null,'visual-editor-canvas-host');
+    const editorWorkspace=el('div',null,'visual-editor-workspace');
+    imageInspector.after(editorWorkspace);
+    editorWorkspace.append(pageLayers,canvasHost);canvasHost.append(canvas);
     let savedSnapshot=JSON.stringify(doc);
     let submitting=false, autosaving=false, autosaveTimer=null, externalFormsStale=false;
     const draftForm=root.querySelector('form');
@@ -174,6 +179,107 @@
         }
         return group;
     }
+    function pageNodeLabel(item,index){
+        if(item.type==='text'){
+            const text=item.text.replace(/\s+/g,' ').trim();
+            return 'Text'+(text?' — '+text.slice(0,34)+(text.length>34?'…':''):'');
+        }
+        const labels={image:'Image',button:'Button',gallery:'Gallery',carousel:'Carousel',tabs:'Tabs',accordion:'Accordion',callout:'Callout',divider:'Divider',spacer:'Spacer',container:'Container',member_links:'Member links',benefits:'Benefits'};
+        return labels[item.type]??('Widget '+(index+1));
+    }
+    function locatePageNode(target){
+        for(let ri=0;ri<doc.rows.length;ri++){
+            const row=doc.rows[ri];
+            if(row===target)return {kind:'row',label:'Row '+(ri+1),items:doc.rows,index:ri};
+            for(let ci=0;ci<row.columns.length;ci++){
+                const column=row.columns[ci];
+                if(column===target)return {kind:'column',label:'Row '+(ri+1)+' · Column '+(ci+1),items:row.columns,index:ci};
+                const findWidget=(owner,prefix)=>{
+                    for(let wi=0;wi<owner.elements.length;wi++){
+                        const item=owner.elements[wi],label=prefix+' · '+pageNodeLabel(item,wi);
+                        if(item===target)return {kind:'widget',label,items:owner.elements,index:wi,owner};
+                        if(item.type==='container'){
+                            const nested=findWidget(item,label);
+                            if(nested)return nested;
+                        }
+                    }
+                    return null;
+                };
+                const found=findWidget(column,'Row '+(ri+1)+' · Column '+(ci+1));
+                if(found)return found;
+            }
+        }
+        return null;
+    }
+    function markPageNode(node,item){
+        if(item!==selectedPageNode)return;
+        node.classList.add('visual-page-layer-selected');
+        node.dataset.pageLayerSelected='true';node.tabIndex=-1;
+    }
+    function renderPageLayers(){
+        pageLayers.replaceChildren();
+        pageLayers.hidden=preview&&!inlinePreview;
+        if(pageLayers.hidden)return;
+        const heading=el('div',null,'visual-page-layers-heading');
+        heading.append(el('strong','Page layers'),el('small','Select any row, column or widget to inspect it in context.'));
+        pageLayers.append(heading);
+        const tree=el('ol',null,'visual-page-layer-tree');tree.setAttribute('role','tree');
+        const addNode=(list,item,label,kind,children)=>{
+            const entry=el('li',null,'visual-page-layer-entry');entry.setAttribute('role','none');
+            const choose=button(label,()=>{
+                selectedPageNode=item;render();
+                requestAnimationFrame(()=>canvas.querySelector('[data-page-layer-selected="true"]')?.scrollIntoView({block:'center',inline:'nearest'}));
+            });
+            choose.classList.add('visual-page-layer-button');choose.dataset.pageLayerKind=kind;
+            choose.setAttribute('role','treeitem');choose.setAttribute('aria-pressed',String(selectedPageNode===item));
+            pageLayerButtons.set(item,choose);
+            entry.append(choose);
+            if(children){const branch=el('ol',null);branch.setAttribute('role','group');children(branch);entry.append(branch);}
+            list.append(entry);
+        };
+        const addWidgets=(list,owner)=>owner.elements.forEach((item,index)=>addNode(list,item,pageNodeLabel(item,index),'widget',item.type==='container'?branch=>addWidgets(branch,item):null));
+        doc.rows.forEach((row,ri)=>addNode(tree,row,'Row '+(ri+1),'row',rowList=>{
+            row.columns.forEach((column,ci)=>addNode(rowList,column,'Column '+(ci+1),'column',columnList=>addWidgets(columnList,column)));
+        }));
+        if(!doc.rows.length)tree.append(el('li','No layers yet. Add a row or load a starter layout.','muted'));
+        pageLayers.append(tree);
+        let location=selectedPageNode?locatePageNode(selectedPageNode):null;
+        if(selectedPageNode&&!location)selectedPageNode=null;
+        if(!location){
+            pageLayers.append(el('p','Choose a layer to open its contextual controls.','muted'));
+            return;
+        }
+        const inspector=el('section',null,'visual-page-inspector');inspector.dataset.pageInspector='1';
+        inspector.append(el('strong',location.label+' properties'));
+        const kindLabel=location.kind[0].toUpperCase()+location.kind.slice(1);
+        inspector.append(visibilityControl(selectedPageNode,kindLabel));
+        const actions=el('div',null,'visual-toolbar');
+        const focus=button('Focus on canvas',()=>{
+            canvas.querySelector('[data-page-layer-selected="true"]')?.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
+        });focus.dataset.pageLayerAction='focus';actions.append(focus);
+        if(location.index>0){
+            const up=button(location.kind==='column'?'Move left':'Move up',()=>change(()=>move(location.items,location.index,-1)));
+            up.dataset.pageLayerAction='up';actions.append(up);
+        }
+        if(location.index<location.items.length-1){
+            const down=button(location.kind==='column'?'Move right':'Move down',()=>change(()=>move(location.items,location.index,1)));
+            down.dataset.pageLayerAction='down';actions.append(down);
+        }
+        if(location.kind==='row'){
+            const duplicate=button('Duplicate row',()=>change(()=>duplicateRow(location.index)));
+            duplicate.dataset.pageLayerAction='duplicate';actions.append(duplicate);
+        }else if(location.kind==='widget'){
+            const duplicate=button('Duplicate widget',()=>change(()=>duplicateElement(location.owner,location.index)));
+            duplicate.dataset.pageLayerAction='duplicate';actions.append(duplicate);
+        }
+        if(location.kind!=='column'){
+            const remove=button('Delete '+location.kind,()=>change(()=>{location.items.splice(location.index,1);selectedPageNode=null;}));
+            remove.dataset.pageLayerAction='delete';actions.append(remove);
+        }
+        const clear=button('Clear selection',()=>{selectedPageNode=null;render();});clear.dataset.pageLayerAction='clear';actions.append(clear);
+        inspector.append(actions,el('small','Layer edits change only the private browser draft until it is saved and explicitly published.'));
+        pageLayers.append(inspector);
+    }
     function deviceValue(item,key,fallback){
         if(viewport==='phone')return item['phone_'+key]??item['tablet_'+key]??fallback;
         if(viewport==='tablet')return item['tablet_'+key]??fallback;
@@ -191,7 +297,10 @@
             }
             if(value===item.text)return;
             if(textSnapshot){undo.push(textSnapshot);if(undo.length>40)undo.shift();textSnapshot=null;redo.length=0;}
-            item.text=value;sync();say('Draft changed. Save to keep changes.');scheduleAutosave();
+            item.text=value;
+            const layerButton=pageLayerButtons.get(item);
+            if(layerButton)layerButton.textContent=pageNodeLabel(item,0);
+            sync();say('Draft changed. Save to keep changes.');scheduleAutosave();
         });
     }
     function imageAppearance(node,item){
@@ -699,6 +808,7 @@
             if(!visibleOn(item,viewport))return;
             if(inlinePreview)host.append(canvasDropZone(source,index));
             const holder=el('div',null,(nested?'structured-container-item':'visual-canvas-widget')+(inlinePreview?' visual-canvas-editable-widget':''));
+            markPageNode(holder,item);
             previewElement(holder,item);
             if(inlinePreview)canvasWidgetTools(holder,source,index);
             host.append(holder);
@@ -968,6 +1078,7 @@
         group.elements.forEach((child,index)=>{
             if(!interactive&&!visibleOn(child,viewport))return;
             const holder=el('div',null,'structured-container-item');
+            markPageNode(holder,child);
             const initial=placement(child,index);
             if(pointerEditing){
                 holder.dataset.freeWidgetIndex=String(index);
@@ -1185,12 +1296,14 @@
         canvas.classList.toggle('visual-clean-preview',preview);
         canvas.classList.toggle('visual-inline-edit',inlinePreview);
         canvas.dataset.viewport=viewport;
+        renderPageLayers();
         if(preview){
             for(const row of doc.rows){
                 if(!visibleOn(row,viewport))continue;
                 const visibleColumns=row.columns.filter(column=>visibleOn(column,viewport));
                 if(!visibleColumns.length)continue;
                 const grid=el('div',null,'visual-grid visual-preview-row');
+                markPageNode(grid,row);
                 grid.style.gridTemplateColumns=visibleColumns.map(c=>'minmax(0,'+c.width+'fr)').join(' ');
                 grid.style.gap=deviceValue(row,'gap',row.gap)+'px';
                 rowAppearance(grid,row);
@@ -1198,6 +1311,7 @@
                 grid.style.padding=deviceValue(row,'padding',row.padding??0)+'px';
                 for(const column of visibleColumns){
                     const col=el('div',null,'visual-preview-column');
+                    markPageNode(col,column);
                     if(inlinePreview)renderCanvasWidgets(col,column);
                     else for(const item of column.elements)previewElement(col,item);
                     grid.append(col);
@@ -1209,6 +1323,7 @@
         }
         doc.rows.forEach((row,ri)=>{
             const section=el('section',null,'visual-row');
+            markPageNode(section,row);
             const toolbar=el('div',null,'visual-toolbar');
             const rowHandle=button('↕ Move row',()=>say('Drag this row above or below another row, or use the arrow buttons.'));
             rowHandle.draggable=true;
@@ -1257,6 +1372,7 @@
             rowAppearance(grid,row);
             row.columns.forEach((column,ci)=>{
                 const col=el('div',null,'visual-column');
+                markPageNode(col,column);
                 const controls=el('div',null,'visual-toolbar');
                 controls.append(el('strong','Column '+(ci+1)),
                     button('←',()=>change(()=>move(row.columns,ci,-1))),
@@ -1279,6 +1395,7 @@
     function renderElements(col,column,ri,ci){
         column.elements.forEach((item,ei)=>{
             const card=el('article',null,'visual-element');
+            markPageNode(card,item);
             const bar=el('div',null,'visual-toolbar');
             const handle=el('button','↕ Move','button-secondary');
             handle.type='button';handle.draggable=true;

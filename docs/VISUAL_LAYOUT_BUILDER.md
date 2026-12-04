@@ -123,6 +123,12 @@ Choose **Edit on canvas** to edit visible text directly in the rendered layout, 
 
 Revision-bound publication, restore and template/section actions refuse to proceed while local edits are unsaved or an autosave is running. After successful autosave, reload the editor to refresh the server-rendered revision controls before using them. This avoids silently applying an earlier draft or interrupting a save.
 
+### Page layers and contextual properties
+
+Use **Page layers** to navigate the complete document hierarchy of rows, columns, widgets and nested container widgets. Selecting an entry outlines the same object on the full editor or direct canvas and opens a compact contextual inspector. The inspector can change desktop, tablet and phone visibility, move supported layers, duplicate rows or widgets, delete supported layers, and focus the selected object on the canvas. These operations use the normal builder undo/redo history and layout limits.
+
+The navigator is an editing aid and is omitted from Clean preview and all public rendering. Selection is temporary browser state; it is not saved as layout metadata. Changes made from the inspector remain in the private browser draft until **Save private draft**, and publication still requires the separate **Publish saved layout** action. Device visibility remains presentation-only and must never be used to conceal sensitive information.
+
 ### Keyboard layout history
 
 While focus is inside the editing workspace, press **Ctrl/Cmd+Z** to undo a layout change, or **Ctrl/Cmd+Shift+Z** or **Ctrl/Cmd+Y** to redo it. The toolbar buttons remain available. Text fields, editable text, selection controls, clean preview and other admin forms retain their normal keyboard behavior. Shortcuts use the same private draft history and autosave rules as the toolbar; they do not publish changes.

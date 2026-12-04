@@ -38,6 +38,27 @@ try {
         const editable=q('.visual-text');
         editable.focus();editable.textContent='Changed text';editable.dispatchEvent(new Event('input',{bubbles:true}));
         check(layout().rows[0].columns[0].elements[0].text==='Changed text','inline text persistence');
+        check(q('.visual-page-layers')&&document.querySelectorAll('[data-page-layer-kind="row"]').length===1
+            &&document.querySelectorAll('[data-page-layer-kind="column"]').length===2
+            &&document.querySelectorAll('[data-page-layer-kind="widget"]').length===1,'document-wide layer tree mirrors layout hierarchy');
+        click('[data-page-layer-kind="widget"]');
+        check(q('[data-page-inspector]')?.textContent.includes('Changed text')
+            &&q('[data-page-layer-selected="true"]'),'layer selection opens contextual properties and outlines canvas target');
+        check(document.documentElement.scrollWidth<=innerWidth+1,'layer workspace fits current viewport');
+        click('[data-inline-preview]');
+        check(q('[data-page-inspector]')&&q('.visual-inline-edit [data-page-layer-selected="true"]'),'layer selection remains contextual in direct canvas editing');
+        click('[data-inline-preview]');
+        const phoneVisibility=[...q('[data-page-inspector]').querySelectorAll('label')].find(label=>label.textContent.includes('Show on phone'))?.querySelector('input');
+        check(!!phoneVisibility&&phoneVisibility.checked,'contextual phone visibility starts enabled');
+        phoneVisibility.click();
+        check(layout().rows[0].columns[0].elements[0].hidden_on?.includes('phone'),'contextual visibility updates private draft model');
+        click('[data-page-layer-action="duplicate"]');
+        check(layout().rows[0].columns[0].elements.length===2
+            &&document.querySelectorAll('[data-page-layer-kind="widget"]').length===2,'contextual duplicate updates layer tree');
+        click('[data-action="undo"]');
+        check(layout().rows[0].columns[0].elements.length===1,'layer action participates in undo');
+        click('[data-action="undo"]');
+        check(!layout().rows[0].columns[0].elements[0].hidden_on,'contextual visibility participates in undo');
         click('[data-action="undo"]');
         check(layout().rows[0].columns[0].elements[0].text==='Edit this text','undo text');
         click('[data-action="redo"]');
@@ -749,10 +770,13 @@ try {
     }catch(error){result.textContent='VISUAL_BROWSER_FAIL: '+error.message;}
 })();`);
     const binary=process.env.CHROMIUM_BIN||'chromium';
-    const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--virtual-time-budget=15000','--user-data-dir='+join(directory,'profile'),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
-    if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">VISUAL_BROWSER_PASS</output>')){
-        console.error(run.error||run.stderr||'Chromium failed');
-        console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');
-        process.exitCode=1;
-    }else console.log('Visual layout Chromium interaction smoke passed.');
+    for(const [device,size] of [['desktop','1440,1000'],['tablet','900,1000'],['mobile','390,844']]){
+        const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--window-size='+size,'--virtual-time-budget=15000','--user-data-dir='+join(directory,'profile-'+device),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
+        if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">VISUAL_BROWSER_PASS</output>')){
+            console.error(run.error||run.stderr||'Chromium failed at '+device);
+            console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');
+            process.exitCode=1;break;
+        }
+    }
+    if(!process.exitCode)console.log('Visual layout desktop/tablet/mobile Chromium interaction smoke passed.');
 }finally{rmSync(directory,{recursive:true,force:true});}
