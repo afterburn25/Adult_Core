@@ -1,3 +1,9 @@
+## External verification/scanner readiness diagnostics — development
+
+The installed owner-only Site Health screen now reports local readiness for the three existing callback bridges without sending a provider request. It requires a real owner-private regular configuration file, strict adapter ID and HMAC secret syntax, and the corresponding recorded schema migration; its HTML and JSON show only redacted state and the exact callback headers. Missing, unsafe, disabled or pending-schema states fail closed. Contracted providers, official adapters, real staging callbacks, legal/security review and independent acceptance are still required, so Gates 3 and 5 and all ten commercial gates remain OPEN.
+
+---
+
 ## Upgrade-packaged worker operator runtime — development
 
 The beta.2 runtime-upgrade contract now carries the exact installed creator-video processor, lifecycle, alert and systemd deployment commands plus their two reviewed unit templates. General build, signing, test and maintainer scripts remain excluded. Authenticated transition fixtures model an older predecessor without the beta.2 alert/deployment commands, then prove signed addition and exact reverse in a disposable private copy. Exact-main CI and a new unpublished beta.2 package are still required, followed by real beta.1-to-beta.2 Lite/Pro hosting rehearsals; Gate 6, Gate 9 and all ten gates remain OPEN.

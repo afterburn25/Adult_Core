@@ -10,6 +10,8 @@ Back up the site, then run **Admin → Setup**. Additive m25 creates the immutab
 
 Copy `config/media-scan.example.php` to the private `config/media-scan.php` only after the provider and adapter are approved. Keep the HMAC secret outside `public/`, restrict filesystem permissions, require verified HTTPS, and never commit it. The endpoint remains disabled when the file is absent, linked, malformed, or has `enabled` set to false.
 
+Follow [EXTERNAL_INTEGRATION_READINESS.md](EXTERNAL_INTEGRATION_READINESS.md) for exact private configuration, Linux custody, schema and the redacted **Admin → Site health** check. Local readiness does not certify the scanner or close Gate 5.
+
 The adapter posts JSON (maximum 8 KiB) to `/webhooks/media-scan` with `X-AC-Timestamp` and `X-AC-Signature: sha256=<hex>`. The signature covers `timestamp + '.' + exact_raw_body`. The canonical payload has exactly these fields:
 
 ```json

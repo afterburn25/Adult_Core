@@ -299,6 +299,13 @@ def main():
                    and 'Local license/edition consistency' in health
                    and 'Member email delivery configuration' in health
                    and 'Configured does not mean email delivery has been tested' in health
+                   and 'External bridge setup' in health
+                   and 'Independent age/identity verification bridge' in health
+                   and 'Private image malware-scanner bridge' in health
+                   and 'Private creator-video scanner bridge' in health
+                   and 'POST /webhooks/verification' in health
+                   and 'X-AC-Timestamp and X-AC-Signature' in health
+                   and 'contracted adapter and independent acceptance remain required' in health
                    and 'Production release is still blocked' in health
                    and 'password_hash' not in health)
             code, _, health_headers, _=req_binary('/admin/health')
@@ -312,6 +319,15 @@ def main():
                    and isinstance(local_report.get('checks'),list)
                    and any(check.get('name')=='Member email delivery configuration'
                            and check.get('pass') is True
+                           for check in local_report.get('checks',[]))
+                   and all(any(check.get('name')==name and check.get('pass') is False
+                               and 'Not configured' in check.get('detail','')
+                               for check in local_report.get('checks',[]))
+                           for name in ['Independent age/identity verification bridge',
+                                        'Private image malware-scanner bridge'])
+                   and any(check.get('name')=='Private creator-video scanner bridge'
+                           and check.get('pass') is True
+                           and 'Not applicable to the installed Lite edition' in check.get('detail','')
                            for check in local_report.get('checks',[]))
                    and 'accounts@example.test' not in redacted_json
                    and '127.0.0.1' not in redacted_json

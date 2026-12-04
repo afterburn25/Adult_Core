@@ -77,6 +77,77 @@ uiCheck(!\AdultCore\Support\SiteHealth::allLocalChecksPass([])
     && !\AdultCore\Support\SiteHealth::allLocalChecksPass([['pass'=>'true']])
     && !\AdultCore\Support\SiteHealth::allLocalChecksPass([['pass'=>true],['pass'=>false]]),
     'Local health aggregation must fail closed on empty, malformed or failed checks');
+$integrationRoot=sys_get_temp_dir().'/adult-core-integration-health-'.bin2hex(random_bytes(6));
+mkdir($integrationRoot,0700);
+mkdir($integrationRoot.'/config',0700);
+$integrationMigrations=[
+    \AdultCore\Verification\VerificationSchema::VERSION=>true,
+    \AdultCore\Moderation\MediaScanSchema::VERSION=>true,
+    \AdultCore\Creator\CreatorVideoReviewSchema::VERSION=>true,
+];
+$missingIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks(
+    $integrationRoot,$integrationMigrations,'pro');
+uiCheck(count($missingIntegrations)===3
+    &&array_reduce($missingIntegrations,
+        static fn(bool $carry,array $item):bool=>$carry&&$item['pass']===false
+            &&str_contains($item['detail'],'Not configured')
+            &&str_contains($item['detail'],'contracted adapter and independent acceptance remain required.'),true),
+    'External bridge readiness reports every absent private provider configuration without acceptance claims');
+$privateSecret=str_repeat('ab',32);
+$privateProvider='private_provider_fixture';
+foreach(['verification.php','media-scan.php','creator-video-scan.php'] as $privateConfig){
+    file_put_contents($integrationRoot.'/config/'.$privateConfig,
+        "<?php return ['enabled'=>true,'provider'=>'$privateProvider','hmac_secret_hex'=>'$privateSecret'];");
+    chmod($integrationRoot.'/config/'.$privateConfig,0600);
+}
+$configuredIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks(
+    $integrationRoot,$integrationMigrations,'pro');
+$redactedIntegrations=json_encode($configuredIntegrations,JSON_THROW_ON_ERROR);
+uiCheck(array_reduce($configuredIntegrations,
+        static fn(bool $carry,array $item):bool=>$carry&&$item['pass']===true
+            &&str_contains($item['detail'],'Local configuration and schema are ready.')
+            &&str_contains($item['detail'],'X-AC-Timestamp and X-AC-Signature'),true)
+    &&!str_contains($redactedIntegrations,$privateSecret)
+    &&!str_contains($redactedIntegrations,$privateProvider)
+    &&!str_contains($redactedIntegrations,$integrationRoot),
+    'Ready external bridge diagnostics expose callback requirements but redact credentials, provider and paths');
+if(DIRECTORY_SEPARATOR==='/'){
+    chmod($integrationRoot.'/config',0755);
+    $publicDirectoryIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks(
+        $integrationRoot,$integrationMigrations,'pro');
+    uiCheck(array_reduce($publicDirectoryIntegrations,
+            static fn(bool $carry,array $item):bool=>$carry&&$item['pass']===false,true),
+        'External bridge readiness rejects provider secrets beneath a non-owner-only config directory');
+    chmod($integrationRoot.'/config',0700);
+}
+$schemaPending=$integrationMigrations;
+unset($schemaPending[\AdultCore\Moderation\MediaScanSchema::VERSION]);
+$pendingIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks($integrationRoot,$schemaPending,'pro');
+uiCheck($pendingIntegrations[0]['pass']===true
+    &&$pendingIntegrations[1]['pass']===false
+    &&str_contains($pendingIntegrations[1]['detail'],'schema migration is pending')
+    &&$pendingIntegrations[2]['pass']===true,
+    'External bridge readiness fails only the locally missing integration schema');
+file_put_contents($integrationRoot.'/config/verification.php',
+    "<?php return ['enabled'=>true,'provider'=>'INVALID PROVIDER','hmac_secret_hex'=>'$privateSecret'];");
+chmod($integrationRoot.'/config/verification.php',0600);
+$unsafeIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks(
+    $integrationRoot,$integrationMigrations,'pro');
+uiCheck($unsafeIntegrations[0]['pass']===false
+    &&str_contains($unsafeIntegrations[0]['detail'],'unsafe, malformed, disabled or unreadable'),
+    'External bridge readiness rejects a malformed private provider configuration');
+unlink($integrationRoot.'/config/creator-video-scan.php');
+$liteIntegrations=\AdultCore\Support\ExternalIntegrationHealth::checks(
+    $integrationRoot,$integrationMigrations,'lite');
+uiCheck($liteIntegrations[2]['pass']===true
+    &&str_contains($liteIntegrations[2]['detail'],'Not applicable to the installed Lite edition')
+    &&str_contains($liteIntegrations[2]['detail'],'Pro activation requires POST /webhooks/creator-video-scan'),
+    'Lite health identifies the absent Pro-only scanner bridge as not applicable without hiding Pro requirements');
+foreach(['verification.php','media-scan.php','creator-video-scan.php'] as $privateConfig){
+    if(file_exists($integrationRoot.'/config/'.$privateConfig))unlink($integrationRoot.'/config/'.$privateConfig);
+}
+rmdir($integrationRoot.'/config');
+rmdir($integrationRoot);
 $healthController=(string)file_get_contents(dirname(__DIR__).'/src/Http/HealthController.php');
 uiCheck(str_contains($healthController,'adult-core-local-health-v1')
     && str_contains($healthController,"'production_ready'=>false")
