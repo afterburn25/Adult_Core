@@ -1,3 +1,9 @@
+## 1.0.0-beta.4 release-preparation handoff — 2026-12-04
+
+Branch `release/beta4-private-staging` advances the exact private release identity to beta.4, adds beta.4 operator documents, explicitly requires `install-wizard.js`/`InstallInput.php`, and removes `.github`, `tests`, `AGENTS.md`, Composer metadata and ignore files from the full customer installation ZIP. Distribution regression asserts those developer files are absent. Merge only after exact-main beta.4 feature acceptance; dispatch only from the resulting accepted main commit. The workflow remains unpublished, signed, fetch-back verified and ten-gates-open.
+
+---
+
 ## Beta.5 member usability handoff — 2026-12-04
 
 Branch `feat/beta5-member-beta6-addons` commit `0c8a5f5` replaces the flat `/members` presentation with a responsive account dashboard while preserving all existing authorization services. Local account/email/profile state, library/profile/security/report tasks and read-only local/verified billing records are separated; unauthorized creator/profile actions stay absent and all member-owned strings remain escaped. Focused member/UI/subscription tests and syntax checks pass. Installed disposable MySQL HTTP and Chromium assertions, including four responsive widths and a private screenshot artifact, must still pass in Actions. Real cPanel/VPS/browser acceptance and signed beta.5 packages are not complete; no gate is closed.

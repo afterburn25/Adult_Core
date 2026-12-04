@@ -1,3 +1,9 @@
+## Decision: customer install archives exclude repository automation and tests — 2026-12-04
+
+GitHub workflows, development test fixtures, agent handoff instructions, Composer metadata and repository ignore rules are useful in the source repository but are not needed for browser installation or installed operation. Beta.4 therefore removes them from the universal customer ZIP and tests their absence while retaining the real browser installer, runtime classes/assets, edition manifests, operator commands/examples and customer/operator documentation. The authenticated upgrade remains narrower still. This is packaging hygiene, not proof of cPanel/VPS compatibility or any commercial gate.
+
+---
+
 ## Decision: member dashboards explain state without granting state — 2026-12-04
 
 Account usability must not collapse distinct local, email, payment, age, consent, moderation and entitlement concepts into one misleading membership badge. The dashboard therefore renders each existing read-only service result in its own labelled section and makes the separation explicit. It shows task links only when the authenticated member already has the relevant route/capability; creator access is omitted unless the local creator grant is active. No query parameter, card or billing label creates membership, identity, consent or content access, and every library/media request continues its independent authorization. Browser evidence uses a disposable synthetic installation only, so external Gate 8 acceptance remains open.

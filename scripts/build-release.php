@@ -68,7 +68,16 @@ try {
     // traversal order, wall-clock time and compressor variation.
     $zipEpoch = 315532800; // 1980-01-01T00:00:00Z (the ZIP timestamp floor).
     $inventory = [];
-    $directories = ['src', 'public', 'install', 'config/editions', 'modules', 'themes', 'docs', 'scripts', 'tests', '.github', 'examples'];
+    // Customer installation archives contain runtime/operator material only.
+    // Repository workflows and development tests are intentionally absent.
+    $directories = ['src', 'public', 'install', 'config/editions', 'modules', 'themes', 'docs', 'scripts', 'examples'];
+    $developerOnlyFiles = [
+        'scripts/build-release.php', 'scripts/build-upgrade-release.php',
+        'scripts/sign-source-release.php', 'scripts/sign-upgrade-release.php', 'scripts/sign-release-set.php',
+        'scripts/verify-source-release.php', 'scripts/verify-upgrade-release.php', 'scripts/verify-release-set.php',
+        'scripts/verify-signed-release-set.php', 'scripts/derive-commercial-candidate.php',
+        'scripts/verify-commercial-acceptance.php', 'scripts/verify-commercial-release-candidate.php',
+    ];
     foreach ($directories as $directory) {
         if (!is_dir($root.'/'.$directory) || is_link($root.'/'.$directory)) continue;
         $iterator = new RecursiveIteratorIterator(
@@ -77,6 +86,8 @@ try {
         foreach ($iterator as $entry) {
             if ($entry->isLink() || !$entry->isFile()) continue;
             $name = substr($entry->getPathname(), strlen($root)+1);
+            $name = str_replace('\\', '/', $name);
+            if (in_array($name, $developerOnlyFiles, true)) continue;
             // Do not mistake safe source filenames (e.g. audit-private-media.php)
             // for a secrets directory. Source files cannot embed customer data;
             // whole private/ paths and secret key formats remain excluded.
@@ -85,7 +96,7 @@ try {
             $inventory[$name] = $entry->getPathname();
         }
     }
-    foreach (['README.md', 'AGENTS.md', 'composer.json', '.gitignore', 'VERSION',
+    foreach (['README.md', 'VERSION',
         'config/verification.example.php','config/media-scan.example.php','config/creator-video-scan.example.php',
         'config/payment-adapter.example.php','config/backup-remote.example.php',
         'config/purchase-delivery.example.json'] as $name) {
@@ -118,6 +129,7 @@ try {
     foreach ([
         'public/index.php', 'install/index.php',
         'src/Capability/PublicRootSafety.php', 'src/Membership/MemberLibrary.php',
+        'public/assets/install-wizard.js', 'src/Installer/InstallInput.php',
         'src/Membership/TierCatalog.php', 'src/Http/TierController.php',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
         'public/assets/page-editor.js', 'public/assets/private-hls-loader.js', 'public/assets/private-hls-player.js', 'public/assets/private-hls-member.js', 'src/Pro/HlsBrowserRuntime.php',
@@ -160,7 +172,7 @@ try {
         'src/Release/SourceArchive.php', 'src/Release/UpgradeArchive.php', 'src/Release/ReleaseSetManifest.php', 'src/Release/CommercialCandidateIdentity.php', 'src/Release/CommercialReleaseCandidate.php', 'src/Release/SourceDelta.php', 'src/Release/SourceStage.php', 'src/Release/SourceStageVerifier.php', 'src/Release/SourceUpdatePreflight.php', 'src/Release/SourceRollbackReadiness.php', 'src/Release/SourceTransitionJournal.php', 'src/Release/MigrationActivationJournal.php', 'src/Release/SourceCandidateFinalizationReceipt.php', 'src/Release/SourceTransitionRehearsal.php', 'src/Release/RehearsalSourceMutation.php', 'src/Release/StaticSourceRollback.php', 'src/Release/ExecutableSourceRollback.php', 'src/Release/SourceFilesystemDurability.php', 'src/Release/RuntimeSourceStage.php', 'src/Release/RuntimeSourceStageVerifier.php', 'src/Release/SourceOperationLease.php', 'src/Release/SourceUpdateMaintenance.php', 'src/Release/SourceHttpRequestLock.php', 'src/Release/BackupMaintenanceAdmission.php', 'src/Release/SourceBackupEvidence.php', 'src/Release/InstalledMigrationLedger.php', 'src/Release/SignedCandidateDbContract.php', 'src/Release/SignedMigrationRegistry.php', 'src/Release/DisposableMigrationRehearsal.php', 'src/Release/SourceMaintenanceDatabaseEvidence.php', 'src/Release/ConsoleRecoveryGuard.php', 'src/Database/ProvisioningLock.php', 'src/Database/release-schema-contract.json', 'src/Database/release-migration-registry.json', 'src/Release/SignedManifest.php',
         'scripts/preview-source-update.php', 'scripts/stage-source-release.php', 'scripts/verify-source-stage.php', 'scripts/preflight-source-transition.php', 'scripts/check-source-rollback-material.php', 'scripts/source-transition-journal.php', 'scripts/source-migration-journal.php', 'scripts/rehearse-source-transition.php', 'scripts/stage-runtime-source.php', 'scripts/verify-runtime-stage.php', 'scripts/source-operation-lease.php', 'scripts/source-http-maintenance.php', 'scripts/check-update-backup.php', 'scripts/check-maintenance-backup.php', 'scripts/check-installed-migrations.php', 'scripts/check-source-maintenance-db.php', 'scripts/review-candidate-schema.php', 'scripts/internal/run-disposable-migration-protocol.php', 'scripts/audit-pro-job-inbox.php', 'scripts/check-pro-source-receipts.php', 'scripts/resolve-pro-interrupted-job.php', 'scripts/process-creator-video.php', 'scripts/creator-video-worker-lifecycle.php', 'scripts/check-creator-video-worker-alert.php', 'scripts/deploy-creator-video-systemd.sh', 'scripts/register-creator-video.php',
         'examples/pro-worker/adult-core-creator-video.service','examples/pro-worker/adult-core-creator-video.timer','docs/CREATOR_VIDEO_WORKER.md','docs/INCIDENT_RESPONSE.md','docs/MIGRATION_ACTIVATION_JOURNAL.md',
-        'scripts/sign-source-release.php', 'scripts/verify-source-release.php', 'scripts/build-upgrade-release.php', 'scripts/sign-upgrade-release.php', 'scripts/verify-upgrade-release.php', 'scripts/verify-release-set.php', 'scripts/sign-release-set.php', 'scripts/verify-signed-release-set.php', 'scripts/derive-commercial-candidate.php', 'scripts/verify-commercial-acceptance.php', 'scripts/verify-commercial-release-candidate.php', 'scripts/recover-package-update.php', 'scripts/package-archives.php',
+        'scripts/recover-package-update.php', 'scripts/package-archives.php',
         'scripts/audit-cwp-staging.php', 'scripts/review-cwp-staging-reports.php', 'src/Licensing/CwpStagingAudit.php',
         'scripts/staging-host-audit.py', 'scripts/verify-hls-runtime.py', 'scripts/deployment-preflight.php', 'src/Capability/DeploymentPreflight.php',
         'src/Billing/WebhookInbox.php', 'src/Billing/SignedBillingEvent.php', 'src/Billing/BillingAdapterIngress.php', 'src/Http/BillingWebhookController.php', 'src/Billing/PurchaseDeliveryPolicy.php', 'src/Pro/JobInbox.php', 'src/Pro/ProReceiptFile.php', 'src/Pro/ProJobAdmission.php', 'src/Pro/ProJobReceiptAudit.php', 'src/Pro/ProWorkerExecutionGuard.php', 'src/Pro/ProJobLifecycle.php', 'src/Pro/ProQueueRunner.php', 'src/Pro/VideoAssetBinding.php', 'src/Pro/PrivateVideoDelivery.php', 'src/Pro/DownloadRangeRequest.php', 'src/Pro/PrivateVideoThumbnail.php', 'src/Pro/PrivateVideoTranscode.php', 'src/Pro/PrivateVideoHls.php', 'src/Pro/PrivateHlsIntegrity.php', 'src/Pro/PrivateVideoAccess.php', 'src/Http/PrivateVideoController.php', 'src/Http/PrivateDownloadController.php', 'src/Membership/PurchasedDownloadControls.php', 'public/assets/private-mp4-download.js', 'public/assets/private-mp4-controls.js', 'config/purchase-delivery.example.json', 'src/Pro/MediaStore/MediaObjectStore.php', 'src/Pro/MediaStore/MediaObjectKey.php', 'src/Pro/MediaStore/LocalMediaObjectStore.php', 'src/Pro/MediaStore/S3MediaObjectStore.php', 'src/Pro/MediaStore/ProMediaProfileLock.php', 'src/Pro/MediaStore/ProMediaStorage.php', 'src/Http/ProMediaStorageController.php', 'src/Pro/ProSourceMaintenanceReceiptSnapshot.php',
@@ -174,9 +186,9 @@ try {
         'docs/LITE_PRO_COMPARISON.md', 'docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md', 'docs/MEMBER_GUIDE.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md',
         'docs/RELEASE_NOTES_1.0_RC.md',
-        'docs/RELEASE_NOTES_1.0.0-BETA.3.md',
-        'docs/STAGING_INSTALL_1.0.0-BETA.3.md',
-        'docs/STAGING_UPGRADE_1.0.0-BETA.3.md',
+        'docs/RELEASE_NOTES_1.0.0-BETA.4.md',
+        'docs/STAGING_INSTALL_1.0.0-BETA.4.md',
+        'docs/STAGING_UPGRADE_1.0.0-BETA.4.md',
         'SOURCE_COMMIT',
         'VERSION',
     ] as $required) {

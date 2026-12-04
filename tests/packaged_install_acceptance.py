@@ -63,7 +63,7 @@ def main():
                     package.extractall(site)  # trusted, locally built fixture, never user uploads
                 (site / "storage").mkdir(mode=0o700)
                 assert not (site / "config/license.php").exists()
-                proc = subprocess.run(["php", str(site / "tests/packaged_install_acceptance.php"), sku],
+                proc = subprocess.run(["php", str(ROOT / "tests/packaged_install_acceptance.php"), sku, str(site)],
                                       env=env, check=True, capture_output=True, text=True, timeout=90)
                 result = json.loads(proc.stdout)
                 assert result["sku"] == sku and result["installed"] is True
