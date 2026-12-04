@@ -1,3 +1,9 @@
+## 1.0.0-beta.7 release-preparation handoff — 2026-12-04
+
+Branch `release/beta7-private-staging` starts at exact merged main `5b02d6998d2cc421a712d350e2faf7543fde2d4b`, advances VERSION and the owner-only private workflow to beta.7, and binds beta.7 release/install/beta.6-upgrade documents into the source inventory and signed release set. PR #269 passed PHP, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering, S3 protocol and release-contract checks; run `47397820772` exported ten installed screenshots as artifact `15873488596`. Merge this release branch only after its fresh Actions pass, then dispatch only from the resulting exact main commit. The draft must remain unpublished and all ten gates remain open.
+
+---
+
 ## Coordinated brand-style handoff — 2026-12-04
 
 Integrated commit `258b860` adds four trusted brand recipes paired exactly with the original theme IDs. `BrandStylePresets` validates each palette/text-style set through the existing global validators and replaces both private drafts in one transaction after locking and comparing both revisions. The authenticated Design Studio provides responsive previews and explicit confirmation; active themes, layouts, media and published snapshots remain untouched. Focused design/UI and desktop/mobile Chrome checks passed; `mysql_install.php` and installed HTTP/Chromium coverage now prove atomic persistence and capture private evidence in Linux CI. This Windows PHP lacks Fileinfo/PDO MySQL and cannot run those complete suites. No real-host or gate acceptance is claimed.

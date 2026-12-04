@@ -1,3 +1,11 @@
+## 1.0.0-beta.7 visible-workspace staging preparation — 2026-12-04
+
+- Advanced the private candidate after coordinated brand recipes, guided administration, signed add-on configuration and authorized member-library discovery passed the exact merged Linux/MySQL/MariaDB/installed-browser matrix.
+- Bound beta.7 release, installation and beta.6-to-beta.7 upgrade instructions into the signed release set and sanitized customer-package contract.
+- Preserved the universal license-selected Lite/Pro installer, customer data, signed package authority and unpublished owner-only release workflow. Real-host, provider and independent acceptance remain open; no commercial gate is closed.
+
+---
+
 ## Coordinated professional brand-style recipes — 2026-12-04
 
 - Added four trusted palette/typography recipes mapped one-to-one to the original built-in themes, with responsive preview cards and explicit replacement confirmation.

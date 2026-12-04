@@ -1,3 +1,11 @@
+## Decision: beta.7 packages visible workspaces without expanding authority — 2026-12-04
+
+Beta.7 combines four visible increments that already passed exact merged disposable acceptance: trusted brand recipes, read-only setup guidance, signed enum-only add-on configuration and authorization-first member-library discovery. The version advance changes package identity only after those bytes merged normally. It does not make dashboard readiness authoritative, publish style drafts, accept provider secrets or reveal unavailable content metadata.
+
+The full customer ZIP remains free of workflows, development tests and repository-only metadata; the upgrade remains the authenticated runtime subset and preserves customer configuration, storage and mutable packages. The owner-only workflow creates a commit-qualified unpublished draft, fetches every asset back and reauthenticates it before exporting private artifacts. This is package custody and staging evidence, not cPanel/VPS, provider, independent review, production or commercial-gate acceptance.
+
+---
+
 ## Decision: brand recipes replace private drafts atomically, never publication state — 2026-12-04
 
 Professional starting points should coordinate the existing global palette and typography systems without creating another theme, CSS execution path or one-click publication authority. Each trusted recipe therefore maps to one existing theme identity and passes the same bounded color/font/weight/line-height validators as manual edits. The server locks both draft rows, checks both optimistic revisions and commits both replacements in one database transaction; any stale or failed write rolls back the pair.

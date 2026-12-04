@@ -16,68 +16,68 @@ The web-install builder must run from a Git checkout with an exact lowercase 40-
 The following is a maintainer workflow, not owner authorization or a production deployment procedure:
 
 ```sh
-php scripts/build-release.php /private/releases/adult-core-1.0.0-beta.6.zip
+php scripts/build-release.php /private/releases/adult-core-1.0.0-beta.7.zip
 php scripts/sign-source-release.php \
-  /private/releases/adult-core-1.0.0-beta.6.zip \
+  /private/releases/adult-core-1.0.0-beta.7.zip \
   /private/keys/release-private.pem \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.sig
+  /private/releases/adult-core-1.0.0-beta.7.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.sig
 
 php scripts/build-upgrade-release.php \
-  /private/releases/adult-core-1.0.0-beta.6.zip \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7.zip \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.sig \
   /trusted/keys/release-public.pem \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip
 php scripts/sign-upgrade-release.php \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip \
   /private/keys/release-private.pem \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.sig
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.sig
 
 php scripts/verify-release-set.php \
-  /private/releases/adult-core-1.0.0-beta.6.zip \
-  /private/releases/adult-core-1.0.0-beta.6.zip.sha256 \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.sig \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip.sha256 \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7.zip \
+  /private/releases/adult-core-1.0.0-beta.7.zip.sha256 \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip.sha256 \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.sig \
   /trusted/keys/release-public.pem
 
 # Capture stdout exactly. Exit 1 is expected while any gate remains open.
 php scripts/release-matrix.php --json \
-  > /private/releases/adult-core-1.0.0-beta.6.release-matrix.json
+  > /private/releases/adult-core-1.0.0-beta.7.release-matrix.json
 
 php scripts/sign-release-set.php \
-  /private/releases/adult-core-1.0.0-beta.6.zip \
-  /private/releases/adult-core-1.0.0-beta.6.zip.sha256 \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.sig \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip.sha256 \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.sig \
-  /private/releases/adult-core-1.0.0-beta.6.release-matrix.json \
+  /private/releases/adult-core-1.0.0-beta.7.zip \
+  /private/releases/adult-core-1.0.0-beta.7.zip.sha256 \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip.sha256 \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7.release-matrix.json \
   /trusted/keys/release-public.pem \
   /private/keys/release-private.pem \
-  /private/releases/adult-core-1.0.0-beta.6.release-set.json \
-  /private/releases/adult-core-1.0.0-beta.6.release-set.sig
+  /private/releases/adult-core-1.0.0-beta.7.release-set.json \
+  /private/releases/adult-core-1.0.0-beta.7.release-set.sig
 
 php scripts/verify-signed-release-set.php \
-  /private/releases/adult-core-1.0.0-beta.6.zip \
-  /private/releases/adult-core-1.0.0-beta.6.zip.sha256 \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6.manifest.sig \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.zip.sha256 \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.json \
-  /private/releases/adult-core-1.0.0-beta.6-upgrade.manifest.sig \
-  /private/releases/adult-core-1.0.0-beta.6.release-matrix.json \
+  /private/releases/adult-core-1.0.0-beta.7.zip \
+  /private/releases/adult-core-1.0.0-beta.7.zip.sha256 \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.zip.sha256 \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.json \
+  /private/releases/adult-core-1.0.0-beta.7-upgrade.manifest.sig \
+  /private/releases/adult-core-1.0.0-beta.7.release-matrix.json \
   /trusted/keys/release-public.pem \
-  /private/releases/adult-core-1.0.0-beta.6.release-set.json \
-  /private/releases/adult-core-1.0.0-beta.6.release-set.sig
+  /private/releases/adult-core-1.0.0-beta.7.release-set.json \
+  /private/releases/adult-core-1.0.0-beta.7.release-set.sig
 ```
 
 The source must be signed before the upgrade is built: the upgrade builder reads only authenticated source bytes. It creates new files only, works in a private sibling directory, re-verifies the source after construction, and publishes by exclusive same-filesystem hard links. The offline private key is never accepted inside the repository or release output.
@@ -98,8 +98,8 @@ The full ZIP carries the documentation needed to evaluate and operate the candid
 - administrator and member behavior: `docs/ADMIN_GUIDE.md`, `docs/MEMBER_GUIDE.md`
 - backup, restore, update and incident response: `docs/BACKUP_OPERATIONS.md`, `docs/PORTABLE_BACKUP_RECOVERY.md`, `docs/PARTIAL_DDL_RECOVERY.md`, `docs/INCIDENT_RESPONSE.md`
 - release assembly, authenticity and testing: `docs/RELEASE_DISTRIBUTION.md`, `docs/SIGNED_SOURCE_RELEASES.md`, `docs/TESTING.md`
-- candidate status and changes: `docs/RELEASE_NOTES_1.0_RC.md`, `docs/RELEASE_NOTES_1.0.0-BETA.6.md`, `docs/CHANGELOG.md`, `docs/RELEASE_GATES.md`
-- beta staging procedures: `docs/STAGING_INSTALL_1.0.0-BETA.6.md`, `docs/STAGING_UPGRADE_1.0.0-BETA.6.md`
+- candidate status and changes: `docs/RELEASE_NOTES_1.0_RC.md`, `docs/RELEASE_NOTES_1.0.0-BETA.7.md`, `docs/CHANGELOG.md`, `docs/RELEASE_GATES.md`
+- beta staging procedures: `docs/STAGING_INSTALL_1.0.0-BETA.7.md`, `docs/STAGING_UPGRADE_1.0.0-BETA.7.md`
 - detailed acceptance requirements and signed receipt format: `docs/WORKSTREAM_ACCEPTANCE.md`, `docs/COMMERCIAL_ACCEPTANCE_SET.md`
 
 The files describe current implementation and explicit limitations. Their presence is not evidence that an independent reviewer, host, provider, merchant, or release owner accepted them.
