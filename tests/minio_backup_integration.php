@@ -17,9 +17,10 @@ use AdultCore\Installer\InstallationState;
 final class LocalMinioTransport implements S3BackupTransport
 {
     public int $requests=0;
+    /** @var list<string> */ public array $methods=[];
     public function send(array $request,?string $body=null,?array $upload=null,mixed $download=null,int $maxResponse=1048576):array
     {
-        $this->requests++;$url=str_replace('https://minio.localhost/','http://127.0.0.1:9000/',$request['url']);
+        $this->requests++;$this->methods[]=$request['method'];$url=str_replace('https://minio.localhost/','http://127.0.0.1:9000/',$request['url']);
         if($url===$request['url'])throw new RuntimeException('Integration request escaped local MinIO fixture.');
         $headers=[];foreach($request['headers'] as $name=>$value)$headers[]=$name.': '.$value;
         $response='';$received=[];$bytes=0;$source=null;$remaining=0;
@@ -46,7 +47,7 @@ function minioFixture(string $path,string $key,string $appKey):void{
 }
 function minioDelete(string $path):void{if(!is_dir($path))return;$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);foreach($it as $entry){if($entry->isDir()&&!$entry->isLink())rmdir($entry->getPathname());else unlink($entry->getPathname());}rmdir($path);}
 
-$tmp=sys_get_temp_dir().'/adult-core-minio-'.bin2hex(random_bytes(6));mkdir($tmp,0700);mkdir($tmp.'/site/config',0700,true);mkdir($tmp.'/stage',0700);mkdir($tmp.'/recovery',0700);
+$tmp=sys_get_temp_dir().'/adult-core-minio-'.bin2hex(random_bytes(6));mkdir($tmp,0700);mkdir($tmp.'/site/config',0700,true);mkdir($tmp.'/stage',0700);mkdir($tmp.'/recovery',0700);mkdir($tmp.'/monitor',0700);
 try{
     $config=['enabled'=>true,'host'=>'minio.localhost','region'=>'us-east-1','bucket'=>'adult-core-ci','prefix'=>'encrypted-backups',
         'access_key'=>'MINIOACCESS123','secret_key'=>'minio-secret-key-for-disposable-ci-only','retain'=>2,'timeout_seconds'=>300];
@@ -58,7 +59,13 @@ try{
     $backupKey=bin2hex(random_bytes(32));$appKey=bin2hex(random_bytes(32));$archive=$tmp.'/stage/source.acfull';minioFixture($archive,$backupKey,$appKey);
     $vault=new S3BackupVault($tmp.'/site',$config,$transport);$result=$vault->ship($archive,$backupKey,2,$appKey);
     if($result['sha256']!==hash_file('sha256',$archive)||$result['retained']!==1)throw new RuntimeException('MinIO upload/retrieval verification disagreed.');
+    $beforeMonitorRequests=count($transport->methods);
+    $monitored=$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T01:00:00Z'));
+    if($monitored['archive']!==$result['archive']||$monitored['sha256']!==$result['sha256']||$monitored['age_seconds']!==3600)
+        throw new RuntimeException('MinIO read-only monitor verification disagreed.');
+    if(array_slice($transport->methods,$beforeMonitorRequests)!==['GET','GET'])
+        throw new RuntimeException('MinIO monitor issued a mutating request.');
     $fetched=$vault->fetch($result['archive'],$tmp.'/recovery',$backupKey,null,$result['sha256']);
     if(hash_file('sha256',$fetched['archive'])!==$result['sha256']||$transport->requests<8)throw new RuntimeException('MinIO recovery fetch was not verified.');
-    echo "Passed real disposable MinIO multipart upload, list, full retrieval, archive verification and recovery fetch ({$transport->requests} signed requests).\n";
+    echo "Passed real disposable MinIO multipart upload, list, read-only freshness monitor, full retrieval, archive verification and recovery fetch ({$transport->requests} signed requests).\n";
 }finally{minioDelete($tmp);}

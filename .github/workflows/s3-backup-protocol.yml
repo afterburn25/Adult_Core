@@ -44,7 +44,7 @@ jobs:
           done
           cat /tmp/adult-core-minio.log
           exit 1
-      - name: Real signed multipart upload and full recovery retrieval
+      - name: Real signed multipart upload, monitor and full recovery retrieval
         env:
           AC_TEST_MINIO_CONFIRM: YES_DISPOSABLE_LOCAL_MINIO
         run: php tests/minio_backup_integration.php

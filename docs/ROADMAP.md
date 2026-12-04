@@ -1,6 +1,6 @@
 ## Encrypted S3-compatible offsite vault — development
 
-The existing authenticated full-site archive can now be shipped through a default-off owner-private S3-compatible configuration. The implementation uses a conditional remote mutex, SigV4 HTTPS multipart upload, full post-upload retrieval and deep verification, site-isolated rotation that preserves unreadable objects, and verified named recovery fetch. CI exercises an actual disposable MinIO service, while Site Health stays local and redacted. Owner-selected provider approval, real Lite/Pro scheduling, independent monitoring, versioning/object-lock review, isolated restore evidence and measured RPO/RTO remain required; Gate 9 and all ten gates remain OPEN.
+The existing authenticated full-site archive can now be shipped through a default-off owner-private S3-compatible configuration. The implementation uses a conditional remote mutex, SigV4 HTTPS multipart upload, full post-upload retrieval and deep verification, site-isolated rotation that preserves unreadable objects, verified named recovery fetch, and a list/get-only scheduled monitor that deeply verifies newest-archive freshness from authenticated metadata. CI exercises an actual disposable MinIO service, while Site Health stays local and redacted. Owner-selected provider approval, real Lite/Pro scheduling and alert delivery, independent monitoring, versioning/object-lock review, isolated restore evidence and measured RPO/RTO remain required; Gate 9 and all ten gates remain OPEN.
 
 ---
 
@@ -18,7 +18,7 @@ The installed owner-only Site Health screen now reports local readiness for the 
 
 ## Upgrade-packaged worker operator runtime — development
 
-The beta.2 runtime-upgrade contract now carries the exact installed creator-video processor, lifecycle, alert and systemd deployment commands, the two remote-backup transfer/retrieval commands, plus the two reviewed unit templates. General build, signing, test and maintainer scripts remain excluded. Authenticated transition fixtures model an older predecessor without the beta.2 operator commands, then prove signed addition and exact reverse in a disposable private copy. Exact-main CI and a new unpublished beta.2 package are still required, followed by real beta.1-to-beta.2 Lite/Pro hosting rehearsals; Gate 6, Gate 9 and all ten gates remain OPEN.
+The beta.2 runtime-upgrade contract now carries the exact installed creator-video processor, lifecycle, alert and systemd deployment commands, the three remote-backup transfer/retrieval/monitor commands, plus the two reviewed unit templates. General build, signing, test and maintainer scripts remain excluded. Authenticated transition fixtures model an older predecessor without the beta.2 operator commands, then prove signed addition and exact reverse in a disposable private copy. Exact-main CI and a new unpublished beta.2 package are still required, followed by real beta.1-to-beta.2 Lite/Pro hosting rehearsals; Gate 6, Gate 9 and all ten gates remain OPEN.
 
 ---
 

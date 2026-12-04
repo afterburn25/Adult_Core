@@ -1,3 +1,11 @@
+## Decision: derive backup health from a fully verified authenticated archive — 2026-12-04
+
+Provider list metadata, an upload filename and a scheduler's last-run flag cannot establish backup freshness or recoverability. The installed monitor therefore performs only ListObjectsV2 and GetObject, selects the lexically newest strictly named object in the current site's opaque prefix, retrieves all bytes into an owner-only temporary file, and reuses the complete archive verifier. It accepts age only from the authenticated archive `created_at` field and fails closed on missing, corrupt, unreadable, implausibly future or stale state. It never takes the mutation lock or sends PUT, POST or DELETE.
+
+Success output contains only the randomized archive basename, verified SHA-256, authenticated timestamp, age and recognized-object count. Provider identifiers, credentials, prefix and site binding remain private. This makes host-cron/scheduler alerting implementable on Lite and Pro without a daemon, but it cannot prove the scheduler ran, an alert arrived, a provider is approved or an isolated restore succeeds. Those remain external Gate 9 acceptance evidence.
+
+---
+
 ## Decision: verify remote backup bytes after provider completion — 2026-12-04
 
 An S3 success status, multipart ETag or object metadata does not prove that an Adult Core archive is recoverable. Remote backup therefore begins with deep local archive verification, uploads through a conditional site-scoped mutex, then downloads the entire completed object into a new owner-private file and repeats authentication, per-file checksums, signed installation identity and exact archive SHA-256 comparison. Rotation begins only after that round trip. Older objects count toward retention only when they also verify for the same backup-key-scoped installation; corrupt or unreadable records are preserved.
@@ -16,7 +24,7 @@ Outbound member cancellation keeps the existing internal reservation/reconciliat
 
 ## Decision: upgrade carries only an exact installed operator allowlist — 2026-12-04
 
-The core runtime-upgrade trees remain `VERSION`, `src/**`, `public/**` and `config/editions/**`, but beta.2 Pro worker operation and Lite/Pro remote recovery also depend on executable entrypoints and systemd templates outside those trees. Excluding them made a full installation complete while leaving a preserved beta.1 upgrade unable to receive the new alert, deployment/rollback or remote backup commands. The upgrade therefore admits exactly four installed worker commands, two remote-backup commands and two unit templates. It does not admit a `scripts/**` or `examples/**` wildcard; build, signing, verification, test and general maintainer assets remain full-package-only. The selected bytes are still derived from and checked against the independently signed universal source inventory.
+The core runtime-upgrade trees remain `VERSION`, `src/**`, `public/**` and `config/editions/**`, but beta.2 Pro worker operation and Lite/Pro remote recovery also depend on executable entrypoints and systemd templates outside those trees. Excluding them made a full installation complete while leaving a preserved beta.1 upgrade unable to receive the new alert, deployment/rollback or remote backup commands. The upgrade therefore admits exactly four installed worker commands, three remote-backup commands and two unit templates. It does not admit a `scripts/**` or `examples/**` wildcard; build, signing, verification, test and general maintainer assets remain full-package-only. The selected bytes are still derived from and checked against the independently signed universal source inventory.
 
 This fixes distribution reachability only. It does not provide automatic activation, prove predecessor/database compatibility, authorize deployment or close Gate 6/Gate 9.
 

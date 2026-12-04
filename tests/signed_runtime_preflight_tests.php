@@ -56,6 +56,7 @@ try {
     $zip->deleteName('public/assets/preflight-new.css');
     $zip->deleteName('scripts/check-creator-video-worker-alert.php');
     $zip->deleteName('scripts/deploy-creator-video-systemd.sh');
+    $zip->deleteName('scripts/check-backup-s3.php');
     $zip->addFromString('VERSION',"0.8.11-old-dev\n");
     $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
     $auto=$zip->getFromName('src/Support/Autoload.php');
@@ -86,6 +87,7 @@ try {
         && SourceUpdatePreflight::runtimePath('public/index.php')
         && SourceUpdatePreflight::runtimePath('scripts/process-creator-video.php')
         && SourceUpdatePreflight::runtimePath('scripts/deploy-creator-video-systemd.sh')
+        && SourceUpdatePreflight::runtimePath('scripts/check-backup-s3.php')
         && SourceUpdatePreflight::runtimePath('examples/pro-worker/adult-core-creator-video.timer'),
         'Only exact installed operator commands join core runtime paths');
 
@@ -188,8 +190,12 @@ try {
         &&$byPath['scripts/deploy-creator-video-systemd.sh']['operation']==='add'
         &&$byPath['scripts/deploy-creator-video-systemd.sh']['before_sha256']===null
         &&$byPath['scripts/deploy-creator-video-systemd.sh']['after_sha256']
-            ===$newHashes['scripts/deploy-creator-video-systemd.sh'],
-        'Plan can add the exact signed beta.2 worker operator commands to an older baseline');
+            ===$newHashes['scripts/deploy-creator-video-systemd.sh']
+        &&$byPath['scripts/check-backup-s3.php']['operation']==='add'
+        &&$byPath['scripts/check-backup-s3.php']['before_sha256']===null
+        &&$byPath['scripts/check-backup-s3.php']['after_sha256']
+            ===$newHashes['scripts/check-backup-s3.php'],
+        'Plan can add the exact signed beta.2 worker and remote-monitor commands to an older baseline');
     $check($byPath['src/Support/Autoload.php']['before_sha256']===$oldHashes['src/Support/Autoload.php']
         &&$byPath['src/Support/Autoload.php']['after_sha256']===$newHashes['src/Support/Autoload.php']
         &&$byPath['src/Support/Autoload.php']['inverse']==='restore_baseline_file',

@@ -128,6 +128,50 @@ final class S3BackupVault
         }finally{if(is_file($temporary))@unlink($temporary);}
     }
 
+    /**
+     * Read-only scheduled health check of the newest recognized archive for
+     * this installed site. The authenticated archive timestamp, rather than
+     * provider metadata or the upload filename, determines freshness.
+     *
+     * @return array{archive:string,sha256:string,created_at:string,age_seconds:int,recognized_objects:int}
+     */
+    public function checkLatest(string $workingDirectory,string $key,string $installedAppKey,int $maxAgeHours,
+        ?\DateTimeImmutable $now=null):array
+    {
+        if($maxAgeHours<1||$maxAgeHours>8760)
+            throw new RuntimeException('Remote backup maximum age must be between 1 and 8760 hours.');
+        $working=realpath($workingDirectory);
+        if($working===false||!is_dir($working)||is_link($workingDirectory))
+            throw new RuntimeException('Remote backup monitor requires a private working directory.');
+        self::privateDirectory($working);
+        $binding=self::siteBinding($key,$installedAppKey);
+        $prefix=$this->config['prefix'].'/sites/'.$binding.'/';
+        $objects=$this->client->list($prefix);$candidates=[];
+        foreach($objects as $object){
+            $entry=substr($object['key'],strlen($prefix));
+            if(preg_match(self::MATCH,$entry)===1)$candidates[$entry]=$object;
+        }
+        if($candidates===[])throw new RuntimeException('No recognized remote backup is available for this installed site.');
+        krsort($candidates,SORT_STRING);$archive=array_key_first($candidates);$object=$candidates[$archive];
+        $temporary=$working.'/.adult-core-remote-monitor-'.bin2hex(random_bytes(8)).'.partial';
+        try{$verified=$this->downloadAndVerify($object['key'],$temporary,$key,$installedAppKey,$object['size']);}
+        finally{if(is_file($temporary))@unlink($temporary);}
+        if(!hash_equals($binding,$verified['vault_site_binding']))
+            throw new RuntimeException('Newest remote backup belongs to a different installed site.');
+        $created=$verified['created_at']??null;
+        $date=is_string($created)&&strlen($created)===25
+            ?\DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:sP',$created):false;
+        if($date===false||$date->format('Y-m-d\\TH:i:sP')!==$created||$date->getOffset()!==0)
+            throw new RuntimeException('Newest remote backup has no monitorable authenticated timestamp.');
+        $now??=new \DateTimeImmutable('now',new \DateTimeZone('UTC'));
+        $age=$now->getTimestamp()-$date->getTimestamp();
+        if($age < -300)throw new RuntimeException('Newest remote backup has an implausible future timestamp.');
+        $age=max(0,$age);
+        if($age>$maxAgeHours*3600)throw new RuntimeException('Newest fully verified remote backup is stale.');
+        return ['archive'=>$archive,'sha256'=>$verified['sha256'],'created_at'=>$created,'age_seconds'=>$age,
+            'recognized_objects'=>count($candidates)];
+    }
+
     /** @return array<string,mixed> */
     private function downloadAndVerify(string $objectKey,string $temporary,string $key,?string $expectedAppKey,int $maximum,bool $remove=true):array
     {

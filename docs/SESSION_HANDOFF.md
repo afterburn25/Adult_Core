@@ -1,5 +1,11 @@
 ## Generic payment-adapter ingress handoff — 2026-12-04
 
+## Read-only S3 backup freshness monitor — 2026-12-04
+
+Branch `feat/s3-backup-monitor` adds installed `check-backup-s3.php`. It derives the installed site's opaque prefix, lists and selects the newest strictly named archive, downloads the entire object into an owner-only working directory, repeats archive/site verification and evaluates freshness only from authenticated `created_at`. Missing, corrupt, unreadable, future-dated and stale state fail; success contains only basename/digest/time/age/count. Unit coverage asserts the object map is unchanged and MinIO exercises real signed list/get requests. Add the command to the exact source and runtime-upgrade inventories. Real provider credentials, Lite/Pro scheduling, alert receipt, object-lock policy, isolated restore and RPO/RTO evidence remain external; Gate 9 and all ten gates remain open.
+
+---
+
 ## Encrypted S3-compatible offsite backup vault — 2026-12-04
 
 Branch `feat/s3-offsite-backup-vault` adds owner-private `backup-remote.php` configuration, path-style AWS Signature V4 request construction, public-HTTPS/DNS-IP-pinned production transport, conditional site-bound remote mutex, streaming multipart upload, mandatory complete-object retrieval/deep verification and verified count retention that preserves corrupt/unreadable objects. `fetch-backup-s3.php` retrieves one exact named object and publishes it locally only after archive/site verification. Site Health is local/redacted. Focused tests use an in-memory adversarial transport, while a separate Actions workflow builds pinned upstream MinIO and exercises actual signed multipart/list/get/delete protocol against a disposable service. This does not select or approve an offsite provider, prove real Lite/Pro scheduling or monitoring, complete an isolated real-host restore, establish RPO/RTO/immutability, or close Gate 9. All ten gates remain open.

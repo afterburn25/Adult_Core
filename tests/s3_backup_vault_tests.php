@@ -31,6 +31,7 @@ function s3Fixture(string $path,string $backupKey,string $appKey):void{
 final class MemoryS3Transport implements S3BackupTransport
 {
     /** @var array<string,string> */ public array $objects=[];
+    /** @var list<string> */ public array $methods=[];
     /** @var array<string,array<int,string>> */ private array $uploads=[];
     private int $sequence=0;
 
@@ -40,6 +41,7 @@ final class MemoryS3Transport implements S3BackupTransport
         s3Check(preg_match('/^AWS4-HMAC-SHA256 Credential=TESTACCESS123\//',$request['headers']['authorization']??'')===1,'Every request has scoped SigV4 authorization');
         $url=parse_url($request['url']);parse_str($url['query']??'',$query);$path=$url['path']??'';
         $key=rawurldecode(substr($path,strlen('/test-bucket/')));$method=$request['method'];
+        $this->methods[]=$method;
         if($method==='POST'&&array_key_exists('uploads',$query)){
             $id='upload-'.(++$this->sequence);$this->uploads[$id]=[];
             return $this->response(200,'<InitiateMultipartUploadResult><UploadId>'.$id.'</UploadId></InitiateMultipartUploadResult>');
@@ -83,7 +85,7 @@ final class MemoryS3Transport implements S3BackupTransport
     private function response(int $status,string $body,array $headers=[]):array{return ['status'=>$status,'headers'=>['content-length'=>(string)strlen($body)]+$headers,'body'=>$body,'bytes'=>strlen($body)];}
 }
 
-$tmp=sys_get_temp_dir().'/adult-core-s3-backup-'.bin2hex(random_bytes(6));mkdir($tmp,0700);mkdir($tmp.'/site/config',0700,true);mkdir($tmp.'/stage',0700);mkdir($tmp.'/recovery',0700);
+$tmp=sys_get_temp_dir().'/adult-core-s3-backup-'.bin2hex(random_bytes(6));mkdir($tmp,0700);mkdir($tmp.'/site/config',0700,true);mkdir($tmp.'/stage',0700);mkdir($tmp.'/recovery',0700);mkdir($tmp.'/monitor',0700);
 try{
     $config=['enabled'=>true,'host'=>'s3.example.com','region'=>'us-east-1','bucket'=>'test-bucket','prefix'=>'adult-core-test',
         'access_key'=>'TESTACCESS123','secret_key'=>'test-secret-key-value-1234567890','retain'=>2,'timeout_seconds'=>300];
@@ -113,6 +115,21 @@ try{
     $transport->objects[$prefix.'adult-core-20000101T000000Z-012345abcdef.acfull']='corrupt';
     $fourth=$vault->ship($archive,$backupKey,2,$appKey);
     s3Check($fourth['skipped_invalid']===1&&isset($transport->objects[$prefix.'adult-core-20000101T000000Z-012345abcdef.acfull']),'Corrupt historical object is retained for review');
+    $beforeMonitor=$transport->objects;$beforeMonitorRequests=count($transport->methods);
+    $monitored=$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T01:00:00Z'));
+    s3Check($monitored['archive']===$fourth['archive']&&$monitored['sha256']===$fourth['sha256']
+        &&$monitored['created_at']==='2026-12-04T00:00:00+00:00'&&$monitored['age_seconds']===3600
+        &&$monitored['recognized_objects']===3,'Monitor deeply verifies newest archive and authenticated freshness');
+    s3Check(array_slice($transport->methods,$beforeMonitorRequests)===['GET','GET'],'Monitor sends only inventory and object GET requests');
+    s3Check($transport->objects===$beforeMonitor&&array_values(array_diff(scandir($tmp.'/monitor')?:[],['.','..']))===[],
+        'Monitor is read-only and removes its private temporary file');
+    s3Reject(static fn()=>$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T03:00:01Z')),'Stale authenticated backup rejected');
+    s3Reject(static fn()=>$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-03T23:00:00Z')),'Implausible future authenticated timestamp rejected');
+    $transport->objects[$prefix.'adult-core-99991231T235959Z-012345abcdef.acfull']='corrupt';
+    s3Reject(static fn()=>$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T01:00:00Z')),'Corrupt newest recognized object fails closed');
+    unset($transport->objects[$prefix.'adult-core-99991231T235959Z-012345abcdef.acfull']);
+    $emptyVault=new S3BackupVault($tmp.'/site',$config,new MemoryS3Transport());
+    s3Reject(static fn()=>$emptyVault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T01:00:00Z')),'Missing remote backup rejected');
     $fetched=$vault->fetch($fourth['archive'],$tmp.'/recovery',$backupKey,$appKey,$fourth['sha256']);
     s3Check(hash_file('sha256',$fetched['archive'])===$fourth['sha256'],'Recovery fetch publishes only a fully verified archive');
     mkdir($tmp.'/disaster-recovery',0700);
