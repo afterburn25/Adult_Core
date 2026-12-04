@@ -5,9 +5,11 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -31,13 +33,35 @@ def main():
     with tempfile.TemporaryDirectory(prefix='adult-core-pro-worker-alert-') as tmp:
         root = pathlib.Path(tmp) / 'Adult_Core'
         shutil.copytree(SOURCE, root)
+        # Exercise the same admission path as an installed Pro package: private
+        # media storage plus a live token-authenticated loopback capability agent.
+        (root / 'storage').chmod(0o700)
+        agent_token = secrets.token_urlsafe(42)
+        env = dict(os.environ, AFTERBURN_PRO_AGENT_TOKEN=agent_token)
+        agent = subprocess.Popen(
+            [sys.executable, str(root / 'scripts' / 'pro-agent-demo.py')], env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         fixture = ['php', 'tests/mysql_http_fixture.php']
         smtp = None
         thread = None
         server = None
         setup = False
         try:
-            subprocess.check_call(fixture + ['setup-pro'], cwd=root)
+            for _ in range(50):
+                if agent.poll() is not None:
+                    raise AssertionError('Pro fixture agent exited')
+                try:
+                    request = urllib.request.Request(
+                        'http://127.0.0.1:8787/v1/status',
+                        headers={'Authorization': 'Bearer ' + agent_token})
+                    with urllib.request.urlopen(request, timeout=0.3) as response:
+                        if json.load(response).get('status') == 'ok':
+                            break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise AssertionError('Authenticated Pro fixture agent unavailable')
+            subprocess.check_call(fixture + ['setup-pro'], cwd=root, env=env)
             setup = True
             state = SmtpState()
             smtp = SmtpServer(('127.0.0.1', 0), state)
@@ -87,7 +111,7 @@ def main():
                 port = sock.getsockname()[1]
             server = subprocess.Popen(
                 ['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'],
-                cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             opener = urllib.request.build_opener(
                 NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
@@ -158,7 +182,13 @@ def main():
             if thread is not None:
                 thread.join(timeout=2)
             if setup:
-                subprocess.call(fixture + ['cleanup'], cwd=root)
+                subprocess.call(fixture + ['cleanup'], cwd=root, env=env)
+            agent.terminate()
+            try:
+                agent.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                agent.kill()
+                agent.wait(timeout=3)
 
 
 def message_count(state):
