@@ -1,3 +1,9 @@
+## 1.0.0-beta.5 member-account package — release preparation
+
+Build beta.5 from accepted exact main before beta.6 add-on-manager integration. Require the sanitized full web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.4 and earlier drafts. Real Lite cPanel and Pro VPS persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.
+
+---
+
 ## 1.0.0-beta.4 guided web-install package — release preparation
 
 Build beta.4 only from accepted exact main after the installer PR and full Actions pass. The customer full ZIP must omit workflows/tests and other repository-only metadata; the signed upgrade remains the established runtime subset. Keep the new GitHub draft unpublished and reverify every uploaded byte before exporting private artifacts. Real Lite cPanel and Pro VPS install/persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.

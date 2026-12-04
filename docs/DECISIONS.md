@@ -1,3 +1,9 @@
+## Decision: beta.5 packages the member dashboard without changing authorization — 2026-12-04
+
+The beta.5 release identity advances only after the member dashboard passed installed MySQL HTTP and authenticated Chromium checks. Its presentation keeps local account, email, payment and creator state distinct and does not grant membership, identity, consent or content access. The signed runtime upgrade preserves configuration, storage, mutable packages and installed identity, and the full ZIP remains free of repository automation/tests. This is private staging evidence only; no real-host or commercial gate is inferred.
+
+---
+
 ## Decision: customer install archives exclude repository automation and tests — 2026-12-04
 
 GitHub workflows, development test fixtures, agent handoff instructions, Composer metadata and repository ignore rules are useful in the source repository but are not needed for browser installation or installed operation. Beta.4 therefore removes them from the universal customer ZIP and tests their absence while retaining the real browser installer, runtime classes/assets, edition manifests, operator commands/examples and customer/operator documentation. The authenticated upgrade remains narrower still. This is packaging hygiene, not proof of cPanel/VPS compatibility or any commercial gate.

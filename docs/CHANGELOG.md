@@ -1,3 +1,11 @@
+## 1.0.0-beta.5 member-usability staging preparation — 2026-12-04
+
+- Advanced the private candidate after the merged task-oriented member account milestone.
+- Bound beta.5 release, installation and beta.4-to-beta.5 upgrade instructions into the signed release set and customer-package contract.
+- Retained the sanitized web-install ZIP inventory and owner-only unpublished signing/fetch-back verification. Real-host acceptance and all ten gates remain open.
+
+---
+
 ## 1.0.0-beta.4 web-install staging preparation — 2026-12-04
 
 - Advanced the private candidate after the merged guided-installer milestone and bound beta.4 release/install/upgrade documents plus installer assets into distribution checks.

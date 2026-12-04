@@ -1,3 +1,9 @@
+## 1.0.0-beta.5 release-preparation handoff — 2026-12-04
+
+Branch `release/beta5-private-staging` advances VERSION and the owner-only private workflow to beta.5, adds member-focused release/install/upgrade documents, and requires them in the release manifest and distribution regression. It inherits the beta.4 sanitized customer ZIP and external acceptance harness. Merge only after Actions pass; dispatch only from the resulting exact main commit. The draft remains unpublished and all ten gates remain open.
+
+---
+
 ## 1.0.0-beta.4 release-preparation handoff — 2026-12-04
 
 Branch `release/beta4-private-staging` advances the exact private release identity to beta.4, adds beta.4 operator documents, explicitly requires `install-wizard.js`/`InstallInput.php`, and removes `.github`, `tests`, `AGENTS.md`, Composer metadata and ignore files from the full customer installation ZIP. Distribution regression asserts those developer files are absent. Merge only after exact-main beta.4 feature acceptance; dispatch only from the resulting accepted main commit. The workflow remains unpublished, signed, fetch-back verified and ten-gates-open.
