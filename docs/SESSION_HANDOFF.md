@@ -1,3 +1,9 @@
+## MFA-bound privileged password recovery handoff — 2026-12-03
+
+Branch `codex/privileged-mfa-password-recovery-20261204` adds m36 and anonymous `/admin/recover` routes for active owner/admin/moderator accounts with pre-enrolled MFA. A neutral request issues a five-minute-cooldown, 30-minute hashed token through the configured fixed HTTPS email origin. Reset requires that link plus TOTP or one unused recovery code; factor consumption, password change, token clearing, `staff_session_epoch` increment and `password_recovered` audit are atomic. Setup, health, signed database contract revision 15, release inventory, loopback SMTP and disposable MySQL/MariaDB tests must pass before merge. No email-only bypass exists. Real provider delivery, no-factor offline owner recovery, real cPanel/VPS browser and accessibility exercises, and independent security acceptance remain external; Gate 8 and all ten gates remain open.
+
+---
+
 ## 1.0.0-beta.2 private staging handoff — 2026-12-03
 
 Branch `codex/private-staging-beta2-20261204` advances the current package metadata and required operator documents to beta.2 while leaving the preserved beta.1 draft and exporter untouched. Merge only after the private-release contract and repository acceptance workflows pass on the PR and exact main. Then dispatch `private-staging-release.yml` as the repository owner with that exact main SHA. Success requires an unpublished prerelease draft with 16 uploaded assets, byte-for-byte fetch-back, checksum and detached-signature verification, plus three private finite-retention Actions artifacts for the full ZIP, upgrade ZIP and public verification files. Record the run, release and artifact IDs. Do not publish or deploy; all ten gates remain open until real external acceptance exists.

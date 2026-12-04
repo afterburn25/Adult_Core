@@ -1,3 +1,11 @@
+## MFA-bound privileged forgotten-password recovery — 2026-12-03
+
+- Added neutral `/admin/recover` browser requests for active privileged accounts with pre-enrolled MFA, fixed-origin 30-minute email links, five-minute resend cooldown and separate rate limiting.
+- Required the emailed token plus TOTP or one unused recovery code, committing factor consumption, password replacement, token removal, all-session epoch revocation and private audit in one transaction.
+- Appended signed migration `m36_staff_mfa_password_recovery_v1` and database contract revision 15, plus setup, health, package, loopback SMTP and disposable MySQL/MariaDB coverage. Real provider/host/accessibility/security acceptance remains open; all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.2 private staging preparation — 2026-12-03
 
 - Advanced the private candidate metadata and authenticated package documentation set to `1.0.0-beta.2` after substantial post-beta.1 implementation: signed theme preview, authenticated SMTP, Pro worker diagnostics/alerts and controlled systemd tooling, remote-storage diagnostics/retirement, and privileged password rotation with all-session revocation.

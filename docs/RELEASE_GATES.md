@@ -4,9 +4,9 @@ The repository now targets a second private staging candidate containing the sub
 
 ---
 
-## Gate 8 privileged password rotation implemented; real-host review absent — 2026-12-03
+## Gate 8 MFA-bound privileged recovery implemented locally; real-host review absent — 2026-12-03
 
-Owners, administrators and moderators can now rotate their own credential through the installed security page after current-password verification and matching confirmation. The row-locked update increments the existing privileged-session epoch and records a private audit; every password/MFA login and pending challenge binds the epoch, so current and idle browsers fail after rotation. Disposable MySQL/MariaDB and authenticated HTTP acceptance exercise persistence, refusal, two-browser invalidation and replacement-password login. No email recovery, offline owner-recovery exercise, real cPanel/VPS browser evidence or independent security assessment exists. Gate 8 and all ten commercial gates remain OPEN.
+Owners, administrators and moderators can rotate their credential through the installed security page. New migration m36 also adds forgotten-password recovery for active privileged accounts that pre-enrolled MFA: the 30-minute emailed token and an authenticator or unused recovery code are both required, and factor consumption, password mutation, all-session epoch revocation, token removal and private audit commit atomically. Neutral requests, cooldowns and fixed-origin delivery are covered locally and on disposable databases. No email-only bypass exists. Real provider delivery, offline no-factor owner recovery, real cPanel/VPS browser evidence, accessibility acceptance and independent security assessment remain absent. Gate 8 and all ten commercial gates remain OPEN.
 
 ---
 

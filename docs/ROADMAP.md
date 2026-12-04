@@ -4,9 +4,9 @@ Package the substantial post-beta.1 implementation as one signed universal insta
 
 ---
 
-## Privileged self-service password rotation — development
+## MFA-bound privileged password recovery — development
 
-The installed `/admin/security` page now lets an active owner, administrator or moderator replace only their own password after current-password verification, matching confirmation, CSRF and rate limiting. The password hash, private audit and shared privileged-session epoch change transactionally; every password/MFA login and pending challenge binds that epoch, invalidating current and idle browsers after success. Disposable database and real HTTP fixtures cover persistence and two-browser denial. Forgotten-password recovery, real-host exercise and independent security review remain open; Gate 8 and all ten commercial gates remain OPEN.
+The installed `/admin/security` page lets active privileged operators rotate their own password after proving the current one. The new `/admin/recover` path handles a forgotten password only for an active owner, administrator or moderator with pre-enrolled MFA. A 30-minute emailed token and current TOTP or one unused recovery code are both required; the password hash, factor consumption, private audit, token removal and session epoch change transactionally. Neutral responses, CSRF, cooldown and rate limits are preserved. Real provider delivery, no-factor offline owner recovery, real-host exercise, accessibility acceptance and independent security review remain open; Gate 8 and all ten commercial gates remain OPEN.
 
 ---
 

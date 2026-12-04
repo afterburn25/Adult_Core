@@ -7,6 +7,7 @@ namespace AdultCore\Http;
 use AdultCore\Auth\AdminSession;
 use AdultCore\Auth\AdminMfaSchema;
 use AdultCore\Auth\StaffSchema;
+use AdultCore\Auth\StaffPasswordRecoverySchema;
 use AdultCore\Creator\CreatorSchema;
 use AdultCore\Creator\CreatorReviewSchema;
 use AdultCore\Creator\CreatorFeedbackSchema;
@@ -252,6 +253,7 @@ final class SiteAdminController
             VerificationSchema::migrate($pdo);
             PerformerConsentScopeSchema::migrate($pdo);
             BillingSchema::migrate($pdo);
+            StaffPasswordRecoverySchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -305,6 +307,7 @@ final class SiteAdminController
             'Signed verification receipts'=>VerificationSchema::VERSION,
             'Exact-media performer consent scopes'=>PerformerConsentScopeSchema::VERSION,
             'Verified billing lifecycle storage'=>BillingSchema::VERSION,
+            'MFA-bound privileged password recovery'=>StaffPasswordRecoverySchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

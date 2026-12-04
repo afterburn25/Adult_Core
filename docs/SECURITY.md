@@ -1,3 +1,9 @@
+## MFA-bound privileged password recovery boundary — 2026-12-03
+
+`/admin/recover` issues a short-lived hashed token only for active privileged accounts with a pre-existing MFA row and always returns a neutral response. The emailed link is insufficient: reset requires a current TOTP or one unused recovery code. Under row locks, factor consumption, password-hash replacement, recovery-token removal, private audit and `staff_session_epoch` revocation commit together or roll back together. The flow cannot change role/status or disable MFA. Real provider delivery, no-factor offline owner recovery, real-host accessibility/browser review and independent security acceptance remain open.
+
+---
+
 ## Provider-scoped purchased MP4 security boundary — 2026-12-01
 
 The registered `/downloads/{asset}/video.mp4` route is default-off. `PurchaseDeliveryPolicy` accepts only a regular owner-private activation file under a non-writable configuration directory, with canonical fields, a bounded provider identifier, approval-record digest and strict UTC timestamp; all read, identity, permission or format uncertainty returns no provider. The selected provider is server-owned and constrains the paid-purchase predicate. The controller permits only canonical numeric asset paths and one explicit bounded GET byte range; HEAD, absent/suffix/multiple/conditional/out-of-object requests expose no bytes, digest, size or disposition. Each range holds the Pro execution guard and rechecks signed license, member session generation, email/age/performer consent, publication/moderation/report state, provider-scoped paid status and exact authenticated binding before and after the verified read.
@@ -116,7 +122,7 @@ Visual Design Studio accepts only small verified PNG/WebP/JPEG uploads under an 
 
 - Recovery is member-only, with email confirmation prerequisite, one-use SHA-256-digested tokens, 30-minute expiry, five-minute cooldown and separate per-IP/account throttle. Unknown and known addresses receive the same request response.
 - Token consumption requires CSRF-protected POST; GET is a non-consuming preview. Password changes invalidate all active member sessions on their next request via a database `session_generation`, checked even on `/media/` binary delivery.
-- Reset never modifies membership status or grants adult-age/identity, media moderation, consent or paid privileges. Administrator password recovery is **not implemented**; authenticated owners/admins/moderators may rotate only their own password through `/admin/security`, which transactionally revokes every privileged browser session. Production SMTP delivery and real-host administrative security acceptance remain outstanding.
+- Reset never modifies membership status or grants adult-age/identity, media moderation, consent or paid privileges. Privileged recovery is a separate MFA-bound flow requiring both email possession and a pre-enrolled authenticator/recovery factor; email alone cannot reset an administrator. Production SMTP delivery and real-host administrative security acceptance remain outstanding.
 
 
 ## Member email ownership (0.8.3-dev)

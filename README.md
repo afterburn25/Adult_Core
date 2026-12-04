@@ -294,7 +294,7 @@ The admin browser keeps only a secure opaque session cookie, not a password. It 
 
 ## Staff and moderation-team accounts — development
 
-Administrators can now manage restricted moderators under `/admin/staff` with password re-verification, suspension/credential rotation and protected audit trails. Moderators can change their initial password in `/admin/security`; old session cookies and pending MFA challenges are invalidated by staff status/credential changes. **No automated staff-email identity checks or public adult-content approvals are provided.** See [staff setup and safety runbook](docs/STAFF_MODERATION.md).
+Administrators can manage restricted moderators under `/admin/staff` with password re-verification, suspension/credential rotation and protected audit trails. Privileged operators can rotate a known password in `/admin/security`; accounts with pre-enrolled MFA can recover a forgotten password at `/admin/recover` using both an emailed token and an authenticator or unused recovery code. Old session cookies and pending MFA challenges are invalidated. **No automated staff-email identity checks, email-only administrator reset or public adult-content approvals are provided.** See [staff setup](docs/STAFF_MODERATION.md) and [privileged recovery](docs/PRIVILEGED_PASSWORD_RECOVERY.md).
 
 ## HTTPS staging host acceptance — 0.8.12 development
 
@@ -434,7 +434,7 @@ Member inbox confirmation is implemented using time-limited hashed one-use token
 
 ## 0.8.4-dev: member password recovery
 
-Members with an independently confirmed email address can request a one-use password reset from `/members/recover`; fixed-origin email delivery uses optional private `config/email.php`. Recovery requests do not disclose account existence, and reset links expire after 30 minutes. Completing a reset changes only the password and invalidates existing member sessions—including sessions requesting `/media/{id}`. Back up the DB and re-run `/admin/setup` to add `m10_member_recovery_v1`. Read [docs/PASSWORD_RECOVERY.md](docs/PASSWORD_RECOVERY.md). Admin MFA/recovery and real delivery certification are **not complete**. The application remains a development preview, not a verified production membership website.
+Members with an independently confirmed email address can request a one-use password reset from `/members/recover`; fixed-origin email delivery uses optional private `config/email.php`. Recovery requests do not disclose account existence, and reset links expire after 30 minutes. Completing a reset changes only the password and invalidates existing member sessions—including sessions requesting `/media/{id}`. Back up the DB and re-run `/admin/setup` to add `m10_member_recovery_v1`. Read [docs/PASSWORD_RECOVERY.md](docs/PASSWORD_RECOVERY.md). Privileged recovery is separately MFA-bound; real delivery certification remains incomplete. The application remains a development preview, not a verified production membership website.
 
 
 ## Verified GitHub CI — 0.8.4-dev password recovery (2026-11-20)

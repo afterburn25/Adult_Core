@@ -350,7 +350,7 @@ try{
 
     $realContract=json_decode((string)file_get_contents(
         $repo.'/src/Database/release-schema-contract.json'),true,16,JSON_THROW_ON_ERROR);
-    $check($realContract===json_decode($contract(14,[
+    $check($realContract===json_decode($contract(15,[
             'm23_creator_private_media_intake_v1',
             'm24_creator_takedown_cases_v1',
             'm25_signed_media_scan_publication_v1',
@@ -364,6 +364,7 @@ try{
             'm33_creator_takedown_notice_appeal_v1',
             'm34_performer_consent_media_scope_v1',
             'm35_verified_billing_lifecycle_v1',
+            'm36_staff_mfa_password_recovery_v1',
         ]),true),
         'Tests did not modify real source schema contract');
     $realRegistry=json_decode((string)file_get_contents(

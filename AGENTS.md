@@ -4,9 +4,9 @@ The current source candidate is the private `1.0.0-beta.2` successor to the pres
 
 ---
 
-## Current privileged password rotation boundary — 2026-12-03
+## Current privileged password recovery boundary — 2026-12-03
 
-Every active owner, administrator and moderator may rotate only their own password from `/admin/security` after current-password verification, CSRF, rate limiting and exact new-password confirmation. Preserve the row-locked hash change, private `password_changed` audit and atomic `staff_session_epoch` increment. Every privileged password-only or MFA login must bind that epoch, every request and pending MFA completion must reject a mismatch, and the initiating session must be revoked after success. Do not turn this into email recovery, manager password reset, role change or MFA bypass. Existing upgraded privileged sessions without an epoch intentionally require a fresh login. This is installed implementation evidence only; real-host security review, recovery procedure exercise and Gate 8 acceptance remain open, as do all ten commercial gates.
+Every active owner, administrator and moderator may rotate only their own known password from `/admin/security`. Forgotten-password recovery at `/admin/recover` is permitted only for an active privileged account with pre-enrolled MFA and requires both a short-lived emailed token and current TOTP or one unused recovery code. Preserve neutral issuance, token hashing/cooldown/expiry and the single transaction that consumes the factor, changes the hash, clears the token, writes `password_recovered` and increments `staff_session_epoch`. Never make email sufficient, disable MFA, change roles/status or reveal account existence. Every privileged session and pending MFA challenge must reject an epoch mismatch. No-factor recovery remains an offline server-owner procedure. This is installed implementation evidence only; real-host/provider/accessibility/security review and Gate 8 acceptance remain open, as do all ten commercial gates.
 
 ---
 

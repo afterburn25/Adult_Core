@@ -6,6 +6,8 @@ This guide describes the current candidate behavior. It does not authorize a liv
 
 Complete the browser installer only on the licensed HTTPS hostname and correct `public/` document root. After the success record is written, physically delete the entire top-level `install/` directory. The site remains locked while that directory exists. Sign in at `/admin/login` with the administrator created during installation and enroll the required MFA flow before operational use.
 
+Apply the latest additive migrations in **Admin → Setup** after a verified backup. If a privileged operator later forgets the password, `/admin/recover` works only when MFA was already enrolled: the 30-minute emailed link and an authenticator or unused recovery code are both required. Success revokes every privileged browser session. See [Privileged password recovery](PRIVILEGED_PASSWORD_RECOVERY.md). If all MFA factors are lost, use the separately reviewed offline server-owner procedure; there is no email-only reset.
+
 ## Routine administration
 
 - Use the dashboard and site-health report to review installation, licensing, capabilities and blocked release conditions.
