@@ -71,7 +71,22 @@ try{
     RemoteBackupMonitorReceipt::publish($tmp.'/site',$monitored,2,new DateTimeImmutable('2026-12-04T01:00:00Z'));
     if(RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']!==true)
         throw new RuntimeException('MinIO monitor did not publish a current authenticated local receipt.');
+    $beforeFailureRequests=count($transport->methods);
+    try{$vault->checkLatest($tmp.'/monitor',str_repeat('0',64),$appKey,2,new DateTimeImmutable('2026-12-04T01:01:00Z'));
+        throw new RuntimeException('MinIO negative monitor unexpectedly succeeded.');
+    }catch(RuntimeException $error){
+        if($error->getMessage()==='MinIO negative monitor unexpectedly succeeded.')throw $error;
+        RemoteBackupMonitorReceipt::publishFailure($tmp.'/site',2,new DateTimeImmutable('2026-12-04T01:01:00Z'));
+    }
+    $failedMethods=array_slice($transport->methods,$beforeFailureRequests);
+    if($failedMethods===[]||array_diff($failedMethods,['GET'])!==[]
+        ||RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:01:01Z'))['pass']!==false)
+        throw new RuntimeException('MinIO failed monitor did not invalidate local health without mutation.');
+    $monitored=$vault->checkLatest($tmp.'/monitor',$backupKey,$appKey,2,new DateTimeImmutable('2026-12-04T01:02:00Z'));
+    RemoteBackupMonitorReceipt::publish($tmp.'/site',$monitored,2,new DateTimeImmutable('2026-12-04T01:02:00Z'));
+    if(RemoteBackupMonitorReceipt::health($tmp.'/site',new DateTimeImmutable('2026-12-04T01:30:00Z'))['pass']!==true)
+        throw new RuntimeException('MinIO monitor health did not recover after a later verified success.');
     $fetched=$vault->fetch($result['archive'],$tmp.'/recovery',$backupKey,null,$result['sha256']);
     if(hash_file('sha256',$fetched['archive'])!==$result['sha256']||$transport->requests<8)throw new RuntimeException('MinIO recovery fetch was not verified.');
-    echo "Passed real disposable MinIO multipart upload, list, read-only freshness monitor, full retrieval, archive verification and recovery fetch ({$transport->requests} signed requests).\n";
+    echo "Passed real disposable MinIO multipart upload, list, read-only success/failure/recovery monitoring, full retrieval, archive verification and recovery fetch ({$transport->requests} signed requests).\n";
 }finally{minioDelete($tmp);}
