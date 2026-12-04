@@ -78,13 +78,15 @@ def main():
                 encoding='utf-8')
             email.chmod(0o600)
 
-            subprocess.check_call(['php', 'tests/pro_worker_alert_fixture.php', 'fail'], cwd=root)
+            subprocess.check_call(
+                ['php', 'tests/pro_worker_alert_fixture.php', 'fail'], cwd=root, env=env)
             warning = json.loads(subprocess.check_output(
                 ['php', 'scripts/check-creator-video-worker-alert.php', '--dispatch'], cwd=root,
-                text=True))
+                env=env, text=True))
             ensure(warning.get('attempted') is True and warning.get('accepted') is True
                    and warning.get('kind') == 'warning' and warning.get('diagnostic_state') == 'failed',
-                   'Production alert CLI must deliver a retained warning')
+                   'Production alert CLI must deliver a retained warning; safe result: '
+                   + json.dumps(warning, sort_keys=True))
             warning_mail = wait_for_mail(state, 'Adult Core Pro video worker needs attention', 0)
             ensure('To: owner@example.test' in warning_mail
                    and 'Diagnostic state: failed' in warning_mail
@@ -95,12 +97,12 @@ def main():
             before = message_count(state)
             repeated = json.loads(subprocess.check_output(
                 ['php', 'scripts/check-creator-video-worker-alert.php', '--dispatch'], cwd=root,
-                text=True))
+                env=env, text=True))
             ensure(repeated.get('suppressed') is True and repeated.get('attempted') is False
                    and message_count(state) == before,
                    'Unchanged warning must be suppressed during the configured cooldown')
             persisted = json.loads(subprocess.check_output(
-                ['php', 'tests/pro_worker_alert_fixture.php', 'state'], cwd=root, text=True))
+                ['php', 'tests/pro_worker_alert_fixture.php', 'state'], cwd=root, env=env, text=True))
             ensure(persisted.get('active') is True and persisted.get('last_result') == 'accepted'
                    and persisted.get('last_accepted_at') is not None
                    and persisted.get('delivery_failures') == 0,
@@ -152,11 +154,12 @@ def main():
                    and 'fixture-user' not in exported and 'fixture-password' not in exported,
                    'Redacted JSON must retain limitations and exclude recipients and SMTP credentials')
 
-            subprocess.check_call(['php', 'tests/pro_worker_alert_fixture.php', 'recover'], cwd=root)
+            subprocess.check_call(
+                ['php', 'tests/pro_worker_alert_fixture.php', 'recover'], cwd=root, env=env)
             recovery_start = message_count(state)
             recovery = json.loads(subprocess.check_output(
                 ['php', 'scripts/check-creator-video-worker-alert.php', '--dispatch'], cwd=root,
-                text=True))
+                env=env, text=True))
             ensure(recovery.get('attempted') is True and recovery.get('accepted') is True
                    and recovery.get('kind') == 'recovery' and recovery.get('diagnostic_state') == 'idle_recent',
                    'Recovered local state must send one bounded recovery message')
@@ -165,7 +168,7 @@ def main():
                    and 'production readiness' in recovery_mail.lower(),
                    'Recovery message must remain explicit about its local-only scope')
             persisted = json.loads(subprocess.check_output(
-                ['php', 'tests/pro_worker_alert_fixture.php', 'state'], cwd=root, text=True))
+                ['php', 'tests/pro_worker_alert_fixture.php', 'state'], cwd=root, env=env, text=True))
             ensure(persisted.get('active') is False and persisted.get('fingerprint') is None
                    and persisted.get('last_recovery_at') is not None,
                    'Accepted recovery must close the persisted warning state')
