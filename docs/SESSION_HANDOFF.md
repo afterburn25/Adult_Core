@@ -4,6 +4,12 @@ Branch `feat/beta12-member-favorites` starts from exact main `8a8d4b3e0a231824c9
 
 ---
 
+## Beta.12 optional viewing-history handoff — 2026-12-04
+
+Branch `feat/beta12-private-viewing-history` follows merged m37 at exact main `0f10a3c496d5e05eed2c4e864f32ba6b6279765b`. It appends m38 preference/history tables, `/members/history`, post-authorization recording, entitlement-filtered recent items, and CSRF-protected enable/clear/disable controls. History defaults off and stores no title/media/storage/provider metadata. Require disposable MySQL/MariaDB HTTP, authenticated 390/1280 Chromium screenshots and exact-head Actions before merge; do not package, publish or deploy from this workstream. All gates remain open.
+
+---
+
 ## 1.0.0-beta.11 release-preparation handoff — 2026-12-04
 
 Branch `release/beta11-private-staging` starts at exact merged main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`. It advances `VERSION` and the owner-only private workflow to beta.11 and binds consolidated release/install/beta.7-upgrade documents into the source inventory and signed release set. The feature PRs have merged and their exact heads passed Linux, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering and S3 protocol checks. Qualify this release branch with fresh Actions and review, merge only the exact accepted head, then dispatch only from the resulting exact main commit. Keep the GitHub release draft unpublished; no commercial gate is closed.

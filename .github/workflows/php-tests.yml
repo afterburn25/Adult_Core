@@ -43,6 +43,8 @@ jobs:
           while IFS= read -r -d '' f; do php -l "$f"; done < <(find src install public tests scripts -type f -name '*.php' -print0)
       - name: Unit and installation-gate tests
         run: php tests/run.php
+      - name: Optional member viewing-history privacy boundaries
+        run: php tests/viewing_history_tests.php
       - name: Signed module and theme package tests
         run: php tests/package_tests.php
       - name: Professional theme catalog and source-pack boundaries

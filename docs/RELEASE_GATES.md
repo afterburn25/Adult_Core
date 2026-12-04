@@ -4,6 +4,12 @@ Authorized staff now have a bounded GET-only content library for private title s
 
 ---
 
+## Gate 8 optional viewing history implemented; external acceptance absent — 2026-12-04
+
+Default-off per-member recent viewing, erasure controls and repeated authorization are implemented with disposable installed HTTP/database/Chromium coverage. CI screenshots and automated keyboard/overflow assertions do not constitute real Lite cPanel/Pro VPS, manual assistive-technology, privacy/legal or independent security acceptance. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 8 authorized member-library pagination implemented; external acceptance absent — 2026-12-04
 
 The private member catalog now traverses bounded keyset pages only after complete current authorization of every retained row. Newer unauthorized candidates cannot hide an older entitled gallery or contribute a title, ID, count or page cursor; malformed cursors receive a neutral response and gallery/media routes still reauthorize independently. Disposable database and installed HTTP fixtures exercise multi-page traversal through adversarial unauthorized rows. No real Lite/Pro host, provider lifecycle, mobile/accessibility/cross-browser review or independent same-candidate acceptance exists. Gate 8 and all ten commercial gates remain OPEN.

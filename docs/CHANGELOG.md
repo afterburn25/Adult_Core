@@ -7,6 +7,15 @@
 
 ---
 
+## Optional member viewing history — 2026-12-04
+
+- Added default-off per-member viewing preferences and bounded recent-content timestamps through additive `m38_member_viewing_history_v1`.
+- Added responsive `/members/history` privacy controls with CSRF-protected enable, clear, and disable-and-clear actions.
+- Recorded only successfully authorized gallery details and rechecked current entitlements before titles, links or timestamps enter the recent list.
+- Added signed schema/registry integration, installed HTTP/database/revocation tests, Chromium accessibility/responsive checks and private screenshot evidence paths.
+
+---
+
 ## 1.0.0-beta.11 consolidated private staging preparation — 2026-12-04
 
 - Advanced the private staging identity from preserved beta.7 to beta.11 on exact integrated main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`.

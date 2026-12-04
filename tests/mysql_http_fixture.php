@@ -22,7 +22,7 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
-    'billing-fixture-ids','billing-state'], true)) {
+    'billing-fixture-ids','billing-state','viewing-history-state'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -35,6 +35,14 @@ if (!is_string($name) || !is_string($user) || !is_string($pass)
     throw new RuntimeException('Missing or unsafe disposable test database configuration.');
 }
 $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if ($action === 'viewing-history-state') {
+    $userId=(int)$pdo->query("SELECT id FROM ac_users WHERE email='member@test.example' AND role='member' LIMIT 1")->fetchColumn();
+    if($userId<1||!\AdultCore\Member\ViewingHistorySchema::installed($pdo))throw new RuntimeException('Viewing history fixture unavailable.');
+    $preference=$pdo->prepare('SELECT history_enabled FROM ac_member_viewing_preferences WHERE user_id=?');$preference->execute([$userId]);
+    $count=$pdo->prepare('SELECT COUNT(*) FROM ac_member_viewing_history WHERE user_id=?');$count->execute([$userId]);
+    echo json_encode(['enabled'=>(int)$preference->fetchColumn()===1,'count'=>(int)$count->fetchColumn()],JSON_THROW_ON_ERROR);
+    exit;
+}
 if ($action === 'billing-fixture-ids') {
     if (!\AdultCore\Billing\BillingSchema::installed($pdo)) {
         throw new RuntimeException('Disposable billing fixture requires installed billing schema.');

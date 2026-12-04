@@ -1,3 +1,9 @@
+## Optional private viewing history — beta.12 development
+
+Members may explicitly enable a default-off recent-view history at `/members/history`, clear it while keeping recording on, or turn it off and atomically erase all retained rows. The m38 Lite/Pro migration stores only member/content IDs and UTC timestamps; every displayed item is authorized before its title is fetched and reauthorized before rendering. See [the privacy and installation guide](docs/MEMBER_VIEWING_HISTORY.md). This closes no commercial gate.
+
+---
+
 ## Adult Core 1.0.0-beta.11 private staging candidate
 
 This exact source consolidates the qualified beta.8 Design Studio layers, beta.9 Professional Theme catalog, beta.10 read-only content operations and beta.11 disabled membership-plan draft wizard. It is a private staging candidate, not a public stable release. It closes none of the ten commercial gates and authorizes no production deployment, live payment, customer communication, provider operation or adult-content publication. Use the [beta.11 release notes](docs/RELEASE_NOTES_1.0.0-BETA.11.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.11.md), and [beta.7-to-beta.11 staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.11.md).

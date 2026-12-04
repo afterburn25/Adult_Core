@@ -19,7 +19,10 @@ $controller=(string)file_get_contents($root.'/src/Http/MemberController.php');
 $routes=(string)file_get_contents($root.'/public/index.php');
 $registry=json_decode((string)file_get_contents(
     $root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
-$entry=($registry['migrations']??[])[array_key_last($registry['migrations']??[])]??null;
+$entry=null;
+foreach (($registry['migrations']??[]) as $candidate) {
+    if (($candidate['id']??null)===MemberCollectionsSchema::VERSION) {$entry=$candidate;break;}
+}
 
 $check(MemberCollectionsSchema::VERSION==='m37_member_favorites_collections_v1',
     'stable member saved-content migration identity');

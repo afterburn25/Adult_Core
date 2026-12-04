@@ -1,3 +1,11 @@
+## Decision: viewing history is explicit, minimal and authorization-derived — 2026-12-04
+
+Viewing history defaults off. Enabling it is a member-only CSRF-protected choice; disabling it atomically erases retained rows, while clear supports erasure without changing the preference. Persistence contains only member/content IDs and last-viewed time, capped at 50 rows, because copied titles or media/provider/storage metadata would extend the damage of stale authorization.
+
+Recording begins only after the established gallery detail gate succeeds. Recent rendering authorizes each numeric candidate before selecting its title and reauthorizes before returning it, so consent withdrawal, moderation, report, payment, age or publication changes hide the row without exposing an identifier, timestamp or unavailable count. The feature is identical on Lite and Pro and requires no background worker.
+
+---
+
 ## Decision: package the qualified beta.8–beta.11 increments once as beta.11 — 2026-12-04
 
 The feature pull requests were integrated by dependency and qualification order rather than version-number order: content, builder, themes, then membership. Retroactively labeling intermediate main commits as separate sequential beta.8, beta.9 and beta.10 releases would misrepresent their contents and could imply a downgrade. The next private package is therefore one consolidated `1.0.0-beta.11` candidate from exact accepted main.

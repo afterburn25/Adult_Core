@@ -366,6 +366,7 @@ try{
             'm35_verified_billing_lifecycle_v1',
             'm36_staff_mfa_password_recovery_v1',
             'm37_member_favorites_collections_v1',
+            'm38_member_viewing_history_v1',
         ]),true),
         'Tests did not modify real source schema contract');
     $realRegistry=json_decode((string)file_get_contents(

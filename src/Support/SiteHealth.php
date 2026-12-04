@@ -23,6 +23,7 @@ use AdultCore\Member\EmailDelivery;
 use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Member\MemberCollectionsSchema;
+use AdultCore\Member\ViewingHistorySchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
@@ -126,6 +127,7 @@ final class SiteHealth
             BillingSchema::VERSION,
             StaffPasswordRecoverySchema::VERSION,
             MemberCollectionsSchema::VERSION,
+            ViewingHistorySchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);
