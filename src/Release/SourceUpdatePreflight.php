@@ -19,17 +19,59 @@ use RuntimeException;
 final class SourceUpdatePreflight
 {
     private const MAX_SCAN_ENTRIES = 5000;
+    private const OPERATOR_UPGRADE_SINCE = '1.0.0-beta.2';
 
     /**
-     * Candidate installer, developer/test assets, licensed add-ons and local
-     * configuration are NEVER part of this runtime transition inventory.
+     * Exact publisher-owned operator entrypoints required by installed Pro
+     * creator-video processing. This deliberately is not a scripts/** or
+     * examples/** wildcard: build, signing, test and maintainer commands stay
+     * outside the installed runtime transition and upgrade artifact.
      */
-    public static function runtimePath(string $path): bool
+    private const OPERATOR_RUNTIME_PATHS = [
+        'scripts/process-creator-video.php',
+        'scripts/creator-video-worker-lifecycle.php',
+        'scripts/check-creator-video-worker-alert.php',
+        'scripts/deploy-creator-video-systemd.sh',
+        'examples/pro-worker/adult-core-creator-video.service',
+        'examples/pro-worker/adult-core-creator-video.timer',
+    ];
+
+    private static function coreRuntimePath(string $path): bool
     {
         return $path === 'VERSION'
             || str_starts_with($path, 'src/')
             || str_starts_with($path, 'public/')
             || str_starts_with($path, 'config/editions/');
+    }
+
+    /** @return list<string> */
+    public static function operatorRuntimePaths(): array
+    {
+        return self::OPERATOR_RUNTIME_PATHS;
+    }
+
+    /**
+     * Upgrade artifact selection is versioned so the preserved beta.1
+     * quartet remains independently verifiable byte-for-byte. Beta.2 is the
+     * first artifact contract that carries the installed operator entrypoints.
+     */
+    public static function upgradePath(string $path, string $version): bool
+    {
+        return self::coreRuntimePath($path)
+            || (version_compare($version, self::OPERATOR_UPGRADE_SINCE, '>=')
+                && in_array($path, self::OPERATOR_RUNTIME_PATHS, true));
+    }
+
+    /**
+     * Candidate installer, developer/test assets, licensed add-ons and local
+     * configuration are NEVER part of this runtime transition inventory.
+     * Only the exact operator entrypoints above cross the scripts/examples
+     * boundary; arbitrary repository tooling remains excluded.
+     */
+    public static function runtimePath(string $path): bool
+    {
+        return self::coreRuntimePath($path)
+            || in_array($path, self::OPERATOR_RUNTIME_PATHS, true);
     }
 
     /**

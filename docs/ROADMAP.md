@@ -1,3 +1,9 @@
+## Upgrade-packaged worker operator runtime — development
+
+The beta.2 runtime-upgrade contract now carries the exact installed creator-video processor, lifecycle, alert and systemd deployment commands plus their two reviewed unit templates. General build, signing, test and maintainer scripts remain excluded. Authenticated transition fixtures model an older predecessor without the beta.2 alert/deployment commands, then prove signed addition and exact reverse in a disposable private copy. Exact-main CI and a new unpublished beta.2 package are still required, followed by real beta.1-to-beta.2 Lite/Pro hosting rehearsals; Gate 6, Gate 9 and all ten gates remain OPEN.
+
+---
+
 ## 1.0.0-beta.2 coordinated private staging — release preparation
 
 Package the substantial post-beta.1 implementation as one signed universal install ZIP and one signed runtime-only upgrade ZIP from an accepted exact-main commit. The owner-only workflow must keep the release unpublished, fetch back and verify every asset, and expose the verified files only through private draft assets and finite-retention Actions artifacts. Preserve beta.1 byte-for-byte. After packaging, the remaining work is genuine owner-provided Lite cPanel, Pro VPS, provider, browser/accessibility, security, legal, merchant and operations evidence; beta.2 alone closes no gate.

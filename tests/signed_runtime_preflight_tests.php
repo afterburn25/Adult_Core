@@ -54,6 +54,8 @@ try {
     $zip=new ZipArchive();
     if ($zip->open($baseline)!==true) throw new RuntimeException('Baseline ZIP unreadable.');
     $zip->deleteName('public/assets/preflight-new.css');
+    $zip->deleteName('scripts/check-creator-video-worker-alert.php');
+    $zip->deleteName('scripts/deploy-creator-video-systemd.sh');
     $zip->addFromString('VERSION',"0.8.11-old-dev\n");
     $zip->setExternalAttributesName('VERSION',ZipArchive::OPSYS_UNIX,0100644<<16);
     $auto=$zip->getFromName('src/Support/Autoload.php');
@@ -77,9 +79,15 @@ try {
         && !SourceUpdatePreflight::runtimePath('themes/default/theme.json')
         && !SourceUpdatePreflight::runtimePath('config/license.php')
         && !SourceUpdatePreflight::runtimePath('storage/license-cache.json')
+        && !SourceUpdatePreflight::runtimePath('scripts/build-release.php')
+        && !SourceUpdatePreflight::runtimePath('scripts/sign-source-release.php')
+        && !SourceUpdatePreflight::runtimePath('examples/nginx/adult-core.conf')
         && SourceUpdatePreflight::runtimePath('src/Auth/AdminSession.php')
-        && SourceUpdatePreflight::runtimePath('public/index.php'),
-        'Installer, themes/modules and private customer files excluded from runtime plan');
+        && SourceUpdatePreflight::runtimePath('public/index.php')
+        && SourceUpdatePreflight::runtimePath('scripts/process-creator-video.php')
+        && SourceUpdatePreflight::runtimePath('scripts/deploy-creator-video-systemd.sh')
+        && SourceUpdatePreflight::runtimePath('examples/pro-worker/adult-core-creator-video.timer'),
+        'Only exact installed operator commands join core runtime paths');
 
     // Reconstruct a complete installed OLD runtime solely from the signed old ZIP.
     // Do not copy installer/, test files, themes, module data or customer settings.
@@ -173,6 +181,15 @@ try {
         &&$byPath['public/assets/preflight-new.css']['after_sha256']===$newHashes['public/assets/preflight-new.css']
         &&$byPath['public/assets/preflight-new.css']['inverse']==='remove_added_file',
         'Plan records exact signed addition and inverse');
+    $check($byPath['scripts/check-creator-video-worker-alert.php']['operation']==='add'
+        &&$byPath['scripts/check-creator-video-worker-alert.php']['before_sha256']===null
+        &&$byPath['scripts/check-creator-video-worker-alert.php']['after_sha256']
+            ===$newHashes['scripts/check-creator-video-worker-alert.php']
+        &&$byPath['scripts/deploy-creator-video-systemd.sh']['operation']==='add'
+        &&$byPath['scripts/deploy-creator-video-systemd.sh']['before_sha256']===null
+        &&$byPath['scripts/deploy-creator-video-systemd.sh']['after_sha256']
+            ===$newHashes['scripts/deploy-creator-video-systemd.sh'],
+        'Plan can add the exact signed beta.2 worker operator commands to an older baseline');
     $check($byPath['src/Support/Autoload.php']['before_sha256']===$oldHashes['src/Support/Autoload.php']
         &&$byPath['src/Support/Autoload.php']['after_sha256']===$newHashes['src/Support/Autoload.php']
         &&$byPath['src/Support/Autoload.php']['inverse']==='restore_baseline_file',
@@ -509,17 +526,23 @@ try {
     $check(is_file($runtimeStage.'/public/index.php')
         && is_file($runtimeStage.'/src/Support/Autoload.php')
         && is_file($runtimeStage.'/VERSION')
-        && is_file($runtimeStage.'/public/assets/preflight-new.css'),
-        'Signed runtime PHP, metadata and new asset are staged');
+        && is_file($runtimeStage.'/public/assets/preflight-new.css')
+        && is_file($runtimeStage.'/scripts/process-creator-video.php')
+        && is_file($runtimeStage.'/scripts/check-creator-video-worker-alert.php')
+        && is_file($runtimeStage.'/scripts/deploy-creator-video-systemd.sh')
+        && is_file($runtimeStage.'/examples/pro-worker/adult-core-creator-video.service')
+        && is_file($runtimeStage.'/examples/pro-worker/adult-core-creator-video.timer'),
+        'Signed runtime code, metadata, assets and exact operator entrypoints are staged');
     $check(!file_exists($runtimeStage.'/install/index.php')
         && !is_dir($runtimeStage.'/install')
         && !is_dir($runtimeStage.'/tests')
-        && !is_dir($runtimeStage.'/scripts')
+        && !file_exists($runtimeStage.'/scripts/build-release.php')
+        && !file_exists($runtimeStage.'/scripts/sign-source-release.php')
         && !is_dir($runtimeStage.'/themes')
         && !is_dir($runtimeStage.'/modules')
         && !file_exists($runtimeStage.'/config/license.php')
         && !is_dir($runtimeStage.'/storage'),
-        'Installer, developer files, themes/modules and all customer secrets excluded');
+        'Installer, general maintainer tools, themes/modules and customer secrets excluded');
     $check(hash_file('sha256',$runtimeStage.'/src/Support/Autoload.php')
         ===hash_file('sha256',$stage.'/src/Support/Autoload.php')
         && hash_file('sha256',$runtimeStage.'/VERSION')

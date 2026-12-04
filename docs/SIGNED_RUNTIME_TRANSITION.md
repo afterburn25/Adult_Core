@@ -4,7 +4,7 @@ This command connects the earlier private source-stage verification to a **trust
 
 ## Trust requirements
 
-Before running it, retain a separately authenticated source ZIP, detached manifest, detached signature, and pinned publisher public key for **both the installed baseline and the newer candidate**. The installed application must still match the signed baseline byte-for-byte for every selected runtime file. Local modifications or any unsigned files under `src/`, `public/`, or `config/editions/` cause a refusal. A complete candidate must already have been copied to a separately verified, private staging directory outside all HTTP document roots.
+Before running it, retain a separately authenticated source ZIP, detached manifest, detached signature, and pinned publisher public key for **both the installed baseline and the newer candidate**. The installed application must still match the signed baseline byte-for-byte for every selected runtime file. Local modifications or any unsigned files under `src/`, `public/`, or `config/editions/`, or changes to a baseline-owned allowlisted worker entrypoint, cause a refusal. A complete candidate must already have been copied to a separately verified, private staging directory outside all HTTP document roots.
 
 ```sh
 php scripts/preflight-source-transition.php \
@@ -19,7 +19,7 @@ php scripts/preflight-source-transition.php \
   /trusted/keys/approved-source-public.pem
 ```
 
-Only `VERSION`, `src/**`, `public/**`, and `config/editions/**` are included in the **proposed runtime inventory**. Other package files remain part of signed-release authentication, but are not proposed for this source transition. In particular, a removed `install/index.php` must **never** be recreated by an updater; local customer configuration (`config/license.php`, `config/database.php`, and other secrets), storage, themes, add-on modules, tests, documentation, and maintainer tooling are excluded. Modules and themes need their own independent signed lifecycle and migrations.
+Only `VERSION`, `src/**`, `public/**`, `config/editions/**`, the four fixed installed creator-video worker commands, and their two systemd unit templates are included in the **proposed runtime inventory**. Other package files remain part of signed-release authentication, but are not proposed for this source transition. In particular, a removed `install/index.php` must **never** be recreated by an updater; local customer configuration (`config/license.php`, `config/database.php`, and other secrets), storage, themes, add-on modules, tests, documentation, and general maintainer/build/signing tooling are excluded. Modules and themes need their own independent signed lifecycle and migrations.
 
 The check refuses same-version or older candidates, changes to current signed runtime files, path/symlink conflicts, unexpected unsigned runtime files (including JavaScript, nested server policy and edition declarations), and unsafe directory lifecycle custody. It reauthenticates the candidate ZIP, reruns staged-tree verification, and reports exact prospective runtime file additions/replacements/removals plus directory creations/retirements. A changed directory topology is eligible only through the fixed plan-v3 protocol described below. For customer privacy, the check does not enumerate or inspect unrelated private storage files.
 

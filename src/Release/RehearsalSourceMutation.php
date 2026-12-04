@@ -62,7 +62,7 @@ final class RehearsalSourceMutation
             ||file_exists($root.'/install')||is_link($root.'/install')
             ||file_exists($root.'/config/app-key.php')||is_link($root.'/config/app-key.php')
             ||!SourceUpdatePreflight::runtimePath($relative)
-            ||!preg_match('#^(?:VERSION|(?:src|public|config/editions)/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)$#D',$relative))
+            ||!preg_match('#^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D',$relative))
             throw new RuntimeException('Private rehearsal destination required.');
         $parts=explode('/',$relative);
         foreach($parts as $part){

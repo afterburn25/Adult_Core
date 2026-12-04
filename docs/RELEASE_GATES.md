@@ -257,7 +257,7 @@ An operator can now use `scripts/source-operation-lease.php` to claim a private 
 
 ## Installer-free signed runtime-only staging — November 21, 2026
 
-`RuntimeSourceStage::prepare()` and `scripts/stage-runtime-source.php` can copy **only** approved signed runtime source files (`VERSION`, `src/`, `public/`, `config/editions/`) into a new inert 0700 private destination, rechecking every file hash. The removed browser installer, mutable themes/modules, developer files and all customer config/storage remain excluded. **It is not a complete runnable installation, source switch, atomic updater, database migration, or rollback.** See [RUNTIME_SOURCE_STAGING.md](RUNTIME_SOURCE_STAGING.md); all ten release workstreams remain open.
+`RuntimeSourceStage::prepare()` and `scripts/stage-runtime-source.php` can copy **only** approved signed runtime source files (`VERSION`, `src/`, `public/`, `config/editions/`, and the exact installed Pro worker command/unit allowlist) into a new inert 0700 private destination, rechecking every file hash. The removed browser installer, mutable themes/modules, general repository tooling and all customer config/storage remain excluded. **It is not a complete runnable installation, source switch, atomic updater, database migration, or rollback.** See [RUNTIME_SOURCE_STAGING.md](RUNTIME_SOURCE_STAGING.md); all ten release workstreams remain open.
 
 ---
 

@@ -105,12 +105,62 @@ try {
     }
     $upgradePaths = array_column($upgradeInventory['files'], 'path');
     foreach ([
+        'scripts/process-creator-video.php',
+        'scripts/creator-video-worker-lifecycle.php',
+        'scripts/check-creator-video-worker-alert.php',
+        'scripts/deploy-creator-video-systemd.sh',
+        'examples/pro-worker/adult-core-creator-video.service',
+        'examples/pro-worker/adult-core-creator-video.timer',
+    ] as $operatorRuntime) {
+        $check(in_array($operatorRuntime, $upgradePaths, true),
+            'Upgrade carries signed installed operator runtime ' . $operatorRuntime);
+    }
+    foreach (SourceUpdatePreflight::operatorRuntimePaths() as $operatorRuntime) {
+        $check(!SourceUpdatePreflight::upgradePath($operatorRuntime, '1.0.0-beta.1')
+            && SourceUpdatePreflight::upgradePath($operatorRuntime, '1.0.0-beta.2'),
+            'Versioned upgrade contract preserves beta.1 and requires beta.2 operator path');
+    }
+    foreach ([
         'install/index.php', 'scripts/build-release.php', 'tests/run.php',
+        'scripts/sign-source-release.php', 'examples/nginx/adult-core.conf',
         'docs/SIGNED_SOURCE_RELEASES.md', 'themes/default/theme.json',
     ] as $excluded) {
         $check(!in_array($excluded, $upgradePaths, true),
             'Upgrade excludes non-runtime path ' . $excluded);
     }
+
+    $legacyUpgrade = $dir . '/adult-core-beta1-compatible-upgrade.zip';
+    if (!copy($upgrade, $legacyUpgrade)) {
+        throw new RuntimeException('Could not create historical upgrade compatibility fixture.');
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($legacyUpgrade) !== true) {
+        throw new RuntimeException('Could not open historical upgrade compatibility fixture.');
+    }
+    foreach (SourceUpdatePreflight::operatorRuntimePaths() as $operatorRuntime) {
+        if (!$zip->deleteName($operatorRuntime)) {
+            throw new RuntimeException('Could not remove post-beta.1 operator runtime fixture.');
+        }
+    }
+    if (!$zip->addFromString('VERSION', "1.0.0-beta.1\n")) {
+        throw new RuntimeException('Could not set historical upgrade version fixture.');
+    }
+    $index = $zip->locateName('VERSION');
+    if ($index === false || !$zip->setExternalAttributesIndex(
+        $index, ZipArchive::OPSYS_UNIX, 0100644 << 16
+    ) || !$zip->close()) {
+        throw new RuntimeException('Could not close historical upgrade compatibility fixture.');
+    }
+    $legacyInventory = UpgradeArchive::inventory($legacyUpgrade);
+    $legacySource = $sourceInventory;
+    $legacySource['version'] = '1.0.0-beta.1';
+    $legacyVersionDigest = array_column($legacyInventory['files'], 'sha256', 'path')['VERSION'];
+    foreach ($legacySource['files'] as &$record) {
+        if ($record['path'] === 'VERSION') $record['sha256'] = $legacyVersionDigest;
+    }
+    unset($record);
+    UpgradeArchive::assertExactSourceSubset($legacySource, $legacyInventory);
+    $check(true, 'Current verifier preserves the historical beta.1 four-tree upgrade contract');
 
     $check($run([
         PHP_BINARY, $root . '/scripts/sign-upgrade-release.php',
@@ -315,6 +365,22 @@ try {
     }
     $reject(static fn() => UpgradeArchive::inventory($badZip),
         'Upgrade rejects installer and all other non-runtime entries');
+
+    $badToolZip = $dir . '/bad-tool-upgrade.zip';
+    if (!copy($upgrade, $badToolZip)) throw new RuntimeException('Could not copy bad tool fixture.');
+    $zip = new ZipArchive();
+    if ($zip->open($badToolZip) !== true
+        || !$zip->addFromString('scripts/sign-source-release.php', '<?php')) {
+        throw new RuntimeException('Could not add general maintainer tool fixture.');
+    }
+    $index = $zip->locateName('scripts/sign-source-release.php');
+    if ($index === false || !$zip->setExternalAttributesIndex(
+        $index, ZipArchive::OPSYS_UNIX, 0100644 << 16
+    ) || !$zip->close()) {
+        throw new RuntimeException('Could not close general maintainer tool fixture.');
+    }
+    $reject(static fn() => UpgradeArchive::inventory($badToolZip),
+        'Upgrade rejects non-allowlisted scripts even beside approved operator commands');
 
     $tamperedChecksum = $dir . '/tampered.sha256';
     file_put_contents($tamperedChecksum, str_repeat('0', 64) . '  ' . basename($upgrade) . "\n");

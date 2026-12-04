@@ -74,7 +74,7 @@ try {
     );
     $expected = [];
     foreach ($sourceInventory['files'] as $record) {
-        if (SourceUpdatePreflight::runtimePath($record['path'])) {
+        if (SourceUpdatePreflight::upgradePath($record['path'], $sourceInventory['version'])) {
             $expected[$record['path']] = $record['sha256'];
         }
     }
