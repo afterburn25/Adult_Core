@@ -1,6 +1,6 @@
 // Chromium real HTTP acceptance, invoked only inside the disposable SQL fixture.
 import {spawn,spawnSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -250,6 +250,16 @@ try {
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
         await visit('/admin/design?frontend=1');
         await until(async()=>await evaluate('!!document.querySelector("[data-add-columns]") && !!document.querySelector("[data-layout-json]")'),'Editor unavailable');
+        const starters=await evaluate(`(()=>({cards:document.querySelectorAll('[data-starter-layout]').length,
+            noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+            names:[...document.querySelectorAll('[data-starter-name]')].map(button=>button.dataset.starterName)}))()`);
+        check(starters.cards===4&&starters.names.length===4&&new Set(starters.names).size===4&&starters.noOverflow,
+            'Installed builder exposes four distinct responsive professional starters');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta3-builder-starters.png'),Buffer.from(screenshot.data,'base64'));
+        }
         const marker='Gate8 browser private draft';
         const before=await evaluate(`(()=>{
             const form=document.querySelector('[data-visual-layout-editor] form');

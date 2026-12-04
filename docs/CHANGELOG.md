@@ -1,3 +1,11 @@
+## Professional visual-builder starter layouts — 2026-12-04
+
+- Added four distinct polished, image-free full-page layouts mapped exactly to the existing four built-in themes and visible in both page/home builders.
+- Starter loading is confirmed, undoable and private-draft-only; it pauses autosave and never switches a theme, publishes content or grants media rights.
+- Added PHP safety tests, real headless Chrome interaction coverage and installed authenticated Chromium screenshot evidence. No commercial gate is closed.
+
+---
+
 ## Authorized private member-library pagination — 2026-12-04
 
 - Added bounded descending-ID keyset pages that retain a candidate only after the existing member, email, age, performer-consent, moderation, payment and content-state checks authorize it.

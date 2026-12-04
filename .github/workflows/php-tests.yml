@@ -296,11 +296,21 @@ jobs:
           python3 tests/mysql_http_auth.py
         env:
           AC_TEST_GATE8_BROWSER: '1'
+          AC_BROWSER_ARTIFACT_DIR: ${{ runner.temp }}/adult-core-browser-evidence
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
           AC_TEST_DB_HOST: 127.0.0.1
           AC_TEST_DB_NAME: adultcore_ci
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
+
+      - name: Upload installed browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adult-core-installed-browser-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/adult-core-browser-evidence/*.png
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Gate 8 Pro license-selected browser acceptance (disposable CI database)
         run: |

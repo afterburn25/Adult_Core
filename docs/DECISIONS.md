@@ -1,3 +1,9 @@
+## Decision: starter layouts are private canvas data, not theme activation — 2026-12-04
+
+The builder already supports advanced layout editing, so professional starting points should reuse its canonical validated document rather than introduce templates that execute code or bypass publication. Each starter is fixed image-free layout data mapped to one existing theme identity. Loading requires confirmation, stays on the unsaved private canvas, participates in undo and pauses autosave for deliberate review. It does not select the paired theme, save, publish or grant decorative/content-media approval. Server-side layout validation remains authoritative when the owner later saves. Installed screenshot evidence uses only the disposable authenticated fixture; it is not real-host or independent acceptance, and all gates remain open.
+
+---
+
 ## Decision: paginate only after private entitlement authorization — 2026-12-04
 
 Candidate content order cannot be used directly as a member catalog because newer unauthorized rows could hide older entitled galleries, while counts or cursors derived from those candidates would disclose private inventory. The library therefore scans bounded descending-ID batches and applies the complete current entitlement predicate before retaining an ID, title or visibility. It requests one additional authorized record solely to establish that an older authorized page exists, discards that record from the current response and uses the final displayed authorized ID as the next keyset cursor. A cursor is only a position hint: every later page, detail and media request repeats current authorization, so revocation between requests fails closed.

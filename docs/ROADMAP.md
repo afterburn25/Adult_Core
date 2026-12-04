@@ -1,3 +1,9 @@
+## Website builder and professional themes — beta.3 development
+
+The mature private visual builder now includes four professional starter layouts aligned with the four existing audited theme identities. Focused PHP and Chrome interaction checks pass locally, and the disposable installed Chromium route now verifies the real authenticated gallery and captures private screenshot evidence. Qualifying beta.3 still requires PR review/merge, exact-main Linux/MySQL/MariaDB/browser Actions, real applicable hosting/browser/accessibility acceptance and signed web install/upgrade packages. All ten commercial gates remain OPEN.
+
+---
+
 ## Authorized private-library pagination — development
 
 The member catalog now returns bounded keyset pages of authorized records rather than one fixed first slice. Candidate rows remain private until the complete member/email/age/performer/moderation/payment predicate succeeds; only then can an ID become a next-page cursor or an escaped title enter HTML. Disposable database and installed HTTP fixtures put 260 newer unauthorized rows ahead of 30 entitled rows, traverse the complete authorized set without duplicates, and require neutral refusal of malformed cursors. Remaining Gate 8 work is real same-candidate Lite/Pro hosting, mobile/keyboard/contrast/screen-reader and cross-browser acceptance plus the still-external provider and payment lifecycles. Gate 8 and all ten commercial gates remain OPEN.
