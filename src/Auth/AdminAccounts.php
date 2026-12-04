@@ -50,8 +50,9 @@ final class AdminAccounts
     }
 
     /**
-     * Staff revocation version, absent on an installation before site setup.
-     * A suspended/restored moderator must obtain a NEW session after rotation.
+     * Privileged-session revocation version, absent before site setup. Every
+     * owner, administrator or moderator must obtain a new session after a
+     * credential rotation; moderator lifecycle changes use the same epoch.
      */
     public function staffSessionEpoch(int $id): int
     {

@@ -441,15 +441,12 @@ final class AdminController
                     } else {
                         if ((new AdminMfa($pdo, $this->root))->enabledFor($account['id'])) {
                             AdminSession::beginMfa($account['id'],
-                                $account['role']==='moderator'
-                                    ? (new AdminAccounts($pdo))->staffSessionEpoch($account['id']) : null);
+                                (new AdminAccounts($pdo))->staffSessionEpoch($account['id']));
                             $this->redirect('/admin/mfa');
                             return;
                         }
                         AdminSession::authenticate($account['id']);
-                        if ($account['role']==='moderator') {
-                            AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($account['id']));
-                        }
+                        AdminSession::bindStaffEpoch((new AdminAccounts($pdo))->staffSessionEpoch($account['id']));
                         $this->redirect((new LicenseManager($this->root))->status() === 'valid'
                             ? ($account['role']==='moderator'
                                 ? ((new AdminAccounts($pdo))->mustChangeStaffPassword($account['id'])
@@ -490,8 +487,7 @@ final class AdminController
             $pdo = Connection::open($this->root);
             $accounts=new AdminAccounts($pdo);
             $admin = $accounts->authorizedById($id);
-            if ($admin!==null && $admin['role']==='moderator'
-                && AdminSession::staffEpoch()!==$accounts->staffSessionEpoch($id)) {
+            if ($admin!==null && AdminSession::staffEpoch()!==$accounts->staffSessionEpoch($id)) {
                 AdminSession::revoke();
                 return null;
             }

@@ -1,3 +1,9 @@
+## Current privileged password rotation boundary — 2026-12-03
+
+Every active owner, administrator and moderator may rotate only their own password from `/admin/security` after current-password verification, CSRF, rate limiting and exact new-password confirmation. Preserve the row-locked hash change, private `password_changed` audit and atomic `staff_session_epoch` increment. Every privileged password-only or MFA login must bind that epoch, every request and pending MFA completion must reject a mismatch, and the initiating session must be revoked after success. Do not turn this into email recovery, manager password reset, role change or MFA bypass. Existing upgraded privileged sessions without an epoch intentionally require a fresh login. This is installed implementation evidence only; real-host security review, recovery procedure exercise and Gate 8 acceptance remain open, as do all ten commercial gates.
+
+---
+
 ## Current Gate 6 Pro storage profile retirement boundary — 2026-12-03
 
 Remote S3-compatible profiles may be retired only from a signed Pro installation after manager step-up, CSRF, rate limiting and exact profile-ID confirmation. Preserve exclusive profile publication versus shared video-binding registration, authenticated inspection of every retained binding descriptor, atomic private config replacement and fail-closed handling of malformed/unsafe inventory. Never retire `local`, a missing profile, a profile referenced by any retained binding, or delete/mutate remote objects. Retirement proves no provider acceptance, migration, remote erasure or production readiness; Gate 6 and all ten gates remain open.

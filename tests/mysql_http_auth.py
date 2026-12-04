@@ -126,7 +126,7 @@ def main():
             csrf_match = re.search(r'name="csrf" value="([a-f0-9]{64})"', body)
             ensure('Login CSRF hidden field', csrf_match is not None)
             csrf = csrf_match.group(1)
-            code, body = req('/admin/login', {'email': 'owner@example.test', 'password': 'bad-password', 'csrf': csrf})
+            code, body = req('/admin/login', {'email': 'missing-owner@example.test', 'password': 'bad-password', 'csrf': csrf})
             ensure('Incorrect password rejected', code == 401 and 'Invalid email or password' in body)
             code, body = req('/admin')
             ensure('Failed login cannot view dashboard', code == 302)
@@ -412,14 +412,13 @@ def main():
                 return make_req
             staff_req=make_staff_browser()
             stale_staff_req=make_staff_browser()
-            for browser_req in (staff_req,stale_staff_req):
-                code, login_form=browser_req('/admin/login')
-                csrf_match=re.search(r'name="csrf" value="([a-f0-9]{64})"',login_form)
-                ensure('Staff session has independent login CSRF',code == 200 and csrf_match is not None)
-                code, _=browser_req('/admin/login',{
-                    'csrf':csrf_match.group(1),'email':new_staff_email,
-                    'password':initial_staff_password})
-                ensure('Owner-created moderator signs into restricted workspace',code == 303)
+            code, login_form=staff_req('/admin/login')
+            csrf_match=re.search(r'name="csrf" value="([a-f0-9]{64})"',login_form)
+            ensure('Staff session has independent login CSRF',code == 200 and csrf_match is not None)
+            code, _=staff_req('/admin/login',{
+                'csrf':csrf_match.group(1),'email':new_staff_email,
+                'password':initial_staff_password})
+            ensure('Owner-created moderator signs into restricted workspace',code == 303)
             code, staff_queue=staff_req('/admin/moderation')
             ensure('Temporary moderator credentials require personal rotation before review',code == 302)
             code, first_security=staff_req('/admin/security')
@@ -430,7 +429,8 @@ def main():
             first_personal_password='moderator-personal-first-password'
             code, _=staff_req('/admin/security',{
                 'csrf':first_change_token.group(1),'action':'change_password',
-                'password':initial_staff_password,'new_password':first_personal_password})
+                'password':initial_staff_password,'new_password':first_personal_password,
+                'confirm_password':first_personal_password})
             ensure('Initial temporary credential is rotated before content review',code == 303)
             # Both browsers must sign in afresh with the PERSONAL password;
             # the second browser is kept idle through later suspension.
@@ -479,15 +479,18 @@ def main():
                    and 'value="change_password"' in staff_security)
             code, _=staff_req('/admin/security',{
                 'csrf':'invalid','action':'change_password',
-                'password':next_staff_password,'new_password':'personal-new-moderator-password'})
+                'password':next_staff_password,'new_password':'personal-new-moderator-password',
+                'confirm_password':'personal-new-moderator-password'})
             ensure('Moderator password change refuses invalid CSRF',code == 403)
             code, _=staff_req('/admin/security',{
                 'csrf':change_token.group(1),'action':'change_password',
-                'password':'wrong-current-password','new_password':'personal-new-moderator-password'})
+                'password':'wrong-current-password','new_password':'personal-new-moderator-password',
+                'confirm_password':'personal-new-moderator-password'})
             ensure('Moderator password rotation rejects wrong current password',code == 422)
             code, _=staff_req('/admin/security',{
                 'csrf':change_token.group(1),'action':'change_password',
-                'password':next_staff_password,'new_password':'personal-new-moderator-password'})
+                'password':next_staff_password,'new_password':'personal-new-moderator-password',
+                'confirm_password':'personal-new-moderator-password'})
             ensure('Moderator rotates own credentials and signs out',code == 303)
             code, _=staff_req('/admin/moderation')
             ensure('Changing moderator password invalidates current session',code == 302)
@@ -2311,6 +2314,15 @@ def main():
             ensure('Password sign in resumes only after verified MFA disable',code==303)
             code, dashboard=req('/admin')
             ensure('Dashboard recovered after disabling MFA',code==200)
+            stale_owner_req=make_staff_browser()
+            code, stale_owner_login=stale_owner_req('/admin/login')
+            stale_owner_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',stale_owner_login)
+            ensure('Second owner browser gets an independent login session',
+                   code==200 and stale_owner_csrf is not None)
+            code, _=stale_owner_req('/admin/login',{
+                'csrf':stale_owner_csrf.group(1),'email':'owner@example.test',
+                'password':'strong-example-admin-password'})
+            ensure('Second owner browser signs in before password rotation',code==303)
 
             # End-to-end navigation of >50 pages using the actual authenticated
             # owner UI; no fixture draft is published or available publicly.
@@ -2906,6 +2918,43 @@ def main():
                    and 'Restore is always a new unpublished draft' in restored_history)
             code, public_history=req('/p/long-history-fixture')
             ensure('Restored old draft is never public',code==404)
+
+            # The independently authenticated owner browser remained idle. It
+            # must work before rotation and fail immediately afterwards.
+            code, _=stale_owner_req('/admin')
+            ensure('Idle second administrator browser is active before password rotation',code==200)
+            code, owner_security=req('/admin/security')
+            owner_change_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_security)
+            ensure('Owner sees installed password rotation with confirmation',
+                   code==200 and owner_change_csrf is not None
+                   and 'value="change_password"' in owner_security
+                   and 'name="confirm_password"' in owner_security)
+            owner_rotated_password='owner-rotated-example-password'
+            code, _=req('/admin/security',{
+                'csrf':owner_change_csrf.group(1),'action':'change_password',
+                'password':'strong-example-admin-password',
+                'new_password':owner_rotated_password,
+                'confirm_password':'different-confirmation-password'})
+            ensure('Owner password rotation rejects mismatched confirmation',code==422)
+            code, _=req('/admin/security',{
+                'csrf':owner_change_csrf.group(1),'action':'change_password',
+                'password':'strong-example-admin-password',
+                'new_password':owner_rotated_password,
+                'confirm_password':owner_rotated_password})
+            ensure('Owner rotates own password and is signed out',code==303)
+            code, _=req('/admin')
+            ensure('Password rotation invalidates initiating administrator session',code==302)
+            code, _=stale_owner_req('/admin')
+            ensure('Password rotation invalidates idle administrator browser session',code==302)
+            code, owner_login=req('/admin/login')
+            owner_login_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_login)
+            ensure('Rotated owner receives a fresh login form',code==200 and owner_login_csrf is not None)
+            code, _=req('/admin/login',{
+                'csrf':owner_login_csrf.group(1),'email':'owner@example.test',
+                'password':owner_rotated_password})
+            ensure('Rotated owner credential signs in through real HTTP',code==303)
+            code, _=req('/admin')
+            ensure('Rotated owner reaches installed administrator dashboard',code==200)
 
             code, body = req('/admin/logout')
             ensure('GET cannot sign out', code == 405)

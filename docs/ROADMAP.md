@@ -1,3 +1,9 @@
+## Privileged self-service password rotation — development
+
+The installed `/admin/security` page now lets an active owner, administrator or moderator replace only their own password after current-password verification, matching confirmation, CSRF and rate limiting. The password hash, private audit and shared privileged-session epoch change transactionally; every password/MFA login and pending challenge binds that epoch, invalidating current and idle browsers after success. Disposable database and real HTTP fixtures cover persistence and two-browser denial. Forgotten-password recovery, real-host exercise and independent security review remain open; Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Fail-closed Pro storage profile retirement — development
 
 The next Gate 6 increment allows a recently verified manager to retire an unused remote profile after exact ID confirmation. Profile publication is serialized against video-binding registration, retained descriptors are authenticated, and any referenced, malformed or unsafe inventory refuses removal. Only the local profile and credentials are atomically removed; remote objects are untouched. Provider-side key revocation, media migration, remote retention/deletion, backup/recovery, real-host exercise and owner-approved provider acceptance remain open. Gate 6 and all ten gates remain OPEN.
@@ -555,7 +561,7 @@ Development implementation: streaming encrypted `.acfull` backup covers Adult_Co
 
 # Current development milestone — 0.8.7-mfa-dev
 
-Implemented: administrator authenticator MFA enrollment and challenged login, encrypted TOTP secret storage, single-use recovery codes, replay protection, reauthentication for disabling, and additive schema preparation, with local tests and CI acceptance required. This is **not production certification**. Next security work: full backup/restore drills and session revocation/password rotation; Cajun Web Pro still needs actual catalog products and verified paid sandbox renewals; age/identity, consent and billing gates remain blocked. See `docs/ADMIN_MFA.md`.
+Implemented: administrator authenticator MFA enrollment and challenged login, encrypted TOTP secret storage, single-use recovery codes, replay protection, reauthentication for disabling, additive schema preparation and privileged password rotation with all-session epoch revocation, with CI and real-host acceptance still required. This is **not production certification**. Next security work includes full real-host backup/restore and offline owner-recovery drills; Cajun Web Pro still needs actual catalog products and verified paid sandbox renewals; age/identity, consent and billing gates remain blocked. See `docs/ADMIN_MFA.md`.
 
 ---
 

@@ -1,3 +1,9 @@
+## Privileged password rotation handoff — 2026-12-03
+
+Branch `codex/admin-password-rotation-20261203` generalizes the existing row-locked moderator self-rotation service to every active `admin.access` account. `/admin/security` requires current password, matching new-password confirmation, CSRF and the existing security limiter, then revokes the initiating session. Password-only login, MFA password stage/completion and ordinary privileged requests now bind/check `staff_session_epoch`, invalidating an idle copied browser after the atomic hash/epoch/audit update. Validate focused PHP/Python syntax, direct MySQL/MariaDB old/new hash and audit persistence, installed two-browser HTTP rotation and exact-head Linux Actions before merge. Forgotten-password recovery, owner-approved real-host exercise and independent security review remain external; Gate 8 and all ten gates remain open.
+
+---
+
 ## Fail-closed Pro storage profile retirement handoff — 2026-12-03
 
 Branch `codex/pro-storage-profile-retirement-20261203` adds typed-confirmation profile retirement to `/admin/pro-media-storage`. `ProMediaProfileLock` serializes atomic profile publication against trusted video-binding registration; retirement authenticates every retained binding and refuses referenced, malformed, unsafe or changing inventories. It removes only the private local profile record and credentials, never provider objects. Validate focused storage tests, installed Pro/MySQL browser persistence/removal/redaction, release inventory and exact-head Linux Actions before merge. Media migration, provider-side key revocation/retention, real provider/VPS acceptance and independent review remain external; Gate 6 and all ten gates remain open.
@@ -1072,7 +1078,7 @@ Tests cover cookie expiry/HttpOnly, recreated browser with cookie, idle/absolute
 
 ## Administrator-managed moderator accounts — 2026-11-21
 
-- New `StaffSchema` adds `ac_staff_actions` and `ac_users.staff_session_epoch` via repeatable `/admin/setup` migration. `StaffRepository` permits manager-only create/suspend/restore of **moderator** accounts with private audit, plus moderator-only self-password rotation (requires current password). There is no manager role grant, account deletion or automatic invitation email.
+- New `StaffSchema` adds `ac_staff_actions` and `ac_users.staff_session_epoch` via repeatable `/admin/setup` migration. `StaffRepository` permits manager-only create/suspend/restore of **moderator** accounts with private audit; self-password rotation now applies to every active privileged account and requires its current password. There is no manager role grant, account deletion or automatic invitation email.
 - New `StaffController` at `/admin/staff` checks `members.manage`, CSRF, password step-up via existing `AdminAccounts`, bounded per-IP attempts, and never echoes credentials. Its sidebar is manager-only; moderators still see only Moderation and Account security. `MfaController::security()` supports a moderator changing their own password and then signs out. 
 - Suspension, restoration and self-rotation all increment the epoch; `AdminController::currentAdmin()` denies pre-rotation moderator sessions even after restoration. `AdminSession::beginMfa()` stores the epoch at the password step and `MfaController::challenge()` checks it before consuming a factor, blocking stale MFA after restoration.
 - Expanded unit/MySQL 8/MariaDB 10.11/browser integration tests, source ZIP mandatory-class inventory and cleanup; check latest CI on `main` before stating all green. See `docs/STAFF_MODERATION.md`.
