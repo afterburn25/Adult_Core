@@ -90,6 +90,7 @@ try{
     RemoteBackupConfig::validate($config);s3Reject(static fn()=>RemoteBackupConfig::validate(array_replace($config,['prefix'=>'../escape'])),'Unsafe prefix rejected');
     s3Check(!RemoteBackupConfig::ready($tmp.'/site'),'Missing private configuration is not locally ready');
     file_put_contents($tmp.'/site/config/backup-remote.php',"<?php return ".var_export($config,true).";\n");
+    chmod($tmp.'/site/config/backup-remote.php',0600);
     s3Check(RemoteBackupConfig::load($tmp.'/site')['bucket']==='test-bucket','Private enabled configuration loads');
     if(DIRECTORY_SEPARATOR==='/'){
         chmod($tmp.'/site/config/backup-remote.php',0644);
