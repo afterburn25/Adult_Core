@@ -54,6 +54,7 @@ $client=(string)file_get_contents($root.'/public/assets/membership-wizard.js');
 $check(str_contains($controller,"action==='create_plan'")
     &&str_contains($controller,'data-membership-wizard')
     &&str_contains($controller,'Save disabled plan draft')
+    &&str_contains($controller,"?'Disabled draft':'Labels only'")
     &&str_contains($controller,'Checkout and entitlement activation are unavailable from this workspace.'),
     'administrator route exposes a guided wizard with explicit safe state');
 $check(str_contains($repository,"VALUES (?,0)")

@@ -214,9 +214,10 @@ final class TierController
     {
         http_response_code($code);
         $edition=(new LicenseManager($this->root))->config()['edition']??'unknown';
+        $tag=$title==='Create membership plan'?'Disabled draft':'Labels only';
         echo Layout::admin($title,
             '<div class="admin-heading"><div><p class="eyebrow">MEMBERSHIP CATALOG</p><h1>'
-            .self::e($title).'</h1></div><span class="page-heading-tag">Labels only</span></div>'.$body,
+            .self::e($title).'</h1></div><span class="page-heading-tag">'.$tag.'</span></div>'.$body,
             '/admin/tiers',AdminSession::csrf(),(string)$edition);
     }
 
