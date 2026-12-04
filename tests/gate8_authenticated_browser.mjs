@@ -370,6 +370,7 @@ try {
         for(const [path,heading,member] of [
             ['/members','Member account',true],
             ['/members/creator?state=private',null,true],
+            ['/admin','Welcome to your workspace.',false],
             ['/admin/tiers','Membership tiers',false],
         ]){
             await visit(path);
@@ -385,13 +386,17 @@ try {
                     text:main?.innerText||'',current:main?.querySelector('nav[aria-label="Filter private plans"] [aria-current="page"]')?.getAttribute('href'),
                     privateUpload:!!main?.querySelector('form[enctype="multipart/form-data"] input[name="creator_image"][type="file"]'),
                     memberDashboard:!!main?.querySelector('[data-member-account-dashboard]'),
+                    adminGuide:!!main?.querySelector('[data-admin-setup-guide]'),
+                    adminSteps:main?.querySelectorAll('[data-admin-setup-guide] .setup-guide-step').length||0,
+                    adminGroups:[...document.querySelectorAll('.admin-nav-group')].map(node=>node.textContent.trim()),
+                    navHelp:document.querySelectorAll('.admin-nav-link[aria-describedby][title]').length,
                     memberSections:[...main?.querySelectorAll('[data-member-account-dashboard] h2')||[]].map(node=>node.textContent.trim()),
                     memberActions:[...main?.querySelectorAll('nav[aria-label="Member account actions"] a')||[]].map(node=>node.getAttribute('href')),
                     memberCards:main?.querySelectorAll('.member-status-grid article').length||0};
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
-            if(member)check(facts.noOverflow,label+' no horizontal document overflow');
+            if(member||path==='/admin')check(facts.noOverflow,label+' no horizontal document overflow');
             if(heading)check(facts.heading===heading,label+' expected heading');
             check(facts.fieldsLabelled,label+' labelled form controls');
             if(path==='/members'){
@@ -412,6 +417,16 @@ try {
             if(path.startsWith('/members/creator'))check(facts.text.includes('Workspace overview')
                 &&facts.text.includes('Private <b>clip</b>')&&facts.current==='/members/creator?state=private'
                 &&facts.privateUpload,label+' own filtered private draft and controlled image intake');
+            if(path==='/admin'){
+                check(facts.adminGuide&&facts.adminSteps===5&&facts.navHelp>=17
+                    &&['START HERE','WEBSITE','PEOPLE & ACCESS','SAFETY','OPERATIONS'].every(group=>facts.adminGroups.includes(group)),
+                    label+' guided setup and organized contextual navigation');
+                if(width===1280&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-admin-guided-dashboard.png'),Buffer.from(screenshot.data,'base64'));
+                }
+            }
             if(path==='/admin/tiers')check(facts.text.includes('Create tier label'),label+' owner tier controls');
             await evaluate('document.querySelector(".skip-link").focus()');
             check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),label+' skip link focus');
@@ -421,7 +436,7 @@ try {
             checks++;
         }
     }
-    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 12 route/viewport combinations.');
+    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 16 route/viewport combinations.');
     }
 }finally{
     if(ws)ws.close();

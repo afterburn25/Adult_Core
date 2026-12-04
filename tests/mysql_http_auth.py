@@ -465,6 +465,16 @@ def main():
             code, work_dashboard=req('/admin')
             ensure('Owner dashboard reflects only local safe work counters after site setup',
                    code==200 and 'Local work overview' in work_dashboard
+                   and 'data-admin-setup-guide' in work_dashboard
+                   and 'Finish the essentials' in work_dashboard
+                   and 'Review database setup' in work_dashboard
+                   and 'Protect your administrator account' in work_dashboard
+                   and 'Prepare the public homepage' in work_dashboard
+                   and 'Stage membership labels' in work_dashboard
+                   and 'Configure account email' in work_dashboard
+                   and 'aria-label="Guided setup progress"' in work_dashboard
+                   and 'aria-describedby="admin-nav-description-admin-pages"' in work_dashboard
+                   and 'Review database setup</h3><span class="setup-step-status">Ready</span>' in work_dashboard
                    and 'Pending local members' in work_dashboard
                    and 'Unpublished website drafts' in work_dashboard
                    and 'Open safety reports' in work_dashboard
@@ -759,6 +769,10 @@ def main():
             ensure('Renamed label displayed with original ID',
                    code == 200 and 'Founders Circle' in renamed_tier
                    and f'name="tier_id" value="{tier_id}"' in renamed_tier)
+            code, tier_guide=req('/admin')
+            ensure('Guided setup reflects persisted tier state after reload',
+                   code==200 and 'Stage membership labels</h3><span class="setup-step-status">Ready</span>' in tier_guide
+                   and 'At least one local tier label exists' in tier_guide)
             code, _ = req('/admin/tiers', {
                 'csrf':tier_csrf.group(1),'action':'deactivate','tier_id':tier_id
             })
@@ -1098,6 +1112,10 @@ def main():
                 'title':'Hello <studio>', 'body':'A safe and elegant welcome', 'status':'published'
             })
             ensure('Homepage publishing is separate explicit action', code == 303)
+            code, homepage_guide=req('/admin')
+            ensure('Guided setup reflects persisted homepage publication after reload',
+                   code==200 and 'Prepare the public homepage</h3><span class="setup-step-status">Ready</span>' in homepage_guide
+                   and 'homepage currently has a published revision' in homepage_guide)
             code, public_home = req('/')
             ensure('Published homepage uses selected layout and escapes text',
                    code == 200 and 'theme-rose-ivory' in public_home and 'Hello &lt;studio&gt;' in public_home and 'Hello <studio>' not in public_home)

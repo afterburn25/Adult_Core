@@ -11,7 +11,7 @@ A premium, restrained dark interface: deep charcoal-navy surfaces, soft violet h
 ## Architecture
 
 - `src/UI/Layout.php` owns the four common shells: public site, member portal, unauthenticated administrator, and authenticated administrator. All paths are currently server-rendered PHP. The admin sidebar is strictly visual; controllers remain responsible for access control and CSRF.
-- `src/UI/Dashboard.php` provides the actual administrator dashboard components, using data supplied from the existing database after authorization. Do not show fake growth metrics, sales revenue or subscription approvals.
+- `src/UI/Dashboard.php` provides the actual administrator dashboard components, using data supplied from the existing database after authorization. `src/Support/AdminSetupGuide.php` supplies the read-only first-run checklist from persisted local state; it cannot mark payments, age/consent, delivery, publication safety, hosting or production approval complete. Do not show fake growth metrics, sales revenue or subscription approvals.
 - `public/assets/style.css` contains base compatibility selectors and UI design tokens/styles. No external CSS imports, JS framework, webfonts or browser trackers. All decorative hero artwork is HTML + CSS.
 - `/theme.css` keeps the existing signature-verified, runtime-gated theme CSS mechanism. The premium base still works without a selected theme.
 - `src/Website/PublicSite.php` displays the installed `site_name` on the public brand, keeping Adult Core's own admin-brand identity in the backend.
@@ -20,7 +20,7 @@ A premium, restrained dark interface: deep charcoal-navy surfaces, soft violet h
 
 - Background `#090d18`, dark card `#151b2b`, raised surface `#171d30`, text `#f6f5fc`, secondary text `#a5acc2`, lavender accent `#a994ff`, mint `#8bdfd6`, warm gold `#e5c69a`.
 - Form controls: visible labels, at least 42px targets, distinct focus rings and a clear primary call-to-action.
-- Admin: 253px persistent desktop sidebar; collapses into horizontally scrollable section navigation on mobile. Dashboard uses 4 real-data summary cards and quick-access links. Page editor uses a two-column form/help layout that stacks on narrower screens.
+- Admin: 253px persistent desktop sidebar with task groups and keyboard-described contextual help; collapses into horizontally scrollable section navigation on mobile. Dashboard uses 4 real-data summary cards, a five-item persisted-state setup guide, and quick-access links. Page editor uses a two-column form/help layout that stacks on narrower screens.
 - Public: branded header, responsive editorial two-column hero, CSS-only design monogram, meaningful site-managed page text, calls-to-action and simple footer. The hero does not display private media.
 
 ## Accessibility and performance

@@ -14,6 +14,14 @@ Package cards link to the workspace but no longer contain the controls. Password
 
 ---
 
+## Decision: setup guidance reports state but never creates authority — 2026-12-04
+
+An easier administrator workspace must not turn checklist presentation into a security or publication decision. The dashboard guide therefore performs only bounded reads of the installed migration ledger, current administrator MFA enrollment, homepage publication row, tier-label inventory and owner-private email runtime configuration. Errors and missing state remain incomplete. The renderer accepts only fixed same-origin administrator paths, and all linked routes retain their existing role, MFA, licensing, CSRF, step-up and persistence controls.
+
+A Ready label proves only the local condition named on that card. It cannot approve adult age/identity/consent, enable payment or entitlement, certify email delivery, publish media, close a release gate or authorize production. Navigation groups and descriptions remain presentation over the existing controller authorization model. Browser screenshots use synthetic or disposable installed data only.
+
+---
+
 ## Decision: beta.6 packages visual discovery without a marketplace authority — 2026-12-04
 
 Beta.6 exposes the existing verified package inventory through metrics, filters and cards; it does not add a remote marketplace or a second source of install/activation truth. Every state mutation remains in the signed, CSRF-protected, recent-manager package lifecycle, and the release upgrade preserves mutable package storage/configuration. The customer ZIP remains free of repository workflows/tests. This is private staging evidence only; no real-host or commercial gate is inferred.

@@ -200,17 +200,48 @@ uiCheck(str_contains($defaultDashboard,'Local work overview')
     'Owner work summary never claims missing migrated records are zero');
 $filledDashboard=Dashboard::render('Sample','lite',11,
     ['id'=>1,'email'=>'admin@example.test','role'=>'admin'],
-    ['pending_members'=>5,'draft_pages'=>7,'open_reports'=>2,'submitted_plans'=>4]);
+    ['pending_members'=>5,'draft_pages'=>7,'open_reports'=>2,'submitted_plans'=>4],
+    ['completed'=>2,'total'=>5,'steps'=>[
+        ['title'=>'Review database setup','description'=>'Latest schema recorded.','url'=>'/admin/setup','action'=>'Review setup','complete'=>true],
+        ['title'=>'Protect your administrator account','description'=>'Enroll MFA.','url'=>'/admin/security','action'=>'Set up MFA','complete'=>false],
+        ['title'=>'Prepare the public homepage','description'=>'Homepage published.','url'=>'/admin/pages','action'=>'Manage pages','complete'=>true],
+        ['title'=>'Stage membership labels','description'=>'Create a tier.','url'=>'/admin/tiers','action'=>'Create a tier','complete'=>false],
+        ['title'=>'Configure account email','description'=>'Configure email.','url'=>'/admin/email','action'=>'Configure email','complete'=>false],
+    ]]);
 uiCheck(str_contains($filledDashboard,'>5</strong><span>Pending local members')
     && str_contains($filledDashboard,'>7</strong><span>Unpublished website drafts')
     && str_contains($filledDashboard,'>2</strong><span>Open safety reports')
     && str_contains($filledDashboard,'>4</strong><span>Submitted private text plans')
     && str_contains($filledDashboard,'A pending member account is not independently age-verified'),
     'Real local counts stay read-only and cannot imply verified adult privileges');
+uiCheck(str_contains($filledDashboard,'data-admin-setup-guide')
+    && str_contains($filledDashboard,'2 of 5 ready')
+    && str_contains($filledDashboard,'aria-valuenow="40"')
+    && str_contains($filledDashboard,'Latest schema recorded.')
+    && str_contains($filledDashboard,'href="/admin/security"')
+    && !str_contains($filledDashboard,'payment approved'),
+    'Guided setup renders only bounded local state and existing administrator routes');
+$unsafeGuide=Dashboard::render('Sample','lite',1,
+    ['id'=>1,'email'=>'admin@example.test','role'=>'admin'],[],
+    ['completed'=>1,'total'=>1,'steps'=>[[
+        'title'=>'Unsafe','description'=>'Unsafe','url'=>'https://example.test','action'=>'Leave','complete'=>true,
+    ]]]);
+uiCheck(!str_contains($unsafeGuide,'data-admin-setup-guide') && !str_contains($unsafeGuide,'https://example.test'),
+    'Guided setup refuses external or malformed action data');
 $admin = Layout::admin('Dashboard', $defaultDashboard,
     '/admin', str_repeat('a', 64));
 uiCheck(str_contains($admin, 'class="admin-sidebar"'), 'Sidebar layout');
 uiCheck(str_contains($admin, 'aria-label="Administrator sections"'), 'Named admin navigation');
+uiCheck(str_contains($admin,'>START HERE</div>')
+    && str_contains($admin,'>WEBSITE</div>')
+    && str_contains($admin,'>PEOPLE &amp; ACCESS</div>')
+    && str_contains($admin,'>SAFETY</div>')
+    && str_contains($admin,'>OPERATIONS</div>'),
+    'Administrator routes are grouped by task');
+uiCheck(str_contains($admin,'aria-describedby="admin-nav-description-admin-pages"')
+    && str_contains($admin,'title="Draft, preview, and explicitly publish website pages."')
+    && str_contains($admin,'id="admin-nav-description-admin-pages"'),
+    'Administrator navigation provides keyboard and screen-reader contextual help');
 uiCheck(str_contains($admin, 'aria-current="page"'), 'Active admin route');
 uiCheck(str_contains($admin, 'action="/admin/logout"'), 'POST logout preserved');
 uiCheck(str_contains($admin, 'name="csrf"'), 'Logout CSRF remains present');
@@ -297,6 +328,11 @@ uiCheck(str_contains((string)$css,'.owner-work-grid')
     && str_contains((string)$css,'@media(max-width:900px)')
     && str_contains((string)$css,'@media(max-width:480px)'),
     'Owner work overview is accessible and responsive on shared-host mobile screens');
+uiCheck(str_contains((string)$css,'.setup-guide-list')
+    && str_contains((string)$css,'.setup-guide-progress')
+    && str_contains((string)$css,'.admin-nav-group')
+    && str_contains((string)$css,'.admin-nav-help'),
+    'Guided setup and organized navigation have responsive accessible styling');
 uiCheck(is_string($css) && !str_contains($css, '@import'), 'No external stylesheet import');
 
 $liteNav=\AdultCore\UI\Layout::admin('Dashboard','<p>Welcome</p>','/admin',null,'lite');

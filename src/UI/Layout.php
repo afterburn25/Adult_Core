@@ -277,39 +277,48 @@ final class Layout
     public static function admin(string $title, string $content, string $currentPath = '/admin', ?string $csrf = null, string $edition = 'unknown', string $role = 'admin'): string
     {
         $links = [
-            ['url' => '/admin', 'label' => 'Overview', 'icon' => 'overview'],
-            ['url' => '/admin/pages', 'label' => 'Pages', 'icon' => 'pages'],
-            ['url' => '/admin/site', 'label' => 'Site identity', 'icon' => 'settings'],
-            ['url' => '/admin/health', 'label' => 'Site health', 'icon' => 'shield'],
-            ['url' => '/admin/email', 'label' => 'Email delivery', 'icon' => 'settings'],
-            ['url' => '/admin/design', 'label' => 'Design studio', 'icon' => 'puzzle'],
-            ['url' => '/admin/license', 'label' => 'License', 'icon' => 'shield'],
-            ['url' => '/admin/security', 'label' => 'Account security', 'icon' => 'shield'],
-            ['url' => '/admin/upgrade', 'label' => 'Edition upgrade', 'icon' => 'settings'],
-            ['url' => '/admin/members', 'label' => 'Members', 'icon' => 'members'],
-            ['url' => '/admin/creators', 'label' => 'Local creators', 'icon' => 'members'],
-            ['url' => '/admin/staff', 'label' => 'Moderation team', 'icon' => 'members'],
-            ['url' => '/admin/tiers', 'label' => 'Membership tiers', 'icon' => 'members'],
-            ['url' => '/admin/moderation', 'label' => 'Moderation', 'icon' => 'shield'],
-            ['url' => '/admin/creator-review', 'label' => 'Creator text review', 'icon' => 'shield'],
-            ['url' => '/admin/packages', 'label' => 'Add-ons & themes', 'icon' => 'puzzle'],
-            ['url' => '/admin/setup', 'label' => 'Setup', 'icon' => 'settings'],
+            ['group'=>'START HERE','url'=>'/admin','label'=>'Overview','icon'=>'overview','description'=>'Dashboard, local work counters, and guided setup.'],
+            ['group'=>'START HERE','url'=>'/admin/setup','label'=>'Database setup','icon'=>'settings','description'=>'Review and apply additive local schemas after backup.'],
+            ['group'=>'WEBSITE','url'=>'/admin/pages','label'=>'Pages','icon'=>'pages','description'=>'Draft, preview, and explicitly publish website pages.'],
+            ['group'=>'WEBSITE','url'=>'/admin/site','label'=>'Site identity','icon'=>'settings','description'=>'Change the installed website name.'],
+            ['group'=>'WEBSITE','url'=>'/admin/design','label'=>'Design studio','icon'=>'puzzle','description'=>'Edit private visual drafts before publication.'],
+            ['group'=>'PEOPLE & ACCESS','url'=>'/admin/members','label'=>'Members','icon'=>'members','description'=>'Review local accounts without implying age or access approval.'],
+            ['group'=>'PEOPLE & ACCESS','url'=>'/admin/creators','label'=>'Local creators','icon'=>'members','description'=>'Manage local creator access and private drafts.'],
+            ['group'=>'PEOPLE & ACCESS','url'=>'/admin/tiers','label'=>'Membership tiers','icon'=>'members','description'=>'Stage tier labels without enabling sales or entitlement.'],
+            ['group'=>'SAFETY','url'=>'/admin/moderation','label'=>'Moderation','icon'=>'shield','description'=>'Review local reports and retained safety decisions.'],
+            ['group'=>'SAFETY','url'=>'/admin/creator-review','label'=>'Creator text review','icon'=>'shield','description'=>'Review submitted private creator text plans.'],
+            ['group'=>'SAFETY','url'=>'/admin/staff','label'=>'Moderation team','icon'=>'members','description'=>'Manage restricted staff roles and audit history.'],
+            ['group'=>'SAFETY','url'=>'/admin/security','label'=>'Account security','icon'=>'shield','description'=>'Manage your password, MFA, and recovery codes.'],
+            ['group'=>'OPERATIONS','url'=>'/admin/health','label'=>'Site health','icon'=>'shield','description'=>'Read local capability and integration diagnostics.'],
+            ['group'=>'OPERATIONS','url'=>'/admin/email','label'=>'Email delivery','icon'=>'settings','description'=>'Inspect private transport readiness and send a neutral test.'],
+            ['group'=>'OPERATIONS','url'=>'/admin/license','label'=>'License','icon'=>'shield','description'=>'Inspect or revalidate the installed license.'],
+            ['group'=>'OPERATIONS','url'=>'/admin/upgrade','label'=>'Edition upgrade','icon'=>'settings','description'=>'Review the guarded same-site Lite to Pro workflow.'],
+            ['group'=>'OPERATIONS','url'=>'/admin/packages','label'=>'Add-ons & themes','icon'=>'puzzle','description'=>'Manage compatible publisher-signed packages.'],
         ];
         // Keep moderator navigation least-privilege; server-side route checks
         // remain authoritative for any manually entered admin URL.
         if ($role==='moderator') {
             $links=[
-                ['url'=>'/admin/moderation','label'=>'Moderation','icon'=>'shield'],
-                ['url'=>'/admin/creator-review','label'=>'Creator text review','icon'=>'shield'],
-                ['url'=>'/admin/security','label'=>'Account security','icon'=>'shield'],
+                ['group'=>'REVIEW','url'=>'/admin/moderation','label'=>'Moderation','icon'=>'shield','description'=>'Review only the safety work assigned to this role.'],
+                ['group'=>'REVIEW','url'=>'/admin/creator-review','label'=>'Creator text review','icon'=>'shield','description'=>'Review submitted creator text within moderator authority.'],
+                ['group'=>'ACCOUNT','url'=>'/admin/security','label'=>'Account security','icon'=>'shield','description'=>'Change your password and manage your own MFA.'],
             ];
         }
         $nav = '';
+        $currentGroup=null;
         foreach ($links as $link) {
+            if ($link['group']!==$currentGroup) {
+                $currentGroup=$link['group'];
+                $nav.='<div class="sidebar-group-label admin-nav-group">'.self::escape($currentGroup).'</div>';
+            }
             $active = $currentPath === $link['url'] || (str_starts_with($currentPath, '/admin/page') && $link['url'] === '/admin/pages');
+            $descriptionId='admin-nav-description-'.trim(str_replace('/','-',$link['url']),'-');
             $nav .= '<a class="admin-nav-link' . ($active ? ' is-current' : '') . '" href="' . $link['url'] . '"'
-                . ($active ? ' aria-current="page"' : '') . '>' . self::icon($link['icon']) . '<span>' . self::escape($link['label']) . '</span>'
-                . ($active ? '<span class="current-dot" aria-hidden="true"></span>' : '') . '</a>';
+                . ($active ? ' aria-current="page"' : '') . ' aria-describedby="'.self::escape($descriptionId).'" title="'.self::escape($link['description']).'">'
+                . self::icon($link['icon']) . '<span>' . self::escape($link['label']) . '</span>'
+                . '<span class="admin-nav-help" aria-hidden="true">i</span>'
+                . ($active ? '<span class="current-dot" aria-hidden="true"></span>' : '') . '</a>'
+                .'<span class="sr-only" id="'.self::escape($descriptionId).'">'.self::escape($link['description']).'</span>';
         }
         // Present Pro-only modules on Lite without supplying live routes or unauthorized controls.
         $upgradeUrl = 'https://cajunwebpro.com'; // Placeholder until the verified upgrade URL exists.
@@ -345,7 +354,7 @@ final class Layout
         return self::head($title, 'admin-site')
             . '<div class="admin-app"><aside class="admin-sidebar" aria-label="Administrator navigation">'
             . '<div class="sidebar-brand">' . self::brand(true) . '</div>'
-            . '<div class="sidebar-group-label">WORKSPACE</div><nav class="admin-nav" aria-label="Administrator sections">' . $nav . '</nav>'
+            . '<nav class="admin-nav" aria-label="Administrator sections">' . $nav . '</nav>'
             . '<div class="sidebar-bottom"><div class="sidebar-edition"><span class="status-light"></span><div><strong>Development preview</strong>'
             . '<small>' . self::escape($edition === 'pro' ? 'Pro edition' : ($edition === 'lite' ? 'Lite edition' : 'License recovery')) . '</small></div></div>' . $logout . '</div></aside>'
             . '<div class="admin-workspace"><header class="admin-topbar"><div class="admin-breadcrumb">Workspace <span>/</span> <strong>' . self::escape($title) . '</strong></div>'

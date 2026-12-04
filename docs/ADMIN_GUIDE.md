@@ -8,9 +8,12 @@ Complete the browser installer only on the licensed HTTPS hostname and correct `
 
 Apply the latest additive migrations in **Admin → Setup** after a verified backup. If a privileged operator later forgets the password, `/admin/recover` works only when MFA was already enrolled: the 30-minute emailed link and an authenticator or unused recovery code are both required. Success revokes every privileged browser session. See [Privileged password recovery](PRIVILEGED_PASSWORD_RECOVERY.md). If all MFA factors are lost, use the separately reviewed offline server-owner procedure; there is no email-only reset.
 
+The dashboard's **Finish the essentials** guide is read-only. Its five statuses come from the installed database, the signed-in administrator's MFA row, the published homepage row, staged tier labels, and the owner-private email configuration. A Ready label means only that narrow local condition exists. It does not certify hosting, provider delivery, adult age/consent checks, payments, publication safety, or production readiness. Use the linked administrator screen to review each condition before relying on it.
+
 ## Routine administration
 
 - Use the dashboard and site-health report to review installation, licensing, capabilities and blocked release conditions.
+- The sidebar groups tools by task. The information marker beside each desktop link supplies a short contextual description; keyboard and assistive-technology users receive the same description through the link itself. Route permissions remain authoritative even when a link is visible.
 - In **Site health**, review each external bridge independently. Configure verification and scanners only through owner-private server files described in [External integration readiness](EXTERNAL_INTEGRATION_READINESS.md); the screen is read-only and a local pass is not provider approval.
 - Configure the [generic payment-adapter bridge](PAYMENT_ADAPTER.md) only after processor selection and official adapter review. A green local check means only that private ingress configuration and billing schema are ready; it does not mean checkout, refunds, settlement or merchant acceptance passed.
 - Manage pages and Design Studio layouts as drafts. Publishing is a separate CSRF-, role-, revision- and confirmation-guarded action; restoring history always creates a new draft.

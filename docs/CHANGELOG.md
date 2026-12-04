@@ -15,6 +15,14 @@
 
 ---
 
+## Guided administrator workspace — 2026-12-04
+
+- Organized the authenticated administrator sidebar into task groups with keyboard- and assistive-technology-described contextual help while preserving the existing route and role boundaries.
+- Added a five-item dashboard guide derived from recorded schema, current-account MFA, published homepage, staged tier and private email-runtime state. Ready labels remain narrow local observations and never grant publication, entitlement, provider or production approval.
+- Added focused renderer tests, disposable installed HTTP persistence assertions, responsive Chromium acceptance and private screenshot evidence. Linux MySQL/MariaDB/installed-browser Actions and real-host review remain required; no commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.6 add-on-management staging preparation — 2026-12-04
 
 - Advanced the private candidate after the visual add-on discovery/management milestone.

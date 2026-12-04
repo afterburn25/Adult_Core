@@ -19,6 +19,7 @@ use AdultCore\Licensing\EditionUpgrade;
 use AdultCore\UI\Layout;
 use AdultCore\UI\Dashboard;
 use AdultCore\Support\OwnerWorkSummary;
+use AdultCore\Support\AdminSetupGuide;
 use PDO;
 use Throwable;
 
@@ -227,7 +228,8 @@ final class AdminController
             $edition = (string) ($pdo->query('SELECT edition FROM ac_installations WHERE id = 1')->fetchColumn() ?: 'unknown');
             $members = (int) $pdo->query('SELECT COUNT(*) FROM ac_users')->fetchColumn();
             $work=(new OwnerWorkSummary($pdo))->read();
-            $this->page('Dashboard', Dashboard::render($siteName,$edition,$members,$admin,$work));
+            $guide=(new AdminSetupGuide($pdo,$this->root))->read((int)$admin['id']);
+            $this->page('Dashboard', Dashboard::render($siteName,$edition,$members,$admin,$work,$guide));
         } catch (Throwable) {
             $this->error(503, 'Database unavailable', 'Administrator dashboard could not load. Please check database connectivity.');
         }

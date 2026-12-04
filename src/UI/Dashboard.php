@@ -11,7 +11,8 @@ final class Dashboard
 {
     /** @param array{id:int,email:string,role:string} $admin */
     /** @param array{pending_members?:?int,draft_pages?:?int,open_reports?:?int,submitted_plans?:?int} $work */
-    public static function render(string $siteName, string $edition, int $accounts, array $admin, array $work=[]): string
+    /** @param array{completed?:int,total?:int,steps?:list<array{title:string,description:string,url:string,action:string,complete:bool}>} $guide */
+    public static function render(string $siteName, string $edition, int $accounts, array $admin, array $work=[],array $guide=[]): string
     {
         $e = static fn(string $value): string => Layout::escape($value);
         $editionLabel = strtoupper($edition);
@@ -25,6 +26,7 @@ final class Dashboard
             . '<div class="banner-actions"><a href="/admin/pages">Manage website <span aria-hidden="true">↗</span></a>'
             . '<a href="/admin/moderation">Open moderation <span aria-hidden="true">↗</span></a></div></div>'
             . '<div class="banner-orb" aria-hidden="true"><div class="banner-orb-core">✦</div></div></div>'
+            . self::setupGuide($guide)
             . '<div class="section-heading"><div><span class="section-overline">AT A GLANCE</span><h2>Workspace overview</h2></div>'
             . '<span class="section-note">Live installation details</span></div>'
             . '<div class="admin-stats">'
@@ -55,6 +57,43 @@ final class Dashboard
             . '</div><div class="dashboard-note"><span class="note-icon">i</span><p><strong>Development environment.</strong> '
             . 'Live payments, independent adult verification, full media publishing, and Pro streaming are not available. '
             . 'Do not deploy this build as a production membership platform.</p></div>';
+    }
+
+    /** @param array{completed?:int,total?:int,steps?:list<array{title:string,description:string,url:string,action:string,complete:bool}>} $guide */
+    private static function setupGuide(array $guide): string
+    {
+        $steps=$guide['steps']??null;
+        $total=$guide['total']??null;
+        $completed=$guide['completed']??null;
+        if (!is_array($steps) || !is_int($total) || !is_int($completed)
+            || $total!==5 || count($steps)!==$total
+            || $completed<0 || $completed>$total) {
+            return '';
+        }
+        $items='';
+        foreach ($steps as $index=>$step) {
+            if (!is_array($step) || !is_string($step['title']??null)
+                || !is_string($step['description']??null) || !is_string($step['url']??null)
+                || !is_string($step['action']??null) || !is_bool($step['complete']??null)
+                || preg_match('#^/admin(?:/[a-z0-9-]+)?$#D',$step['url'])!==1) {
+                return '';
+            }
+            $complete=$step['complete'];
+            $items.='<li class="setup-guide-step '.($complete?'is-complete':'needs-action').'">'
+                .'<span class="setup-step-marker" aria-hidden="true">'.($complete?'✓':(string)($index+1)).'</span>'
+                .'<div><div class="setup-step-heading"><h3>'.Layout::escape($step['title']).'</h3>'
+                .'<span class="setup-step-status">'.($complete?'Ready':'Next step').'</span></div>'
+                .'<p>'.Layout::escape($step['description']).'</p>'
+                .'<a href="'.Layout::escape($step['url']).'">'.Layout::escape($step['action']).' <span aria-hidden="true">→</span></a></div></li>';
+        }
+        $percent=(int)floor(($completed/$total)*100);
+        return '<section class="panel admin-setup-guide" data-admin-setup-guide aria-labelledby="setup-guide-heading">'
+            .'<header class="setup-guide-header"><div><span class="section-overline">GUIDED SETUP</span>'
+            .'<h2 id="setup-guide-heading">Finish the essentials</h2><p>Live local state determines each step. Nothing here grants publication, payment, age, consent, or production approval.</p></div>'
+            .'<strong>'.$completed.' of '.$total.' ready</strong></header>'
+            .'<div class="setup-guide-progress" role="progressbar" aria-label="Guided setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.$percent.'">'
+            .'<span class="setup-progress-'.$completed.'-of-'.$total.'"></span></div>'
+            .'<ol class="setup-guide-list">'.$items.'</ol></section>';
     }
 
     private static function workCount(string $title,?int $count,string $url): string

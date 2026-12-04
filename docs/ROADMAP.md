@@ -10,6 +10,12 @@ The next visible package-management increment separates add-on configuration fro
 
 ---
 
+## Guided administrator workspace — development
+
+The existing administrator routes are now grouped into task-oriented navigation with contextual descriptions, and the dashboard presents a five-step read-only guide backed by actual local schema/MFA/homepage/tier/email state. Remaining acceptance: Linux disposable MySQL/MariaDB HTTP and authenticated Chromium, independent accessibility/security review, real Lite/Pro hosting exercise, merge and signed candidate packaging. This work does not change any commercial gate; all ten remain open.
+
+---
+
 ## 1.0.0-beta.6 visual add-on package — release preparation
 
 Build beta.6 only after the exact add-on-manager implementation passes the full Linux/MySQL/MariaDB/browser matrix and merges normally. Require the sanitized full web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.5 and earlier drafts. Real Lite cPanel and Pro VPS persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.

@@ -143,13 +143,19 @@ button { cursor:pointer; }
 .sidebar-brand .brand-type strong {font-size:19px;}
 .sidebar-brand .brand-type small {font-size:7px;letter-spacing:.17em;}
 .sidebar-group-label {font-size:9px;letter-spacing:.2em;color:#626e89;font-weight:800;padding:0 18px 16px;}
-.admin-nav {display:flex;flex-direction:column;gap:6px;}
+.admin-nav {display:flex;flex:1;min-height:0;flex-direction:column;gap:6px;overflow-y:auto;padding:0 3px 8px 0;scrollbar-width:thin;scrollbar-color:#303952 transparent;}
+.admin-nav-group {padding:17px 15px 6px;margin-top:3px;}
+.admin-nav-group:first-child {padding-top:0;}
 .admin-nav-link {display:flex;align-items:center;gap:14px;min-height:47px;padding:10px 15px;color:#969fb7;font-size:12.5px;font-weight:660;border-radius:10px;position:relative;transition:background .2s,color .2s;}
 .admin-nav-link .ui-icon {color:#8290af;}
 .admin-nav-link:hover {color:#fff;background:rgba(164,147,238,.07);}
 .admin-nav-link.is-current {background:linear-gradient(100deg,rgba(169,146,250,.17),rgba(139,118,236,.07));color:#e9dfff;box-shadow:inset 3px 0 #ad97ff;border:1px solid rgba(168,148,241,.09);}
 .admin-nav-link.is-current .ui-icon {color:#c4b3ff;}
+.admin-nav-help {display:grid;place-items:center;width:17px;height:17px;margin-left:auto;border:1px solid rgba(183,190,220,.25);border-radius:50%;color:#7f8ba8;font:750 9px Georgia,serif;transition:border-color .2s,color .2s,background .2s;}
+.admin-nav-link:hover .admin-nav-help,.admin-nav-link:focus-visible .admin-nav-help {border-color:rgba(196,177,255,.55);background:rgba(169,146,250,.12);color:#d8ccff;}
+.admin-nav-link[title]:focus-visible:after {content:attr(title);position:absolute;z-index:30;left:13px;right:13px;top:calc(100% - 3px);padding:9px 10px;border:1px solid rgba(196,177,255,.28);border-radius:9px;background:#20283b;color:#d7dbea;font-size:10px;font-weight:540;line-height:1.45;white-space:normal;box-shadow:0 12px 30px rgba(0,0,0,.32);}
 .current-dot {width:5px;height:5px;background:#b5a4fa;border-radius:50%;margin-left:auto;}
+.admin-nav-link .admin-nav-help+.current-dot {margin-left:-8px;}
 .sidebar-bottom {margin-top:auto;}
 .sidebar-edition {display:flex;gap:12px;align-items:center;padding:16px 13px;margin:15px 0 14px;background:#151c2d;border:1px solid rgba(200,199,239,.08);border-radius:12px;}
 .sidebar-edition strong,.sidebar-edition small {display:block;}
@@ -215,6 +221,25 @@ button { cursor:pointer; }
 .dashboard-note .note-icon {flex:0 0 22px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(174,145,248,.4);color:#c7b5ff;font:700 12px Georgia;}
 .dashboard-note p {font-size:11.5px;color:#969fba;line-height:1.8;margin:0;}
 .dashboard-note strong {color:#d0c8ec;}
+.admin-setup-guide {margin:0 0 39px;padding:27px;background:linear-gradient(145deg,rgba(30,37,58,.96),rgba(16,23,38,.97));}
+.setup-guide-header {display:flex;align-items:flex-start;justify-content:space-between;gap:25px;margin-bottom:17px;}
+.setup-guide-header h2 {margin:4px 0 7px;font-size:21px;}
+.setup-guide-header p {max-width:720px;margin:0;color:#949fb8;font-size:11.5px;line-height:1.65;}
+.setup-guide-header>strong {flex:0 0 auto;padding:7px 10px;border:1px solid rgba(160,219,191,.2);border-radius:50px;background:rgba(68,151,112,.08);color:#aee0c5;font-size:10px;letter-spacing:.045em;}
+.setup-guide-progress {height:5px;margin-bottom:21px;overflow:hidden;border-radius:5px;background:#0b1120;box-shadow:inset 0 0 0 1px rgba(196,200,233,.07);}
+.setup-guide-progress span {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#a994ff,#7ed6c6);}
+.setup-progress-0-of-5{width:0}.setup-progress-1-of-5{width:20%}.setup-progress-2-of-5{width:40%}.setup-progress-3-of-5{width:60%}.setup-progress-4-of-5{width:80%}.setup-progress-5-of-5{width:100%}
+.setup-guide-list {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0;}
+.setup-guide-step {display:grid;grid-template-columns:27px minmax(0,1fr);align-items:start;gap:10px;min-width:0;padding:14px;border:1px solid rgba(196,200,233,.1);border-radius:13px;background:rgba(9,14,27,.36);}
+.setup-step-marker {display:grid;place-items:center;width:27px;height:27px;border:1px solid rgba(192,178,245,.25);border-radius:9px;color:#b9a8f4;font-size:10px;font-weight:820;}
+.setup-guide-step.is-complete .setup-step-marker {border-color:rgba(126,214,182,.28);background:rgba(61,142,108,.11);color:#9fe0c1;}
+.setup-step-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:7px;}
+.setup-step-heading h3 {margin:1px 0 0;color:#ebeaf5;font-size:12px;line-height:1.35;}
+.setup-step-status {flex:0 0 auto;color:#c0adff;font-size:8px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}
+.setup-guide-step.is-complete .setup-step-status {color:#8fd5b2;}
+.setup-guide-step p {margin:8px 0 12px;color:#8f9ab3;font-size:10px;line-height:1.55;}
+.setup-guide-step a {color:#c9bcff;font-size:10px;font-weight:760;}
+.setup-guide-step a:focus-visible {outline:2px solid #c6b5ff;outline-offset:3px;border-radius:3px;}
 
 /* Secondary administration pages */
 .page-heading {margin-bottom:25px;}
@@ -371,6 +396,7 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
 /* Responsiveness and accessibility */
 @media(max-width:1200px){
   .admin-stats {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .setup-guide-list {grid-template-columns:repeat(2,minmax(0,1fr));}
   .site-header-inner {gap:24px;}
   .site-nav {gap:20px;}
 }
@@ -418,6 +444,8 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
   .admin-nav {flex-direction:row;overflow-x:auto;gap:7px;white-space:nowrap;padding-bottom:1px;}
   .admin-nav-link {min-height:37px;padding:8px 10px;gap:8px;font-size:11px;}
   .admin-nav-link .ui-icon {width:15px;height:15px;}
+  .admin-nav-help {display:none;}
+  .admin-nav-link[title]:focus-visible:after {display:none;}
   .current-dot {display:none;}
   .admin-topbar {height:59px;min-height:59px;padding:0 23px;}
   .admin-main {padding:30px 22px 50px;}
@@ -425,6 +453,8 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
   .dashboard-hero {align-items:flex-start;flex-direction:column;}
   .banner-orb {right:-95px;opacity:.55;}
   .dashboard-banner {padding:28px 25px;}
+  .setup-guide-header {align-items:flex-start;flex-direction:column;gap:13px;}
+  .setup-guide-list {grid-template-columns:1fr;}
   .toolbar-status {display:none;}
   .page-heading {align-items:flex-start;}
   .page-heading-tag {display:none;}
