@@ -84,6 +84,15 @@ $valid = [
     ],
 ];
 $check(ThemePackageMetadata::fromManifest($valid)['access'] === 'free', 'valid signed metadata accepted');
+$reordered = $valid;
+$reordered['theme_catalog'] = [
+    'features' => ['First bounded feature', 'Second bounded feature'],
+    'palette' => ['#000000', '#111111', '#EEEEEE', '#FFFFFF'],
+    'mobile_layout' => 'stacked-gallery', 'desktop_layout' => 'gallery-grid',
+    'access' => 'free', 'description' => 'A sufficiently detailed signed catalog description.',
+];
+$check(ThemePackageMetadata::fromManifest($reordered) === ThemePackageMetadata::fromManifest($valid),
+    'signed JSON object field order is semantically irrelevant');
 $invalid = $valid;
 $invalid['theme_catalog']['desktop_layout'] = 'uploaded-template';
 $refuse(static fn() => ThemePackageMetadata::fromManifest($invalid), 'unknown executable-style layout rejected');

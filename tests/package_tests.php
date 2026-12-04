@@ -977,6 +977,19 @@ try {
     verifyPackageTest('Signed theme metadata survives verification into installed catalog',
         count($listedTheme)===1&&($listedTheme[0]['theme_catalog']['desktop_layout']??null)==='editorial-split'
         &&($listedTheme[0]['theme_catalog']['access']??null)==='premium');
+    $reorderedThemeManifest=$themeManifest;
+    $reorderedThemeManifest['id']='reordered-theme-metadata';
+    $reorderedThemeManifest['theme_catalog']=[
+        'features'=>['Editorial split hero','Champagne call to action'],
+        'palette'=>['#080A10','#161B28','#E2C18B','#F7F1E7'],
+        'mobile_layout'=>'stacked-editorial','desktop_layout'=>'editorial-split',
+        'access'=>'premium','description'=>'A complete publisher-signed theme catalog description.',
+    ];
+    $reorderedThemeZip=$fixtureDir.'/reordered-theme-metadata.zip';
+    packageFixture($reorderedThemeZip,$reorderedThemeManifest,
+        ['assets/theme.css'=>'.theme{color:white}'],$privateKey);
+    verifyPackageTest('Signed theme metadata accepts semantically identical reordered JSON fields',
+        $verifier->inspect($reorderedThemeZip)['manifest']['id']==='reordered-theme-metadata');
     $badThemeManifest=$themeManifest;
     $badThemeManifest['id']='bad-theme-metadata';
     $badThemeManifest['theme_catalog']['remote_image']='https://example.test/unlicensed.jpg';

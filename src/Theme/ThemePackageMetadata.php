@@ -32,8 +32,13 @@ final class ThemePackageMetadata
         if ($metadata === null) {
             return null;
         }
-        if (($manifest['type'] ?? null) !== 'theme' || !is_array($metadata) || array_is_list($metadata)
-            || array_keys($metadata) !== ['description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features']) {
+        if (($manifest['type'] ?? null) !== 'theme' || !is_array($metadata) || array_is_list($metadata)) {
+            throw new RuntimeException('Invalid signed theme catalog metadata.');
+        }
+        $keys = array_keys($metadata);
+        $expected = ['access', 'description', 'desktop_layout', 'features', 'mobile_layout', 'palette'];
+        sort($keys, SORT_STRING);
+        if ($keys !== $expected) {
             throw new RuntimeException('Invalid signed theme catalog metadata.');
         }
         $description = $metadata['description'] ?? null;
