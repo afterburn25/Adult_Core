@@ -769,6 +769,29 @@ def main():
             ensure('Renamed label displayed with original ID',
                    code == 200 and 'Founders Circle' in renamed_tier
                    and f'name="tier_id" value="{tier_id}"' in renamed_tier)
+            code, plan_wizard=req('/admin/tiers?view=wizard')
+            plan_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',plan_wizard)
+            ensure('Guided membership wizard loads with safe four-step boundary',
+                   code==200 and plan_csrf is not None and 'STEP 1 OF 4' in plan_wizard
+                   and 'Saving does not activate checkout' in plan_wizard
+                   and 'Save disabled plan draft' in plan_wizard)
+            plan_fields={
+                'csrf':plan_csrf.group(1),'action':'create_plan','name':'Sunset VIP',
+                'description':'Private weekly releases for supporting members.',
+                'benefits':'Weekly gallery\nEarly access','billing_mode':'monthly',
+                'amount':'24.95','currency':'usd','duration_days':'30','renewal':'none'
+            }
+            code, invalid_plan=req('/admin/tiers',plan_fields)
+            ensure('Monthly plan refuses missing renewal behavior',
+                   code==422 and 'require manual or customer-authorized renewal' in invalid_plan)
+            plan_fields['renewal']='customer_authorized_recurring'
+            code, _=req('/admin/tiers',plan_fields)
+            ensure('Membership wizard persists a disabled provider-neutral draft',code==303)
+            code, persisted_plans=req('/admin/tiers')
+            ensure('Reloaded catalog renders persisted pricing and benefits without enabling checkout',
+                   code==200 and 'Sunset VIP' in persisted_plans and '24.95 USD / month' in persisted_plans
+                   and 'Weekly gallery' in persisted_plans and 'Checkout and entitlement activation are unavailable from this workspace.' in persisted_plans
+                   and 'DISABLED DRAFT' in persisted_plans)
             code, tier_guide=req('/admin')
             ensure('Guided setup reflects persisted tier state after reload',
                    code==200 and 'Stage membership labels</h3><span class="setup-step-status">Ready</span>' in tier_guide

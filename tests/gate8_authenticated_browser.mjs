@@ -509,6 +509,7 @@ try {
             ['/members/creator?state=private',null,true],
             ['/admin','Welcome to your workspace.',false],
             ['/admin/tiers','Membership tiers',false],
+            ['/admin/tiers?view=wizard','Create membership plan',false],
         ]){
             await visit(path);
             const label=width+'px '+path;
@@ -565,6 +566,15 @@ try {
                 }
             }
             if(path==='/admin/tiers')check(facts.text.includes('Create tier label'),label+' owner tier controls');
+            if(path==='/admin/tiers?view=wizard'){
+                check(facts.text.includes('STEP 1 OF 4')&&facts.text.includes('Plan basics')
+                    &&facts.text.includes('Saving does not activate checkout'),label+' guided safe membership plan setup');
+                if(width===1280&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta11-membership-wizard.png'),Buffer.from(screenshot.data,'base64'));
+                }
+            }
             await evaluate('document.querySelector(".skip-link").focus()');
             check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),label+' skip link focus');
             await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
@@ -573,7 +583,7 @@ try {
             checks++;
         }
     }
-    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 16 route/viewport combinations.');
+    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 20 route/viewport combinations.');
     }
 }finally{
     if(ws)ws.close();

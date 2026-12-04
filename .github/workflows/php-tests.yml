@@ -192,6 +192,10 @@ jobs:
         run: php tests/admin_content_catalog_tests.php
       - name: Membership tier label boundaries
         run: php tests/tier_catalog_tests.php
+      - name: Guided membership plan draft boundaries
+        run: |
+          php tests/membership_plan_wizard_tests.php
+          node --check public/assets/membership-wizard.js
       - name: Staff lifecycle policy and validation
         run: php tests/staff_tests.php
       - name: MFA-bound privileged password recovery boundaries

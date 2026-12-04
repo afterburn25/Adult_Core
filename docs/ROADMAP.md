@@ -1,3 +1,9 @@
+## 1.0.0-beta.11 membership monetization — guided plan increment
+
+Branch `feat/beta11-membership-wizard` extends the existing inactive tier catalog with a four-step plan-creation workflow and versioned provider-neutral plan drafts stored in the installed database. It supports bounded benefits plus free, monthly, annual and fixed-duration display configuration while creating every new tier disabled. It intentionally adds no checkout, payment confirmation, entitlement mutation, member assignment, cancellation or provider claim. Focused PHP/JS checks pass locally; disposable MySQL/MariaDB installed HTTP and authenticated Chromium evidence, complete Actions, review and merge remain required. Provider-approved checkout, promotions, purchases, bundles, gifts, trials, reconciliation and commercial Gate 4 remain open.
+
+---
+
 ## Advanced content management — beta.10 development
 
 The authenticated administrator now has a bounded read-only content library with title search, lifecycle/review/media/source filters, keyset continuation, generic scan/media/performer/safety state, creator presentation revisions and private video processing summaries. It selects and renders no storage keys, provider references, evidence documents or bytes, and all state changes stay in the existing guarded moderation paths. Focused tests pass locally; disposable MySQL/MariaDB HTTP and authenticated Chromium must qualify the exact branch. Categories/tags, collection editing, scheduled publication and bulk metadata actions remain beta.10 follow-ons requiring additive persistence, rollback and execution-time revalidation of every publication gate. All ten commercial gates remain OPEN.

@@ -1,3 +1,9 @@
+## Guided membership plan drafts — beta.11 development
+
+The owner/admin membership catalog now includes a four-step wizard for plan basics, benefits, pricing/duration and renewal behavior. It persists a bounded provider-neutral plan draft in the installed database and creates its tier with access disabled. The wizard does not create checkout, record payment, activate a tier, grant entitlement or change existing members. Only content explicitly assigned to the tier can later be considered, and every existing age, performer-consent, moderation, provider-billing and per-request authorization check still applies. Free, monthly, annual and fixed-duration configurations are supported as staging metadata; customer-authorized recurring billing remains unavailable until an approved processor and genuine acceptance exist.
+
+---
+
 ## Adult Core 1.0.0-beta.7 private staging release
 
 This exact source is the private installable beta used to collect commercial acceptance evidence. It preserves the universal Lite/Pro installer and all six one-time/monthly/annual license contracts. The package is not a public stable release, does not close any of the ten commercial gates, and does not authorize production deployment or live commerce. Use the [beta release notes](docs/RELEASE_NOTES_1.0.0-BETA.7.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.7.md), and [staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.7.md).
