@@ -43,6 +43,7 @@ use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\PerformerConsentScopeSchema;
 use AdultCore\Billing\BillingSchema;
+use AdultCore\Backup\RemoteBackupConfig;
 use PDO;
 
 /**
@@ -83,6 +84,9 @@ final class SiteHealth
         $add('Member email delivery configuration',self::memberEmailConfigured($this->root),
             'A valid private PHP mail or SMTP configuration and matching runtime support are required. '
             .'Configured does not mean email delivery has been tested or accepted by a provider.');
+        $add('Encrypted offsite backup vault',RemoteBackupConfig::ready($this->root),
+            'A valid owner-private S3-compatible configuration plus PHP cURL/OpenSSL is required. '
+            .'This local check makes no provider request and does not prove upload, retention or recovery.');
         $expected=realpath($this->root.'/public');
         $actual=$documentRoot===null?false:realpath($documentRoot);
         $safeWebroot=$expected!==false && $actual!==false && $expected===$actual

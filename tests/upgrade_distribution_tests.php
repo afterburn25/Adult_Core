@@ -109,6 +109,8 @@ try {
         'scripts/creator-video-worker-lifecycle.php',
         'scripts/check-creator-video-worker-alert.php',
         'scripts/deploy-creator-video-systemd.sh',
+        'scripts/ship-backup-s3.php',
+        'scripts/fetch-backup-s3.php',
         'examples/pro-worker/adult-core-creator-video.service',
         'examples/pro-worker/adult-core-creator-video.timer',
     ] as $operatorRuntime) {

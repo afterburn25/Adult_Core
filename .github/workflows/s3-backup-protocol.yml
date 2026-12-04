@@ -1,0 +1,55 @@
+name: S3 backup protocol
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: s3-backup-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  minio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, curl
+          coverage: none
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build pinned upstream MinIO release
+        env:
+          GOBIN: /tmp/adult-core-minio-bin
+        run: |
+          mkdir -p "$GOBIN"
+          go install github.com/minio/minio@RELEASE.2025-10-15T17-29-55Z
+      - name: Start disposable S3-compatible service
+        env:
+          MINIO_ROOT_USER: MINIOACCESS123
+          MINIO_ROOT_PASSWORD: minio-secret-key-for-disposable-ci-only
+          MINIO_REGION_NAME: us-east-1
+        run: |
+          set -euo pipefail
+          mkdir -m 0700 /tmp/adult-core-minio-data
+          /tmp/adult-core-minio-bin/minio server /tmp/adult-core-minio-data --address 127.0.0.1:9000 >/tmp/adult-core-minio.log 2>&1 &
+          echo $! >/tmp/adult-core-minio.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:9000/minio/health/ready >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/adult-core-minio.log
+          exit 1
+      - name: Real signed multipart upload and full recovery retrieval
+        env:
+          AC_TEST_MINIO_CONFIRM: YES_DISPOSABLE_LOCAL_MINIO
+        run: php tests/minio_backup_integration.php
+      - name: Stop service and retain diagnostics on failure
+        if: always()
+        run: |
+          if test -f /tmp/adult-core-minio.pid; then kill "$(cat /tmp/adult-core-minio.pid)" || true; fi
+          if test "${{ job.status }}" != success; then cat /tmp/adult-core-minio.log || true; fi

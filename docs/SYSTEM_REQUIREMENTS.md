@@ -11,6 +11,7 @@ These are the current code and test targets, not a host certification list. Run 
 - A writable private `config/` and `storage/` owned by the site account, without group/world-writable parent directories or symlink redirection.
 - GD with JPEG, PNG, and WebP support for creator image intake. Without the complete normalizer capability, uploads remain unavailable rather than passing original bytes through.
 - ZIP/Phar support is needed for the applicable signed-package and maintainer workflows. A pre-extracted core install must not depend on Composer, shell access, or root access.
+- Optional S3-compatible encrypted offsite transfer requires PHP cURL/OpenSSL, outbound certificate-verified HTTPS and host cron or an equivalent scheduler. It remains on-demand CLI work and requires no persistent Lite process or root access.
 
 ## Pro
 

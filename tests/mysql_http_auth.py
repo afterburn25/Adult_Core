@@ -400,6 +400,8 @@ def main():
                    and 'Monitored additive migrations' in health
                    and 'Local license/edition consistency' in health
                    and 'Member email delivery configuration' in health
+                   and 'Encrypted offsite backup vault' in health
+                   and 'does not prove upload, retention or recovery' in health
                    and 'Configured does not mean email delivery has been tested' in health
                    and 'External bridge setup' in health
                    and 'Independent age/identity verification bridge' in health
@@ -421,6 +423,10 @@ def main():
                    code==200 and local_report.get('schema')=='adult-core-local-health-v1'
                    and local_report.get('production_ready') is False
                    and isinstance(local_report.get('checks'),list)
+                   and any(check.get('name')=='Encrypted offsite backup vault'
+                           and check.get('pass') is False
+                           and 'makes no provider request' in check.get('detail','')
+                           for check in local_report.get('checks',[]))
                    and any(check.get('name')=='Member email delivery configuration'
                            and check.get('pass') is True
                            for check in local_report.get('checks',[]))

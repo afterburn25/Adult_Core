@@ -72,7 +72,9 @@ final class HealthController
                 .'webroot. Payment adapters use <code>config/payment-adapter.php</code>. Set <code>enabled</code> to '
                 .'<code>true</code>, use a 3–40 character lowercase provider ID '
                 .'and 32–64 random bytes encoded as lowercase hexadecimal, restrict each file to its PHP owner '
-                .'and apply Admin → Setup migrations. Never paste these secrets into the browser.</p></section>'
+                .'and apply Admin → Setup migrations. Never paste these secrets into the browser. '
+                .'Offsite recovery uses the separate owner-private <code>config/backup-remote.php</code>; '
+                .'the health screen validates it locally but never connects to or displays the storage provider.</p></section>'
                 .'<section class="panel"><h2>Current local checks</h2>'
                 .'<table class="page-table"><thead><tr><th>Check</th><th>Result</th><th>Requirement</th></tr></thead><tbody>';
             foreach ($checks as $item) {

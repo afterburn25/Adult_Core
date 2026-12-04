@@ -1,5 +1,11 @@
 ## Generic payment-adapter ingress handoff — 2026-12-04
 
+## Encrypted S3-compatible offsite backup vault — 2026-12-04
+
+Branch `feat/s3-offsite-backup-vault` adds owner-private `backup-remote.php` configuration, path-style AWS Signature V4 request construction, public-HTTPS/DNS-IP-pinned production transport, conditional site-bound remote mutex, streaming multipart upload, mandatory complete-object retrieval/deep verification and verified count retention that preserves corrupt/unreadable objects. `fetch-backup-s3.php` retrieves one exact named object and publishes it locally only after archive/site verification. Site Health is local/redacted. Focused tests use an in-memory adversarial transport, while a separate Actions workflow builds pinned upstream MinIO and exercises actual signed multipart/list/get/delete protocol against a disposable service. This does not select or approve an offsite provider, prove real Lite/Pro scheduling or monitoring, complete an isolated real-host restore, establish RPO/RTO/immutability, or close Gate 9. All ten gates remain open.
+
+---
+
 Branch `feat/generic-billing-adapter-ingress` adds a default-off `/webhooks/billing` canonical HMAC bridge. `SignedBillingEvent` validates exact event schemas and freshness; `BillingAdapterIngress` dispatches only to atomic verified registration/projection methods in the existing purchase/subscription ledgers. The private `payment-adapter.php` readiness check, disabled example, operator contract and package inventory are included. MySQL/MariaDB and installed HTTP tests cover persistence, exact retry, unsafe configuration custody, forged signatures, refund revocation and redaction. The existing one-shot cancellation reservation/reconciliation classes remain the outbound site-owned adapter boundary. This does not choose or emulate an official processor, expose checkout, or close Gate 4; real provider adapter and financial acceptance remain owner/external work.
 
 ---
