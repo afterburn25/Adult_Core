@@ -18,7 +18,7 @@ if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
 }
 $action = $argv[1] ?? '';
 if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery',
-    'stage-gallery', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
+    'stage-gallery', 'stage-library-pagination', 'clear-library-pagination', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
@@ -355,6 +355,32 @@ if ($action === 'stage-gallery') {
         VALUES (?,?,'active',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY),
                     DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))")->execute([$member,$fixtureTier]);
     echo $contentId.':'.$mediaId;
+    exit;
+}
+if ($action === 'stage-library-pagination') {
+    // Disposable navigation fixture only. Published no-consent rows exercise
+    // member-page traversal after the existing synthetic member has email and
+    // age fixture state; unauthorized noise must never enter the HTTP output.
+    $member=(int)$pdo->query("SELECT id FROM ac_users WHERE email='member@test.example'
+        AND role='member' AND status='active' LIMIT 1")->fetchColumn();
+    $age=$pdo->prepare('SELECT 1 FROM ac_age_verifications WHERE user_id=? AND verified_at IS NOT NULL LIMIT 1');
+    $age->execute([$member]);
+    if($member<1||!$age->fetchColumn())throw new RuntimeException('Disposable library member is not ready.');
+    $authorized=$pdo->prepare("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES (?,'published','members','approved',0,0,UTC_TIMESTAMP())");
+    for($i=0;$i<30;$i++)$authorized->execute([sprintf('HTTP authorized page %02d',$i)]);
+    $noise=$pdo->prepare("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES (?,'published','members','approved',1,1,UTC_TIMESTAMP())");
+    for($i=0;$i<260;$i++)$noise->execute([sprintf('HTTP unauthorized noise %03d',$i)]);
+    echo 'Disposable private-library pages prepared.';
+    exit;
+}
+if ($action === 'clear-library-pagination') {
+    $pdo->exec("DELETE FROM ac_content WHERE title LIKE 'HTTP unauthorized noise %'");
+    $pdo->exec("DELETE FROM ac_content WHERE title LIKE 'HTTP authorized page %'");
+    echo 'Disposable private-library pages removed.';
     exit;
 }
 if ($action === 'stage-lite-hls') {

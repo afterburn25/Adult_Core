@@ -1,3 +1,9 @@
+## Authorized member-library pagination handoff — 2026-12-04
+
+Branch `feat/member-library-authorized-pagination` adds `MemberLibrary::page()` and strict `/members/library?before=ID` handling. The database scan stays bounded at 5,000 candidates per request, applies `Entitlements::canView()` before retaining any candidate metadata, fetches one extra authorized record to determine whether an older page exists and uses only the final displayed authorized ID as its cursor. `visible()` remains backward compatible. Unit, disposable MySQL/MariaDB and installed HTTP coverage must prove 260 unauthorized rows cannot hide or leak around 30 authorized rows, malformed/array cursors return neutral 422 responses and later gallery/media checks remain independent. Complete full Linux acceptance, PR review, merge, exact-main Actions and beta.2 repackaging before calling this merged or packaged. Gate 8 and all ten gates remain open.
+
+---
+
 ## Generic payment-adapter ingress handoff — 2026-12-04
 
 ## Read-only S3 backup freshness monitor — 2026-12-04

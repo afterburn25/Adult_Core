@@ -26,10 +26,24 @@ final class MemberLibrary
     /** @return list<array{id:int,title:string,visibility:string}> */
     public function visible(int $memberId, int $limit = 24): array
     {
-        if ($memberId < 1 || $limit < 1 || $limit > 50) {
+        return $this->page($memberId, null, $limit)['items'];
+    }
+
+    /**
+     * Entitlement-filtered keyset page. The cursor is the final authorized
+     * content ID from the prior page; unauthorized candidate IDs, titles and
+     * counts never enter the result.
+     *
+     * @return array{items:list<array{id:int,title:string,visibility:string}>,next:?int}
+     */
+    public function page(int $memberId, ?int $before = null, int $limit = 24): array
+    {
+        if ($memberId < 1 || ($before !== null && $before < 1) || $limit < 1 || $limit > 50) {
             throw new RuntimeException('Invalid private library request.');
         }
-        if (($this->allowVerifiedPurchases || $this->requireVerifiedSubscriptions) && $this->pdo->inTransaction()) return [];
+        if (($this->allowVerifiedPurchases || $this->requireVerifiedSubscriptions) && $this->pdo->inTransaction()) {
+            return ['items'=>[], 'next'=>null];
+        }
         $allowed=$this->allowedVisibilities();
         $gate = new Entitlements($this->pdo,$this->allowVerifiedPurchases,
             $this->requireVerifiedSubscriptions,$this->verifiedPurchaseProvider);
@@ -37,9 +51,9 @@ final class MemberLibrary
         // hidden by 250 newer rows they cannot view. Keep a strict per-request
         // scan budget; never reveal unentitled titles, IDs or candidate counts.
         $visible = [];
-        $cursor = null;
+        $cursor = $before;
         $scanned = 0;
-        while ($scanned < 5000 && count($visible) < $limit) {
+        while ($scanned < 5000 && count($visible) <= $limit) {
             $batch = min(250, 5000 - $scanned);
             $sql = "SELECT id,title,visibility FROM ac_content
                 WHERE status='published' AND review_status='approved'
@@ -62,11 +76,18 @@ final class MemberLibrary
                     continue;
                 }
                 $visible[] = ['id'=>$id, 'title'=>$title, 'visibility'=>$visibility];
-                if (count($visible) === $limit) break;
+                if (count($visible) > $limit) break;
             }
             if ($seen < $batch) break;
         }
-        return $visible;
+        $next=null;
+        if (count($visible)>$limit) {
+            array_pop($visible);
+            $last=$visible[array_key_last($visible)] ?? null;
+            $next=is_array($last) ? (int)($last['id'] ?? 0) : null;
+            if ($next !== null && $next < 1) throw new RuntimeException('Invalid private library result.');
+        }
+        return ['items'=>$visible, 'next'=>$next];
     }
 
     /**
@@ -218,13 +239,24 @@ final class MemberLibrary
     }
 
     /** Safe text-only HTML; no unreviewed preview images or raw user markup. */
-    public static function render(array $visible,bool $allowVerifiedPurchases=false): string
+    public static function render(
+        array $visible,
+        bool $allowVerifiedPurchases=false,
+        ?int $nextBefore=null,
+        bool $olderPage=false
+    ): string
     {
+        if ($nextBefore !== null && $nextBefore < 1) {
+            throw new RuntimeException('Invalid private library cursor.');
+        }
         $out = '<section class="panel"><h2>Your approved library</h2>';
         if ($visible === []) {
-            return $out . '<p>No content is currently available for this account. '
+            $out .= '<p>'.($olderPage ? 'No older approved content is currently available for this account. '
+                : 'No content is currently available for this account. ')
                 . 'Access requires independent age verification, approved consent, '
-                . 'moderation review and any applicable paid membership.</p></section>';
+                . 'moderation review and any applicable paid membership.</p>';
+            if ($olderPage) $out.='<p><a href="/members/library">Back to newest approved content</a></p>';
+            return $out.'</section>';
         }
         $out .= '<ul class="member-library">';
         foreach ($visible as $item) {
@@ -239,6 +271,16 @@ final class MemberLibrary
                 . ($visibility === 'purchase' ? 'One-time purchase' : ($visibility === 'paid' ? 'Paid membership' : 'Members'))
                 . '</small></li>';
         }
-        return $out.'</ul></section>';
+        $out.='</ul>';
+        if ($nextBefore !== null || $olderPage) {
+            $out.='<nav class="pagination" aria-label="Private library pages">';
+            if ($olderPage) $out.='<a href="/members/library">Newest approved content</a>';
+            if ($nextBefore !== null) {
+                if ($olderPage) $out.=' · ';
+                $out.='<a href="/members/library?before='.$nextBefore.'">Older approved content</a>';
+            }
+            $out.='</nav>';
+        }
+        return $out.'</section>';
     }
 }

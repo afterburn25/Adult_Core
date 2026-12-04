@@ -1,3 +1,9 @@
+## Gate 8 — authorized member-library pagination (development evidence) — 2026-12-04
+
+The member catalog now scans bounded descending-ID batches and keeps only rows that pass the complete current entitlement policy. A page cursor is derived from the final displayed authorized row, never from an unauthorized candidate or raw count. Disposable database and installed HTTP fixtures place 260 unauthorized records ahead of 30 authorized records, traverse both authorized pages without duplicates or leaks, and require neutral malformed-cursor refusal. Detail and byte routes continue to reauthorize independently. This is internal member-experience evidence, not real-host, provider, payment, accessibility, browser or independent acceptance. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Cross-gate signed candidate evidence — development — 2026-12-02
 
 A deterministic top-level detached signature now binds both authenticated release artifacts, their sidecars/manifests/signatures, exact source commit, publisher-key fingerprint, required documentation and the raw ten-workstream matrix. This prevents an assembled review bundle from silently mixing revisions or changing its readiness report. It does not create any missing acceptance evidence and cannot grant owner/publication authorization. All ten commercial gates remain OPEN.

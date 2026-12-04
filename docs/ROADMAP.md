@@ -1,3 +1,9 @@
+## Authorized private-library pagination — development
+
+The member catalog now returns bounded keyset pages of authorized records rather than one fixed first slice. Candidate rows remain private until the complete member/email/age/performer/moderation/payment predicate succeeds; only then can an ID become a next-page cursor or an escaped title enter HTML. Disposable database and installed HTTP fixtures put 260 newer unauthorized rows ahead of 30 entitled rows, traverse the complete authorized set without duplicates, and require neutral refusal of malformed cursors. Remaining Gate 8 work is real same-candidate Lite/Pro hosting, mobile/keyboard/contrast/screen-reader and cross-browser acceptance plus the still-external provider and payment lifecycles. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Encrypted S3-compatible offsite vault — development
 
 The existing authenticated full-site archive can now be shipped through a default-off owner-private S3-compatible configuration. The implementation uses a conditional remote mutex, SigV4 HTTPS multipart upload, full post-upload retrieval and deep verification, site-isolated rotation that preserves unreadable objects, verified named recovery fetch, and a list/get-only scheduled monitor that deeply verifies newest-archive freshness from authenticated metadata. Each eligible monitor attempt publishes atomic installation-authenticated local success/failure state, so a newer failure cannot leave an older success healthy; Site Health reports only generic current/absent state. CI exercises success/failure/recovery against an actual disposable MinIO service, while Site Health never contacts the provider. Owner-selected provider approval, real Lite/Pro scheduling and alert delivery, independent monitoring, versioning/object-lock review, isolated restore evidence and measured RPO/RTO remain required; Gate 9 and all ten gates remain OPEN.
@@ -490,7 +496,7 @@ The bundled `public/.htaccess` now rejects direct execution of unexpected PHP/sc
 
 ## Private library bounded keyset scan — 2026-11-21
 
-`MemberLibrary::visible()` now fetches published/approved candidate records in stable descending-ID batches of 250 until the requested authorized limit is satisfied or a 5,000-candidate safety budget is exhausted. Every candidate still passes `Entitlements::canView()` before its title or ID reaches the member UI. This fixes older entitled galleries disappearing solely because the newest 250 records belong to other tiers or lack performer evidence. Disposable MySQL tests insert 260 newer unentitled galleries and verify the older approved fixture remains listed. Full cursor-based multi-page member browsing, large-library performance and production consent/payment acceptance remain unfinished.
+`MemberLibrary::visible()` now fetches published/approved candidate records in stable descending-ID batches of 250 until the requested authorized limit is satisfied or a 5,000-candidate safety budget is exhausted. Every candidate still passes `Entitlements::canView()` before its title or ID reaches the member UI. This fixes older entitled galleries disappearing solely because the newest 250 records belong to other tiers or lack performer evidence. Disposable MySQL tests insert 260 newer unentitled galleries and verify the older approved fixture remains listed. The 2026-12-04 authorized keyset-page increment now provides multi-page browser navigation within the same bounded scan policy; large-library load/performance evidence and production consent/payment acceptance remain unfinished.
 
 ---
 

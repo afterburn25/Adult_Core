@@ -3211,6 +3211,32 @@ def main():
                    code == 200 and 'Approved local fixture album' in approved_detail
                    and f'src="/media/{media_id}"' in approved_detail
                    and 'Protected gallery image' in approved_detail)
+            subprocess.check_output(php_fixture+['stage-library-pagination'],cwd=root)
+            code, first_library_page=req('/members/library')
+            older_library_link=re.search(r'href="/members/library\?before=([1-9][0-9]*)"',first_library_page)
+            ensure('Member library first page scans past unauthorized rows without leaking them',
+                   code==200 and older_library_link is not None
+                   and 'HTTP authorized page 29' in first_library_page
+                   and 'HTTP authorized page 06' in first_library_page
+                   and 'HTTP authorized page 05' not in first_library_page
+                   and 'HTTP unauthorized noise' not in first_library_page)
+            code, second_library_page=req('/members/library?before='+older_library_link.group(1))
+            ensure('Member library older page returns each remaining authorized gallery once',
+                   code==200 and 'HTTP authorized page 05' in second_library_page
+                   and 'HTTP authorized page 00' in second_library_page
+                   and 'Approved local fixture album' in second_library_page
+                   and 'HTTP authorized page 06' not in second_library_page
+                   and 'HTTP unauthorized noise' not in second_library_page
+                   and 'Newest approved content' in second_library_page
+                   and 'Older approved content' not in second_library_page)
+            code, invalid_library_page=req('/members/library?before=0')
+            ensure('Invalid member library cursor is a neutral client error',
+                   code==422 and 'Return to the newest approved content' in invalid_library_page
+                   and 'HTTP authorized page' not in invalid_library_page)
+            code, array_library_page=req('/members/library?before%5B%5D=1')
+            ensure('Array member library cursor is refused without private metadata',
+                   code==422 and 'HTTP authorized page' not in array_library_page)
+            subprocess.check_output(php_fixture+['clear-library-pagination'],cwd=root)
             code, content_type, cache_control, png_bytes = req_binary('/media/' + media_id)
             ensure('Protected image bytes delivered with private non-cacheable headers',
                    code == 200 and content_type.startswith('image/png')
