@@ -1,3 +1,9 @@
+## Advanced content management handoff — 2026-12-04
+
+Branch `feat/beta10-advanced-content-management` starts from beta.7 main `fa00b32dbb0dc1ac1064d265d97622191f39c1d0`. It adds `/admin/content`, a moderator-authorized GET-only catalog over existing `ac_content`/media/safety/creator/video ledgers. Search and canonical filters are bounded, continuation is keyset-based, and the query never selects private storage keys, provider references, evidence or media bytes. The responsive cards report only generic retained state and link to existing authoritative moderation routes. Focused PHP/syntax checks pass locally; Windows cannot run the Unix symlink suite or disposable MySQL/Chromium acceptance. Require Linux MySQL 8/MariaDB 10.11 installed HTTP, authenticated 320/1280 px Chromium and private `adult-core-beta10-content-library-{mobile,desktop}.png` evidence before merge. Categories/tags, collections, scheduling and bulk metadata remain separate work; scheduling must revalidate all publication gates when it executes. No gate is closed.
+
+---
+
 ## 1.0.0-beta.7 release-preparation handoff — 2026-12-04
 
 Branch `release/beta7-private-staging` starts at exact merged main `5b02d6998d2cc421a712d350e2faf7543fde2d4b`, advances VERSION and the owner-only private workflow to beta.7, and binds beta.7 release/install/beta.6-upgrade documents into the source inventory and signed release set. PR #269 passed PHP, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering, S3 protocol and release-contract checks; run `47397820772` exported ten installed screenshots as artifact `15873488596`. Merge this release branch only after its fresh Actions pass, then dispatch only from the resulting exact main commit. The draft must remain unpublished and all ten gates remain open.

@@ -186,6 +186,8 @@ jobs:
         run: python3 tests/smtp_delivery_integration.py
       - name: Moderation input validation
         run: php tests/moderation_tests.php
+      - name: Read-only advanced content management catalog
+        run: php tests/admin_content_catalog_tests.php
       - name: Membership tier label boundaries
         run: php tests/tier_catalog_tests.php
       - name: Staff lifecycle policy and validation

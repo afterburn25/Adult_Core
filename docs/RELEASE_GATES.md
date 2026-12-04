@@ -1,3 +1,9 @@
+## Beta.10 content operations catalog implemented; acceptance absent — 2026-12-04
+
+Authorized staff now have a bounded GET-only content library for private title search and lifecycle/review/media/source organization, with generic media, latest-scan, performer, safety, creator-presentation and video-processing state. The projection excludes storage/input/output keys, provider references, evidence documents, paths, credentials, manifests and bytes; every decision remains in the existing guarded moderation services. Categories/tags, collections, scheduling and bulk metadata mutation remain unimplemented. Disposable MySQL/MariaDB and Chromium acceptance is not real Lite cPanel/Pro VPS, provider, accessibility/security or independent acceptance. Gate 5, Gate 6, Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 8 authorized member-library pagination implemented; external acceptance absent — 2026-12-04
 
 The private member catalog now traverses bounded keyset pages only after complete current authorization of every retained row. Newer unauthorized candidates cannot hide an older entitled gallery or contribute a title, ID, count or page cursor; malformed cursors receive a neutral response and gallery/media routes still reauthorize independently. Disposable database and installed HTTP fixtures exercise multi-page traversal through adversarial unauthorized rows. No real Lite/Pro host, provider lifecycle, mobile/accessibility/cross-browser review or independent same-candidate acceptance exists. Gate 8 and all ten commercial gates remain OPEN.

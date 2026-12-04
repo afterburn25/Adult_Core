@@ -1,3 +1,9 @@
+## Advanced content management — beta.10 development
+
+The authenticated administrator now has a bounded read-only content library with title search, lifecycle/review/media/source filters, keyset continuation, generic scan/media/performer/safety state, creator presentation revisions and private video processing summaries. It selects and renders no storage keys, provider references, evidence documents or bytes, and all state changes stay in the existing guarded moderation paths. Focused tests pass locally; disposable MySQL/MariaDB HTTP and authenticated Chromium must qualify the exact branch. Categories/tags, collection editing, scheduled publication and bulk metadata actions remain beta.10 follow-ons requiring additive persistence, rollback and execution-time revalidation of every publication gate. All ten commercial gates remain OPEN.
+
+---
+
 ## 1.0.0-beta.7 visible-workspace package — release preparation
 
 Build beta.7 only from accepted exact main after PR #269 and its Linux/MySQL/MariaDB/installed-browser matrix. Require the sanitized universal web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.6 and every earlier draft. Real Lite cPanel and Pro VPS installation/upgrade persistence, manual accessibility/cross-browser review, external provider acceptance and independent security/legal review remain required; all ten gates stay OPEN.

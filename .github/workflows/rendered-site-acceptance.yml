@@ -21,6 +21,8 @@ on:
       - 'src/Pro/HlsBrowserRuntime.php'
       - 'src/Http/MemberController.php'
       - 'src/Membership/MemberLibrary.php'
+      - 'src/Media/AdminContentCatalog.php'
+      - 'src/Http/AdminContentLibraryController.php'
       - 'tests/hls_runtime_custody_tests.php'
       - '.github/workflows/rendered-site-acceptance.yml'
 permissions:
