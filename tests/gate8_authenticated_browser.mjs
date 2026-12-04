@@ -338,6 +338,11 @@ try {
                 check(['/members/library','/members/profile','/members/email','/members/password',
                     '/members/sessions','/members/report'].every(route=>facts.memberActions.includes(route)),
                     label+' guarded member task navigation');
+                if(width===1280&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta5-member-account.png'),Buffer.from(screenshot.data,'base64'));
+                }
             }
             if(path.startsWith('/members/creator'))check(facts.text.includes('Workspace overview')
                 &&facts.text.includes('Private <b>clip</b>')&&facts.current==='/members/creator?state=private'

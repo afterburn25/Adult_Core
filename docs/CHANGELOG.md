@@ -1,3 +1,11 @@
+## Task-oriented member account dashboard — 2026-12-04
+
+- Replaced the flat member home link list with clear account/email/profile status cards, guarded task navigation and organized membership/billing history.
+- Kept creator access conditional on existing authorization and preserved member privacy, CSRF, recovery, sessions and all content-entitlement checks.
+- Added focused rendering, installed HTTP and authenticated Chromium checks across four viewports plus private screenshot evidence. No commercial gate is closed.
+
+---
+
 ## Guided universal browser installer — 2026-12-04
 
 - Reorganized the existing real installer into an accessible five-step progressive browser wizard with cPanel/MySQL guidance, responsive progress and a non-JavaScript fallback.

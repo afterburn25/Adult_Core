@@ -1,3 +1,9 @@
+## Decision: member dashboards explain state without granting state — 2026-12-04
+
+Account usability must not collapse distinct local, email, payment, age, consent, moderation and entitlement concepts into one misleading membership badge. The dashboard therefore renders each existing read-only service result in its own labelled section and makes the separation explicit. It shows task links only when the authenticated member already has the relevant route/capability; creator access is omitted unless the local creator grant is active. No query parameter, card or billing label creates membership, identity, consent or content access, and every library/media request continues its independent authorization. Browser evidence uses a disposable synthetic installation only, so external Gate 8 acceptance remains open.
+
+---
+
 ## Decision: progressive installer UI does not become installation authority — 2026-12-04
 
 Breaking setup into browser steps improves comprehension but must not turn client state into a licensing or persistence decision. All fields remain in one ordinary server form, every step remains visible without JavaScript, and only the final POST reaches the existing `InstallService`. JavaScript controls navigation/review only; it stores nothing locally and cannot mark installation complete, select Lite/Pro or write a database. On refusal, the server repopulates only a fixed allowlist of non-secret site/database identifiers and administrator email. License keys and passwords always clear. The CI screenshot stops at review before persistence and therefore cannot substitute for real cPanel/VPS installation, provider authorization or any commercial gate.
