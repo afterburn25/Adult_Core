@@ -5,6 +5,7 @@ require dirname(__DIR__).'/src/Support/Autoload.php';
 use AdultCore\Installer\InstallationState;
 use AdultCore\Pro\MediaStore\LocalMediaObjectStore;
 use AdultCore\Pro\MediaStore\MediaObjectStore;
+use AdultCore\Pro\MediaStore\ProMediaProfileLock;
 use AdultCore\Pro\MediaStore\ProMediaStorage;
 use AdultCore\Pro\MediaStore\S3MediaObjectStore;
 use AdultCore\Release\BackupMaintenanceAdmission;
@@ -121,6 +122,37 @@ try{
     $reject(static fn()=>$storage->probe('unknown',$key),'Unknown remote probe profile refused');
     $reject(static fn()=>$storage->probe('remote-test','../secret'),'Invalid remote probe key refused before dispatch');
     $check($fake->calls===$probeCalls,'Rejected probes never invoke a provider');
+    $bindings=$root.'/storage/pro-video-bindings';mkdir($bindings,0700);
+    $binding=['schema'=>'adult-core-video-binding-v1','asset_id'=>17,'content_id'=>23,
+        'provider'=>'remote-one','bundle_key'=>str_repeat('b',40),'manifest_bytes'=>128,
+        'manifest_sha256'=>str_repeat('c',64),'download_key'=>str_repeat('d',40),
+        'download_bytes'=>128,'download_sha256'=>str_repeat('e',64),'chunks'=>[str_repeat('f',64)]];
+    $binding['mac']=hash_hmac('sha256',"adult-core-video-binding-v1\n".
+        json_encode($binding,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),hex2bin($appKey));
+    $bindingPath=$bindings.'/17.json';file_put_contents($bindingPath,
+        json_encode($binding,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));chmod($bindingPath,0600);
+    $beforeRemoval=file_get_contents($profile);
+    $reject(static fn()=>ProMediaStorage::removeProfile($root,'remote-one'),
+        'Profile retirement refuses an authenticated retained video binding');
+    $check(file_get_contents($profile)===$beforeRemoval,'Refused profile retirement preserves exact private config');
+    ProMediaStorage::removeProfile($root,'remote-two');
+    $check(!in_array('remote-two',array_column(ProMediaStorage::profiles($root),'id'),true),
+        'Binding for one profile does not prevent retirement of an unrelated unused profile');
+    unlink($bindingPath);
+    file_put_contents($bindingPath,'malformed-binding');chmod($bindingPath,0600);
+    $reject(static fn()=>ProMediaStorage::removeProfile($root,'remote-three'),
+        'Profile retirement fails closed on an unauthenticated binding inventory');
+    unlink($bindingPath);rmdir($bindings);
+    ProMediaStorage::removeProfile($root,'remote-one');
+    $remaining=ProMediaStorage::profiles($root);
+    $check(count($remaining)===2&&!in_array('remote-one',array_column($remaining,'id'),true),
+        'Unused remote profile and credentials are atomically retired');
+    $profileGuard=ProMediaProfileLock::shared($root);
+    try{$reject(static fn()=>ProMediaStorage::removeProfile($root,'remote-three'),
+        'Profile retirement refuses concurrent video-binding registration');}
+    finally{fclose($profileGuard);}
+    $reject(static fn()=>ProMediaStorage::removeProfile($root,'local'),'Local profile retirement refused');
+    $reject(static fn()=>ProMediaStorage::removeProfile($root,'unknown'),'Unknown profile retirement refused');
     $check($storage->readVerified('local',$key,2,4,hash('sha256','2345'))==='2345','Verified local range');
     $check($storage->readVerified('remote-test',$key,2,4,hash('sha256','cdef'))==='cdef','Verified remote range');
     $reject(static fn()=>$storage->readVerified('remote-test',$key,2,4,hash('sha256','xxxx')),'Same-length tampered bytes refused');

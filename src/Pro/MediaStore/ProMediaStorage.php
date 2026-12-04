@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace AdultCore\Pro\MediaStore;
 
 use AdultCore\Pro\ProWorkerExecutionGuard;
+use AdultCore\Pro\VideoAssetBinding;
 use RuntimeException;
 
 /**
@@ -59,42 +60,47 @@ final class ProMediaStorage
      */
     public static function addProfile(string $root,string $id,#[\SensitiveParameter] array $profile):void
     {
-        self::mutateProfile($root,$id,$profile,false);
+        self::mutateProfile($root,$id,$profile,'add');
     }
 
     /** Rotate credentials only; endpoint, region, bucket and ID are immutable. */
     public static function rotateCredentials(string $root,string $id,#[\SensitiveParameter] string $accessKey,#[\SensitiveParameter] string $secretKey):void
     {
-        self::mutateProfile($root,$id,['access_key'=>$accessKey,'secret_key'=>$secretKey],true);
+        self::mutateProfile($root,$id,['access_key'=>$accessKey,'secret_key'=>$secretKey],'rotate');
     }
 
-    private static function mutateProfile(string $root,string $id,#[\SensitiveParameter] array $profile,bool $rotate):void
+    /** Remove only a remote profile that has no authenticated retained video binding. */
+    public static function removeProfile(string $root,string $id):void
+    {
+        self::mutateProfile($root,$id,[],'remove');
+    }
+
+    private static function mutateProfile(string $root,string $id,#[\SensitiveParameter] array $profile,string $operation):void
     {
         $guard=ProWorkerExecutionGuard::enter($root);
         $lock=null;$temp=null;$opened=null;
         try{
-            $lockPath=$root.'/storage/.pro-media-profile.lock';
-            if(is_link($lockPath)||(file_exists($lockPath)&&!is_file($lockPath)))
-                throw new RuntimeException('Unsafe storage profile mutex.');
-            $mask=umask(0077);
-            try{$lock=@fopen($lockPath,'c+b');}finally{umask($mask);}
-            if(!is_resource($lock))throw new RuntimeException('Cannot open storage profile mutex.');
-            $identity=fstat($lock);
-            if(!is_array($identity)||$identity['size']!==0||!self::sameFile($lockPath,$identity)
-                ||!flock($lock,LOCK_EX|LOCK_NB)||!self::sameFile($lockPath,$identity))
-                throw new RuntimeException('Storage profile mutex unavailable.');
+            $lock=ProMediaProfileLock::exclusive($root);
             $record=self::loadRecord($root);
             self::buildProviders($root,$record);
             $next=$record;
-            if($rotate){
+            if($operation==='rotate'){
                 if($id==='local'||!isset($record['providers'][$id]))
                     throw new RuntimeException('Remote storage profile unavailable.');
                 $next['providers'][$id]['access_key']=$profile['access_key'];
                 $next['providers'][$id]['secret_key']=$profile['secret_key'];
-            }else{
+            }elseif($operation==='add'){
                 if($id==='local'||isset($record['providers'][$id])||count($record['providers'])>=31)
                     throw new RuntimeException('Storage profile ID already exists or profile limit reached.');
                 $next['providers'][$id]=$profile;
+            }elseif($operation==='remove'){
+                if($id==='local'||!isset($record['providers'][$id]))
+                    throw new RuntimeException('Remote storage profile unavailable.');
+                if(VideoAssetBinding::referencesProfile($root,$id))
+                    throw new RuntimeException('Retained video bindings still require this storage profile.');
+                unset($next['providers'][$id]);
+            }else{
+                throw new RuntimeException('Invalid storage profile operation.');
             }
             self::buildProviders($root,$next);
             $raw=json_encode($next,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
@@ -109,8 +115,8 @@ final class ProMediaStorage
                 if(!is_array($opened)||!self::sameFile($temp,$opened)
                     ||fwrite($fp,$raw)!==strlen($raw)||!fflush($fp)||(function_exists('fsync')&&!fsync($fp)))
                     throw new RuntimeException('Cannot persist private storage profile.');
-                if(!self::sameFile($lockPath,$identity)||self::loadRecord($root)!==$record
-                    ||!self::sameFile($temp,$opened)||!rename($temp,$path))
+                ProMediaProfileLock::assertOwned($root,$lock);
+                if(self::loadRecord($root)!==$record||!self::sameFile($temp,$opened)||!rename($temp,$path))
                     throw new RuntimeException('Private storage profile changed before publication.');
             }finally{fclose($fp);}
         }finally{
