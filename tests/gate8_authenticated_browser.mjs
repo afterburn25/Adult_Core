@@ -81,6 +81,11 @@ try {
         await visit('/admin/theme-preview?id='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW")'),
             'Anonymous theme preview refused');
+    }else if(input.mode==='addon-configuration'){
+        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.addon))throw Error('Invalid synthetic add-on fixture');
+        await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon),'/admin/login');
+        check(await evaluate('!document.body.innerText.includes("ADD-ON CONFIGURATION")'),
+            'Anonymous add-on configuration refused');
     }else{
         await visit('/members/creator','/members/login');
         check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
@@ -160,6 +165,27 @@ try {
         checks+=2;
         await send('Fetch.disable');
         console.log('Gate 8 installed Pro Chromium HLS live consent revocation: '+checks+' checks.');
+    }else if(input.mode==='addon-configuration'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon));
+        const configuration=await evaluate(`(()=>({
+            heading:document.body.innerText.includes('ADD-ON CONFIGURATION'),
+            steps:document.querySelectorAll('.package-config-step').length,
+            setting:document.querySelector('[name="settings[display_mode]"]')?.value,
+            secret:!!document.querySelector('input[type=password],textarea,[name*=secret],[name*=url]'),
+            exact:!!document.querySelector('[name=manifest_sha256][value]')&&!!document.querySelector('[name=settings_revision][value]'),
+            saved:document.body.innerText.includes('Current configuration is saved.'),
+            noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+        }))()`);
+        check(configuration.heading&&configuration.steps===3&&configuration.setting==='Detailed'
+            &&!configuration.secret&&configuration.exact&&configuration.saved&&configuration.noOverflow,
+            'Installed signed add-on configuration workspace is complete and responsive');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta7-addon-configuration.png'),Buffer.from(screenshot.data,'base64'));
+        }
+        console.log('Installed signed add-on configuration: '+checks+' checks.');
     }else if(input.mode==='theme-preview'){
         await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
         await visit('/admin/packages');
@@ -170,7 +196,7 @@ try {
             cards:document.querySelectorAll('.package-card').length,
             noOverflow:document.documentElement.scrollWidth<=innerWidth+1
         }))()`);
-        check(manager.metrics===5&&manager.search&&manager.filters&&manager.cards>0&&manager.noOverflow,
+        check(manager.metrics===6&&manager.search&&manager.filters&&manager.cards>0&&manager.noOverflow,
             'Installed visual package manager is complete and responsive');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});

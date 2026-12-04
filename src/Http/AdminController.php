@@ -201,6 +201,10 @@ final class AdminController
             $this->packages($method, $admin);
             return;
         }
+        if ($path === '/admin/packages/configure') {
+            $this->packageConfiguration($method, $admin);
+            return;
+        }
         if (in_array($path, ['/admin/theme-preview', '/admin/theme-preview.css'], true)) {
             (new ThemePreviewController($this->root))->handle($path, $method, $admin);
             return;
@@ -628,6 +632,12 @@ final class AdminController
                     } else {
                         throw new \RuntimeException('Invalid package action.');
                     }
+                    if ($action === 'admin_info_settings'
+                        && is_string($_POST['configuration_return'] ?? null)
+                        && hash_equals($_POST['id'], $_POST['configuration_return'])) {
+                        $this->redirect('/admin/packages/configure?id=' . rawurlencode($_POST['id']));
+                        return;
+                    }
                     if ($action !== 'preview_update') {
                         $this->redirect('/admin/packages?result=saved');
                         return;
@@ -651,10 +661,60 @@ final class AdminController
         }
     }
 
+    /**
+     * Dedicated visual workspace for the existing signed enum-only extension
+     * settings. Provider credentials and arbitrary package input never enter
+     * this browser route.
+     *
+     * @param array{id:int,email:string,role:string} $admin
+     */
+    private function packageConfiguration(string $method, array $admin): void
+    {
+        if (!RolePolicy::allows($admin['role'], 'modules.manage')) {
+            $this->error(403, 'Access denied', 'You are not permitted to configure extensions.');
+            return;
+        }
+        if ($method !== 'GET') {
+            $this->methodNotAllowed('GET');
+            return;
+        }
+        $id = $_GET['id'] ?? null;
+        if (!is_string($id) || preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $id) !== 1) {
+            $this->error(422, 'Invalid add-on', 'Choose a configurable add-on from the package manager.');
+            return;
+        }
+        try {
+            $installedState = json_decode((string) file_get_contents($this->root . '/storage/install-state.json'), true, 8, JSON_THROW_ON_ERROR);
+            $edition = $installedState['edition'] ?? null;
+            if (!in_array($edition, ['lite', 'pro'], true)) {
+                throw new \RuntimeException('Installed edition could not be verified.');
+            }
+            $capabilities = (new HostInspector($this->root))
+                ->inspect($_SERVER['DOCUMENT_ROOT'] ?? null)['capabilities'];
+            $package = null;
+            foreach ((new PackageStore($this->root))->listPackages($edition, $capabilities) as $candidate) {
+                if (($candidate['type'] ?? null) === 'module' && ($candidate['id'] ?? null) === $id) {
+                    $package = $candidate;
+                    break;
+                }
+            }
+            if (!is_array($package)
+                || PackageCatalog::configurationState($package) === 'none'
+                || !is_string($package['admin_info_digest'] ?? null)) {
+                $this->error(404, 'Configuration unavailable', 'This signed add-on has no approved local configuration workspace.');
+                return;
+            }
+            $this->page('Configure ' . (string)$package['name'],
+                self::packageConfigurationContent($edition, $package));
+        } catch (Throwable) {
+            $this->error(503, 'Configuration unavailable', 'Could not verify the private package configuration state.');
+        }
+    }
+
     /** @param list<array{id:string,type:string,name:string,version:string,enabled:bool,publisher:string,blocked:list<string>}> $packages */
     private static function packagesContent(string $edition, array $packages, ?string $error, ?string $success, ?array $preview=null,
         array $panels=[], array $filters=['q'=>'','type'=>'all','status'=>'all'],
-        array $summary=['installed'=>0,'active'=>0,'attention'=>0,'themes'=>0,'configurable'=>0]): string
+        array $summary=['installed'=>0,'active'=>0,'attention'=>0,'themes'=>0,'configurable'=>0,'setup'=>0,'configured'=>0]): string
     {
         $csrf = self::escape(AdminSession::csrf());
         $notice = $error === null ? '' : '<div class="alert-error" role="alert">' . self::escape($error) . '</div>';
@@ -671,7 +731,8 @@ final class AdminController
             . self::packageMetric('Active', (int)$summary['active'], 'Enabled with no current blocker')
             . self::packageMetric('Needs attention', (int)$summary['attention'], 'Compatibility or license blocker')
             . self::packageMetric('Themes', (int)$summary['themes'], 'Installed visual theme packages')
-            . self::packageMetric('Configurable', (int)$summary['configurable'], 'Local administrator choices available')
+            . self::packageMetric('Setup required', (int)$summary['setup'], 'Approved add-ons still using signed defaults')
+            . self::packageMetric('Configured', (int)$summary['configured'], 'Explicit local choices saved')
             . '</section>'
             . '<section class="panel" id="package-capabilities"><h2>Executable extensions</h2><p class="muted">Pro Version Only · '.($edition==='lite'?'Upgrade required.':'Experimental worker; production isolation verification required.').'</p>'
             . '<p>Executable modules are not available for browser activation. Existing bounded information extensions remain supported.</p>'
@@ -715,7 +776,8 @@ final class AdminController
             .'<label for="package-type">Type</label><select id="package-type" name="type">'
             .self::packageOptions(['all'=>'All types','module'=>'Modules','theme'=>'Themes'],$filters['type']).'</select>'
             .'<label for="package-status">Status</label><select id="package-status" name="status">'
-            .self::packageOptions(['all'=>'All statuses','enabled'=>'Enabled','disabled'=>'Disabled','attention'=>'Needs attention','configurable'=>'Configurable'],$filters['status']).'</select>'
+            .self::packageOptions(['all'=>'All statuses','enabled'=>'Enabled','disabled'=>'Disabled','attention'=>'Needs attention',
+                'configurable'=>'Configurable','setup'=>'Setup required','configured'=>'Configured'],$filters['status']).'</select>'
             .'<button class="button-secondary" type="submit">Apply filters</button><a href="/admin/packages#package-catalog">Clear</a></form>';
         if ($packages === []) {
             $hasFilters=$filters['q']!==''||$filters['type']!=='all'||$filters['status']!=='all';
@@ -726,11 +788,13 @@ final class AdminController
         foreach ($packages as $package) {
             $status = $package['enabled'] ? 'Enabled' : 'Disabled';
             $settings=$package['admin_info_settings']??null;
-            $configurable=is_array($settings)&&$settings['schema']!==[];
+            $configurationState=PackageCatalog::configurationState($package);
+            $configurable=$configurationState!=='none';
             $out .= '<article class="module package-card"><div class="module-head"><div><strong>' . self::escape($package['name']) . '</strong>'
                 . '<small class="package-kind">'.self::escape(ucfirst($package['type'])).'</small></div><div class="package-badges">'
                 . ($package['blocked']!==[]?'<span class="pill pill-warning">Needs attention</span>':'')
-                . ($configurable?'<span class="pill pill-neutral">Configurable</span>':'')
+                . ($configurationState==='setup'?'<span class="pill pill-warning">Setup required</span>':'')
+                . ($configurationState==='configured'?'<span class="pill pill-yes">Configured</span>':'')
                 . '<span class="pill ' . ($package['enabled'] ? 'pill-yes' : 'pill-no') . '">' . $status . '</span></div></div>'
                 . '<small>' . self::escape($package['type']) . ' · ' . self::escape($package['id'])
                 . ' · v' . self::escape($package['version']) . ' · ' . self::escape($package['publisher']) . '</small>';
@@ -787,23 +851,9 @@ final class AdminController
                     .'<label><input type="checkbox" name="confirm_change" value="1" required> Confirm panel permission change</label>'
                     .'<button class="button-secondary" type="submit">'.($allowed?'Revoke panel permission':'Allow information panel').'</button></form>';
             }
-            if(is_array($settings)&&$settings['schema']!==[]){
-                $out.='<form method="post" action="/admin/packages" class="package-action">'
-                    .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="admin_info_settings">';
-                foreach(['id'=>$package['id'],'current_version'=>$package['version'],'manifest_sha256'=>$package['admin_info_digest'],'settings_revision'=>$settings['revision']] as $field=>$value){
-                    $out.='<input type="hidden" name="'.$field.'" value="'.self::escape($value).'">';
-                }
-                $out.='<p>Local extension choices (not passwords or payment settings)</p>';
-                foreach($settings['schema'] as $key=>$field){
-                    $control='extension-setting-'.$package['id'].'-'.$key;
-                    $out.='<label for="'.self::escape($control).'">'.self::escape($field['label']).'</label>'
-                        .'<select id="'.self::escape($control).'" name="settings['.self::escape($key).']">';
-                    foreach($field['choices'] as $choice)$out.='<option value="'.self::escape($choice).'"'
-                        .($choice===$settings['values'][$key]?' selected':'').'>'.self::escape($choice).'</option>';
-                    $out.='</select>';
-                }
-                $out.='<label><input type="checkbox" name="confirm_change" value="1" required> Confirm local extension settings</label>'
-                    .'<button class="button-secondary" type="submit">Save extension settings</button></form>';
+            if($configurable){
+                $out.='<p class="package-action"><a class="button-secondary" href="/admin/packages/configure?id='.
+                    rawurlencode((string)$package['id']).'">'.($configurationState==='configured'?'Review configuration':'Configure add-on').'</a></p>';
             }
             // A paid module may remain marked enabled after a crash during
             // a two-file license activation. Its runtime is fail-closed, but
@@ -839,6 +889,63 @@ final class AdminController
         }
         return $out.'<section class="notice"><p>Signed administrative information panels are supported. No uploaded PHP or JavaScript is executed. '
             .'Verified signed CSS themes can be privately previewed and rendered on the public site; general executable extensions remain unavailable.</p></section>';
+    }
+
+    /** @param array<string,mixed> $package */
+    private static function packageConfigurationContent(string $edition, array $package): string
+    {
+        $settings=$package['admin_info_settings'];
+        $state=PackageCatalog::configurationState($package);
+        $csrf=self::escape(AdminSession::csrf());
+        $id=self::escape((string)$package['id']);
+        $html='<div class="admin-heading"><div><p class="eyebrow">ADD-ON CONFIGURATION</p><h1>'.
+            self::escape((string)$package['name']).'</h1><p class="muted">'.self::escape(strtoupper($edition)).
+            ' edition · '.self::escape((string)$package['publisher']).' · v'.self::escape((string)$package['version']).
+            '</p></div><a class="button-secondary" href="/admin/packages#package-catalog">Back to add-ons</a></div>';
+        if($state==='configured'){
+            $html.='<div class="panel" role="status"><strong>Current configuration is saved.</strong> The choices are bound to this exact signed add-on generation.</div>';
+        }
+        $html.='<section class="package-config-steps" aria-label="Configuration progress">'
+            .self::configurationStep('1','Signed generation','Verified publisher, version and manifest identity','complete')
+            .self::configurationStep('2','Local choices',$state==='configured'?'Explicit choices saved':'Signed defaults active until you save','current')
+            .self::configurationStep('3','Runtime checks','Edition, license and dependencies rechecked whenever used','complete')
+            .'</section>'
+            .'<section class="panel package-config-workspace"><div><p class="eyebrow">SAFE LOCAL SETTINGS</p><h2>Choose add-on behavior</h2>'
+            .'<p>Only publisher-declared choices are accepted. This screen cannot store passwords, API keys, payment settings, URLs, scripts or free-form commands.</p></div>'
+            .'<form method="post" action="/admin/packages" class="install-form">'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'">'
+            .'<input type="hidden" name="action" value="admin_info_settings">'
+            .'<input type="hidden" name="configuration_return" value="'.$id.'">';
+        foreach([
+            'id'=>$package['id'],
+            'current_version'=>$package['version'],
+            'manifest_sha256'=>$package['admin_info_digest'],
+            'settings_revision'=>$settings['revision'],
+        ] as $field=>$value){
+            $html.='<input type="hidden" name="'.$field.'" value="'.self::escape((string)$value).'">';
+        }
+        foreach($settings['schema'] as $key=>$field){
+            $control='extension-setting-'.$package['id'].'-'.$key;
+            $html.='<label for="'.self::escape($control).'">'.self::escape((string)$field['label']).'</label>'
+                .'<select id="'.self::escape($control).'" name="settings['.self::escape((string)$key).']">';
+            foreach($field['choices'] as $choice){
+                $html.='<option value="'.self::escape((string)$choice).'"'
+                    .($choice===$settings['values'][$key]?' selected':'').'>'.self::escape((string)$choice).'</option>';
+            }
+            $html.='</select>';
+        }
+        $html.='<label class="package-config-confirm"><input type="checkbox" name="confirm_change" value="1" required> '
+            .'Confirm these nonsecret choices for the current signed generation</label>'
+            .'<button class="install-button" type="submit">Save add-on configuration</button></form></section>'
+            .'<section class="notice"><h2>Security boundary</h2><p>Configuration remains private and local. Updating, rolling back, disabling or replacing the signed generation rechecks or clears these choices according to its signed migration contract. No provider is contacted and no commercial acceptance gate is closed.</p></section>';
+        return $html;
+    }
+
+    private static function configurationStep(string $number,string $label,string $detail,string $state):string
+    {
+        return '<article class="package-config-step package-config-step-'.self::escape($state).'"><span>'.
+            self::escape($number).'</span><div><strong>'.self::escape($label).'</strong><small>'.
+            self::escape($detail).'</small></div></article>';
     }
 
     private static function packageMetric(string $label, int $value, string $detail): string

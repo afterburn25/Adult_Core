@@ -97,11 +97,13 @@ try {
         ['id'=>'blocked-module','name'=>'License Helper','type'=>'module','version'=>'2.0.0','publisher'=>'publisher-two','enabled'=>true,'blocked'=>['License required']],
         ['id'=>'quiet-theme','name'=>'Quiet Theme','type'=>'theme','version'=>'1.2.0','publisher'=>'publisher-one','enabled'=>false,'blocked'=>[]],
         ['id'=>'choice-module','name'=>'Choice Module','type'=>'module','version'=>'1.0.0','publisher'=>'publisher-one','enabled'=>true,'blocked'=>[],
-            'admin_info_settings'=>['schema'=>['mode'=>['label'=>'Mode','choices'=>['One']]],'values'=>['mode'=>'One']]],
+            'admin_info_settings'=>['schema'=>['mode'=>['label'=>'Mode','choices'=>['One']]],'values'=>['mode'=>'One'],'revision'=>str_repeat('0',32)]],
+        ['id'=>'configured-module','name'=>'Configured Module','type'=>'module','version'=>'1.1.0','publisher'=>'publisher-one','enabled'=>true,'blocked'=>[],
+            'admin_info_settings'=>['schema'=>['mode'=>['label'=>'Mode','choices'=>['One']]],'values'=>['mode'=>'One'],'revision'=>str_repeat('a',32)]],
     ];
     $catalogSummary = PackageCatalog::summary($catalogFixtures);
     verifyPackageTest('Package catalog summarizes visible operational state', $catalogSummary === [
-        'installed'=>4,'active'=>2,'attention'=>1,'themes'=>1,'configurable'=>1,
+        'installed'=>5,'active'=>3,'attention'=>1,'themes'=>1,'configurable'=>2,'setup'=>1,'configured'=>1,
     ]);
     verifyPackageTest('Package catalog normalizes hostile and unsupported filters', PackageCatalog::filters([
         'q'=>str_repeat('x', 100),'type'=>'executable','status'=>['enabled'],
@@ -111,7 +113,12 @@ try {
     )) === 1);
     verifyPackageTest('Package catalog combines type and status filters', array_column(PackageCatalog::filter(
         $catalogFixtures, PackageCatalog::filters(['type'=>'module','status'=>'configurable'])
-    ), 'id') === ['choice-module']);
+    ), 'id') === ['choice-module','configured-module']);
+    verifyPackageTest('Package catalog distinguishes signed defaults from explicitly saved choices',
+        array_column(PackageCatalog::filter($catalogFixtures, PackageCatalog::filters(['status'=>'setup'])), 'id')
+            === ['choice-module']
+        && array_column(PackageCatalog::filter($catalogFixtures, PackageCatalog::filters(['status'=>'configured'])), 'id')
+            === ['configured-module']);
 
     $baseZip = $fixtureDir . '/base-module.zip';
     packageFixture($baseZip, manifestFixture('base-module'), ['readme.txt' => 'This is a metadata-only test module.'], $privateKey);
@@ -501,6 +508,22 @@ try {
     $infoDigest=hash_file('sha256',$root.'/storage/packages/modules/info-panel/package.json');
     expectRefusal('Stale manifest digest cannot grant permission',fn()=> $store->setAdminInfoGrant('info-panel','1.0.0',str_repeat('0',64),true,'lite',$caps));
     $store->setAdminInfoGrant('info-panel','1.0.0',$infoDigest,true,'lite',$caps);
+    $configurable=array_values(array_filter($store->listPackages('lite',$caps),
+        static fn(array $package):bool=>($package['id']??null)==='info-panel'))[0];
+    $managerHtml=$renderUpdate->invoke(null,'lite',[$configurable],null,null);
+    verifyPackageTest('Package manager promotes approved add-on into dedicated setup workspace',
+        str_contains($managerHtml,'Setup required')
+        &&str_contains($managerHtml,'/admin/packages/configure?id=info-panel')
+        &&!str_contains($managerHtml,'name="settings[display_mode]"'));
+    $renderConfiguration=new \ReflectionMethod(\AdultCore\Http\AdminController::class,'packageConfigurationContent');
+    $configurationHtml=$renderConfiguration->invoke(null,'lite',$configurable);
+    verifyPackageTest('Dedicated add-on workspace binds exact generation and only signed choices',
+        str_contains($configurationHtml,'ADD-ON CONFIGURATION')
+        &&str_contains($configurationHtml,'name="configuration_return" value="info-panel"')
+        &&str_contains($configurationHtml,'name="settings_revision" value="'.str_repeat('0',32).'"')
+        &&str_contains($configurationHtml,'name="settings[display_mode]"')
+        &&!str_contains($configurationHtml,'type="password"')
+        &&!str_contains($configurationHtml,'name="api_'));
     $panels=$store->adminInfoPanels('lite',$caps,'example.test');
     verifyPackageTest('Declared local choice starts at signed default',$panels[0]['configured'][0]['value']==='Compact');
     expectRefusal('Unknown setting value refused',fn()=> $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'unknown'],'lite',$caps));
@@ -508,6 +531,11 @@ try {
     $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'Detailed'],'lite',$caps);
     expectRefusal('Stale settings revision refused',fn()=> $store->saveAdminInfoSettings('info-panel','1.0.0',$infoDigest,str_repeat('0',32),['display_mode'=>'Compact'],'lite',$caps));
     $panels=(new PackageStore($root))->adminInfoPanels('lite',$caps,'example.test');
+    $configured=array_values(array_filter($store->listPackages('lite',$caps),
+        static fn(array $package):bool=>($package['id']??null)==='info-panel'))[0];
+    verifyPackageTest('Saved add-on choices have distinct configured catalog state',
+        PackageCatalog::configurationState($configured)==='configured'
+        &&str_contains($renderConfiguration->invoke(null,'lite',$configured),'Current configuration is saved.'));
     verifyPackageTest('Configured choice persists in fresh store',$panels[0]['configured'][0]['value']==='Detailed');
     verifyPackageTest('Signed enabled extension provides one bounded panel',count($panels)===1&&$panels[0]['title']==='Fixture <panel>');
     $panelHtml=$renderUpdate->invoke(null,'lite',[],null,null,null,$panels);

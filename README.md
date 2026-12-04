@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Guided add-on configuration — post-beta.6 development
+
+Approved signed information add-ons now leave the crowded package card for a dedicated `/admin/packages/configure` workspace. The package manager distinguishes signed defaults that still need an explicit save from persisted local choices, supports matching setup/configured filters, and links each eligible generation to a responsive three-step configuration view. The form accepts only the existing publisher-declared enum choices and binds the exact package version, manifest digest and optimistic revision. It cannot accept passwords, API keys, URLs, scripts or free-form commands, and every save retains CSRF, recent-manager, edition, license, dependency and signed-generation checks. This is visible local add-on configuration, not provider configuration, executable plug-in activation, real-host acceptance or a closed commercial gate.
+
+---
+
 ## Visual add-on management — beta.6 development
 
 The authenticated `/admin/packages` screen now summarizes installed, active, blocked, theme and configurable packages; supports bounded server-side search plus type/status filters; and visibly distinguishes disabled, configurable and attention-required generations. Direct section navigation keeps installation, update preflight and capability boundaries reachable without changing the existing signed ZIP, license, dependency, CSRF or recent-manager requirements. The disposable installed Chromium path captures the package manager as a short-lived private CI artifact. This is an interface and discovery increment over the existing data-only package lifecycle, not executable browser plug-ins, external provider acceptance, real hosting evidence or a closed commercial gate.

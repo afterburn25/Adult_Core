@@ -1,3 +1,9 @@
+## Guided add-on configuration handoff — 2026-12-04
+
+Branch `feat/beta7-integration-guidance` extends the merged beta.6 package catalog with canonical setup/configured states and a dedicated `/admin/packages/configure?id=…` workspace for approved signed information modules. The page binds the current package ID/version/manifest digest/settings revision and renders only the existing signed enum choices; saves still post through `PackageStore::saveAdminInfoSettings()` with CSRF, recent-manager, runtime compatibility and optimistic revision checks. Package cards no longer embed settings controls. `tests/package_configuration_ui_tests.php` provides OpenSSL-independent focused coverage, while the existing signed-package and disposable HTTP suites now cover navigation, invalid IDs, save redirects, stale revisions and configured filtering. Run full Linux/OpenSSL/MySQL/MariaDB/browser Actions and capture installed browser evidence before merge. No provider secret enters the browser, no executable extension is enabled and all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.6 release-preparation handoff — 2026-12-04
 
 Branch `release/beta6-private-staging` advances VERSION and the owner-only private workflow to beta.6 on top of the exact package-manager feature branch, adds add-on-focused release/install/upgrade documents, and requires them in the release manifest and distribution regression. It inherits the sanitized customer ZIP and external package-install harness. Rebase to resulting main after the feature merge, then merge only after Actions pass and dispatch only from exact main. The draft remains unpublished and all ten gates remain open.

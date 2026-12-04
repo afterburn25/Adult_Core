@@ -1,3 +1,12 @@
+## Guided visual add-on configuration workspace — 2026-12-04
+
+- Added a dedicated responsive configuration workspace for approved signed information add-ons instead of embedding settings inside package cards.
+- Added explicit signed-default/setup-required versus persisted/configured catalog states, summary metrics and filters.
+- Preserved the existing enum-only schema, exact manifest/version/revision binding, CSRF, recent-manager and runtime authorization checks; no provider secret, URL, script or free-form command can be submitted.
+- Added focused OpenSSL-independent UI/model tests and extended disposable installed HTTP acceptance. Full GitHub Actions and installed browser evidence remain required before merge; all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.6 add-on-management staging preparation — 2026-12-04
 
 - Advanced the private candidate after the visual add-on discovery/management milestone.

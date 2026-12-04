@@ -1,3 +1,11 @@
+## Decision: visual add-on configuration remains signed and nonsecret — 2026-12-04
+
+Improving configuration usability must not turn the browser into a general credential store or a second extension runtime. The dedicated add-on workspace is therefore available only for an enabled, compatible, explicitly approved `admin-info` generation whose signed manifest declares bounded enum choices. It binds package ID, version, manifest digest and optimistic settings revision, and saves through the existing manager-only CSRF/recent-login path. A zero revision means signed defaults are in effect; only an actual registry write yields the configured state.
+
+Package cards link to the workspace but no longer contain the controls. Passwords, API keys, URLs, arbitrary text, scripts, provider callbacks and executable settings remain impossible in this schema. Updating, rollback, disable/reapproval and signed settings migrations retain their existing fail-closed behavior. This improves visible self-hosted administration without weakening data-only package isolation or implying provider, real-host or commercial-gate acceptance.
+
+---
+
 ## Decision: beta.6 packages visual discovery without a marketplace authority — 2026-12-04
 
 Beta.6 exposes the existing verified package inventory through metrics, filters and cards; it does not add a remote marketplace or a second source of install/activation truth. Every state mutation remains in the signed, CSRF-protected, recent-manager package lifecycle, and the release upgrade preserves mutable package storage/configuration. The customer ZIP remains free of repository workflows/tests. This is private staging evidence only; no real-host or commercial gate is inferred.

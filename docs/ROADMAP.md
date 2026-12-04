@@ -1,3 +1,9 @@
+## Guided signed add-on configuration — post-beta.6 development
+
+The next visible package-management increment separates add-on configuration from discovery. Approved signed information extensions receive a dedicated responsive workspace, exact generation identity, explicit saved/default state and canonical setup/configured filters while retaining the existing bounded enum-only storage. Qualifying the change requires focused pure UI tests, full signed-package suites, installed MySQL/MariaDB HTTP acceptance, authenticated browser evidence, review and exact-main Actions. Provider credentials, arbitrary settings, executable browser plug-ins, real-host acceptance and all commercial gates remain out of scope and open.
+
+---
+
 ## 1.0.0-beta.6 visual add-on package — release preparation
 
 Build beta.6 only after the exact add-on-manager implementation passes the full Linux/MySQL/MariaDB/browser matrix and merges normally. Require the sanitized full web-install ZIP, authenticated runtime-only upgrade, signed manifests/release set, checksums and private Actions exports. Preserve beta.5 and earlier drafts. Real Lite cPanel and Pro VPS persistence, accessibility/browser review and external acceptance remain required; all ten gates stay OPEN.

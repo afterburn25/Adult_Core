@@ -7,7 +7,7 @@ namespace AdultCore\Package;
 final class PackageCatalog
 {
     public const TYPES = ['all', 'module', 'theme'];
-    public const STATUSES = ['all', 'enabled', 'disabled', 'attention', 'configurable'];
+    public const STATUSES = ['all', 'enabled', 'disabled', 'attention', 'configurable', 'setup', 'configured'];
 
     /**
      * @param array<string, mixed> $query
@@ -30,11 +30,14 @@ final class PackageCatalog
 
     /**
      * @param list<array<string, mixed>> $packages
-     * @return array{installed:int,active:int,attention:int,themes:int,configurable:int}
+     * @return array{installed:int,active:int,attention:int,themes:int,configurable:int,setup:int,configured:int}
      */
     public static function summary(array $packages): array
     {
-        $summary = ['installed' => count($packages), 'active' => 0, 'attention' => 0, 'themes' => 0, 'configurable' => 0];
+        $summary = [
+            'installed' => count($packages), 'active' => 0, 'attention' => 0,
+            'themes' => 0, 'configurable' => 0, 'setup' => 0, 'configured' => 0,
+        ];
         foreach ($packages as $package) {
             $blocked = is_array($package['blocked'] ?? null) ? $package['blocked'] : [];
             if (($package['enabled'] ?? false) === true && $blocked === []) {
@@ -46,8 +49,10 @@ final class PackageCatalog
             if (($package['type'] ?? null) === 'theme') {
                 ++$summary['themes'];
             }
-            if (self::isConfigurable($package)) {
+            $configuration = self::configurationState($package);
+            if ($configuration !== 'none') {
                 ++$summary['configurable'];
+                ++$summary[$configuration];
             }
         }
         return $summary;
@@ -70,7 +75,9 @@ final class PackageCatalog
                 'enabled' => ($package['enabled'] ?? false) === true,
                 'disabled' => ($package['enabled'] ?? false) !== true,
                 'attention' => $blocked !== [],
-                'configurable' => self::isConfigurable($package),
+                'configurable' => self::configurationState($package) !== 'none',
+                'setup' => self::configurationState($package) === 'setup',
+                'configured' => self::configurationState($package) === 'configured',
                 default => true,
             };
             if (!$matchesStatus) {
@@ -94,9 +101,14 @@ final class PackageCatalog
     }
 
     /** @param array<string, mixed> $package */
-    private static function isConfigurable(array $package): bool
+    public static function configurationState(array $package): string
     {
         $settings = $package['admin_info_settings'] ?? null;
-        return is_array($settings) && is_array($settings['schema'] ?? null) && $settings['schema'] !== [];
+        if (!is_array($settings) || !is_array($settings['schema'] ?? null) || $settings['schema'] === []) {
+            return 'none';
+        }
+        $revision = $settings['revision'] ?? null;
+        return is_string($revision) && preg_match('/^[a-f0-9]{32}$/D', $revision) === 1
+            && $revision !== str_repeat('0', 32) ? 'configured' : 'setup';
     }
 }
