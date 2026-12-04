@@ -1,3 +1,9 @@
+## Beta.5 member usability handoff — 2026-12-04
+
+Branch `feat/beta5-member-beta6-addons` commit `0c8a5f5` replaces the flat `/members` presentation with a responsive account dashboard while preserving all existing authorization services. Local account/email/profile state, library/profile/security/report tasks and read-only local/verified billing records are separated; unauthorized creator/profile actions stay absent and all member-owned strings remain escaped. Focused member/UI/subscription tests and syntax checks pass. Installed disposable MySQL HTTP and Chromium assertions, including four responsive widths and a private screenshot artifact, must still pass in Actions. Real cPanel/VPS/browser acceptance and signed beta.5 packages are not complete; no gate is closed.
+
+---
+
 ## Beta.4 guided installer handoff — 2026-12-04
 
 Branch `feat/beta4-admin-installer` commit `bc487d8` turns the existing one-page `/install/` form into a five-step progressively enhanced wizard while retaining one final POST into the unchanged `InstallService`. `InstallInput::safeBrowserValues()` is the only sticky-value source and excludes the license key and both password fields. Local focused input/UI/rendered acceptance and syntax checks pass; Windows cannot satisfy the repository's POSIX private-directory/symlink and PDO/OpenSSL/Fileinfo requirements. The Linux rendered-site workflow now walks all five real HTTP steps and captures a private review screenshot. Full Actions, real cPanel/VPS database persistence, review/merge and signed beta.4 packages remain pending; no gate is closed.

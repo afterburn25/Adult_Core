@@ -8,6 +8,12 @@ Beta.2 adds a manager-only preview for compatible publisher-signed CSS themes, c
 
 ---
 
+## Task-oriented member account — beta.5 development
+
+The authenticated member home is now a responsive account dashboard with separate local account/email/profile status, guarded task cards for library and account actions, optional creator access only when already authorized, and clearer read-only membership/billing history. It explicitly distinguishes local/email/payment records from age, identity, consent, moderation and content entitlement. Existing member sessions, CSRF, recovery, privacy and per-content authorization remain unchanged. Installed disposable Chromium verifies four viewport widths and captures a private screenshot artifact; real-host and independent acceptance plus signed beta.5 packages remain outstanding, and no gate is closed.
+
+---
+
 ## Guided browser installer — beta.4 development
 
 The universal license-selected Lite/Pro installer now presents one accessible five-step browser journey for license, website, MySQL/MariaDB, administrator and review details. Progressive enhancement keeps a complete non-JavaScript form, while failed submissions repopulate only allowlisted non-secrets; the license key and database/administrator passwords never return to HTML or browser storage. Final submission still uses the existing real `InstallService` license, capability, database and persistence path. Linux Chromium exercises the real loopback HTTP wizard and captures a private review screenshot; actual cPanel/VPS installation persistence, merge and signed beta.4 packages remain outstanding, and no gate is closed.

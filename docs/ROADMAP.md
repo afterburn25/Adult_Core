@@ -1,3 +1,9 @@
+## Member account usability — beta.5 development
+
+The member home now presents task-oriented local state, privacy-safe account actions and read-only membership/billing history without changing the authorization predicates behind private libraries or media. Focused local tests pass, and the disposable installed HTTP/Chromium suite now verifies the dashboard at 320, 390, 768 and 1280 pixels and captures private screenshot evidence. Qualifying beta.5 still requires exact-main Actions, review/merge, real-host/browser/accessibility acceptance and signed web install/upgrade packages. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Guided administration installation — beta.4 development
 
 The secure universal browser installer now has a professional five-step experience without changing `InstallService`, verified-key edition selection or database persistence authority. Focused local checks pass and the hosted Linux rendered-site workflow now walks the real HTTP wizard at mobile width, verifies labels/overflow/review/secrets/no storage/no premature install write and captures private screenshot evidence. Qualifying beta.4 still requires PR review/merge, full exact-main Actions, real Lite cPanel and Pro VPS install/upgrade persistence, and signed web packages. All ten commercial gates remain OPEN.

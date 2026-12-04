@@ -80,6 +80,49 @@ foreach (['a','  ',str_repeat('X',101),"Bad\nName",'Bad'."\0",'Invalid'."\x7f"] 
             'Unsafe display names rejected before database changes');
     }
 }
+$memberDashboard=Layout::memberAccountDashboard(
+    'member+<private>@example.test','pending<script>alert(1)</script>',false,true,
+    'Private <Pixie>','<section id="local-records">Safe local records</section>','',true,
+    'csrf&quot;fixture'
+);
+claim(str_contains($memberDashboard,'data-member-account-dashboard')
+    && str_contains($memberDashboard,'Account at a glance')
+    && str_contains($memberDashboard,'What would you like to do?')
+    && str_contains($memberDashboard,'Membership and billing'),
+    'Member home is a semantic task-oriented dashboard');
+claim(str_contains($memberDashboard,'member+&lt;private&gt;@example.test')
+    && str_contains($memberDashboard,'pending&lt;script&gt;alert(1)&lt;/script&gt;')
+    && str_contains($memberDashboard,'Private &lt;Pixie&gt;')
+    && !str_contains($memberDashboard,'<script>alert(1)</script>'),
+    'Member dashboard escapes account-owned identity and state');
+foreach (['/members/library','/members/profile','/members/email','/members/password',
+    '/members/sessions','/members/creator','/members/report'] as $memberRoute) {
+    claim(str_contains($memberDashboard,'href="'.$memberRoute.'"'),
+        'Member dashboard exposes authorized task route '.$memberRoute);
+}
+claim(str_contains($memberDashboard,'Email confirmation does not verify age or grant membership access.')
+    && str_contains($memberDashboard,'not age, payment or content approval')
+    && str_contains($memberDashboard,'A recorded state never replaces age, consent, moderation or entitlement checks.')
+    && str_contains($memberDashboard,'id="local-records"'),
+    'Dashboard keeps local account, email, billing and entitlement evidence distinct');
+$limitedMemberDashboard=Layout::memberAccountDashboard(
+    'member@example.test','active',true,false,null,'<p>No records</p>','',false,str_repeat('a',64)
+);
+claim(!str_contains($limitedMemberDashboard,'href="/members/profile"')
+    && !str_contains($limitedMemberDashboard,'href="/members/creator"')
+    && str_contains($limitedMemberDashboard,'Private member profiles require local site setup.'),
+    'Unavailable profile and unauthorized creator actions are not offered');
+$memberDashboardShell=Layout::member('Member account',$memberDashboard,false,false,true);
+claim(str_contains($memberDashboardShell,'class="member-site member-dashboard-page"')
+    && str_contains($memberDashboardShell,'member-dashboard-panel')
+    && str_contains($memberDashboardShell,'href="#main-content"'),
+    'Member dashboard uses the spacious accessible member shell');
+$memberDashboardCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
+claim(str_contains($memberDashboardCss,'.member-action-grid')
+    && str_contains($memberDashboardCss,'.member-action-card:focus-visible')
+    && str_contains($memberDashboardCss,'@media(max-width:480px)')
+    && str_contains($memberDashboardCss,'.member-history-content dl'),
+    'Member dashboard supplies keyboard focus and narrow-screen layouts');
 $emailHealthRoot=sys_get_temp_dir().'/adult-core-email-check-'.bin2hex(random_bytes(8));
 if (!mkdir($emailHealthRoot,0700) || !mkdir($emailHealthRoot.'/config',0700)) {
     throw new RuntimeException('Disposable email health fixture failed.');
