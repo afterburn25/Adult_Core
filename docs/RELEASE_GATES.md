@@ -1,3 +1,9 @@
+## Gate 8 signed-theme preview implementation; external acceptance absent — 2026-12-03
+
+Installed publisher-signed CSS themes can now be previewed through an authenticated manager-only GET route without activation or registry writes. The preview and CSS endpoint recheck exact signed package bytes and compatibility; altered or incompatible themes fail closed. Theme CSS now applies only to public-site layouts, not administrator/member controls. This closes a local product-integration gap only. No real Lite cPanel or Pro VPS installation, mobile/keyboard/contrast/screen-reader review, Safari review, independent security assessment or signed same-candidate Gate 8 receipt exists. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 6 drained unit-update implementation; exercise still required — 2026-12-03
 
 The systemd deployment command now updates only recognized root-owned units after the trigger is disabled, the service is inactive and a valid local application drain is quiesced. It retains both originals for bounded interruption rollback, validates/reloads the replacements and leaves worker reactivation explicit. This closes an internal existing-unit maintenance implementation gap only. No owner-approved host update, failure injection, power loss, supervisor restart, remote/database quiescence, monitoring or independent witness exists. Gate 6 and all ten commercial gates remain OPEN.

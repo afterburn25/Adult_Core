@@ -1,6 +1,6 @@
 # Signed add-ons and themes — Milestone 4
 
-**Development feature, not a general PHP plugin sandbox.** Adult_Core M4 accepts **data-only** signed ZIP packages, stores them outside the web root, and records activation/selection. A signed update ZIP can be previewed in the administrator; internal data-only replacement and rollback are under development. It **does not execute uploaded code, load extensions into frontend routes, render selected themes, or uninstall installed extensions** yet. Do not describe these as working photo/video plugins or production themes.
+**Development feature, not a general PHP plugin sandbox.** Adult_Core M4 accepts **data-only** signed ZIP packages, stores them outside the web root, and records activation/selection. Signed data-only replacement, rollback, archive retention/removal and bounded information panels are implemented. A compatible selected theme can render its signed CSS on the public site, and a compatible installed theme can be privately previewed before activation. Adult Core **does not execute uploaded PHP/JavaScript/templates or provide a general native plugin runtime**. Do not describe these as working photo/video plugins or commercially accepted production themes.
 
 ## Why these limits exist
 
@@ -69,9 +69,10 @@ The shared-host core doesn't require the optional `ext-zip`. Package upload uses
 - Signed manifest is checked against the operator-managed allowlist and exact SHA-256 hashes of every declared asset. Unexpected archive files, dangerous paths and symlinks are refused. The package is copied into private staging and verified again before being published; state updates are serialized using a file lock and an atomic rename.
 - Enabled modules are checked for signature, installed file hashes, core version, edition, available capabilities and **transitive active dependencies** whenever `isRunnable()` is called. Corrupt packages fail closed.
 - An invalid/disabled dependency prevents other dependent modules from qualifying. Disabling a module with enabled dependents is refused. Pro-only modules cannot be installed/activated on Lite.
-- Nothing can be loaded directly from an uploaded ZIP. No untrusted CSS is served on the public site yet.
+- Nothing can be loaded directly from an uploaded ZIP. The public `/theme.css` route serves only the selected enabled theme after a fresh trusted-signature, exact-file, edition, capability and dependency check. Theme CSS is deliberately absent from administrator and member control surfaces.
+- A manager with package-management permission can open the **Preview signed theme without activating** link. The GET-only `/admin/theme-preview` page and its authenticated CSS endpoint repeat the signed-byte compatibility check, set private no-store/noindex headers and do not write the registry or select the theme. A failed signature, altered file, incompatible host or missing installed identity returns no preview.
 - Signed update **compatibility preview** is now available in `/admin/packages` and through `PackageStore::previewUpdate()`. Upload a publisher-signed data-only ZIP with the **same installed identifier, type, publisher and paid-product SKU**, a **strictly newer** semantic version, and compatible edition/host/dependencies. The target package must first be disabled; the check reports current/proposed versions but **does not alter package files, registry entries, entitlements or activation**.
-- There is still **no uninstall or executable plugin flow**. The preview is not a permission to copy new ZIP contents into an installed directory. A future updater must repeat every security check under its filesystem update lock and implement interruption recovery. Back up the installation before managing packages.
+- There is still **no general executable plugin flow**. Data-only removal retains the verified signed generation in a private archive and does not cancel billing or purge customer-held evidence. Theme preview is not permission to copy or execute new ZIP contents. Back up the installation before managing packages.
 - A valid publisher signature indicates origin only, **not** that a package is safe or compliant. Future runtime plugins need code audit, isolation, versioned API and a secure update process.
 
 ## Tests
@@ -82,7 +83,7 @@ php tests/run.php
 python3 tests/http_smoke.py
 ```
 
-The lifecycle test uses a generated **temporary RSA test key**, disposable ZIPs and temporary storage; no permanent signing keys are included. It covers signed ZIP verification, invalid signatures, unsigned/altered files, path traversal, edition checks, dependency activation, runtime rechecks, theme switching and key revocation. Real MySQL/cPanel and administrator-facing upload integration tests still require a compatible host.
+The lifecycle test uses a generated **temporary RSA test key**, disposable ZIPs and temporary storage; no permanent signing keys are included. It covers signed ZIP verification, invalid signatures, unsigned/altered files, path traversal, edition checks, dependency activation, runtime rechecks, theme switching and key revocation. Disposable MySQL/MariaDB administrator HTTP and Chromium coverage is included; real Apache/cPanel hosting and independent acceptance still require an owner-approved host.
 
 ## Data-only replacement and rollback (development acceptance)
 
@@ -94,7 +95,7 @@ After previewing a signed ZIP in `/admin/packages`, re-select the identical ZIP 
 
 ### Real HTTP acceptance fixture
 
-The disposable MySQL/MariaDB HTTP suite now exercises the actual multipart administrator upload, read-only preview, exact-archive confirmed update and version-bound rollback routes with ephemeral publisher keys and synthetic text payloads. It checks anonymous, moderator, CSRF, incompatible edition, missing confirmation, changed ZIP and stale/replayed requests; compares installed, retained and restored bytes and registry state. This uses the local PHP server and disposable SQL, not real-host or independent security certification. No executable extensions or crash repair are enabled.
+The disposable MySQL/MariaDB HTTP suite now exercises the actual multipart administrator upload, read-only update preview, exact-archive confirmed update and version-bound rollback routes with ephemeral publisher keys and synthetic text payloads. It also installs a signed CSS theme disabled, previews its exact bytes through authenticated HTML/CSS requests, proves the public theme route stays inactive and the registry stays byte-identical, and proves tampering fails closed. It checks anonymous, moderator, CSRF, incompatible edition, missing confirmation, changed ZIP and stale/replayed requests; compares installed, retained and restored bytes and registry state. This uses the local PHP server and disposable SQL, not real-host or independent security certification. No general executable extensions are enabled.
 
 ### Interrupted data-only transition recovery
 

@@ -1,3 +1,9 @@
+## Signed CSS theme preview handoff — 2026-12-03
+
+Branch `codex/signed-theme-preview-20261203` adds manager-only GET routes `/admin/theme-preview` and `/admin/theme-preview.css`. A disabled or enabled installed theme is previewable only after fresh trusted-signature/all-file verification, exact registry publisher/version matching and current edition/capability/dependency checks. The preview renders the current published home copy when the additive page schema is present and otherwise uses a bounded built-in sample, so a valid upgraded base installation is not blocked before optional page migrations. It shows an explicit private/non-active banner and never calls package state mutation. `Layout` now includes signed theme CSS only for public-site rendering, preventing theme CSS from restyling administrator/member control surfaces. Validate PHP lint/UI/package lifecycle, disposable MySQL/MariaDB authenticated HTTP tamper/nonmutation checks, distribution inventory and exact-head rendered/browser suites. No real cPanel/VPS or independent visual/accessibility/security evidence is claimed; all ten gates remain open.
+
+---
+
 ## Drained systemd unit update handoff — 2026-12-03
 
 Branch `codex/pro-video-systemd-update-20261203` adds `--mode=update` to the packaged deployment command. It refuses missing/linked/unrecognized units or wrong root ownership/mode; requires the timer disabled/inactive, service inactive and a valid requested/quiesced application drain; backs up both originals; validates/reloads exact new bytes; restores originals on any failure; retains/reports the root-only recovery directory if rollback is incomplete; and leaves timer enable/start plus application resume to explicit ordered operator steps. Validate Bash syntax, static contract, `systemd-analyze`, distribution and full Ubuntu acceptance. No real host update is claimed, and all ten gates remain open.

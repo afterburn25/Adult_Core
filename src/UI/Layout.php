@@ -15,14 +15,14 @@ final class Layout
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null): string
+    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null): string
     {
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="theme-color" content="#0b1020">'
             . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
             . '<link rel="stylesheet" href="/assets/style.css">'
-            . '<link rel="stylesheet" href="/theme.css">'
+            . ($themeStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themeStylesheet) . '">')
             . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
@@ -58,7 +58,7 @@ final class Layout
     /**
      * @param list<array<string,mixed>> $menu Published, DB-backed navigation only.
      */
-    public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null, ?string $editorMarkup=null): string
+    public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null, ?string $editorMarkup=null, string $themeStylesheet='/theme.css', string $adminPreviewReturn='/admin/pages', string $adminPreviewLabel='ADMIN PREVIEW — SAVED PAGE'): string
     {
         $siteName = trim($siteName) ?: 'Adult Core';
         $nav = '<a class="' . ($homepage ? 'is-active' : '') . '" href="/"' . ($homepage ? ' aria-current="page"' : '') . '>Home</a>';
@@ -148,15 +148,15 @@ final class Layout
             $layoutPageId=$design['page_visual_id'];
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName, $layoutPageId)
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName, $layoutPageId, $themeStylesheet)
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
             . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
             . '<main id="main-content" tabindex="-1" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
-                . '<strong>ADMIN PREVIEW — SAVED PAGE</strong> · This is not the live website.'
-                . ' Draft pages remain unpublished. <a href="/admin/pages">Return to pages</a></div></div>' : '')
+                . '<strong>' . self::escape($adminPreviewLabel) . '</strong> · This is not the live website.'
+                . ' Preview changes remain unpublished. <a href="' . self::escape($adminPreviewReturn) . '">Return to administration</a></div></div>' : '')
             . ($editorMarkup!==null
                 ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
                 : ($structured!==null

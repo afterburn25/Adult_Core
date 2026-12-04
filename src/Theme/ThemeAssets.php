@@ -31,11 +31,26 @@ final class ThemeAssets
         if (!(new PackageStore($this->root))->isRunnable('theme', $id, $edition, $capabilities)) {
             return null;
         }
+        return $this->readCss($id);
+    }
+
+    /** @param list<string> $capabilities */
+    public function previewCss(string $id, string $edition, array $capabilities): ?string
+    {
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $id) !== 1
+            || !(new PackageStore($this->root))->isPreviewableTheme($id, $edition, $capabilities)) {
+            return null;
+        }
+        return $this->readCss($id);
+    }
+
+    private function readCss(string $id): ?string
+    {
         $cssPath = $this->root . '/storage/packages/themes/' . $id . '/payload/assets/theme.css';
         if (!is_file($cssPath) || is_link($cssPath) || filesize($cssPath) > 262144) {
             return null;
         }
-        // isRunnable performs a fresh signature and all-file integrity check.
+        // The caller performs a fresh signature and all-file integrity check.
         return file_get_contents($cssPath) ?: null;
     }
 }

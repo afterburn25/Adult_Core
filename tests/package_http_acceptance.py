@@ -6,6 +6,7 @@ No persistent publisher keys, real issuer calls, executable code or customer dat
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import re
 import secrets
@@ -37,14 +38,15 @@ def exercise_packages(root, port, opener, req, ensure):
         anchor.write_bytes(public)
         anchor.chmod(0o600)
 
-        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None, guest=False):
+        def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None, guest=False, package_type='module'):
+            payload_path = 'assets/theme.css' if package_type == 'theme' else 'readme.txt'
             manifest = {
                 'id': package_id, 'name': 'HTTP package fixture',
-                'type': 'module', 'publisher': 'http-fixture-publisher',
+                'type': package_type, 'publisher': 'http-fixture-publisher',
                 'version': version, 'minimum_core_version': '0.1.0',
                 'editions': editions or ['lite', 'pro'],
                 'required_capabilities': ['fileinfo'], 'dependencies': dependencies or [],
-                'files': [{'path': 'readme.txt', 'sha256': hashlib.sha256(payload).hexdigest()}],
+                'files': [{'path': payload_path, 'sha256': hashlib.sha256(payload).hexdigest()}],
             }
             if guest:
                 manifest['pro_guest_api'] = 'pro-wasm-boolean-v1'
@@ -115,6 +117,55 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Anonymous signed upload refused without writing package', code in (302, 303, 401, 403) and not installed.exists())
         code, _ = upload({'csrf': 'wrong', 'action': 'install'}, base)
         ensure('Bad upload CSRF refused without writing package', code == 403 and not installed.exists())
+        theme_css = b'.site-frame{--http-theme-preview:verified}'
+        theme = build('1.0.0', theme_css, package_id='http-theme', package_type='theme')
+        theme_path = store / 'themes/http-theme/payload/assets/theme.css'
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, theme)
+        ensure('Signed CSS theme installs disabled through real multipart POST',
+               code == 303 and theme_path.read_bytes() == theme_css
+               and json.loads(registry.read_bytes())['themes']['http-theme']['enabled'] is False)
+        preview_state = registry.read_bytes()
+        code, page = req('/admin/packages')
+        ensure('Package manager links disabled compatible theme to private preview',
+               code == 200 and '/admin/theme-preview?id=http-theme' in page)
+        code, page = req('/admin/theme-preview?id=http-theme')
+        html_preview_ok = (code == 200 and 'PRIVATE SIGNED THEME PREVIEW' in page
+                           and '/admin/theme-preview.css?id=http-theme' in page
+                           and registry.read_bytes() == preview_state)
+        if not html_preview_ok:
+            raise AssertionError('Authenticated HTML theme preview contract failed: '
+                                 f'status={code}, body={page[:500]!r}')
+        ensure('Authenticated HTML theme preview uses isolated signed stylesheet', True)
+        code, css = req('/admin/theme-preview.css?id=http-theme')
+        ensure('Authenticated theme preview serves exact signed CSS without activation',
+               code == 200 and css.encode() == theme_css and registry.read_bytes() == preview_state)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            browser_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': browser_cookies, 'mode': 'theme-preview',
+                                  'theme': 'http-theme'}),
+                text=True, cwd=root, timeout=120, check=True)
+            ensure('Chromium theme preview interaction does not mutate registry',
+                   registry.read_bytes() == preview_state)
+        code, _ = req('/theme.css')
+        ensure('Private preview never activates the public theme route',
+               code == 404 and registry.read_bytes() == preview_state)
+        code, _ = req('/admin/theme-preview?id=http-theme', {})
+        ensure('Theme preview refuses state-changing request methods',
+               code == 405 and registry.read_bytes() == preview_state)
+        theme_path.write_bytes(b'tampered')
+        code, _ = req('/admin/theme-preview.css?id=http-theme')
+        ensure('Real HTTP theme preview fails closed after payload tampering',
+               code == 404 and registry.read_bytes() == preview_state)
+        theme_path.write_bytes(theme_css)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, base)
         ensure('Signed package installs via real multipart POST', code == 303 and (installed / 'payload/readme.txt').read_bytes() == b'original fixture')
         original = registry.read_bytes()

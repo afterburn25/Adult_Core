@@ -4,6 +4,8 @@ This exact source is the private installable beta used to collect commercial acc
 
 The owner-only `Export preserved 1.0.0-beta.1 release` workflow can copy the 16 existing assets from immutable draft release `466750827` into short-lived GitHub Actions artifacts. It pins the exact asset IDs, names, byte sizes, source commit, checksums and detached-signature release set before upload. GitHub requires `contents: write` on its ephemeral workflow token to read an unpublished draft; the workflow issues only GET requests, disables persisted checkout credentials, never rebuilds or resigns the packages, never reads a private signing key, and contains no release mutation or publication step.
 
+Current development after the preserved beta adds a manager-only, GET-only preview for compatible installed publisher-signed CSS themes. Preview repeats package integrity and compatibility checks and never enables or selects the theme; signed theme CSS remains limited to public-site rendering and cannot restyle administrator or member control surfaces. This is repository implementation and synthetic acceptance only—not real cPanel/VPS evidence or Gate 8 closure.
+
 ---
 
 ## Signed ten-gate commercial acceptance set — development

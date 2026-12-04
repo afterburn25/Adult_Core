@@ -76,8 +76,15 @@ try {
     }
     await send('Page.enable');
     await send('Network.enable');
-    await visit('/members/creator','/members/login');
-    check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
+    if(input.mode==='theme-preview'){
+        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid synthetic theme fixture');
+        await visit('/admin/theme-preview?id='+encodeURIComponent(input.theme),'/admin/login');
+        check(await evaluate('!document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW")'),
+            'Anonymous theme preview refused');
+    }else{
+        await visit('/members/creator','/members/login');
+        check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
+    }
     for(const cookie of input.cookies){
         if(!/^[A-Za-z0-9_-]+$/.test(cookie.name)||typeof cookie.value!=='string'||typeof cookie.path!=='string')
             throw Error('Malformed fixture cookie');
@@ -153,6 +160,25 @@ try {
         checks+=2;
         await send('Fetch.disable');
         console.log('Gate 8 installed Pro Chromium HLS live consent revocation: '+checks+' checks.');
+    }else if(input.mode==='theme-preview'){
+        await visit('/admin/packages');
+        const previewHref='/admin/theme-preview?id='+encodeURIComponent(input.theme);
+        check(await evaluate(`!!document.querySelector('a[href=${JSON.stringify(previewHref)}]')`),
+            'Compatible signed theme exposes preview action');
+        await evaluate(`document.querySelector('a[href=${JSON.stringify(previewHref)}]').click()`);
+        await until(async()=>{
+            try{return await evaluate('location.pathname==="/admin/theme-preview" && new URL(location.href).searchParams.get("id")==='+JSON.stringify(input.theme)+' && document.readyState==="complete"');}
+            catch{return false;}
+        },'Theme preview link did not open');
+        check(await evaluate('document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW — NOT ACTIVE")'),
+            'Browser visibly identifies private non-active preview');
+        check(await evaluate(`document.querySelector('link[rel="stylesheet"][href=${JSON.stringify('/admin/theme-preview.css?id='+input.theme)}]')!==null`),
+            'Preview document binds isolated authenticated CSS');
+        await until(async()=>await evaluate(`getComputedStyle(document.querySelector('.site-frame')).getPropertyValue('--http-theme-preview').trim()==='verified'`),
+            'Signed preview CSS did not apply');
+        check(await evaluate(`document.querySelector('a[href="/admin/packages"]')!==null`),
+            'Preview offers return to package manager');
+        console.log('Gate 8 disposable signed-theme preview: '+checks+' checks.');
     }else if(input.mode==='image-editor'){
         if(!/^[1-9][0-9]{0,15}$/.test(input.assetId))throw Error('Missing disposable image ID');
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});

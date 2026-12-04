@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageVerifier;
+use AdultCore\Theme\ThemeAssets;
 
 $passed = 0;
 $failed = [];
@@ -914,11 +915,20 @@ try {
     $themeZip = $fixtureDir . '/midnight-theme.zip';
     packageFixture($themeZip, manifestFixture('midnight-theme', 'theme'), ['assets/theme.css' => '.theme{color:white}'], $privateKey);
     $store->install($themeZip, 'lite', $caps);
+    $themeAssets = new ThemeAssets($root);
+    verifyPackageTest('Disabled signed theme is privately previewable',
+        $store->isPreviewableTheme('midnight-theme', 'lite', $caps)
+        && $themeAssets->previewCss('midnight-theme', 'lite', $caps) === '.theme{color:white}');
+    verifyPackageTest('Preview does not activate a disabled signed theme',
+        $themeAssets->css('lite', $caps) === null);
     $store->changeStatus('theme', 'midnight-theme', true, 'lite', $caps);
     verifyPackageTest('Theme selection state works', $store->isRunnable('theme', 'midnight-theme', 'lite', $caps));
     $theme2 = $fixtureDir . '/sunset-theme.zip';
     packageFixture($theme2, manifestFixture('sunset-theme', 'theme'), ['assets/theme.css' => '.theme{color:orange}'], $privateKey);
     $store->install($theme2, 'lite', $caps);
+    verifyPackageTest('Second disabled theme previews without changing live selection',
+        $themeAssets->previewCss('sunset-theme', 'lite', $caps) === '.theme{color:orange}'
+        && $themeAssets->css('lite', $caps) === '.theme{color:white}');
     $store->changeStatus('theme', 'sunset-theme', true, 'lite', $caps);
     verifyPackageTest('Selecting next theme disables previous one', !$store->isRunnable('theme', 'midnight-theme', 'lite', $caps));
     verifyPackageTest('New theme selected', $store->isRunnable('theme', 'sunset-theme', 'lite', $caps));
@@ -950,6 +960,9 @@ try {
     // modules must never be trusted without integrity and compatibility checks.
     file_put_contents($root . '/storage/packages/themes/sunset-theme/payload/assets/theme.css', 'evil');
     verifyPackageTest('Tampered enabled theme no longer runnable', !$store->isRunnable('theme', 'sunset-theme', 'lite', $caps));
+    verifyPackageTest('Tampered theme is never privately previewable',
+        !$store->isPreviewableTheme('sunset-theme', 'lite', $caps)
+        && $themeAssets->previewCss('sunset-theme', 'lite', $caps) === null);
     file_put_contents($root . '/storage/packages/themes/sunset-theme/payload/extra.txt', 'unsigned');
     expectRefusal('Unexpected installed files are rejected', fn () => $verifier->verifyInstalled($root . '/storage/packages/themes/sunset-theme'));
 
