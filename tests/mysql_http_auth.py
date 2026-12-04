@@ -412,14 +412,13 @@ def main():
                 return make_req
             staff_req=make_staff_browser()
             stale_staff_req=make_staff_browser()
-            for browser_req in (staff_req,stale_staff_req):
-                code, login_form=browser_req('/admin/login')
-                csrf_match=re.search(r'name="csrf" value="([a-f0-9]{64})"',login_form)
-                ensure('Staff session has independent login CSRF',code == 200 and csrf_match is not None)
-                code, _=browser_req('/admin/login',{
-                    'csrf':csrf_match.group(1),'email':new_staff_email,
-                    'password':initial_staff_password})
-                ensure('Owner-created moderator signs into restricted workspace',code == 303)
+            code, login_form=staff_req('/admin/login')
+            csrf_match=re.search(r'name="csrf" value="([a-f0-9]{64})"',login_form)
+            ensure('Staff session has independent login CSRF',code == 200 and csrf_match is not None)
+            code, _=staff_req('/admin/login',{
+                'csrf':csrf_match.group(1),'email':new_staff_email,
+                'password':initial_staff_password})
+            ensure('Owner-created moderator signs into restricted workspace',code == 303)
             code, staff_queue=staff_req('/admin/moderation')
             ensure('Temporary moderator credentials require personal rotation before review',code == 302)
             code, first_security=staff_req('/admin/security')
@@ -2315,6 +2314,15 @@ def main():
             ensure('Password sign in resumes only after verified MFA disable',code==303)
             code, dashboard=req('/admin')
             ensure('Dashboard recovered after disabling MFA',code==200)
+            stale_owner_req=make_staff_browser()
+            code, stale_owner_login=stale_owner_req('/admin/login')
+            stale_owner_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',stale_owner_login)
+            ensure('Second owner browser gets an independent login session',
+                   code==200 and stale_owner_csrf is not None)
+            code, _=stale_owner_req('/admin/login',{
+                'csrf':stale_owner_csrf.group(1),'email':'owner@example.test',
+                'password':'strong-example-admin-password'})
+            ensure('Second owner browser signs in before password rotation',code==303)
 
             # End-to-end navigation of >50 pages using the actual authenticated
             # owner UI; no fixture draft is published or available publicly.
@@ -2911,16 +2919,10 @@ def main():
             code, public_history=req('/p/long-history-fixture')
             ensure('Restored old draft is never public',code==404)
 
-            # The copied persistent cookie models an idle second owner browser.
-            # It must work before rotation and fail immediately afterwards.
-            try:
-                stale_owner_response=restart_browser.open(
-                    f'http://127.0.0.1:{port}/admin',timeout=HTTP_TIMEOUT)
-            except urllib.error.HTTPError as err:
-                stale_owner_response=err
-            with stale_owner_response:
-                ensure('Idle second administrator browser is active before password rotation',
-                       stale_owner_response.status==200)
+            # The independently authenticated owner browser remained idle. It
+            # must work before rotation and fail immediately afterwards.
+            code, _=stale_owner_req('/admin')
+            ensure('Idle second administrator browser is active before password rotation',code==200)
             code, owner_security=req('/admin/security')
             owner_change_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_security)
             ensure('Owner sees installed password rotation with confirmation',
@@ -2942,14 +2944,8 @@ def main():
             ensure('Owner rotates own password and is signed out',code==303)
             code, _=req('/admin')
             ensure('Password rotation invalidates initiating administrator session',code==302)
-            try:
-                stale_owner_response=restart_browser.open(
-                    f'http://127.0.0.1:{port}/admin',timeout=HTTP_TIMEOUT)
-            except urllib.error.HTTPError as err:
-                stale_owner_response=err
-            with stale_owner_response:
-                ensure('Password rotation invalidates idle administrator browser session',
-                       stale_owner_response.status==302)
+            code, _=stale_owner_req('/admin')
+            ensure('Password rotation invalidates idle administrator browser session',code==302)
             code, owner_login=req('/admin/login')
             owner_login_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',owner_login)
             ensure('Rotated owner receives a fresh login form',code==200 and owner_login_csrf is not None)
