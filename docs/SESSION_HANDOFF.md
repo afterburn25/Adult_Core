@@ -1,3 +1,9 @@
+## 1.0.0-beta.3 release-preparation handoff — 2026-12-04
+
+Branch `release/beta3-private-staging` advances `VERSION` and the owner-only draft workflow to `1.0.0-beta.3`, adds exact beta.3 release/install/upgrade documents and binds those documents plus `ThemeStarterLayouts` into distribution/release-set checks. It must merge only after the beta.3 feature PR and green exact-main evidence. Dispatch only from the resulting accepted exact main commit; the workflow creates a new commit-qualified unpublished prerelease draft, retrieves and reauthenticates all 16 assets and publishes three private Actions artifacts. Do not overwrite beta.1 or beta.2. This does not provide real hosting or gate acceptance.
+
+---
+
 ## Beta.3 builder/theme handoff — 2026-12-04
 
 Branch `feat/beta3-builder-themes` adds `ThemeStarterLayouts` and four image-free professional layouts paired one-to-one with the unchanged built-in theme IDs. The authenticated homepage/page builder renders a responsive starter gallery; browser loading requires replacement confirmation, records undo, pauses autosave and remains an unsaved private draft. Focused design/UI/Chrome tests pass locally. The installed disposable Chromium editor fixture now asserts the four real cards and writes a private screenshot artifact when Actions provides an evidence directory. Full Linux/MySQL/MariaDB Actions, review/merge and real-host acceptance remain pending; the Windows core suite is blocked by its symlink fixture. No gate is closed.

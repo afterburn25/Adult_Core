@@ -116,13 +116,13 @@ try {
         'src/Verification/VerificationRegistry.php','src/Support/ExternalIntegrationHealth.php','src/Verification/PerformerConsentScopeSchema.php',
         'src/Verification/PerformerConsentScope.php','docs/PERFORMER_CONSENT_SCOPE.md','src/Installer/InstallService.php',
         'scripts/internal/run-disposable-migration-protocol.php',
-        'src/Capability/PublicRootSafety.php','public/.htaccess',
+        'src/Capability/PublicRootSafety.php','src/Design/ThemeStarterLayouts.php','public/.htaccess',
         'docs/WORKSTREAM_ACCEPTANCE.md','docs/COMMERCIAL_ACCEPTANCE_SET.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
         'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md','docs/RELEASE_NOTES_1.0_RC.md',
-        'docs/RELEASE_NOTES_1.0.0-BETA.2.md','docs/STAGING_INSTALL_1.0.0-BETA.2.md',
-        'docs/STAGING_UPGRADE_1.0.0-BETA.2.md',
+        'docs/RELEASE_NOTES_1.0.0-BETA.3.md','docs/STAGING_INSTALL_1.0.0-BETA.3.md',
+        'docs/STAGING_UPGRADE_1.0.0-BETA.3.md',
         'SOURCE_COMMIT','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);

@@ -1,3 +1,9 @@
+## 1.0.0-beta.3 coordinated private staging — release preparation
+
+After the beta.3 builder/theme change is accepted on exact main, build a new signed universal installation ZIP and authenticated runtime-only upgrade ZIP. The owner-only workflow must keep the GitHub draft unpublished, fetch back and verify every asset and export the full, upgrade and verification sets through finite-retention Actions artifacts. Preserve beta.1 and beta.2 bytes and draft identities. Packaging is candidate custody only; real Lite/Pro hosting, browser/accessibility, provider, security, legal and operations acceptance remains required and all ten gates stay OPEN.
+
+---
+
 ## Website builder and professional themes — beta.3 development
 
 The mature private visual builder now includes four professional starter layouts aligned with the four existing audited theme identities. Focused PHP and Chrome interaction checks pass locally, and the disposable installed Chromium route now verifies the real authenticated gallery and captures private screenshot evidence. Qualifying beta.3 still requires PR review/merge, exact-main Linux/MySQL/MariaDB/browser Actions, real applicable hosting/browser/accessibility acceptance and signed web install/upgrade packages. All ten commercial gates remain OPEN.

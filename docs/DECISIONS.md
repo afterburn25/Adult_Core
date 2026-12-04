@@ -1,3 +1,9 @@
+## Decision: beta.3 receives a new signed release identity — 2026-12-04
+
+The builder/theme increment changes installed runtime bytes and therefore cannot be attached to, substituted for or rebuilt as beta.2. Beta.3 uses a new version, exact-main commit, commit-qualified unpublished draft, signed install/upgrade manifests, aggregate release-set signature and Actions artifact IDs. Beta.1 and beta.2 remain historical immutable evidence. Package assembly still records the exact ten-open-gate matrix and false owner/publication/production authorization; a successful build is custody evidence, not real-host or commercial acceptance.
+
+---
+
 ## Decision: starter layouts are private canvas data, not theme activation — 2026-12-04
 
 The builder already supports advanced layout editing, so professional starting points should reuse its canonical validated document rather than introduce templates that execute code or bypass publication. Each starter is fixed image-free layout data mapped to one existing theme identity. Loading requires confirmation, stays on the unsaved private canvas, participates in undo and pauses autosave for deliberate review. It does not select the paired theme, save, publish or grant decorative/content-media approval. Server-side layout validation remains authoritative when the owner later saves. Installed screenshot evidence uses only the disposable authenticated fixture; it is not real-host or independent acceptance, and all gates remain open.
