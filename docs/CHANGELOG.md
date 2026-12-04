@@ -1,3 +1,12 @@
+## 1.0.0-beta.11 consolidated private staging preparation — 2026-12-04
+
+- Advanced the private staging identity from preserved beta.7 to beta.11 on exact integrated main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`.
+- Bound the merged Design Studio layers, Professional Theme marketplace, read-only content operations and disabled membership-plan draft wizard into one truthful candidate; no separate beta.8–beta.10 package is claimed.
+- Added beta.11 installation, beta.7-to-beta.11 upgrade and release instructions to the signed release set and sanitized customer-package contract.
+- Retained the owner-only exact-main dispatch, private draft, nonreplacement, fetch-back, detached-signature and three-artifact export controls. All ten commercial gates remain open.
+
+---
+
 ## Guided membership creation wizard — 2026-12-04
 
 - Added a responsive four-step administrator wizard for plan identity, benefits, price/duration, renewal behavior and final safe-state review.

@@ -1,3 +1,11 @@
+## Adult Core 1.0.0-beta.11 private staging candidate
+
+This exact source consolidates the qualified beta.8 Design Studio layers, beta.9 Professional Theme catalog, beta.10 read-only content operations and beta.11 disabled membership-plan draft wizard. It is a private staging candidate, not a public stable release. It closes none of the ten commercial gates and authorizes no production deployment, live payment, customer communication, provider operation or adult-content publication. Use the [beta.11 release notes](docs/RELEASE_NOTES_1.0.0-BETA.11.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.11.md), and [beta.7-to-beta.11 staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.11.md).
+
+The merged increments passed exact-head Linux, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive-rendering and S3 protocol checks. Those are hosted CI and disposable installed-application results—not owner cPanel/VPS, external-provider, legal, accessibility or independent-security acceptance. Earlier signed staging packages remain immutable and preserved.
+
+---
+
 ## Guided membership plan drafts — beta.11 development
 
 The owner/admin membership catalog now includes a four-step wizard for plan basics, benefits, pricing/duration and renewal behavior. It persists a bounded provider-neutral plan draft in the installed database and creates its tier with access disabled. The wizard does not create checkout, record payment, activate a tier, grant entitlement or change existing members. Only content explicitly assigned to the tier can later be considered, and every existing age, performer-consent, moderation, provider-billing and per-request authorization check still applies. Free, monthly, annual and fixed-duration configurations are supported as staging metadata; customer-authorized recurring billing remains unavailable until an approved processor and genuine acceptance exist.
@@ -435,7 +443,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current staging version: `1.0.0-beta.7` (not a public stable or production release).** The beta is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current staging candidate version: `1.0.0-beta.11` (not a public stable or production release).** The candidate is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 

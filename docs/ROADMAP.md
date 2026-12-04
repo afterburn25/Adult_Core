@@ -1,3 +1,9 @@
+## 1.0.0-beta.11 consolidated package — release preparation
+
+Build one beta.11 private candidate from exact accepted main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`, which contains merged PRs #271, #274, #273 and #272. Require the sanitized universal web-install ZIP, authenticated runtime-only beta.7-to-beta.11 upgrade, signed manifests/release set, checksums, private Actions exports and byte-for-byte draft fetch-back. Preserve beta.7 and all earlier signed drafts. Real Lite cPanel and Pro VPS installation/upgrade persistence, external provider acceptance, manual accessibility/cross-browser review and independent security/legal review remain required; all ten gates stay OPEN.
+
+---
+
 ## 1.0.0-beta.11 membership monetization — guided plan increment
 
 Branch `feat/beta11-membership-wizard` extends the existing inactive tier catalog with a four-step plan-creation workflow and versioned provider-neutral plan drafts stored in the installed database. It supports bounded benefits plus free, monthly, annual and fixed-duration display configuration while creating every new tier disabled. It intentionally adds no checkout, payment confirmation, entitlement mutation, member assignment, cancellation or provider claim. Focused PHP/JS checks pass locally; disposable MySQL/MariaDB installed HTTP and authenticated Chromium evidence, complete Actions, review and merge remain required. Provider-approved checkout, promotions, purchases, bundles, gifts, trials, reconciliation and commercial Gate 4 remain open.
