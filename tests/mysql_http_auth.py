@@ -2325,6 +2325,14 @@ def main():
             restored_challenge_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',restored_challenge)
             code, _=req('/admin/mfa',{'csrf':restored_challenge_csrf.group(1),'factor':codes[7]})
             ensure('Restored fixture credential remains protected by enrolled MFA',code==303)
+            # This single long-lived browser suite deliberately performs more
+            # successful administrator logins than a normal 15-minute user
+            # journey. Isolate the completed recovery scenario from later
+            # independent session-revocation cases without changing product
+            # limits or deleting any non-test state.
+            for rate_file in (root/'storage').glob('.admin-login-*'):
+                if rate_file.is_file() or rate_file.is_symlink():
+                    rate_file.unlink()
             code, dashboard = req('/admin')
             ensure('Fully verified session retains dashboard access',code==200)
             logout_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"',dashboard).group(1)
