@@ -15,7 +15,8 @@
     let drag=null, preview=false, inlinePreview=false, expanded=false;
     let viewport='desktop', selectedCanvasImage=null, selectedPageNode=null, copiedWidget=null, canvasZoom=100;
     let gridStep=0,smartSnap=false,showRulers=false,selectedLayerWidget=null;
-    const pointerLocked=new WeakSet(),pageLayerButtons=new WeakMap();
+    const pointerLocked=new WeakSet();
+    let pageLayerButtons=new WeakMap();
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
@@ -217,6 +218,9 @@
         node.dataset.pageLayerSelected='true';node.tabIndex=-1;
     }
     function renderPageLayers(){
+        // Rebuild the transient item-to-control lookup with the navigator so
+        // long-lived draft objects never retain buttons detached by a render.
+        pageLayerButtons=new WeakMap();
         pageLayers.replaceChildren();
         pageLayers.hidden=preview&&!inlinePreview;
         if(pageLayers.hidden)return;
@@ -231,7 +235,7 @@
                 requestAnimationFrame(()=>canvas.querySelector('[data-page-layer-selected="true"]')?.scrollIntoView({block:'center',inline:'nearest'}));
             });
             choose.classList.add('visual-page-layer-button');choose.dataset.pageLayerKind=kind;
-            choose.setAttribute('role','treeitem');choose.setAttribute('aria-pressed',String(selectedPageNode===item));
+            choose.setAttribute('role','treeitem');choose.setAttribute('aria-selected',String(selectedPageNode===item));
             pageLayerButtons.set(item,choose);
             entry.append(choose);
             if(children){const branch=el('ol',null);branch.setAttribute('role','group');children(branch);entry.append(branch);}

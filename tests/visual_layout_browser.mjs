@@ -43,7 +43,8 @@ try {
             &&document.querySelectorAll('[data-page-layer-kind="widget"]').length===1,'document-wide layer tree mirrors layout hierarchy');
         click('[data-page-layer-kind="widget"]');
         check(q('[data-page-inspector]')?.textContent.includes('Changed text')
-            &&q('[data-page-layer-selected="true"]'),'layer selection opens contextual properties and outlines canvas target');
+            &&q('[data-page-layer-kind="widget"][aria-selected="true"]')
+            &&q('[data-page-layer-selected="true"]'),'tree selection opens contextual properties and outlines canvas target');
         check(document.documentElement.scrollWidth<=innerWidth+1,'layer workspace fits current viewport');
         click('[data-inline-preview]');
         check(q('[data-page-inspector]')&&q('.visual-inline-edit [data-page-layer-selected="true"]'),'layer selection remains contextual in direct canvas editing');
