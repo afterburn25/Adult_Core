@@ -39,6 +39,7 @@ try {
     $token=str_repeat('a',64);
     if (!EmailDelivery::send('member@example.test',$token,$config)
         || !EmailDelivery::sendPasswordReset('member@example.test',str_repeat('b',64),$config)
+        || !EmailDelivery::sendAdminPasswordReset('owner@example.test',str_repeat('c',64),$config)
         || !(new SmtpTransport($config))->send('owner@example.test','Dot stuffing fixture',
             ".first line\nnormal line\n..already dotted\n")) {
         throw new RuntimeException('SMTP fixture did not accept all messages.');

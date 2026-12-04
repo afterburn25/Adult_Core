@@ -9,6 +9,7 @@ use AdultCore\Installer\InstallationGate;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Auth\AdminMfaSchema;
 use AdultCore\Auth\StaffSchema;
+use AdultCore\Auth\StaffPasswordRecoverySchema;
 use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Website\SiteSchema;
@@ -115,6 +116,7 @@ final class SiteHealth
             VerificationSchema::VERSION,
             PerformerConsentScopeSchema::VERSION,
             BillingSchema::VERSION,
+            StaffPasswordRecoverySchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);

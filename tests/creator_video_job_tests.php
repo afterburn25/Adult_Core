@@ -64,7 +64,7 @@ $ok(str_contains($queue,"'creator_video_job_queued'")
     'queue audit truthfully records only private claim eligibility');
 $ok(str_contains($setup,'CreatorVideoJobSchema::migrate($pdo)')
     &&str_contains($health,'CreatorVideoJobSchema::VERSION')
-    &&($contract['revision']??null)===14
+    &&($contract['revision']??null)===15
     &&($contract['declared_migrations'][4]??null)===CreatorVideoJobSchema::VERSION,
     'setup, health and signed append-only database contract include m27');
 

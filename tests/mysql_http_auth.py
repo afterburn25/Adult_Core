@@ -2263,6 +2263,68 @@ def main():
             codes = pre.group(1).splitlines() if pre else []
             ensure('MFA enrollment confirms and displays ten one-time recovery codes',code==200 and len(codes)==10)
             ensure('MFA page does not expose plaintext secret after activation',secret_match.group(1) not in recovery_page)
+            recovery_req=make_staff_browser()
+            code, recovery_form=recovery_req('/admin/recover')
+            recovery_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',recovery_form)
+            ensure('Anonymous privileged recovery form states its two-proof boundary',
+                   code==200 and recovery_csrf is not None
+                   and 'Email alone cannot reset a privileged credential' in recovery_form)
+            before_recovery_mail=len(smtp_state.messages)
+            code, neutral_unknown=recovery_req('/admin/recover',{
+                'csrf':recovery_csrf.group(1),'email':'unknown-privileged@example.test'})
+            ensure('Unknown privileged recovery request is neutral',
+                   code==200 and 'If that address belongs' in neutral_unknown)
+            code, neutral_known=recovery_req('/admin/recover',{
+                'csrf':recovery_csrf.group(1),'email':'owner@example.test'})
+            ensure('Eligible privileged recovery request remains neutral',
+                   code==200 and 'If that address belongs' in neutral_known)
+            recovery_mail=wait_for_email('/admin/recover/reset?token=',before_recovery_mail)
+            recovery_token_match=re.search(r'/admin/recover/reset\?token=([a-f0-9]{64})',recovery_mail)
+            ensure('Installed SMTP carries a fixed-origin privileged recovery link',
+                   recovery_token_match is not None
+                   and 'existing authenticator or an unused MFA recovery code' in recovery_mail)
+            recovery_token=recovery_token_match.group(1)
+            code, reset_form=recovery_req('/admin/recover/reset?token='+recovery_token)
+            reset_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',reset_form)
+            ensure('Privileged recovery link is a non-consuming reset form',
+                   code==200 and reset_csrf is not None)
+            recovered_password='owner-recovered-example-password'
+            code, refused_reset=recovery_req('/admin/recover/reset',{
+                'csrf':reset_csrf.group(1),'token':recovery_token,'factor':'000000',
+                'new_password':recovered_password,'confirm_password':recovered_password})
+            ensure('Email link without valid MFA cannot reset privileged credentials',
+                   code==422 and 'invalid or expired' in refused_reset)
+            code, _=recovery_req('/admin/recover/reset',{
+                'csrf':reset_csrf.group(1),'token':recovery_token,'factor':codes[9],
+                'new_password':recovered_password,'confirm_password':recovered_password})
+            ensure('Email link plus unused MFA recovery code resets the password',code==303)
+            code, _=req('/admin')
+            ensure('Privileged recovery revokes an already authenticated browser',code==302)
+            code, recovered_login=req('/admin/login')
+            recovered_login_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',recovered_login)
+            code, _=req('/admin/login',{
+                'csrf':recovered_login_csrf.group(1),'email':'owner@example.test',
+                'password':recovered_password})
+            ensure('Recovered credential reaches only the MFA challenge',code==303)
+            code, recovered_challenge=req('/admin/mfa')
+            recovered_challenge_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',recovered_challenge)
+            code, _=req('/admin/mfa',{'csrf':recovered_challenge_csrf.group(1),'factor':codes[8]})
+            ensure('Recovered account still requires its enrolled MFA',code==303)
+            code, recovered_security=req('/admin/security')
+            recovered_security_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',recovered_security)
+            code, _=req('/admin/security',{
+                'csrf':recovered_security_csrf.group(1),'action':'change_password',
+                'password':recovered_password,'new_password':'strong-example-admin-password',
+                'confirm_password':'strong-example-admin-password'})
+            ensure('Known-password rotation restores the disposable owner credential',code==303)
+            code, restored_login=req('/admin/login')
+            restored_login_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',restored_login)
+            req('/admin/login',{'csrf':restored_login_csrf.group(1),
+                'email':'owner@example.test','password':'strong-example-admin-password'})
+            code, restored_challenge=req('/admin/mfa')
+            restored_challenge_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',restored_challenge)
+            code, _=req('/admin/mfa',{'csrf':restored_challenge_csrf.group(1),'factor':codes[7]})
+            ensure('Restored fixture credential remains protected by enrolled MFA',code==303)
             code, dashboard = req('/admin')
             ensure('Fully verified session retains dashboard access',code==200)
             logout_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"',dashboard).group(1)
@@ -2299,7 +2361,7 @@ def main():
             ensure('Different unused recovery code signs in',code==303)
             code, security=req('/admin/security')
             security_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',security).group(1)
-            ensure('Recovery use is reported without exposing codes',code==200 and 'Remaining recovery codes:</strong> 8' in security)
+            ensure('Recovery use is reported without exposing codes',code==200 and 'Remaining recovery codes:</strong> 5' in security)
             code, _=req('/admin/security',{'csrf':security_csrf,'action':'disable','password':'wrong-password','factor':codes[2]})
             ensure('MFA cannot be disabled with wrong password',code==422)
             code, _=req('/admin/security',{'csrf':security_csrf,'action':'disable','password':'strong-example-admin-password','factor':codes[2]})

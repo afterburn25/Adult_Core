@@ -22,6 +22,7 @@ final class ReleaseSetManifest
         'docs/CAJUN_WEB_PRO_LICENSING.md',
         'docs/CWP_CATALOG_SETUP.md',
         'docs/ADMIN_GUIDE.md',
+        'docs/PRIVILEGED_PASSWORD_RECOVERY.md',
         'docs/MEMBER_GUIDE.md',
         'docs/BACKUP_OPERATIONS.md',
         'docs/PORTABLE_BACKUP_RECOVERY.md',

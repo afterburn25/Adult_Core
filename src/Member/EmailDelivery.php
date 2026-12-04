@@ -133,6 +133,18 @@ final class EmailDelivery
             ."\n\nThe link expires after 30 minutes. If you did not request it, ignore this message.\n",$config);
     }
 
+    /** Privileged reset still requires the account's pre-enrolled MFA proof. */
+    public static function sendAdminPasswordReset(string $recipient,string $token,array $config):bool
+    {
+        self::validateConfig($config);
+        if (filter_var($recipient,FILTER_VALIDATE_EMAIL)===false || preg_match('/[\r\n]/',$recipient)
+            || !preg_match('/^[a-f0-9]{64}$/D',$token)) throw new RuntimeException('Invalid email delivery request.');
+        $url=$config['base_url'].'/admin/recover/reset?token='.$token;
+        return self::deliver($recipient,'Administrator password recovery',
+            "A privileged password recovery was requested. Open this one-time link:\n\n".$url
+            ."\n\nThe link expires after 30 minutes and cannot reset the password without the account's existing authenticator or an unused MFA recovery code. If you did not request it, ignore this message.\n",$config);
+    }
+
     public static function send(string $recipient, string $token, array $config): bool
     {
         self::validateConfig($config);

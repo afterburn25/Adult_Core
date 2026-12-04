@@ -94,45 +94,57 @@ final class AdminMfa
         }
         $this->pdo->beginTransaction();
         try {
-            $q = $this->pdo->prepare('SELECT secret_box,recovery_hashes,last_counter FROM ac_admin_mfa WHERE user_id=? FOR UPDATE');
-            $q->execute([$userId]);
-            $row = $q->fetch(PDO::FETCH_ASSOC);
-            if (!is_array($row)) {
-                $this->pdo->rollBack();
-                return false;
-            }
-            $changes = false;
-            $lastCounter = (int)$row['last_counter'];
-            $hashes = json_decode((string)$row['recovery_hashes'], true, 32, JSON_THROW_ON_ERROR);
-            if (!is_array($hashes) || !array_is_list($hashes)) {
-                throw new RuntimeException('MFA recovery state is damaged.');
-            }
-            if (preg_match('/^[0-9]{6}$/D', $factor) === 1) {
-                $matched = Totp::verify($this->decrypt((string)$row['secret_box']), $factor, $lastCounter, $at);
-                if ($matched !== null) {
-                    $lastCounter = $matched;
-                    $changes = true;
-                }
-            } elseif (preg_match('/^[a-fA-F0-9]{16}$/D', $factor) === 1) {
-                $digest = $this->recoveryDigest(strtoupper($factor));
-                foreach ($hashes as $i => $hash) {
-                    if (is_string($hash) && hash_equals($hash, $digest)) {
-                        array_splice($hashes, $i, 1);
-                        $changes = true;
-                        break;
-                    }
-                }
-            }
-            if ($changes) {
-                $update = $this->pdo->prepare('UPDATE ac_admin_mfa SET last_counter=?,recovery_hashes=? WHERE user_id=?');
-                $update->execute([$lastCounter,json_encode($hashes, JSON_THROW_ON_ERROR),$userId]);
-            }
+            $changes=$this->consumeLocked($userId,$factor,$at);
             $this->pdo->commit();
             return $changes;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Consume a factor inside the caller's existing transaction. This lets a
+     * password recovery roll back the one-time proof if credential mutation
+     * or audit persistence fails; callers cannot use it outside a transaction.
+     */
+    public function consumeInCurrentTransaction(int $userId,string $factor,?int $at=null):bool
+    {
+        if (!$this->pdo->inTransaction()) {
+            throw new RuntimeException('MFA proof requires an active credential transaction.');
+        }
+        if (!$this->ready() || $userId<1 || strlen($factor)>64) return false;
+        return $this->consumeLocked($userId,$factor,$at);
+    }
+
+    private function consumeLocked(int $userId,string $factor,?int $at):bool
+    {
+        $q=$this->pdo->prepare('SELECT secret_box,recovery_hashes,last_counter FROM ac_admin_mfa WHERE user_id=? FOR UPDATE');
+        $q->execute([$userId]);
+        $row=$q->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) return false;
+        $changes=false;
+        $lastCounter=(int)$row['last_counter'];
+        $hashes=json_decode((string)$row['recovery_hashes'],true,32,JSON_THROW_ON_ERROR);
+        if (!is_array($hashes) || !array_is_list($hashes)) {
+            throw new RuntimeException('MFA recovery state is damaged.');
+        }
+        if (preg_match('/^[0-9]{6}$/D',$factor)===1) {
+            $matched=Totp::verify($this->decrypt((string)$row['secret_box']),$factor,$lastCounter,$at);
+            if ($matched!==null) { $lastCounter=$matched;$changes=true; }
+        } elseif (preg_match('/^[a-fA-F0-9]{16}$/D',$factor)===1) {
+            $digest=$this->recoveryDigest(strtoupper($factor));
+            foreach ($hashes as $i=>$stored) {
+                if (is_string($stored) && hash_equals($stored,$digest)) {
+                    array_splice($hashes,$i,1);$changes=true;break;
+                }
+            }
+        }
+        if ($changes) {
+            $update=$this->pdo->prepare('UPDATE ac_admin_mfa SET last_counter=?,recovery_hashes=? WHERE user_id=?');
+            $update->execute([$lastCounter,json_encode($hashes,JSON_THROW_ON_ERROR),$userId]);
+        }
+        return $changes;
     }
 
     public function disable(int $userId): void

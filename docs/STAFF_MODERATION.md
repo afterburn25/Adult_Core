@@ -22,6 +22,8 @@ A signed-in owner/administrator with `members.manage` opens `/admin/staff` over 
 
 The manager's account list shows each moderator's **Enrolled** or **Not enrolled** authenticator status without exposing MFA setup keys, TOTP codes or recovery credentials. This is a readiness indicator, not verification of the person's identity.
 
+After enrollment, a moderator who forgets the password may use `/admin/recover` only with both the emailed link and the authenticator or one unused recovery code. Recovery revokes all privileged sessions and writes a private audit. A moderator with no pre-enrolled MFA cannot use email recovery; the manager must follow the existing suspension/restoration procedure. See [Privileged password recovery](PRIVILEGED_PASSWORD_RECOVERY.md).
+
 The moderator's menu contains **Moderation**, **Account security** and **Sign out** only. The route layer independently denies licensing, modules, public-page editing, edition upgrade, tier management and other manager-only areas.
 
 ## Suspend and restore

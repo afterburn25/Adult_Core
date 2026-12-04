@@ -29,6 +29,8 @@ use AdultCore\Release\SourceMaintenanceDatabaseEvidence;
 use AdultCore\Auth\AdminAccounts;
 use AdultCore\Auth\StaffSchema;
 use AdultCore\Auth\StaffRepository;
+use AdultCore\Auth\StaffPasswordRecovery;
+use AdultCore\Auth\StaffPasswordRecoverySchema;
 use AdultCore\Installer\InstallService;
 use AdultCore\Installer\InstallInput;
 use AdultCore\Installer\InstallationGate;
@@ -1281,6 +1283,57 @@ try {
             ('ac_billing_events','ac_purchase_intents','ac_payment_identities','ac_billing_subscriptions',
              'ac_billing_subscription_periods','ac_subscription_cancellation_requests','ac_cancellation_dispatch')")->fetchColumn()!==7)
         throw new RuntimeException('Verified billing lifecycle storage was not installed idempotently.');
+    StaffPasswordRecoverySchema::migrate($pdo);
+    StaffPasswordRecoverySchema::migrate($pdo);
+    if (!StaffPasswordRecoverySchema::installed($pdo)
+        || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='ac_staff_password_resets'")->fetchColumn()!==1) {
+        throw new RuntimeException('MFA-bound privileged recovery storage was not installed idempotently.');
+    }
+    $staffRecovery=new StaffPasswordRecovery($pdo,$root);
+    if ($staffRecovery->issueForEmail('missing@example.test')!==null
+        || $staffRecovery->issueForEmail('owner@example.test')!==null) {
+        throw new RuntimeException('Privileged recovery disclosed or issued for an ineligible account.');
+    }
+    $recoverySecret=$mfa->newSecret();
+    $recoveryTotp=\AdultCore\Auth\Totp::code($recoverySecret,intdiv(time(),30));
+    $recoveryFactors=$mfa->enable((int)$valid['id'],$recoverySecret,$recoveryTotp);
+    $expiredRecovery=$staffRecovery->issueForEmail('owner@example.test',time()-3600);
+    if (!is_array($expiredRecovery)
+        || $staffRecovery->reset($expiredRecovery['token'],$recoveryFactors[0],
+            'expired-recovery-password','expired-recovery-password')
+        || $mfa->remainingRecoveryCodes((int)$valid['id'])!==10) {
+        throw new RuntimeException('Expired privileged recovery consumed a credential or MFA factor.');
+    }
+    $issuedRecovery=$staffRecovery->issueForEmail(' OWNER@example.test ');
+    if (!is_array($issuedRecovery) || $issuedRecovery['email']!=='owner@example.test'
+        || strlen($issuedRecovery['token'])!==64
+        || $staffRecovery->issueForEmail('owner@example.test')!==null) {
+        throw new RuntimeException('Privileged recovery issue/cooldown contract failed.');
+    }
+    $epochBeforeRecovery=$auth->staffSessionEpoch((int)$valid['id']);
+    if ($staffRecovery->reset($issuedRecovery['token'],'000000',
+            'recovered-owner-password','recovered-owner-password')
+        || $mfa->remainingRecoveryCodes((int)$valid['id'])!==10
+        || $auth->verifyCredentials('owner@example.test','super-secret-example-password')===null) {
+        throw new RuntimeException('Invalid MFA proof changed privileged recovery state.');
+    }
+    if (!$staffRecovery->reset($issuedRecovery['token'],$recoveryFactors[0],
+            'recovered-owner-password','recovered-owner-password')
+        || $staffRecovery->reset($issuedRecovery['token'],$recoveryFactors[1],
+            'another-recovered-owner-password','another-recovered-owner-password')
+        || $mfa->remainingRecoveryCodes((int)$valid['id'])!==9
+        || $auth->staffSessionEpoch((int)$valid['id'])!==$epochBeforeRecovery+1
+        || $auth->verifyCredentials('owner@example.test','super-secret-example-password')!==null
+        || $auth->verifyCredentials('owner@example.test','recovered-owner-password')===null
+        || $staff->recentActions((int)$valid['id'])[0]['action']!=='password_recovered') {
+        throw new RuntimeException('Atomic privileged credential recovery, audit or revocation failed.');
+    }
+    $staff->changeOwnPassword((int)$valid['id'],'recovered-owner-password','super-secret-example-password');
+    StaffPasswordRecoverySchema::rollback($pdo);
+    StaffPasswordRecoverySchema::verifyRollback($pdo);
+    StaffPasswordRecoverySchema::migrate($pdo);
+    StaffPasswordRecoverySchema::verifyForward($pdo);
     $accounts = new MemberAccounts($pdo);
     $accounts->register('newmember@example.test', 'long-example-passphrase');
     $member = $accounts->verify('newmember@example.test', 'long-example-passphrase');
@@ -5051,7 +5104,7 @@ PHP;
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_staff_password_resets','ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

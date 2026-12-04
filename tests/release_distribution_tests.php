@@ -55,7 +55,7 @@ try {
     foreach ([
         'public/index.php','src/Membership/MemberLibrary.php',
         'src/Membership/TierCatalog.php','src/Http/TierController.php',
-        'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Http/StaffController.php',
+        'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
         'public/assets/page-editor.js',
         'src/Member/MemberDirectory.php',
         'src/Member/MemberSafetySchema.php','src/Member/LocalMemberSafety.php',
@@ -116,7 +116,7 @@ try {
         'docs/WORKSTREAM_ACCEPTANCE.md','docs/COMMERCIAL_ACCEPTANCE_SET.md','docs/INCIDENT_RESPONSE.md','config/editions/lite.json',
         'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
-        'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/RELEASE_NOTES_1.0_RC.md',
+        'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md','docs/RELEASE_NOTES_1.0_RC.md',
         'docs/RELEASE_NOTES_1.0.0-BETA.2.md','docs/STAGING_INSTALL_1.0.0-BETA.2.md',
         'docs/STAGING_UPGRADE_1.0.0-BETA.2.md',
         'SOURCE_COMMIT','VERSION',

@@ -128,19 +128,23 @@ def main():
         if starttls.returncode != 0 or "refusal observed" not in starttls.stdout:
             raise RuntimeError(f"missing STARTTLS was not refused: {starttls.stdout} {starttls.stderr}")
         deadline = time.time() + 2
-        while len(state.messages) < 3 and time.time() < deadline:
+        while len(state.messages) < 4 and time.time() < deadline:
             time.sleep(0.02)
         server.shutdown()
         thread.join(timeout=2)
 
-    if len(state.messages) != 3:
-        raise AssertionError(f"expected 3 accepted messages, received {len(state.messages)}")
+    if len(state.messages) != 4:
+        raise AssertionError(f"expected 4 accepted messages, received {len(state.messages)}")
     bodies = [item[2].decode("utf-8", errors="strict") for item in state.messages]
     if "https://members.example.test/members/email/confirm?token=" + "a" * 64 not in bodies[0]:
         raise AssertionError("confirmation message did not use the fixed configured HTTPS origin")
     if "https://members.example.test/members/recover/reset?token=" + "b" * 64 not in bodies[1]:
         raise AssertionError("password recovery message did not use the fixed configured HTTPS origin")
-    if "\r\n.first line\r\n" not in bodies[2] or "\r\n..already dotted\r\n" not in bodies[2]:
+    if "https://members.example.test/admin/recover/reset?token=" + "c" * 64 not in bodies[2]:
+        raise AssertionError("administrator recovery message did not use the fixed configured HTTPS origin")
+    if "existing authenticator or an unused MFA recovery code" not in bodies[2]:
+        raise AssertionError("administrator recovery email omitted its two-proof requirement")
+    if "\r\n.first line\r\n" not in bodies[3] or "\r\n..already dotted\r\n" not in bodies[3]:
         raise AssertionError("SMTP DATA dot-stuffing round trip failed")
     combined = "\n".join(bodies)
     if "fixture-password" in combined or "fixture-user" in combined:

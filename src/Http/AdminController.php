@@ -59,6 +59,11 @@ final class AdminController
             return;
         }
 
+        if ($path==='/admin/recover' || $path==='/admin/recover/reset') {
+            (new AdminPasswordRecoveryController($this->root))->handle($path,$method);
+            return;
+        }
+
         // This route accepts only short-lived password-verified challenge sessions.
         if ($path === '/admin/mfa') {
             (new MfaController($this->root))->challenge($method);
@@ -468,11 +473,14 @@ final class AdminController
         $alert = $error === null ? '' : '<div class="alert-error" role="alert">' . self::escape($error) . '</div>';
         $content = '<div class="admin-login"><p class="eyebrow">PRIVATE ADMINISTRATION</p><h1>Sign in</h1>'
             . '<p class="intro">Use the administrator account created during installation.</p>'
+            . ((($_GET['password_recovered'] ?? '')==='1')
+                ? '<p role="status">Password recovered. Sign in with the new credential; all earlier privileged sessions were revoked.</p>' : '')
             . $alert . '<section class="panel"><form method="post" action="/admin/login" class="install-form">'
             . '<input type="hidden" name="csrf" value="' . self::escape($csrf) . '">'
             . '<label for="admin-email">Email address</label><input id="admin-email" name="email" type="email" autocomplete="username" required maxlength="190">'
             . '<label for="admin-password">Password</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required maxlength="72">'
-            . '<button class="install-button" type="submit">Sign in</button></form></section></div>';
+            . '<button class="install-button" type="submit">Sign in</button></form>'
+            . '<p><a href="/admin/recover">Forgot your administrator password?</a></p></section></div>';
         $this->page('Administrator login', $content);
     }
 
