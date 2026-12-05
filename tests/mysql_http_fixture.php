@@ -477,6 +477,8 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_theme_customization_history');
+$pdo->exec('DROP TABLE IF EXISTS ac_theme_customizations');
 $pdo->exec('DROP TABLE IF EXISTS ac_member_notification_preferences');
 $pdo->exec('DROP TABLE IF EXISTS ac_member_content_events');
 $pdo->exec('DROP TABLE IF EXISTS ac_member_viewing_history');

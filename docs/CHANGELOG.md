@@ -1,3 +1,12 @@
+## 2026-12-04 — private theme customization persistence
+
+- Added append-only m40 storage for stable-theme private drafts, thirty-revision history and byte-immutable publication snapshots with optimistic revision checks.
+- Added a strict inert customization contract matching the signed blueprint's exact roles/cardinality, package/design/none ownership, bounded desktop/tablet/mobile transforms and closed effect enums.
+- Treated removal as assignment omission without deleting local or package assets; required existing local assets for drafts and existing `public_ok` confirmation before snapshot publication.
+- Wired signed schema/registry revision 19, Setup, Site Health, install rollback/reapply, release inventories, disposable MySQL/MariaDB coverage and exact encrypted backup/restore. Added no UI, route, renderer, artwork, signature or release.
+
+---
+
 ## 2026-12-04 — signed Professional Theme blueprint contract
 
 - Added an explicit, signed `theme_blueprint` manifest declaration and strict data-only `payload/theme.json` validator.

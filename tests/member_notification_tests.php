@@ -20,16 +20,15 @@ $schema=(string)file_get_contents($root.'/src/Member/MemberNotificationSchema.ph
 $digest=hash('sha256',str_replace("\r\n","\n",$schema));
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,16,JSON_THROW_ON_ERROR);
-$entry=$registry['migrations'][array_key_last($registry['migrations'])]??null;
+$entry=array_values(array_filter($registry['migrations'],static fn(array $row):bool=>($row['id']??null)===MemberNotificationSchema::VERSION))[0]??null;
 $check(is_array($entry) && $entry['id']===MemberNotificationSchema::VERSION
     && $entry['path']==='src/Member/MemberNotificationSchema.php'
     && hash_equals($digest,(string)$entry['sha256'])
     && $entry['verify_forward']==='verifyForward' && $entry['rollback']==='rollback'
     && $entry['verify_rollback']==='verifyRollback',
     'signed migration registry binds notification schema and complete inverse protocol');
-$check(($contract['declared_migrations'][array_key_last($contract['declared_migrations'])]??null)
-        ===MemberNotificationSchema::VERSION
-    && ($contract['revision']??0)===18,
+$check(array_slice($contract['declared_migrations']??[],-2)===[MemberNotificationSchema::VERSION,'m40_theme_customization_persistence_v1']
+    && ($contract['revision']??0)===19,
     'signed database contract appends notification schema');
 
 $csrf=str_repeat('a',64);

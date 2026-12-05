@@ -1,3 +1,11 @@
+## Private theme customization persistence — beta.12 development
+
+Adult Core now has a strict private domain/repository foundation for update-safe theme customization drafts, thirty-revision history and immutable publication snapshots. Additive `m40_theme_customization_persistence_v1` keys site-local state by stable signed theme ID; accepts only the eleven `ThemePackageBlueprint` roles and their cardinality; separates signed-package references from local design-asset IDs; and bounds desktop/tablet/mobile transforms, visibility, layer and fixed effects. A `none` source means assignment removal and never deletes asset bytes.
+
+This milestone adds no editor UI, public asset route, public renderer, theme activation, artwork, signature or release package. Focused local domain checks and disposable SQLite/MySQL/MariaDB paths exist, but complete hosted acceptance, review, merge, packaging and real hosting remain required. All ten commercial gates remain open. See [private theme customization persistence](docs/THEME_CUSTOMIZATION_PERSISTENCE.md).
+
+---
+
 ## Professional Theme blueprint contract — beta.12 development
 
 The signed data-only theme format now has an explicit opt-in `payload/theme.json` contract. It pins the ten public/member page identities, the union of eleven background/cutout roles, bounded per-device transforms, layer order and fixed effect enums. Package admission and every installed-generation recheck validate the same bytes and reject unknown fields, executable/template data, remote URLs, traversal, missing signed assets and role/type confusion. Existing CSS-only themes remain compatible when they do not declare a blueprint.

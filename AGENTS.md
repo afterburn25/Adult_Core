@@ -1,3 +1,9 @@
+## Current beta.12 theme-customization persistence boundary — 2026-12-04
+
+Theme customization is private inert state keyed by the stable signed-package theme ID. Preserve exact `ThemePackageBlueprint` roles/cardinality, package-path versus site-local-design ownership, optimistic draft revisions, retained history and byte-immutable publication snapshots. `none` must canonicalize to assignment omission; removal/replacement must never delete package or design bytes. Keep transforms/effects bounded and enumerated, require an existing local design asset for drafts and existing `public_ok` confirmation before publication. m40 stays append-only after m39 with complete forward/rollback verification and full encrypted backup/restore. This boundary grants no editor UI, asset route, public renderer, theme activation, artwork, signing or release authority. All ten gates remain open.
+
+---
+
 ## Current beta.12 on-site member-notification boundary — 2026-12-04
 
 Member new-content notifications are explicit opt-in and strictly server-rendered inside the authenticated installed application. Preserve default-off state, future-events-only enablement, optimistic revisions, CSRF, event recording inside the existing publication/restoration transaction and a fresh complete entitlement check before any title or link is returned. The destination must independently reauthorize. Mark-all-read may advance past inaccessible events so later entitlement changes cannot resurrect old activity. Never add email, push, provider delivery, public activity, unauthorized counts, title snapshots or a second publication/entitlement authority. Keep m39 append-only with complete forward/rollback verification after m37 and m38. Disposable CI is not real hosting, accessibility or independent-security acceptance; all ten commercial gates remain open.

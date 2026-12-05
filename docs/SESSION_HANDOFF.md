@@ -1,3 +1,11 @@
+## Beta.12 theme-customization persistence handoff — 2026-12-04
+
+Branch `feat/beta12-theme-customization-persistence` starts from exact merged main `4ef2bcda572bdca26c904e436c4c8505800fc630`. It appends `m40_theme_customization_persistence_v1` and adds only strict private domain/repository persistence: stable theme ownership, optimistic drafts, retained history, immutable publication snapshots, exact blueprint roles/cardinality, package/design/none sources, bounded per-breakpoint transforms and closed effects. `none` canonicalizes to omission; replacement/removal never deletes source bytes. Signed contract/registry, Setup, Site Health, release inventories, disposable MySQL/MariaDB, SQLite-compatible repository coverage and full encrypted recovery are wired.
+
+Do not infer a working theme from these rows. There is no UI, route, asset delivery, public rendering, activation, artwork, signing or release in this branch. Require exact-head Actions, independent review and merge before integration; real Lite/Pro hosting, browser acceptance, packaging and all ten gates remain open.
+
+---
+
 ## Beta.12 Professional Theme blueprint-contract handoff — 2026-12-04
 
 Branch `feat/beta12-theme-blueprint-contract` starts from exact merged main `a5bd97133bf9170d9521b53295ec6be83a21d586`. It adds `ThemePackageBlueprint`, explicit manifest opt-in and archive/installed-generation revalidation for a strict data-only `payload/theme.json`. The contract fixes ten page IDs and eleven typed image-slot roles, including distinct plural background collections and singular banner slots, with bounded responsive transforms, z-order and effect enums. Unknown keys, executable/template fields, routes, remote URLs, traversal, missing signed references and type/role confusion fail closed. Legacy CSS-only theme packages remain unchanged when they do not opt in.

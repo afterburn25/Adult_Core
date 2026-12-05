@@ -6,6 +6,8 @@ Each of the six source manifests now explicitly declares a signed `payload/theme
 
 These six checked-in blueprints deliberately use `contract-only-empty`. They contain no artwork and must not be sold, signed or described as completed themes on that basis. The exception is restricted to these release-bound IDs and publisher. A later packaged-artwork milestone must change the mode to `packaged`, supply the required independently signed people-free backgrounds, and keep creator cutouts optional/removable. No renderer, public asset route, Design Studio persistence/UI or release package is part of this increment.
 
+The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) increment now supplies m40 draft/history/publication storage against this vocabulary. It still supplies no editor UI, asset route, renderer, artwork, activation, signature or release package.
+
 This increment adds six responsive, image-free theme directions to the authenticated **Add-ons and themes** workspace:
 
 | Package ID | Direction | Access label | Desktop layout | Mobile layout | Compatibility |
