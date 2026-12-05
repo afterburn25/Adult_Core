@@ -383,12 +383,6 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = upload({'csrf': csrf, 'action': 'install'}, v1_theme)
         ensure('Signed Theme Blueprint v1 remains installable after publisher-source conversion',
                code == 303 and (store / 'themes/v1-blueprint-regression').exists())
-        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme',
-                                          'id': 'v1-blueprint-regression', 'action': 'enable'})
-        code, v1_home = req('/')
-        ensure('Installed Theme Blueprint v1 retains the core compatibility renderer',
-               code == 200 and 'data-theme-schema="v1"' in v1_home
-               and 'data-theme-profile=' not in v1_home)
 
         invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
         code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
@@ -567,6 +561,21 @@ def exercise_packages(root, port, opener, req, ensure):
             'title': 'Theme fixture home', 'body': 'Signed public theme acceptance.',
             'status': 'published', 'show_in_menu': '1', 'nav_position': '100'})
         ensure('Public theme acceptance publishes through the real guarded page editor', code == 303)
+
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme',
+                                          'id': 'v1-blueprint-regression', 'action': 'enable'})
+        ensure('Installed Theme Blueprint v1 selects through the guarded administrator action',
+               code == 303)
+        code, v1_home = req('/')
+        ensure('Installed Theme Blueprint v1 retains the real public core compatibility renderer',
+               code == 200 and 'data-theme-schema="v1"' in v1_home
+               and 'data-theme-blueprint="v1-blueprint-regression-home-v1"' in v1_home
+               and 'data-theme-profile=' not in v1_home
+               and 'src="/theme-asset/hero_background"' in v1_home)
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme',
+                                          'id': 'v1-blueprint-regression', 'action': 'disable'})
+        ensure('Installed v1 regression theme is explicitly disabled before v2 activation',
+               code == 303)
 
         def artwork_request(path, method='GET', browser=opener):
             request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method)
