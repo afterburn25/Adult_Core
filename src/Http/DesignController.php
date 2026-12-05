@@ -899,6 +899,8 @@ final class DesignController
             .'<button class="button-secondary" type="button" data-preview-size="tablet" aria-pressed="false">Tablet</button>'
             .'<button class="button-secondary" type="button" data-preview-size="phone" aria-pressed="false">Phone</button>'
             .'<button class="button-secondary" type="button" data-preview-toggle aria-pressed="false">Clean preview</button>'
+            .'<button class="button-secondary" type="button" data-studio-panel-toggle="components" aria-controls="visual-component-panel" aria-expanded="true">Hide components</button>'
+            .'<button class="button-secondary" type="button" data-studio-panel-toggle="layers" aria-controls="visual-layers-panel" aria-expanded="true">Hide layers &amp; properties</button>'
             .'<button class="button-secondary" type="button" data-workspace-toggle aria-expanded="false">Expand editor</button></div>'
             .'<div class="visual-toolbar" data-layout-palette aria-label="Drag elements into a column"><strong>Elements</strong>'
             .'<button class="button-secondary" type="button" draggable="true" data-palette-type="text">Text</button>'

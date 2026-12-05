@@ -367,6 +367,12 @@ designCheck(str_contains($builder,'drag.palette')&&str_contains($source,'data-pa
     &&str_contains($builder,'addElement(column,type,index)'),'Palette insertion is bounded and uses the selected drop position');
 designCheck(str_contains($builder,'visual-workspace-expanded')&&str_contains($builder,"event.key==='Escape'")
     &&str_contains($studioCSS,'.visual-workspace-active'),'Expanded workspace provides an Escape exit');
+designCheck(str_contains($source,'data-studio-panel-toggle="components"')
+    &&str_contains($source,'data-studio-panel-toggle="layers"')
+    &&str_contains($builder,'visual-editor-components')
+    &&str_contains($builder,'function updatePanelVisibility')
+    &&str_contains($studioCSS,'.visual-components-hidden'),
+    'Design Studio provides independently collapsible components and layers/property panels');
 
 designCheck(str_contains($source,'layout_restore')&&str_contains($source,'confirm_restore')
     &&str_contains($source,'Restore as private draft'),'History restore uses an explicit confirmed private action');

@@ -1,3 +1,11 @@
+## Advanced Design Studio workspace — beta.8 follow-on development
+
+The visual page builder now presents its existing editing capabilities in a professional three-region workspace: a left **Components** library, central live canvas, and right **Layers & properties** navigator. Components and layers can be collapsed independently without changing the private draft. Clean preview temporarily removes both editing panels and returning to edit restores the administrator's panel choices. Desktop, tablet and mobile Chromium interaction coverage verifies the panel controls alongside the existing builder workflow.
+
+This is private editing-interface work only. It does not publish a draft, create executable templates, authorize media, close an acceptance gate or establish real-host/accessibility review.
+
+---
+
 ## Professional Theme source artwork — beta.12 development
 
 The six stable Professional Theme source-pack IDs now carry their approved display names and one people-free environment PNG plus one transparent, non-explicit demo creator cutout each. Version `1.1.0` blueprints reuse the environment asset across the required background roles without duplicating bytes. Demo cutouts are explicitly signed metadata with `demo=true` and `public_default=false`: authenticated administrator preview may address their fixed `demo-<role>` logical keys, while the active public theme-asset route omits them completely.

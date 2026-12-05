@@ -1,3 +1,11 @@
+## Advanced Design Studio workspace handoff — 2026-12-05
+
+Branch `feat/beta8-studio-panel-layout` starts from merged main `2f35eca205397f46341cd474126e44031d427257`. It reorganizes the existing private visual builder into Components / live Canvas / Layers & properties regions. Both side panels collapse independently, clean preview hides them without changing the draft, and returning to edit restores the prior choices. The controls are transient browser state and create no new publication or authorization path.
+
+Local PHP/Node syntax, 77 UI checks, and desktop/tablet/mobile Chrome interaction pass. The complete design suite is locally blocked by the workstation's missing Fileinfo extension; hosted Linux/installed MySQL/MariaDB/Chromium Actions, review and merge must qualify the exact commit. No release or commercial gate is closed.
+
+---
+
 ## Beta.12 Professional Theme source-artwork handoff — 2026-12-04
 
 Branch `feat/beta12-theme-source-artwork` starts from exact merged main `eb3d68133021b50ec08c97142ad24390fd5fc7be`. It preserves the six stable package IDs, updates their approved display names/version `1.1.0`, and copies twelve verified staged PNGs byte-for-byte into unsigned publisher source packs. Each blueprint reuses one people-free environment across background roles and marks its transparent non-explicit creator cutout `demo=true, public_default=false`. Public active-theme catalogs exclude demo references; manager preview resolves only fixed `demo-<role>` keys. Removing every cutout reference leaves the public background catalog unchanged.
