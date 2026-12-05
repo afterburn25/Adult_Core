@@ -14,6 +14,7 @@ use AdultCore\Package\PackageStore;
 use AdultCore\Theme\ThemeAssets;
 use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemeCustomizationSchema;
+use AdultCore\Theme\ThemeCreatorOnboarding;
 use AdultCore\Theme\ThemeCustomizations;
 use AdultCore\Theme\ThemeImagePolicy;
 use AdultCore\Theme\ThemePackageBlueprint;
@@ -178,12 +179,14 @@ final class ThemeSlotStudioController
         $notice=match($result){
             'saved'=>'Private theme customization draft saved.',
             'restored'=>'Earlier customization restored as a new private draft.',
-            'published'=>'Saved customization snapshot published. No public renderer was added by this editor.',
+            'published'=>'Saved customization snapshot published for the bounded public presentation. Theme activation and page publication remain separate.',
             'unpublished'=>'Published customization snapshot removed; the private draft remains.',
             default=>$uploaded!==null?'Creator image uploaded privately and placed in the selected slot for review. Save the draft to keep the replacement.':'',
         };
         if ($notice!=='') $html.='<p role="status">'.self::e($notice).'</p>';
-        $html.=$this->editor($pdo,$selected['id'],$selected['name'],$selected['blueprint'],$customization,$state);
+        $onboarding=($_GET['onboarding']??null)==='creator-images';
+        $preview=($_GET['preview_cutouts']??null)==='without'?'without':'with';
+        $html.=$this->editor($pdo,$selected['id'],$selected['name'],$selected['blueprint'],$customization,$state,$onboarding,$preview);
         $this->render(200,'Theme image slots',$html);
     }
 
@@ -212,7 +215,7 @@ final class ThemeSlotStudioController
     }
 
     /** @param array<string,mixed> $blueprint @param array<string,mixed> $customization @param array<string,mixed> $state */
-    private function editor(PDO $pdo,string $themeId,string $name,array $blueprint,array $customization,array $state):string
+    private function editor(PDO $pdo,string $themeId,string $name,array $blueprint,array $customization,array $state,bool $onboarding,string $previewMode):string
     {
         $slots=$this->slotMap($blueprint);$designs=new DesignRepository($pdo);$assets=$designs->assets();
         $listed=array_fill_keys(array_map(static fn(array $asset):int=>(int)$asset['id'],$assets),true);
@@ -221,12 +224,13 @@ final class ThemeSlotStudioController
             $asset=$designs->asset($assetId);
             if (is_array($asset)) {$assets[]=$asset;$listed[$assetId]=true;}
         }
-        $csrf=self::e(AdminSession::csrf());
-        $html='<div class="theme-slot-workspace" data-theme-slot-editor><section class="panel theme-slot-main">'
+        $csrf=self::e(AdminSession::csrf());$hidden=$previewMode==='without';
+        $html=$onboarding?$this->onboarding($themeId,$blueprint,$customization):'';
+        $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'"><section class="panel theme-slot-main">'
             .'<div class="theme-slot-heading"><div><span class="eyebrow">SIGNED THEME / PRIVATE OVERRIDES</span><h2>'.self::e($name).'</h2></div>'
             .'<div class="theme-slot-toolbar"><button type="button" class="button-secondary" data-slot-undo disabled>Undo</button>'
             .'<button type="button" class="button-secondary" data-slot-redo disabled>Redo</button>'
-            .'<button type="button" class="button-secondary" data-toggle-cutouts aria-pressed="false">Preview without creator cutouts</button></div></div>'
+            .'<button type="button" class="button-secondary" data-toggle-cutouts aria-pressed="'.($hidden?'true':'false').'">'.($hidden?'Show creator cutouts':'Preview without creator cutouts').'</button></div></div>'
             .'<form id="theme-slot-form" method="post" action="/admin/design/theme-slots" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="theme_id" value="'.self::e($themeId).'">'
             .'<input type="hidden" name="theme_slot_action" value="save"><input type="hidden" name="revision" value="'.(int)$state['revision'].'">'
@@ -238,9 +242,9 @@ final class ThemeSlotStudioController
             foreach ($slots as $role=>$slot) {
                 if ($slot['type']!==$type) continue;
                 $assignments=$customization['slots'][$role]??[];
-                foreach ($assignments as $index=>$assignment) $html.=$this->assignment($role,$slot,(int)$index,$assignment,$assets,false,$themeId);
+                foreach ($assignments as $index=>$assignment) $html.=$this->assignment($role,$slot,(int)$index,$assignment,$assets,false,$themeId,$previewMode==='with');
                 if (count($assignments)<($slot['cardinality']==='single'?1:8)) {
-                    $html.=$this->assignment($role,$slot,count($assignments),['source'=>['kind'=>'none']]+$this->defaultAssignment($slot),$assets,true,$themeId);
+                    $html.=$this->assignment($role,$slot,count($assignments),['source'=>['kind'=>'none']]+$this->defaultAssignment($slot),$assets,true,$themeId,$previewMode==='with');
                 }
                 if ($slot['cardinality']==='list') $html.='<button type="button" class="button-secondary slot-add-assignment" data-add-slot="'.self::e($role).'">Add another '.self::e(self::label($role)).'</button>';
             }
@@ -263,7 +267,7 @@ final class ThemeSlotStudioController
         } else $html.='<p>No earlier saved revision is available.</p>';
         $html.='</section><section class="panel"><h2>Theme customization publication</h2><p>Draft revision '.(int)$state['revision'].'. '
             .($state['published']===null?'No customization snapshot is published.':'Published customization revision '.(int)$state['published']['revision'].'.')
-            .' This snapshot is retained for a later public renderer; this editor does not add one.</p>';
+            .' The bounded public presentation consumes only this immutable snapshot when the signed theme and page are separately active.</p>';
         if ((int)$state['revision']>0) $html.='<form method="post" action="/admin/design/theme-slots" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'">'
             .'<input type="hidden" name="theme_id" value="'.self::e($themeId).'"><input type="hidden" name="theme_slot_action" value="publish">'
             .'<input type="hidden" name="revision" value="'.(int)$state['revision'].'"><label><input type="checkbox" name="confirm_publication" value="1" required> Confirm every local image is non-explicit, rights-cleared and marked public-safe.</label><button class="install-button" type="submit">Publish saved customization snapshot</button></form>';
@@ -274,7 +278,7 @@ final class ThemeSlotStudioController
     }
 
     /** @param array<string,mixed> $slot @param array<string,mixed> $assignment @param list<array<string,mixed>> $assets */
-    private function assignment(string $role,array $slot,int $index,array $assignment,array $assets,bool $new,string $themeId):string
+    private function assignment(string $role,array $slot,int $index,array $assignment,array $assets,bool $new,string $themeId,bool $showDemo):string
     {
         $source=$assignment['source']??['kind'=>'none'];$kind=(string)($source['kind']??'none');
         $values=$kind==='none'?$this->defaultAssignment($slot):$assignment;
@@ -284,11 +288,18 @@ final class ThemeSlotStudioController
         if ($kind==='package'&&isset($source['asset'])) {
             foreach ($slot['package_assets'] as $item) if ($item['path']===$source['asset']) $preview='/admin/design/theme-slots/package-asset/'.rawurlencode($item['key']).'?theme='.rawurlencode($themeId);
         }
+        $demoPreview='';
+        if ($showDemo&&$kind==='none'&&$slot['type']==='creator_cutout') {
+            foreach ($slot['package_assets'] as $item) if (str_starts_with($item['key'],'demo-')) {
+                $demoPreview='/admin/design/theme-slots/package-asset/'.rawurlencode($item['key']).'?theme='.rawurlencode($themeId);break;
+            }
+        }
+        $renderPreview=$preview!==''?$preview:$demoPreview;
         $dragPreview=$slot['type']==='creator_cutout';
-        $html='<article class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'">'
+        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'"'.($demoPreview!==''?' data-demo-preview="'.self::e($demoPreview).'"':'').'>'
             .'<header><div><span class="theme-slot-kind">'.($slot['type']==='creator_cutout'?'Creator cutout':'Background').'</span><h4>'.self::e(self::label($role)).($slot['cardinality']==='list'?' #'.($index+1):'').'</h4></div>'
             .'<button type="button" class="button-secondary" data-remove-assignment>Remove assignment</button></header>'
-            .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($preview===''?'<span>No override assigned</span>':'<img src="'.self::e($preview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'
+            .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($renderPreview===''?'<span>No override assigned</span>':'<img src="'.self::e($renderPreview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'.($demoPreview!==''?'<small>Preview-only demo; no creator image is assigned to the private draft.</small>':'')
             .($dragPreview?'<label class="theme-slot-preview-device">Drag preview device<select data-preview-breakpoint><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>':'').'</div>'
             .'<div><label for="'.$id.'-source">Image source</label><select id="'.$id.'-source" name="'.$base.'[source_kind]" data-source-kind>';
         foreach (['none'=>'None / theme default','package'=>'Signed package artwork','design'=>'Uploaded design image'] as $value=>$caption) $html.='<option value="'.$value.'"'.($kind===$value?' selected':'').'>'.$caption.'</option>';
@@ -331,14 +342,32 @@ final class ThemeSlotStudioController
     /** @param array<string,array<string,mixed>> $slots */
     private function uploadForm(string $themeId,array $slots,string $csrf):string
     {
+        $selectedRole=is_string($_GET['replace_role']??null)?$_GET['replace_role']:'';
+        $selectedIndex=is_string($_GET['replace_index']??null)&&preg_match('/^[0-7]$/D',$_GET['replace_index'])===1?$_GET['replace_index']:'0';
         $html='<form method="post" action="/admin/design/theme-slots/upload" enctype="multipart/form-data" class="install-form" data-cutout-upload>'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="theme_id" value="'.self::e($themeId).'">'
             .'<label>Creator slot<select name="slot_role" data-upload-role required>';
-        foreach ($slots as $role=>$slot) if ($slot['type']==='creator_cutout') $html.='<option value="'.self::e($role).'" data-cardinality="'.$slot['cardinality'].'">'.self::e(self::label($role)).'</option>';
-        return $html.'</select></label><label>Assignment position <input type="number" name="slot_index" min="0" max="7" value="0" required> <small>Use 0 for single slots.</small></label>'
+        foreach ($slots as $role=>$slot) if ($slot['type']==='creator_cutout') $html.='<option value="'.self::e($role).'" data-cardinality="'.$slot['cardinality'].'"'.($role===$selectedRole?' selected':'').'>'.self::e(self::label($role)).'</option>';
+        return $html.'</select></label><label>Assignment position <input type="number" name="slot_index" min="0" max="7" value="'.self::e($selectedIndex).'" required> <small>Use 0 for single slots.</small></label>'
             .'<label>Transparent creator image <input name="creator_cutout" type="file" accept="image/png,image/webp" required></label>'
             .'<label><input type="checkbox" name="public_use_confirm" value="1"> I confirm this non-explicit, rights-cleared cutout may be used in a future public rendering. Leave unchecked for private preview only.</label>'
             .'<button class="button-secondary" type="submit">Upload and preview replacement</button></form>';
+    }
+
+    /** @param array<string,mixed> $blueprint @param array<string,mixed> $customization */
+    private function onboarding(string $themeId,array $blueprint,array $customization):string
+    {
+        $progress=ThemeCreatorOnboarding::progress($blueprint,$customization);
+        $html='<section class="panel theme-creator-onboarding" aria-labelledby="creator-onboarding-title"><p class="eyebrow">GUIDED SETUP</p><h2 id="creator-onboarding-title">Replace Creator Images</h2>'
+            .'<p>Work through each verified creator slot used by the bounded public presentation without changing the signed environment artwork. Demo cutouts are authenticated previews only and never become a public default.</p>'
+            .'<ol class="theme-onboarding-steps"><li><strong>Choose a slot</strong><span>Only blueprint-declared creator layers are listed.</span></li><li><strong>Upload and position</strong><span>Use a transparent PNG/WebP, then adjust responsive controls.</span></li><li><strong>Save the private draft</strong><span>Publication remains a separate confirmed action and never happens automatically.</span></li></ol>'
+            .'<p><strong>'.$progress['replaced'].' of '.$progress['total'].'</strong> creator slots currently use uploaded images.</p><div class="theme-onboarding-slots">';
+        foreach ($progress['slots'] as $slot) {
+            $anchor='slot-'.str_replace('_','-',$slot['role']).'-'.$slot['index'];
+            $html.='<article><strong>'.self::e($slot['label']).'</strong><span>'.self::e(match($slot['status']){'replaced'=>'Uploaded replacement','demo-preview'=>'Demo preview only','signed-package'=>'Signed package image',default=>'Ready to replace'}).'</span>'
+                .'<a href="/admin/design/theme-slots?theme='.rawurlencode($themeId).'&amp;onboarding=creator-images&amp;replace_role='.rawurlencode($slot['role']).'&amp;replace_index='.$slot['index'].'#'.$anchor.'">Replace this image</a></article>';
+        }
+        return $html.'</div></section>';
     }
 
     /** @param array<string,mixed> $blueprint @return array<string,mixed> */

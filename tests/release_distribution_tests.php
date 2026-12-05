@@ -85,7 +85,7 @@ try {
         'src/Creator/CreatorFeedbackSchema.php','src/Creator/CreatorFeedbackHistory.php',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php','src/Http/ThemePreviewController.php',
-        'src/Theme/ProfessionalThemeCatalog.php','src/Theme/ThemePackageMetadata.php','src/Theme/ThemeCssPolicy.php','src/Theme/ThemePackageBlueprint.php',
+          'src/Theme/ProfessionalThemeCatalog.php','src/Theme/ThemeCreatorOnboarding.php','src/Theme/ThemePackageMetadata.php','src/Theme/ThemeCssPolicy.php','src/Theme/ThemePackageBlueprint.php',
         'src/Theme/catalog/midnight-luxury.css','src/Theme/catalog/neon-nights.css','src/Theme/catalog/red-velvet.css',
         'src/Theme/catalog/pink-obsession.css','src/Theme/catalog/monochrome.css','src/Theme/catalog/cyber-afterdark.css',
         'themes/midnight-luxury/manifest.json','themes/midnight-luxury/payload/assets/theme.css','themes/midnight-luxury/payload/assets/hero-background.png','themes/midnight-luxury/payload/assets/demo-creator-cutout.png','themes/midnight-luxury/payload/theme.json',

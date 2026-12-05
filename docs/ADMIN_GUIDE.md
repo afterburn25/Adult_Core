@@ -1,5 +1,9 @@
 # Administrator guide
 
+## Install and personalize a Professional Theme
+
+Open **Add-ons & themes → Professional Themes**. A catalog card offers creator-image tools only when the matching publisher-signed generation is installed, compatible with this edition and freshly verified with a complete blueprint. Use **Preview with creator cutouts** or **Preview backgrounds only**, then choose **Replace Creator Images**. Work through the declared cutout slots, upload transparent PNG/WebP files, position them for desktop/tablet/mobile and save the private draft. Publication is a separate confirmation for non-explicit, rights-cleared, public-safe images. No marketplace or guided-setup action activates a package or publishes automatically.
+
 This guide describes the current candidate behavior. It does not authorize a live adult-content service.
 
 ## First access

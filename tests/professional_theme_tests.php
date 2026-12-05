@@ -9,6 +9,8 @@ use AdultCore\Theme\ThemePackageMetadata;
 use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemeImagePolicy;
 use AdultCore\Theme\ThemeCssPolicy;
+use AdultCore\Theme\ThemeCreatorOnboarding;
+use AdultCore\Theme\ThemePublicPresentation;
 use AdultCore\Http\AdminController;
 use AdultCore\Package\PackageVerifier;
 
@@ -116,6 +118,20 @@ $check(count(ThemePackageBlueprint::REQUIRED_PAGES) === 10
 $check(ProfessionalThemeCatalog::previewCss($root, '../midnight-luxury') === null,
     'catalog preview refuses path traversal');
 
+$onboardingBlueprint = json_decode((string)file_get_contents($root . '/themes/midnight-luxury/payload/theme.json'), true, 32, JSON_THROW_ON_ERROR);
+$onboarding = ThemeCreatorOnboarding::progress($onboardingBlueprint);
+$check(ThemePublicPresentation::creatorRoles() === ['hero_cutout_primary','hero_cutout_secondary','callout_cutout','about_cutout']
+    && $onboarding['total'] === 4 && $onboarding['replaced'] === 0 && $onboarding['demo'] === 4
+    && array_column($onboarding['slots'], 'role') === ['hero_cutout_primary','hero_cutout_secondary','about_cutout','callout_cutout'],
+    'creator onboarding derives only verified creator roles and starts private');
+$progress = ThemeCreatorOnboarding::progress($onboardingBlueprint, ['slots' => [
+    'hero_cutout_primary' => [['source' => ['kind' => 'package', 'asset' => 'assets/demo-creator-cutout.png']]],
+    'about_cutout' => [['source' => ['kind' => 'design', 'asset_id' => 9]]],
+]]);
+$check($progress['total'] === 4 && $progress['replaced'] === 1 && $progress['demo'] === 3
+    && array_column($progress['slots'], 'status') === ['demo-preview','demo-preview','replaced','demo-preview'],
+    'creator onboarding distinguishes preview-only demo art, empty slots and uploaded replacements');
+
 $market = ProfessionalThemeCatalog::marketplace([
     ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.1.0', 'enabled' => true, 'blocked' => []],
     ['id' => 'red-velvet', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.0.0', 'enabled' => false, 'blocked' => ['Edition mismatch']],
@@ -135,6 +151,17 @@ $check(substr_count($html, 'class="theme-market-card ') === 6
     && str_contains($html, 'Open signed activation &amp; rollback controls')
     && str_contains($html, 'Install a publisher-signed ZIP'),
     'marketplace renders six responsive cards and state-appropriate package actions');
+$verifiedMarket = $market;
+$verifiedMarket[0]['customizable'] = true;
+$verifiedMarket[0]['creator_slot_count'] = 4;
+$verifiedMarket[0]['edition'] = 'lite';
+$verifiedHtml = $render->invoke(null, $verifiedMarket);
+$check(str_contains($verifiedHtml, 'Verified installed generation')
+    && str_contains($verifiedHtml, 'Preview with creator cutouts')
+    && str_contains($verifiedHtml, 'Preview backgrounds only')
+    && str_contains($verifiedHtml, 'Replace Creator Images')
+    && str_contains($verifiedHtml, 'onboarding=creator-images'),
+    'verified marketplace state exposes bounded preview and creator-image onboarding actions');
 $check(str_contains($html, 'Saved Design Studio text, layouts, navigation, palettes and private assets remain'),
     'marketplace explains saved customization preservation');
 

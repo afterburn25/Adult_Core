@@ -8,6 +8,12 @@ Published creator images render only from the immutable m40 snapshot. Package as
 
 Sign-in and authenticated member shells deliberately remain outside this renderer and do not load publisher theme CSS or publisher markup. Public output adds core-owned 18+, privacy, terms, support and report-content navigation. A missing or invalid optional theme falls back to the existing plain public page rather than exposing draft state or causing a theme-derived outage.
 
+## Verified installed onboarding — beta.12 increment
+
+Each of the six marketplace cards now reports catalog/package lifecycle state, compatibility with the installed Lite or Pro edition, and creator-image onboarding availability. Actions appear only after `PackageStore::previewableThemeGeneration()` re-verifies the matching signed generation and decodes a non-empty blueprint. An unsigned source directory, stale registry row, publisher mismatch, blocked package or incompatible edition cannot unlock customization.
+
+Verified cards link to authenticated previews with creator cutouts or backgrounds only and to the guided **Replace Creator Images** workspace. The source packs remain non-installable publisher inputs. The marketplace accepts no arbitrary theme code, paths, credentials or provider values and does not activate, publish or purchase anything.
+
 ## Beta.12 source-artwork increment
 
 Each of the six source manifests now explicitly declares a signed `payload/theme.json` v1 blueprint. The contract fixes all required page IDs, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.

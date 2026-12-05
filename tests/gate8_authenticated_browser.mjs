@@ -78,6 +78,7 @@ try {
     await send('Network.enable');
     if(input.mode==='theme-public-shell'){
         if(!/^[1-9][0-9]{0,18}$/.test(input.assetId))throw Error('Invalid public theme cutout fixture');
+        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid public theme package fixture');
         await visit('/');
         check(await evaluate('document.body.classList.contains("professional-theme")'),
             'Anonymous public theme shell is visible without a session');
@@ -131,7 +132,7 @@ try {
                 width+'px public theme artwork did not decode');
             const facts=await evaluate(`(()=>( {
                 professional:document.body.classList.contains('professional-theme'),
-                package:document.body.classList.contains('theme-package-http-art-theme'),
+                package:document.body.classList.contains('theme-package-'+${JSON.stringify(input.theme)}),
                 page:document.body.classList.contains('theme-page-home'),
                 layout:document.body.classList.contains('theme-layout-editorial-split'),
                 background:document.querySelector('[data-theme-role="hero_background"]')?.getAttribute('src'),
@@ -164,7 +165,7 @@ try {
     }else if(input.mode==='theme-slot-studio'){
         for(const width of [1440,390]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});
-            await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme));
+            await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&onboarding=creator-images');
             check(await evaluate(`(()=>{
                 const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
                 const source=card?.querySelector('[data-source-kind]');
@@ -184,12 +185,15 @@ try {
                 toggle:!!document.querySelector('[data-toggle-cutouts]'),upload:!!document.querySelector('[data-cutout-upload]'),
                 moveHandles:document.querySelectorAll('[data-slot-move]').length,
                 resizeHandles:document.querySelectorAll('[data-slot-resize]').length,
+                onboarding:!!document.querySelector('.theme-creator-onboarding'),
+                onboardingSlots:document.querySelectorAll('.theme-onboarding-slots article').length,
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
                 labelled:[...document.querySelectorAll('.theme-slot-card input,.theme-slot-card select')].every(field=>field.labels?.length)
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
-            check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled
+            check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled&&facts.onboarding
+                &&facts.onboardingSlots===4
                 &&facts.moveHandles>0&&facts.resizeHandles>0,
                 width+'px installed slot studio has labelled editing, pointer placement and replacement controls');
             check(facts.noOverflow,width+'px installed slot studio has no document overflow');

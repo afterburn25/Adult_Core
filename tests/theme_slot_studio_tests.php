@@ -30,6 +30,20 @@ $check(str_contains($controller,'ThemeCustomizationSchema::installed($pdo)')
     &&str_contains($controller,'previewableThemeGeneration'),'editor requires installed m40 and a freshly verified installed blueprint');
 $check(str_contains($controller,"['background'=>'Background and environment artwork','creator_cutout'=>'Replaceable creator images']"),
     'background and creator-cutout controls are distinct groups');
+$check(str_contains($controller,'ThemeCreatorOnboarding::progress')
+    &&str_contains($controller,"(\$_GET['onboarding']??null)==='creator-images'")
+    &&str_contains($controller,"(\$_GET['preview_cutouts']??null)==='without'")
+    &&str_contains($controller,'Publication remains a separate confirmed action and never happens automatically.'),
+    'guided multi-slot replacement is blueprint-derived with explicit private preview and publication separation');
+$onboarding=(string)file_get_contents($root.'/src/Theme/ThemeCreatorOnboarding.php');
+$presentation=(string)file_get_contents($root.'/src/Theme/ThemePublicPresentation.php');
+$check(str_contains($onboarding,'ThemePublicPresentation::creatorRoles()')
+    &&str_contains($presentation,'public static function creatorRoles()'),
+    'creator onboarding reuses the merged bounded public-renderer role contract');
+$check(str_contains($controller,'data-demo-preview')
+    &&str_contains($controller,'Preview-only demo; no creator image is assigned to the private draft.')
+    &&str_contains($script,"card.getAttribute('data-demo-preview') || ''"),
+    'with-cutouts preview renders signed demo assets transiently without assigning the private draft');
 $check(str_contains($controller,"foreach (ThemeCustomization::BREAKPOINTS as \$breakpoint)")
     &&str_contains($controller,"['start','center','end']")
     &&str_contains($controller,"['0','1']"),'all responsive transforms, alignment and visibility are server-owned fields');
@@ -77,10 +91,16 @@ $check(str_contains($script,"Image source changed; transforms and effects were p
     'replacement/removal behavior is communicated in the editor');
 $check(str_contains($script,"CSS.escape(role)")&&str_contains($script,"cards.length >= 8"),
     'list slot cloning is selector-safe and honors domain cardinality');
+$check(str_contains($script,"card.id = 'slot-' + role.replace(/_/g, '-') + '-' + index"),
+    'dynamic list assignments retain unique stable onboarding anchors');
 $check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'@media(max-width:650px)')
     &&str_contains($style,':focus-visible'),'slot editor has responsive and keyboard-visible styling');
 $check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'"),
     'full release runtime inventory asserts controller and editor script');
+$check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
+    &&str_contains($releaseTest,"'src/Theme/ThemeCreatorOnboarding.php'")
+    &&str_contains($upgradeTest,"'src/Theme/ThemeCreatorOnboarding.php'"),
+    'full and upgrade distributions require the creator-onboarding domain helper');
 $check(str_contains($releaseTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($releaseTest,"'public/assets/theme-slot-editor.js'"),
     'full distribution test asserts slot-editor runtime');
 $check(str_contains($upgradeTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($upgradeTest,"'public/assets/theme-slot-editor.js'"),
