@@ -991,8 +991,10 @@ try {
         $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v1'
         &&$verifier->verifyInstalled($root.'/storage/packages/themes/midnight-luxury')['id']==='midnight-luxury'
         &&$store->isPreviewableTheme('midnight-luxury','lite',$caps));
+    $tamperedInstalledBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
+    $tamperedInstalledBlueprint['slots'][1]['responsive']['mobile']['scale']=301;
     file_put_contents($root.'/storage/packages/themes/midnight-luxury/payload/theme.json',
-        str_replace('"scale": 100','"scale": 301',$blueprintBytes));
+        json_encode($tamperedInstalledBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
     verifyPackageTest('Runtime package recheck refuses a changed signed blueprint generation',
         !$store->isPreviewableTheme('midnight-luxury','lite',$caps));
     $undeclaredBlueprintManifest=manifestFixture('undeclared-blueprint-theme','theme');
