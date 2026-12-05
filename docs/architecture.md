@@ -9,7 +9,7 @@
 
 ## Public Professional Theme presentation
 
-The anonymous public marketing renderer recognizes seven fixed page IDs and composes only core-owned markup from the active theme's freshly verified signed blueprint. Public-default package backgrounds use logical `/theme-asset/` keys. Published local cutouts use an exact-role route that rechecks the immutable snapshot and `public_ok` before private-disk delivery. Placement CSS is generated from bounded numbers; effects map to fixed core classes. Demo assets, draft state, caller paths, publisher markup and credential/member shells are outside this boundary.
+The anonymous public renderer recognizes Home, Galleries, Videos, About, Updates, Membership, Contact and the signed legal/safety page. Fixed privacy, terms, support, legal-safety and report-content slugs map to that last role. Six stable IDs select distinct, immutable core-owned component catalogs; unknown signed themes receive a neutral core foundation. Public-default package backgrounds use logical `/theme-asset/` keys. Published local cutouts use an exact-role route that rechecks the immutable snapshot and `public_ok` before private-disk delivery. Placement CSS is generated from bounded numbers; effects map to fixed core classes. Demo assets, draft state, caller paths, publisher markup, package templates/prices and credential/member shells are outside this boundary.
 
 ## Installation and routing boundary
 

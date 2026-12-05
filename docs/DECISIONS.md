@@ -1,3 +1,11 @@
+## Decision: full-page theme components are fixed core catalogs — 2026-12-05
+
+The six release-bound theme IDs map to immutable core-owned navigation, hero, content-card, membership, footer, typography and responsive variants. Signed packages continue to contribute only the already validated data-only page/slot blueprint and image bytes; no package field selects markup, routes, prices, CSS strings or executable templates. Unknown signed theme IDs receive a neutral core foundation composition. Published page text is escaped and remains the content authority.
+
+The public renderer now includes the signed `legal_safety` page. Fixed public aliases (`privacy`, `terms`, `support`, `legal-safety`, `report-content`) map to it, while sign-in and authenticated member pages remain outside theme composition. A missing creator cutout never removes the signed public-default scene. Installed browser fixtures exercise all six stable IDs without making demo cutouts public or inventing membership prices. This is implementation evidence, not real-host or commercial acceptance, and closes no gate.
+
+---
+
 ## Decision: Design Studio panel state is transient editing chrome — 2026-12-05
 
 The professional builder workspace separates the component library, live canvas, and layer/property inspector into three regions. Components and layers may be collapsed independently, but those choices remain browser-only editing state: they are not written into portable layout JSON, revision history or published snapshots. Clean preview temporarily hides both panels and returning to edit restores the prior choices.

@@ -1,3 +1,11 @@
+## Beta.12 six distinct public Professional Theme systems — development
+
+All six stable Professional Theme IDs now select core-owned, bounded composition catalogs across Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety routes. Each has a distinct navigation, hero, content-card, membership, footer, typography and responsive treatment while retaining the signed environment when no creator cutout is published. Package data cannot introduce templates, CSS, prices or private-media URLs, and demo cutouts remain preview-only.
+
+Remaining theme work includes live gallery/video/update/offer integrations using authorized records, owner-approved commercial copy and pricing, independent accessibility/security/cross-browser review, signed distribution packages, beta.12 install/upgrade archives and real Lite/Pro host acceptance. The existing beta.1 staging release is unchanged and all ten commercial gates remain open.
+
+---
+
 ## Advanced Design Studio workspace — beta.8 follow-on
 
 The private visual builder now has distinct Components, Canvas, and Layers & properties regions with independently collapsible side panels. Clean preview removes editor chrome and restores the previous panel state when editing resumes. This advances the requested professional workspace without changing layout data, publication authority or media authorization. Exact-head hosted Actions, installed browser evidence, review and merge remain required; all ten commercial gates remain open.

@@ -1,3 +1,9 @@
+## Six public Professional Theme component systems (development evidence) — 2026-12-05
+
+All six stable signed theme IDs select distinct, server-owned composition catalogs across Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety routes. Installed administrator HTTP selection and anonymous Chromium assertions cover desktop, tablet and mobile without auto-publishing demo cutouts, inventing prices or exposing private-media URLs. This is disposable CI evidence only; dynamic authorized content/offer integration, accessibility/security review, signed beta.12 packages and real Lite/Pro hosting remain required. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Membership promotion planning (development evidence) — 2026-12-04
 
 Owners and administrators can retain a bounded private promotion draft for an existing configured paid plan. Percentage and fixed-amount planning, UTC date range, total cap and one planned use per member are validated; fixed amounts must use the plan currency and remain below its configured price. The retained object is always disabled and has no checkout effect. There is no public offer, code redemption, provider call, payment confirmation, membership mutation or entitlement grant.
