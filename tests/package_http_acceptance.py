@@ -963,11 +963,31 @@ def exercise_packages(root, port, opener, req, ensure):
                all((root / 'storage/design-assets' / name).read_bytes() == value
                    for name, value in cutout_files.items()))
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
-            code, _ = req('/admin/page', {
-                'csrf': csrf, 'slug': 'videos', 'title': 'Videos',
-                'body': 'Installed private-theme draft isolation fixture.',
-                'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
+            videos_page_id = inner_page_ids.get('videos')
+            if videos_page_id is None:
+                code, _ = req('/admin/page', {
+                    'csrf': csrf, 'slug': 'videos', 'title': 'Videos',
+                    'body': 'Installed private-theme draft isolation fixture.',
+                    'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
+                if code == 303:
+                    code, videos_page_list = req('/admin/pages')
+                    videos_match = re.search(
+                        r'<td>videos</td><td>published</td><td><a href="/admin/page\?id=([1-9][0-9]*)"',
+                        videos_page_list)
+                    videos_page_id = videos_match.group(1) if videos_match is not None else None
+            else:
+                code, videos_form = req('/admin/page?id=' + videos_page_id)
+                videos_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', videos_form)
+                ensure('Slot-studio mutation proof reloads the exact persisted Videos page',
+                       code == 200 and videos_revision is not None)
+                code, _ = req('/admin/page?id=' + videos_page_id, {
+                    'csrf': csrf, 'revision': videos_revision.group(1),
+                    'slug': 'videos', 'title': 'Videos',
+                    'body': 'Installed private-theme draft isolation fixture.',
+                    'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
             ensure('Slot-studio mutation proof publishes the exact core Videos route first', code == 303)
+            ensure('Slot-studio mutation proof retains an exact persisted Videos identity',
+                   videos_page_id is not None)
             # The browser mutates section_backgrounds. Exercise /p/videos because that
             # exact list role is consumed there; comparing / would be causally
             # insensitive because the bounded home presentation does not read it.
@@ -1016,6 +1036,16 @@ def exercise_packages(root, port, opener, req, ensure):
                    and unpublished_section_marker not in public_css_after_slot_studio)
             ensure('Private duplicate, delete and draft persistence leave every stored design asset byte-identical',
                    design_asset_bytes_after_slot_studio == design_asset_bytes_before_slot_studio)
+            code, videos_form = req('/admin/page?id=' + videos_page_id)
+            videos_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', videos_form)
+            ensure('Slot-studio mutation proof reloads Videos after public causal acceptance',
+                   code == 200 and videos_revision is not None)
+            code, _ = req('/admin/page?id=' + videos_page_id, {
+                'csrf': csrf, 'revision': videos_revision.group(1),
+                'slug': 'videos', 'title': 'Videos',
+                'body': 'Installed private-theme draft isolation fixture.',
+                'status': 'draft', 'show_in_menu': '0', 'nav_position': '50'})
+            ensure('Slot-studio mutation proof restores Videos to a private draft', code == 303)
 
         code, wizard_baseline = req(studio_path)
         wizard_baseline_match = re.search(r'name="revision" value="([1-9][0-9]*)"', wizard_baseline)
