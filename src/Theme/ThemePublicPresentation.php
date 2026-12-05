@@ -27,6 +27,21 @@ final class ThemePublicPresentation
         'legal_safety' => ['footer_background_optional'],
     ];
 
+    /**
+     * V2 section artwork is authorized only by the section's signed asset_key.
+     * These creator-only roles are the deliberate exception: the core layout
+     * owns them as page-level overlays so a cutout can remain independent from
+     * the environment selected by a section. Package demo assets still fail
+     * the public-default filter, and a publisher cannot add roles to this map.
+     *
+     * @var array<string,list<string>>
+     */
+    private const V2_GLOBAL_CREATOR_ROLES = [
+        'home' => ['hero_cutout_primary', 'hero_cutout_secondary'],
+        'videos' => ['callout_cutout'],
+        'updates' => ['callout_cutout'],
+    ];
+
     /** @var array<string,string> */
     private const LEGAL_ENTRY_PAGES = [
         'privacy' => 'legal_safety',
@@ -50,6 +65,12 @@ final class ThemePublicPresentation
             }
         }
         return array_keys($roles);
+    }
+
+    /** @return list<string> Fixed page-level v2 creator overlays; never package-selected vocabulary. */
+    public static function v2GlobalCreatorRoles(string $pageId): array
+    {
+        return self::V2_GLOBAL_CREATOR_ROLES[$pageId] ?? [];
     }
 
     /** @return null|array<string,mixed> Canonical core-renderer presentation; never package markup or CSS. */
@@ -147,13 +168,35 @@ final class ThemePublicPresentation
         if (!is_array($page) || !is_string($page['layout'] ?? null)
             || preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $page['layout']) !== 1) return null;
 
+        $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
+        $isV2 = ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA;
+        if ($isV2 && $blueprintPage === null) return null;
+
         $catalog = ThemePackageBlueprint::assetCatalog($blueprint, false);
         $slots = [];
         foreach (($blueprint['slots'] ?? []) as $slot) {
             if (is_array($slot) && is_string($slot['role'] ?? null)) $slots[$slot['role']] = $slot;
         }
+        $pageRoles = $isV2 ? [] : self::PAGE_ROLES[$pageId];
+        $v2GlobalRoles = [];
+        if ($isV2) {
+            foreach (($blueprintPage['sections'] ?? []) as $section) {
+                $role = is_array($section) ? ($section['asset_key'] ?? null) : null;
+                if (is_string($role) && in_array($role, $page['slots'] ?? [], true)
+                    && !in_array($role, $pageRoles, true)) {
+                    $pageRoles[] = $role;
+                }
+            }
+            foreach (self::v2GlobalCreatorRoles($pageId) as $role) {
+                if (in_array($role, $page['slots'] ?? [], true)
+                    && !in_array($role, $pageRoles, true)) {
+                    $pageRoles[] = $role;
+                    $v2GlobalRoles[] = $role;
+                }
+            }
+        }
         $assignments = [];
-        foreach (self::PAGE_ROLES[$pageId] as $role) {
+        foreach ($pageRoles as $role) {
             $slot = $slots[$role] ?? null;
             if (!is_array($slot) || !in_array($role, $page['slots'] ?? [], true)) continue;
             $publishedAssignments = is_array($customization['slots'][$role] ?? null)
@@ -173,7 +216,7 @@ final class ThemePublicPresentation
                         ['kind' => 'package', 'logical_key' => $key]);
                 }
             }
-            if ($resolved === []) {
+            if ($resolved === [] && !in_array($role, $v2GlobalRoles, true)) {
                 foreach (self::defaultPackageKeys($role, $catalog) as $key) {
                     $resolved[] = self::assignment($role, $slot, null,
                         ['kind' => 'package', 'logical_key' => $key]);
@@ -185,8 +228,6 @@ final class ThemePublicPresentation
                 $assignments[] = $assignment;
             }
         }
-        $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
-        if (($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA && $blueprintPage === null) return null;
         $composition = ThemePublicComposition::resolve($themeId, $pageId, $page['layout'], $blueprintPage);
         if ($composition === null) return null;
         return ['theme_id' => $themeId, 'route_id' => $routeId, 'page_id' => $pageId,

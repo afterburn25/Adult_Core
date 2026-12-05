@@ -121,7 +121,7 @@ try {
         'src/Member/MemberNotificationSchema.php',
         'src/Theme/ThemeCustomization.php','src/Theme/ThemeCustomizationSchema.php','src/Theme/ThemeCustomizations.php','src/Theme/ThemePublicComposition.php','src/Theme/ThemePublicPresentation.php',
         'src/Media/ContentScheduleSchema.php','src/Media/ContentSchedules.php','src/Media/ScheduledPublicationRunner.php',
-        'src/Http/ThemeSlotStudioController.php','src/Http/ThemePublicAssetController.php','src/Http/ThemePublicStyleController.php','public/assets/theme-slot-editor.js','public/assets/theme-creator-wizard.js',
+        'src/Http/ThemeSlotStudioController.php','src/Http/ThemePublicAssetController.php','src/Http/ThemePublicStyleController.php','public/assets/theme-slot-editor.js','public/assets/theme-creator-wizard.js','public/assets/theme-public-components.css',
         'src/Member/MemberNotifications.php',
           'src/Theme/ProfessionalThemeCatalog.php','src/Theme/ThemeCreatorOnboarding.php','src/Theme/ThemeCreatorBatch.php',
         'src/Theme/ThemePackageMetadata.php',

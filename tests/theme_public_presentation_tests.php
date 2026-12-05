@@ -27,7 +27,7 @@ $directions=[
     'cyber-afterdark'=>['Velvet Cinema','cinema','marquee','screening','reel','ticket','credits','cinema-stack'],
 ];
 $pageRoles=['home'=>'hero_background','galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
-    'about'=>'section_backgrounds','updates'=>'section_backgrounds','membership'=>'membership_banner_background',
+    'about'=>'about_cutout','updates'=>'section_backgrounds','membership'=>'membership_banner_background',
     'contact'=>'section_backgrounds','legal_safety'=>'footer_background_optional'];
 $signatures=[];
 foreach ($layouts as $themeId=>$layout) {
@@ -35,10 +35,11 @@ foreach ($layouts as $themeId=>$layout) {
     $presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',null,static fn(int $id):bool=>false);
     $check($presentation!==null&&$presentation['layout']===$layout,
         $themeId.' retains its signed distinct homepage layout');
-    $check(count($presentation['assignments'])===1
-        &&$presentation['assignments'][0]['role']==='hero_background'
+    $check(in_array('hero_background',array_column($presentation['assignments'],'role'),true)
         &&$presentation['assignments'][0]['source']['logical_key']==='hero_background',
-        $themeId.' publishes its signed scene but never auto-publishes its demo cutout');
+        $themeId.' publishes its signed scene and section roles');
+    $check(count(array_filter($presentation['assignments'],static fn(array $item):bool=>$item['type']==='creator_cutout'))===0,
+        $themeId.' never auto-publishes its demo cutout');
     $composition=$presentation['composition'];
     [$name,$family,$navigation,$hero,$cards,$membership,$footer,$responsive]=$directions[$themeId];
     $check($composition['theme']['name']===$name&&$composition['theme']['family']===$family
@@ -51,11 +52,14 @@ foreach ($layouts as $themeId=>$layout) {
         $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
         $html=Layout::site('Published title','Owner published body',[],'Fixture Site',$pageId==='home',
             ['theme_public_presentation'=>$page],false,$pageId);
+        $roles=array_column($page['assignments'],'role');
+        $signedArt=$pageId==='about'
+            ?(!in_array($role,$roles,true)&&str_contains($html,'data-theme-asset-key="about_cutout"'))
+            :(in_array($role,$roles,true)&&str_starts_with($page['assignments'][0]['source']['logical_key'],$role));
         $check($page!==null&&$page['page_id']===$pageId&&$page['route_id']===$pageId
-            &&$page['assignments'][0]['role']===$role
-            &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role)
+            &&$signedArt
             &&count(array_filter($page['assignments'],static fn(array $item):bool=>$item['type']==='creator_cutout'))===0,
-            $themeId.' '.$pageId.' keeps its signed background and never auto-publishes a demo cutout');
+            $themeId.' '.$pageId.' honors its signed section art and never auto-publishes a demo cutout');
         $check(str_contains($html,'theme-family-'.$family)&&str_contains($html,'theme-nav-'.$navigation)
             &&str_contains($html,'theme-cards-'.$cards)&&str_contains($html,'theme-footer-'.$footer)
             &&str_contains($html,'theme-responsive-'.$responsive)
@@ -83,6 +87,19 @@ $check($fallback!==null&&$fallback['theme']['family']==='foundation'
 
 $themeId='midnight-luxury';
 $blueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
+$autoCutoutBlueprint=$blueprint;
+foreach ($autoCutoutBlueprint['slots'] as &$autoSlot) {
+    if (($autoSlot['role']??null)==='hero_cutout_primary') {
+        $autoSlot['asset']['demo']=false;
+        $autoSlot['asset']['public_default']=true;
+    }
+}
+unset($autoSlot);
+$autoCutout=ThemePublicPresentation::compose($themeId,$autoCutoutBlueprint,'home',null,
+    static fn(int $id):bool=>false);
+$check($autoCutout!==null
+    &&!in_array('hero_cutout_primary',array_column($autoCutout['assignments'],'role'),true),
+    'v2 global creator overlays require an immutable publication assignment even if package metadata marks a cutout public-default');
 $responsive=[];
 foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
     $responsive[$breakpoint]=['x'=>$breakpoint==='mobile'?60:25,'y'=>48,'scale'=>$breakpoint==='mobile'?70:110,
@@ -97,9 +114,11 @@ $customization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots
 ]];
 $presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',$customization,
     static fn(int $id):bool=>$id===41);
-$check($presentation!==null&&count($presentation['assignments'])===2,
-    'signed background and explicitly published public-safe creator cutout compose together');
-$cutout=$presentation['assignments'][1];
+$check($presentation!==null&&in_array('gallery_preview_backgrounds',array_column($presentation['assignments'],'role'),true),
+    'signed backgrounds and explicitly published public-safe creator cutout compose together');
+$cutouts=array_values(array_filter($presentation['assignments'],static fn(array $assignment):bool=>$assignment['type']==='creator_cutout'));
+$check(count($cutouts)===1,'only the explicitly published creator cutout crosses the public boundary');
+$cutout=$cutouts[0];
 $check($cutout['role']==='hero_cutout_primary'&&$cutout['source']===['kind'=>'design','asset_id'=>41]
     &&$cutout['responsive']['mobile']['x']===60&&$cutout['effects']['glow']==='strong',
     'published bounded responsive placement and effect enums survive composition');
@@ -122,7 +141,89 @@ $check(str_contains($html,'src="/theme-asset/hero_background"')
     &&str_contains($html,'src="/theme-public-asset/hero_cutout_primary/41"')
     &&!str_contains($html,'demo-creator-cutout')&&!str_contains($html,'assets/demo-'),
     'public shell uses logical signed artwork and exact-role published design delivery only');
+$check(str_contains($html,'href="/assets/theme-public-components.css"')
+    &&str_contains($html,'data-theme-section-art="lead"')
+    &&str_contains($html,'data-theme-role="hero_background"')
+    &&str_contains($html,'data-theme-role="gallery_preview_backgrounds"')
+    &&str_contains($html,'data-theme-section-art="highlights"')
+    &&preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_background"[^>]*loading="eager"/s',$html)===1
+    &&preg_match('/data-theme-section-art="highlights"[^>]*>.*?data-theme-role="gallery_preview_backgrounds"[^>]*loading="lazy"/s',$html)===1,
+    'v2 binds public-safe artwork to its exact signed sections through core-owned components');
+$sectionCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'gallery_preview_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>52],
+        'responsive'=>$responsive,'effects'=>$effects]],
+]];
+$sectionPublished=ThemePublicPresentation::compose($themeId,$blueprint,'home',$sectionCustomization,
+    static fn(int $id):bool=>$id===52);
+$sectionPublishedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$sectionPublished]);
+$check(preg_match('#data-theme-section-art="highlights"[^>]*>.*src="/theme-public-asset/gallery_preview_backgrounds/52"#s',
+        $sectionPublishedHtml)===1,
+    'explicitly published public-safe local artwork binds to its signed v2 section role');
+$sectionRevoked=ThemePublicPresentation::compose($themeId,$blueprint,'home',$sectionCustomization,
+    static fn(int $id):bool=>false);
+$sectionRevokedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$sectionRevoked]);
+$check(!str_contains($sectionRevokedHtml,'/theme-public-asset/gallery_preview_backgrounds/52')
+    &&str_contains($sectionRevokedHtml,'src="/theme-asset/gallery_preview_backgrounds-1"'),
+    'public_ok revocation removes local section artwork and retains signed environment fallback');
+$aboutCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'about_cutout'=>[['source'=>['kind'=>'design','asset_id'=>61],
+        'responsive'=>$responsive,'effects'=>$effects]],
+    'section_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>62],
+        'responsive'=>$responsive,'effects'=>$effects]],
+]];
+$aboutPresentation=ThemePublicPresentation::compose($themeId,$blueprint,'about',$aboutCustomization,
+    static fn(int $id):bool=>in_array($id,[61,62],true));
+$aboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$aboutPresentation],false,'about');
+$check($aboutPresentation!==null
+    &&array_column($aboutPresentation['assignments'],'role')===['about_cutout']
+    &&str_contains($aboutHtml,'data-theme-section-art="lead"')
+    &&str_contains($aboutHtml,'src="/theme-public-asset/about_cutout/61"')
+    &&!str_contains($aboutHtml,'/theme-public-asset/section_backgrounds/62')
+    &&!str_contains($aboutHtml,'theme-public-scene'),
+    'v2 refuses an unselected legacy page role instead of leaking it into the global scene');
+$forgedAbout=$aboutPresentation;
+$forgedAbout['assignments'][]=['id'=>'section_backgrounds-forged','role'=>'section_backgrounds',
+    'type'=>'background','source'=>['kind'=>'design','asset_id'=>62],
+    'responsive'=>$responsive,'effects'=>$effects];
+$forgedAboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$forgedAbout],false,'about');
+$forgedHome=$presentation;
+$forgedHome['assignments'][]=['id'=>'about_cutout-forged','role'=>'about_cutout',
+    'type'=>'creator_cutout','source'=>['kind'=>'design','asset_id'=>63],
+    'responsive'=>$responsive,'effects'=>$effects];
+$forgedHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$forgedHome]);
+$omittedSlotHome=$presentation;
+$omittedSlotHome['blueprint_page']['slots']=array_values(array_filter(
+    $omittedSlotHome['blueprint_page']['slots'],static fn(string $role):bool=>$role!=='hero_cutout_primary'));
+$omittedSlotHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$omittedSlotHome]);
+$check(!str_contains($forgedAboutHtml,'/theme-public-asset/section_backgrounds/62')
+    &&!str_contains($forgedAboutHtml,'theme-public-scene')
+    &&!str_contains($forgedHomeHtml,'/theme-public-asset/about_cutout/63')
+    &&!str_contains($omittedSlotHomeHtml,'/theme-public-asset/hero_cutout_primary/41'),
+    'layout independently drops valid-looking roles outside the canonical v2 section and creator-overlay policy');
+$v1Blueprint=$blueprint;
+$v1Blueprint['schema']='adult-core-theme-blueprint-v1';
+foreach ($v1Blueprint['pages'] as &$v1Page) {
+    unset($v1Page['profile'],$v1Page['sections']);
+}
+unset($v1Page);
+$v1About=ThemePublicPresentation::compose($themeId,$v1Blueprint,'about',null,
+    static fn(int $id):bool=>false);
+$v1AboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$v1About],false,'about');
+$check($v1About!==null
+    &&in_array('section_backgrounds',array_column($v1About['assignments'],'role'),true)
+    &&str_contains($v1AboutHtml,'theme-public-scene')
+    &&str_contains($v1AboutHtml,'data-theme-role="section_backgrounds"')
+    &&!str_contains($v1AboutHtml,'data-theme-section-art='),
+    'v1 retains its legacy page-role global scene without v2 section wrappers');
 $coreCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
+$componentCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/theme-public-components.css');
 $check(str_contains($html,'theme-effect-shadow-soft')&&str_contains($html,'theme-effect-glow-strong')
     &&str_contains($html,'theme-effect-outline-accent')&&str_contains($html,'theme-effect-soft-fade-soft')
     &&str_contains($coreCss,'.theme-effect-shadow-soft{')
@@ -144,6 +245,19 @@ $check(str_contains($coreCss,'.theme-package-midnight-luxury{')
     &&str_contains($coreCss,'.theme-nav-torn-strip ')&&str_contains($coreCss,'.theme-nav-marquee ')
     &&str_contains($coreCss,'@media(max-width:1000px)')&&str_contains($coreCss,'@media(max-width:760px)'),
     'core stylesheet implements six distinct navigation, typography, card, footer and responsive directions');
+$check(substr_count($componentCss,'--theme-section-scrim-start:')===7
+    &&str_contains($componentCss,'.theme-package-pink-obsession .theme-blueprint-v2')
+    &&str_contains($componentCss,'rgb(255 248 247 / 94%)')
+    &&str_contains($componentCss,'--pt-muted: #67404e')
+    &&str_contains($componentCss,'--pt-accent: #8b2f50')
+    &&str_contains($componentCss,'.theme-v2-component-highlights .theme-v2-highlights > .site-highlights .highlight-number')
+    &&str_contains($componentCss,'.theme-v2-component-highlights .theme-v2-highlights > .site-highlights strong')
+    &&str_contains($componentCss,'.theme-v2-component-highlights .theme-v2-highlights > .site-highlights p')
+    &&str_contains($componentCss,'color: var(--pt-accent) !important')
+    &&str_contains($componentCss,'color: var(--pt-ink) !important')
+    &&str_contains($componentCss,'color: var(--pt-muted) !important')
+    &&str_contains($componentCss,'background: linear-gradient(90deg, var(--theme-section-scrim-start)'),
+    'core section-art overlay and authoritative rendered highlight descendants use six fixed theme-aware contrast surfaces');
 $forged=$presentation;
 $forged['composition']['theme']=['family'=>'evil','navigation'=>'evil','hero'=>'evil','cards'=>'evil',
     'membership'=>'evil','footer'=>'evil','responsive'=>'evil','name'=>'Injected'];
@@ -159,15 +273,23 @@ $check(ThemePublicPresentation::compose($themeId,$blueprint,'signin',null,static
     'credential and authenticated member shells remain outside publisher theme rendering');
 
 $pageBackgrounds=['galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
-    'about'=>'section_backgrounds','updates'=>'section_backgrounds',
-    'membership'=>'membership_banner_background','contact'=>'section_backgrounds'];
+    'updates'=>'section_backgrounds','membership'=>'membership_banner_background','contact'=>'section_backgrounds'];
 foreach ($pageBackgrounds as $pageId=>$role) {
     $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
-    $check($page!==null&&count($page['assignments'])===1
-        &&$page['assignments'][0]['role']===$role
+    $check($page!==null&&in_array($role,array_column($page['assignments'],'role'),true)
         &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role),
         $pageId.' receives its exact signed page-specific public background without a creator cutout');
 }
+$aboutWithoutCutout=ThemePublicPresentation::compose($themeId,$blueprint,'about',null,
+    static fn(int $id):bool=>false);
+$aboutWithoutCutoutHtml=Layout::site('About','Owner biography',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$aboutWithoutCutout],false,'about');
+$check($aboutWithoutCutout!==null&&$aboutWithoutCutout['assignments']===[]
+    &&str_contains($aboutWithoutCutoutHtml,'data-theme-asset-key="about_cutout"')
+    &&str_contains($aboutWithoutCutoutHtml,'Owner biography')
+    &&!str_contains($aboutWithoutCutoutHtml,'theme-public-scene')
+    &&!str_contains($aboutWithoutCutoutHtml,'data-theme-section-art='),
+    'demo-only About art falls back to usable owner content without a cross-role background');
 $memberHtml=Layout::member('Sign in','<form></form>');
 $check(!str_contains($memberHtml,'/theme.css')&&!str_contains($memberHtml,'/theme-public.css')
     &&!str_contains($memberHtml,'professional-theme'),

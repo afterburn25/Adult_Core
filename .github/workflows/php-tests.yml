@@ -362,6 +362,7 @@ jobs:
           export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROMIUM_BIN"
           node --check tests/gate8_authenticated_browser.mjs
+          node --check tests/theme_section_art_browser.mjs
           node tests/member_library_browser_acceptance.mjs
           python3 tests/mysql_http_auth.py
         env:

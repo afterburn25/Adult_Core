@@ -18,6 +18,55 @@ import urllib.parse
 import urllib.request
 import zipfile
 import zlib
+from html.parser import HTMLParser
+
+
+class SectionArtParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.sections = {}
+        self.section_sources = {}
+        self.global_roles = []
+        self._section = None
+        self._section_depth = 0
+        self._global_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        classes = values.get('class', '').split()
+        if tag == 'div' and 'theme-public-scene' in classes:
+            self._global_depth = 1
+        elif self._global_depth and tag == 'div':
+            self._global_depth += 1
+        if tag == 'div' and 'data-theme-section-art' in values:
+            self._section = values['data-theme-section-art']
+            self._section_depth = 1
+            self.sections[self._section] = []
+            self.section_sources[self._section] = []
+        elif self._section_depth and tag == 'div':
+            self._section_depth += 1
+        if tag == 'img' and 'data-theme-role' in values:
+            if self._section is not None:
+                self.sections[self._section].append(values['data-theme-role'])
+                self.section_sources[self._section].append(values.get('src', ''))
+            elif self._global_depth:
+                self.global_roles.append(values['data-theme-role'])
+
+    def handle_endtag(self, tag):
+        if tag != 'div':
+            return
+        if self._section_depth:
+            self._section_depth -= 1
+            if self._section_depth == 0:
+                self._section = None
+        if self._global_depth:
+            self._global_depth -= 1
+
+
+def section_art(html):
+    parser = SectionArtParser()
+    parser.feed(html)
+    return parser.sections, parser.global_roles
 
 
 def fixture_png(width, height, first, second, transparent_cutout=False):
@@ -534,6 +583,8 @@ def exercise_packages(root, port, opener, req, ensure):
                                        'assets/hero-background.png'))
         replacement.update(slot_fields('hero_cutout_primary', 'design', 'design_asset',
                                        asset_id, desktop_x=12))
+        replacement.update(slot_fields('about_cutout', 'design', 'design_asset',
+                                       asset_id, desktop_x=64))
         code, _ = req('/admin/design/theme-slots', replacement)
         ensure('Uploaded cutout replacement persists without flattening the background', code == 303)
         code, _ = req('/admin/design/theme-slots', {
@@ -590,6 +641,8 @@ def exercise_packages(root, port, opener, req, ensure):
                                           'action': 'enable'})
         ensure('Published artwork theme can be selected through guarded admin action', code == 303)
         code, public_theme = req('/')
+        home_section_art, home_global_roles = section_art(public_theme)
+        expected_home_art = {'lead': ['hero_background'], 'highlights': ['gallery_preview_backgrounds']}
         public_facts = {
             'status': code,
             'professional': 'professional-theme' in public_theme,
@@ -601,12 +654,17 @@ def exercise_packages(root, port, opener, req, ensure):
             'profile': 'data-theme-profile="editorial"' in public_theme,
             'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
                         == ['hero', 'owner-content', 'highlights', 'callout'],
+            'section_art': (home_section_art == expected_home_art
+                            and not any(role in ('hero_background', 'gallery_preview_backgrounds')
+                                        for role in home_global_roles)),
+            'component_css': 'href="/assets/theme-public-components.css"' in public_theme,
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
         }
         if public_facts != {'status': 200, 'professional': True, 'package': True, 'layout': True,
                             'background': True, 'cutout': True, 'schema': True, 'profile': True,
-                            'sections': True, 'demo_key': False, 'demo_path': False}:
+                            'sections': True, 'section_art': True, 'component_css': True,
+                            'demo_key': False, 'demo_path': False}:
             raise AssertionError('Installed public homepage composition mismatch: '
                                  + json.dumps(public_facts, sort_keys=True)
                                  + ' body=' + repr(public_theme[:1200]))
@@ -624,8 +682,11 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Exact-role published cutout delivery rechecks the immutable public snapshot',
                code == 200 and body == replacement_png and headers.get('Content-Type') == 'image/png'
                and headers.get('X-Content-Type-Options') == 'nosniff')
-        code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
-        ensure('Published cutout cannot be replayed under a different signed role', code == 404)
+        code, _, about_body = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Explicitly published about cutout is authorized only for its signed role',
+               code == 200 and about_body == replacement_png)
+        code, _, _ = artwork_request(f'/theme-public-asset/callout_cutout/{asset_id}')
+        ensure('Published cutout cannot be replayed under an unpublished signed role', code == 404)
         code, headers, body = artwork_request(
             f'/theme-public-asset/hero_cutout_primary/{asset_id}', 'HEAD')
         ensure('Exact-role published cutout HEAD is bodyless with verified length',
@@ -637,6 +698,103 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'mode': 'theme-public-shell', 'theme': 'midnight-luxury',
                                   'assetId': asset_id}),
                 text=True, cwd=root, timeout=120, check=True)
+
+        inner_pages = {
+            'galleries': ('Galleries', {'lead': ['gallery_banner_background'], 'highlights': ['gallery_preview_backgrounds']}),
+            'videos': ('Videos', {'lead': ['section_backgrounds'], 'highlights': ['section_backgrounds']}),
+            'about': ('About', {'lead': ['about_cutout']}),
+            'updates': ('Updates', {'lead': ['section_backgrounds'], 'highlights': ['section_backgrounds']}),
+            'membership': ('Membership', {'lead': ['membership_banner_background'], 'access': ['membership_banner_backgrounds']}),
+            'contact': ('Contact', {'lead': ['section_backgrounds'], 'access': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'privacy': ('Privacy', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'terms': ('Terms', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'support': ('Support', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'legal-safety': ('Legal and safety', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'report-content': ('Report content', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+        }
+        inner_page_ids = {}
+        for position, (slug, (title, sections)) in enumerate(inner_pages.items(), 1):
+            code, _ = req('/admin/page', {
+                'csrf': csrf, 'slug': slug, 'title': title,
+                'body': f'Installed signed {title.lower()} page acceptance.',
+                'status': 'published', 'show_in_menu': '1', 'nav_position': str(position)})
+            ensure(f'Installed inner page {slug} publishes through the guarded editor', code == 303)
+            code, inner_html = req('/p/' + slug)
+            page_id = 'legal_safety' if slug in ('privacy', 'terms', 'support', 'legal-safety', 'report-content') else slug
+            actual_sections, global_roles = section_art(inner_html)
+            section_roles = [role for roles in sections.values() for role in roles]
+            ensure(f'Installed inner page {slug} binds only signed v2 section artwork',
+                   code == 200 and 'data-theme-schema="v2"' in inner_html
+                   and f'theme-page-{page_id}' in inner_html
+                   and 'href="/assets/theme-public-components.css"' in inner_html
+                   and actual_sections == sections
+                   and global_roles == []
+                   and 'demo-creator-cutout' not in inner_html
+                   and '/members/library/' not in inner_html and '$9.99' not in inner_html)
+        code, inner_list = req('/admin/pages')
+        ensure('Installed inner-page publication is persisted in the real database',
+               code == 200 and all(f'<td>{slug}</td><td>published</td>' in inner_list
+                                   for slug in inner_pages))
+        for slug in inner_pages:
+            match = re.search(rf'<td>{re.escape(slug)}</td><td>published</td><td><a href="/admin/page\?id=([1-9][0-9]*)"', inner_list)
+            ensure(f'Installed inner page {slug} retains an editable persisted identity', match is not None)
+            inner_page_ids[slug] = match.group(1)
+
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            subprocess.run(
+                ['node', str(root / 'tests/theme_section_art_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'legacyBodyClass': 'theme-rose-ivory', 'routes': [
+                    {'path': '/p/' + slug,
+                     'page': ('legal_safety' if slug == 'privacy' else slug),
+                     'sections': sections, 'globals': []}
+                    for slug, (_, sections) in inner_pages.items()
+                    if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
+                ]}),
+                text=True, cwd=root, timeout=180, check=True)
+
+        code, pre_revocation_about = req('/p/about')
+        pre_parser = SectionArtParser()
+        pre_parser.feed(pre_revocation_about)
+        ensure('Installed revocation proof starts from the exact published about cutout binding',
+               code == 200
+               and pre_parser.sections == {'lead': ['about_cutout']}
+               and pre_parser.section_sources == {
+                   'lead': [f'/theme-public-asset/about_cutout/{asset_id}']}
+               and pre_parser.global_roles == [])
+        subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
+                        str(asset_id), '0'], cwd=root, timeout=20, check=True,
+                       capture_output=True)
+        code, revoked_about = req('/p/about')
+        revoked_parser = SectionArtParser()
+        revoked_parser.feed(revoked_about)
+        ensure('Installed public_ok revocation removes local section art on a fresh page request',
+               code == 200
+               and 'data-theme-section="lead"' in revoked_about
+               and 'data-theme-asset-key="about_cutout"' in revoked_about
+               and revoked_parser.sections == {}
+               and revoked_parser.section_sources == {}
+               and revoked_parser.global_roles == []
+               and f'/theme-public-asset/about_cutout/{asset_id}' not in revoked_about)
+        code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Installed public_ok revocation immediately refuses exact-role byte re-request', code == 404)
+        subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
+                        str(asset_id), '1'], cwd=root, timeout=20, check=True,
+                       capture_output=True)
+        code, _, restored_about = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Disposable revocation proof restores only the pre-existing public-safe fixture state',
+               code == 200 and restored_about == replacement_png)
+
+        for slug, page_id in inner_page_ids.items():
+            code, form = req('/admin/page?id=' + page_id)
+            revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
+            ensure(f'Installed inner page {slug} reloads before cleanup', code == 200 and revision is not None)
+            title = inner_pages[slug][0]
+            code, _ = req('/admin/page?id=' + page_id, {
+                'csrf': csrf, 'revision': revision.group(1), 'slug': slug, 'title': title,
+                'body': f'Installed signed {title.lower()} page acceptance.',
+                'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
+            ensure(f'Installed inner page {slug} returns to draft after acceptance', code == 303)
 
         release_directions = {
             'midnight-luxury': ('editorial-split', 'midnight', 'invitation', 'editorial', 'gilded', 'editorial'),
@@ -686,6 +844,17 @@ def exercise_packages(root, port, opener, req, ensure):
                         if initial_state == 'replacement' else ('/theme-public-asset/' not in themed_home))
                    and 'demo-creator-cutout' not in themed_home
                    and '$9.99' not in themed_home)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                subprocess.run(
+                    ['node', str(root / 'tests/theme_section_art_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'legacyBodyClass': 'theme-rose-ivory', 'routes': [{
+                        'path': '/', 'page': 'home', 'sections': {
+                            'lead': ['hero_background'],
+                            'highlights': ['gallery_preview_backgrounds'],
+                        }, 'globals': (['hero_cutout_primary']
+                                       if initial_state == 'replacement' else [])}]}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, member_login = req('/members/login')
             ensure(f'{theme_id} safely wraps the installed credential shell with core identity only',
                    code == 200 and 'member-theme' in member_login
@@ -794,11 +963,34 @@ def exercise_packages(root, port, opener, req, ensure):
                all((root / 'storage/design-assets' / name).read_bytes() == value
                    for name, value in cutout_files.items()))
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
-            code, _ = req('/admin/page', {
-                'csrf': csrf, 'slug': 'videos', 'title': 'Videos',
-                'body': 'Installed private-theme draft isolation fixture.',
-                'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
-            ensure('Slot-studio mutation proof publishes the exact core Videos route first', code == 303)
+            videos_page_id = inner_page_ids.get('videos')
+            if videos_page_id is None:
+                publish_code, _ = req('/admin/page', {
+                    'csrf': csrf, 'slug': 'videos', 'title': 'Videos',
+                    'body': 'Installed private-theme draft isolation fixture.',
+                    'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
+                if publish_code == 303:
+                    list_code, videos_page_list = req('/admin/pages')
+                    videos_match = re.search(
+                        r'<td>videos</td><td>published</td><td><a href="/admin/page\?id=([1-9][0-9]*)"',
+                        videos_page_list)
+                    ensure('Slot-studio mutation proof lists the newly persisted Videos page',
+                           list_code == 200 and videos_match is not None)
+                    videos_page_id = videos_match.group(1) if videos_match is not None else None
+            else:
+                code, videos_form = req('/admin/page?id=' + videos_page_id)
+                videos_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', videos_form)
+                ensure('Slot-studio mutation proof reloads the exact persisted Videos page',
+                       code == 200 and videos_revision is not None)
+                publish_code, _ = req('/admin/page?id=' + videos_page_id, {
+                    'csrf': csrf, 'revision': videos_revision.group(1),
+                    'slug': 'videos', 'title': 'Videos',
+                    'body': 'Installed private-theme draft isolation fixture.',
+                    'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
+            ensure('Slot-studio mutation proof publishes the exact core Videos route first',
+                   publish_code == 303)
+            ensure('Slot-studio mutation proof retains an exact persisted Videos identity',
+                   videos_page_id is not None)
             # The browser mutates section_backgrounds. Exercise /p/videos because that
             # exact list role is consumed there; comparing / would be causally
             # insensitive because the bounded home presentation does not read it.
@@ -847,6 +1039,16 @@ def exercise_packages(root, port, opener, req, ensure):
                    and unpublished_section_marker not in public_css_after_slot_studio)
             ensure('Private duplicate, delete and draft persistence leave every stored design asset byte-identical',
                    design_asset_bytes_after_slot_studio == design_asset_bytes_before_slot_studio)
+            code, videos_form = req('/admin/page?id=' + videos_page_id)
+            videos_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', videos_form)
+            ensure('Slot-studio mutation proof reloads Videos after public causal acceptance',
+                   code == 200 and videos_revision is not None)
+            code, _ = req('/admin/page?id=' + videos_page_id, {
+                'csrf': csrf, 'revision': videos_revision.group(1),
+                'slug': 'videos', 'title': 'Videos',
+                'body': 'Installed private-theme draft isolation fixture.',
+                'status': 'draft', 'show_in_menu': '0', 'nav_position': '50'})
+            ensure('Slot-studio mutation proof restores Videos to a private draft', code == 303)
 
         code, wizard_baseline = req(studio_path)
         wizard_baseline_match = re.search(r'name="revision" value="([1-9][0-9]*)"', wizard_baseline)
