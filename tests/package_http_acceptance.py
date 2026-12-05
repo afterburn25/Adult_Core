@@ -794,8 +794,15 @@ def exercise_packages(root, port, opener, req, ensure):
                all((root / 'storage/design-assets' / name).read_bytes() == value
                    for name, value in cutout_files.items()))
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
-            code, public_before_slot_studio = req('/')
-            ensure('Slot-studio mutation proof captures the installed public presentation first', code == 200)
+            # The browser mutates section_backgrounds. Exercise /videos because that
+            # exact list role is consumed there; comparing / would be causally
+            # insensitive because the bounded home presentation does not read it.
+            unpublished_section_marker = ('left:31%;top:-12%;transform:translate(-50%,-50%) '
+                                          'scale(1.43);z-index:11;')
+            code, public_before_slot_studio = req('/videos')
+            ensure('Slot-studio mutation proof captures a public route that consumes the tested list role',
+                   code == 200 and 'data-theme-layer="section_backgrounds-0"' in public_before_slot_studio
+                   and unpublished_section_marker not in public_before_slot_studio)
             design_asset_bytes_before_slot_studio = {
                 path.name: path.read_bytes()
                 for path in (root / 'storage/design-assets').iterdir()
@@ -814,14 +821,15 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'cookies': studio_cookies, 'mode': 'theme-slot-studio',
                                   'theme': 'midnight-luxury'}),
                 text=True, cwd=root, timeout=120, check=True)
-            code, public_after_slot_studio = req('/')
+            code, public_after_slot_studio = req('/videos')
             design_asset_bytes_after_slot_studio = {
                 path.name: path.read_bytes()
                 for path in (root / 'storage/design-assets').iterdir()
                 if path.is_file()
             }
             ensure('Private duplicate, delete and draft persistence leave the published presentation byte-identical',
-                   code == 200 and public_after_slot_studio == public_before_slot_studio)
+                   code == 200 and public_after_slot_studio == public_before_slot_studio
+                   and unpublished_section_marker not in public_after_slot_studio)
             ensure('Private duplicate, delete and draft persistence leave every stored design asset byte-identical',
                    design_asset_bytes_after_slot_studio == design_asset_bytes_before_slot_studio)
 
