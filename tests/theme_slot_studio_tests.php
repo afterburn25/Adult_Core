@@ -12,8 +12,10 @@ $controller=(string)file_get_contents($root.'/src/Http/ThemeSlotStudioController
 $admin=(string)file_get_contents($root.'/src/Http/AdminController.php');
 $design=(string)file_get_contents($root.'/src/Http/DesignController.php');
 $script=(string)file_get_contents($root.'/public/assets/theme-slot-editor.js');
+$canvasScript=(string)file_get_contents($root.'/public/assets/theme-slot-canvas.js');
 $wizardScript=(string)file_get_contents($root.'/public/assets/theme-creator-wizard.js');
 $batch=(string)file_get_contents($root.'/src/Theme/ThemeCreatorBatch.php');
+$customization=(string)file_get_contents($root.'/src/Theme/ThemeCustomization.php');
 $style=(string)file_get_contents($root.'/public/assets/style.css');
 $build=(string)file_get_contents($root.'/scripts/build-release.php');
 $releaseTest=(string)file_get_contents($root.'/tests/release_distribution_tests.php');
@@ -41,8 +43,22 @@ $check(str_contains($controller,'data-studio-device="desktop"')
     'top bar exposes desktop tablet and mobile private-canvas modes');
 $check(str_contains($controller,'data-studio-preview')
     &&str_contains($script,"root.classList.toggle('is-preview-mode')")
-    &&str_contains($script,'This is not the anonymous public-page preview.'),
-    'top bar provides an explicit private slot preview without implying public-page fidelity');
+    &&str_contains($script,'Private full-page preview is open. Page content remains read-only and unpublished.'),
+    'top bar provides an explicit private full-page preview without implying publication');
+$check(str_contains($controller,"'/admin/design/theme-slots/canvas'")
+    &&str_contains($controller,"'/admin/design/theme-slots/canvas.css'")
+    &&str_contains($controller,'ThemePublicPresentation::composeStudio(')
+    &&str_contains($controller,'PRIVATE THEME CANVAS — PAGE CONTENT IS READ-ONLY')
+    &&str_contains($controller,"frame-ancestors 'self'")
+    &&!str_contains($controller,'srcdoc'),
+    'same-origin authenticated canvas reuses canonical composition without srcdoc or package markup');
+$check(str_contains($controller,"'home'=>'Home'")&&str_contains($controller,"'legal_safety'=>'Legal / safety'")
+    &&str_contains($controller,'self::canvasPage(')&&str_contains($controller,'ThemePublicPresentation::studioPageIds()'),
+    'current-page selector is constrained to the eight closed professional-theme pages');
+$check(str_contains($controller,'data-component-slot-list')&&str_contains($controller,'Read-only signed v2 component')
+    &&str_contains($controller,"'/admin/public-teasers'")&&str_contains($controller,"'/admin/tiers'")
+    &&str_contains($controller,"'/admin/design?navigation=1'"),
+    'layer tree distinguishes read-only core components, editable declared slots and owning editor links');
 $check(str_contains($controller,'>Pages</a>')&&str_contains($controller,'>Sections</a>')
     &&str_contains($controller,'>Layers</button>')&&str_contains($controller,'>Images</button>')
     &&str_contains($controller,'>Themes</a>')&&str_contains($controller,'>Templates</a>'),
@@ -89,9 +105,26 @@ $check(str_contains($onboarding,'ThemePublicPresentation::creatorRoles()')
     &&str_contains($presentation,'public static function creatorRoles()'),
     'creator onboarding reuses the merged bounded public-renderer role contract');
 $check(str_contains($controller,'data-demo-preview')
+    &&str_contains($controller,'theme-demo-preview-notice')
+    &&str_contains($controller,'$hasTransientDemo')
+    &&str_contains($controller,'$demoPreview=$kind===\'none\'?$demoFallback:\'\'')
+    &&str_contains($controller,'$demoFallback!==\'\'?\' data-demo-preview=')
+    &&str_contains($controller,'foreach ($slots as $role=>$slot)')
+    &&str_contains($controller,'$customization[\'slots\'][$role]??[]')
+    &&str_contains($controller,"['source']['kind']??'none'")
     &&str_contains($controller,'Preview-only demo; no creator image is assigned to the private draft.')
-    &&str_contains($script,"card.getAttribute('data-demo-preview') || ''"),
+    &&str_contains($script,"card.getAttribute('data-demo-preview')")
+    &&str_contains($script,"card.getAttribute('data-default-preview') || ''")
+    &&str_contains($script,'function refreshDemoNotice()')
+    &&str_contains($script,"querySelectorAll('[data-slot-type=\"creator_cutout\"][data-demo-preview]')"),
     'with-cutouts preview renders signed demo assets transiently without assigning the private draft');
+$check(str_contains($controller,'defaultControlCount($slot)')
+    &&str_contains($controller,'Signed theme default at this stable list position')
+    &&str_contains($controller,"while (count(\$slot)>\$minimum")
+    &&str_contains($controller,'array_keys($items)!==$expectedKeys')
+    &&str_contains($customization,"A bounded none")
+    &&str_contains($presentation,'$positions=max(count($defaultKeys),count($publishedAssignments))'),
+    'signed list defaults retain stable materialized controls and per-index fallback semantics');
 $check(str_contains($controller,"foreach (ThemeCustomization::BREAKPOINTS as \$breakpoint)")
     &&str_contains($controller,"['start','center','end']")
     &&str_contains($controller,"['0','1']"),'all responsive transforms, alignment and visibility are server-owned fields');
@@ -140,6 +173,25 @@ $check(str_contains($script,"groups.addEventListener('pointerdown'")
 $check(str_contains($script,'data-inspector-field')&&str_contains($script,'canonicalField')
     &&str_contains($script,'data-studio-device')&&str_contains($script,'data-select-card'),
     'three-pane enhancement binds the selected layer inspector and responsive canvas to canonical form fields');
+$check(str_contains($script,'adult-core-theme-studio-state')
+    &&str_contains($script,'adult-core-theme-canvas-select')
+    &&str_contains($script,'adult-core-theme-canvas-geometry')
+    &&str_contains($script,'event.origin !== window.location.origin')
+    &&str_contains($canvasScript,'event.origin !== window.location.origin')
+    &&str_contains($canvasScript,'event.source !== window.parent'),
+    'same-origin bridge synchronizes canvas selection and bounded geometry with canonical controls');
+$check(!str_contains($canvasScript,'innerHTML')&&!str_contains($canvasScript,'eval(')
+    &&str_contains($canvasScript,"['desktop', 'tablet', 'mobile']")
+    &&str_contains($canvasScript,"['background', 'creator_cutout']")
+    &&str_contains($canvasScript,"window.parent.postMessage({ type: 'adult-core-theme-canvas-geometry'"),
+    'canvas enhancement uses closed devices and layer kinds without executable string injection');
+$check(str_contains($script,"var assigned = sourceKind !== 'none'")
+    &&str_contains($script,"action !== 'replace' && !assigned")
+    &&str_contains($script,"card.querySelector('[data-source-kind]').value === 'none') return")
+    &&str_contains($canvasScript,'if (!slot.assigned)')
+    &&str_contains($canvasScript,"layer.classList.add('is-canvas-preview-only')")
+    &&str_contains($canvasScript,'if (!slot || !slot.assigned || slot.kind !== \'creator_cutout\')'),
+    'theme-default backgrounds survive bridge state while demo cutouts remain visibly preview-only and non-editable');
 $check(substr_count($script,"[data-slot-assignment][data-slot-type=\"creator_cutout\"]")===2
     &&!str_contains($script,"groups.querySelector('[data-slot-type=\"creator_cutout\"]')"),
     'initial selection targets a creator assignment card rather than its containing slot group');
@@ -161,7 +213,8 @@ $check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'.theme
 $check(str_contains($style,'.admin-site .theme-slot-workspace>.panel:is(')
     &&str_contains($style,'.theme-studio-properties){margin:0}'),
     'workspace panels suppress inherited adjacent-panel margins so the grid gap remains authoritative');
-$check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'"),
+$check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'")
+    &&str_contains($build,"'public/assets/theme-slot-canvas.js'"),
     'full release runtime inventory asserts controller and editor script');
 $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
     &&str_contains($build,"'src/Theme/ThemeCreatorBatch.php'")
@@ -171,9 +224,11 @@ $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
     &&str_contains($releaseTest,"'public/assets/theme-creator-wizard.js'")
     &&str_contains($upgradeTest,"'src/Theme/ThemeCreatorOnboarding.php'"),
     'full and upgrade distributions require the creator onboarding and batch wizard runtime');
-$check(str_contains($releaseTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($releaseTest,"'public/assets/theme-slot-editor.js'"),
+$check(str_contains($releaseTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($releaseTest,"'public/assets/theme-slot-editor.js'")
+    &&str_contains($releaseTest,"'public/assets/theme-slot-canvas.js'"),
     'full distribution test asserts slot-editor runtime');
-$check(str_contains($upgradeTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($upgradeTest,"'public/assets/theme-slot-editor.js'"),
+$check(str_contains($upgradeTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($upgradeTest,"'public/assets/theme-slot-editor.js'")
+    &&str_contains($upgradeTest,"'public/assets/theme-slot-canvas.js'"),
     'upgrade distribution test asserts slot-editor runtime');
 
 fwrite(STDOUT,"Theme slot studio tests passed ({$checks} checks).\n");

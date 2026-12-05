@@ -3,13 +3,17 @@
 `/admin/design/theme-slots` now renders a professional installed workspace around the existing private signed-slot editor:
 
 - the left Structure region links Pages, Sections, Themes and Templates and provides interactive Layers and Image Slots views;
-- the center private canvas keeps background and creator assignments visibly separate, with click selection plus creator move/resize handles;
+- the center private canvas renders the selected Home, Galleries, Videos, About, Updates, Membership, Contact or Legal/safety page through the same core-owned v1/v2 composition renderer used by the public site, with click selection plus creator move/resize handles;
 - the right contextual inspector edits the selected layer's current desktop/tablet/mobile placement and its bounded effect presets;
-- the top bar switches device mode and provides undo, redo, a private slot-only preview, cutout-free preview, history, help, draft save, exit and a link to the separately confirmed publication form.
+- the top bar switches device mode and provides undo, redo, a private full-page preview, cutout-free preview, history, help, draft save, exit and a link to the separately confirmed publication form.
 
 Replace, eligible-list duplicate, show/hide, remove, bring-forward and send-backward are unsaved editing actions. They update the same canonical form controls used without JavaScript. Server-side role, CSRF, signed-generation, optimistic revision, structured decode and asset-byte checks remain authoritative. Removing a cutout never deletes its file or the independent background assignment. Publishing is not a top-bar shortcut: it still requires the saved revision, public-safe local assets and the explicit confirmation in the publication section.
 
-The **Preview slots** mode hides editor sidebars only so the administrator can inspect the signed artwork and assigned image slots at the selected breakpoint. It is not the complete anonymous website preview. A unified page/component canvas and full theme-specific public-page fidelity remain separate pending work.
+The canvas is a same-origin authenticated, no-store document. It never uses `srcdoc`, publisher markup, publisher JavaScript, remote URLs or package-controlled editor code. The page/component tree is read-only; its links open the existing Pages, Visual layout, Navigation, Membership tier-name or Public teaser editors so their independent drafts and publication confirmations are not duplicated. Only declared background and creator-cutout children update the existing m40 canonical controls.
+
+**Preview page** hides the sidebars and expands this private page canvas. It is not the anonymous live website: page copy is read-only, links inside the canvas are inert, private theme changes remain unsaved until **Save draft**, and publication still requires the separate confirmation below the workspace. Version-one signed blueprints use the fixed neutral core composition and closed page-role map.
+
+Signed theme-default backgrounds remain visible when no background override is assigned. Demo creator cutouts are visibly marked preview-only and cannot be selected, dragged, resized or styled until the owner explicitly assigns signed package artwork or uploads a replacement; saving never turns a demo placement into a hidden draft override.
 
 ---
 

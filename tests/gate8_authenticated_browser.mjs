@@ -284,12 +284,43 @@ try {
                         &&url.searchParams.get('theme')===${JSON.stringify(input.theme)};
                 }),
                 hidden:document.querySelector('[data-theme-slot-editor]')?.classList.contains('hide-creator-cutouts'),
-                notice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
+                notice:!!document.querySelector('[data-demo-preview-notice]:not([hidden])')
+                    &&document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
                 publishWarning:document.body.innerText.includes('never happens automatically'),
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1
             }))()`);
-            check(facts.workspace&&facts.demo&&!facts.hidden&&facts.notice&&facts.publishWarning,
-                width+'px '+input.theme+' renders demo cutouts only inside authenticated preview');
+            if(input.expectDemo===false){
+                check(facts.workspace&&!facts.demo&&!facts.notice&&!facts.hidden&&facts.publishWarning,
+                    width+'px '+input.theme+' truthfully omits unavailable demo fallback '+JSON.stringify(facts));
+            }else{
+                check(facts.workspace&&facts.demo&&!facts.hidden&&facts.notice&&facts.publishWarning,
+                    width+'px '+input.theme+' renders demo cutouts only inside authenticated preview '+JSON.stringify(facts));
+                check(await evaluate(`(()=>{
+                    const notice=document.querySelector('[data-demo-preview-notice]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    if(!notice||!toggle)return false;toggle.click();const hidden=notice.hidden;toggle.click();
+                    return hidden&&!notice.hidden;
+                })()`),width+'px without-cutouts mode suppresses and restores the transient demo notice');
+                check(await evaluate(`(()=>{
+                    const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+                    if(!cards.length)return false;
+                    for(const card of cards){
+                        const source=card.querySelector('[data-source-kind]');const artwork=card.querySelector('[data-package-asset]');
+                        if(!source||!artwork||artwork.options.length<2)return false;
+                        if(!artwork.value)artwork.selectedIndex=1;source.value='package';
+                        source.dispatchEvent(new Event('change',{bubbles:true}));
+                    }
+                    return document.querySelector('[data-demo-preview-notice]')?.hidden===true
+                        &&cards.every(card=>card.querySelector('[data-source-kind]').value!=='none');
+                })()`),width+'px assigning every demo-capable layer immediately removes the transient demo notice');
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-type="creator_cutout"][data-demo-preview]');
+                    const source=card?.querySelector('[data-source-kind]');const notice=document.querySelector('[data-demo-preview-notice]');
+                    if(!source||!notice||!notice.hidden)return false;source.value='none';
+                    source.dispatchEvent(new Event('change',{bubbles:true}));
+                    return !notice.hidden&&card.querySelector('[data-assignment-preview] img')!==null;
+                })()`),width+'px removing an assignment immediately restores its truthful transient demo notice');
+            }
             check(facts.noOverflow,width+'px '+input.theme+' demo preview has no document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
@@ -300,6 +331,41 @@ try {
             }
         }
         console.log('Beta.12 installed '+input.theme+' demo preview: '+checks+' checks.');
+    }else if(input.mode==='theme-demo-assigned-reload'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)
+            +'&onboarding=creator-images&preview_cutouts=with');
+        const before=await evaluate(`(()=>{
+            const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+            const card=cards[0];
+            const notice=document.querySelector('[data-demo-preview-notice]');
+            return {cards:cards.length,assigned:cards.every(card=>card.querySelector('[data-source-kind]')?.value!=='none'),
+                noticeHidden:notice?.hidden===true,visibleNotice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
+                demoFallback:card?.dataset.demoPreview||'',
+                previewOnly:card?.querySelector('[data-assignment-preview]')?.classList.contains('is-preview-only')||false,
+                handles:card?.querySelectorAll('[data-slot-move],[data-slot-resize]').length||0};
+        })()`);
+        check(before.cards>0&&before.assigned&&before.noticeHidden&&!before.visibleNotice
+            &&before.demoFallback!==''&&!before.previewOnly&&before.handles===2,
+            'Persisted fully assigned creator slots retain inert demo fallback metadata '+JSON.stringify(before));
+        const removed=await evaluate(`(()=>{
+            const card=document.querySelector('[data-slot-type="creator_cutout"][data-demo-preview]');
+            const source=card?.querySelector('[data-source-kind]');if(!card||!source)return null;
+            const expected=new URL(card.dataset.demoPreview,location.origin);
+            source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
+            const image=card.querySelector('[data-assignment-preview] img');const notice=document.querySelector('[data-demo-preview-notice]');
+            const actual=image?new URL(image.src):null;
+            return {noticeVisible:notice?.hidden===false,preview:image?.src||'',expected:expected.href,
+                exactPreview:actual?.href===expected.href,
+                exactPath:actual?.pathname==='/admin/design/theme-slots/package-asset/demo-'+card.dataset.slotRole,
+                exactTheme:actual?.searchParams.get('theme')===${JSON.stringify(input.theme)},
+                previewOnly:card.querySelector('[data-assignment-preview]')?.classList.contains('is-preview-only')||false,
+                handles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length};
+        })()`);
+        check(removed!==null&&removed.noticeVisible&&removed.exactPreview&&removed.exactPath&&removed.exactTheme
+            &&removed.previewOnly&&removed.handles===0,
+            'Reloaded assigned slot removal restores signed demo fallback and truthful notice '+JSON.stringify(removed));
+        console.log('Beta.12 installed assigned demo reload: '+checks+' checks.');
     }else if(input.mode==='theme-member-dashboard'){
         for(const width of [1440,820,390]){
             const height=width===390?844:(width===820?1180:1100);
@@ -335,6 +401,34 @@ try {
             const height=width===390?844:(width===820?1180:1100);
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&onboarding=creator-images');
+            await until(async()=>await evaluate(`(()=>{
+                const frame=document.querySelector('[data-theme-page-canvas]');
+                return !!frame?.contentDocument?.querySelector('[data-theme-blueprint][data-theme-schema="v2"]');
+            })()`),width+'px private page canvas did not finish its same-origin core render');
+            const previewOnly=await evaluate(`(()=>{
+                const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+                const card=cards.find(item=>item.querySelector('[data-source-kind]')?.value==='none');
+                if(!card)return null;const role=card.getAttribute('data-slot-role'),index=card.getAttribute('data-slot-index');
+                const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                const layer=doc?.querySelector('[data-theme-role="'+role+'"][data-canvas-slot-index="'+index+'"]');
+                const other=[...document.querySelectorAll('[data-slot-assignment]')].find(item=>item!==card);
+                document.querySelector('[data-select-card="'+other?.id+'"]')?.click();
+                const before=document.querySelector('[data-slot-assignment].is-selected')?.id||'';layer?.click();
+                const after=document.querySelector('[data-slot-assignment].is-selected')?.id||'';
+                document.querySelector('[data-select-card="'+card.id+'"]')?.click();
+                return {role,index,before,after:document.querySelector('[data-slot-assignment].is-selected')?.id||'',
+                    source:card.querySelector('[data-source-kind]').value,cardHandles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length,
+                    visible:!!layer&&!layer.hidden,marked:layer?.classList.contains('is-canvas-preview-only')||false,
+                    disabled:layer?.getAttribute('aria-disabled')==='true',childAfter:after,
+                    inspectorDisabled:document.querySelector('[data-inspector-controls]')?.disabled===true
+                        &&document.querySelector('[data-inspector-effects]')?.disabled===true,
+                    actionsDisabled:[...document.querySelectorAll('[data-inspector-action]:not([data-inspector-action="replace"])')]
+                        .every(button=>button.disabled)};
+            })()`);
+            check(previewOnly!==null&&previewOnly.source==='none'&&previewOnly.cardHandles===0
+                &&previewOnly.visible&&previewOnly.marked&&previewOnly.disabled
+                &&previewOnly.childAfter===previewOnly.before&&previewOnly.inspectorDisabled&&previewOnly.actionsDisabled,
+                width+'px demo creator art is visibly preview-only and cannot create phantom edits '+JSON.stringify(previewOnly));
             check(await evaluate(`(()=>{
                 const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
                 const source=card?.querySelector('[data-source-kind]');
@@ -344,6 +438,8 @@ try {
                 source.value='package';source.dispatchEvent(new Event('change',{bubbles:true}));
                 return !!card.querySelector('[data-slot-move]')&&!!card.querySelector('[data-slot-resize]');
             })()`),width+'px signed cutout selection exposes unsaved pointer controls');
+            await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"]')!==null`),
+                width+'px assigned creator layer did not enter the private canvas');
             const facts=await evaluate(`(()=>( {
                 topbar:!!document.querySelector('.theme-studio-topbar'),
                 structure:!!document.querySelector('.theme-studio-left'),
@@ -360,23 +456,56 @@ try {
                 cards:document.querySelectorAll('[data-slot-assignment]').length,
                 cutouts:document.querySelectorAll('[data-slot-type="creator_cutout"]').length,
                 backgrounds:document.querySelectorAll('[data-slot-type="background"]').length,
+                galleryDefaults:[...document.querySelectorAll('[data-slot-role="gallery_preview_backgrounds"]')].map(card=>({
+                    index:card.getAttribute('data-slot-index'),source:card.querySelector('[data-source-kind]')?.value||'',
+                    fallback:card.getAttribute('data-default-preview')||'',id:card.id})),
                 layers:document.querySelectorAll('[data-layer-panel] li').length,
+                coreNodes:document.querySelectorAll('[data-core-component-node]').length,
+                editableTargets:document.querySelectorAll('[data-layer-role]').length,
+                ownerLinks:[...document.querySelectorAll('[data-core-component-node] a')].every(link=>link.pathname.startsWith('/admin/')),
+                pages:document.querySelectorAll('[data-studio-page-picker] option').length,
                 undo:!!document.querySelector('[data-slot-undo]'),redo:!!document.querySelector('[data-slot-redo]'),
                 toggle:!!document.querySelector('[data-toggle-cutouts]'),upload:!!document.querySelector('[data-cutout-upload]'),
                 moveHandles:document.querySelectorAll('[data-slot-move]').length,
                 resizeHandles:document.querySelectorAll('[data-slot-resize]').length,
                 onboarding:!!document.querySelector('.theme-creator-onboarding'),
                 onboardingSlots:document.querySelectorAll('.theme-onboarding-slots article').length,
+                frame:(()=>{const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const scripts=doc?[...doc.scripts].map(script=>script.getAttribute('src')||'inline'):[];
+                    return {exists:!!frame,srcdoc:frame?.hasAttribute('srcdoc')??true,sandbox:frame?.getAttribute('sandbox')||'',
+                        width:frame?.contentWindow?.innerWidth||0,privateBody:doc?.body.classList.contains('theme-studio-canvas-page')||false,
+                        schema:doc?.querySelector('[data-theme-schema="v2"]')?.getAttribute('data-theme-blueprint')||'',
+                        components:doc?.querySelectorAll('[data-theme-component]').length||0,
+                        art:doc?.querySelectorAll('[data-theme-role]').length||0,scripts,
+                        noOverflow:doc?doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1:false};})(),
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
                 labelled:[...document.querySelectorAll('.theme-slot-card input,.theme-slot-card select')].every(field=>field.labels?.length)
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
+            check(facts.galleryDefaults.length===3
+                &&facts.galleryDefaults[0].index==='0'&&facts.galleryDefaults[0].source==='none'
+                &&new URL(facts.galleryDefaults[0].fallback,input.origin).pathname
+                    ==='/admin/design/theme-slots/package-asset/gallery_preview_backgrounds-1'
+                &&facts.galleryDefaults[1].index==='1'&&facts.galleryDefaults[1].source==='none'
+                &&new URL(facts.galleryDefaults[1].fallback,input.origin).pathname
+                    ==='/admin/design/theme-slots/package-asset/gallery_preview_backgrounds-2'
+                &&facts.galleryDefaults[2].index==='2'&&facts.galleryDefaults[2].source==='none'
+                &&facts.galleryDefaults[2].fallback==='',
+                width+'px signed list defaults retain two distinct stable controls and one empty append control '
+                    +JSON.stringify(facts.galleryDefaults));
             check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
                 width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
             check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
                 &&facts.inspectorFields===13,
                 width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
+            check(facts.pages===8&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
+                width+'px layer tree distinguishes read-only core owners from editable declared image children '+JSON.stringify(facts));
+            check(facts.frame.exists&&!facts.frame.srcdoc&&facts.frame.sandbox==='allow-same-origin allow-scripts'
+                &&facts.frame.width===1280&&facts.frame.privateBody&&facts.frame.schema==='midnight-luxury-home-v2'
+                &&facts.frame.components>0&&facts.frame.art>0&&facts.frame.noOverflow
+                &&facts.frame.scripts.every(source=>source==='/assets/visual-widgets.js'||source==='/assets/theme-slot-canvas.js'),
+                width+'px canvas is a same-origin core composition without package markup or scripts '+JSON.stringify(facts.frame));
             check(facts.selected===1&&facts.inventory===facts.cards,
                 width+'px installed slot studio selects one layer and inventories every signed slot '+JSON.stringify(facts));
             check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled&&facts.onboarding
@@ -385,7 +514,146 @@ try {
                 width+'px installed slot studio has labelled editing, pointer placement and replacement controls');
             check(facts.noOverflow,width+'px installed slot studio has no document overflow');
             if(width===1440){
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="gallery_preview_backgrounds"][data-slot-index="1"]');
+                    const button=card&&document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]');
+                    if(!card||!button)return false;button.click();
+                    return card.classList.contains('is-selected')
+                        &&document.querySelectorAll('[data-slot-assignment].is-selected').length===1;
+                })()`),'Second signed list default is independently selectable from the layer inventory');
+                const fallbackSetup=await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_background"]');
+                    const source=card?.querySelector('[data-source-kind]');const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    const artwork=card?.querySelector('[data-package-asset]');
+                    if(!source||!layer||!artwork||artwork.options.length<2)return null;
+                    if(source.value==='none'){
+                        if(!artwork.value)artwork.selectedIndex=1;source.value='package';
+                        source.dispatchEvent(new Event('change',{bubbles:true}));
+                    }
+                    const before={src:layer.src,hidden:layer.hidden};
+                    source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
+                    return {before};
+                })()`);
+                check(fallbackSetup!==null&&!fallbackSetup.before.hidden&&fallbackSetup.before.src!=='',
+                    'Background override starts from a visible signed scene '+JSON.stringify(fallbackSetup));
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    return !!layer&&!layer.hidden&&layer.src===${JSON.stringify(fallbackSetup.before.src)}
+                        &&layer.getAttribute('aria-disabled')==='true';
+                })()`),'Background removal did not reach the asynchronous private canvas');
+                const fallback=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    const after={src:layer?.src||'',hidden:layer?.hidden??true,
+                        disabled:layer?.getAttribute('aria-disabled')||''};
+                    document.querySelector('[data-slot-undo]').click();return {after};
+                })()`);
+                check(fallback!==null&&!fallback.after.hidden&&fallback.after.src!==''
+                    &&fallback.after.src===fallbackSetup.before.src&&fallback.after.disabled==='true',
+                    'Removing a background override retains the signed server fallback scene '+JSON.stringify(fallback));
+                await until(async()=>await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_background"]');
+                    const layer=document.querySelector('[data-theme-page-canvas]')?.contentDocument
+                        ?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    return card?.querySelector('[data-source-kind]')?.value==='package'
+                        &&layer?.getAttribute('aria-disabled')!== 'true';
+                })()`),'Background undo did not restore the editable canvas assignment');
+                check(await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"][data-canvas-slot-index="0"]');
+                    if(!layer)return false;layer.click();return true;
+                })()`),'Core canvas creator layer accepts a direct selection gesture');
+                await until(async()=>await evaluate(`document.querySelector('[data-slot-role="hero_cutout_primary"][data-slot-index="0"]')?.classList.contains('is-selected')===true`),
+                    'Canvas-to-layer-to-inspector selection did not synchronize');
+                const bridgeBefore=await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)`);
+                const bridgeTarget=bridgeBefore===19?21:19;
+                check(await evaluate(`(()=>{
+                    const inspector=document.querySelector('[data-inspector-field="x"]');
+                    if(!inspector)return false;inspector.value='${bridgeTarget}';
+                    inspector.dispatchEvent(new Event('change',{bubbles:true}));return true;
+                })()`),'Contextual inspector accepts a canonical desktop edit');
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"][data-canvas-slot-index="0"]');
+                    return layer?.style.left==='${bridgeTarget}%';
+                })()`),'Inspector-to-canonical-to-canvas state did not synchronize');
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    return !!cutout&&!!background&&!cutout.hidden&&!background.hidden;
+                })()`),'Assigned creator and background layers were not both visible before isolation preview');
+                const isolationBefore=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    if(!cutout||!background||!toggle)return null;
+                    const before={cutout:cutout.hidden,background:background.hidden};toggle.click();return {before};
+                })()`);
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    return !!cutout&&!!background&&cutout.hidden&&!background.hidden
+                        &&toggle?.getAttribute('aria-pressed')==='true';
+                })()`),'Without-cutouts preview did not reach the asynchronous private canvas');
+                const without=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    const state={cutout:cutout?.hidden??false,background:background?.hidden??true,
+                        pressed:toggle?.getAttribute('aria-pressed')||''};toggle?.click();return state;
+                })()`);
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    return !!cutout&&!!background&&!cutout.hidden&&!background.hidden
+                        &&toggle?.getAttribute('aria-pressed')==='false';
+                })()`),'Restored cutout preview did not reach the asynchronous private canvas');
+                const isolation={before:isolationBefore?.before||null,without,
+                    restored:await evaluate(`(()=>{const doc=document.querySelector('[data-theme-page-canvas]')?.contentDocument;
+                        return {cutout:doc?.querySelector('[data-theme-role="hero_cutout_primary"]')?.hidden??true,
+                            background:doc?.querySelector('[data-theme-role="hero_background"]')?.hidden??true};})()`)};
+                check(isolation.before!==null&&!isolation.before.cutout&&!isolation.before.background
+                    &&isolation.without.cutout&&!isolation.without.background&&isolation.without.pressed==='true'
+                    &&!isolation.restored.cutout&&!isolation.restored.background,
+                    'Preview without cutouts hides only replaceable creator art '+JSON.stringify(isolation));
+                await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument
+                    ?.querySelector('[data-theme-canvas-handle="move"]')!==null`),
+                    'Restored selected creator layer did not recreate its move handle');
+                const canvasDrag=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const handle=doc?.querySelector('[data-theme-canvas-handle="move"]');
+                    const field=document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]');
+                    if(!handle||!field)return null;const rect=handle.getBoundingClientRect();
+                    const x=rect.left+rect.width/2,y=rect.top+rect.height/2,pointerId=47;
+                    handle.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true,button:0,pointerId,clientX:x,clientY:y}));
+                    doc.dispatchEvent(new frame.contentWindow.PointerEvent('pointermove',{bubbles:true,button:0,buttons:1,pointerId,clientX:x+42,clientY:y+16}));
+                    doc.dispatchEvent(new frame.contentWindow.PointerEvent('pointerup',{bubbles:true,button:0,pointerId,clientX:x+42,clientY:y+16}));
+                    return {before:Number(field.value)};
+                })()`);
+                check(canvasDrag!==null,'Selected creator layer exposes move handles inside the real page composition');
+                await until(async()=>await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)!==${canvasDrag.before}`),
+                    'Canvas drag did not update the canonical m40 desktop transform');
+                const canvasDragAfter=await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)`);
+                check(await evaluate(`(()=>{const undo=document.querySelector('[data-slot-undo]');if(undo.disabled)return false;undo.click();return true})()`),
+                    'Canvas drag creates one undoable canonical edit');
+                await until(async()=>await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)===${bridgeTarget}`),
+                    'Undo did not restore the exact pre-drag canonical transform');
+                check(await evaluate(`(()=>{const redo=document.querySelector('[data-slot-redo]');if(redo.disabled)return false;redo.click();return true})()`),
+                    'Canvas drag creates one redoable canonical edit');
+                await until(async()=>await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)===${canvasDragAfter}`),
+                    'Redo did not restore the exact canvas-dragged canonical transform');
                 const drag=await evaluate(`(()=>{
+                    const canonical=document.querySelector('.theme-slot-canonical-controls');
+                    if(canonical)canonical.open=true;
                     const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
                     const handle=card?.querySelector('[data-slot-move]');
                     const field=card?.querySelector('[name$="[desktop_x]"]');
@@ -528,12 +796,49 @@ try {
                     return {assigned:assigned.length,cards:cards.length,original:assigned[0]?canonical(assigned[0]):null,
                         background:canonical(document.querySelector('[data-slot-role="hero_background"]')),
                         cutout:document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value,
+                        demos:[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')]
+                            .filter(card=>card.querySelector('[data-source-kind]').value==='none')
+                            .map(card=>({role:card.getAttribute('data-slot-role'),handles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length})),
                         ok:assigned.length===1&&equal(canonical(assigned[0]),${JSON.stringify(duplicateProof.original)})
                             &&equal(canonical(document.querySelector('[data-slot-role="hero_background"]')),${JSON.stringify(duplicateProof.heroBackground)})
-                            &&document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value==='none'};
+                            &&document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value==='none'
+                            &&[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')]
+                                .filter(card=>card.querySelector('[data-source-kind]').value==='none')
+                                .every(card=>card.querySelectorAll('[data-slot-move],[data-slot-resize]').length===0)};
                 })()`);
                 check(persisted.ok,
                     'Installed save and reload persists only the canonical original and removes only the deleted assignment '+JSON.stringify(persisted));
+                const pageProfiles={home:'editorial',galleries:'catalog',videos:'cinema',about:'editorial',
+                    updates:'journal',membership:'comparison',contact:'direct',legal_safety:'policy'};
+                for(const [page,profile] of Object.entries(pageProfiles)){
+                    await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page='+encodeURIComponent(page));
+                    await until(async()=>await evaluate(`(()=>{
+                        const frame=document.querySelector('[data-theme-page-canvas]');
+                        return frame?.contentDocument?.querySelector('[data-theme-blueprint="${input.theme}-${page}-v2"]')!==null;
+                    })()`),page+' private page canvas did not load its exact signed composition');
+                    const pageFacts=await evaluate(`(()=>{
+                        const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                        const root=doc?.querySelector('[data-theme-blueprint="${input.theme}-${page}-v2"]');
+                        return {selected:document.querySelector('[data-studio-page-picker]')?.value||'',
+                            profile:root?.getAttribute('data-theme-profile')||'',components:doc?.querySelectorAll('[data-theme-component]').length||0,
+                            coreNodes:document.querySelectorAll('[data-core-component-node]').length,
+                            pageLayers:document.querySelectorAll('[data-layer-role]').length,
+                            links:[...document.querySelectorAll('[data-core-component-node] a')].map(link=>link.pathname),
+                            noOverflow:doc?doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1:false};
+                    })()`);
+                    check(pageFacts.selected===page&&pageFacts.profile===profile&&pageFacts.components>0
+                        &&pageFacts.coreNodes>0&&pageFacts.links.every(path=>path.startsWith('/admin/'))&&pageFacts.noOverflow,
+                        page+' selector, layer tree and private core composition stay route-scoped '+JSON.stringify(pageFacts));
+                    if(process.env.AC_BROWSER_ARTIFACT_DIR&&['videos','membership'].includes(page)){
+                        const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                        mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                        writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                            'adult-core-beta12-theme-page-canvas-'+page+'-desktop.png'),Buffer.from(screenshot.data,'base64'));
+                    }
+                }
+                await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page=home&onboarding=creator-images');
+                await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument?.querySelector('[data-theme-blueprint="${input.theme}-home-v2"]')!==null`),
+                    'Home page canvas did not restore after route-scoped page checks');
             }
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
                 await evaluate(`(()=>{window.scrollTo(0,0);return true})()`);

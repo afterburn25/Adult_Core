@@ -58,7 +58,13 @@ final class ThemeCustomization
             $slot=[];
             foreach ($assignments as $assignment) {
                 $item=self::assignment($assignment,$definitions[$role]);
-                if ($item!==null) $slot[]=$item; // kind=none is removal, never retained state.
+                if ($item!==null) $slot[]=$item;
+                elseif ($definitions[$role]['cardinality']==='list') {
+                    // List positions are stable identities. A bounded none
+                    // placeholder removes only this index and must not compact
+                    // later overrides or signed theme defaults.
+                    $slot[]=['source'=>['kind'=>'none']];
+                }
             }
             if ($slot!==[]) $normalized[$role]=$slot;
         }

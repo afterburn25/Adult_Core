@@ -51,6 +51,18 @@ final class ThemePublicPresentation
         'report-content' => 'legal_safety',
     ];
 
+    /** @return list<string> Closed public-page vocabulary used by the private studio canvas. */
+    public static function studioPageIds(): array
+    {
+        return array_keys(self::PAGE_ROLES);
+    }
+
+    /** @return list<string> Fixed v1/fallback roles for one closed studio page. */
+    public static function studioPageRoles(string $pageId): array
+    {
+        return self::PAGE_ROLES[$pageId]??[];
+    }
+
     public function __construct(private readonly string $root, private readonly PDO $pdo) {}
 
     /** @return list<string> Fixed creator roles consumed by the bounded public presentation. */
@@ -155,6 +167,65 @@ final class ThemePublicPresentation
         ?array $customization,
         callable $publicDesignAsset,
     ): ?array {
+        return self::composeWithPolicy(
+            $themeId,
+            $blueprint,
+            $pageId,
+            $customization,
+            $publicDesignAsset,
+            false,
+            false,
+        );
+    }
+
+    /**
+     * Compose an authenticated, no-store Design Studio preview.
+     *
+     * This deliberately shares the public renderer's canonical signed page and
+     * component projection while allowing private design-image URLs and
+     * preview-only demo cutouts. The returned marker is consumed only by the
+     * core Layout renderer; public routes continue to call compose().
+     *
+     * @param array<string,mixed> $blueprint
+     * @param null|array<string,mixed> $customization
+     * @param callable(int):bool $privateDesignAsset
+     * @return null|array<string,mixed>
+     */
+    public static function composeStudio(
+        string $themeId,
+        array $blueprint,
+        string $pageId,
+        ?array $customization,
+        callable $privateDesignAsset,
+    ): ?array {
+        $presentation = self::composeWithPolicy(
+            $themeId,
+            $blueprint,
+            $pageId,
+            $customization,
+            $privateDesignAsset,
+            true,
+            true,
+        );
+        if ($presentation !== null) $presentation['admin_canvas'] = true;
+        return $presentation;
+    }
+
+    /**
+     * @param array<string,mixed> $blueprint
+     * @param null|array<string,mixed> $customization
+     * @param callable(int):bool $designAsset
+     * @return null|array<string,mixed>
+     */
+    private static function composeWithPolicy(
+        string $themeId,
+        array $blueprint,
+        string $pageId,
+        ?array $customization,
+        callable $designAsset,
+        bool $privatePreview,
+        bool $includeDemoCutouts,
+    ): ?array {
         $routeId = $pageId;
         $pageId = self::normalizePageId($pageId);
         if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $themeId) !== 1 || $pageId === null) return null;
@@ -172,7 +243,7 @@ final class ThemePublicPresentation
         $isV2 = ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA;
         if ($isV2 && $blueprintPage === null) return null;
 
-        $catalog = ThemePackageBlueprint::assetCatalog($blueprint, false);
+        $catalog = ThemePackageBlueprint::assetCatalog($blueprint, $privatePreview);
         $slots = [];
         foreach (($blueprint['slots'] ?? []) as $slot) {
             if (is_array($slot) && is_string($slot['role'] ?? null)) $slots[$slot['role']] = $slot;
@@ -202,26 +273,26 @@ final class ThemePublicPresentation
             $publishedAssignments = is_array($customization['slots'][$role] ?? null)
                 ? $customization['slots'][$role] : [];
             $resolved = [];
-            foreach ($publishedAssignments as $assignment) {
-                if (!is_array($assignment)) continue;
-                $source = $assignment['source'] ?? null;
-                if (!is_array($source)) continue;
-                if (($source['kind'] ?? null) === 'design' && is_int($source['asset_id'] ?? null)
-                    && $publicDesignAsset($source['asset_id'])) {
-                    $resolved[] = self::assignment($role, $slot, $assignment,
-                        ['kind' => 'design', 'asset_id' => $source['asset_id']]);
-                } elseif (($source['kind'] ?? null) === 'package' && is_string($source['asset'] ?? null)) {
-                    $key = self::packageKey($role, $source['asset'], $catalog);
-                    if ($key !== null) $resolved[] = self::assignment($role, $slot, $assignment,
-                        ['kind' => 'package', 'logical_key' => $key]);
+            $defaultKeys=(!$isV2||!in_array($role,$v2GlobalRoles,true)||$privatePreview)
+                ?self::defaultPackageKeys($role,$catalog,$privatePreview,$includeDemoCutouts):[];
+            $positions=max(count($defaultKeys),count($publishedAssignments));
+            for ($slotIndex=0;$slotIndex<$positions;++$slotIndex) {
+                $assignment=is_array($publishedAssignments[$slotIndex]??null)?$publishedAssignments[$slotIndex]:null;
+                $source=is_array($assignment['source']??null)?$assignment['source']:[];$item=null;
+                if (($source['kind']??null)==='design'&&is_int($source['asset_id']??null)
+                    &&$designAsset($source['asset_id'])) {
+                    $item=self::assignment($role,$slot,$assignment,
+                        ['kind'=>'design','asset_id'=>$source['asset_id']],$slotIndex);
+                } elseif (($source['kind']??null)==='package'&&is_string($source['asset']??null)) {
+                    $key=self::packageKey($role,$source['asset'],$catalog,$privatePreview,$includeDemoCutouts,
+                        $defaultKeys[$slotIndex]??null);
+                    if ($key!==null) $item=self::assignment($role,$slot,$assignment,
+                        ['kind'=>'package','logical_key'=>$key],$slotIndex);
                 }
-            }
-            if ($resolved === [] && !in_array($role, $v2GlobalRoles, true)) {
-                foreach (self::defaultPackageKeys($role, $catalog) as $key) {
-                    $resolved[] = self::assignment($role, $slot, null,
-                        ['kind' => 'package', 'logical_key' => $key]);
-                    if (($slot['type'] ?? null) === 'background') break;
-                }
+                if ($item===null&&isset($defaultKeys[$slotIndex])) $item=self::assignment(
+                    $role,$slot,null,['kind'=>'package','logical_key'=>$defaultKeys[$slotIndex]],$slotIndex
+                );
+                if ($item!==null) $resolved[]=$item;
             }
             foreach ($resolved as $assignment) {
                 $assignment['id'] = $role . '-' . count($assignments);
@@ -264,7 +335,7 @@ final class ThemePublicPresentation
     }
 
     /** @param array<string,mixed> $slot @param null|array<string,mixed> $saved @param array<string,mixed> $source */
-    private static function assignment(string $role, array $slot, ?array $saved, array $source): array
+    private static function assignment(string $role, array $slot, ?array $saved, array $source, int $slotIndex=0): array
     {
         $responsive = [];
         foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
@@ -282,26 +353,48 @@ final class ThemePublicPresentation
             'shadow' => $baseEffects['shadow'], 'glow' => $baseEffects['glow'],
             'outline' => $baseEffects['outline'], 'soft_fade' => 'none',
         ];
-        return ['role' => $role, 'type' => (string)$slot['type'], 'source' => $source,
+        return ['role' => $role, 'slot_index' => $slotIndex, 'type' => (string)$slot['type'], 'source' => $source,
             'responsive' => $responsive, 'effects' => $effects];
     }
 
     /** @param array<string,array<string,mixed>> $catalog */
-    private static function packageKey(string $role, string $path, array $catalog): ?string
+    private static function packageKey(
+        string $role,
+        string $path,
+        array $catalog,
+        bool $privatePreview=false,
+        bool $includeDemoCutouts=false,
+        ?string $preferredKey=null,
+    ): ?string
     {
-        foreach (self::defaultPackageKeys($role, $catalog) as $key) {
+        if ($preferredKey!==null&&isset($catalog[$preferredKey])
+            &&($catalog[$preferredKey]['path']??null)===$path
+            &&in_array($preferredKey,self::defaultPackageKeys($role,$catalog,$privatePreview,$includeDemoCutouts),true)) {
+            return $preferredKey;
+        }
+        foreach (self::defaultPackageKeys($role, $catalog, $privatePreview, $includeDemoCutouts) as $key) {
             if (($catalog[$key]['path'] ?? null) === $path) return $key;
         }
         return null;
     }
 
     /** @param array<string,array<string,mixed>> $catalog @return list<string> */
-    private static function defaultPackageKeys(string $role, array $catalog): array
+    private static function defaultPackageKeys(
+        string $role,
+        array $catalog,
+        bool $privatePreview=false,
+        bool $includeDemoCutouts=false,
+    ): array
     {
         $keys = [];
         foreach ($catalog as $key => $entry) {
-            if (($key === $role || preg_match('/^' . preg_quote($role, '/') . '-[1-8]$/D', $key) === 1)
-                && ($entry['demo'] ?? true) === false && ($entry['public_default'] ?? false) === true) {
+            $demo=($entry['demo']??false)===true;
+            $matches=$key===$role||preg_match('/^'.preg_quote($role,'/').'-[1-8]$/D',$key)===1
+                ||($privatePreview&&($key==='demo-'.$role
+                    ||preg_match('/^demo-'.preg_quote($role,'/').'-[1-8]$/D',$key)===1));
+            if ($matches
+                && ((!$demo&&($entry['public_default']??false)===true)
+                    ||($privatePreview&&$includeDemoCutouts&&$demo))) {
                 $keys[] = $key;
             }
         }

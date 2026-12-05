@@ -124,6 +124,91 @@ $check($cutout['role']==='hero_cutout_primary'&&$cutout['source']===['kind'=>'de
     'published bounded responsive placement and effect enums survive composition');
 $check(!array_filter($presentation['assignments'],static fn(array $a):bool=>($a['role']??null)==='hero_cutout_secondary'),
     'preview-only demo package cutout cannot cross the public catalog boundary');
+$check(ThemePublicPresentation::studioPageIds()===['home','galleries','videos','about','updates','membership','contact','legal_safety']
+    &&ThemePublicPresentation::composeStudio($themeId,$blueprint,'signin',$customization,static fn(int $id):bool=>true)===null,
+    'studio projection accepts only the closed eight-page public composition vocabulary');
+$studio=ThemePublicPresentation::composeStudio($themeId,$blueprint,'home',$customization,
+    static fn(int $id):bool=>$id===41);
+$studioCutouts=[];
+foreach ($studio['assignments'] as $assignment) if (in_array($assignment['role'],['hero_cutout_primary','hero_cutout_secondary'],true)) {
+    $studioCutouts[$assignment['role']]=$assignment;
+}
+$check($studio!==null&&($studio['admin_canvas']??false)===true&&count($studioCutouts)===2
+    &&$studioCutouts['hero_cutout_primary']['slot_index']===0
+    &&$studioCutouts['hero_cutout_primary']['source']===['kind'=>'design','asset_id'=>41]
+    &&$studioCutouts['hero_cutout_secondary']['source']['logical_key']==='demo-hero_cutout_secondary',
+    'private studio projection reuses canonical v2 while retaining authenticated design and demo preview layers');
+$removedBackground=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'hero_background'=>[['source'=>['kind'=>'none']]],
+]];
+$removedBackgroundStudio=ThemePublicPresentation::composeStudio(
+    $themeId,$blueprint,'home',$removedBackground,static fn(int $id):bool=>false
+);
+$removedBackgroundLayers=array_values(array_filter($removedBackgroundStudio['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='hero_background'));
+$check(count($removedBackgroundLayers)===1
+    &&$removedBackgroundLayers[0]['source']===['kind'=>'package','logical_key'=>'hero_background']
+    &&$removedBackgroundLayers[0]['slot_index']===0,
+    'fresh or explicitly removed background override retains the signed theme-default canvas scene');
+$multiDefaultBlueprint=$blueprint;
+foreach ($multiDefaultBlueprint['slots'] as &$multiDefaultSlot) {
+    if (($multiDefaultSlot['role']??null)==='gallery_preview_backgrounds') {
+        $multiDefaultSlot['assets'][]=['path'=>'assets/hero-background.png','demo'=>false,'public_default'=>true];
+    }
+}
+unset($multiDefaultSlot);
+$multiDefault=ThemePublicPresentation::composeStudio(
+    $themeId,$multiDefaultBlueprint,'home',null,static fn(int $id):bool=>false
+);
+$multiDefaultLayers=array_values(array_filter($multiDefault['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
+$check(array_column($multiDefaultLayers,'slot_index')===[0,1]
+    &&array_column(array_column($multiDefaultLayers,'source'),'logical_key')
+        ===['gallery_preview_backgrounds-1','gallery_preview_backgrounds-2'],
+    'multiple signed public-default list assets retain deterministic canonical slot identities');
+$multiOverride=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'gallery_preview_backgrounds'=>[
+    $design,
+    ['source'=>['kind'=>'none']],
+    ],
+]];
+$multiOverridePresentation=ThemePublicPresentation::composeStudio(
+    $themeId,$multiDefaultBlueprint,'home',$multiOverride,static fn(int $id):bool=>$id===41
+);
+$multiOverrideLayers=array_values(array_filter($multiOverridePresentation['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
+$check(array_column($multiOverrideLayers,'slot_index')===[0,1]
+    &&$multiOverrideLayers[0]['source']===['kind'=>'design','asset_id'=>41]
+    &&$multiOverrideLayers[1]['source']===['kind'=>'package','logical_key'=>'gallery_preview_backgrounds-2'],
+    'index-zero list override leaves the later signed default at its stable identity');
+$multiRemoved=$multiOverride;
+$multiRemoved['slots']['gallery_preview_backgrounds'][0]=['source'=>['kind'=>'none']];
+$multiRemovedPresentation=ThemePublicPresentation::composeStudio(
+    $themeId,$multiDefaultBlueprint,'home',$multiRemoved,static fn(int $id):bool=>false
+);
+$multiRemovedLayers=array_values(array_filter($multiRemovedPresentation['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
+$check(array_column($multiRemovedLayers,'slot_index')===[0,1]
+    &&array_column(array_column($multiRemovedLayers,'source'),'logical_key')
+        ===['gallery_preview_backgrounds-1','gallery_preview_backgrounds-2'],
+    'removing index-zero override restores only its signed default without dropping index one');
+$multiDefaultHtml=Layout::site('Welcome','Private page copy',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$multiDefault],true,'home',null,null,
+    '/admin/design/theme-slots?theme=midnight-luxury&page=home','PRIVATE THEME CANVAS',true);
+$check(substr_count($multiDefaultHtml,'data-theme-role="gallery_preview_backgrounds"')===2
+    &&str_contains($multiDefaultHtml,'data-canvas-slot-index="0"')
+    &&str_contains($multiDefaultHtml,'data-canvas-slot-index="1"'),
+    'core canvas markup preserves distinct identities for every signed default list layer');
+$studioHtml=Layout::site('Welcome','Private page copy',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$studio],true,'home',null,null,'/admin/design/theme-slots?theme=midnight-luxury&page=home',
+    'PRIVATE THEME CANVAS — PAGE CONTENT IS READ-ONLY',true);
+$check(str_contains($studioHtml,'theme-studio-canvas-page')
+    &&str_contains($studioHtml,'/admin/design/theme-slots/package-asset/demo-hero_cutout_secondary?theme=midnight-luxury')
+    &&str_contains($studioHtml,'/admin/design/asset/41')
+    &&str_contains($studioHtml,'/admin/design/theme-slots/canvas.css?theme=midnight-luxury&amp;page=home')
+    &&str_contains($studioHtml,'/assets/theme-slot-canvas.js')
+    &&!str_contains($studioHtml,'href="/theme.css"'),
+    'studio canvas uses authenticated core URLs and bridge script without loading publisher CSS into the admin preview');
 
 $css=ThemePublicPresentation::css($presentation);
 $check(str_contains($css,'left:60%;')&&str_contains($css,'scale(0.7)')

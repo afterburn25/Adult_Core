@@ -42,6 +42,16 @@ $check(array_keys($decoded['slots'])===['hero_background','hero_cutout_primary']
 $check(ThemeCustomization::designAssetIds($decoded)===[7],'design source identity remains a stable local asset ID');
 $check(ThemeCustomization::decode(ThemeCustomization::encode($decoded),'neon-nights',$blueprint)===$decoded,
     'canonical theme customization round trips deterministically');
+$listInput=$input;
+$listInput['slots']['section_backgrounds']=[
+    ['source'=>['kind'=>'none']],
+    $assignment(['kind'=>'package','asset'=>'assets/section.webp']),
+];
+$listDecoded=ThemeCustomization::decode($listInput,'neon-nights',$blueprint);
+$check(($listDecoded['slots']['section_backgrounds'][0]['source']??null)===['kind'=>'none']
+    &&($listDecoded['slots']['section_backgrounds'][1]['source']['asset']??null)==='assets/section.webp'
+    &&ThemeCustomization::decode(ThemeCustomization::encode($listDecoded),'neon-nights',$blueprint)===$listDecoded,
+    'list removal placeholders retain stable later identities through canonical round trips');
 $objectBlueprint=$blueprint;
 foreach ($objectBlueprint['slots'] as &$slot) {
     if (($slot['role']??null)==='hero_background') {

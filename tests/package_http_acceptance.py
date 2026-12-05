@@ -299,7 +299,8 @@ def exercise_packages(root, port, opener, req, ensure):
             return source
 
         def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
-                            blueprint_version=2, invalid_v2_component=False):
+                            blueprint_version=2, invalid_v2_component=False,
+                            two_gallery_defaults=False, strip_demo_cutouts=False):
             source_payload = root / f'themes/{source_theme}/payload'
             blueprint = json.loads((source_payload / 'theme.json').read_text())
             if blueprint_version == 1:
@@ -311,6 +312,10 @@ def exercise_packages(root, port, opener, req, ensure):
                 # package-selected executable/unknown component vocabulary.
                 home = next(page for page in blueprint['pages'] if page['id'] == 'home')
                 home['sections'][0]['component'] = 'iframe'
+            if strip_demo_cutouts:
+                for slot in blueprint['slots']:
+                    if slot['type'] == 'creator_cutout':
+                        slot['asset'] = None
             source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
             payloads = {
                 str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()
@@ -322,9 +327,19 @@ def exercise_packages(root, port, opener, req, ensure):
             # smaller decoded images so PHP's common 2 MiB multipart default cannot discard the
             # request before Adult Core's independent 8 MiB signed-package boundary sees it.
             opaque = fixture_png(320, 180, palette[0], palette[2])
+            gallery_second = fixture_png(320, 180, palette[1], palette[-1])
             alpha = fixture_png(180, 300, palette[2], palette[-1], True)
             payloads['assets/hero-background.png'] = opaque
             payloads['assets/demo-creator-cutout.png'] = alpha
+            if two_gallery_defaults:
+                payloads['assets/gallery-preview-second.png'] = gallery_second
+                gallery_slot = next(slot for slot in blueprint['slots']
+                                    if slot['role'] == 'gallery_preview_backgrounds')
+                gallery_slot['assets'].append({
+                    'path': 'assets/gallery-preview-second.png',
+                    'demo': False,
+                    'public_default': True,
+                })
             payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
@@ -666,6 +681,29 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = upload({'csrf': csrf, 'action': 'install'}, v1_theme)
         ensure('Signed Theme Blueprint v1 remains installable after publisher-source conversion',
                code == 303 and (store / 'themes/v1-blueprint-regression').exists())
+        no_demo_theme, _, _ = build_art_theme(
+            package_id='no-demo-regression', strip_demo_cutouts=True)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, no_demo_theme)
+        code_no_demo, no_demo_studio = req(
+            '/admin/design/theme-slots?theme=no-demo-regression&preview_cutouts=with')
+        ensure('Theme without a signed demo fallback never claims transient demo artwork',
+               code == 303 and code_no_demo == 200
+               and 'data-demo-preview-notice' not in no_demo_studio
+               and 'data-demo-preview=' not in no_demo_studio)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            no_demo_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': no_demo_cookies, 'mode': 'theme-cutout-demo',
+                                  'theme': 'no-demo-regression', 'expectDemo': False}),
+                text=True, cwd=root, timeout=120, check=True)
 
         invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
         code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
@@ -673,7 +711,8 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 422 and not (store / 'themes/midnight-luxury').exists()
                and 'iframe' not in invalid_body)
 
-        art_theme, alpha_png, opaque_png = build_art_theme(blueprint_version=2)
+        art_theme, alpha_png, opaque_png = build_art_theme(
+            blueprint_version=2, two_gallery_defaults=True)
         replacement_png = fixture_png(180, 300, (236, 0, 185), (74, 181, 255), True)
         ensure('Decoded artwork HTTP fixture stays below common PHP multipart defaults',
                len(art_theme) < 2_000_000)
@@ -701,12 +740,75 @@ def exercise_packages(root, port, opener, req, ensure):
             raise AssertionError('Installed signed blueprint theme-slot editor failed: '
                                  f'status={code}, body={studio[:1200]!r}')
         ensure('Installed signed blueprint exposes the private theme-slot editor', True)
+        code, demo_studio = req(
+            studio_path + '&onboarding=creator-images&preview_cutouts=with')
+        ensure('Installed authenticated preview materializes signed demo cutouts without assignment',
+               code == 200 and 'data-initial-cutouts="with"' in demo_studio
+               and 'data-demo-preview="/admin/design/theme-slots/package-asset/demo-' in demo_studio
+               and 'class="theme-demo-preview-notice"' in demo_studio
+               and 'Preview-only demo; no creator image is assigned to the private draft.' in demo_studio)
+        ensure('Every signed list default is materialized as a distinct stable editor control',
+               'name="slots[gallery_preview_backgrounds][0][source_kind]"' in studio
+               and 'name="slots[gallery_preview_backgrounds][1][source_kind]"' in studio
+               and 'id="slot-gallery-preview-backgrounds-0"' in studio
+               and 'id="slot-gallery-preview-backgrounds-1"' in studio
+               and studio.count('Signed theme default at this stable list position') >= 2)
+        studio_pages = ('home', 'galleries', 'videos', 'about', 'updates', 'membership',
+                        'contact', 'legal_safety')
+        for studio_page in studio_pages:
+            page_query = (f'/admin/design/theme-slots?theme=midnight-luxury'
+                          f'&page={studio_page}')
+            code, page_studio = req(page_query)
+            ensure(f'Installed private canvas exposes the closed {studio_page} page selection',
+                   code == 200
+                   and f'<option value="{studio_page}" selected>' in page_studio
+                   and (f'/admin/design/theme-slots/canvas?theme=midnight-luxury&amp;page='
+                        f'{studio_page}') in page_studio
+                   and 'data-theme-page-canvas' in page_studio
+                   and 'srcdoc=' not in page_studio)
+            code, private_canvas = req(
+                f'/admin/design/theme-slots/canvas?theme=midnight-luxury&page={studio_page}')
+            canvas_facts = {
+                'status': code,
+                'private_body': 'theme-studio-canvas-page' in private_canvas,
+                'schema': 'data-theme-schema="v2"' in private_canvas,
+                'blueprint': f'data-theme-blueprint="midnight-luxury-{studio_page}-v2"' in private_canvas,
+                'component': 'data-theme-component=' in private_canvas,
+                'bridge': 'src="/assets/theme-slot-canvas.js"' in private_canvas,
+                'private_css': (f'href="/admin/design/theme-slots/canvas.css?theme=midnight-luxury&amp;page='
+                                f'{studio_page}"') in private_canvas,
+                'package_css': '/theme.css' in private_canvas,
+                'public_customization_css': '/theme-public.css' in private_canvas,
+                'publisher_markup': '<iframe' in private_canvas or 'srcdoc=' in private_canvas,
+            }
+            ensure(f'Installed {studio_page} canvas is core-rendered from the signed v2 composition',
+                   canvas_facts == {
+                       'status': 200, 'private_body': True, 'schema': True, 'blueprint': True,
+                       'component': True, 'bridge': True, 'private_css': True,
+                       'package_css': False, 'public_customization_css': False,
+                       'publisher_markup': False,
+                   })
+        code, private_canvas_css = req(
+            '/admin/design/theme-slots/canvas.css?theme=midnight-luxury&page=home')
+        ensure('Installed private canvas CSS is generated only from canonical slot controls',
+               code == 200
+               and re.search(r'\.theme-public-layer\[data-theme-layer="hero_background-[0-9]+"\]\{',
+                             private_canvas_css) is not None
+               and '<style' not in private_canvas_css and 'url(http' not in private_canvas_css)
+        code, _ = req('/admin/design/theme-slots?theme=midnight-luxury&page=signin')
+        ensure('Private Design Studio rejects pages outside its closed public-page enum', code == 422)
+        code, _ = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=signin')
+        ensure('Private canvas endpoint independently rejects pages outside the closed enum', code == 422)
+        code, _ = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home',
+                      {'unexpected': 'mutation'})
+        ensure('Private canvas endpoint is GET-only and cannot become a mutation surface', code == 405)
         code, onboarding = req('/admin/design/theme-slots?theme=midnight-luxury&onboarding=creator-images&preview_cutouts=without&replace_role=about_cutout&replace_index=0')
         ensure('Guided creator onboarding enumerates verified slots and honors background-only preview',
                code == 200 and 'GUIDED SETUP' in onboarding
                and onboarding.count('Replace this image') == 4
                and 'data-initial-cutouts="without"' in onboarding
                and 'class="theme-slot-workspace hide-creator-cutouts"' in onboarding
+               and 'data-demo-preview-notice hidden' in onboarding
                and '<option value="about_cutout" data-cardinality="single" selected>' in onboarding
                and 'Open five-step batch replacement wizard' in onboarding
                and 'Publication remains a separate confirmed action and never happens automatically.' in onboarding
@@ -718,13 +820,24 @@ def exercise_packages(root, port, opener, req, ensure):
         with denied:
             denied_code = denied.status
         ensure('Anonymous theme-slot editor access is refused', denied_code in (302, 303, 401, 403))
+        try:
+            canvas_denied = anonymous.open(
+                f'http://127.0.0.1:{port}/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home',
+                timeout=12)
+        except urllib.error.HTTPError as error:
+            canvas_denied = error
+        with canvas_denied:
+            canvas_denied_code = canvas_denied.status
+        ensure('Anonymous private page-canvas access is refused',
+               canvas_denied_code in (302, 303, 401, 403))
         code, _ = req('/admin/design/theme-slots', {
             'csrf': 'wrong', 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', 'slots[hero_cutout_primary][0][source_kind]': 'none'})
         ensure('Theme-slot mutation rejects invalid CSRF', code == 403)
 
-        def slot_fields(role, kind, source_name=None, source_value=None, desktop_x=0):
-            prefix = f'slots[{role}][0]'
+        def slot_fields(role, kind, source_name=None, source_value=None, desktop_x=0,
+                        slot_index=0):
+            prefix = f'slots[{role}][{slot_index}]'
             fields = {prefix + '[source_kind]': kind}
             if source_name is not None:
                 fields[prefix + '[' + source_name + ']'] = str(source_value)
@@ -751,6 +864,9 @@ def exercise_packages(root, port, opener, req, ensure):
                                  'assets/hero-background.png'))
         draft.update(slot_fields('hero_cutout_primary', 'package', 'package_asset',
                                  'assets/demo-creator-cutout.png', desktop_x=12))
+        for role in ('hero_cutout_secondary', 'about_cutout', 'callout_cutout'):
+            draft.update(slot_fields(role, 'package', 'package_asset',
+                                     'assets/demo-creator-cutout.png'))
         code, draft_response = req('/admin/design/theme-slots', draft)
         if code != 303:
             alert = re.search(r'<p role="alert">(.*?)</p>', draft_response, re.S)
@@ -762,6 +878,35 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and 'name="revision" value="1"' in saved
                and 'name="slots[hero_cutout_primary][0][desktop_x]"' in saved
                and 'value="12"' in saved)
+        code, assigned_demo_studio = req(
+            studio_path + '&onboarding=creator-images&preview_cutouts=with')
+        ensure('Demo notice is hidden when every signed demo-capable creator slot is assigned',
+               code == 200 and 'data-demo-preview-notice hidden' in assigned_demo_studio
+               and assigned_demo_studio.count('data-demo-preview=') == 4)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            assigned_demo_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': assigned_demo_cookies,
+                                  'mode': 'theme-demo-assigned-reload',
+                                  'theme': 'midnight-luxury'}),
+                text=True, cwd=root, timeout=120, check=True)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
+            'revision': '1', 'slots[gallery_preview_backgrounds][1][source_kind]': 'none'})
+        code_after_sparse, after_sparse = req(studio_path)
+        ensure('Sparse nonzero-first slot positions are rejected without reindexing or draft mutation',
+               code == 422 and code_after_sparse == 200
+               and 'name="revision" value="1"' in after_sparse
+               and 'name="slots[hero_cutout_primary][0][desktop_x]"' in after_sparse
+               and 'value="12"' in after_sparse)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', **slot_fields('hero_cutout_primary', 'none')})
@@ -842,8 +987,32 @@ def exercise_packages(root, port, opener, req, ensure):
                                        asset_id, desktop_x=12))
         replacement.update(slot_fields('about_cutout', 'design', 'design_asset',
                                        asset_id, desktop_x=64))
+        replacement.update(slot_fields('gallery_preview_backgrounds', 'design', 'design_asset',
+                                       asset_id, slot_index=0))
+        replacement.update(slot_fields('gallery_preview_backgrounds', 'none', slot_index=1))
         code, _ = req('/admin/design/theme-slots', replacement)
         ensure('Uploaded cutout replacement persists without flattening the background', code == 303)
+        code, list_saved = req(studio_path)
+        ensure('Index-zero list override reloads without suppressing the later signed default',
+               code == 200
+               and re.search(r'name="slots\[gallery_preview_backgrounds\]\[0\]\[source_kind\]"[^>]*>.*?'
+                             r'<option value="design" selected>', list_saved, re.S) is not None
+               and f'name="slots[gallery_preview_backgrounds][0][design_asset]"' in list_saved
+               and f'<option value="{asset_id}"' in list_saved
+               and 'name="slots[gallery_preview_backgrounds][1][source_kind]"' in list_saved
+               and 'id="slot-gallery-preview-backgrounds-1"' in list_saved
+               and 'Signed theme default at this stable list position' in list_saved)
+        code, list_canvas = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home')
+        ensure('Saved private canvas keeps override index zero and signed-default index one isolated',
+               code == 200
+               and re.search(r'data-theme-role="gallery_preview_backgrounds"[^>]*'
+                             r'data-canvas-slot-index="0"', list_canvas) is not None
+               and re.search(r'data-theme-role="gallery_preview_backgrounds"[^>]*'
+                             r'data-canvas-slot-index="1"', list_canvas) is not None
+               and f'src="/admin/design/asset/{asset_id}"' in list_canvas
+               and ('src="/admin/design/theme-slots/package-asset/'
+                    'gallery_preview_backgrounds-2?theme=midnight-luxury"') in list_canvas)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'publish',
             'revision': '2', 'confirm_publication': '1'})
@@ -880,6 +1049,17 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'data-theme-blueprint="v1-blueprint-regression-home-v1"' in v1_home
                and 'data-theme-profile=' not in v1_home
                and 'src="/theme-asset/hero_background"' in v1_home)
+        code, v1_studio = req(
+            '/admin/design/theme-slots?theme=v1-blueprint-regression&page=videos')
+        code_canvas, v1_canvas = req(
+            '/admin/design/theme-slots/canvas?theme=v1-blueprint-regression&page=videos')
+        ensure('Installed v1 theme uses the safe core fallback layer tree and private page canvas',
+               code == 200 and 'Neutral page composition' in v1_studio
+               and '<option value="videos" selected>' in v1_studio
+               and code_canvas == 200 and 'theme-studio-canvas-page' in v1_canvas
+               and 'data-theme-schema="v1"' in v1_canvas
+               and 'src="/assets/theme-slot-canvas.js"' in v1_canvas
+               and '/theme.css' not in v1_canvas and 'srcdoc=' not in v1_canvas)
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme',
                                           'id': 'v1-blueprint-regression', 'action': 'disable'})
         ensure('Installed v1 regression theme is explicitly disabled before v2 activation',
@@ -908,7 +1088,10 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Published artwork theme can be selected through guarded admin action', code == 303)
         code, public_theme = req('/')
         home_section_art, home_global_roles = section_art(public_theme)
-        expected_home_art = {'lead': ['hero_background'], 'highlights': ['gallery_preview_backgrounds']}
+        expected_home_art = {
+            'lead': ['hero_background'],
+            'highlights': ['gallery_preview_backgrounds', 'gallery_preview_backgrounds'],
+        }
         public_facts = {
             'status': code,
             'professional': 'professional-theme' in public_theme,
@@ -988,12 +1171,16 @@ def exercise_packages(root, port, opener, req, ensure):
             code, inner_html = req('/p/' + slug)
             page_id = 'legal_safety' if slug in ('privacy', 'terms', 'support', 'legal-safety', 'report-content') else slug
             actual_sections, global_roles = section_art(inner_html)
-            section_roles = [role for roles in sections.values() for role in roles]
+            expected_sections = ({**sections,
+                                  'highlights': ['gallery_preview_backgrounds',
+                                                 'gallery_preview_backgrounds']}
+                                 if slug == 'galleries' else sections)
+            section_roles = [role for roles in expected_sections.values() for role in roles]
             ensure(f'Installed inner page {slug} binds only signed v2 section artwork',
                    code == 200 and 'data-theme-schema="v2"' in inner_html
                    and f'theme-page-{page_id}' in inner_html
                    and 'href="/assets/theme-public-components.css"' in inner_html
-                   and actual_sections == sections
+                   and actual_sections == expected_sections
                    and global_roles == []
                    and 'demo-creator-cutout' not in inner_html
                    and '/members/library/' not in inner_html and '$9.99' not in inner_html)
@@ -1199,7 +1386,11 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                     {'path': '/p/' + slug,
                      'page': ('legal_safety' if slug == 'privacy' else slug),
-                     'sections': sections, 'globals': [],
+                     'sections': ({**sections,
+                                   'highlights': ['gallery_preview_backgrounds',
+                                                  'gallery_preview_backgrounds']}
+                                  if slug == 'galleries' else sections),
+                     'globals': [],
                      **({'membershipNames': ['Night Pass', 'Founders <Circle>']}
                         if slug == 'membership' else {}),
                      **({'catalog': {'section': slug, 'title': catalog_copy[slug]['title']}}
@@ -1305,6 +1496,17 @@ def exercise_packages(root, port, opener, req, ensure):
                 fixture, _, _ = build_art_theme(theme_id, theme_id)
                 code, _ = upload({'csrf': csrf, 'action': 'install'}, fixture)
                 ensure(f'{theme_id} signed composition fixture installs through real HTTP', code == 303)
+            for canvas_page in ('home', 'videos', 'membership'):
+                code, theme_canvas = req(
+                    f'/admin/design/theme-slots/canvas?theme={theme_id}&page={canvas_page}')
+                ensure(f'{theme_id} {canvas_page} private canvas re-verifies and renders its signed composition',
+                       code == 200
+                       and f'data-theme-blueprint="{theme_id}-{canvas_page}-v2"' in theme_canvas
+                       and 'data-theme-schema="v2"' in theme_canvas
+                       and 'theme-studio-canvas-page' in theme_canvas
+                       and 'src="/assets/theme-slot-canvas.js"' in theme_canvas
+                       and '/theme.css' not in theme_canvas
+                       and 'srcdoc=' not in theme_canvas)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 subprocess.run(
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
@@ -1341,14 +1543,22 @@ def exercise_packages(root, port, opener, req, ensure):
                                       'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                         {'path': '/', 'page': 'home', 'sections': {
                                 'lead': ['hero_background'],
-                                'highlights': ['gallery_preview_backgrounds'],
+                                'highlights': (['gallery_preview_backgrounds',
+                                                'gallery_preview_backgrounds']
+                                               if theme_id == 'midnight-luxury'
+                                               else ['gallery_preview_backgrounds']),
                             }, 'globals': (['hero_cutout_primary']
                                            if initial_state == 'replacement' else [])},
                         {'path': '/p/membership', 'page': 'membership',
                          'sections': inner_pages['membership'][1], 'globals': [],
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
                         *[{'path': '/p/' + section, 'page': section,
-                           'sections': inner_pages[section][1], 'globals': [],
+                           'sections': ({**inner_pages[section][1],
+                                        'highlights': ['gallery_preview_backgrounds',
+                                                       'gallery_preview_backgrounds']}
+                                       if theme_id == 'midnight-luxury' and section == 'galleries'
+                                       else inner_pages[section][1]),
+                           'globals': [],
                            **({'catalog': {'section': section, 'title': catalog_copy[section]['title']}}
                               if section in catalog_copy else {}),
                            **({'teaser': {'section': section, 'title': teaser_copy[section][0]}}
