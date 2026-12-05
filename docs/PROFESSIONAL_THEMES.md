@@ -20,7 +20,7 @@ Sign-in and authenticated member shells deliberately remain outside this rendere
 
 Each of the six marketplace cards now reports catalog/package lifecycle state, compatibility with the installed Lite or Pro edition, and creator-image onboarding availability. Actions appear only after `PackageStore::previewableThemeGeneration()` re-verifies the matching signed generation and decodes a non-empty blueprint. An unsigned source directory, stale registry row, publisher mismatch, blocked package or incompatible edition cannot unlock customization.
 
-Verified cards link to authenticated previews with creator cutouts or backgrounds only and to the guided **Replace Creator Images** workspace. The source packs remain non-installable publisher inputs. The marketplace accepts no arbitrary theme code, paths, credentials or provider values and does not activate, publish or purchase anything.
+Verified cards link to authenticated previews with creator cutouts or backgrounds only and to a five-step **Replace Creator Images** workspace. The wizard performs bounded multi-upload, signed-role assignment, responsive adjustment and preview in short-lived private session state; only its final confirmation writes one optimistic customization draft. The source packs remain non-installable publisher inputs. The marketplace accepts no arbitrary theme code, paths, credentials or provider values and does not activate, publish or purchase anything.
 
 ## Beta.12 source-artwork increment
 

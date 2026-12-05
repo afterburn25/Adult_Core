@@ -1,3 +1,11 @@
+## Decision: creator-image batch work remains ephemeral until one final optimistic save — 2026-12-05
+
+The five-step replacement wizard stores only the authenticated administrator ID, stable theme ID, captured draft revision, bounded local asset IDs and canonical inert customization arrays in a short-lived private PHP session. Uploading creates ordinary retained private DesignImages assets, but assignment, responsive adjustment and preview do not write m40. Final confirmation alone calls `ThemeCustomizations::save()` against the captured revision, so concurrent edits fail rather than being overwritten.
+
+The candidate vocabulary is the intersection of the freshly verified blueprint's creator slots and `ThemePublicPresentation::creatorRoles()`. Preview-demo package references are removed before state enters or leaves the wizard. Background roles are never accepted from wizard forms, while the untouched base customization carries them forward. The workflow has no package activation, snapshot publication, page publication or byte-deletion action. This preserves the existing signature, private-storage, optimistic revision and immutable-publication authorities.
+
+---
+
 ## Decision: full-page theme components are fixed core catalogs — 2026-12-05
 
 The six release-bound theme IDs map to immutable core-owned navigation, hero, content-card, membership, footer, typography and responsive variants. Signed packages continue to contribute only the already validated data-only page/slot blueprint and image bytes; no package field selects markup, routes, prices, CSS strings or executable templates. Unknown signed theme IDs receive a neutral core foundation composition. Published page text is escaped and remains the content authority.

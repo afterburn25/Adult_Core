@@ -14,6 +14,7 @@ import struct
 import subprocess
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 import zlib
@@ -43,6 +44,12 @@ def fixture_png(width, height, first, second, transparent_cutout=False):
     header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header)
             + chunk(b'IDAT', zlib.compress(b''.join(rows), 9)) + chunk(b'IEND', b''))
+
+
+VISIBLE_RGBA_CUTOUT_PNG = base64.b64decode(
+    'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVR42mNgGDzgzv87JGFsBvy/'
+    'pPH/v8aC/4Ro3AYQoRlEj7pg1AV4XUBZUh4oAADSD5ag2gM7AAAAAABJRU5ErkJggg=='
+)
 
 
 def exercise_theme_member_shells(root, port, opener, req, ensure):
@@ -320,7 +327,7 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and 'Verified installed generation' in marketplace
                and 'Preview with creator cutouts' in marketplace
                and 'Preview backgrounds only' in marketplace
-               and '/admin/design/theme-slots?theme=midnight-luxury&amp;onboarding=creator-images' in marketplace)
+               and '/admin/design/theme-slots/creator-wizard?theme=midnight-luxury' in marketplace)
 
         studio_path = '/admin/design/theme-slots?theme=midnight-luxury'
         code, studio = req(studio_path)
@@ -339,7 +346,9 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'data-initial-cutouts="without"' in onboarding
                and 'class="theme-slot-workspace hide-creator-cutouts"' in onboarding
                and '<option value="about_cutout" data-cardinality="single" selected>' in onboarding
-               and 'Publication remains a separate confirmed action and never happens automatically.' in onboarding)
+               and 'Open five-step batch replacement wizard' in onboarding
+               and 'Publication remains a separate confirmed action and never happens automatically.' in onboarding
+               and onboarding.count('<li><strong>') >= 5)
         try:
             denied = anonymous.open(f'http://127.0.0.1:{port}{studio_path}', timeout=12)
         except urllib.error.HTTPError as error:
@@ -690,6 +699,151 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'cookies': studio_cookies, 'mode': 'theme-slot-studio',
                                   'theme': 'midnight-luxury'}),
                 text=True, cwd=root, timeout=120, check=True)
+
+        def wizard_post(fields, files=None):
+            if files is None:
+                data = urllib.parse.urlencode(fields).encode()
+                request = urllib.request.Request(
+                    f'http://127.0.0.1:{port}/admin/design/theme-slots/creator-wizard', data=data)
+            else:
+                boundary = 'ACCreatorBatch' + secrets.token_hex(16)
+                parts = []
+                for field, value in fields.items():
+                    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"'
+                                  f'\r\n\r\n{value}\r\n').encode())
+                for index, image in enumerate(files):
+                    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; '
+                                  'name="creator_cutouts[]"; '
+                                  f'filename="creator-{index + 1}.png"\r\n'
+                                  'Content-Type: image/png\r\n\r\n').encode()
+                                 + image + b'\r\n')
+                parts.append(f'--{boundary}--\r\n'.encode())
+                request = urllib.request.Request(
+                    f'http://127.0.0.1:{port}/admin/design/theme-slots/creator-wizard',
+                    data=b''.join(parts), headers={'Content-Type': f'multipart/form-data; boundary={boundary}'})
+            try:
+                response = opener.open(request, timeout=12)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                return response.status, response.headers.get('Location', ''), response.read().decode(errors='replace')
+
+        signed_background_path = store / 'themes/midnight-luxury/payload/assets/hero-background.png'
+        signed_background_before = signed_background_path.read_bytes()
+        code, wizard_start = req('/admin/design/theme-slots/creator-wizard?theme=midnight-luxury')
+        ensure('Installed signed theme exposes a real five-step batch replacement entry',
+               code == 200 and 'FIVE-STEP PRIVATE WORKFLOW' in wizard_start
+               and 'Start private replacement wizard' in wizard_start)
+        code, wizard_location, _ = wizard_post({
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'wizard_action': 'start'})
+        ensure('Wizard starts from the exact optimistic private revision',
+               code == 303 and re.fullmatch(
+                   r'/admin/design/theme-slots/creator-wizard\?theme=midnight-luxury&wizard=[a-f0-9]{32}&step=1',
+                   wizard_location) is not None)
+        wizard_token = re.search(r'wizard=([a-f0-9]{32})', wizard_location).group(1)
+        code, wizard_upload = req(wizard_location)
+        ensure('Step 1 is a no-JavaScript-safe multi-upload form without a draft save action',
+               code == 200 and '1. Upload creator images' in wizard_upload
+               and 'name="creator_cutouts[]"' in wizard_upload and 'multiple required' in wizard_upload
+               and 'name="wizard_action" value="upload"' in wizard_upload)
+        code, assignment_location, _ = wizard_post({
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'wizard': wizard_token,
+            'wizard_action': 'upload', 'public_use_confirm': '1'},
+            [VISIBLE_RGBA_CUTOUT_PNG, VISIBLE_RGBA_CUTOUT_PNG])
+        ensure('Step 1 accepts multiple transparent PNGs through private DesignImages controls',
+               code == 303 and assignment_location.endswith('&step=2'))
+        code, unchanged = req(studio_path)
+        ensure('Uploading a batch does not save or publish theme customization',
+               code == 200 and 'name="revision" value="4"' in unchanged
+               and 'No customization snapshot is published.' in unchanged)
+        code, assignment_page = req(assignment_location)
+        batch_ids = list(dict.fromkeys(re.findall(r'value="design:([1-9][0-9]*)"', assignment_page)))
+        ensure('Step 2 lists only the two retained batch image identities and four declared creator roles',
+               code == 200 and len(batch_ids) == 2
+               and assignment_page.count('name="assignments[') == 4
+               and 'assignments[hero_background]' not in assignment_page)
+        assignments = {
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'wizard': wizard_token,
+            'wizard_action': 'assign',
+            'assignments[hero_cutout_primary][0]': 'design:' + batch_ids[0],
+            'assignments[hero_cutout_secondary][0]': 'none',
+            'assignments[about_cutout][0]': 'design:' + batch_ids[1],
+            'assignments[callout_cutout][0]': 'none',
+        }
+        code, adjustment_location, _ = wizard_post(assignments)
+        ensure('Step 2 assigns only blueprint-declared creator roles without saving the draft',
+               code == 303 and adjustment_location.endswith('&step=3'))
+        code, adjustment_page = req(adjustment_location)
+        ensure('Step 3 exposes labelled desktop tablet and mobile transforms for every assigned cutout',
+               code == 200 and adjustment_page.count('data-wizard-adjustment') == 2
+               and all(f'name="cutouts[hero_cutout_primary][0][{device}_x]"' in adjustment_page
+                       for device in ('desktop', 'tablet', 'mobile')))
+
+        def wizard_adjustments(role, x):
+            fields = {}
+            prefix = f'cutouts[{role}][0]'
+            for device in ('desktop', 'tablet', 'mobile'):
+                fields.update({prefix + f'[{device}_x]': str(x), prefix + f'[{device}_y]': '6',
+                               prefix + f'[{device}_scale]': '88', prefix + f'[{device}_layer]': '22',
+                               prefix + f'[{device}_alignment]': 'center',
+                               prefix + f'[{device}_visible]': '1'})
+            fields.update({prefix + '[opacity]': '96', prefix + '[brightness]': '105',
+                           prefix + '[contrast]': '110', prefix + '[shadow]': 'soft',
+                           prefix + '[glow]': 'none', prefix + '[outline]': 'accent',
+                           prefix + '[soft_fade]': 'soft'})
+            return fields
+
+        adjustment = {'csrf': csrf, 'theme_id': 'midnight-luxury', 'wizard': wizard_token,
+                      'wizard_action': 'adjust'}
+        adjustment.update(wizard_adjustments('hero_cutout_primary', 44))
+        adjustment.update(wizard_adjustments('about_cutout', 33))
+        code, preview_location, _ = wizard_post(adjustment)
+        ensure('Step 3 validates bounded responsive controls and advances to private preview',
+               code == 303 and preview_location.endswith('&step=4'))
+        code, preview_page = req(preview_location)
+        ensure('Step 4 renders all desktop tablet and mobile candidates without persisting demos',
+               code == 200 and preview_page.count('data-wizard-static-preview') == 6
+               and 'data-x="44"' in preview_page and 'data-x="33"' in preview_page
+               and 'demo-creator-cutout' not in preview_page)
+        code, unchanged = req(studio_path)
+        ensure('Assignment and responsive preview still leave the optimistic draft untouched',
+               code == 200 and 'name="revision" value="4"' in unchanged)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            wizard_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': wizard_cookies,
+                                  'mode': 'theme-creator-wizard', 'wizardPath': preview_location}),
+                text=True, cwd=root, timeout=120, check=True)
+        code, review_location, _ = wizard_post({
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'wizard': wizard_token,
+            'wizard_action': 'review'})
+        ensure('Step 4 review remains a non-persisting server transition',
+               code == 303 and review_location.endswith('&step=5'))
+        code, review_page = req(review_location)
+        ensure('Step 5 truthfully identifies the only private draft write and separate publication boundary',
+               code == 200 and 'This is the only step that writes m40 customization state.' in review_page
+               and 'Do not publish or activate anything.' in review_page)
+        code, final_location, _ = wizard_post({
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'wizard': wizard_token,
+            'wizard_action': 'save', 'confirm_private_save': '1'})
+        ensure('Final confirmation performs one optimistic private draft save',
+               code == 303 and final_location.endswith('result=wizard-saved'))
+        code, wizard_saved = req(final_location)
+        background_card = re.search(r'data-slot-role="hero_background".*?</article>', wizard_saved, re.S)
+        ensure('Saved batch increments exactly once while retaining background assignment and publication state',
+               code == 200 and 'name="revision" value="5"' in wizard_saved
+               and 'No customization snapshot is published.' in wizard_saved
+               and background_card is not None and 'assets/hero-background.png' in background_card.group(0)
+               and f'value="{batch_ids[0]}"' in wizard_saved and 'value="44"' in wizard_saved)
+        ensure('Batch replacement leaves signed background package bytes unchanged',
+               signed_background_path.read_bytes() == signed_background_before)
 
         code, headers, body = artwork_request(
             '/admin/theme-preview-asset/demo-hero_cutout_primary?id=midnight-luxury')

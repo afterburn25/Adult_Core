@@ -1,3 +1,13 @@
+## Unreleased — five-step creator-image batch replacement
+
+- Added a real installed five-step **Replace Creator Images** wizard: multi-upload, signed-slot assignment, responsive adjustment, private preview and final save.
+- Reused DesignImages private custody, metadata checks and public-use flag plus ThemeImagePolicy actual-alpha verification for every PNG/WebP upload.
+- Limited assignment to freshly reverified blueprint creator roles consumed by the public renderer; preview-only demos cannot enter the candidate and backgrounds/package bytes remain unchanged.
+- Kept steps 1–4 non-persisting and made step 5 perform one optimistic private m40 draft save with no activation, publication or deletion side effect.
+- Added pure-domain, controller-boundary, installed MySQL/MariaDB HTTP, responsive Chromium screenshot and release/upgrade inventory coverage.
+
+---
+
 ## 2026-12-05 — six core-owned Professional Theme compositions
 
 - Added fixed core component blueprints for Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema, each with distinct navigation, hero, cards, membership, footer, typography and responsive behavior.
