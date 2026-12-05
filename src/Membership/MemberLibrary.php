@@ -304,7 +304,8 @@ final class MemberLibrary
         ?int $nextBefore=null,
         bool $olderPage=false,
         ?string $search=null,
-        string $access='all'
+        string $access='all',
+        ?array $savedControls=null
     ): string
     {
         $search=self::searchTerm($search);
@@ -356,7 +357,17 @@ final class MemberLibrary
             // Only entitlement-filtered IDs can enter the guarded detail route.
             $out .= '<li><a href="/members/library/'.$id.'"><strong>'.$name.'</strong></a> <small>'
                 . ($visibility === 'purchase' ? 'One-time purchase' : ($visibility === 'paid' ? 'Paid membership' : 'Members'))
-                . '</small></li>';
+                . '</small>';
+            if ($savedControls!==null) {
+                $favorites=$savedControls['favorites']??null;
+                $collections=$savedControls['collections']??null;
+                $csrf=$savedControls['csrf']??null;
+                if (!is_array($favorites)||!is_array($collections)||!is_string($csrf)) {
+                    throw new RuntimeException('Invalid saved-content controls.');
+                }
+                $out.=MemberSavedContent::renderControls($id,isset($favorites[$id]),$collections,$csrf,'library');
+            }
+            $out.='</li>';
         }
         $out.='</ul>';
         if ($nextBefore !== null || $olderPage) {

@@ -48,6 +48,10 @@ The existing administrator routes are now grouped into task-oriented navigation 
 
 ---
 
+## Member favorites and saved collections — beta.12 development
+
+The authenticated member library now has persisted favorites and private named collections through append-only migration `m37_member_favorites_collections_v1`. Storage contains references and member-owned labels only. Additions and every rendered item pass the existing entitlement service; stale references never expose unavailable titles, IDs or counts. Collection mutations are session-member-scoped, POST-only and CSRF-protected. Focused, disposable MySQL/MariaDB, installed HTTP and authenticated Chromium mobile/desktop acceptance are required before merge. Real Lite/Pro hosting, manual accessibility/cross-browser review, independent security review and all ten commercial gates remain open.
+
 ## Member library discovery — beta.7 development
 
 The authenticated private library now supports bounded server-side title search and access-type filters over the same entitlement-gated candidate scan used by keyset pagination. Filtered continuation retains normalized search state without publishing totals, unavailable IDs or unavailable titles. Disposable installed HTTP covers older authorized matches behind newer unauthorized noise, neutral hidden-title results, malformed inputs and continuation; Chromium covers mobile/desktop controls, labelled fields, keyboard focus, overflow and private screenshot evidence. Qualification still requires exact-main Actions, review/merge, real Lite/Pro hosting and independent browser/accessibility/security acceptance. Gate 8 and all ten commercial gates remain OPEN.

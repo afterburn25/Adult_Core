@@ -51,7 +51,7 @@ $ok(str_contains($queue,'ac_creator_video_job_attempts')
     'protected moderation UI shows current retained attempt state only after m28');
 $ok(str_contains($setup,'CreatorVideoProcessingSchema::migrate($pdo)')
     &&str_contains($health,'CreatorVideoProcessingSchema::VERSION')
-    &&($contract['revision']??null)===15
+    &&($contract['revision']??null)===16
     &&($contract['declared_migrations'][5]??null)===CreatorVideoProcessingSchema::VERSION,
     'setup, health and signed database contract include m28');
 $ok(str_contains($script,'$validOnce=$args===[\'--once\']')

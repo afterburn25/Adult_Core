@@ -54,6 +54,10 @@ The authenticated administrator sidebar now groups existing tools into Start her
 
 ---
 
+## Member favorites and saved collections — beta.12 development
+
+Authenticated members can now favorite currently authorized library content and organize it into private named collections. The additive m37 schema stores only member-owned references and labels; titles are selected only after fresh entitlement checks, and revocation immediately hides saved content metadata. The server-rendered controls remain compatible with Lite shared hosting and Pro VPS installations and require member authentication plus CSRF for every change. Apply **Admin → Setup** after a verified backup and read [docs/MEMBER_FAVORITES_COLLECTIONS.md](docs/MEMBER_FAVORITES_COLLECTIONS.md). This is not a payment, consent, publication or commercial-gate completion.
+
 ## Private member library discovery — beta.7 staging increment
 
 Signed-in members can search their authorized library by title and organize it by member, paid-membership or independently activated one-time-purchase access. Discovery is server-rendered, bounded and preserved across the existing keyset continuation. It never publishes unavailable titles, IDs or totals: every result still passes the complete current entitlement policy, and every gallery/media request rechecks authorization. Disposable installed Chromium captures private mobile/desktop evidence; real hosting, cross-browser/manual accessibility/security review and Gate 8 acceptance remain outstanding.

@@ -1,3 +1,12 @@
+## Member favorites and saved collections — beta.12 development
+
+- Added append-only `m37_member_favorites_collections_v1` and signed database contract revision 16 for member-scoped favorites, named collections and collection items.
+- Added authenticated, CSRF-protected save controls to authorized library cards and gallery details plus a responsive `/members/saved` workspace.
+- Persisted no title, media, provider, consent or payment metadata; every displayed saved item is authorized before metadata selection and rechecked before output.
+- Added reversible migration verification, setup/health/package wiring, disposable persistence/isolation/revocation tests and installed mobile/desktop browser evidence paths. External hosting and independent acceptance remain open; no commercial gate is closed.
+
+---
+
 ## 1.0.0-beta.11 consolidated private staging preparation — 2026-12-04
 
 - Advanced the private staging identity from preserved beta.7 to beta.11 on exact integrated main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`.

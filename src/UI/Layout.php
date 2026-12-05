@@ -236,6 +236,7 @@ final class Layout
             .'<p>Go straight to the private account area you need.</p></div>'
             .'<nav aria-label="Member account actions"><ul class="member-action-grid">'
             .self::memberAction('/members/library','Private library','Browse only content currently authorized for this account.','library')
+            .self::memberAction('/members/saved','Favorites and collections','Organize content this account is still authorized to open.','saved')
             .$profileAction
             .self::memberAction('/members/email','Email settings','Confirm or replace the address used by this local account.','email')
             .self::memberAction('/members/password','Change password','Rotate your password and revoke older sessions.','password')

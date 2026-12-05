@@ -246,6 +246,21 @@ try {
         }
         console.log('Installed signed add-on configuration: '+checks+' checks.');
     }else if(input.mode==='member-library'){
+        await visit('/members/saved');
+        check(await evaluate(`!!document.querySelector('#collection-name')
+            &&document.querySelector('form[action="/members/saved"] input[name="csrf"]')?.value.length===64`),
+            'Installed saved-content page exposes labelled CSRF-bound collection form');
+        await evaluate(`(()=>{const input=document.querySelector('#collection-name');input.value='Browser keyboard list';input.focus();return document.activeElement===input;})()`);
+        check(await evaluate(`document.activeElement===document.querySelector('#collection-name')`),
+            'Installed collection name accepts keyboard focus');
+        await evaluate(`document.querySelector('#collection-name').form.requestSubmit()`);
+        await until(async()=>{
+            try{return await evaluate(`location.pathname==='/members/saved'&&location.search.includes('result=updated')`);}
+            catch{return false;}
+        },'Installed collection form did not navigate');
+        check(await evaluate(`document.body.innerText.includes('Browser keyboard list')
+            &&document.body.innerText.includes('Your private saved-content list was updated.')`),
+            'Installed browser collection mutation persisted after navigation');
         for(const width of [390,1280]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
             await visit('/members/library?q=HTTP%20authorized%20page&access=members');
@@ -258,6 +273,8 @@ try {
                     query:query?.value,queryLabel:query?.labels?.[0]?.textContent.trim(),
                     access:access?.value,accessLabel:access?.labels?.[0]?.textContent.trim(),
                     cards:main?.querySelectorAll('.member-library>li').length||0,
+                    saveButtons:main?.querySelectorAll('.member-save-controls button').length||0,
+                    saveSelects:main?.querySelectorAll('.member-save-controls select[aria-label="Choose a saved collection"]').length||0,
                     text:main?.innerText||'',
                     older:main?.querySelector('.pagination a[href*="before="]')?.getAttribute('href'),
                     noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
@@ -268,7 +285,8 @@ try {
                 &&first.access==='members'&&first.accessLabel==='Access type',label+' labelled discovery controls');
             check(first.cards===24&&first.text.includes('HTTP authorized page 29')
                 &&first.text.includes('HTTP authorized page 06')
-                &&!first.text.includes('HTTP unauthorized noise')&&first.noOverflow,
+                &&!first.text.includes('HTTP unauthorized noise')&&first.saveButtons>=48
+                &&first.saveSelects===24&&first.noOverflow,
                 label+' authorized results without unavailable metadata');
             check(typeof first.older==='string'&&first.older.includes('q=HTTP%20authorized%20page')
                 &&first.older.includes('access=members')&&first.older.includes('before='),
@@ -277,7 +295,23 @@ try {
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
-                    'adult-core-beta7-member-library-'+(width===390?'mobile':'desktop')+'.png'),
+                    'adult-core-beta12-member-library-'+(width===390?'mobile':'desktop')+'.png'),
+                    Buffer.from(screenshot.data,'base64'));
+            }
+            await visit('/members/saved');
+            check(await evaluate(`document.body.innerText.includes('Approved local fixture album')
+                &&document.body.innerText.includes('HTTP saved list')
+                &&document.body.innerText.includes('Browser keyboard list')
+                &&document.documentElement.scrollWidth<=innerWidth+1
+                &&!!document.querySelector('.member-saved-items button')`),
+                label+' saved page is private, persisted and responsive');
+            await evaluate(`document.querySelector('.member-saved-items button').focus()`);
+            check(await evaluate(`document.activeElement===document.querySelector('.member-saved-items button')`),
+                label+' saved-item removal accepts keyboard focus');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-member-saved-'+(width===390?'mobile':'desktop')+'.png'),
                     Buffer.from(screenshot.data,'base64'));
             }
             await visit(first.older);

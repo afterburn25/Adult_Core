@@ -19,5 +19,9 @@ for($index=12;$index>=1;$index--){
 echo Layout::member('Private member library',
     '<p>Only approved content authorized for your account appears here. '
     .'Unverified or unpublished content is never listed.</p>'
-    .MemberLibrary::render($items,false,88,false,'story','all')
+.MemberLibrary::render($items,false,88,false,'story','all',[
+        'favorites'=>[112=>true],
+        'collections'=>[['id'=>3,'name'=>'Weekend list']],
+        'csrf'=>'fixture-token',
+    ])
     .'<p><a href="/members">Back to your account</a></p>',false,false,true);

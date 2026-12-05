@@ -56,7 +56,7 @@ try {
         && trim((string)$zip->getFromName('SOURCE_COMMIT'))===$head,
         'Source ZIP binds the exact clean Git commit');
     foreach ([
-        'public/index.php','src/Membership/MemberLibrary.php',
+        'public/index.php','src/Membership/MemberLibrary.php','src/Membership/MemberSavedContent.php',
         'src/Membership/TierCatalog.php','src/Http/TierController.php',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
         'public/assets/page-editor.js','public/assets/visual-layout-editor.js','docs/VISUAL_LAYOUT_BUILDER.md',
@@ -64,7 +64,8 @@ try {
         'src/Member/MemberDirectory.php',
         'src/Member/MemberSafetySchema.php','src/Member/LocalMemberSafety.php',
         'src/Member/MemberPasswordChange.php','src/Member/MemberSessionRevocation.php',
-        'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php',
+        'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php','src/Member/MemberCollectionsSchema.php',
+        'docs/MEMBER_FAVORITES_COLLECTIONS.md',
         'src/Http/MemberSafetyController.php',
         'src/Support/SiteHealth.php','src/Http/HealthController.php',
         'src/Member/EmailDelivery.php','src/Member/SmtpTransport.php','src/Http/EmailDeliveryController.php',

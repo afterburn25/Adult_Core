@@ -75,9 +75,11 @@ use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\PasswordRecovery;
 use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Member\MemberAccounts;
+use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\Entitlements;
 use AdultCore\Membership\MemberLibrary;
+use AdultCore\Membership\MemberSavedContent;
 use AdultCore\Membership\TierCatalog;
 use AdultCore\Membership\MemberSubscriptionSummary;
 use AdultCore\Moderation\ModerationSchema;
@@ -1348,6 +1350,17 @@ try {
     StaffPasswordRecoverySchema::verifyRollback($pdo);
     StaffPasswordRecoverySchema::migrate($pdo);
     StaffPasswordRecoverySchema::verifyForward($pdo);
+    MemberCollectionsSchema::migrate($pdo);
+    MemberCollectionsSchema::migrate($pdo);
+    MemberCollectionsSchema::verifyForward($pdo);
+    if ((int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name IN
+              ('ac_member_favorites','ac_member_collections','ac_member_collection_items')")->fetchColumn()!==3) {
+        throw new RuntimeException('Member favorites and collections were not installed idempotently.');
+    }
+    MemberCollectionsSchema::rollback($pdo);
+    MemberCollectionsSchema::verifyRollback($pdo);
+    MemberCollectionsSchema::migrate($pdo);
     $accounts = new MemberAccounts($pdo);
     $accounts->register('newmember@example.test', 'long-example-passphrase');
     $member = $accounts->verify('newmember@example.test', 'long-example-passphrase');
@@ -2689,6 +2702,36 @@ try {
     if (count($authorizedTitles)!==1 || $authorizedTitles[0]['id']!==$contentId
         || $authorizedTitles[0]['title']!=='Fixture gallery') {
         throw new RuntimeException('Verified member was not shown exactly their authorized gallery.');
+    }
+    $saved=new MemberSavedContent($pdo);
+    $collectionId=$saved->createCollection((int)$member['id'],'Weekend favorites');
+    if (!$saved->setFavorite((int)$member['id'],$contentId,true)
+        || !$saved->setCollectionItem((int)$member['id'],$collectionId,$contentId,true)
+        || $saved->setCollectionItem((int)$valid['id'],$collectionId,$contentId,true)) {
+        throw new RuntimeException('Member-scoped saved-content persistence or ownership failed.');
+    }
+    $savedPage=$saved->page((int)$member['id']);
+    if (count($savedPage['favorites'])!==1||$savedPage['favorites'][0]['title']!=='Fixture gallery'
+        || count($savedPage['collections'])!==1||$savedPage['collections'][0]['name']!=='Weekend favorites'
+        || count($savedPage['collections'][0]['items'])!==1
+        || $saved->page((int)$valid['id'])!==['favorites'=>[],'collections'=>[]]) {
+        throw new RuntimeException('Saved-content listing leaked scope or lost authorized metadata.');
+    }
+    $pdo->prepare("INSERT INTO ac_content_reports(content_id,reporter_id,reason,status,created_at)
+        VALUES (?,?,'Saved-content revocation fixture','open',UTC_TIMESTAMP())")
+        ->execute([$contentId,$member['id']]);
+    $savedReport=(int)$pdo->lastInsertId();
+    $revokedPage=$saved->page((int)$member['id']);
+    if ($revokedPage['favorites']!==[]||$revokedPage['collections'][0]['items']!==[]
+        || (int)$pdo->query('SELECT COUNT(*) FROM ac_member_favorites')->fetchColumn()!==1
+        || (int)$pdo->query('SELECT COUNT(*) FROM ac_member_collection_items')->fetchColumn()!==1) {
+        throw new RuntimeException('Revoked saved content leaked metadata or lost the private reference.');
+    }
+    $pdo->prepare('DELETE FROM ac_content_reports WHERE id=?')->execute([$savedReport]);
+    if (count($saved->page((int)$member['id'])['favorites'])!==1
+        || !$saved->renameCollection((int)$member['id'],$collectionId,'Later list')
+        || $saved->renameCollection((int)$valid['id'],$collectionId,'Cross-member rename')) {
+        throw new RuntimeException('Saved-content restoration or member-scoped rename failed.');
     }
     // A large newer set of unentitled published galleries must not crowd
     // an older currently authorized gallery out of the candidate scan.
@@ -5154,7 +5197,7 @@ PHP;
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch the four tables this test created. The database is explicitly disposable.
-    foreach (['ac_staff_password_resets','ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
+    foreach (['ac_member_collection_items','ac_member_collections','ac_member_favorites','ac_staff_password_resets','ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {
         $pdo->exec("DROP TABLE IF EXISTS {$table}");
     }
     foreach (['lite','pro'] as $ed) @unlink($root.'/config/editions/'.$ed.'.json');

@@ -782,6 +782,16 @@ body:not(.public-site):not(.admin-site):not(.member-site):not(.admin-guest) main
 .member-library-video figcaption{font-size:.85rem;line-height:1.5;color:var(--muted)}
 @media(max-width:760px){.member-library-discovery{grid-template-columns:1fr}.member-library-results-heading{align-items:flex-start;flex-direction:column}.member-library-results-heading p{text-align:left}}
 @media(max-width:520px){.member-library-discovery,.member-library-results{padding:17px!important}.member-library-search{grid-template-columns:1fr}.member-library-search button{width:100%}}
+.member-save-controls{display:grid;gap:9px;margin-top:14px;padding-top:13px;border-top:1px solid rgba(205,190,244,.12)}
+.member-save-controls form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;min-width:0}
+.member-save-controls select,.member-collection-form input{min-width:0;min-height:44px;color:var(--text);background:#0d1323;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit}
+.member-save-controls select:focus-visible,.member-collection-form input:focus-visible{outline:3px solid #c6b5ff;outline-offset:2px}
+.member-collection-form,.member-collection-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:end;min-width:0}
+.member-collection-form label{display:grid;gap:6px;min-width:min(100%,16rem);font-size:.78rem;font-weight:700}
+.member-collection-actions{justify-content:space-between;margin-bottom:14px}
+.member-saved-items li form{margin-top:12px}
+.member-saved-items button,.member-save-controls button,.member-collection-form button,.member-collection-actions button{min-height:44px;white-space:normal}
+@media(max-width:520px){.member-save-controls form,.member-save-controls label,.member-save-controls select,.member-save-controls button,.member-collection-form,.member-collection-form label,.member-collection-form input,.member-collection-form button,.member-collection-actions,.member-collection-actions form,.member-collection-actions button{width:100%}}
 
 /* Independent site owner's read-only operational work summary. */
 .owner-work-summary {margin:20px 0;padding:24px;min-width:0;}

@@ -1631,6 +1631,9 @@ def main():
             code, anonymous_library = req('/members/library')
             ensure('Anonymous private library redirects to member sign-in',
                    code == 303 and 'Fixture gallery' not in anonymous_library)
+            code, anonymous_saved = req('/members/saved')
+            ensure('Anonymous saved-content page redirects without metadata',
+                   code == 303 and 'Fixture gallery' not in anonymous_saved)
             code, anonymous_detail = req(f'/members/library/{draft_id}')
             ensure('Anonymous gallery details require an authenticated member',
                    code == 303 and 'Private test draft' not in anonymous_detail)
@@ -1660,6 +1663,10 @@ def main():
                    code == 200 and 'No content is currently available' in library
                    and 'Fixture gallery' not in library
                    and '<img' not in library)
+            code, pending_saved = req('/members/saved')
+            ensure('Pending member saved page contains no unauthorized content metadata',
+                   code == 200 and 'No currently authorized content is saved here.' in pending_saved
+                   and 'Fixture gallery' not in pending_saved)
             code, no_creator = req('/members/creator')
             ensure('Regular member has no automatic creator privileges',
                    code == 403 and 'save_draft' not in no_creator)
@@ -3344,6 +3351,39 @@ def main():
             ensure('Authorized member sees only approved gallery title',
                    code == 200 and 'Approved local fixture album' in approved_catalog
                    and f'href="/members/library/{gallery_id}"' in approved_catalog)
+            member_saved_csrf = re.search(r'name="csrf" value="([a-f0-9]{64})"', approved_catalog)
+            ensure('Authorized library exposes CSRF-bound favorite controls',
+                   member_saved_csrf is not None and 'name="action" value="favorite"' in approved_catalog
+                   and 'aria-pressed="false"' in approved_catalog)
+            code, _ = req('/members/saved', {
+                'csrf': 'invalid', 'action': 'favorite', 'content_id': gallery_id,
+                'return': 'library'})
+            ensure('Saved-content mutation rejects invalid member CSRF', code == 403)
+            code, _ = req('/members/saved', {
+                'csrf': member_saved_csrf.group(1), 'action': 'favorite',
+                'content_id': gallery_id, 'return': 'library'})
+            ensure('Authorized member favorite persists through guarded POST', code == 303)
+            code, _ = req('/members/saved', {
+                'csrf': member_saved_csrf.group(1), 'action': 'create_collection',
+                'name': 'HTTP saved list'})
+            ensure('Authorized member can create a private named collection', code == 303)
+            code, saved_page = req('/members/saved')
+            saved_collection = re.search(
+                r'name="action" value="rename_collection"><input type="hidden" name="collection_id" value="([1-9][0-9]*)"',
+                saved_page)
+            ensure('Saved page reloads persisted favorite and escaped collection UI',
+                   code == 200 and saved_collection is not None
+                   and 'Approved local fixture album' in saved_page
+                   and 'HTTP saved list' in saved_page
+                   and 'Only content you are authorized to open right now is shown' in saved_page)
+            code, _ = req('/members/saved', {
+                'csrf': member_saved_csrf.group(1), 'action': 'add_collection',
+                'collection_id': saved_collection.group(1), 'content_id': gallery_id})
+            ensure('Authorized content can be persisted in the member-owned collection', code == 303)
+            code, _ = req('/members/saved', {
+                'csrf': member_saved_csrf.group(1), 'action': 'favorite',
+                'content_id': '999999999', 'return': 'library'})
+            ensure('Unavailable saved-content mutation is a uniform metadata-free 404', code == 404)
             code, approved_detail = req('/members/library/' + gallery_id)
             ensure('Authorized member can open guarded gallery detail',
                    code == 200 and 'Approved local fixture album' in approved_detail
@@ -3477,6 +3517,11 @@ def main():
             code, revoked_detail = req('/members/library/' + gallery_id)
             ensure('Quarantined gallery detail fails closed without revealing title',
                    code == 404 and 'Approved local fixture album' not in revoked_detail)
+            code, revoked_saved = req('/members/saved')
+            ensure('Revocation immediately hides saved title and ID while retaining member collection',
+                   code == 200 and 'Approved local fixture album' not in revoked_saved
+                   and f'/members/library/{gallery_id}' not in revoked_saved
+                   and 'HTTP saved list' in revoked_saved)
             code, _, _, revoked_image = req_binary('/media/' + media_id)
             ensure('Revocation also immediately denies direct private media HTTP requests',
                    code == 404 and not revoked_image.startswith(b'\x89PNG'))
