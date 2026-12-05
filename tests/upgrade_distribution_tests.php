@@ -106,6 +106,9 @@ try {
     $upgradePaths = array_column($upgradeInventory['files'], 'path');
     foreach ([
         'public/assets/visual-layout-editor.js',
+        'public/assets/visual-navigation.js',
+        'src/Design/VisualNavigation.php',
+        'src/Design/GlobalNavigationSchema.php',
         'src/Media/AdminContentCatalog.php',
         'src/Http/AdminContentLibraryController.php',
         'src/Membership/TierPlanDrafts.php',

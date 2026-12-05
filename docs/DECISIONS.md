@@ -817,3 +817,10 @@ This separates observation from mutation at both auto-committed boundaries and s
 ## Decision: a released evidence hold never authorizes erasure — 2026-12-01
 
 m31 separates a local operational hold from any legal disposition. Only an active owner/admin can place or release the single current hold for creator-owned content; both actions lock ownership state, retain the complete hold record and append a generic moderation audit. The read-only assessment can identify local evidence but must always report external retention policy, jurisdictional review and erasure permission as false. This prevents a UI action or absence of a hold from being mistaken for authority to destroy files or records.
+## Decision: global navigation customization cannot become route authority — 2026-12-05
+
+The Global Navigation Builder extends the existing optimistic `ac_visual_navigation` draft and immutable publication snapshot instead of creating a theme-specific menu store. Internal entries retain only page IDs and bounded labels; public rendering rechecks the current CMS publication and menu flags. External entries accept only public HTTPS URLs without credentials, fragments, IP literals, localhost or nonstandard ports. All labels are escaped, and theme/package/layout data has no path into the navigation record.
+
+Sign-in, membership and member-account destinations remain fixed core routes. The builder stores only their bounded labels and visibility plus closed responsive presentation enums. Anonymous public requests do not start a member session; when the existing member cookie is present, the public controller revalidates the account and password generation before selecting `/members` instead of guest actions. Entitlement-dependent dashboard links remain controller-generated and are not exposed as editable URLs. History restoration creates a new private revision; publication copies exact canonical bytes. This provides installed navigation tooling, not payment/entitlement authority, production hosting acceptance or gate closure.
+
+---

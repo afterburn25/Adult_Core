@@ -187,6 +187,13 @@ final class Layout
         $siteName = trim($siteName) ?: 'Adult Core';
         $nav = '<a class="' . ($homepage ? 'is-active' : '') . '" href="/"' . ($homepage ? ' aria-current="page"' : '') . '>Home</a>';
         foreach ($menu as $page) {
+            if (isset($page['external_url'])) {
+                try {$external=\AdultCore\Design\VisualNavigation::externalUrl($page['external_url']);}
+                catch (\RuntimeException) {continue;}
+                $nav.='<a href="'.self::escape($external).'" rel="external nofollow noopener noreferrer">'
+                    .self::escape((string)($page['title']??'External link')).'<span class="external-link-mark" aria-hidden="true">↗</span></a>';
+                continue;
+            }
             $slug = (string) ($page['slug'] ?? '');
             if ($slug === 'home' || preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D', $slug) !== 1) {
                 continue;
@@ -260,6 +267,34 @@ final class Layout
                 }
             }
         }
+        try {
+            $navigationSettings=\AdultCore\Design\VisualNavigation::settings(
+                is_array($design['navigation_settings']??null)?$design['navigation_settings']:\AdultCore\Design\VisualNavigation::defaultSettings()
+            );
+        } catch (\RuntimeException) {
+            $navigationSettings=\AdultCore\Design\VisualNavigation::defaultSettings();
+        }
+        $navigationClasses=' nav-desktop-'.$navigationSettings['desktop']['layout']
+            .' nav-density-'.$navigationSettings['desktop']['density']
+            .' nav-mobile-'.$navigationSettings['mobile']['layout']
+            .' nav-mobile-actions-'.$navigationSettings['mobile']['actions']
+            .' nav-position-'.$navigationSettings['position']
+            .($navigationSettings['sticky']?' nav-sticky':'')
+            .($navigationSettings['transparent']?' nav-transparent':'');
+        $headerActions='';
+        $memberAuthenticated=($design['member_authenticated']??false)===true;
+        if ($memberAuthenticated) {
+            if ($navigationSettings['member']['visible']) {
+                $headerActions.='<a class="header-login" href="/members">'.self::escape($navigationSettings['member']['label']).'</a>';
+            }
+        } else {
+            if ($navigationSettings['signin']['visible']) {
+                $headerActions.='<a class="header-login" href="/members/login">'.self::escape($navigationSettings['signin']['label']).'</a>';
+            }
+            if ($navigationSettings['membership']['visible']) {
+                $headerActions.='<a class="site-join" href="/join">'.self::escape($navigationSettings['membership']['label']).' <span aria-hidden="true">↗</span></a>';
+            }
+        }
         $structured=null;
         $layoutPageId=null;
         if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
@@ -273,11 +308,10 @@ final class Layout
             $layoutPageId=$design['page_visual_id'];
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'], $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses, $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
             . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
-            . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
-            . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
+            . '<div class="header-actions">'.$headerActions.'</div></div>'.$globalMarkup['header'].'</header>'
             . '<main id="main-content" tabindex="-1" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
             . $professional['scene']
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'

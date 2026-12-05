@@ -13,6 +13,9 @@ use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\VisualNavigation;
 use AdultCore\Theme\ThemePublicPresentation;
+use AdultCore\Member\MemberAccounts;
+use AdultCore\Member\MemberSession;
+use AdultCore\Member\PasswordRecovery;
 use PDO;
 use Throwable;
 
@@ -42,7 +45,9 @@ final class PublicSite
             }
             $repo = new PageRepository($pdo);
             $page = $repo->published($slug);
-            $menu = (new VisualNavigation($pdo))->publishedMenu() ?? $repo->publishedMenu();
+            $publishedNavigation=(new VisualNavigation($pdo))->published();
+            $menu = $publishedNavigation['items'] ?? $repo->publishedMenu();
+            $navigationSettings=$publishedNavigation['settings']??VisualNavigation::defaultSettings();
             if ($page === null) {
                 http_response_code($slug === 'home' ? 503 : 404);
                 $this->show($slug === 'home' ? 'Opening soon' : 'Page not found',
@@ -56,13 +61,16 @@ final class PublicSite
                 return;
             }
             $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key = 'site_name'")->fetchColumn() ?: 'Adult Core');
-            $design = [];
+            $memberAuthenticated=$this->memberAuthenticated($pdo);
+            $design = ['navigation_settings'=>$navigationSettings,'member_authenticated'=>$memberAuthenticated];
             // Design schema is optional until /admin/setup has been applied. Never expose private images.
             $d = $pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
             $d->execute([DesignSchema::VERSION]);
             if ((int)$d->fetchColumn() > 0) {
                 $designRepo = new DesignRepository($pdo);
                 $design = $designRepo->current();
+                $design['navigation_settings']=$navigationSettings;
+                $design['member_authenticated']=$memberAuthenticated;
                 if ($slug==='home') {
                     $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
                     if ($snapshot!==null) {
@@ -124,5 +132,27 @@ final class PublicSite
                           bool $homepage = false, array $design = [], ?string $currentSlug = null): void
     {
         echo Layout::site($title, $body, $menu, $siteName, $homepage, $design, false, $currentSlug);
+    }
+
+    /**
+     * Revalidate only an already-present member cookie. Anonymous public requests
+     * remain session-free, and theme/menu data never selects the authenticated route.
+     */
+    private function memberAuthenticated(PDO $pdo):bool
+    {
+        if (!is_string($_COOKIE['adultcore_member']??null)||$_COOKIE['adultcore_member']==='') return false;
+        try {
+            $https=in_array(strtolower((string)($_SERVER['HTTPS']??'')),['on','1'],true);
+            MemberSession::start($this->root,$https);
+            $id=MemberSession::id();
+            $valid=$id!==null&&(new MemberAccounts($pdo))->byId($id)!==null
+                &&MemberSession::generation()===(new PasswordRecovery($pdo))->generation($id);
+            if (!$valid&&$id!==null) MemberSession::revoke();
+            session_write_close();
+            return $valid;
+        } catch (Throwable) {
+            if (session_status()===PHP_SESSION_ACTIVE) session_write_close();
+            return false;
+        }
     }
 }

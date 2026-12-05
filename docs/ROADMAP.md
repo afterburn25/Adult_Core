@@ -6,6 +6,14 @@ Remaining theme work includes live gallery/video/update/offer integrations using
 
 ---
 
+## Global Navigation Builder — beta.12 follow-on
+
+The six-theme public shell now has one safe installed navigation authority: internal add/remove/rename/reorder and one-level dropdowns, validated HTTPS external links, fixed guest/member actions, closed desktop/mobile/sticky/transparent presets, retained draft history, private preview and explicit publication. m42 is append-only after m41 and is included in Setup, Site Health, signed migration inventories, clean install/upgrade, distribution and encrypted recovery coverage. Existing member cookies are revalidated before the fixed account action is selected; package or theme data cannot supply URLs, markup, CSS, credential routes or authorization state.
+
+Hosted exact-head Linux/MySQL/MariaDB/Chromium qualification, review/merge, manual accessibility, real Lite/Pro hosting, signed staging packaging and independent security review remain open. No commercial gate closes from this milestone.
+
+---
+
 ## Advanced Design Studio workspace — beta.8 follow-on
 
 The private visual builder now has distinct Components, Canvas, and Layers & properties regions with independently collapsible side panels. Clean preview removes editor chrome and restores the previous panel state when editing resumes. This advances the requested professional workspace without changing layout data, publication authority or media authorization. Exact-head hosted Actions, installed browser evidence, review and merge remain required; all ten commercial gates remain open.

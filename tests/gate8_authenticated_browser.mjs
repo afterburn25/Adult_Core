@@ -908,6 +908,7 @@ try {
             ['/admin/tiers','Membership tiers',false],
             ['/admin/tiers?view=wizard','Create membership plan',false],
             ['/admin/tiers?view=promotion','Create promotion draft',false],
+            ['/admin/design?navigation=1',null,false],
         ]){
             await visit(path);
             const label=width+'px '+path;
@@ -928,11 +929,26 @@ try {
                     navHelp:document.querySelectorAll('.admin-nav-link[aria-describedby][title]').length,
                     memberSections:[...main?.querySelectorAll('[data-member-account-dashboard] h2')||[]].map(node=>node.textContent.trim()),
                     memberActions:[...main?.querySelectorAll('nav[aria-label="Member account actions"] a')||[]].map(node=>node.getAttribute('href')),
-                    memberCards:main?.querySelectorAll('.member-status-grid article').length||0};
+                    memberCards:main?.querySelectorAll('.member-status-grid article').length||0,
+                    navigationBuilder:!!main?.querySelector('[data-visual-navigation]'),
+                    navigationRows:main?.querySelectorAll('[data-nav-items] .visual-nav-item').length||0,
+                    navigationExternal:!!main?.querySelector('[data-nav-preview] [data-external-preview]'),
+                    navigationPreview:main?.querySelector('[data-nav-preview]')?.innerText||'',
+                    navigationControls:main?.querySelectorAll('.navigation-setting-control,.navigation-setting-check').length||0,
+                    navigationGridColumns:[...main?.querySelectorAll('.navigation-settings-grid,.navigation-action-grid')||[]]
+                        .map(grid=>(getComputedStyle(grid).gridTemplateColumns.match(/px/g)||[]).length),
+                    navigationPublication:[...main?.querySelectorAll('.navigation-publication-form')||[]].map(form=>{
+                        const label=form.querySelector('.navigation-publication-confirm')?.getBoundingClientRect();
+                        const button=form.querySelector('button')?.getBoundingClientRect();
+                        return {copy:form.querySelector('.navigation-publication-confirm')?.innerText||'',
+                            separated:!!label&&!!button&&button.top>=label.bottom&&button.left>=form.getBoundingClientRect().left-1
+                                &&button.right<=form.getBoundingClientRect().right+1,
+                            fullWidth:!!button&&Math.abs(button.width-form.getBoundingClientRect().width)<=2};
+                    })};
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
-            if(member||path==='/admin')check(facts.noOverflow,label+' no horizontal document overflow');
+            if(member||path==='/admin'||path==='/admin/design?navigation=1')check(facts.noOverflow,label+' no horizontal document overflow');
             if(heading)check(facts.heading===heading,label+' expected heading');
             check(facts.fieldsLabelled,label+' labelled form controls');
             if(path==='/members'){
@@ -980,6 +996,23 @@ try {
                     const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
                     mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                     writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-membership-promotion-draft.png'),Buffer.from(screenshot.data,'base64'));
+                }
+            }
+            if(path==='/admin/design?navigation=1'){
+                check(facts.navigationBuilder&&facts.navigationRows===2&&facts.navigationExternal
+                    &&facts.navigationPreview.includes('Support <safe>')
+                    &&facts.navigationControls>=12
+                    &&facts.navigationGridColumns.every(columns=>columns===(width<=760?1:2))
+                    &&facts.navigationPublication.length===2
+                    &&facts.navigationPublication.every(item=>item.separated&&item.copy.length>20
+                        &&(width>760||item.fullWidth))
+                    &&facts.text.includes('Always routes to /members/login')
+                    &&facts.text.includes('Billing and entitlement decisions remain server-owned'),
+                    label+' installed private global navigation draft and server-owned actions');
+                if((width===390||width===1280)&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-global-navigation-builder-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
                 }
             }
             await evaluate('document.querySelector(".skip-link").focus()');

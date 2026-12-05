@@ -1210,6 +1210,76 @@ def main():
                    code==200 and 'theme-rose-ivory' in themed and 'frontend-edit-main' in themed
                    and 'data-visual-layout-editor' in themed and 'PRIVATE FRONT-END EDITOR' in themed
                    and 'action="/admin/design?frontend=1"' in themed)
+            status,nav_headers,_=anonymous('/p/safe-page?edit=1')
+            nav_scope=re.fullmatch(r'/admin/design\?frontend=1&layout_page=(\d+)#visual-layout',nav_headers.get('Location',''))
+            ensure('Published internal navigation target resolves to server-owned page identity',status==302 and nav_scope is not None)
+            navigation_page_id=int(nav_scope.group(1))
+            code,navigation_builder=req('/admin/design?navigation=1')
+            navigation_revision=re.search(r'name="navigation_revision" value="(\d+)"',navigation_builder)
+            navigation_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',navigation_builder)
+            ensure('Installed Global Navigation Builder exposes safe draft controls',
+                   code==200 and navigation_revision is not None and navigation_csrf is not None
+                   and 'Global Navigation Builder' in navigation_builder
+                   and 'Validated external link' in navigation_builder
+                   and 'Private responsive preview' in navigation_builder
+                   and 'Always routes to <code>/members/login</code>' in navigation_builder
+                   and 'Billing and entitlement decisions remain server-owned' in navigation_builder)
+            navigation_revision_value=int(navigation_revision.group(1))
+            navigation_items=[
+                {'page_id':navigation_page_id,'label':'Explore safely'},
+                {'type':'external','url':'https://support.example.test/help','label':'Support <safe>'}
+            ]
+            navigation_payload={
+                'csrf':navigation_csrf.group(1),'design_action':'navigation_save',
+                'navigation_revision':str(navigation_revision_value),'navigation_json':json.dumps(navigation_items),
+                'navigation_settings[signin][visible]':'1','navigation_settings[signin][label]':'Secure sign in',
+                'navigation_settings[membership][visible]':'1','navigation_settings[membership][label]':'Join VIP',
+                'navigation_settings[member][visible]':'1','navigation_settings[member][label]':'My account',
+                'navigation_settings[desktop][layout]':'left','navigation_settings[desktop][density]':'compact',
+                'navigation_settings[mobile][layout]':'wrap','navigation_settings[mobile][actions]':'stacked',
+                'navigation_settings[position]':'overlay',
+                'navigation_settings[sticky]':'1','navigation_settings[transparent]':'1'
+            }
+            code,_=req('/admin/design',{**navigation_payload,'csrf':'invalid'})
+            ensure('Global navigation draft mutation requires CSRF',code==403)
+            code,_=req('/admin/design',navigation_payload)
+            ensure('Validated internal/external navigation draft persists through real HTTP',code==303)
+            code,saved_navigation=req('/admin/design?navigation=1')
+            ensure('Saved navigation draft reloads with responsive settings and private preview',
+                   code==200 and 'Support &lt;safe&gt;' in saved_navigation and 'value="left" selected' in saved_navigation
+                   and 'name="navigation_settings[sticky]" value="1" checked' in saved_navigation
+                   and 'Private draft history' in saved_navigation)
+            code,unsafe_external=req('/admin/design',{**navigation_payload,'navigation_revision':str(navigation_revision_value+1),
+                'navigation_json':json.dumps([{'type':'external','url':'javascript:alert(1)','label':'Unsafe'}])})
+            ensure('Global navigation rejects script external URL server-side',code==422 and 'HTTPS external URL' in unsafe_external)
+            code,_=req('/admin/design',{
+                'csrf':navigation_csrf.group(1),'design_action':'navigation_publish',
+                'navigation_revision':str(navigation_revision_value+1),'confirm_navigation':'1'})
+            ensure('Explicit Global Navigation publication succeeds',code==303)
+            status,_,published_navigation=anonymous('/')
+            ensure('Published Global Navigation uses fixed routes, escaped external label and bounded classes',
+                   status==200 and 'href="https://support.example.test/help"' in published_navigation
+                   and 'Support &lt;safe&gt;' in published_navigation and 'Support <safe>' not in published_navigation
+                   and 'href="/members/login">Secure sign in</a>' in published_navigation
+                   and 'href="/join">Join VIP' in published_navigation
+                   and all(value in published_navigation for value in ['nav-desktop-left','nav-density-compact','nav-mobile-wrap','nav-mobile-actions-stacked','nav-position-overlay','nav-sticky','nav-transparent']))
+            default_settings={
+                'navigation_settings[signin][visible]':'1','navigation_settings[signin][label]':'Sign in',
+                'navigation_settings[membership][visible]':'1','navigation_settings[membership][label]':'Get access',
+                'navigation_settings[member][visible]':'1','navigation_settings[member][label]':'Member account',
+                'navigation_settings[desktop][layout]':'balanced','navigation_settings[desktop][density]':'comfortable',
+                'navigation_settings[mobile][layout]':'scroll','navigation_settings[mobile][actions]':'inline',
+                'navigation_settings[position]':'standard'
+            }
+            code,_=req('/admin/design',{'csrf':navigation_csrf.group(1),'design_action':'navigation_save',
+                'navigation_revision':str(navigation_revision_value+1),'navigation_json':'[]',**default_settings})
+            ensure('New private navigation draft does not mutate published snapshot',code==303)
+            status,_,still_published_navigation=anonymous('/')
+            ensure('Published navigation snapshot remains immutable after later private save',
+                   status==200 and 'Support &lt;safe&gt;' in still_published_navigation and 'nav-sticky' in still_published_navigation)
+            code,_=req('/admin/design',{'csrf':navigation_csrf.group(1),'design_action':'navigation_restore',
+                'navigation_revision':str(navigation_revision_value+2),'source_revision':str(navigation_revision_value+1)})
+            ensure('Navigation history restore creates a new private revision',code==303)
             code, _, cache, _=req_binary('/admin/design?frontend=1')
             ensure('Front-end workspace is private and not cacheable',code==200 and 'no-store' in cache)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
@@ -1703,6 +1773,11 @@ def main():
             ensure('Member login CSRF', code == 200 and member_token is not None)
             code, _ = req('/members/login', {'csrf': member_token.group(1), 'email': 'member@test.example', 'password': 'strong-example-member-password'})
             ensure('Member login redirects', code == 303)
+            code, member_public_home = req('/')
+            ensure('Public navigation revalidates member session and selects only fixed account route',
+                   code==200 and 'href="/members">My account</a>' in member_public_home
+                   and 'href="/members/login">Secure sign in</a>' not in member_public_home
+                   and 'href="/join">Join VIP' not in member_public_home)
             exercise_theme_member_shells(root, port, opener, req, ensure)
             code, library = req('/members/library')
             ensure('Pending member sees neutral private library, no unverified content',

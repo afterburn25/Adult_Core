@@ -2932,6 +2932,50 @@ body.visual-workspace-active{overflow:hidden}
 .site-nav-dropdown[open] summary{background:rgba(145,130,180,.15)}
 .site-nav-group:last-child .site-nav-children{inset-inline-start:auto;inset-inline-end:0}
 
+/* Global Navigation Builder: fixed core-owned presentation presets only. */
+.public-site.nav-sticky .site-header{position:sticky;top:0}
+.public-site.nav-position-overlay:not(.nav-sticky) .site-header{position:absolute;inset:0 0 auto;z-index:130;width:100%}
+.public-site.nav-transparent .site-header{background:transparent;border-bottom-color:transparent}
+.public-site.nav-desktop-left .site-nav{margin-left:0;margin-right:auto}
+.public-site.nav-desktop-centered .site-header-inner{justify-content:center}
+.public-site.nav-desktop-centered .site-nav{margin-inline:0}
+.public-site.nav-density-compact .site-header-inner{min-height:70px;gap:22px}
+.public-site.nav-density-compact .site-nav{gap:18px}
+.public-site.nav-density-compact .site-nav a{padding-block:12px}
+.external-link-mark{display:inline-block;margin-inline-start:.35em;font-size:.85em}
+.navigation-builder-preview{margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:#0d1321}
+.navigation-builder-preview.is-transparent{background:linear-gradient(135deg,#17213a99,#3b245a66)}
+.navigation-builder-preview.is-sticky{box-shadow:inset 0 3px 0 #9d8cff}
+.navigation-settings-group{min-width:0;margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:12px}
+.navigation-settings-group>legend{padding:0 7px;font-weight:780}
+.navigation-settings-grid,.navigation-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.navigation-action-card{display:grid;min-width:0;gap:12px;padding:14px;border:1px solid rgba(196,200,233,.14);border-radius:10px;background:rgba(8,13,24,.3)}
+.navigation-setting-control{display:grid;min-width:0;gap:7px;align-content:start}
+.navigation-setting-control>span,.navigation-setting-check>span{font-weight:700;line-height:1.4}
+.navigation-setting-control input,.navigation-setting-control select{width:100%;min-width:0}
+.navigation-setting-check{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;min-width:0;padding-block:4px}
+.navigation-setting-check input{margin-top:.2em}
+.navigation-action-card .form-help{margin:0;line-height:1.55}
+.navigation-publication-form{display:grid;gap:12px;align-items:start;margin-block:18px}
+.navigation-publication-confirm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;min-width:0;line-height:1.55}
+.navigation-publication-confirm input{margin-top:.25em}
+.navigation-publication-form button{justify-self:start;margin:0}
+.nav-preview-links,.nav-preview-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-block:10px}
+.nav-preview-links span,.nav-preview-actions span,.nav-preview-actions strong{padding:8px 10px;border:1px solid #4d5976;border-radius:7px}
+.nav-preview-links [data-external-preview]{border-style:dashed}
+.navigation-history{display:grid;gap:10px;padding:0;list-style:none}
+.navigation-history li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px;border-bottom:1px solid var(--line)}
+@media(max-width:760px){
+  .public-site.nav-mobile-wrap .site-nav{display:flex;overflow:visible;white-space:normal;flex-wrap:wrap}
+  .public-site.nav-mobile-scroll .site-nav{display:flex;overflow-x:auto;white-space:nowrap;flex-wrap:nowrap}
+  .public-site.nav-mobile-actions-stacked .header-actions{display:grid;width:100%;grid-template-columns:1fr}
+  .public-site.nav-mobile-actions-stacked .header-actions a{text-align:center}
+  .navigation-settings-grid,.navigation-action-grid{grid-template-columns:1fr}
+  .navigation-settings-group{padding:14px}
+  .navigation-publication-form button{justify-self:stretch;width:100%}
+  .navigation-history li{align-items:flex-start;flex-direction:column}
+}
+
 /* A bounded content group can arrange its child widgets vertically or side by side. */
 .structured-container{display:flex;min-width:0;max-width:100%;border-radius:8px;isolation:isolate}
 .structured-container.vl-container-stack{flex-direction:column}

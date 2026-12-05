@@ -1390,3 +1390,11 @@ Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memor
 - Added authenticated preview-with/without-cutouts controls and a blueprint-derived multi-slot **Replace Creator Images** guide that reuses the private m40 customization, Design Image upload and separate publication boundaries.
 - Added PHP, installed MySQL/MariaDB HTTP and authenticated responsive Chromium coverage plus full/upgrade package inventory assertions.
 - Reused the accepted bounded public-presentation role contract; added no arbitrary theme code, downloadable signed theme package, automatic activation/publication, credentials or provider behavior. All ten commercial gates remain open.
+## Unreleased — Global Navigation Builder
+
+- Extended the existing Visual Navigation draft/publication authority with m42 retained history, validated HTTPS external links, fixed-route guest and revalidated member-account actions, and closed desktop/mobile/sticky/transparent presentation presets.
+- Added restore-as-new-draft and inactive private preview workflows. Internal public targets are still rechecked against current CMS publication/menu visibility; package data cannot inject navigation markup, URLs, scripts or CSS.
+- Added disposable MySQL/MariaDB migration/persistence/rollback coverage, installed administrator HTTP publication checks, responsive Chromium evidence and clean-install/upgrade runtime inventories. An existing member cookie is revalidated before the fixed `/members` action replaces guest actions; entitlement-dependent links remain server-owned.
+- No live billing, entitlement, real-host, independent accessibility/security acceptance or commercial-gate closure is claimed.
+
+---

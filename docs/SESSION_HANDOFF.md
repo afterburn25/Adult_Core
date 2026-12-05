@@ -9,6 +9,14 @@
 
 ---
 
+## Global Navigation Builder handoff — 2026-12-05
+
+Branch `feat/global-navigation-builder` is rebased on merged main `3dbfab6c239f40f4fa635f12be714dc362ef206c` and appends m42 after m41. It extends the existing Visual Navigation draft/publish authority with safe internal and HTTPS external links, one-level dropdowns, retained history/restore, inactive preview and closed responsive header presets. Sign-in, membership and member-account destinations remain fixed; an existing member cookie is revalidated before the core-owned `/members` action replaces guest actions. Package/theme data cannot set authentication, entitlement, markup, CSS or credential URLs.
+
+Focused PHP/schema/UI tests and JS/Python syntax pass locally. This Windows PHP lacks Fileinfo, ZIP and MySQL, so installed MySQL/MariaDB HTTP, Chromium screenshots, clean distribution and signed-contract execution remain hosted exact-head requirements. Do not merge without successful hosted acceptance and review. No release or gate is closed.
+
+---
+
 ## Advanced Design Studio workspace handoff — 2026-12-05
 
 Branch `feat/beta8-studio-panel-layout` starts from merged main `2f35eca205397f46341cd474126e44031d427257`. It reorganizes the existing private visual builder into Components / live Canvas / Layers & properties regions. Both side panels collapse independently, clean preview hides them without changing the draft, and returning to edit restores the prior choices. The controls are transient browser state and create no new publication or authorization path.
