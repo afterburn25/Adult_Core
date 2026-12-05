@@ -1,0 +1,56 @@
+/* Core-owned placement for signed Theme Blueprint v2 section artwork. */
+.theme-blueprint-v2 .theme-v2-section {
+    isolation: isolate;
+    overflow: hidden;
+    position: relative;
+}
+
+.theme-blueprint-v2 .theme-v2-section-art {
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    position: absolute;
+    z-index: 0;
+}
+
+.theme-blueprint-v2 .theme-v2-section-art::after {
+    background: linear-gradient(90deg, rgb(4 5 10 / 72%), rgb(4 5 10 / 24%) 62%, rgb(4 5 10 / 58%));
+    content: "";
+    inset: 0;
+    position: absolute;
+    z-index: 30;
+}
+
+.theme-blueprint-v2 .theme-v2-section-art .theme-public-layer {
+    max-width: none;
+    position: absolute;
+}
+
+.theme-blueprint-v2 .theme-v2-section-art .theme-public-background {
+    height: 118%;
+    object-fit: cover;
+    width: 118%;
+}
+
+.theme-blueprint-v2 .theme-v2-section-art .theme-public-creator_cutout {
+    height: min(120%, 52rem);
+    object-fit: contain;
+    width: min(68%, 42rem);
+}
+
+.theme-blueprint-v2 .theme-v2-section-content {
+    position: relative;
+    z-index: 40;
+}
+
+@media (max-width: 900px) {
+    .theme-blueprint-v2 .theme-v2-section-art .theme-public-creator_cutout { width: min(76%, 36rem); }
+}
+
+@media (max-width: 600px) {
+    .theme-blueprint-v2 .theme-v2-section-art::after {
+        background: linear-gradient(180deg, rgb(4 5 10 / 50%), rgb(4 5 10 / 82%));
+    }
+    .theme-blueprint-v2 .theme-v2-section-art .theme-public-background { height: 110%; width: 128%; }
+    .theme-blueprint-v2 .theme-v2-section-art .theme-public-creator_cutout { width: min(92%, 30rem); }
+}

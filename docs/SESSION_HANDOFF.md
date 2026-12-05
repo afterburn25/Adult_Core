@@ -1,3 +1,11 @@
+## Beta.12 signed section-art handoff — 2026-12-05
+
+Branch `feat/beta12-theme-section-art` starts from exact merged main `1a71cf0f868d239a108983c5559efa7819d82d77`. It extends the verified v2 projection so a section's signed `asset_key` resolves through the unchanged non-demo public catalog or immutable published customization and renders inside that exact core-owned section. The layout recomputes section membership from the canonical blueprint projection; package markup, CSS, URLs, prices and private-media paths remain unrepresentable. Missing/revoked artwork leaves safe owner content, and v1 retains its global scene DOM.
+
+The installed fixture publishes the six inner marketing pages plus all legal/safety aliases through guarded administrator HTTP, reloads them from the real database, verifies exact-role delivery/demo exclusion, and exercises Galleries, Videos, About, Updates, Membership, Contact and Privacy in Chromium at 1440, 820 and 390 pixels. It returns fixture pages to draft afterward. `public/assets/theme-public-components.css` is included in source and upgrade inventories. Hosted exact-head Actions, independent review, real Lite/Pro hosting, authorized publisher signing and beta.12 staging packaging remain required; no gate is closed.
+
+---
+
 ## Beta.12 Theme Blueprint v2 handoff — 2026-12-05
 
 Branch `feat/beta12-signed-theme-packages` layers on the v2 contract and converts the six publisher source directories to version `1.2.0`. Every public page now carries a theme-specific profile and ordered fixed core components while the exact background/cutout PNG hashes remain unchanged. Sign-in and member-dashboard declarations remain protected and sectionless. The directories are not signed artifacts: an authorized offline publisher key must produce and distribute the installable ZIPs before they can be described as downloadable signed packages.

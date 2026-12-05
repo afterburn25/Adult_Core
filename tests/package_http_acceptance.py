@@ -534,6 +534,8 @@ def exercise_packages(root, port, opener, req, ensure):
                                        'assets/hero-background.png'))
         replacement.update(slot_fields('hero_cutout_primary', 'design', 'design_asset',
                                        asset_id, desktop_x=12))
+        replacement.update(slot_fields('about_cutout', 'design', 'design_asset',
+                                       asset_id, desktop_x=64))
         code, _ = req('/admin/design/theme-slots', replacement)
         ensure('Uploaded cutout replacement persists without flattening the background', code == 303)
         code, _ = req('/admin/design/theme-slots', {
@@ -601,12 +603,17 @@ def exercise_packages(root, port, opener, req, ensure):
             'profile': 'data-theme-profile="editorial"' in public_theme,
             'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
                         == ['hero', 'owner-content', 'highlights', 'callout'],
+            'section_art': ('data-theme-section-art="lead"' in public_theme
+                            and 'data-theme-section-art="highlights"' in public_theme
+                            and 'data-theme-role="gallery_preview_backgrounds"' in public_theme),
+            'component_css': 'href="/assets/theme-public-components.css"' in public_theme,
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
         }
         if public_facts != {'status': 200, 'professional': True, 'package': True, 'layout': True,
                             'background': True, 'cutout': True, 'schema': True, 'profile': True,
-                            'sections': True, 'demo_key': False, 'demo_path': False}:
+                            'sections': True, 'section_art': True, 'component_css': True,
+                            'demo_key': False, 'demo_path': False}:
             raise AssertionError('Installed public homepage composition mismatch: '
                                  + json.dumps(public_facts, sort_keys=True)
                                  + ' body=' + repr(public_theme[:1200]))
@@ -624,8 +631,11 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Exact-role published cutout delivery rechecks the immutable public snapshot',
                code == 200 and body == replacement_png and headers.get('Content-Type') == 'image/png'
                and headers.get('X-Content-Type-Options') == 'nosniff')
-        code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
-        ensure('Published cutout cannot be replayed under a different signed role', code == 404)
+        code, _, about_body = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Explicitly published about cutout is authorized only for its signed role',
+               code == 200 and about_body == replacement_png)
+        code, _, _ = artwork_request(f'/theme-public-asset/callout_cutout/{asset_id}')
+        ensure('Published cutout cannot be replayed under an unpublished signed role', code == 404)
         code, headers, body = artwork_request(
             f'/theme-public-asset/hero_cutout_primary/{asset_id}', 'HEAD')
         ensure('Exact-role published cutout HEAD is bodyless with verified length',
@@ -637,6 +647,66 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'mode': 'theme-public-shell', 'theme': 'midnight-luxury',
                                   'assetId': asset_id}),
                 text=True, cwd=root, timeout=120, check=True)
+
+        inner_pages = {
+            'galleries': ('Galleries', ['gallery_banner_background', 'gallery_preview_backgrounds']),
+            'videos': ('Videos', ['section_backgrounds']),
+            'about': ('About', ['about_cutout']),
+            'updates': ('Updates', ['section_backgrounds']),
+            'membership': ('Membership', ['membership_banner_background', 'membership_banner_backgrounds']),
+            'contact': ('Contact', ['section_backgrounds', 'footer_background_optional']),
+            'privacy': ('Privacy', ['footer_background_optional']),
+            'terms': ('Terms', ['footer_background_optional']),
+            'support': ('Support', ['footer_background_optional']),
+            'legal-safety': ('Legal and safety', ['footer_background_optional']),
+            'report-content': ('Report content', ['footer_background_optional']),
+        }
+        inner_page_ids = {}
+        for position, (slug, (title, roles)) in enumerate(inner_pages.items(), 1):
+            code, _ = req('/admin/page', {
+                'csrf': csrf, 'slug': slug, 'title': title,
+                'body': f'Installed signed {title.lower()} page acceptance.',
+                'status': 'published', 'show_in_menu': '1', 'nav_position': str(position)})
+            ensure(f'Installed inner page {slug} publishes through the guarded editor', code == 303)
+            code, inner_html = req('/p/' + slug)
+            page_id = 'legal_safety' if slug in ('privacy', 'terms', 'support', 'legal-safety', 'report-content') else slug
+            ensure(f'Installed inner page {slug} binds only signed v2 section artwork',
+                   code == 200 and 'data-theme-schema="v2"' in inner_html
+                   and f'theme-page-{page_id}' in inner_html
+                   and 'href="/assets/theme-public-components.css"' in inner_html
+                   and all(f'data-theme-role="{role}"' in inner_html for role in roles)
+                   and 'demo-creator-cutout' not in inner_html
+                   and '/members/library/' not in inner_html and '$9.99' not in inner_html)
+        code, inner_list = req('/admin/pages')
+        ensure('Installed inner-page publication is persisted in the real database',
+               code == 200 and all(f'<td>{slug}</td><td>published</td>' in inner_list
+                                   for slug in inner_pages))
+        for slug in inner_pages:
+            match = re.search(rf'<td>{re.escape(slug)}</td><td>published</td><td><a href="/admin/page\?id=([1-9][0-9]*)"', inner_list)
+            ensure(f'Installed inner page {slug} retains an editable persisted identity', match is not None)
+            inner_page_ids[slug] = match.group(1)
+
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            subprocess.run(
+                ['node', str(root / 'tests/theme_section_art_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'routes': [
+                    {'path': '/p/' + slug,
+                     'page': ('legal_safety' if slug == 'privacy' else slug), 'roles': roles}
+                    for slug, (_, roles) in inner_pages.items()
+                    if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
+                ]}),
+                text=True, cwd=root, timeout=180, check=True)
+
+        for slug, page_id in inner_page_ids.items():
+            code, form = req('/admin/page?id=' + page_id)
+            revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
+            ensure(f'Installed inner page {slug} reloads before cleanup', code == 200 and revision is not None)
+            title = inner_pages[slug][0]
+            code, _ = req('/admin/page?id=' + page_id, {
+                'csrf': csrf, 'revision': revision.group(1), 'slug': slug, 'title': title,
+                'body': f'Installed signed {title.lower()} page acceptance.',
+                'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
+            ensure(f'Installed inner page {slug} returns to draft after acceptance', code == 303)
 
         release_directions = {
             'midnight-luxury': ('editorial-split', 'midnight', 'invitation', 'editorial', 'gilded', 'editorial'),

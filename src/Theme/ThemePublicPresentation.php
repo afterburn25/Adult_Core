@@ -147,13 +147,27 @@ final class ThemePublicPresentation
         if (!is_array($page) || !is_string($page['layout'] ?? null)
             || preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $page['layout']) !== 1) return null;
 
+        $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
+        $isV2 = ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA;
+        if ($isV2 && $blueprintPage === null) return null;
+
         $catalog = ThemePackageBlueprint::assetCatalog($blueprint, false);
         $slots = [];
         foreach (($blueprint['slots'] ?? []) as $slot) {
             if (is_array($slot) && is_string($slot['role'] ?? null)) $slots[$slot['role']] = $slot;
         }
+        $pageRoles = self::PAGE_ROLES[$pageId];
+        if ($isV2) {
+            foreach (($blueprintPage['sections'] ?? []) as $section) {
+                $role = is_array($section) ? ($section['asset_key'] ?? null) : null;
+                if (is_string($role) && in_array($role, $page['slots'] ?? [], true)
+                    && !in_array($role, $pageRoles, true)) {
+                    $pageRoles[] = $role;
+                }
+            }
+        }
         $assignments = [];
-        foreach (self::PAGE_ROLES[$pageId] as $role) {
+        foreach ($pageRoles as $role) {
             $slot = $slots[$role] ?? null;
             if (!is_array($slot) || !in_array($role, $page['slots'] ?? [], true)) continue;
             $publishedAssignments = is_array($customization['slots'][$role] ?? null)
@@ -185,8 +199,6 @@ final class ThemePublicPresentation
                 $assignments[] = $assignment;
             }
         }
-        $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
-        if (($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA && $blueprintPage === null) return null;
         $composition = ThemePublicComposition::resolve($themeId, $pageId, $page['layout'], $blueprintPage);
         if ($composition === null) return null;
         return ['theme_id' => $themeId, 'route_id' => $routeId, 'page_id' => $pageId,

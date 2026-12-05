@@ -23,6 +23,7 @@ final class Layout
             . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
             . '<link rel="stylesheet" href="/assets/style.css">'
             . ($themeStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themeStylesheet) . '">')
+            . ($themePublicStylesheet === null ? '' : '<link rel="stylesheet" href="/assets/theme-public-components.css">')
             . ($themePublicStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themePublicStylesheet) . '">')
             . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
             . '</head><body class="' . $class . '">'
@@ -56,10 +57,10 @@ final class Layout
             . '</small></span></a>';
     }
 
-    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string,composition:?array<string,mixed>} */
+    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string,section_art:array<string,string>,composition:?array<string,mixed>} */
     private static function themePublicPresentation(mixed $value): array
     {
-        $empty=['classes'=>'','stylesheet'=>null,'scene'=>'','composition'=>null];
+        $empty=['classes'=>'','stylesheet'=>null,'scene'=>'','section_art'=>[],'composition'=>null];
         if (!is_array($value)) return $empty;
         $theme=(string)($value['theme_id']??'');$route=(string)($value['route_id']??'');
         $page=(string)($value['page_id']??'');$layout=(string)($value['layout']??'');
@@ -73,18 +74,28 @@ final class Layout
         if ($blueprintPage!==null&&!is_array($blueprintPage)) return $empty;
         $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout,$blueprintPage);
         if ($composition===null) return $empty;
-        $layers='';
+        $sectionRoles=[];
+        if (($composition['schema']??null)==='v2') {
+            foreach (($composition['sections']??[]) as $section) {
+                $role=is_array($section)?($section['asset_key']??null):null;
+                $id=is_array($section)?($section['id']??null):null;
+                if (is_string($role)&&is_string($id)) $sectionRoles[$role][]=$id;
+            }
+        }
+        $layers='';$sectionArt=[];
         foreach ($value['assignments'] as $assignment) {
             if (!is_array($assignment)) continue;
             $id=(string)($assignment['id']??'');$role=(string)($assignment['role']??'');$type=(string)($assignment['type']??'');
             if (preg_match('/^[a-z][a-z0-9_-]{1,95}$/D',$id)!==1
                 ||preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$role)!==1
                 ||!in_array($type,['background','creator_cutout'],true)) continue;
+            $slotSpec=\AdultCore\Theme\ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null;
+            if (!is_array($slotSpec)||($slotSpec['type']??null)!==$type) continue;
             $source=$assignment['source']??null;
             if (!is_array($source)) continue;
             $src='';
             if (($source['kind']??null)==='package'&&is_string($source['logical_key']??null)
-                &&preg_match('/^[a-z][a-z0-9_-]{1,95}$/D',$source['logical_key'])===1) {
+                &&preg_match('/^'.preg_quote($role,'/').'(?:-[1-8])?$/D',$source['logical_key'])===1) {
                 $src='/theme-asset/'.$source['logical_key'];
             } elseif (($source['kind']??null)==='design'&&is_int($source['asset_id']??null)&&$source['asset_id']>0) {
                 $src='/theme-public-asset/'.$role.'/'.$source['asset_id'];
@@ -99,10 +110,15 @@ final class Layout
                 if (!in_array($name,$allowed,true)) $name='none';
                 $classes[]='theme-effect-'.str_replace('_','-',$effect).'-'.$name;
             }
-            $layers.='<img class="'.implode(' ',$classes).'" data-theme-layer="'.self::escape($id).'"'
+            $image='<img class="'.implode(' ',$classes).'" data-theme-layer="'.self::escape($id).'"'
                 .' data-theme-role="'.self::escape($role).'" src="'.self::escape($src).'" alt="" aria-hidden="true">';
+            if (isset($sectionRoles[$role])) {
+                foreach ($sectionRoles[$role] as $sectionId) $sectionArt[$sectionId]=($sectionArt[$sectionId]??'').$image;
+            } else {
+                $layers.=$image;
+            }
         }
-        if ($layers==='') return $empty;
+        if ($layers===''&&$sectionArt===[]) return $empty;
         return [
             'classes'=>' professional-theme theme-package-'.$theme.' theme-page-'.$page
                 .' theme-entry-'.str_replace('_','-',$route).' theme-layout-'.$layout
@@ -111,7 +127,8 @@ final class Layout
                 .' theme-responsive-'.$composition['theme']['responsive']
                 .($composition['profile']===null?'':' theme-profile-'.$composition['profile']),
             'stylesheet'=>'/theme-public.css?page='.$page,
-            'scene'=>'<div class="theme-public-scene" aria-hidden="true">'.$layers.'</div>',
+            'scene'=>$layers===''?'':'<div class="theme-public-scene" aria-hidden="true">'.$layers.'</div>',
+            'section_art'=>$sectionArt,
             'composition'=>$composition,
         ];
     }
@@ -158,10 +175,11 @@ final class Layout
         array $composition,
         ?string $structured,
         string $homepageHighlights,
+        array $sectionArt,
     ): string {
         if (($composition['schema']??null)==='v2'&&is_array($composition['sections']??null)) {
             return self::professionalThemeV2(
-                $title,$body,$siteName,$composition,$structured,$homepageHighlights
+                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt
             );
         }
         $theme=$composition['theme'];$page=$composition['page'];
@@ -203,6 +221,7 @@ final class Layout
         array $composition,
         ?string $structured,
         string $homepageHighlights,
+        array $sectionArt,
     ): string {
         $theme=$composition['theme'];$page=$composition['page'];$sections='';
         $bodyMarkup=nl2br(self::escape($body),false);
@@ -246,11 +265,15 @@ final class Layout
                     .'<nav aria-label="Safety and legal entries">'
                     .self::themePublicActions($actions).'</nav>';
             }
+            $art=is_string($sectionArt[$id]??null)&&$sectionArt[$id]!==''
+                ?'<div class="theme-v2-section-art" data-theme-section-art="'.self::escape($id).'" aria-hidden="true">'
+                    .$sectionArt[$id].'</div>':'';
             $sections.='<section id="theme-section-'.self::escape($id).'" class="theme-v2-section theme-v2-component-'
                 .self::escape($component).' theme-v2-variant-'.self::escape($variant).'" data-theme-section="'
                 .self::escape($id).'" data-theme-component="'.self::escape($component).'" data-theme-variant="'
                 .self::escape($variant).'"'.($asset===null?'':' data-theme-asset-key="'.self::escape((string)$asset).'"')
-                .($component==='hero'?' aria-labelledby="theme-page-title"':'').'>'.$content.'</section>';
+                .($component==='hero'?' aria-labelledby="theme-page-title"':'').'>'.$art
+                .'<div class="theme-v2-section-content">'.$content.'</div></section>';
         }
         return '<div class="theme-composition theme-blueprint-v2 theme-composition-'.self::escape((string)$theme['family'])
             .' theme-component-'.self::escape((string)$page['kind'])
@@ -403,7 +426,7 @@ final class Layout
             . ($editorMarkup!==null
                 ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
                 : ($professional['composition']!==null
-                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary)
+                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'])
                 : ($structured!==null
                 ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'

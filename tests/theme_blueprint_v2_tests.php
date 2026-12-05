@@ -154,9 +154,44 @@ $check(str_contains($html,'data-theme-schema="v2"')
     && str_contains($html,'data-theme-component="hero"')
     && str_contains($html,'data-theme-component="owner-content"')
     && str_contains($html,'data-theme-component="highlights"')
+    && str_contains($html,'data-theme-section-art="lead"')
+    && str_contains($html,'href="/assets/theme-public-components.css"')
     && str_contains($html,'href="/members/login"')
     && !str_contains($html,'$9.99') && !str_contains($html,'/members/library/'),
     'core renderer emits the signed v2 order using only safe owner content and core actions');
+$sectionScoped = $homePresentation;
+$sectionScoped['assignments'][] = [
+    'id'=>'gallery_preview_backgrounds-1','role'=>'gallery_preview_backgrounds','type'=>'background',
+    'source'=>['kind'=>'package','logical_key'=>'gallery_preview_backgrounds'],'effects'=>[],
+];
+$sectionHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$sectionScoped]);
+$check(str_contains($sectionHtml,'data-theme-section-art="highlights"')
+    && preg_match('/data-theme-section-art="highlights"[^>]*>.*data-theme-role="gallery_preview_backgrounds"/s',$sectionHtml)===1,
+    'v2 artwork is emitted inside the exact section that selected its signed role');
+$forgedAsset=$homePresentation;
+$forgedAsset['assignments'][]=[
+    'id'=>'gallery_preview_backgrounds-2','role'=>'gallery_preview_backgrounds','type'=>'creator_cutout',
+    'source'=>['kind'=>'package','logical_key'=>'demo-hero_cutout_primary'],'effects'=>[],
+];
+$forgedAssetHtml=Layout::site('Owner title','Owner body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$forgedAsset]);
+$check(!str_contains($forgedAssetHtml,'demo-hero_cutout_primary'),
+    'layout rejects forged role types and cross-role logical keys before section placement');
+$v1Presentation = ThemePublicPresentation::compose(
+    'midnight-luxury',$fixture(1),'home',null,static fn(int $id):bool=>false
+);
+if ($v1Presentation === null) throw new RuntimeException('Missing v1 presentation fixture.');
+$v1Presentation['assignments'][] = [
+    'id'=>'hero_background-0','role'=>'hero_background','type'=>'background',
+    'source'=>['kind'=>'package','logical_key'=>'hero_background'],'effects'=>[],
+];
+$v1Html=Layout::site('Legacy title','Legacy body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$v1Presentation]);
+$check(str_contains($v1Html,'data-theme-schema="v1"')
+    &&str_contains($v1Html,'<div class="theme-public-scene"')
+    &&!str_contains($v1Html,'data-theme-section-art='),
+    'v1 keeps its existing global scene DOM and never acquires v2 section wrappers');
 $forgedRender = $homePresentation;
 $forgedRender['composition']['sections'] = [['html'=>'<script>unsafe</script>']];
 $forgedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,

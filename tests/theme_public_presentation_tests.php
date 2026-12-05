@@ -35,10 +35,11 @@ foreach ($layouts as $themeId=>$layout) {
     $presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',null,static fn(int $id):bool=>false);
     $check($presentation!==null&&$presentation['layout']===$layout,
         $themeId.' retains its signed distinct homepage layout');
-    $check(count($presentation['assignments'])===1
-        &&$presentation['assignments'][0]['role']==='hero_background'
+    $check(in_array('hero_background',array_column($presentation['assignments'],'role'),true)
         &&$presentation['assignments'][0]['source']['logical_key']==='hero_background',
-        $themeId.' publishes its signed scene but never auto-publishes its demo cutout');
+        $themeId.' publishes its signed scene and section roles');
+    $check(count(array_filter($presentation['assignments'],static fn(array $item):bool=>$item['type']==='creator_cutout'))===0,
+        $themeId.' never auto-publishes its demo cutout');
     $composition=$presentation['composition'];
     [$name,$family,$navigation,$hero,$cards,$membership,$footer,$responsive]=$directions[$themeId];
     $check($composition['theme']['name']===$name&&$composition['theme']['family']===$family
@@ -52,7 +53,7 @@ foreach ($layouts as $themeId=>$layout) {
         $html=Layout::site('Published title','Owner published body',[],'Fixture Site',$pageId==='home',
             ['theme_public_presentation'=>$page],false,$pageId);
         $check($page!==null&&$page['page_id']===$pageId&&$page['route_id']===$pageId
-            &&$page['assignments'][0]['role']===$role
+            &&in_array($role,array_column($page['assignments'],'role'),true)
             &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role)
             &&count(array_filter($page['assignments'],static fn(array $item):bool=>$item['type']==='creator_cutout'))===0,
             $themeId.' '.$pageId.' keeps its signed background and never auto-publishes a demo cutout');
@@ -97,9 +98,11 @@ $customization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots
 ]];
 $presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',$customization,
     static fn(int $id):bool=>$id===41);
-$check($presentation!==null&&count($presentation['assignments'])===2,
-    'signed background and explicitly published public-safe creator cutout compose together');
-$cutout=$presentation['assignments'][1];
+$check($presentation!==null&&in_array('gallery_preview_backgrounds',array_column($presentation['assignments'],'role'),true),
+    'signed backgrounds and explicitly published public-safe creator cutout compose together');
+$cutouts=array_values(array_filter($presentation['assignments'],static fn(array $assignment):bool=>$assignment['type']==='creator_cutout'));
+$check(count($cutouts)===1,'only the explicitly published creator cutout crosses the public boundary');
+$cutout=$cutouts[0];
 $check($cutout['role']==='hero_cutout_primary'&&$cutout['source']===['kind'=>'design','asset_id'=>41]
     &&$cutout['responsive']['mobile']['x']===60&&$cutout['effects']['glow']==='strong',
     'published bounded responsive placement and effect enums survive composition');
@@ -122,6 +125,30 @@ $check(str_contains($html,'src="/theme-asset/hero_background"')
     &&str_contains($html,'src="/theme-public-asset/hero_cutout_primary/41"')
     &&!str_contains($html,'demo-creator-cutout')&&!str_contains($html,'assets/demo-'),
     'public shell uses logical signed artwork and exact-role published design delivery only');
+$check(str_contains($html,'href="/assets/theme-public-components.css"')
+    &&str_contains($html,'data-theme-section-art="lead"')
+    &&str_contains($html,'data-theme-role="hero_background"')
+    &&str_contains($html,'data-theme-role="gallery_preview_backgrounds"')
+    &&str_contains($html,'data-theme-section-art="highlights"'),
+    'v2 binds public-safe artwork to its exact signed sections through core-owned components');
+$sectionCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'gallery_preview_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>52],
+        'responsive'=>$responsive,'effects'=>$effects]],
+]];
+$sectionPublished=ThemePublicPresentation::compose($themeId,$blueprint,'home',$sectionCustomization,
+    static fn(int $id):bool=>$id===52);
+$sectionPublishedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$sectionPublished]);
+$check(preg_match('#data-theme-section-art="highlights"[^>]*>.*src="/theme-public-asset/gallery_preview_backgrounds/52"#s',
+        $sectionPublishedHtml)===1,
+    'explicitly published public-safe local artwork binds to its signed v2 section role');
+$sectionRevoked=ThemePublicPresentation::compose($themeId,$blueprint,'home',$sectionCustomization,
+    static fn(int $id):bool=>false);
+$sectionRevokedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$sectionRevoked]);
+$check(!str_contains($sectionRevokedHtml,'/theme-public-asset/gallery_preview_backgrounds/52')
+    &&str_contains($sectionRevokedHtml,'src="/theme-asset/gallery_preview_backgrounds-1"'),
+    'public_ok revocation removes local section artwork and retains signed environment fallback');
 $coreCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
 $check(str_contains($html,'theme-effect-shadow-soft')&&str_contains($html,'theme-effect-glow-strong')
     &&str_contains($html,'theme-effect-outline-accent')&&str_contains($html,'theme-effect-soft-fade-soft')
@@ -163,8 +190,7 @@ $pageBackgrounds=['galleries'=>'gallery_banner_background','videos'=>'section_ba
     'membership'=>'membership_banner_background','contact'=>'section_backgrounds'];
 foreach ($pageBackgrounds as $pageId=>$role) {
     $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
-    $check($page!==null&&count($page['assignments'])===1
-        &&$page['assignments'][0]['role']===$role
+    $check($page!==null&&in_array($role,array_column($page['assignments'],'role'),true)
         &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role),
         $pageId.' receives its exact signed page-specific public background without a creator cutout');
 }

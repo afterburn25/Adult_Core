@@ -83,6 +83,10 @@ The existing signed image-slot rules are unchanged:
 - Public backgrounds continue to resolve from signed `public_default` environment roles even when no creator cutout is assigned.
 - Local creator replacements require the existing explicit public-safe publication snapshot and exact-role delivery reauthorization.
 
+For v2, a section's non-null `asset_key` also selects the placement boundary. The server resolves that role only from the verified package public-default catalog or the immutable published customization, then emits the resulting image inside that exact core-owned section. If two signed sections select the same role, the core renderer may repeat the same authorized layer in both bounded containers; no new asset authority is created. Roles retained only for v1 compatibility and not selected by a v2 section remain in the existing page scene.
+
+The placement wrapper and responsive containment rules live in shipped `public/assets/theme-public-components.css`. Packages still cannot supply CSS or URLs. A missing, demo-only, revoked, unpublished or hash-invalid assignment simply leaves the section artwork-free; owner content and the rest of the theme remain usable. V1 retains its existing global scene markup without v2 section wrappers.
+
 ## V1 compatibility
 
 `theme-blueprint-v1` and `adult-core-theme-blueprint-v1` remain accepted unchanged. V1 pages continue through the existing fixed core composition and emit a v1 presentation identity. No migration or database rewrite is required because blueprint bytes remain inside the independently verified installed package generation.
@@ -91,4 +95,4 @@ An update from v1 to v2 is an ordinary newly signed package generation: the mani
 
 ## Hosting and acceptance status
 
-V2 has focused rejection tests and a disposable signed HTTP/Chromium fixture. That evidence does not replace real Apache/cPanel or VPS acceptance, publisher signing, accessibility/cross-browser review or beta.12 release packaging. All commercial gates remain open.
+V2 has focused rejection tests and a disposable signed HTTP/DB/Chromium fixture that publishes real inner pages and checks section-scoped artwork at desktop, tablet and mobile widths. That evidence does not replace real Apache/cPanel or VPS acceptance, publisher signing, accessibility/cross-browser review or beta.12 release packaging. All commercial gates remain open.
