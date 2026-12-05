@@ -1,3 +1,11 @@
+## Membership promotion planning (development evidence) — 2026-12-04
+
+Owners and administrators can retain a bounded private promotion draft for an existing configured paid plan. Percentage and fixed-amount planning, UTC date range, total cap and one planned use per member are validated; fixed amounts must use the plan currency and remain below its configured price. The retained object is always disabled and has no checkout effect. There is no public offer, code redemption, provider call, payment confirmation, membership mutation or entitlement grant.
+
+Focused checks plus installed MySQL/MariaDB HTTP and authenticated Chromium evidence prove only local planning persistence and packaging. An approved adult-content processor, authenticated provider adapter, redemption/idempotency lifecycle, refunds/chargebacks, real hosting and independent review remain required. Gate 4 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 8 — authorized member-library pagination (development evidence) — 2026-12-04
 
 The member catalog now scans bounded descending-ID batches and keeps only rows that pass the complete current entitlement policy. A page cursor is derived from the final displayed authorized row, never from an unauthorized candidate or raw count. Disposable database and installed HTTP fixtures place 260 unauthorized records ahead of 30 authorized records, traverse both authorized pages without duplicates or leaks, and require neutral malformed-cursor refusal. Detail and byte routes continue to reauthorize independently. This is internal member-experience evidence, not real-host, provider, payment, accessibility, browser or independent acceptance. Gate 8 and all ten commercial gates remain OPEN.

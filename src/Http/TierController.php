@@ -9,6 +9,7 @@ use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Membership\MembershipSchema;
+use AdultCore\Membership\PromotionDrafts;
 use AdultCore\Membership\TierCatalog;
 use AdultCore\Membership\TierPlanDrafts;
 use AdultCore\UI\Layout;
@@ -53,12 +54,15 @@ final class TierController
             }
             $catalog=new TierCatalog($pdo);
             $plans=new TierPlanDrafts($pdo);
+            $promotions=new PromotionDrafts($pdo);
             if ($method==='POST') {
                 $action=$_POST['action']??null;
                 if ($action==='create') {
                     $catalog->create(self::string($_POST['name']??null),$admin['id']);
                 } elseif ($action==='create_plan') {
                     $plans->create($_POST,$admin['id']);
+                } elseif ($action==='create_promotion') {
+                    $promotions->create($_POST,$admin['id']);
                 } elseif ($action==='rename') {
                     $id=filter_var($_POST['tier_id']??null,FILTER_VALIDATE_INT,
                         ['options'=>['min_range'=>1]]);
@@ -68,14 +72,21 @@ final class TierController
                 } else {
                     throw new RuntimeException('Unsupported tier action.');
                 }
-                header('Location: /admin/tiers?result='.($action==='create_plan'?'plan-saved':'saved'),true,303);
+                $result=match($action){
+                    'create_plan'=>'plan-saved','create_promotion'=>'promotion-saved',default=>'saved',
+                };
+                header('Location: /admin/tiers?result='.$result,true,303);
                 return;
             }
             if(($_GET['view']??'')==='wizard'){
                 $this->render(200,'Create membership plan',$this->wizardHtml());
                 return;
             }
-            $this->render(200,'Membership tiers',$this->listHtml($catalog,$plans));
+            if(($_GET['view']??'')==='promotion'){
+                $this->render(200,'Create promotion draft',$this->promotionHtml($plans));
+                return;
+            }
+            $this->render(200,'Membership tiers',$this->listHtml($catalog,$plans,$promotions));
         } catch (RuntimeException $e) {
             $allow=[
                 'Enter a valid tier name of 2–120 bytes without control characters.',
@@ -91,6 +102,22 @@ final class TierController
                 'Free and fixed-duration plans cannot use recurring renewal.',
                 'Monthly and annual plans require manual or customer-authorized renewal.',
                 'Enter a valid price with no more than two decimal places.',
+                'Invalid promotion draft fields.',
+                'Use a promotion code of 3–24 letters, numbers or hyphens.',
+                'Enter a promotion name of 2–120 bytes without control characters.',
+                'Enter a promotion description of 10–300 bytes without control characters.',
+                'Choose a configured paid membership plan.',
+                'Choose percentage or fixed-amount discount planning.',
+                'Percentage discount drafts require 1–90 percent.',
+                'Fixed discount drafts require an amount greater than zero.',
+                'Enter a three-letter promotion currency code.',
+                'Enter valid promotion start and end dates.',
+                'Promotion dates must be ordered and span no more than 367 calendar days.',
+                'Promotion redemption planning requires a limit from 1–100000.',
+                'Fixed discount must use the plan currency and remain below its configured price.',
+                'A promotion draft with this code already exists.',
+                'Promotion draft catalog limit reached.',
+                'Enter a valid fixed discount with no more than two decimal places.',
             ];
             $message=in_array($e->getMessage(),$allow,true)
                 ? $e->getMessage():'Could not save membership tier.';
@@ -106,7 +133,7 @@ final class TierController
         return $value;
     }
 
-    private function listHtml(TierCatalog $catalog,TierPlanDrafts $plans): string
+    private function listHtml(TierCatalog $catalog,TierPlanDrafts $plans,PromotionDrafts $promotions): string
     {
         $csrf=self::e(AdminSession::csrf());
         $html='<p class="intro">Define labels for membership tiers without creating subscriptions or processing payments. '
@@ -117,11 +144,17 @@ final class TierController
             $html.='<p role="status">Tier label saved. No membership was granted.</p>';
         } elseif(($_GET['result']??'')==='plan-saved') {
             $html.='<p role="status">Membership plan draft saved with access disabled. No checkout or membership was created.</p>';
+        } elseif(($_GET['result']??'')==='promotion-saved') {
+            $html.='<p role="status">Promotion planning draft saved disabled. It cannot be redeemed or change a member price.</p>';
         }
         $html.='<section class="panel"><p class="eyebrow">GUIDED SETUP</p><h2>Build a membership plan</h2>'
             .'<p>Describe benefits, duration, pricing and renewal behavior without handling database relationships. '
             .'New plans remain disabled until a separately approved provider and verified billing lifecycle authorize access.</p>'
             .'<p><a class="install-button" href="/admin/tiers?view=wizard">Start membership wizard</a></p></section>';
+        $html.='<section class="panel"><p class="eyebrow">PROMOTION PLANNING</p><h2>Draft a bounded campaign</h2>'
+            .'<p>Plan a code, discount, schedule and redemption cap for a configured paid plan. '
+            .'Drafts remain private and disabled; no checkout or redemption endpoint consumes them.</p>'
+            .'<p><a class="button-secondary" href="/admin/tiers?view=promotion">Create promotion draft</a></p></section>';
         $html.='<section class="panel"><h2>Create tier label</h2>'
             .'<form method="post" action="/admin/tiers" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'">'
@@ -164,7 +197,70 @@ final class TierController
             }
             $html.='</div></section>';
         }
+        $promotionRows=$promotions->all();
+        if($promotionRows!==[]){
+            $html.='<section class="panel"><h2>Promotion planning drafts</h2><div class="card-grid">';
+            foreach($promotionRows as $row){
+                $promotion=$row['promotion'];
+                $html.='<article class="feature-card"><p class="eyebrow">DISABLED PLANNING DRAFT</p>'
+                    .'<h3>'.self::e((string)$promotion['name']).'</h3>'
+                    .'<p><strong>Code:</strong> <code>'.self::e((string)$promotion['code']).'</code></p>'
+                    .'<p>'.self::e((string)$promotion['description']).'</p>'
+                    .'<p><strong>'.self::e(PromotionDrafts::discountLabel($promotion)).'</strong> · '
+                    .self::e((string)$row['tier_name']).'</p>'
+                    .'<p>'.self::e((string)$promotion['starts_on']).' through '
+                    .self::e((string)$promotion['ends_on']).' (UTC dates) · cap '
+                    .(int)$promotion['max_redemptions'].' · one planned use per member</p>'
+                    .'<p class="muted">No activation, redemption, checkout, payment confirmation or entitlement path exists for this draft.</p></article>';
+            }
+            $html.='</div></section>';
+        }
         return $html;
+    }
+
+    private function promotionHtml(TierPlanDrafts $plans):string
+    {
+        $configured=[];
+        foreach($plans->all() as $row){
+            $plan=$row['plan']??null;
+            if(is_array($plan)&&is_int($plan['amount_minor']??null)&&$plan['amount_minor']>0){
+                $configured[]=['id'=>(int)$row['id'],'name'=>(string)$row['name'],'plan'=>$plan];
+            }
+        }
+        if($configured===[]){
+            return '<p class="intro">Promotion drafts require a configured paid membership plan.</p>'
+                .'<section class="panel"><h2>No eligible plan</h2><p>Create a disabled monthly, annual or fixed-duration paid plan first. '
+                .'No checkout or payment provider is enabled by either workflow.</p>'
+                .'<p><a class="install-button" href="/admin/tiers?view=wizard">Create membership plan</a></p></section>';
+        }
+        $csrf=self::e(AdminSession::csrf());
+        $start=gmdate('Y-m-d');
+        $end=gmdate('Y-m-d',time()+30*86400);
+        $options='';
+        foreach($configured as $row){
+            $options.='<option value="'.$row['id'].'">'.self::e($row['name'].' — '.TierPlanDrafts::priceLabel($row['plan'])).'</option>';
+        }
+        return '<p class="intro">Create a private provider-neutral promotion planning draft. Saving cannot activate a code, '
+            .'change a configured price, charge a member or grant content access.</p>'
+            .'<section class="panel"><p class="eyebrow">DISABLED BY DESIGN</p><h2>Campaign details</h2>'
+            .'<form method="post" action="/admin/tiers" class="install-form">'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="create_promotion">'
+            .'<label for="promotion-code">Promotion code</label><input id="promotion-code" name="code" minlength="3" maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9-]{2,23}" required autocomplete="off">'
+            .'<label for="promotion-name">Internal campaign name</label><input id="promotion-name" name="name" minlength="2" maxlength="120" required autocomplete="off">'
+            .'<label for="promotion-description">Internal description</label><textarea id="promotion-description" name="description" minlength="10" maxlength="300" required></textarea>'
+            .'<label for="promotion-tier">Configured paid plan</label><select id="promotion-tier" name="tier_id" required>'.$options.'</select>'
+            .'<label for="promotion-kind">Discount planning</label><select id="promotion-kind" name="discount_type" required>'
+            .'<option value="percent">Percentage</option><option value="fixed">Fixed amount</option></select>'
+            .'<label for="promotion-percent">Percentage (1–90)</label><input id="promotion-percent" name="discount_percent" value="10" inputmode="numeric" min="1" max="90">'
+            .'<label for="promotion-amount">Fixed amount</label><input id="promotion-amount" name="discount_amount" value="5.00" inputmode="decimal" pattern="[0-9]+(?:\.[0-9]{1,2})?">'
+            .'<label for="promotion-currency">Fixed amount currency</label><input id="promotion-currency" name="currency" value="USD" minlength="3" maxlength="3" pattern="[A-Za-z]{3}">'
+            .'<label for="promotion-start">Start date (UTC)</label><input id="promotion-start" name="starts_on" type="date" value="'.$start.'" required>'
+            .'<label for="promotion-end">End date (UTC)</label><input id="promotion-end" name="ends_on" type="date" value="'.$end.'" required>'
+            .'<label for="promotion-cap">Maximum planned redemptions</label><input id="promotion-cap" name="max_redemptions" value="100" inputmode="numeric" min="1" max="100000" required>'
+            .'<div class="notice"><strong>Planning only.</strong> The draft is private, disabled and limited to one planned use per member. '
+            .'A future approved provider adapter must independently validate schedule, price, payment and entitlement state.</div>'
+            .'<button class="install-button" type="submit">Save disabled promotion draft</button></form></section>'
+            .'<p><a href="/admin/tiers">Return to membership tiers</a></p>';
     }
 
     private function wizardHtml():string
@@ -214,7 +310,7 @@ final class TierController
     {
         http_response_code($code);
         $edition=(new LicenseManager($this->root))->config()['edition']??'unknown';
-        $tag=$title==='Create membership plan'?'Disabled draft':'Labels only';
+        $tag=in_array($title,['Create membership plan','Create promotion draft'],true)?'Disabled draft':'Labels only';
         echo Layout::admin($title,
             '<div class="admin-heading"><div><p class="eyebrow">MEMBERSHIP CATALOG</p><h1>'
             .self::e($title).'</h1></div><span class="page-heading-tag">'.$tag.'</span></div>'.$body,

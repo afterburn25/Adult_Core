@@ -109,6 +109,7 @@ try {
         'src/Media/AdminContentCatalog.php',
         'src/Http/AdminContentLibraryController.php',
         'src/Membership/TierPlanDrafts.php',
+        'src/Membership/PromotionDrafts.php',
         'public/assets/membership-wizard.js',
         'src/Membership/MemberSavedContent.php',
         'src/Member/MemberCollectionsSchema.php',

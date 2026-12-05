@@ -795,6 +795,45 @@ def main():
                    code==200 and 'Sunset VIP' in persisted_plans and '24.95 USD / month' in persisted_plans
                    and 'Weekly gallery' in persisted_plans and 'Checkout and entitlement activation are unavailable from this workspace.' in persisted_plans
                    and 'DISABLED DRAFT' in persisted_plans)
+            paid_tier=re.search(r'<tr><td>(\d+)</td><td>Sunset VIP</td>',persisted_plans)
+            ensure('Persisted paid plan exposes only its stable internal tier target to the private promotion workflow',
+                   paid_tier is not None)
+            code, promotion_wizard=req('/admin/tiers?view=promotion')
+            promotion_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',promotion_wizard)
+            ensure('Private promotion draft workspace loads with disabled provider boundary',
+                   code==200 and promotion_csrf is not None and 'Create promotion draft' in promotion_wizard
+                   and 'DISABLED BY DESIGN' in promotion_wizard
+                   and 'Saving cannot activate a code' in promotion_wizard
+                   and 'Save disabled promotion draft' in promotion_wizard)
+            promotion_fields={
+                'csrf':promotion_csrf.group(1),'action':'create_promotion','code':'FOUNDERS-15',
+                'name':'Founders spring campaign','description':'Bounded private promotion planning for founding members.',
+                'tier_id':paid_tier.group(1),'discount_type':'percent','discount_percent':'95',
+                'discount_amount':'5.00','currency':'USD','starts_on':'2027-03-01',
+                'ends_on':'2027-03-31','max_redemptions':'250'
+            }
+            code, invalid_promotion=req('/admin/tiers',promotion_fields)
+            ensure('Promotion planning refuses an excessive percentage',
+                   code==422 and 'require 1–90 percent' in invalid_promotion)
+            promotion_fields['discount_type']='fixed'
+            promotion_fields['discount_amount']='30.00'
+            code, excessive_fixed=req('/admin/tiers',promotion_fields)
+            ensure('Fixed promotion cannot equal or exceed the configured plan price',
+                   code==422 and 'remain below its configured price' in excessive_fixed)
+            promotion_fields['discount_type']='percent'
+            promotion_fields['discount_percent']='15'
+            code, _=req('/admin/tiers',promotion_fields)
+            ensure('Promotion workflow persists a private disabled provider-neutral draft',code==303)
+            code, duplicate_promotion=req('/admin/tiers',promotion_fields)
+            ensure('Duplicate promotion codes are refused without overwriting the retained draft',
+                   code==422 and 'already exists' in duplicate_promotion)
+            code, persisted_promotions=req('/admin/tiers')
+            ensure('Reloaded catalog renders the escaped disabled campaign without checkout or entitlement controls',
+                   code==200 and 'Founders spring campaign' in persisted_promotions
+                   and '<code>FOUNDERS-15</code>' in persisted_promotions
+                   and '15% off' in persisted_promotions and 'Sunset VIP' in persisted_promotions
+                   and 'DISABLED PLANNING DRAFT' in persisted_promotions
+                   and 'No activation, redemption, checkout, payment confirmation or entitlement path exists' in persisted_promotions)
             code, tier_guide=req('/admin')
             ensure('Guided setup reflects persisted tier state after reload',
                    code==200 and 'Stage membership labels</h3><span class="setup-step-status">Ready</span>' in tier_guide
