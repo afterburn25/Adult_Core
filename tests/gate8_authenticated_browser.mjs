@@ -290,7 +290,7 @@ try {
         for(const width of [1440,820,390]){
             const height=width===390?844:(width===820?1180:1100);
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-            await visit('/members','/members/login');
+            await visit('/members');
             const facts=await evaluate(`(()=>( {
                 themed:document.body.classList.contains('member-theme'),
                 dashboard:document.body.classList.contains('member-dashboard-page'),
