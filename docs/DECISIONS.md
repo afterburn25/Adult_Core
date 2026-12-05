@@ -1,3 +1,11 @@
+## Decision: Design Studio panel state is transient editing chrome — 2026-12-05
+
+The professional builder workspace separates the component library, live canvas, and layer/property inspector into three regions. Components and layers may be collapsed independently, but those choices remain browser-only editing state: they are not written into portable layout JSON, revision history or published snapshots. Clean preview temporarily hides both panels and returning to edit restores the prior choices.
+
+Why: panel visibility is an administrator workspace preference, not site content. Keeping it outside the persisted layout avoids polluting portable templates and ensures a display preference cannot become a publication, authorization or responsive-visibility mechanism. The existing revision, CSRF, asset and explicit-publication boundaries remain authoritative.
+
+---
+
 ## Decision: demo creator artwork is signed preview data, never a public default — 2026-12-04
 
 The six publisher source packs reuse a single people-free environment image across every required background role, so removing or replacing a creator never damages the theme scene and duplicate binary copies are unnecessary. Creator examples remain separate transparent PNGs. Their asset references are exact signed objects with `demo=true` and `public_default=false`; they resolve only to fixed `demo-<role>` keys in authenticated administrator preview and are omitted from the active public catalog. A demo reference on a background or any `demo=true, public_default=true` combination fails closed.

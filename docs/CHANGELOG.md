@@ -1,3 +1,11 @@
+## Unreleased — Advanced Design Studio three-region workspace
+
+- Reorganized the private visual builder into a collapsible Components panel, central live canvas and independent Layers & properties panel.
+- Kept panel state transient: collapsing panels never changes draft JSON, and Clean preview hides editor chrome then restores the administrator's prior choices.
+- Added accessible expanded-state controls and desktop/tablet/mobile Chromium interaction coverage. This does not publish designs, authorize media or close a commercial gate.
+
+---
+
 ## 2026-12-04 — Professional Theme source artwork
 
 - Preserved the six stable package IDs while updating their display names to Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema and advancing source-pack versions to `1.1.0`.

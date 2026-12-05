@@ -19,7 +19,8 @@ try {
 <button type="button" data-add-columns="2">Add two</button>
 <button type="button" data-action="undo">Undo</button><button type="button" data-action="redo">Redo</button>
 <button type="button" data-preview-size="desktop">Desktop</button><button type="button" data-preview-size="phone">Phone</button><button type="button" data-preview-toggle>Preview</button>
-<button type="button" data-workspace-toggle>Expand</button><button type="button" draggable="true" data-palette-type="divider">Divider</button>
+<button type="button" data-studio-panel-toggle="components">Hide components</button><button type="button" data-studio-panel-toggle="layers">Hide layers</button>
+<button type="button" data-workspace-toggle>Expand</button><div data-layout-palette><strong>Elements</strong><button type="button" draggable="true" data-palette-type="divider">Divider</button><small>Drag into canvas</small></div>
 <div data-layout-canvas></div><p data-layout-status></p><input type="checkbox" data-layout-autosave><p data-autosave-notice hidden>Reload controls</p><button type="submit" data-layout-save>Save</button>
 </form></section><form data-site-bundle-import><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="bundle_json"></textarea><input type="checkbox" name="confirm_bundle"></form><form data-layout-template-import data-template-mutation><div data-bundle-picker hidden><input type="file" data-bundle-file><p data-bundle-status></p></div><textarea name="template_json"></textarea></form><form data-visual-navigation><input type="hidden" name="navigation_json" value="[]"><select data-nav-page><option value="42">First</option><option value="99">Second</option></select><button type="button" data-nav-add>Add</button><div data-nav-items></div><p data-nav-status></p><button type="submit" data-nav-save>Save menu</button></form><form><input name="layout_revision" value="1"><button id="publish" type="submit">Publish</button></form><form data-template-mutation id="template-management"><button type="submit">Rename template</button></form><form data-section-mutation id="section-management"><button type="submit">Rename section</button></form><nav class="site-nav" aria-label="Test menu"><div class="site-nav-group"><a href="/p/parent">Parent</a><details class="site-nav-dropdown"><summary aria-label="More pages under Parent">▾</summary><div class="site-nav-children"><a href="/p/child">Child</a></div></details></div></nav><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="navigation.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`
@@ -33,6 +34,17 @@ try {
         result.textContent='RUNNING: layout and positioning';
         click('[data-add-columns]');
         check(layout().rows[0].columns.length===2,'add columns');
+        check(q('.visual-editor-components')&&q('.visual-editor-canvas-host')&&q('.visual-page-layers')
+            &&q('[data-layout-palette]').closest('.visual-editor-components'),'three-region studio workspace');
+        const componentToggle=q('[data-studio-panel-toggle="components"]');
+        const layerToggle=q('[data-studio-panel-toggle="layers"]');
+        componentToggle.click();
+        check(q('.visual-editor-components').hidden&&componentToggle.getAttribute('aria-expanded')==='false'
+            &&!q('.visual-page-layers').hidden,'component panel collapses independently');
+        componentToggle.click();layerToggle.click();
+        check(q('.visual-page-layers').hidden&&layerToggle.getAttribute('aria-expanded')==='false'
+            &&!q('.visual-editor-components').hidden,'layers and properties collapse independently');
+        layerToggle.click();
         const firstAdd=Array.from(q('.visual-column').querySelectorAll('button')).find(b=>b.textContent==='+ Text');
         firstAdd.click();
         const editable=q('.visual-text');
@@ -76,8 +88,12 @@ try {
         check(!shortcut(redoControl,'Z',{ctrlKey:false,metaKey:true,shiftKey:true})&&JSON.stringify(layout())===priorShortcut,'keyboard layout redo with meta shift');
         check(!shortcut(undoControl,'z')&&!shortcut(redoControl,'y')&&JSON.stringify(layout())===priorShortcut,'keyboard control y redo');
         click('[data-preview-toggle]');
+        check(q('.visual-editor-components').hidden&&q('.visual-page-layers').hidden
+            &&componentToggle.disabled&&layerToggle.disabled,'clean preview hides editing side panels');
         check(shortcut(undoControl,'z')&&JSON.stringify(layout())===priorShortcut,'clean preview shortcut leaves draft unchanged');
         click('[data-preview-toggle]');
+        check(!q('.visual-editor-components').hidden&&!q('.visual-page-layers').hidden
+            &&!componentToggle.disabled&&!layerToggle.disabled,'return to editing restores panel choices');
         const destination=q('[aria-label="Move element to another column"]');
         destination.value='0:1';destination.dispatchEvent(new Event('change',{bubbles:true}));
         check(layout().rows[0].columns[1].elements[0].text==='Changed text','move element');

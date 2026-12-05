@@ -1,3 +1,9 @@
+## Advanced Design Studio workspace — beta.8 follow-on
+
+The private visual builder now has distinct Components, Canvas, and Layers & properties regions with independently collapsible side panels. Clean preview removes editor chrome and restores the previous panel state when editing resumes. This advances the requested professional workspace without changing layout data, publication authority or media authorization. Exact-head hosted Actions, installed browser evidence, review and merge remain required; all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.12 Professional Theme architecture — source artwork
 
 The six stable-ID publisher source packs now carry exact verified people-free environment PNGs and transparent non-explicit demo creator cutouts under their approved display names. Blueprint references distinguish public-default backgrounds from preview-only demo cutouts, reuse one coherent environment without duplicating bytes, and preserve background catalogs when cutout assignments are removed. Public active-theme resolution excludes demo keys; authenticated administrator preview may resolve only fixed `demo-<role>` keys after the usual installed-generation recheck.

@@ -20,11 +20,21 @@
     const imageInspector=document.createElement('div');
     imageInspector.className='visual-inline-image-inspector';imageInspector.hidden=true;
     canvas.before(imageInspector);
+    const palette=root.querySelector('[data-layout-palette]');
+    const componentPanel=el('aside',null,'visual-editor-components');
+    componentPanel.id='visual-component-panel';
+    componentPanel.setAttribute('aria-label','Component library');
+    const componentHeading=el('div',null,'visual-editor-panel-heading');
+    componentHeading.append(el('strong','Components'),el('small','Drag a widget into the live canvas or use a column add button.'));
+    componentPanel.append(componentHeading);
+    if(palette)componentPanel.append(palette);
     const pageLayers=el('aside',null,'visual-page-layers');
+    pageLayers.id='visual-layers-panel';
+    pageLayers.setAttribute('aria-label','Layers and properties');
     const canvasHost=el('div',null,'visual-editor-canvas-host');
     const editorWorkspace=el('div',null,'visual-editor-workspace');
     imageInspector.after(editorWorkspace);
-    editorWorkspace.append(pageLayers,canvasHost);canvasHost.append(canvas);
+    editorWorkspace.append(componentPanel,canvasHost,pageLayers);canvasHost.append(canvas);
     let savedSnapshot=JSON.stringify(doc);
     let submitting=false, autosaving=false, autosaveTimer=null, externalFormsStale=false;
     const draftForm=root.querySelector('form');
@@ -32,6 +42,30 @@
     const autoNotice=root.querySelector('[data-autosave-notice]');
     const revisionField=draftForm?.querySelector('[name="layout_revision"]');
     const previewToggle=root.querySelector('[data-preview-toggle]');
+    const panelToggles=Array.from(root.querySelectorAll('[data-studio-panel-toggle]'));
+    const panelOpen={components:true,layers:true};
+    function updatePanelVisibility(){
+        const editing=!preview||inlinePreview;
+        componentPanel.hidden=!editing||!panelOpen.components;
+        pageLayers.hidden=!editing||!panelOpen.layers;
+        editorWorkspace.classList.toggle('visual-components-hidden',componentPanel.hidden);
+        editorWorkspace.classList.toggle('visual-layers-hidden',pageLayers.hidden);
+        panelToggles.forEach(toggle=>{
+            const name=toggle.dataset.studioPanelToggle;
+            if(!Object.hasOwn(panelOpen,name))return;
+            const expanded=editing&&panelOpen[name];
+            toggle.disabled=!editing;
+            toggle.setAttribute('aria-expanded',String(expanded));
+            toggle.textContent=(panelOpen[name]?'Hide ':'Show ')+(name==='components'?'components':'layers & properties');
+        });
+    }
+    panelToggles.forEach(toggle=>toggle.addEventListener('click',()=>{
+        const name=toggle.dataset.studioPanelToggle;
+        if(!Object.hasOwn(panelOpen,name)||toggle.disabled)return;
+        panelOpen[name]=!panelOpen[name];
+        updatePanelVisibility();
+        say((panelOpen[name]?'Opened ':'Collapsed ')+(name==='components'?'the component library.':'layers and properties.'));
+    }));
     const clone=value=>JSON.parse(JSON.stringify(value));
     const say=message=>{status.textContent=message;};
     function sync() {
@@ -222,10 +256,10 @@
         // long-lived draft objects never retain buttons detached by a render.
         pageLayerButtons=new WeakMap();
         pageLayers.replaceChildren();
-        pageLayers.hidden=preview&&!inlinePreview;
+        updatePanelVisibility();
         if(pageLayers.hidden)return;
         const heading=el('div',null,'visual-page-layers-heading');
-        heading.append(el('strong','Page layers'),el('small','Select any row, column or widget to inspect it in context.'));
+        heading.append(el('strong','Layers & properties'),el('small','Select any row, column or widget to inspect it in context.'));
         pageLayers.append(heading);
         const tree=el('ol',null,'visual-page-layer-tree');tree.setAttribute('role','tree');
         const addNode=(list,item,label,kind,children)=>{
@@ -1754,7 +1788,7 @@
         inlineToggle.setAttribute('aria-pressed',String(inlinePreview));
         inlineToggle.textContent=inlinePreview?'Exit canvas editing':'Edit on canvas';
         if(!inlinePreview)selectedCanvasImage=null;
-        sync();render();
+        updatePanelVisibility();sync();render();
         if(inlinePreview)say('Click visible text to edit or select an image to move and resize. Save to keep changes.');
     }
     previewToggle?.addEventListener('click',()=>{
@@ -1818,7 +1852,7 @@
     window.addEventListener('beforeunload',event=>{
         if(!submitting&&(autosaving||JSON.stringify(doc)!==savedSnapshot)){event.preventDefault();event.returnValue='';}
     });
-    sync();render();
+    updatePanelVisibility();sync();render();
 })();
 
 /* Portable design imports are read locally; the existing protected form

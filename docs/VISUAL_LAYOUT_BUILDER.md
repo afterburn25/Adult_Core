@@ -13,6 +13,7 @@ This shared Lite/Pro feature provides a structured homepage and individual CMS p
 
 ## Reusable sections and workspace
 
+- The editor is arranged as **Components**, the live **Canvas**, and **Layers & properties**. Use the two panel controls in the preview toolbar to collapse either side independently. Panel choices are temporary editing preferences and do not alter the private layout or published site. Clean preview hides both panels; returning to editing restores the previous choices.
 - Save the page draft before copying a row to the private section library. Choose the saved row and a name, then select **Save reusable section**.
 - Insert a saved section into any page from the builder toolbar. Choose **Insert position** to place the copy before an existing row or at the end of the layout. Position choices follow the current private draft and insertion is undoable. Each inserted section is an independent editable copy; removing the library entry does not delete inserted copies.
 - Use **Expand editor** for a larger editing workspace; Escape restores the normal view.
