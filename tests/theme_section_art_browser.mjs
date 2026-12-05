@@ -91,10 +91,17 @@ try{
             await visit(route.path);
             await evaluate(`document.body.classList.add(${JSON.stringify(input.legacyBodyClass)})`,
                 label+' '+route.path+' retained legacy body class');
-            // The production header CTA deliberately transitions color and
-            // background for 200ms. Measure the retained legacy cascade only
-            // after those real CSS transitions have reached their final state.
-            await delay(300);
+            // Adding the retained class after load (test-only) starts the real
+            // CTA transitions. Await the element's actual transition promises
+            // and two render frames so assertions measure the same final
+            // cascade as pages that carry both classes from first paint.
+            await evaluate(`(async()=>{
+                const node=document.querySelector('.site-header .site-join');
+                if(!node)return;
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                await Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>{})));
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            })()`,label+' '+route.path+' settled retained-class transitions');
             const artCount=await evaluate('document.querySelectorAll("[data-theme-section-art]").length',
                 label+' '+route.path+' section count');
             for(let index=0;index<artCount;index++){
