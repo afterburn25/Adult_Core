@@ -1,28 +1,949 @@
 {
-  "schema": "adult-core-theme-blueprint-v1",
-  "pages": [
-    {"id":"home","layout":"asymmetric-console","slots":["hero_background","hero_cutout_primary","hero_cutout_secondary","about_cutout","section_backgrounds","gallery_preview_backgrounds","membership_banner_backgrounds","gallery_banner_background","membership_banner_background","callout_cutout","footer_background_optional"]},
-    {"id":"galleries","layout":"gallery-catalog","slots":["gallery_banner_background","gallery_preview_backgrounds","footer_background_optional"]},
-    {"id":"videos","layout":"video-catalog","slots":["section_backgrounds","callout_cutout","footer_background_optional"]},
-    {"id":"about","layout":"creator-profile","slots":["about_cutout","section_backgrounds","footer_background_optional"]},
-    {"id":"updates","layout":"updates-feed","slots":["section_backgrounds","callout_cutout","footer_background_optional"]},
-    {"id":"membership","layout":"membership-offers","slots":["membership_banner_background","membership_banner_backgrounds","footer_background_optional"]},
-    {"id":"contact","layout":"contact-support","slots":["section_backgrounds","footer_background_optional"]},
-    {"id":"signin","layout":"member-access","slots":["hero_background","footer_background_optional"]},
-    {"id":"member_dashboard","layout":"member-dashboard","slots":["section_backgrounds","footer_background_optional"]},
-    {"id":"legal_safety","layout":"legal-safety","slots":["footer_background_optional"]}
-  ],
-  "slots": [
-    {"id":"hero_background","role":"hero_background","type":"background","asset":{"path":"assets/hero-background.png","demo":false,"public_default":true},"layer":{"z_index":-20,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}},
-    {"id":"hero_cutout_primary","role":"hero_cutout_primary","type":"creator_cutout","asset":{"path":"assets/demo-creator-cutout.png","demo":true,"public_default":false},"layer":{"z_index":20,"locked":false},"responsive":{"desktop":{"x":25,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":30,"y":50,"scale":85,"alignment":"center","visible":true},"mobile":{"x":50,"y":55,"scale":70,"alignment":"center","visible":true}},"effects":{"shadow":"soft","glow":"none","outline":"none","opacity":100}},
-    {"id":"hero_cutout_secondary","role":"hero_cutout_secondary","type":"creator_cutout","asset":{"path":"assets/demo-creator-cutout.png","demo":true,"public_default":false},"layer":{"z_index":15,"locked":false},"responsive":{"desktop":{"x":75,"y":50,"scale":80,"alignment":"center","visible":false},"tablet":{"x":75,"y":50,"scale":70,"alignment":"center","visible":false},"mobile":{"x":50,"y":50,"scale":60,"alignment":"center","visible":false}},"effects":{"shadow":"soft","glow":"none","outline":"none","opacity":100}},
-    {"id":"about_cutout","role":"about_cutout","type":"creator_cutout","asset":{"path":"assets/demo-creator-cutout.png","demo":true,"public_default":false},"layer":{"z_index":20,"locked":false},"responsive":{"desktop":{"x":25,"y":50,"scale":90,"alignment":"center","visible":true},"tablet":{"x":30,"y":50,"scale":80,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":70,"alignment":"center","visible":true}},"effects":{"shadow":"soft","glow":"none","outline":"none","opacity":100}},
-    {"id":"section_backgrounds","role":"section_backgrounds","type":"background","assets":[{"path":"assets/hero-background.png","demo":false,"public_default":true}],"layer":{"z_index":-20,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}},
-    {"id":"gallery_preview_backgrounds","role":"gallery_preview_backgrounds","type":"background","assets":[{"path":"assets/hero-background.png","demo":false,"public_default":true}],"layer":{"z_index":-10,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}},
-    {"id":"membership_banner_backgrounds","role":"membership_banner_backgrounds","type":"background","assets":[{"path":"assets/hero-background.png","demo":false,"public_default":true}],"layer":{"z_index":-10,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}},
-    {"id":"gallery_banner_background","role":"gallery_banner_background","type":"background","asset":{"path":"assets/hero-background.png","demo":false,"public_default":true},"layer":{"z_index":-20,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}},
-    {"id":"membership_banner_background","role":"membership_banner_background","type":"background","asset":{"path":"assets/hero-background.png","demo":false,"public_default":true},"layer":{"z_index":-20,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}},
-    {"id":"callout_cutout","role":"callout_cutout","type":"creator_cutout","asset":{"path":"assets/demo-creator-cutout.png","demo":true,"public_default":false},"layer":{"z_index":20,"locked":false},"responsive":{"desktop":{"x":75,"y":50,"scale":75,"alignment":"center","visible":true},"tablet":{"x":70,"y":50,"scale":65,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":55,"alignment":"center","visible":false}},"effects":{"shadow":"soft","glow":"none","outline":"none","opacity":100}},
-    {"id":"footer_background_optional","role":"footer_background_optional","type":"background","asset":{"path":"assets/hero-background.png","demo":false,"public_default":true},"layer":{"z_index":-20,"locked":true},"responsive":{"desktop":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"tablet":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true},"mobile":{"x":50,"y":50,"scale":100,"alignment":"center","visible":true}},"effects":{"shadow":"none","glow":"none","outline":"none","opacity":100}}
-  ]
+    "schema": "adult-core-theme-blueprint-v2",
+    "pages": [
+        {
+            "id": "home",
+            "layout": "asymmetric-console",
+            "profile": "showcase",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "cinematic",
+                    "asset_key": "hero_background",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "panel",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "highlights",
+                    "component": "highlights",
+                    "variant": "rail",
+                    "asset_key": "gallery_preview_backgrounds",
+                    "text_tokens": [
+                        "content_heading",
+                        "published_highlights"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "access",
+                    "component": "callout",
+                    "variant": "ticket",
+                    "asset_key": "callout_cutout",
+                    "text_tokens": [
+                        "content_heading",
+                        "safety_summary",
+                        "site_name"
+                    ],
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
+                }
+            ],
+            "slots": [
+                "hero_background",
+                "hero_cutout_primary",
+                "hero_cutout_secondary",
+                "about_cutout",
+                "section_backgrounds",
+                "gallery_preview_backgrounds",
+                "membership_banner_backgrounds",
+                "gallery_banner_background",
+                "membership_banner_background",
+                "callout_cutout",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "galleries",
+            "layout": "gallery-catalog",
+            "profile": "catalog",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "cinematic",
+                    "asset_key": "gallery_banner_background",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "galleries",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "cards",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "highlights",
+                    "component": "highlights",
+                    "variant": "rail",
+                    "asset_key": "gallery_preview_backgrounds",
+                    "text_tokens": [
+                        "content_heading",
+                        "published_highlights"
+                    ],
+                    "actions": []
+                }
+            ],
+            "slots": [
+                "gallery_banner_background",
+                "gallery_preview_backgrounds",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "videos",
+            "layout": "video-catalog",
+            "profile": "cinema",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "cinematic",
+                    "asset_key": "section_backgrounds",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "videos",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "cards",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "highlights",
+                    "component": "highlights",
+                    "variant": "rail",
+                    "asset_key": "section_backgrounds",
+                    "text_tokens": [
+                        "content_heading",
+                        "published_highlights"
+                    ],
+                    "actions": []
+                }
+            ],
+            "slots": [
+                "section_backgrounds",
+                "callout_cutout",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "about",
+            "layout": "creator-profile",
+            "profile": "editorial",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "split",
+                    "asset_key": "about_cutout",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "about",
+                        "join"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "editorial",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                }
+            ],
+            "slots": [
+                "about_cutout",
+                "section_backgrounds",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "updates",
+            "layout": "updates-feed",
+            "profile": "feed",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "cinematic",
+                    "asset_key": "section_backgrounds",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "updates",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "timeline",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "highlights",
+                    "component": "highlights",
+                    "variant": "rail",
+                    "asset_key": "section_backgrounds",
+                    "text_tokens": [
+                        "content_heading",
+                        "published_highlights"
+                    ],
+                    "actions": []
+                }
+            ],
+            "slots": [
+                "section_backgrounds",
+                "callout_cutout",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "membership",
+            "layout": "membership-offers",
+            "profile": "comparison",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "cinematic",
+                    "asset_key": "membership_banner_background",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "cards",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "access",
+                    "component": "callout",
+                    "variant": "ticket",
+                    "asset_key": "membership_banner_backgrounds",
+                    "text_tokens": [
+                        "content_heading",
+                        "safety_summary",
+                        "site_name"
+                    ],
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
+                }
+            ],
+            "slots": [
+                "membership_banner_background",
+                "membership_banner_backgrounds",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "contact",
+            "layout": "contact-support",
+            "profile": "support",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "centered",
+                    "asset_key": "section_backgrounds",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "contact",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "panel",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "access",
+                    "component": "callout",
+                    "variant": "ticket",
+                    "asset_key": "footer_background_optional",
+                    "text_tokens": [
+                        "content_heading",
+                        "safety_summary",
+                        "site_name"
+                    ],
+                    "actions": [
+                        "report",
+                        "support",
+                        "contact"
+                    ]
+                },
+                {
+                    "id": "safety",
+                    "component": "safety-links",
+                    "variant": "stacked",
+                    "asset_key": "footer_background_optional",
+                    "text_tokens": [
+                        "safety_summary"
+                    ],
+                    "actions": [
+                        "privacy",
+                        "terms",
+                        "support"
+                    ]
+                }
+            ],
+            "slots": [
+                "section_backgrounds",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "signin",
+            "layout": "member-access",
+            "profile": "protected",
+            "sections": [],
+            "slots": [
+                "hero_background",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "member_dashboard",
+            "layout": "member-dashboard",
+            "profile": "protected",
+            "sections": [],
+            "slots": [
+                "section_backgrounds",
+                "footer_background_optional"
+            ]
+        },
+        {
+            "id": "legal_safety",
+            "layout": "legal-safety",
+            "profile": "policy",
+            "sections": [
+                {
+                    "id": "lead",
+                    "component": "hero",
+                    "variant": "centered",
+                    "asset_key": "footer_background_optional",
+                    "text_tokens": [
+                        "page_eyebrow",
+                        "page_title",
+                        "page_body",
+                        "site_name",
+                        "theme_name"
+                    ],
+                    "actions": [
+                        "contact",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "published",
+                    "component": "owner-content",
+                    "variant": "editorial",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body"
+                    ],
+                    "actions": []
+                },
+                {
+                    "id": "safety",
+                    "component": "safety-links",
+                    "variant": "compact",
+                    "asset_key": "footer_background_optional",
+                    "text_tokens": [
+                        "safety_summary"
+                    ],
+                    "actions": [
+                        "privacy",
+                        "terms",
+                        "support"
+                    ]
+                }
+            ],
+            "slots": [
+                "footer_background_optional"
+            ]
+        }
+    ],
+    "slots": [
+        {
+            "id": "hero_background",
+            "role": "hero_background",
+            "type": "background",
+            "asset": {
+                "path": "assets/hero-background.png",
+                "demo": false,
+                "public_default": true
+            },
+            "layer": {
+                "z_index": -20,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "hero_cutout_primary",
+            "role": "hero_cutout_primary",
+            "type": "creator_cutout",
+            "asset": {
+                "path": "assets/demo-creator-cutout.png",
+                "demo": true,
+                "public_default": false
+            },
+            "layer": {
+                "z_index": 20,
+                "locked": false
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 25,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 30,
+                    "y": 50,
+                    "scale": 85,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 55,
+                    "scale": 70,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "soft",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "hero_cutout_secondary",
+            "role": "hero_cutout_secondary",
+            "type": "creator_cutout",
+            "asset": {
+                "path": "assets/demo-creator-cutout.png",
+                "demo": true,
+                "public_default": false
+            },
+            "layer": {
+                "z_index": 15,
+                "locked": false
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 75,
+                    "y": 50,
+                    "scale": 80,
+                    "alignment": "center",
+                    "visible": false
+                },
+                "tablet": {
+                    "x": 75,
+                    "y": 50,
+                    "scale": 70,
+                    "alignment": "center",
+                    "visible": false
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 60,
+                    "alignment": "center",
+                    "visible": false
+                }
+            },
+            "effects": {
+                "shadow": "soft",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "about_cutout",
+            "role": "about_cutout",
+            "type": "creator_cutout",
+            "asset": {
+                "path": "assets/demo-creator-cutout.png",
+                "demo": true,
+                "public_default": false
+            },
+            "layer": {
+                "z_index": 20,
+                "locked": false
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 25,
+                    "y": 50,
+                    "scale": 90,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 30,
+                    "y": 50,
+                    "scale": 80,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 70,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "soft",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "section_backgrounds",
+            "role": "section_backgrounds",
+            "type": "background",
+            "assets": [
+                {
+                    "path": "assets/hero-background.png",
+                    "demo": false,
+                    "public_default": true
+                }
+            ],
+            "layer": {
+                "z_index": -20,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "gallery_preview_backgrounds",
+            "role": "gallery_preview_backgrounds",
+            "type": "background",
+            "assets": [
+                {
+                    "path": "assets/hero-background.png",
+                    "demo": false,
+                    "public_default": true
+                }
+            ],
+            "layer": {
+                "z_index": -10,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "membership_banner_backgrounds",
+            "role": "membership_banner_backgrounds",
+            "type": "background",
+            "assets": [
+                {
+                    "path": "assets/hero-background.png",
+                    "demo": false,
+                    "public_default": true
+                }
+            ],
+            "layer": {
+                "z_index": -10,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "gallery_banner_background",
+            "role": "gallery_banner_background",
+            "type": "background",
+            "asset": {
+                "path": "assets/hero-background.png",
+                "demo": false,
+                "public_default": true
+            },
+            "layer": {
+                "z_index": -20,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "membership_banner_background",
+            "role": "membership_banner_background",
+            "type": "background",
+            "asset": {
+                "path": "assets/hero-background.png",
+                "demo": false,
+                "public_default": true
+            },
+            "layer": {
+                "z_index": -20,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "callout_cutout",
+            "role": "callout_cutout",
+            "type": "creator_cutout",
+            "asset": {
+                "path": "assets/demo-creator-cutout.png",
+                "demo": true,
+                "public_default": false
+            },
+            "layer": {
+                "z_index": 20,
+                "locked": false
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 75,
+                    "y": 50,
+                    "scale": 75,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 70,
+                    "y": 50,
+                    "scale": 65,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 55,
+                    "alignment": "center",
+                    "visible": false
+                }
+            },
+            "effects": {
+                "shadow": "soft",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "footer_background_optional",
+            "role": "footer_background_optional",
+            "type": "background",
+            "asset": {
+                "path": "assets/hero-background.png",
+                "demo": false,
+                "public_default": true
+            },
+            "layer": {
+                "z_index": -20,
+                "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        }
+    ]
 }

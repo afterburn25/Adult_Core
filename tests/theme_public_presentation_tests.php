@@ -59,7 +59,7 @@ foreach ($layouts as $themeId=>$layout) {
         $check(str_contains($html,'theme-family-'.$family)&&str_contains($html,'theme-nav-'.$navigation)
             &&str_contains($html,'theme-cards-'.$cards)&&str_contains($html,'theme-footer-'.$footer)
             &&str_contains($html,'theme-responsive-'.$responsive)
-            &&str_contains($html,'data-theme-blueprint="'.$themeId.'-'.$pageId.'-v1"')
+            &&str_contains($html,'data-theme-blueprint="'.$themeId.'-'.$pageId.'-v2"')
             &&str_contains($html,'Owner published body')&&!str_contains($html,'$9.99')
             &&!str_contains($html,'demo-creator')&&!str_contains($html,'/members/library/'),
             $themeId.' '.$pageId.' renders a distinct safe core component composition without invented prices or private URLs');

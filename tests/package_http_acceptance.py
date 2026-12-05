@@ -201,17 +201,26 @@ def exercise_packages(root, port, opener, req, ensure):
                          'actions': ['privacy', 'terms', 'support']})
             return source
 
+        def blueprint_v1(source):
+            source['schema'] = 'adult-core-theme-blueprint-v1'
+            for page in source['pages']:
+                page.pop('profile', None)
+                page.pop('sections', None)
+            return source
+
         def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
-                            blueprint_version=1, invalid_v2_component=False):
+                            blueprint_version=2, invalid_v2_component=False):
             source_payload = root / f'themes/{source_theme}/payload'
             blueprint = json.loads((source_payload / 'theme.json').read_text())
-            if blueprint_version == 2:
+            if blueprint_version == 1:
+                blueprint = blueprint_v1(blueprint)
+            elif blueprint_version == 2 and blueprint.get('schema') != 'adult-core-theme-blueprint-v2':
                 blueprint = blueprint_v2(blueprint)
-                if invalid_v2_component:
-                    # Keep the archive and signature valid while proving that admission rejects
-                    # package-selected executable/unknown component vocabulary.
-                    home = next(page for page in blueprint['pages'] if page['id'] == 'home')
-                    home['sections'][0]['component'] = 'iframe'
+            if invalid_v2_component:
+                # Keep the archive and signature valid while proving that admission rejects
+                # package-selected executable/unknown component vocabulary.
+                home = next(page for page in blueprint['pages'] if page['id'] == 'home')
+                home['sections'][0]['component'] = 'iframe'
             source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
             payloads = {
                 str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()
@@ -229,7 +238,7 @@ def exercise_packages(root, port, opener, req, ensure):
             payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
-                'publisher': 'adult-core-studio', 'version': '1.1.0',
+                'publisher': 'adult-core-studio', 'version': source_manifest['version'],
                 'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
                 'theme_catalog': source_manifest['theme_catalog'],
@@ -370,6 +379,17 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/theme-preview?id=http-theme', {})
         ensure('Theme preview refuses state-changing request methods',
                code == 405 and registry.read_bytes() == preview_state)
+        v1_theme, _, _ = build_art_theme(package_id='v1-blueprint-regression', blueprint_version=1)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, v1_theme)
+        ensure('Signed Theme Blueprint v1 remains installable after publisher-source conversion',
+               code == 303 and (store / 'themes/v1-blueprint-regression').exists())
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme',
+                                          'id': 'v1-blueprint-regression', 'action': 'enable'})
+        code, v1_home = req('/')
+        ensure('Installed Theme Blueprint v1 retains the core compatibility renderer',
+               code == 200 and 'data-theme-schema="v1"' in v1_home
+               and 'data-theme-profile=' not in v1_home)
+
         invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
         code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
         ensure('Signed v2 package with non-core component is rejected before installation',
@@ -611,12 +631,12 @@ def exercise_packages(root, port, opener, req, ensure):
                 text=True, cwd=root, timeout=120, check=True)
 
         release_directions = {
-            'midnight-luxury': ('editorial-split', 'midnight', 'invitation', 'editorial', 'gilded'),
-            'red-velvet': ('cinema-panel', 'red-room', 'crimson-bar', 'lounge', 'cinema'),
-            'neon-nights': ('neon-stage', 'neon', 'neon-pills', 'club-stage', 'glow-grid'),
-            'pink-obsession': ('playful-grid', 'obsession', 'script-line', 'diary', 'polaroid'),
-            'monochrome': ('gallery-grid', 'chaos', 'torn-strip', 'collage', 'zine'),
-            'cyber-afterdark': ('asymmetric-console', 'cinema', 'marquee', 'screening', 'reel'),
+            'midnight-luxury': ('editorial-split', 'midnight', 'invitation', 'editorial', 'gilded', 'editorial'),
+            'red-velvet': ('cinema-panel', 'red-room', 'crimson-bar', 'lounge', 'cinema', 'showcase'),
+            'neon-nights': ('neon-stage', 'neon', 'neon-pills', 'club-stage', 'glow-grid', 'showcase'),
+            'pink-obsession': ('playful-grid', 'obsession', 'script-line', 'diary', 'polaroid', 'editorial'),
+            'monochrome': ('gallery-grid', 'chaos', 'torn-strip', 'collage', 'zine', 'showcase'),
+            'cyber-afterdark': ('asymmetric-console', 'cinema', 'marquee', 'screening', 'reel', 'showcase'),
         }
         studio_cookies = [
             {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
@@ -625,7 +645,7 @@ def exercise_packages(root, port, opener, req, ensure):
             for cookie in handler.cookiejar
             if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
         ]
-        for theme_id, (layout, family, navigation, hero, cards) in release_directions.items():
+        for theme_id, (layout, family, navigation, hero, cards, profile) in release_directions.items():
             if theme_id != 'midnight-luxury':
                 fixture, _, _ = build_art_theme(theme_id, theme_id)
                 code, _ = upload({'csrf': csrf, 'action': 'install'}, fixture)
@@ -642,7 +662,7 @@ def exercise_packages(root, port, opener, req, ensure):
             ensure(f'{theme_id} selects through the guarded administrator action', code == 303)
             code, themed_home = req('/')
             initial_state = 'replacement' if theme_id == 'midnight-luxury' else 'removed'
-            blueprint_version = 2 if theme_id == 'midnight-luxury' else 1
+            blueprint_version = 2
             ensure(f'{theme_id} renders its installed core-owned full-page composition',
                    code == 200 and f'theme-package-{theme_id}' in themed_home
                    and f'theme-layout-{layout}' in themed_home
@@ -652,8 +672,7 @@ def exercise_packages(root, port, opener, req, ensure):
                    and f'theme-hero-{hero}' in themed_home
                    and f'data-theme-blueprint="{theme_id}-home-v{blueprint_version}"' in themed_home
                    and f'data-theme-schema="v{blueprint_version}"' in themed_home
-                   and (('data-theme-profile="showcase"' in themed_home)
-                        if blueprint_version == 2 else ('data-theme-profile=' not in themed_home))
+                   and f'data-theme-profile="{profile}"' in themed_home
                    and 'src="/theme-asset/hero_background"' in themed_home
                    and ((f'/theme-public-asset/hero_cutout_primary/{asset_id}' in themed_home)
                         if initial_state == 'replacement' else ('/theme-public-asset/' not in themed_home))
@@ -674,7 +693,9 @@ def exercise_packages(root, port, opener, req, ensure):
                                       'mode': 'theme-composition', 'theme': theme_id,
                                       'layout': layout, 'family': family, 'navigation': navigation,
                                       'hero': hero, 'cards': cards, 'cutoutState': initial_state,
-                                      'assetId': asset_id, 'blueprintVersion': blueprint_version}),
+                                      'assetId': asset_id, 'blueprintVersion': blueprint_version,
+                                      'profile': profile,
+                                      'sections': ['hero', 'owner-content', 'highlights', 'callout']}),
                     text=True, cwd=root, timeout=120, check=True)
             if theme_id != 'midnight-luxury':
                 replacement = {'csrf': csrf, 'theme_id': theme_id,
@@ -701,7 +722,9 @@ def exercise_packages(root, port, opener, req, ensure):
                                           'mode': 'theme-composition', 'theme': theme_id,
                                           'layout': layout, 'family': family, 'navigation': navigation,
                                           'hero': hero, 'cards': cards, 'cutoutState': 'replacement',
-                                          'assetId': asset_id, 'blueprintVersion': blueprint_version}),
+                                          'assetId': asset_id, 'blueprintVersion': blueprint_version,
+                                          'profile': profile,
+                                          'sections': ['hero', 'owner-content', 'highlights', 'callout']}),
                         text=True, cwd=root, timeout=120, check=True)
                 code, _ = req('/admin/design/theme-slots', {
                     'csrf': csrf, 'theme_id': theme_id, 'theme_slot_action': 'unpublish',

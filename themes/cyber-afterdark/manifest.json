@@ -1,20 +1,39 @@
 {
-  "id": "cyber-afterdark",
-  "name": "Velvet Cinema",
-  "type": "theme",
-  "publisher": "adult-core-studio",
-  "version": "1.1.0",
-  "minimum_core_version": "0.8.6",
-  "editions": ["lite", "pro"],
-  "required_capabilities": ["fileinfo", "image_normalization"],
-  "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
-  "theme_catalog": {
-    "description": "Dark burgundy, navy, black and gold frame a premium private-screening experience.",
-    "access": "premium",
-    "desktop_layout": "asymmetric-console",
-    "mobile_layout": "stacked-console",
-    "palette": ["#080A12", "#30101D", "#C9A65A", "#F2E5CF"],
-    "features": ["Private-screening hero", "Gold cinematic highlights", "Premium viewing panels"]
-  }
+    "id": "cyber-afterdark",
+    "name": "Velvet Cinema",
+    "type": "theme",
+    "publisher": "adult-core-studio",
+    "version": "1.2.0",
+    "minimum_core_version": "0.8.6",
+    "editions": [
+        "lite",
+        "pro"
+    ],
+    "required_capabilities": [
+        "fileinfo",
+        "image_normalization"
+    ],
+    "dependencies": [],
+    "theme_blueprint": {
+        "schema": "theme-blueprint-v2",
+        "path": "theme.json",
+        "asset_mode": "packaged"
+    },
+    "theme_catalog": {
+        "description": "Dark burgundy, navy, black and gold frame a premium private-screening experience.",
+        "access": "premium",
+        "desktop_layout": "asymmetric-console",
+        "mobile_layout": "stacked-console",
+        "palette": [
+            "#080A12",
+            "#30101D",
+            "#C9A65A",
+            "#F2E5CF"
+        ],
+        "features": [
+            "Private-screening hero",
+            "Gold cinematic highlights",
+            "Premium viewing panels"
+        ]
+    }
 }

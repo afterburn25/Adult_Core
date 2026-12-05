@@ -1,20 +1,39 @@
 {
-  "id": "red-velvet",
-  "name": "Red Room",
-  "type": "theme",
-  "publisher": "adult-core-studio",
-  "version": "1.1.0",
-  "minimum_core_version": "0.8.6",
-  "editions": ["lite", "pro"],
-  "required_capabilities": ["fileinfo", "image_normalization"],
-  "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
-  "theme_catalog": {
-    "description": "Dark crimson, burgundy and black shape a provocative cinematic lounge with dramatic rhythm.",
-    "access": "premium",
-    "desktop_layout": "cinema-panel",
-    "mobile_layout": "stacked-panel",
-    "palette": ["#120607", "#3B0D14", "#B9273E", "#F3DFD1"],
-    "features": ["Cinematic lounge hero", "Crimson feature rails", "Warm editorial type"]
-  }
+    "id": "red-velvet",
+    "name": "Red Room",
+    "type": "theme",
+    "publisher": "adult-core-studio",
+    "version": "1.2.0",
+    "minimum_core_version": "0.8.6",
+    "editions": [
+        "lite",
+        "pro"
+    ],
+    "required_capabilities": [
+        "fileinfo",
+        "image_normalization"
+    ],
+    "dependencies": [],
+    "theme_blueprint": {
+        "schema": "theme-blueprint-v2",
+        "path": "theme.json",
+        "asset_mode": "packaged"
+    },
+    "theme_catalog": {
+        "description": "Dark crimson, burgundy and black shape a provocative cinematic lounge with dramatic rhythm.",
+        "access": "premium",
+        "desktop_layout": "cinema-panel",
+        "mobile_layout": "stacked-panel",
+        "palette": [
+            "#120607",
+            "#3B0D14",
+            "#B9273E",
+            "#F3DFD1"
+        ],
+        "features": [
+            "Cinematic lounge hero",
+            "Crimson feature rails",
+            "Warm editorial type"
+        ]
+    }
 }

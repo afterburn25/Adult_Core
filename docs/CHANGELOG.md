@@ -1,9 +1,11 @@
 ## Unreleased — signed Theme Blueprint v2
 
+- Converted all six Professional Theme publisher source packs to version `1.2.0` v2 documents with distinct profiles and ordered core-component selections across all eight public page identities.
+- Preserved the exact people-free background and transparent demo-cutout bytes; demo assets remain authenticated-preview-only and protected sign-in/member pages remain sectionless.
 - Added an opt-in, backward-compatible `adult-core-theme-blueprint-v2` document with closed page profiles and bounded core component arrangements for the seven public marketing pages and legal/safety aliases.
 - Kept version 1 packages valid and kept sign-in/member pages sectionless; package code, markup, CSS, remote URLs, price copy and private-media URLs remain prohibited.
 - Added core-owned rendering, strict rejection coverage, signed installed HTTP/Chromium desktop/tablet/mobile evidence, v1 regression and release/upgrade inventory coverage.
-- Did not convert or claim completion of the six publisher packages. Demo cutouts remain preview-only; real hosting, independent review, packaging and all commercial gates remain open.
+- The checked-in packs remain unsigned publisher source; authorized offline signing, downloadable ZIP distribution, real hosting, independent review, packaging and all commercial gates remain open.
 
 ---
 

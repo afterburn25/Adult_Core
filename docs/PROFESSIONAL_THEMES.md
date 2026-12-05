@@ -4,7 +4,7 @@
 
 The optional signed `adult-core-theme-blueprint-v2` schema adds per-page profiles and ordered, bounded arrangements of fixed core hero, owner-content, highlights, callout and safety-link components. Exact allowed profiles vary by page. Component variants, text tokens, actions and asset keys all come from closed server catalogs; unknown fields fail installation. Credential/member pages remain sectionless. Version 1 packages continue through their unchanged validation and renderer path.
 
-The renderer consumes only the revalidated canonical projection and supplies markup, CSS, local routes and owner-published text itself. Package PHP, JavaScript, HTML, CSS strings, remote URLs, private media URLs and pricing copy are not representable. Demo creator cutouts remain preview-only. One synthetic signed v2 package is exercised through installed HTTP and desktop/tablet/mobile Chromium while the remaining signed fixtures prove v1 compatibility. The six repository publisher packs remain v1 until a separately reviewed signed conversion; this increment is not their completion or a release. See [Theme Blueprint v2](THEME_BLUEPRINT_V2.md).
+The renderer consumes only the revalidated canonical projection and supplies markup, CSS, local routes and owner-published text itself. Package PHP, JavaScript, HTML, CSS strings, remote URLs, private media URLs and pricing copy are not representable. Demo creator cutouts remain preview-only. The six repository publisher packs now use v2 with distinct page profiles and fixed core-component arrangements; installed fixtures continue to prove v1 compatibility separately. These checked-in packs are unsigned publisher source until an authorized offline signer creates separately distributed ZIPs, and this increment is not a release. See [Theme Blueprint v2](THEME_BLUEPRINT_V2.md).
 
 ## Beta.12 six-theme composition increment
 
@@ -30,7 +30,7 @@ Verified cards link to authenticated previews with creator cutouts or background
 
 ## Beta.12 source-artwork increment
 
-Each of the six source manifests now explicitly declares a signed `payload/theme.json` v1 blueprint. The contract fixes all required page IDs, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.
+Each of the six source manifests now explicitly declares a `payload/theme.json` v2 blueprint. The contract fixes all required page IDs, profiles, ordered core component selections, text-token/action enums, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.
 
 Artwork-bearing packages pass strict decoded MIME/dimension checks, with actual transparency required for creator cutouts. The active runtime exposes only fixed logical keys from a freshly reverified installed generation at `/theme-asset/<logical-key>`; manager preview uses `/admin/theme-preview-asset/<logical-key>?id=<package-id>`. Neither route accepts a package path.
 
@@ -73,7 +73,7 @@ php scripts/build-signed-package.php \
   themes/midnight-luxury/manifest.json \
   themes/midnight-luxury/payload \
   /secure/offline/adult-core-studio-private.pem \
-  /secure/output/midnight-luxury-1.1.0.zip
+  /secure/output/midnight-luxury-1.2.0.zip
 ```
 
 Never put that private key in this repository, a release ZIP, GitHub Actions, or the installed site. The site owner installs only the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.

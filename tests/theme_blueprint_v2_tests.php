@@ -76,6 +76,12 @@ $fixture = static function (int $version = 2) use ($root): array {
             }
         }
         unset($page);
+    } else {
+        $blueprint['schema'] = ThemePackageBlueprint::SCHEMA;
+        foreach ($blueprint['pages'] as &$page) {
+            unset($page['profile'], $page['sections']);
+        }
+        unset($page);
     }
     return $blueprint;
 };

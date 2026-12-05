@@ -7,6 +7,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 use AdultCore\Theme\ProfessionalThemeCatalog;
 use AdultCore\Theme\ThemePackageMetadata;
 use AdultCore\Theme\ThemePackageBlueprint;
+use AdultCore\Theme\ThemeBlueprintV2;
 use AdultCore\Theme\ThemeImagePolicy;
 use AdultCore\Theme\ThemeCssPolicy;
 use AdultCore\Theme\ThemeCreatorOnboarding;
@@ -47,6 +48,7 @@ $expectedArtwork = [
     'cyber-afterdark' => ['caa678f86fe4c4450cd9c18a8045b04f414811066a04ca9692cdd22b50629c2e','3faec52655c0b85c22d833abce21c7045202dab81524d30f7f2bfae3f1da0ac6'],
 ];
 $digests = [];
+$compositionDigests = [];
 foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $manifest = json_decode((string)file_get_contents($root . '/themes/' . $id . '/manifest.json'), true, 16, JSON_THROW_ON_ERROR);
     $metadata = ThemePackageMetadata::fromManifest($manifest);
@@ -69,10 +71,12 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && $metadata == array_intersect_key($catalog, array_flip([
             'description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features',
         ]))
-        && $manifest['version'] === '1.1.0'
+        && $manifest['version'] === '1.2.0'
         && $manifest['required_capabilities'] === ['fileinfo', 'image_normalization']
+        && ($manifest['theme_blueprint']['schema'] ?? null) === ThemeBlueprintV2::DECLARATION_SCHEMA
         && ($manifest['theme_blueprint']['asset_mode'] ?? null) === 'packaged'
         && is_array($blueprint)
+        && ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA
         && array_column($blueprint['pages'], 'id') === array_keys(ThemePackageBlueprint::REQUIRED_PAGES)
         && array_column($blueprint['slots'], 'role') === array_keys(ThemePackageBlueprint::REQUIRED_SLOTS),
         $id . ' source manifest and data-only blueprint match the strict catalog contract');
@@ -110,8 +114,23 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && !preg_match('/(?:@import|url\s*\(|javascript:|expression\s*\()/i', $css),
         $id . ' runtime preview exactly matches local source-pack CSS without remote or executable references');
     $digests[] = hash('sha256', (string)$css);
+    $publicPages = array_values(array_filter($blueprint['pages'], static fn(array $page): bool =>
+        !in_array($page['id'] ?? null, ['signin', 'member_dashboard'], true)));
+    $protectedPages = array_values(array_filter($blueprint['pages'], static fn(array $page): bool =>
+        in_array($page['id'] ?? null, ['signin', 'member_dashboard'], true)));
+    $check(count($publicPages) === 8
+        && count(array_filter($publicPages, static fn(array $page): bool =>
+            is_string($page['profile'] ?? null) && count($page['sections'] ?? []) >= 2)) === 8
+        && count(array_filter($protectedPages, static fn(array $page): bool =>
+            ($page['profile'] ?? null) === 'protected' && ($page['sections'] ?? null) === [])) === 2,
+        $id . ' supplies complete public v2 compositions while protected pages stay sectionless');
+    $compositionDigests[] = hash('sha256', json_encode(array_map(static fn(array $page): array => [
+        'id' => $page['id'], 'profile' => $page['profile'], 'sections' => $page['sections'],
+    ], $publicPages), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 }
 $check(count(array_unique($digests)) === 6, 'all six CSS directions are genuinely distinct');
+$check(count(array_unique($compositionDigests)) === 6,
+    'all six signed v2 page-composition identities are genuinely distinct');
 $check(count(ThemePackageBlueprint::REQUIRED_PAGES) === 10
     && count(ThemePackageBlueprint::REQUIRED_SLOTS) === 11,
     'blueprint contract pins the complete page and union image-slot vocabularies');
@@ -133,7 +152,7 @@ $check($progress['total'] === 4 && $progress['replaced'] === 1 && $progress['dem
     'creator onboarding distinguishes preview-only demo art, empty slots and uploaded replacements');
 
 $market = ProfessionalThemeCatalog::marketplace([
-    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.1.0', 'enabled' => true, 'blocked' => []],
+    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.2.0', 'enabled' => true, 'blocked' => []],
     ['id' => 'red-velvet', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.0.0', 'enabled' => false, 'blocked' => ['Edition mismatch']],
     ['id' => 'unrelated', 'type' => 'module', 'enabled' => true, 'blocked' => []],
 ], 'lite');
@@ -283,7 +302,7 @@ unset($slot);
 $packagedBytes = json_encode($packagedBlueprint, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 $packagedFiles['theme.json'] = $packagedBytes;
 $check(ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $packagedFiles)['schema']
-    === ThemePackageBlueprint::SCHEMA, 'packaged mode accepts only complete signed local background references');
+    === ThemeBlueprintV2::SCHEMA, 'packaged v2 mode accepts only complete signed local background references');
 $catalog = ThemePackageBlueprint::assetCatalog(
     ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $packagedFiles)
 );

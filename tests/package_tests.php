@@ -992,7 +992,7 @@ try {
     ],$privateKey);
     $store->install($blueprintZip,'lite',$caps);
     verifyPackageTest('Explicit signed theme blueprint passes archive and installed-generation verification',
-        $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v1'
+        $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v2'
         &&$verifier->verifyInstalled($root.'/storage/packages/themes/midnight-luxury')['id']==='midnight-luxury'
         &&$store->isPreviewableTheme('midnight-luxury','lite',$caps));
     $sourceThemeAssets=new ThemeAssets($root);
