@@ -276,7 +276,7 @@ def main():
             ensure('Schema setup redirects after migrations', code == 303)
             # Signed theme-slot persistence intentionally requires the installed
             # additive schema. Exercise package installation and its private
-            # editor only after the real browser setup route has applied m40.
+            # editor and content calendar only after the real setup route has applied m40/m41.
             exercise_packages(root, port, opener, req, ensure)
             code, missing_billing=req('/webhooks/billing')
             ensure('Billing adapter ingress permits POST only',
@@ -3141,13 +3141,35 @@ def main():
             ensure('Malformed content library filter fails without content disclosure',
                    code==422 and 'Invalid content library filters' in malformed_content
                    and 'Bulk moderation 00' not in malformed_content)
-            code, post_content=req('/admin/content',{'unsafe':'POST'})
-            ensure('Content operations workspace is GET-only',code==405
-                   and 'read-only' in post_content)
+            content_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',filtered_content)
+            content_card=re.search(r'<article class="content-library-card" data-content-id="(\d+)"',filtered_content)
+            ensure('Owner content schedule controls have CSRF and retained content identity',
+                   content_csrf is not None and content_card is not None and 'Schedule publication' in filtered_content)
+            scheduled_at=time.strftime('%Y-%m-%dT%H:%M',time.gmtime(time.time()+3600))
+            code, _=req('/admin/content',{'csrf':content_csrf.group(1),'action':'schedule',
+                'content_id':content_card.group(1),'revision':'0','expected_title':'Bulk moderation 00',
+                'visibility':'members','scheduled_at':scheduled_at,
+                'note':'Disposable installed HTTP scheduled publication acceptance.'})
+            ensure('Owner stores a private future publication schedule through real HTTP',code==303)
+            code, scheduled_content=req('/admin/content?q=Bulk+moderation+00')
+            ensure('Stored schedule persists into the installed private calendar',
+                   code==200 and 'Publication schedule:' in scheduled_content and 'Cancel schedule' in scheduled_content)
+            subprocess.check_output(php_fixture+['make-content-schedule-due'],cwd=root)
+            due_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',scheduled_content)
+            code, _=req('/admin/content',{'csrf':due_csrf.group(1),'action':'process_due'})
+            ensure('Owner executes a bounded due batch through installed HTTP',code==303)
+            code, refused_content=req('/admin/content?q=Bulk+moderation+00')
+            ensure('Final publication authority refuses incomplete scheduled content and keeps it private',
+                   code==200 and 'Publication schedule:</strong> failed' in refused_content
+                   and 'private · review pending' in refused_content and 'Reschedule publication' in refused_content)
+            code, invalid_schedule=req('/admin/content',{'csrf':'0'*64,'action':'process_due'})
+            ensure('Scheduled publication mutation rejects invalid CSRF',code==403)
             code, moderator_content=mod_req('/admin/content')
             ensure('Active moderator receives the same read-only content operations view',
                    code==200 and 'Content library' in moderator_content
                    and 'name="action"' not in moderator_content)
+            code, moderator_schedule=mod_req('/admin/content',{'csrf':'0'*64,'action':'process_due'})
+            ensure('Restricted moderator cannot execute scheduled publication',code==403)
             anonymous_code,anonymous_headers,anonymous_content=anonymous('/admin/content')
             ensure('Anonymous content operations request redirects without private metadata',
                    anonymous_code==302 and anonymous_headers.get('Location')=='/admin/login'

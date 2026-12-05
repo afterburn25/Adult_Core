@@ -35,6 +35,7 @@ final class SourceUpdatePreflight
         'scripts/ship-backup-s3.php',
         'scripts/fetch-backup-s3.php',
         'scripts/check-backup-s3.php',
+        'scripts/publish-scheduled-content.php',
         'examples/pro-worker/adult-core-creator-video.service',
         'examples/pro-worker/adult-core-creator-video.timer',
     ];

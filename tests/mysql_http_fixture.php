@@ -23,7 +23,7 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
-    'billing-fixture-ids','billing-state','viewing-history-state'], true)) {
+    'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -36,6 +36,13 @@ if (!is_string($name) || !is_string($user) || !is_string($pass)
     throw new RuntimeException('Missing or unsafe disposable test database configuration.');
 }
 $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if($action==='make-content-schedule-due'){
+    $q=$pdo->prepare("UPDATE ac_content_schedules s JOIN ac_content c ON c.id=s.content_id
+        SET s.scheduled_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE)
+        WHERE c.title='Bulk moderation 00' AND c.status='draft' AND c.visibility='private' AND s.status='scheduled'");
+    $q->execute();if($q->rowCount()!==1)throw new RuntimeException('Disposable scheduled content fixture unavailable.');
+    echo 'Disposable content schedule is due.';exit;
+}
 if ($action === 'viewing-history-state') {
     $userId=(int)$pdo->query("SELECT id FROM ac_users WHERE email='member@test.example' AND role='member' LIMIT 1")->fetchColumn();
     if($userId<1||!\AdultCore\Member\ViewingHistorySchema::installed($pdo))throw new RuntimeException('Viewing history fixture unavailable.');
@@ -477,6 +484,7 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_content_schedules');
 $pdo->exec('DROP TABLE IF EXISTS ac_theme_customization_history');
 $pdo->exec('DROP TABLE IF EXISTS ac_theme_customizations');
 $pdo->exec('DROP TABLE IF EXISTS ac_member_notification_preferences');

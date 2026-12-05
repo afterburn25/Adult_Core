@@ -205,13 +205,14 @@ try {
                     filters:main.querySelectorAll('.content-library-filters select').length,
                     labelled:fields.every(field=>field.labels?.length),
                     noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
-                    noMutation:!main.querySelector('form[method=post]'),
+                    scheduleForms:main.querySelectorAll('form[method=post] input[name=action]').length,
+                    calendar:!!main.querySelector('.content-publication-calendar'),
                     secrets:main.innerText.includes('private_storage_key')||main.innerText.includes('input_key')};
             })()`);
             check(facts.heading==='Content library'&&facts.cards>0&&facts.cards<=24,
                 width+'px installed bounded content catalog');
-            check(facts.filters===4&&facts.labelled&&facts.noMutation&&!facts.secrets,
-                width+'px labelled read-only filters without private keys');
+            check(facts.filters>=4&&facts.labelled&&facts.scheduleForms>0&&facts.calendar&&!facts.secrets,
+                width+'px labelled scheduling controls without private keys');
             check(facts.noOverflow,width+'px content library has no document overflow');
             await evaluate('document.querySelector(".skip-link").focus()');
             check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),

@@ -52,7 +52,7 @@ $check(CreatorVideoReviewSchema::VERSION==='m29_creator_video_scan_review_v1'
     'm29 adds ordered receipt/review evidence and explicit terminal states');
 $check(str_contains($setup,'CreatorVideoReviewSchema::migrate($pdo)')
     &&str_contains($health,'CreatorVideoReviewSchema::VERSION')
-    &&($contract['revision']??null)===19
+    &&($contract['revision']??null)===20
     &&($contract['declared_migrations'][6]??null)===CreatorVideoReviewSchema::VERSION,
     'Setup, health and signed database contract include m29');
 $check(str_contains($review,"\$claim['decision']==='error'?'pending_scan':'pending_review'")

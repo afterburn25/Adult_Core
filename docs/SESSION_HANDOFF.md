@@ -6,6 +6,12 @@ Local PHP/Node syntax, 77 UI checks, and desktop/tablet/mobile Chrome interactio
 
 ---
 
+## Beta.10 scheduled-publication handoff — 2026-12-04
+
+Branch `feat/beta10-scheduled-publishing` appends m41 schedule custody and adds owner/administrator UTC schedule, reschedule, cancel, calendar and bounded due-processing controls to `/admin/content`. The installed `scripts/publish-scheduled-content.php` command is finite and cPanel-cron compatible. Every execution delegates to the existing final publication and Pro video authorities; refusal stays private and records only a generic code. Setup, Site Health, signed DB contract/registry revision 20, source/upgrade inventories, MySQL/MariaDB, installed HTTP/Chromium and full encrypted recovery are included. No real-host deployment, merge, release publication, provider acceptance or gate closure is claimed.
+
+---
+
 ## Beta.12 Professional Theme source-artwork handoff — 2026-12-04
 
 Branch `feat/beta12-theme-source-artwork` starts from exact merged main `eb3d68133021b50ec08c97142ad24390fd5fc7be`. It preserves the six stable package IDs, updates their approved display names/version `1.1.0`, and copies twelve verified staged PNGs byte-for-byte into unsigned publisher source packs. Each blueprint reuses one people-free environment across background roles and marks its transparent non-explicit creator cutout `demo=true, public_default=false`. Public active-theme catalogs exclude demo references; manager preview resolves only fixed `demo-<role>` keys. Removing every cutout reference leaves the public background catalog unchanged.

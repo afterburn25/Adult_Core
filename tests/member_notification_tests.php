@@ -27,8 +27,8 @@ $check(is_array($entry) && $entry['id']===MemberNotificationSchema::VERSION
     && $entry['verify_forward']==='verifyForward' && $entry['rollback']==='rollback'
     && $entry['verify_rollback']==='verifyRollback',
     'signed migration registry binds notification schema and complete inverse protocol');
-$check(array_slice($contract['declared_migrations']??[],-2)===[MemberNotificationSchema::VERSION,'m40_theme_customization_persistence_v1']
-    && ($contract['revision']??0)===19,
+$check(array_slice($contract['declared_migrations']??[],-3)===[MemberNotificationSchema::VERSION,'m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1']
+    && ($contract['revision']??0)===20,
     'signed database contract appends notification schema');
 
 $csrf=str_repeat('a',64);

@@ -90,6 +90,7 @@ use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Moderation\MediaScanRegistry;
 use AdultCore\Media\PrivateMedia;
+use AdultCore\Media\ContentScheduleSchema;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\VerificationRegistry;
 use AdultCore\Verification\PerformerConsentScopeSchema;
@@ -1374,6 +1375,13 @@ try {
     ThemeCustomizationSchema::migrate($pdo);
     ThemeCustomizationSchema::migrate($pdo);
     ThemeCustomizationSchema::verifyForward($pdo);
+    ContentScheduleSchema::migrate($pdo);
+    ContentScheduleSchema::migrate($pdo);
+    ContentScheduleSchema::verifyForward($pdo);
+    ContentScheduleSchema::rollback($pdo);
+    ContentScheduleSchema::verifyRollback($pdo);
+    ContentScheduleSchema::migrate($pdo);
+    ContentScheduleSchema::verifyForward($pdo);
     ThemeCustomizationSchema::rollback($pdo);
     ThemeCustomizationSchema::verifyRollback($pdo);
     MemberNotificationSchema::rollback($pdo);
@@ -5222,6 +5230,7 @@ PHP;
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch tables created by this test. The database is explicitly disposable.
+    $pdo->exec('DROP TABLE IF EXISTS ac_content_schedules');
     $pdo->exec('DROP TABLE IF EXISTS ac_theme_customization_history');
     $pdo->exec('DROP TABLE IF EXISTS ac_theme_customizations');
     $pdo->exec('DROP TABLE IF EXISTS ac_member_notification_preferences');

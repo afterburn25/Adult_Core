@@ -53,6 +53,11 @@ contentCatalogCheck('Renderer retains normalized filters in bounded continuation
 contentCatalogCheck('Workspace contains no state-changing form',
     !str_contains($html,'method="post"')&&!str_contains($html,'name="action"')
     &&!str_contains($html,'name="csrf"'));
+$ownerHtml=AdminContentLibraryController::content(AdminContentCatalog::filters([]),['items'=>$items,'next'=>null],false,str_repeat('a',64),[]);
+contentCatalogCheck('Publisher view exposes only CSRF-protected schedule intent for private drafts',
+    str_contains($ownerHtml,'method="post"')&&str_contains($ownerHtml,'name="csrf"')
+    &&str_contains($ownerHtml,'name="action" value="schedule"')
+    &&str_contains($ownerHtml,'Schedule publication'));
 
 if($failed!==[]){fwrite(STDERR,"Failed:\n - ".implode("\n - ",$failed)."\n");exit(1);}
 echo "Admin content catalog tests passed: {$passed}\n";

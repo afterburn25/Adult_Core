@@ -1,3 +1,9 @@
+## Current beta.10 scheduled-publication boundary — 2026-12-04
+
+Scheduled publication is private intent, never approval. Preserve owner/administrator `content.publish` plus CSRF for schedule/cancel/manual execution, optimistic schedule revisions, UTC bounded times, finite batches, token-bound crash recovery and generic failure codes. Every due attempt must invoke the existing `ModerationRepository::publishDraft()` and Pro video eligibility authority so active actor, creator plan, title, tier, scans, human review, gallery presentation, reports, takedowns, exact performer consent scopes and authenticated video binding are revalidated at execution. Restricted moderators remain read-only. Keep m41 append-only after m40 with complete forward/rollback verification and exact encrypted backup recovery. Lite may use bounded cPanel cron without a daemon; do not claim real-host supervisor, provider or gate acceptance. All ten gates remain open.
+
+---
+
 ## Current beta.12 Professional Theme source-artwork boundary — 2026-12-04
 
 Preserve the six stable theme IDs and exact staged artwork bytes. Backgrounds are public-default signed package assets; demo creator cutouts are separate transparent PNGs and must remain `demo=true, public_default=false`, resolvable only through fixed authenticated-preview logical keys. Never allow a demo asset into the public active catalog, accept a caller path, duplicate environment bytes for repeated roles, or delete background bytes when a cutout is removed. Checked-in theme directories remain unsigned publisher source, not installable packages or release authority. This boundary grants no renderer, upload/editor UI, automatic publication, signing, staging package or commercial-gate closure.

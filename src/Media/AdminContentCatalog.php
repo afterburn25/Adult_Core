@@ -55,12 +55,13 @@ final class AdminContentCatalog
 
     public static function installed(PDO $pdo):bool
     {
-        $q=$pdo->prepare('SELECT COUNT(DISTINCT version) FROM ac_schema_migrations WHERE version IN (?,?,?,?)');
+        $q=$pdo->prepare('SELECT COUNT(DISTINCT version) FROM ac_schema_migrations WHERE version IN (?,?,?,?,?)');
         $q->execute([
             ModerationSchema::VERSION,MediaScanSchema::VERSION,
             CreatorGalleryPresentationSchema::VERSION,CreatorVideoRegistrationSchema::VERSION,
+            ContentScheduleSchema::VERSION,
         ]);
-        return (int)$q->fetchColumn()===4;
+        return (int)$q->fetchColumn()===5;
     }
 
     /**
@@ -104,7 +105,10 @@ final class AdminContentCatalog
             (SELECT COUNT(*) FROM ac_creator_video_inputs vi WHERE vi.content_id=c.id
                 AND vi.status IN ('pending','authorized')) AS active_video_inputs,
             (SELECT COUNT(*) FROM ac_creator_video_registrations vr JOIN ac_media vm ON vm.id=vr.media_id
-                WHERE vm.content_id=c.id AND vr.status='registered') AS registered_videos
+                WHERE vm.content_id=c.id AND vr.status='registered') AS registered_videos,
+            (SELECT cs.status FROM ac_content_schedules cs WHERE cs.content_id=c.id) AS schedule_status,
+            (SELECT cs.revision FROM ac_content_schedules cs WHERE cs.content_id=c.id) AS schedule_revision,
+            (SELECT cs.scheduled_at FROM ac_content_schedules cs WHERE cs.content_id=c.id) AS scheduled_at
             FROM ac_content c{$where} ORDER BY c.id DESC LIMIT {$limit}";
         $q=$this->pdo->prepare($sql);$q->execute($params);
         $rows=$q->fetchAll(PDO::FETCH_ASSOC);
