@@ -882,7 +882,22 @@ def exercise_packages(root, port, opener, req, ensure):
             studio_path + '&onboarding=creator-images&preview_cutouts=with')
         ensure('Demo notice is hidden when every signed demo-capable creator slot is assigned',
                code == 200 and 'data-demo-preview-notice hidden' in assigned_demo_studio
-               and 'data-demo-preview=' not in assigned_demo_studio)
+               and assigned_demo_studio.count('data-demo-preview=') == 4)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            assigned_demo_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': assigned_demo_cookies,
+                                  'mode': 'theme-demo-assigned-reload',
+                                  'theme': 'midnight-luxury'}),
+                text=True, cwd=root, timeout=120, check=True)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '1', 'slots[gallery_preview_backgrounds][1][source_kind]': 'none'})

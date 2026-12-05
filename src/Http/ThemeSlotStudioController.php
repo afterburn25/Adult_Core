@@ -841,12 +841,13 @@ final class ThemeSlotStudioController
         if ($kind==='package'&&isset($source['asset'])) {
             foreach ($slot['package_assets'] as $item) if ($item['path']===$source['asset']) $preview='/admin/design/theme-slots/package-asset/'.rawurlencode($item['key']).'?theme='.rawurlencode($themeId);
         }
-        $demoPreview='';
-        if ($showDemo&&$kind==='none'&&$slot['type']==='creator_cutout') {
+        $demoFallback='';
+        if ($showDemo&&$slot['type']==='creator_cutout') {
             foreach ($slot['package_assets'] as $item) if (str_starts_with($item['key'],'demo-')) {
-                $demoPreview='/admin/design/theme-slots/package-asset/'.rawurlencode($item['key']).'?theme='.rawurlencode($themeId);break;
+                $demoFallback='/admin/design/theme-slots/package-asset/'.rawurlencode($item['key']).'?theme='.rawurlencode($themeId);break;
             }
         }
+        $demoPreview=$kind==='none'?$demoFallback:'';
         $defaultPreview='';
         if ($kind==='none'&&$slot['type']==='background') {
             $defaults=array_values(array_filter($slot['package_assets'],
@@ -856,7 +857,7 @@ final class ThemeSlotStudioController
         }
         $renderPreview=$preview!==''?$preview:($demoPreview!==''?$demoPreview:$defaultPreview);
         $dragPreview=$slot['type']==='creator_cutout';
-        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" tabindex="0" aria-label="Edit '.self::e(self::label($role)).'"'.($demoPreview!==''?' data-demo-preview="'.self::e($demoPreview).'"':'').($defaultPreview!==''?' data-default-preview="'.self::e($defaultPreview).'"':'').'>'
+        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" tabindex="0" aria-label="Edit '.self::e(self::label($role)).'"'.($demoFallback!==''?' data-demo-preview="'.self::e($demoFallback).'"':'').($defaultPreview!==''?' data-default-preview="'.self::e($defaultPreview).'"':'').'>'
             .'<header><div><span class="theme-slot-kind">'.($slot['type']==='creator_cutout'?'Creator cutout':'Background').'</span><h4>'.self::e(self::label($role)).($slot['cardinality']==='list'?' #'.($index+1):'').'</h4></div>'
             .'<button type="button" class="button-secondary" data-remove-assignment>Remove assignment</button></header>'
             .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($renderPreview===''?'<span>No override assigned</span>':'<img src="'.self::e($renderPreview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'.($demoPreview!==''?'<small>Preview-only demo; no creator image is assigned to the private draft.</small>':($defaultPreview!==''?'<small>Signed theme default at this stable list position; choose a source to override only this layer.</small>':''))

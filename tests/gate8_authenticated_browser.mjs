@@ -331,6 +331,31 @@ try {
             }
         }
         console.log('Beta.12 installed '+input.theme+' demo preview: '+checks+' checks.');
+    }else if(input.mode==='theme-demo-assigned-reload'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)
+            +'&onboarding=creator-images&preview_cutouts=with');
+        const before=await evaluate(`(()=>{
+            const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+            const notice=document.querySelector('[data-demo-preview-notice]');
+            return {cards:cards.length,assigned:cards.every(card=>card.querySelector('[data-source-kind]')?.value!=='none'),
+                noticeHidden:notice?.hidden===true,visibleNotice:document.body.innerText.includes('Preview-only demo; no creator image is assigned')};
+        })()`);
+        check(before.cards>0&&before.assigned&&before.noticeHidden&&!before.visibleNotice,
+            'Persisted fully assigned creator slots retain inert demo fallback metadata '+JSON.stringify(before));
+        const removed=await evaluate(`(()=>{
+            const card=document.querySelector('[data-slot-type="creator_cutout"][data-demo-preview]');
+            const source=card?.querySelector('[data-source-kind]');if(!card||!source)return null;
+            source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
+            const image=card.querySelector('[data-assignment-preview] img');const notice=document.querySelector('[data-demo-preview-notice]');
+            return {noticeVisible:notice?.hidden===false,preview:image?.src||'',
+                previewOnly:card.querySelector('[data-assignment-preview]')?.classList.contains('is-preview-only')||false,
+                handles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length};
+        })()`);
+        check(removed!==null&&removed.noticeVisible&&removed.preview.includes('/package-asset/demo-')
+            &&removed.previewOnly&&removed.handles===0,
+            'Reloaded assigned slot removal restores signed demo fallback and truthful notice '+JSON.stringify(removed));
+        console.log('Beta.12 installed assigned demo reload: '+checks+' checks.');
     }else if(input.mode==='theme-member-dashboard'){
         for(const width of [1440,820,390]){
             const height=width===390?844:(width===820?1180:1100);
