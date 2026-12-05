@@ -253,10 +253,11 @@ $check(substr_count($componentCss,'--theme-section-scrim-start:')===7
     &&str_contains($componentCss,'.theme-v2-component-highlights .theme-v2-highlights > .site-highlights .highlight-number')
     &&str_contains($componentCss,'.theme-v2-component-highlights .theme-v2-highlights > .site-highlights strong')
     &&str_contains($componentCss,'.theme-v2-component-highlights .theme-v2-highlights > .site-highlights p')
-    &&str_contains($componentCss,'color: var(--pt-ink)')
-    &&str_contains($componentCss,'color: var(--pt-muted)')
+    &&str_contains($componentCss,'color: var(--pt-accent) !important')
+    &&str_contains($componentCss,'color: var(--pt-ink) !important')
+    &&str_contains($componentCss,'color: var(--pt-muted) !important')
     &&str_contains($componentCss,'background: linear-gradient(90deg, var(--theme-section-scrim-start)'),
-    'core section-art overlay and rendered highlight descendants use six fixed theme-aware contrast surfaces');
+    'core section-art overlay and authoritative rendered highlight descendants use six fixed theme-aware contrast surfaces');
 $forged=$presentation;
 $forged['composition']['theme']=['family'=>'evil','navigation'=>'evil','hero'=>'evil','cards'=>'evil',
     'membership'=>'evil','footer'=>'evil','responsive'=>'evil','name'=>'Injected'];

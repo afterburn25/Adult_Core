@@ -743,7 +743,8 @@ def exercise_packages(root, port, opener, req, ensure):
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
             subprocess.run(
                 ['node', str(root / 'tests/theme_section_art_browser.mjs')],
-                input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'routes': [
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                     {'path': '/p/' + slug,
                      'page': ('legal_safety' if slug == 'privacy' else slug),
                      'sections': sections, 'globals': []}
@@ -846,7 +847,8 @@ def exercise_packages(root, port, opener, req, ensure):
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 subprocess.run(
                     ['node', str(root / 'tests/theme_section_art_browser.mjs')],
-                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'routes': [{
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'legacyBodyClass': 'theme-rose-ivory', 'routes': [{
                         'path': '/', 'page': 'home', 'sections': {
                             'lead': ['hero_background'],
                             'highlights': ['gallery_preview_backgrounds'],

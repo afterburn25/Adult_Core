@@ -8,6 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const input=JSON.parse(readFileSync(0,'utf8'));
 if(process.env.AC_TEST_DB_CONFIRM!=='YES_THIS_IS_A_DISPOSABLE_DATABASE'
     ||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(input.origin)
+    ||input.legacyBodyClass!=='theme-rose-ivory'
     ||!Array.isArray(input.routes)||input.routes.length<1||input.routes.length>16)
     throw Error('Disposable loopback fixture only');
 for(const route of input.routes){
@@ -83,6 +84,8 @@ try{
         await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:(width===820?1180:1100),deviceScaleFactor:1,mobile:false});
         for(const route of input.routes){
             await visit(route.path);
+            await evaluate(`document.body.classList.add(${JSON.stringify(input.legacyBodyClass)})`,
+                label+' '+route.path+' retained legacy body class');
             const artCount=await evaluate('document.querySelectorAll("[data-theme-section-art]").length',
                 label+' '+route.path+' section count');
             for(let index=0;index<artCount;index++){
@@ -143,6 +146,7 @@ try{
                     entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
                 return {
                 status:document.body.classList.contains('professional-theme'),
+                legacyClass:document.body.classList.contains(${JSON.stringify(input.legacyBodyClass)}),
                 schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
                 page:document.body.classList.contains(${JSON.stringify('theme-page-')}+${JSON.stringify(route.page)}),
                 coreCss:[...document.styleSheets].some(sheet=>new URL(sheet.href).pathname==='/assets/theme-public-components.css'),
@@ -163,7 +167,8 @@ try{
                     ||document.body.innerText.includes('/ month')||document.body.innerText.includes('/month'),
                 overflow:document.documentElement.scrollWidth>innerWidth+1
             };})()`,label+' '+route.path+' facts');
-            check(facts.status&&facts.schema==='v2'&&facts.page&&facts.coreCss,label+' '+route.path+' signed core composition');
+            check(facts.status&&facts.legacyClass&&facts.schema==='v2'&&facts.page&&facts.coreCss,
+                label+' '+route.path+' signed core composition with persisted legacy class');
             check(JSON.stringify(facts.sectionMap)===JSON.stringify(route.sections),label+' '+route.path+' exact signed section-art map');
             check(JSON.stringify(facts.globalRoles)===JSON.stringify(route.globals),
                 label+' '+route.path+' exact core-allowed global creator overlays');

@@ -91,13 +91,13 @@
    bind the rendered descendants—not only inherited tokens—to its audited
    section palette so light directions remain readable. */
 .theme-blueprint-v2 .theme-v2-component-highlights .theme-v2-highlights > .site-highlights .highlight-number {
-    color: var(--pt-accent);
+    color: var(--pt-accent) !important;
 }
 .theme-blueprint-v2 .theme-v2-component-highlights .theme-v2-highlights > .site-highlights strong {
-    color: var(--pt-ink);
+    color: var(--pt-ink) !important;
 }
 .theme-blueprint-v2 .theme-v2-component-highlights .theme-v2-highlights > .site-highlights p {
-    color: var(--pt-muted);
+    color: var(--pt-muted) !important;
 }
 
 @media (max-width: 900px) {
