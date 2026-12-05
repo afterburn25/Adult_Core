@@ -20,6 +20,9 @@
     var inspectorEffects = root.querySelector('[data-inspector-effects]');
     var inspectorFields = Array.from(root.querySelectorAll('[data-inspector-field]'));
     var deviceButtons = Array.from(root.querySelectorAll('[data-studio-device]'));
+    var canvasFrame = root.querySelector('[data-theme-page-canvas]');
+    var canvasViewport = root.querySelector('[data-theme-page-canvas-viewport]');
+    var canvasScale = root.querySelector('[data-theme-page-canvas-scale]');
     var studioBreakpoint = 'desktop';
     var selectedId = '';
     var undo = [];
@@ -65,6 +68,54 @@
 
     function announce(message) {
         status.textContent = message;
+    }
+
+    function canvasSlotState(card) {
+        var source = selectedPreview(card);
+        var responsive = {};
+        ['desktop', 'tablet', 'mobile'].forEach(function (breakpoint) {
+            function value(field) {
+                var input = card.querySelector('[name$="[' + breakpoint + '_' + field + ']"]');
+                return input ? input.value : '';
+            }
+            responsive[breakpoint] = {
+                x: Number(value('x')), y: Number(value('y')), scale: Number(value('scale')),
+                layer: Number(value('layer')), alignment: value('alignment'), visible: value('visible') === '1'
+            };
+        });
+        function effect(name) {
+            var input = card.querySelector('[name$="[' + name + ']"]');
+            return input ? input.value : '';
+        }
+        return {
+            id: card.id, role: card.getAttribute('data-slot-role'), index: Number(card.getAttribute('data-slot-index')),
+            kind: card.getAttribute('data-slot-type'), source: source, responsive: responsive,
+            effects: { opacity: Number(effect('opacity')), brightness: Number(effect('brightness')),
+                contrast: Number(effect('contrast')), shadow: effect('shadow'), glow: effect('glow'),
+                outline: effect('outline'), soft_fade: effect('soft_fade') }
+        };
+    }
+
+    function sendCanvasState() {
+        if (!canvasFrame || !canvasFrame.contentWindow) return;
+        var slots = Array.from(groups.querySelectorAll('[data-slot-assignment]')).map(canvasSlotState);
+        canvasFrame.contentWindow.postMessage({
+            type: 'adult-core-theme-studio-state', device: studioBreakpoint,
+            cutouts: !root.classList.contains('hide-creator-cutouts'), selected: selectedId, slots: slots
+        }, window.location.origin);
+    }
+
+    function fitCanvas() {
+        if (!canvasFrame || !canvasViewport || !canvasScale) return;
+        var widths = { desktop: 1280, tablet: 820, mobile: 390 };
+        var width = widths[studioBreakpoint] || 1280;
+        canvasFrame.width = String(width);
+        var available = Math.max(1, canvasViewport.clientWidth - 24);
+        var scale = Math.min(1, available / width);
+        canvasScale.style.width = width + 'px';
+        canvasScale.style.height = Math.round(Number(canvasFrame.height) * scale) + 'px';
+        canvasFrame.style.transform = 'scale(' + scale + ')';
+        canvasFrame.style.transformOrigin = 'top left';
     }
 
     function record(before, message) {
@@ -158,6 +209,7 @@
         if (breakpointSelect) breakpointSelect.value = studioBreakpoint;
         applyCreatorPreview(card);
         syncInspector();
+        sendCanvasState();
         if (focus) card.focus({ preventScroll: true });
     }
 
@@ -211,10 +263,11 @@
         }
         card.classList.toggle('is-unassigned', card.querySelector('[data-source-kind]').value === 'none');
         applyCreatorPreview(card);
+        sendCanvasState();
     }
 
     function refreshLayers() {
-        layerPanel.replaceChildren();
+        layerPanel.querySelectorAll('[data-generated-slot-layer]').forEach(function (item) { item.remove(); });
         if (inventory) inventory.replaceChildren();
         groups.querySelectorAll('[data-slot-assignment]').forEach(function (card) {
             var kind = card.querySelector('[data-source-kind]').value;
@@ -234,8 +287,11 @@
             detail.textContent = (card.getAttribute('data-slot-type') === 'creator_cutout' ? 'Creator image' : 'Background')
                 + ' · ' + (kind === 'none' ? 'not assigned' : kind) + ' · ' + layers.join(' · ');
             button.append(strong, detail);
+            item.setAttribute('data-generated-slot-layer', '');
             item.appendChild(button);
-            layerPanel.appendChild(item);
+            layerPanel.querySelectorAll('[data-layer-role="' + CSS.escape(card.getAttribute('data-slot-role')) + '"]').forEach(function (target) {
+                target.appendChild(item.cloneNode(true));
+            });
             if (inventory) {
                 var slot = document.createElement('button');
                 slot.type = 'button';
@@ -249,11 +305,6 @@
                 inventory.appendChild(slot);
             }
         });
-        if (!layerPanel.childElementCount) {
-            var empty = document.createElement('li');
-            empty.textContent = 'No slot overrides assigned.';
-            layerPanel.appendChild(empty);
-        }
         if (!selectedCard()) {
             var preferred = groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
                 || groups.querySelector('[data-slot-assignment]');
@@ -262,6 +313,7 @@
         root.querySelectorAll('[data-select-card]').forEach(function (button) {
             button.classList.toggle('is-current', button.getAttribute('data-select-card') === selectedId);
         });
+        sendCanvasState();
     }
 
     function refreshUpload() {
@@ -368,6 +420,8 @@
             });
             root.setAttribute('data-canvas-device', studioBreakpoint);
             syncInspector();
+            fitCanvas();
+            sendCanvasState();
             announce('Canvas preview switched to ' + studioBreakpoint + '.');
         });
     });
@@ -576,22 +630,67 @@
         var hidden = root.classList.toggle('hide-creator-cutouts');
         toggleButton.setAttribute('aria-pressed', hidden ? 'true' : 'false');
         toggleButton.textContent = hidden ? 'Show creator cutouts' : 'Preview without creator cutouts';
+        sendCanvasState();
         announce(hidden ? 'Creator cutouts are hidden in this private editor preview.' : 'Creator cutouts are visible in this private editor preview.');
     });
 
     previewButton.addEventListener('click', function () {
         var previewing = root.classList.toggle('is-preview-mode');
         previewButton.setAttribute('aria-pressed', previewing ? 'true' : 'false');
-        previewButton.textContent = previewing ? 'Return to edit' : 'Preview slots';
+        previewButton.textContent = previewing ? 'Return to edit' : 'Preview page';
+        window.requestAnimationFrame(fitCanvas);
         announce(previewing
-            ? 'Private slot preview is open. This is not the anonymous public-page preview.'
+            ? 'Private full-page preview is open. Page content remains read-only and unpublished.'
             : 'Returned to the private slot editor.');
     });
+
+    var pagePicker = root.querySelector('[data-studio-page-picker]');
+    if (pagePicker) pagePicker.addEventListener('change', function () { pagePicker.form.submit(); });
+
+    if (canvasFrame) {
+        canvasFrame.addEventListener('load', function () { fitCanvas(); sendCanvasState(); });
+        window.addEventListener('resize', fitCanvas);
+        window.addEventListener('message', function (event) {
+            if (event.origin !== window.location.origin || event.source !== canvasFrame.contentWindow
+                || !event.data || typeof event.data !== 'object') return;
+            var message = event.data;
+            if (!/^[a-z][a-z0-9_]{1,63}$/.test(String(message.role || ''))
+                || !Number.isInteger(message.index) || message.index < 0 || message.index > 7) return;
+            var card = groups.querySelector('[data-slot-role="' + CSS.escape(message.role) + '"][data-slot-index="' + message.index + '"]');
+            if (!card) return;
+            if (message.type === 'adult-core-theme-canvas-select') {
+                selectCard(card, false);
+                announce('Selected ' + card.querySelector('h4').textContent + ' from the page canvas.');
+                return;
+            }
+            if (message.type !== 'adult-core-theme-canvas-geometry'
+                || !['desktop', 'tablet', 'mobile'].includes(message.device)) return;
+            var before = snapshot();
+            var preview = card.querySelector('[data-preview-breakpoint]');
+            if (preview) preview.value = message.device;
+            var changed = false;
+            [['x', message.x, -100, 200], ['y', message.y, -100, 200], ['scale', message.scale, 10, 300]].forEach(function (entry) {
+                if (entry[1] === null || entry[1] === undefined) return;
+                var value = Number(entry[1]);
+                if (!Number.isFinite(value)) return;
+                value = Math.max(entry[2], Math.min(entry[3], Math.round(value)));
+                var field = transformField(card, entry[0]);
+                if (field && field.value !== String(value)) { field.value = String(value); changed = true; }
+            });
+            if (!changed) return;
+            refreshCard(card);refreshLayers();selectCard(card, false);
+            record(before, message.mode === 'resize'
+                ? 'Creator image scale changed on the page canvas.'
+                : 'Creator image position changed on the page canvas.');
+        });
+    }
 
     if (uploadForm) uploadForm.addEventListener('change', refreshUpload);
     form.addEventListener('submit', function () { window.clearTimeout(timer); });
     root.classList.add('is-studio-enhanced');
     root.setAttribute('data-canvas-device', studioBreakpoint);
     refreshAll();
+    fitCanvas();
+    sendCanvasState();
     buttons();
 }());

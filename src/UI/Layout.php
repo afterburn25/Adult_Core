@@ -57,11 +57,12 @@ final class Layout
             . '</small></span></a>';
     }
 
-    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string,section_art:array<string,string>,composition:?array<string,mixed>} */
+    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string,section_art:array<string,string>,composition:?array<string,mixed>,admin_canvas:bool} */
     private static function themePublicPresentation(mixed $value): array
     {
-        $empty=['classes'=>'','stylesheet'=>null,'scene'=>'','section_art'=>[],'composition'=>null];
+        $empty=['classes'=>'','stylesheet'=>null,'scene'=>'','section_art'=>[],'composition'=>null,'admin_canvas'=>false];
         if (!is_array($value)) return $empty;
+        $adminCanvas=($value['admin_canvas']??false)===true;
         $theme=(string)($value['theme_id']??'');$route=(string)($value['route_id']??'');
         $page=(string)($value['page_id']??'');$layout=(string)($value['layout']??'');
         if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$theme)!==1
@@ -97,19 +98,23 @@ final class Layout
         foreach ($value['assignments'] as $assignment) {
             if (!is_array($assignment)) continue;
             $id=(string)($assignment['id']??'');$role=(string)($assignment['role']??'');$type=(string)($assignment['type']??'');
+            $slotIndex=is_int($assignment['slot_index']??null)?$assignment['slot_index']:0;
             if (preg_match('/^[a-z][a-z0-9_-]{1,95}$/D',$id)!==1
                 ||preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$role)!==1
-                ||!in_array($type,['background','creator_cutout'],true)) continue;
+                ||!in_array($type,['background','creator_cutout'],true)||$slotIndex<0||$slotIndex>7) continue;
             $slotSpec=\AdultCore\Theme\ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null;
             if (!is_array($slotSpec)||($slotSpec['type']??null)!==$type) continue;
             $source=$assignment['source']??null;
             if (!is_array($source)) continue;
             $src='';
             if (($source['kind']??null)==='package'&&is_string($source['logical_key']??null)
-                &&preg_match('/^'.preg_quote($role,'/').'(?:-[1-8])?$/D',$source['logical_key'])===1) {
-                $src='/theme-asset/'.$source['logical_key'];
+                &&preg_match('/^'.($adminCanvas?'(?:demo-)?':'').preg_quote($role,'/').'(?:-[1-8])?$/D',$source['logical_key'])===1) {
+                $src=$adminCanvas
+                    ?'/admin/design/theme-slots/package-asset/'.rawurlencode($source['logical_key']).'?theme='.rawurlencode($theme)
+                    :'/theme-asset/'.$source['logical_key'];
             } elseif (($source['kind']??null)==='design'&&is_int($source['asset_id']??null)&&$source['asset_id']>0) {
-                $src='/theme-public-asset/'.$role.'/'.$source['asset_id'];
+                $src=$adminCanvas?'/admin/design/asset/'.$source['asset_id']
+                    :'/theme-public-asset/'.$role.'/'.$source['asset_id'];
             }
             if ($src==='') continue;
             if ($isV2&&!isset($sectionRoles[$role])
@@ -124,7 +129,8 @@ final class Layout
                 $classes[]='theme-effect-'.str_replace('_','-',$effect).'-'.$name;
             }
             $image='<img class="'.implode(' ',$classes).'" data-theme-layer="'.self::escape($id).'"'
-                .' data-theme-role="'.self::escape($role).'" src="'.self::escape($src).'"';
+                .' data-theme-role="'.self::escape($role).'"'.($adminCanvas?' data-canvas-slot-index="'.$slotIndex.'"':'')
+                .' src="'.self::escape($src).'"';
             if (isset($sectionRoles[$role])) {
                 foreach ($sectionRoles[$role] as $placement) {
                     $sectionId=$placement['id'];
@@ -144,10 +150,13 @@ final class Layout
                 .' theme-cards-'.$composition['theme']['cards'].' theme-footer-'.$composition['theme']['footer']
                 .' theme-responsive-'.$composition['theme']['responsive']
                 .($composition['profile']===null?'':' theme-profile-'.$composition['profile']),
-            'stylesheet'=>'/theme-public.css?page='.$page,
+            'stylesheet'=>$adminCanvas
+                ?'/admin/design/theme-slots/canvas.css?theme='.rawurlencode($theme).'&page='.rawurlencode($page)
+                :'/theme-public.css?page='.$page,
             'scene'=>$layers===''?'':'<div class="theme-public-scene" aria-hidden="true">'.$layers.'</div>',
             'section_art'=>$sectionArt,
             'composition'=>$composition,
+            'admin_canvas'=>$adminCanvas,
         ];
     }
 
@@ -413,7 +422,7 @@ final class Layout
     /**
      * @param list<array<string,mixed>> $menu Published, DB-backed navigation only.
      */
-    public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null, ?string $editorMarkup=null, string $themeStylesheet='/theme.css', string $adminPreviewReturn='/admin/pages', string $adminPreviewLabel='ADMIN PREVIEW — SAVED PAGE'): string
+    public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null, ?string $editorMarkup=null, ?string $themeStylesheet='/theme.css', string $adminPreviewReturn='/admin/pages', string $adminPreviewLabel='ADMIN PREVIEW — SAVED PAGE', bool $themeStudioCanvas=false): string
     {
         $siteName = trim($siteName) ?: 'Adult Core';
         $nav = '<a class="' . ($homepage ? 'is-active' : '') . '" href="/"' . ($homepage ? ' aria-current="page"' : '') . '>Home</a>';
@@ -547,7 +556,7 @@ final class Layout
             $layoutPageId=$design['page_visual_id'];
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses, $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses.($themeStudioCanvas?' theme-studio-canvas-page':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
             . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions">'.$headerActions.'</div></div>'.$globalMarkup['header'].'</header>'
@@ -568,7 +577,8 @@ final class Layout
             . ' ' . self::escape($siteName) . '</span><nav class="site-safety-links" aria-label="Safety and legal">'
             . '<span>18+</span><a href="/p/privacy">Privacy</a><a href="/p/terms">Terms</a>'
             . '<a href="/p/support">Support</a><a href="/members/report">Report content</a></nav>'
-            . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
+            . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div>'
+            .($themeStudioCanvas?'<script defer src="/assets/theme-slot-canvas.js"></script>':'').'</body></html>';
     }
 
     public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false,mixed $themeIdentity=null):string

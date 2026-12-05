@@ -701,6 +701,53 @@ def exercise_packages(root, port, opener, req, ensure):
             raise AssertionError('Installed signed blueprint theme-slot editor failed: '
                                  f'status={code}, body={studio[:1200]!r}')
         ensure('Installed signed blueprint exposes the private theme-slot editor', True)
+        studio_pages = ('home', 'galleries', 'videos', 'about', 'updates', 'membership',
+                        'contact', 'legal_safety')
+        for studio_page in studio_pages:
+            page_query = (f'/admin/design/theme-slots?theme=midnight-luxury'
+                          f'&page={studio_page}')
+            code, page_studio = req(page_query)
+            ensure(f'Installed private canvas exposes the closed {studio_page} page selection',
+                   code == 200
+                   and f'<option value="{studio_page}" selected>' in page_studio
+                   and (f'/admin/design/theme-slots/canvas?theme=midnight-luxury&amp;page='
+                        f'{studio_page}') in page_studio
+                   and 'data-theme-page-canvas' in page_studio
+                   and 'srcdoc=' not in page_studio)
+            code, private_canvas = req(
+                f'/admin/design/theme-slots/canvas?theme=midnight-luxury&page={studio_page}')
+            canvas_facts = {
+                'status': code,
+                'private_body': 'theme-studio-canvas-page' in private_canvas,
+                'schema': 'data-theme-schema="v2"' in private_canvas,
+                'blueprint': f'data-theme-blueprint="midnight-luxury-{studio_page}-v2"' in private_canvas,
+                'component': 'data-theme-component=' in private_canvas,
+                'bridge': 'src="/assets/theme-slot-canvas.js"' in private_canvas,
+                'private_css': (f'href="/admin/design/theme-slots/canvas.css?theme=midnight-luxury&amp;page='
+                                f'{studio_page}"') in private_canvas,
+                'package_css': '/theme.css' in private_canvas,
+                'public_customization_css': '/theme-public.css' in private_canvas,
+                'publisher_markup': '<iframe' in private_canvas or 'srcdoc=' in private_canvas,
+            }
+            ensure(f'Installed {studio_page} canvas is core-rendered from the signed v2 composition',
+                   canvas_facts == {
+                       'status': 200, 'private_body': True, 'schema': True, 'blueprint': True,
+                       'component': True, 'bridge': True, 'private_css': True,
+                       'package_css': False, 'public_customization_css': False,
+                       'publisher_markup': False,
+                   })
+        code, private_canvas_css = req(
+            '/admin/design/theme-slots/canvas.css?theme=midnight-luxury&page=home')
+        ensure('Installed private canvas CSS is generated only from canonical slot controls',
+               code == 200 and '[data-theme-role="hero_background"]' in private_canvas_css
+               and '<style' not in private_canvas_css and 'url(http' not in private_canvas_css)
+        code, _ = req('/admin/design/theme-slots?theme=midnight-luxury&page=signin')
+        ensure('Private Design Studio rejects pages outside its closed public-page enum', code == 422)
+        code, _ = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=signin')
+        ensure('Private canvas endpoint independently rejects pages outside the closed enum', code == 422)
+        code, _ = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home',
+                      {'unexpected': 'mutation'})
+        ensure('Private canvas endpoint is GET-only and cannot become a mutation surface', code == 405)
         code, onboarding = req('/admin/design/theme-slots?theme=midnight-luxury&onboarding=creator-images&preview_cutouts=without&replace_role=about_cutout&replace_index=0')
         ensure('Guided creator onboarding enumerates verified slots and honors background-only preview',
                code == 200 and 'GUIDED SETUP' in onboarding
@@ -718,6 +765,16 @@ def exercise_packages(root, port, opener, req, ensure):
         with denied:
             denied_code = denied.status
         ensure('Anonymous theme-slot editor access is refused', denied_code in (302, 303, 401, 403))
+        try:
+            canvas_denied = anonymous.open(
+                f'http://127.0.0.1:{port}/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home',
+                timeout=12)
+        except urllib.error.HTTPError as error:
+            canvas_denied = error
+        with canvas_denied:
+            canvas_denied_code = canvas_denied.status
+        ensure('Anonymous private page-canvas access is refused',
+               canvas_denied_code in (302, 303, 401, 403))
         code, _ = req('/admin/design/theme-slots', {
             'csrf': 'wrong', 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', 'slots[hero_cutout_primary][0][source_kind]': 'none'})
@@ -880,6 +937,17 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'data-theme-blueprint="v1-blueprint-regression-home-v1"' in v1_home
                and 'data-theme-profile=' not in v1_home
                and 'src="/theme-asset/hero_background"' in v1_home)
+        code, v1_studio = req(
+            '/admin/design/theme-slots?theme=v1-blueprint-regression&page=videos')
+        code_canvas, v1_canvas = req(
+            '/admin/design/theme-slots/canvas?theme=v1-blueprint-regression&page=videos')
+        ensure('Installed v1 theme uses the safe core fallback layer tree and private page canvas',
+               code == 200 and 'Neutral page composition' in v1_studio
+               and '<option value="videos" selected>' in v1_studio
+               and code_canvas == 200 and 'theme-studio-canvas-page' in v1_canvas
+               and 'data-theme-schema="v1"' in v1_canvas
+               and 'src="/assets/theme-slot-canvas.js"' in v1_canvas
+               and '/theme.css' not in v1_canvas and 'srcdoc=' not in v1_canvas)
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme',
                                           'id': 'v1-blueprint-regression', 'action': 'disable'})
         ensure('Installed v1 regression theme is explicitly disabled before v2 activation',
@@ -1305,6 +1373,17 @@ def exercise_packages(root, port, opener, req, ensure):
                 fixture, _, _ = build_art_theme(theme_id, theme_id)
                 code, _ = upload({'csrf': csrf, 'action': 'install'}, fixture)
                 ensure(f'{theme_id} signed composition fixture installs through real HTTP', code == 303)
+            for canvas_page in ('home', 'videos', 'membership'):
+                code, theme_canvas = req(
+                    f'/admin/design/theme-slots/canvas?theme={theme_id}&page={canvas_page}')
+                ensure(f'{theme_id} {canvas_page} private canvas re-verifies and renders its signed composition',
+                       code == 200
+                       and f'data-theme-blueprint="{theme_id}-{canvas_page}-v2"' in theme_canvas
+                       and 'data-theme-schema="v2"' in theme_canvas
+                       and 'theme-studio-canvas-page' in theme_canvas
+                       and 'src="/assets/theme-slot-canvas.js"' in theme_canvas
+                       and '/theme.css' not in theme_canvas
+                       and 'srcdoc=' not in theme_canvas)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 subprocess.run(
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
