@@ -157,6 +157,13 @@ try{
                 const heroSectionRect=heroSection?.getBoundingClientRect();
                 const heroContentRect=heroContent?.getBoundingClientRect();
                 const heroRects=heroChildren.map(child=>child.getBoundingClientRect());
+                const heroChildFacts=heroChildren.map((child,index)=>{
+                    const rect=heroRects[index],style=getComputedStyle(child);
+                    return {className:child.className,transform:style.transform,
+                        offsetLeft:child.offsetLeft,offsetTop:child.offsetTop,
+                        offsetWidth:child.offsetWidth,offsetHeight:child.offsetHeight,
+                        left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom};
+                });
                 const heroHeading=heroContent?.querySelector('h1');
                 const heroHeadingBox=heroHeading?.closest('.theme-v2-heading');
                 const heroRail=heroContent?.querySelector('.theme-composition-rail');
@@ -175,14 +182,20 @@ try{
                     headingBeforeRail:!!heroHeadingBox&&!!heroRail
                         &&heroHeadingBox.getBoundingClientRect().left<heroRail.getBoundingClientRect().left,
                     contentUsesInnerWidth:Math.abs(heroContentRect.width-heroInnerWidth)<=2,
-                    childrenBounded:heroRects.every(rect=>rect.left>=heroContentRect.left-1&&rect.right<=heroContentRect.right+1
-                        &&rect.width>0&&rect.height>0),
+                    layoutChildrenBounded:heroChildFacts.every(child=>child.offsetLeft>=-1&&child.offsetTop>=-1
+                        &&child.offsetLeft+child.offsetWidth<=heroContent.clientWidth+1
+                        &&child.offsetTop+child.offsetHeight<=heroContent.clientHeight+1
+                        &&child.offsetWidth>0&&child.offsetHeight>0),
+                    visualChildrenSafe:heroChildFacts.every(child=>child.left>=heroSectionRect.left-1
+                        &&child.right<=heroSectionRect.right+1&&child.top>=heroSectionRect.top-1
+                        &&child.bottom<=heroSectionRect.bottom+1&&child.left>=-1&&child.right<=innerWidth+1),
                     childrenSeparate:heroRects.every((first,index)=>heroRects.slice(index+1).every(second=>
                         first.right<=second.left+1||second.right<=first.left+1
                         ||first.bottom<=second.top+1||second.bottom<=first.top+1)),
                     headingFits:!!heroHeading&&heroHeading.scrollWidth<=heroHeading.clientWidth+1
                         &&heroHeading.getBoundingClientRect().right<=heroContentRect.right+1,
-                    bounded:heroContentRect.left>=heroSectionRect.left-1&&heroContentRect.right<=heroSectionRect.right+1
+                    bounded:heroContentRect.left>=heroSectionRect.left-1&&heroContentRect.right<=heroSectionRect.right+1,
+                    children:heroChildFacts
                 };
                 const ownerSection=document.querySelector('.theme-v2-component-owner-content');
                 const ownerContent=ownerSection?.querySelector(':scope > .theme-v2-section-content');
@@ -291,7 +304,8 @@ try{
                     &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===0
                     &&facts.heroGeometry.headingBeforeRail);
             check(facts.heroGeometry?.columns===expectedHeroColumns&&wideProfile
-                &&facts.heroGeometry.contentUsesInnerWidth&&facts.heroGeometry.childrenBounded
+                &&facts.heroGeometry.contentUsesInnerWidth&&facts.heroGeometry.layoutChildrenBounded
+                &&facts.heroGeometry.visualChildrenSafe
                 &&facts.heroGeometry.childrenSeparate&&facts.heroGeometry.headingFits&&facts.heroGeometry.bounded,
                 label+' '+route.path+' hero wrapper preserves profile columns without clipped content '
                     +JSON.stringify(facts.heroGeometry));
