@@ -151,9 +151,67 @@ def exercise_packages(root, port, opener, req, ensure):
                 archive.writestr('payload/' + manifest['files'][0]['path'], payload)
             return path.read_bytes()
 
-        def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury'):
+        def blueprint_v2(source):
+            profiles = {
+                'home': 'showcase', 'galleries': 'catalog', 'videos': 'streaming',
+                'about': 'profile', 'updates': 'journal', 'membership': 'access',
+                'contact': 'support', 'legal_safety': 'policy',
+                'signin': 'protected', 'member_dashboard': 'protected',
+            }
+            assets = {
+                'home': 'hero_background', 'galleries': 'gallery_banner_background',
+                'videos': 'section_backgrounds', 'about': 'section_backgrounds',
+                'updates': 'section_backgrounds', 'membership': 'membership_banner_background',
+                'contact': 'section_backgrounds', 'legal_safety': 'footer_background_optional',
+            }
+            source['schema'] = 'adult-core-theme-blueprint-v2'
+            for page in source['pages']:
+                page_id = page['id']
+                page['profile'] = profiles[page_id]
+                if page_id in ('signin', 'member_dashboard'):
+                    page['sections'] = []
+                    continue
+                page['sections'] = [
+                    {'id': 'lead', 'component': 'hero',
+                     'variant': 'split' if page_id == 'home' else 'centered',
+                     'asset_key': assets[page_id],
+                     'text_tokens': ['page_eyebrow', 'page_title', 'theme_name'],
+                     'actions': ['join', 'signin']},
+                    {'id': 'published', 'component': 'owner-content', 'variant': 'panel',
+                     'asset_key': None, 'text_tokens': ['content_heading', 'page_body'],
+                     'actions': []},
+                ]
+                if page_id == 'home':
+                    page['sections'].append(
+                        {'id': 'highlights', 'component': 'highlights', 'variant': 'grid',
+                         'asset_key': 'gallery_preview_backgrounds',
+                         'text_tokens': ['content_heading', 'published_highlights'],
+                         'actions': []})
+                if page_id == 'membership':
+                    page['sections'].append(
+                        {'id': 'access', 'component': 'callout', 'variant': 'ticket',
+                         'asset_key': 'membership_banner_background',
+                         'text_tokens': ['content_heading', 'site_name'],
+                         'actions': ['join', 'signin']})
+                if page_id == 'legal_safety':
+                    page['sections'].append(
+                        {'id': 'safety', 'component': 'safety-links', 'variant': 'stacked',
+                         'asset_key': 'footer_background_optional',
+                         'text_tokens': ['safety_summary'],
+                         'actions': ['privacy', 'terms', 'support']})
+            return source
+
+        def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
+                            blueprint_version=1, invalid_v2_component=False):
             source_payload = root / f'themes/{source_theme}/payload'
             blueprint = json.loads((source_payload / 'theme.json').read_text())
+            if blueprint_version == 2:
+                blueprint = blueprint_v2(blueprint)
+                if invalid_v2_component:
+                    # Keep the archive and signature valid while proving that admission rejects
+                    # package-selected executable/unknown component vocabulary.
+                    home = next(page for page in blueprint['pages'] if page['id'] == 'home')
+                    home['sections'][0]['component'] = 'iframe'
             source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
             payloads = {
                 str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()
@@ -168,13 +226,14 @@ def exercise_packages(root, port, opener, req, ensure):
             alpha = fixture_png(180, 300, palette[2], palette[-1], True)
             payloads['assets/hero-background.png'] = opaque
             payloads['assets/demo-creator-cutout.png'] = alpha
+            payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
                 'publisher': 'adult-core-studio', 'version': '1.1.0',
                 'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
                 'theme_catalog': source_manifest['theme_catalog'],
-                'theme_blueprint': {'schema': 'theme-blueprint-v1', 'path': 'theme.json',
+                'theme_blueprint': {'schema': f'theme-blueprint-v{blueprint_version}', 'path': 'theme.json',
                                     'asset_mode': 'packaged'},
                 'files': [{'path': name, 'sha256': hashlib.sha256(value).hexdigest()}
                           for name, value in payloads.items()],
@@ -311,7 +370,13 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/theme-preview?id=http-theme', {})
         ensure('Theme preview refuses state-changing request methods',
                code == 405 and registry.read_bytes() == preview_state)
-        art_theme, alpha_png, opaque_png = build_art_theme()
+        invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
+        code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
+        ensure('Signed v2 package with non-core component is rejected before installation',
+               code == 422 and not (store / 'themes/midnight-luxury').exists()
+               and 'iframe' not in invalid_body)
+
+        art_theme, alpha_png, opaque_png = build_art_theme(blueprint_version=2)
         replacement_png = fixture_png(180, 300, (236, 0, 185), (74, 181, 255), True)
         ensure('Decoded artwork HTTP fixture stays below common PHP multipart defaults',
                len(art_theme) < 2_000_000)
@@ -503,11 +568,17 @@ def exercise_packages(root, port, opener, req, ensure):
             'layout': 'theme-layout-editorial-split' in public_theme,
             'background': 'src="/theme-asset/hero_background"' in public_theme,
             'cutout': f'src="/theme-public-asset/hero_cutout_primary/{asset_id}"' in public_theme,
+            'schema': 'data-theme-schema="v2"' in public_theme,
+            'profile': 'data-theme-profile="showcase"' in public_theme,
+            'sections': all(component in public_theme for component in [
+                'data-theme-component="hero"', 'data-theme-component="owner-content"',
+                'data-theme-component="highlights"']),
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
         }
         if public_facts != {'status': 200, 'professional': True, 'package': True, 'layout': True,
-                            'background': True, 'cutout': True, 'demo_key': False, 'demo_path': False}:
+                            'background': True, 'cutout': True, 'schema': True, 'profile': True,
+                            'sections': True, 'demo_key': False, 'demo_path': False}:
             raise AssertionError('Installed public homepage composition mismatch: '
                                  + json.dumps(public_facts, sort_keys=True)
                                  + ' body=' + repr(public_theme[:1200]))
@@ -571,6 +642,7 @@ def exercise_packages(root, port, opener, req, ensure):
             ensure(f'{theme_id} selects through the guarded administrator action', code == 303)
             code, themed_home = req('/')
             initial_state = 'replacement' if theme_id == 'midnight-luxury' else 'removed'
+            blueprint_version = 2 if theme_id == 'midnight-luxury' else 1
             ensure(f'{theme_id} renders its installed core-owned full-page composition',
                    code == 200 and f'theme-package-{theme_id}' in themed_home
                    and f'theme-layout-{layout}' in themed_home
@@ -578,7 +650,10 @@ def exercise_packages(root, port, opener, req, ensure):
                    and f'theme-nav-{navigation}' in themed_home
                    and f'theme-cards-{cards}' in themed_home
                    and f'theme-hero-{hero}' in themed_home
-                   and f'data-theme-blueprint="{theme_id}-home-v1"' in themed_home
+                   and f'data-theme-blueprint="{theme_id}-home-v{blueprint_version}"' in themed_home
+                   and f'data-theme-schema="v{blueprint_version}"' in themed_home
+                   and (('data-theme-profile="showcase"' in themed_home)
+                        if blueprint_version == 2 else ('data-theme-profile=' not in themed_home))
                    and 'src="/theme-asset/hero_background"' in themed_home
                    and ((f'/theme-public-asset/hero_cutout_primary/{asset_id}' in themed_home)
                         if initial_state == 'replacement' else ('/theme-public-asset/' not in themed_home))
@@ -599,7 +674,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                       'mode': 'theme-composition', 'theme': theme_id,
                                       'layout': layout, 'family': family, 'navigation': navigation,
                                       'hero': hero, 'cards': cards, 'cutoutState': initial_state,
-                                      'assetId': asset_id}),
+                                      'assetId': asset_id, 'blueprintVersion': blueprint_version}),
                     text=True, cwd=root, timeout=120, check=True)
             if theme_id != 'midnight-luxury':
                 replacement = {'csrf': csrf, 'theme_id': theme_id,
@@ -626,7 +701,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                           'mode': 'theme-composition', 'theme': theme_id,
                                           'layout': layout, 'family': family, 'navigation': navigation,
                                           'hero': hero, 'cards': cards, 'cutoutState': 'replacement',
-                                          'assetId': asset_id}),
+                                          'assetId': asset_id, 'blueprintVersion': blueprint_version}),
                         text=True, cwd=root, timeout=120, check=True)
                 code, _ = req('/admin/design/theme-slots', {
                     'csrf': csrf, 'theme_id': theme_id, 'theme_slot_action': 'unpublish',
@@ -654,7 +729,8 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'mode': 'theme-composition', 'theme': 'midnight-luxury',
                                   'layout': 'editorial-split', 'family': 'midnight',
                                   'navigation': 'invitation', 'hero': 'editorial', 'cards': 'gilded',
-                                  'cutoutState': 'removed', 'assetId': asset_id}),
+                                  'cutoutState': 'removed', 'assetId': asset_id,
+                                  'blueprintVersion': 2}),
                 text=True, cwd=root, timeout=120, check=True)
         code, _, _ = artwork_request(f'/theme-public-asset/hero_cutout_primary/{asset_id}')
         ensure('Unpublished creator cutout immediately loses public delivery authorization', code == 404)

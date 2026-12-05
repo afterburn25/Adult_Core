@@ -1,3 +1,9 @@
+## Gate 8 Theme Blueprint v2 implemented; package and external acceptance absent — 2026-12-05
+
+An opt-in signed data-only v2 schema now expresses bounded per-page profiles and core-owned component arrangements for public marketing and legal/safety pages. Strict allowlists exclude package code, markup, arbitrary CSS, remote URLs, prices and private-media URLs; credential/member pages remain sectionless, v1 remains valid, and demo cutouts cannot become public defaults. A synthetic signed v2 install plus desktop/tablet/mobile Chromium and v1 regression provide disposable implementation evidence. The six publisher packages have not been converted or independently accepted, and real Lite/Pro hosting, accessibility/security review, signed distribution and staging packaging remain absent. Gate 8 and all ten gates remain OPEN.
+
+---
+
 ## Gate 8 six-theme component systems implemented; external acceptance absent — 2026-12-05
 
 All six stable theme IDs now select distinct core-owned navigation, hero, card, membership, footer, typography and responsive compositions for the public marketing and legal/safety pages. Protected sign-in/member shells use only fixed core chrome selected after active-generation verification; package CSS, artwork, customization and templates remain excluded. Installed synthetic signed packages are selected through guarded administrator HTTP and checked in Chromium at desktop, tablet and mobile widths across demo-preview, removed-cutout, replacement, sign-in and authenticated-dashboard states. Demo cutouts remain private preview assets, missing cutouts retain the signed scene, and the compositions introduce no fake prices or private-media URLs. This is disposable CI evidence, not owner Lite cPanel/Pro VPS, assistive-technology/cross-browser, independent security/legal or signed-release acceptance. Gate 8 and all ten gates remain OPEN.

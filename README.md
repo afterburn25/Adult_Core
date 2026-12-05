@@ -1,3 +1,11 @@
+## Signed Theme Blueprint v2 — beta.12 development
+
+Professional Theme packages may now opt into a backward-compatible, signed data-only `adult-core-theme-blueprint-v2` document. It adds closed per-page profiles and bounded arrangements of core-owned hero, owner-content, highlights, callout and safety-link components for Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety aliases. Packages still cannot provide PHP, JavaScript, HTML, arbitrary CSS, remote URLs, private media URLs or prices; protected sign-in/member pages remain sectionless core shells. Version 1 packages remain valid and unchanged.
+
+The installed acceptance fixture signs and installs one v2 package, rejects a correctly signed package containing an unknown component, renders v2 at desktop/tablet/mobile widths, and retains installed v1 regression coverage. This is schema and renderer infrastructure, not six converted publisher packages, real-host acceptance or a release. Demo creator cutouts remain preview-only and all ten commercial gates remain open. See [Theme Blueprint v2](docs/THEME_BLUEPRINT_V2.md).
+
+---
+
 ## Five-step creator-image batch replacement — beta.12 development
 
 Verified installed Professional Themes now offer a real five-step **Replace Creator Images** wizard. An authenticated administrator can upload up to eight transparent PNG/WebP cutouts through the existing private DesignImages custody, assign only the signed blueprint's public creator roles, retain or adjust bounded desktop/tablet/mobile transforms and effects, preview every breakpoint, and save exactly one optimistic private draft at the final confirmed step. Steps 1–4 do not write m40 customization state.

@@ -1,5 +1,11 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.12 Theme Blueprint v2 increment
+
+The optional signed `adult-core-theme-blueprint-v2` schema adds per-page profiles and ordered, bounded arrangements of fixed core hero, owner-content, highlights, callout and safety-link components. Exact allowed profiles vary by page. Component variants, text tokens, actions and asset keys all come from closed server catalogs; unknown fields fail installation. Credential/member pages remain sectionless. Version 1 packages continue through their unchanged validation and renderer path.
+
+The renderer consumes only the revalidated canonical projection and supplies markup, CSS, local routes and owner-published text itself. Package PHP, JavaScript, HTML, CSS strings, remote URLs, private media URLs and pricing copy are not representable. Demo creator cutouts remain preview-only. One synthetic signed v2 package is exercised through installed HTTP and desktop/tablet/mobile Chromium while the remaining signed fixtures prove v1 compatibility. The six repository publisher packs remain v1 until a separately reviewed signed conversion; this increment is not their completion or a release. See [Theme Blueprint v2](THEME_BLUEPRINT_V2.md).
+
 ## Beta.12 six-theme composition increment
 
 `ThemePublicComposition` is a core-only catalog for the six stable IDs. It gives every direction its own navigation, hero, card, membership, footer, typography and responsive variants across Home, Galleries, Videos, About, Updates, Membership, Contact and legal/safety output. Published page text is the content source and is escaped by the existing server layout. The package cannot supply a template, label, URL, price, CSS value or executable component. A separately signed third-party theme receives a neutral core foundation composition instead of a package-controlled template.

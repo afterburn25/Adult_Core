@@ -162,7 +162,8 @@ final class ThemeCustomization
      */
     private static function slotDefinitions(array $blueprint):array
     {
-        if (($blueprint['schema']??null)!==ThemePackageBlueprint::SCHEMA
+        if (!in_array($blueprint['schema']??null,
+                [ThemePackageBlueprint::SCHEMA,ThemeBlueprintV2::SCHEMA],true)
             ||!is_array($blueprint['slots']??null)||!array_is_list($blueprint['slots'])) {
             throw new RuntimeException('A validated signed theme blueprint is required.');
         }

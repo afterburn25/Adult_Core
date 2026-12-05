@@ -87,6 +87,7 @@ try {
             if(typeof input[field]!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input[field]))
                 throw Error('Invalid theme composition fixture');
         }
+        if(![1,2].includes(input.blueprintVersion))throw Error('Invalid theme blueprint fixture version');
         if(!['removed','replacement'].includes(input.cutoutState))throw Error('Invalid cutout state');
         if(input.cutoutState==='replacement'&&!/^[1-9][0-9]*$/.test(String(input.assetId)))
             throw Error('Invalid replacement identity');
@@ -203,6 +204,9 @@ try {
                 cards:document.body.classList.contains(${JSON.stringify('theme-cards-'+input.cards)}),
                 hero:!!document.querySelector(${JSON.stringify('.theme-hero-'+input.hero)}),
                 blueprint:document.querySelector('.theme-composition')?.dataset.themeBlueprint,
+                schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
+                profile:document.querySelector('.theme-composition')?.dataset.themeProfile||null,
+                v2sections:[...document.querySelectorAll('[data-theme-section]')].map(section=>section.dataset.themeComponent),
                 background:document.querySelector('[data-theme-role="hero_background"]')?.getAttribute('src'),
                 cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
@@ -218,7 +222,11 @@ try {
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1
             }))()`);
             check(facts.professional&&facts.package&&facts.layout&&facts.family&&facts.navigation
-                &&facts.cards&&facts.hero&&facts.blueprint===input.theme+'-home-v1',
+                &&facts.cards&&facts.hero&&facts.blueprint===input.theme+'-home-v'+input.blueprintVersion
+                &&facts.schema==='v'+input.blueprintVersion
+                &&(input.blueprintVersion===2
+                    ? facts.profile==='showcase'&&facts.v2sections.join(',')==='hero,owner-content,highlights'
+                    : facts.profile===null&&facts.v2sections.length===0),
                 width+'px '+input.theme+' core-owned component identity');
             const expectedCutouts=input.cutoutState==='replacement'?1:0;
             check(facts.background==='/theme-asset/hero_background'&&facts.cutouts===expectedCutouts&&!facts.demo,
