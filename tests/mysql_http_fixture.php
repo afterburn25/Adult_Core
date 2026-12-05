@@ -8,6 +8,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallService;
 use AdultCore\Member\EmailConfirmations;
+use AdultCore\Member\MemberNotifications;
 use AdultCore\Member\PasswordRecovery;
 use AdultCore\Verification\PerformerConsentScope;
 use AdultCore\Verification\VerificationRegistry;
@@ -18,7 +19,7 @@ if (getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE') {
 }
 $action = $argv[1] ?? '';
 if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-recovery',
-    'stage-gallery', 'stage-library-pagination', 'clear-library-pagination', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
+    'stage-gallery', 'stage-notification', 'stage-library-pagination', 'clear-library-pagination', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
@@ -458,7 +459,26 @@ if ($action === 'revoke-gallery') {
     echo "Disposable performer consent revoked and gallery quarantined.";
     exit;
 }
+if ($action === 'stage-notification') {
+    $member=(int)$pdo->query("SELECT id FROM ac_users WHERE email='member@test.example'
+        AND role='member' AND status='active' LIMIT 1")->fetchColumn();
+    $age=$pdo->prepare('SELECT 1 FROM ac_age_verifications WHERE user_id=?
+        AND verified_at IS NOT NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP()) LIMIT 1');
+    $age->execute([$member]);
+    if ($member<1 || !$age->fetchColumn()) {
+        throw new RuntimeException('Disposable notification member is not ready.');
+    }
+    $pdo->exec("INSERT INTO ac_content
+        (title,status,visibility,review_status,requires_consent,expected_performers,created_at)
+        VALUES ('Fresh <notification> fixture','published','members','approved',0,0,UTC_TIMESTAMP())");
+    $contentId=(int)$pdo->lastInsertId();
+    MemberNotifications::recordContentEvent($pdo,$contentId,'published');
+    echo $contentId;
+    exit;
+}
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_member_notification_preferences');
+$pdo->exec('DROP TABLE IF EXISTS ac_member_content_events');
 $pdo->exec('DROP TABLE IF EXISTS ac_member_viewing_history');
 $pdo->exec('DROP TABLE IF EXISTS ac_member_viewing_preferences');
 foreach (['ac_member_collection_items','ac_member_collections','ac_member_favorites','ac_staff_password_resets','ac_cancellation_dispatch','ac_subscription_cancellation_requests','ac_billing_subscription_periods','ac_billing_subscriptions','ac_purchase_intents','ac_payment_identities','ac_billing_events','ac_global_colors','ac_global_text_styles','ac_visual_page_templates','ac_visual_navigation','ac_global_visual_history','ac_global_visual_layouts','ac_visual_layout_history','ac_visual_sections','ac_page_visual_layouts','ac_visual_layout_drafts','ac_member_profiles','ac_member_status_actions','ac_page_history','ac_creator_gallery_items','ac_creator_gallery_revisions','ac_creator_evidence_holds','ac_creator_video_registrations','ac_creator_video_reviews','ac_creator_video_scan_receipts','ac_creator_video_job_attempts','ac_creator_video_jobs','ac_creator_video_inputs','ac_media_scan_receipts','ac_creator_takedown_appeals','ac_creator_takedown_notices','ac_creator_takedown_cases','ac_creator_content','ac_creator_feedback_history','ac_creator_draft_events','ac_creator_actions','ac_creator_drafts','ac_creator_profiles','ac_staff_actions','ac_admin_mfa','ac_design_settings','ac_design_assets','ac_performer_consent_scopes','ac_verification_receipts', 'ac_moderation_actions', 'ac_media', 'ac_content_reports', 'ac_performer_records', 'ac_memberships', 'ac_content', 'ac_membership_tiers', 'ac_age_verifications', 'ac_member_password_resets', 'ac_member_email_confirmations', 'ac_pages', 'ac_installations', 'ac_settings', 'ac_users', 'ac_schema_migrations'] as $table) {

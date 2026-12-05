@@ -1,3 +1,11 @@
+## Decision: new-content notifications are opt-in, on-site and authorization-late — 2026-12-04
+
+A publication event is not itself authority to reveal a title. Notification persistence therefore retains only the content identifier, controlled event type and time. The authenticated feed joins current content state and calls the existing entitlement policy before returning any metadata; the linked private-library route independently authorizes the request again. Open reports, revoked membership, changed verification or any other current denial suppresses the notice immediately.
+
+The preference is off by default and enabling starts after the latest retained event, so opt-in does not backfill an activity history. Mark-all-read advances to the latest event even when some events are inaccessible. That privacy-conscious choice prevents a later entitlement change from resurrecting old private activity. Delivery is server-rendered inside the installed site only: no email, push, provider request, public feed or cross-member count is created. This implementation cannot establish real-host, provider, accessibility or independent-security acceptance and closes no commercial gate.
+
+---
+
 ## Decision: viewing history is explicit, minimal and authorization-derived — 2026-12-04
 
 Viewing history defaults off. Enabling it is a member-only CSRF-protected choice; disabling it atomically erases retained rows, while clear supports erasure without changing the preference. Persistence contains only member/content IDs and last-viewed time, capped at 50 rows, because copied titles or media/provider/storage metadata would extend the damage of stale authorization.

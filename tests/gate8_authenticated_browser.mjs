@@ -98,6 +98,10 @@ try {
         await visit('/members/history','/members/login');
         check(await evaluate('!document.body.innerText.includes("Recently viewed")'),
             'Anonymous viewing history refused');
+    }else if(input.mode==='member-notifications'){
+        await visit('/members/notifications','/members/login');
+        check(await evaluate('!document.body.innerText.includes("Notification preferences")'),
+            'Anonymous member notifications refused');
     }else{
         await visit('/members/creator','/members/login');
         check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
@@ -283,6 +287,45 @@ try {
             }
         }
         console.log('Beta.12 disposable member viewing history: '+checks+' checks.');
+    }else if(input.mode==='member-notifications'){
+        for(const width of [390,1280]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+            await visit('/members/notifications');
+            const view=await evaluate(`(()=>( {
+                heading:document.querySelector('main#main-content h1')?.textContent,
+                preference:document.querySelector('[name="new_content"]')?.checked,
+                labelled:document.querySelector('[name="new_content"]')?.labels?.[0]?.textContent.trim(),
+                notice:document.querySelector('.member-library a')?.textContent.trim(),
+                guarded:document.querySelector('.member-library a')?.getAttribute('href'),
+                emailFields:document.querySelectorAll('input[type="email"],input[name*="push"],input[name*="provider"]').length,
+                mark:!!document.querySelector('[name="action"][value="mark_read"]'),
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+            }))()`);
+            const label=width+'px member notifications';
+            check(view.heading==='Notification preferences'&&view.preference===true
+                &&view.labelled.includes('Show on-site notices')&&view.mark&&view.emailFields===0,
+                label+' explicit private opt-in controls without external delivery fields');
+            check(view.notice==='Fresh <notification> fixture'
+                &&/^\/members\/library\/[1-9][0-9]{0,17}$/.test(view.guarded)&&view.noOverflow,
+                label+' authorized escaped notice and guarded gallery navigation');
+            await evaluate(`document.querySelector('[name="new_content"]').focus()`);
+            await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space'});
+            await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space'});
+            check(await evaluate(`document.querySelector('[name="new_content"]').checked===false`),
+                label+' keyboard can disable the preference control');
+            await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space'});
+            await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space'});
+            check(await evaluate(`document.querySelector('[name="new_content"]').checked===true`),
+                label+' keyboard can restore the preference control');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-member-notifications-'+(width===390?'mobile':'desktop')+'.png'),
+                    Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Gate 8 installed member notifications: '+checks+' checks across mobile and desktop.');
     }else if(input.mode==='member-library'){
         await visit('/members/saved');
         check(await evaluate(`!!document.querySelector('#collection-name')
@@ -615,7 +658,7 @@ try {
                     &&facts.memberSections.includes('Account at a glance')
                     &&facts.memberSections.includes('What would you like to do?')
                     &&facts.memberSections.includes('Membership and billing'),label+' semantic dashboard sections');
-                check(['/members/library','/members/profile','/members/email','/members/password',
+                check(['/members/library','/members/notifications','/members/profile','/members/email','/members/password',
                     '/members/sessions','/members/report'].every(route=>facts.memberActions.includes(route)),
                     label+' guarded member task navigation');
                 if(width===1280&&process.env.AC_BROWSER_ARTIFACT_DIR){

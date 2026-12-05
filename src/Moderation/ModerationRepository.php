@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdultCore\Moderation;
 
+use AdultCore\Member\MemberNotifications;
 use AdultCore\Auth\RolePolicy;
 use AdultCore\Creator\CreatorGalleryPresentation;
 use AdultCore\Media\PrivateMedia;
@@ -510,6 +511,7 @@ final class ModerationRepository
             if ($q->rowCount()!==1) {
                 throw new RuntimeException('Private draft changed or is not eligible for first publication.');
             }
+            MemberNotifications::recordContentEvent($this->pdo,$contentId,'published');
             $this->audit($contentId,null,$actorId,'content_published',$note);
             $this->pdo->commit();
         } catch (Throwable $error) {
@@ -643,6 +645,7 @@ final class ModerationRepository
             if ($q->rowCount()!==1) {
                 throw new RuntimeException('Quarantined publication changed or is not eligible for restoration.');
             }
+            MemberNotifications::recordContentEvent($this->pdo,$contentId,'restored');
             $this->audit($contentId,null,$actorId,'content_restored',$note);
             $this->pdo->commit();
         } catch (Throwable $error) {

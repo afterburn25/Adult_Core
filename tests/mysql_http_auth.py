@@ -3405,6 +3405,65 @@ def main():
                    code == 200 and 'Approved local fixture album' in approved_detail
                    and f'src="/media/{media_id}"' in approved_detail
                    and 'Protected gallery image' in approved_detail)
+            code, notification_settings=req('/members/notifications')
+            notification_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',notification_settings)
+            ensure('Installed member notification settings are private and off by default',
+                   code==200 and notification_csrf is not None
+                   and 'On-site new-content notices are currently off.' in notification_settings
+                   and 'name="revision" value="0"' in notification_settings
+                   and 'No email, push message, provider contact or public activity feed' in notification_settings)
+            code, _=req('/members/notifications',{
+                'csrf':'bad','action':'save','revision':'0','new_content':'1'})
+            ensure('Member notification preferences require the member CSRF token',code==403)
+            code, _=req('/members/notifications',{
+                'csrf':notification_csrf.group(1),'action':'save','revision':'0','new_content':'1'})
+            ensure('Member can opt into private on-site notices through POST only',code==303)
+            code, notification_enabled=req('/members/notifications')
+            ensure('Opt-in persists without inventing historical notifications',
+                   code==200 and 'name="new_content" value="1" checked' in notification_enabled
+                   and 'name="revision" value="1"' in notification_enabled
+                   and 'There are no unread authorized content notices.' in notification_enabled)
+            code, stale_notification=req('/members/notifications',{
+                'csrf':notification_csrf.group(1),'action':'save','revision':'0'})
+            ensure('Stale notification form cannot overwrite a newer preference',
+                   code==422 and 'Notification preferences changed; reload before saving.'
+                       in stale_notification)
+            notification_id=subprocess.check_output(
+                php_fixture+['stage-notification'],cwd=root,text=True).strip()
+            ensure('Disposable publication event returns a numeric content identifier',
+                   re.fullmatch(r'[1-9][0-9]*',notification_id) is not None)
+            code, notification_feed=req('/members/notifications')
+            ensure('Fresh publication appears only as escaped currently authorized metadata',
+                   code==200 and 'Fresh &lt;notification&gt; fixture' in notification_feed
+                   and 'Fresh <notification> fixture' not in notification_feed
+                   and f'href="/members/library/{notification_id}"' in notification_feed
+                   and 'name="action" value="mark_read"' in notification_feed
+                   and 'name="revision" value="1"' in notification_feed)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                notification_browser_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': notification_browser_cookies,
+                                      'mode': 'member-notifications'}),
+                    text=True, cwd=root, timeout=120, check=True)
+            code, _=req('/members/notifications',{
+                'csrf':notification_csrf.group(1),'action':'mark_read','revision':'1'})
+            ensure('Member can mark current on-site notices read with revision protection',code==303)
+            code, notification_read=req('/members/notifications')
+            ensure('Read cursor persists while retaining the enabled preference',
+                   code==200 and 'There are no unread authorized content notices.' in notification_read
+                   and 'name="revision" value="2"' in notification_read)
+            code, stale_read=req('/members/notifications',{
+                'csrf':notification_csrf.group(1),'action':'mark_read','revision':'1'})
+            ensure('Replayed mark-read request cannot overwrite the current cursor',
+                   code==422 and 'Notification preferences changed; reload before continuing.' in stale_read)
             history_state=json.loads(subprocess.check_output(
                 php_fixture+['viewing-history-state'],cwd=root,text=True))
             code, recorded_history=req('/members/history')

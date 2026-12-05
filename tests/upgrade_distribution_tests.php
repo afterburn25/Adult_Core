@@ -114,6 +114,8 @@ try {
         'src/Member/MemberCollectionsSchema.php',
         'src/Member/ViewingHistorySchema.php',
         'src/Member/ViewingHistory.php',
+        'src/Member/MemberNotificationSchema.php',
+        'src/Member/MemberNotifications.php',
         'src/Theme/ProfessionalThemeCatalog.php',
         'src/Theme/ThemePackageMetadata.php',
         'src/Theme/ThemeCssPolicy.php',

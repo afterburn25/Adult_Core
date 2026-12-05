@@ -67,6 +67,8 @@ try {
         'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php','src/Member/MemberCollectionsSchema.php',
         'docs/MEMBER_FAVORITES_COLLECTIONS.md',
         'src/Member/ViewingHistorySchema.php','src/Member/ViewingHistory.php',
+        'src/Member/MemberNotificationSchema.php','src/Member/MemberNotifications.php',
+        'docs/MEMBER_NOTIFICATIONS.md',
         'src/Http/MemberSafetyController.php',
         'src/Support/SiteHealth.php','src/Http/HealthController.php',
         'src/Member/EmailDelivery.php','src/Member/SmtpTransport.php','src/Http/EmailDeliveryController.php',

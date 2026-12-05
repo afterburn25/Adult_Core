@@ -1,3 +1,13 @@
+## 2026-12-04 — beta.12 private on-site notification increment
+
+- Added a default-off, revision-protected member preference for notices shown only inside the authenticated account.
+- Recorded bounded publication/restoration events inside the existing moderation transaction without copying titles or other content metadata into notification state.
+- Re-evaluated the full current entitlement policy before returning any notice title or link, with the library destination performing its own authorization check.
+- Added CSRF-protected opt-in and mark-read actions, escaped responsive rendering, additive m39 forward/rollback verification, setup/health/package wiring and installed HTTP/Chromium coverage.
+- Added no email, push, provider delivery or public feed. Hosted acceptance, merge, beta.12 packaging, real hosting and independent review remain outstanding; all ten commercial gates remain open.
+
+---
+
 ## Member favorites and saved collections — beta.12 development
 
 - Added append-only `m37_member_favorites_collections_v1` and signed database contract revision 16 for member-scoped favorites, named collections and collection items.

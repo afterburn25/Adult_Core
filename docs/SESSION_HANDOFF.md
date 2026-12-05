@@ -1,3 +1,11 @@
+## Beta.12 private on-site notification handoff — 2026-12-04
+
+Branch `feat/beta12-member-notifications` follows merged m37/m38 and preserved-upgrade acceptance at exact main `668b3782b04ee98466165644522ec46636c0a130`. It appends `m39_member_onsite_notifications_v1`, adds a default-off optimistic member preference, records publication/restoration events in the existing moderation transaction and exposes only currently entitled titles through `/members/notifications`. Enabling starts after existing events. Mark-all-read advances through all current events, including inaccessible ones, to prevent a later entitlement change from reviving old activity. The feature is strictly on-site and adds no email, push, provider or public-feed path.
+
+Require focused PHP and syntax checks, disposable MySQL/MariaDB installed HTTP, authenticated 390/1280 Chromium screenshots, exact-head Actions and independent review before merge. Real hosting, beta.12 packaging and independent accessibility/security acceptance remain open; all ten commercial gates remain open.
+
+---
+
 ## Beta.12 member favorites and collections handoff — 2026-12-04
 
 Branch `feat/beta12-member-favorites` starts from exact main `8a8d4b3e0a231824c90fcc787c160a8a78a65fc2`. It reserves append-only m37 and adds three reference-only tables, member-session-scoped mutations, fresh entitlement filtering and a responsive saved-content workspace. The signed contract advances to revision 16 without rewriting m23–m36. Qualify the exact head through focused PHP, disposable MySQL 8/MariaDB 10.11 persistence/rollback/isolation, installed HTTP, authenticated Chromium at 390/1280 px, full Actions and independent review before merge. Do not package or publish from this branch. Real Lite/Pro hosting and all ten commercial gates remain open.

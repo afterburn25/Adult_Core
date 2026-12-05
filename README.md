@@ -1,3 +1,11 @@
+## Private on-site member notifications — beta.12 development
+
+Members can explicitly opt in to notices shown only inside their authenticated account when content is newly published or restored. The preference is off by default, starts from future publication events, and creates no email, push message, provider request or public activity feed. Titles and links are returned only after the existing entitlement policy authorizes that member at read time; open reports, lost membership and other current restrictions immediately suppress the metadata. Marking notices read advances a private event cursor, including past inaccessible events, so later entitlement changes cannot resurrect old private activity.
+
+This increment uses additive migration `m39_member_onsite_notifications_v1`, optimistic revisions, CSRF-protected member actions, escaped server rendering and the existing guarded library route. Focused local tests pass; disposable MySQL/MariaDB installed HTTP, authenticated Chromium, complete Actions, review, merge, packaging, real hosting and independent accessibility/security acceptance remain required. All ten commercial gates remain open. See [Member notifications](docs/MEMBER_NOTIFICATIONS.md).
+
+---
+
 ## Optional private viewing history — beta.12 development
 
 Members may explicitly enable a default-off recent-view history at `/members/history`, clear it while keeping recording on, or turn it off and atomically erase all retained rows. The m38 Lite/Pro migration stores only member/content IDs and UTC timestamps; every displayed item is authorized before its title is fetched and reauthorized before rendering. See [the privacy and installation guide](docs/MEMBER_VIEWING_HISTORY.md). This closes no commercial gate.

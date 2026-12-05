@@ -30,6 +30,8 @@ use AdultCore\Member\MemberPasswordChange;
 use AdultCore\Member\MemberSessionRevocation;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Member\MemberProfiles;
+use AdultCore\Member\MemberNotificationSchema;
+use AdultCore\Member\MemberNotifications;
 use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\EmailDelivery;
@@ -166,6 +168,10 @@ final class MemberController
             }
             if ($path === '/members/profile') {
                 $this->profile($pdo,$method,$accounts);
+                return;
+            }
+            if ($path === '/members/notifications') {
+                $this->notifications($pdo,$method,$accounts);
                 return;
             }
             if ($path === '/members/creator') {
@@ -1276,6 +1282,55 @@ final class MemberController
             .'<label for="report-reason">Reason (10–1000 characters)</label><textarea id="report-reason" name="reason" required minlength="10" maxlength="1000" rows="5"></textarea>'
             .'<button class="install-button" type="submit">Submit safety report</button></form></section>';
         $this->view(200,'Report content', $html);
+    }
+
+    private function notifications(PDO $pdo,string $method,MemberAccounts $accounts):void
+    {
+        if (!in_array($method,['GET','POST'],true)) { $this->denyMethod('GET, POST'); return; }
+        $member=$this->member($accounts);
+        if ($member===null) { $this->redirect('/members/login'); return; }
+        if (!MemberNotificationSchema::installed($pdo)) {
+            $this->view(503,'Notification setup required',
+                '<p>Ask the website administrator to apply the latest additive site setup.</p>');
+            return;
+        }
+        $licensed=(new LicenseManager($this->root))->config();
+        $purchasesEnabled=$this->verifiedPurchaseProvider!==null
+            &&($licensed['edition']??null)==='pro';
+        $service=new MemberNotifications($pdo,$purchasesEnabled,false,$this->verifiedPurchaseProvider);
+        if ($method==='POST') {
+            if (!MemberSession::csrfValid($_POST['csrf']??null)) {
+                $this->view(403,'Invalid token','<p>Reload notification settings and retry.</p>'); return;
+            }
+            $revision=filter_var($_POST['revision']??null,FILTER_VALIDATE_INT,
+                ['options'=>['min_range'=>0]]);
+            $action=$_POST['action']??null;
+            if (!is_int($revision) || !is_string($action)) {
+                $this->view(422,'Invalid notification request','<p>Reload notification settings and retry.</p>'); return;
+            }
+            try {
+                if ($action==='save') {
+                    $enabled=($_POST['new_content']??null)==='1';
+                    $service->save((int)$member['id'],$revision,$enabled);
+                } elseif ($action==='mark_read') {
+                    $service->markAllRead((int)$member['id'],$revision);
+                } else {
+                    throw new RuntimeException('Invalid notification action.');
+                }
+                $this->redirect('/members/notifications');
+            } catch (RuntimeException $error) {
+                $message=in_array($error->getMessage(),[
+                    'Notification preferences changed; reload before saving.',
+                    'Notification preferences changed; reload before continuing.',
+                ],true)?$error->getMessage():'The notification request was refused.';
+                $this->view(422,'Notification request refused','<p>'.self::e($message).'</p>');
+            }
+            return;
+        }
+        $preference=$service->preference((int)$member['id']);
+        $items=$service->unread((int)$member['id']);
+        $this->view(200,'Notification preferences',
+            MemberNotifications::render($preference,$items,MemberSession::csrf()),true);
     }
 
     private function emailConfirmation(PDO $pdo, string $method, MemberAccounts $accounts): void
