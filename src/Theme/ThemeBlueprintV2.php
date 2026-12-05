@@ -120,25 +120,29 @@ final class ThemeBlueprintV2
      * fails closed instead of becoming markup, CSS or a route.
      *
      * @param mixed $value
-     * @return null|array{profile:string,sections:list<array<string,mixed>>}
+     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>}
      */
     public static function presentation(string $pageId, mixed $value): ?array
     {
         if (!is_array($value) || array_is_list($value)) return null;
         $keys = array_keys($value);
         sort($keys, SORT_STRING);
-        if ($keys !== ['profile', 'sections']) return null;
+        if ($keys !== ['profile', 'sections', 'slots']) return null;
         try {
-            self::validateComposition($pageId, $value['profile'] ?? null, $value['sections'] ?? null, null);
+            $pageSlots = self::pageSlots(
+                $value['slots'] ?? null,
+                array_keys(ThemePackageBlueprint::REQUIRED_SLOTS),
+            );
+            self::validateComposition($pageId, $value['profile'] ?? null, $value['sections'] ?? null, $pageSlots);
         } catch (RuntimeException) {
             return null;
         }
-        /** @var array{profile:string,sections:list<array<string,mixed>>} $value */
+        /** @var array{profile:string,sections:list<array<string,mixed>>,slots:list<string>} $value */
         return $value;
     }
 
     /** @param array<string,mixed> $blueprint
-     * @return null|array{profile:string,sections:list<array<string,mixed>>}
+     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>}
      */
     public static function pagePresentation(array $blueprint, string $pageId): ?array
     {
@@ -148,6 +152,7 @@ final class ThemeBlueprintV2
                 return self::presentation($pageId, [
                     'profile' => $page['profile'] ?? null,
                     'sections' => $page['sections'] ?? null,
+                    'slots' => $page['slots'] ?? null,
                 ]);
             }
         }

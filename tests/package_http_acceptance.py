@@ -210,7 +210,8 @@ def exercise_packages(root, port, opener, req, ensure):
                 if invalid_v2_component:
                     # Keep the archive and signature valid while proving that admission rejects
                     # package-selected executable/unknown component vocabulary.
-                    blueprint['pages']['home']['sections'][0]['component'] = 'iframe'
+                    home = next(page for page in blueprint['pages'] if page['id'] == 'home')
+                    home['sections'][0]['component'] = 'iframe'
             source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
             payloads = {
                 str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()

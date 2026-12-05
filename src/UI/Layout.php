@@ -212,30 +212,38 @@ final class Layout
             $variant=(string)$section['variant'];$asset=$section['asset_key'];
             $tokens=$section['text_tokens'];$actions=$section['actions'];$content='';
             if ($component==='hero') {
+                $rail=(in_array('theme_name',$tokens,true)||in_array('site_name',$tokens,true))
+                    ?'<aside class="theme-composition-rail">'
+                        .(in_array('theme_name',$tokens,true)?'<strong>'.self::escape((string)$theme['name']).'</strong>':'')
+                        .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'').'</aside>'
+                    :'';
                 $content='<div class="theme-v2-heading">'
                     .(in_array('page_eyebrow',$tokens,true)?'<p class="theme-composition-eyebrow">'.self::escape((string)$page['eyebrow']).'</p>':'')
                     .(in_array('page_title',$tokens,true)?'<h1 id="theme-page-title">'.self::escape($title).'</h1>':'')
                     .(in_array('page_body',$tokens,true)?'<div class="theme-composition-copy">'.$bodyMarkup.'</div>':'')
                     .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div></div>'
-                    .'<aside class="theme-composition-rail"><span>'.self::escape((string)$theme['name']).'</span>'
-                    .'<strong>'.self::escape((string)$page['rail_label']).'</strong>'
-                    .'<p>'.self::escape((string)$page['rail_text']).'</p><small>'.self::escape($siteName).'</small></aside>';
+                    .$rail;
             } elseif ($component==='owner-content') {
-                $published=$structured!==null
-                    ?'<div class="theme-owner-layout" aria-label="Published page layout">'.$structured.'</div>'
-                    :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>';
-                $content='<header><span>'.self::escape((string)$page['eyebrow']).'</span><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>'.$published;
+                $published=in_array('page_body',$tokens,true)
+                    ?($structured!==null
+                        ?'<div class="theme-owner-layout" aria-label="Published page layout">'.$structured.'</div>'
+                        :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>'):'';
+                $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2></header>':'').$published;
             } elseif ($component==='highlights') {
-                $content='<header><h2>'.self::escape((string)$page['content_heading']).'</h2></header>'
-                    .'<div class="theme-v2-highlights">'.$homepageHighlights.'</div>';
+                $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .(in_array('published_highlights',$tokens,true)
+                        ?'<div class="theme-v2-highlights">'.$homepageHighlights.'</div>':'');
             } elseif ($component==='callout') {
-                $content='<div><span>'.self::escape((string)$page['eyebrow']).'</span><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2><p>'
-                    .self::escape((string)$page['rail_text']).'</p></div><div class="theme-composition-actions">'
-                    .self::themePublicActions($actions).'</div>';
+                $content='<div>'
+                    .(in_array('content_heading',$tokens,true)?'<h2>'.self::escape((string)$page['content_heading']).'</h2>':'')
+                    .(in_array('safety_summary',$tokens,true)?'<p>'.self::escape((string)$page['rail_text']).'</p>':'')
+                    .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'')
+                    .'</div><div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
             } elseif ($component==='safety-links') {
-                $content='<p>'.self::escape((string)$page['rail_text']).'</p><nav aria-label="Safety and legal entries">'
+                $content=(in_array('safety_summary',$tokens,true)?'<p>'.self::escape((string)$page['rail_text']).'</p>':'')
+                    .'<nav aria-label="Safety and legal entries">'
                     .self::themePublicActions($actions).'</nav>';
             }
             $sections.='<section id="theme-section-'.self::escape($id).'" class="theme-v2-section theme-v2-component-'

@@ -157,7 +157,7 @@ final class ThemePackageBlueprint
     }
 
     /** @param array<string,mixed> $blueprint
-     * @return null|array{profile:string,sections:list<array<string,mixed>>}
+     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>}
      */
     public static function pagePresentation(array $blueprint, string $pageId): ?array
     {

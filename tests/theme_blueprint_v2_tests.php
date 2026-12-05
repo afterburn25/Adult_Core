@@ -96,6 +96,7 @@ $check($decoded['schema'] === ThemeBlueprintV2::SCHEMA
     'complete signed v2 document decodes without changing slot verification');
 $home = ThemePackageBlueprint::pagePresentation($decoded, 'home');
 $check($home !== null && $home['profile'] === 'showcase'
+    && in_array('hero_background',$home['slots'],true)
     && array_column($home['sections'], 'component') === ['hero','owner-content','highlights'],
     'v2 exposes only canonical core page profile and component enums');
 $check(ThemePackageBlueprint::pagePresentation($fixture(1), 'home') === null,
@@ -135,6 +136,60 @@ $forgedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
     ['theme_public_presentation'=>$forgedRender]);
 $check(!str_contains($forgedHtml,'unsafe') && str_contains($forgedHtml,'data-theme-component="hero"'),
     'layout recomputes v2 sections and ignores caller-supplied composition markup');
+$borrowedRole = ThemePublicPresentation::compose(
+    'midnight-luxury',$decoded,'galleries',null,static fn(int $id):bool=>false
+);
+if ($borrowedRole === null) throw new RuntimeException('Missing v2 galleries fixture.');
+$borrowedRole['assignments'][] = [
+    'id'=>'gallery_banner_background-0','role'=>'gallery_banner_background','type'=>'background',
+    'source'=>['kind'=>'package','logical_key'=>'gallery_banner_background'],'effects'=>[],
+];
+$check(str_contains(Layout::site('Galleries','Published galleries',[],'Fixture Site',false,
+        ['theme_public_presentation'=>$borrowedRole]),'data-theme-schema="v2"'),
+    'layout accepts the unchanged signed galleries page-slot projection');
+$borrowedRole['blueprint_page']['sections'][0]['asset_key'] = 'hero_background';
+$check(!str_contains(Layout::site('Owner title','Owner body',[],'Fixture Site',true,
+        ['theme_public_presentation'=>$borrowedRole]),'data-theme-schema="v2"'),
+    'layout-side validation refuses a globally valid role outside the signed page slot membership');
+$tokenLimited = $homePresentation;
+$tokenLimited['blueprint_page']['sections'][0]['text_tokens'] = ['page_eyebrow','page_title'];
+$limitedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$tokenLimited]);
+$check(str_contains($limitedHtml,'data-theme-schema="v2"')
+    && !str_contains($limitedHtml,'Midnight Temptation')
+    && !str_contains($limitedHtml,(string)$homePresentation['composition']['page']['rail_text']),
+    'renderer omits core theme and rail values when their signed tokens are absent');
+
+$membershipPresentation = ThemePublicPresentation::compose(
+    'midnight-luxury',$decoded,'membership',null,static fn(int $id):bool=>false
+);
+if ($membershipPresentation === null) throw new RuntimeException('Missing v2 membership fixture.');
+$membershipPresentation['assignments'][] = [
+    'id'=>'membership_banner_background-0','role'=>'membership_banner_background','type'=>'background',
+    'source'=>['kind'=>'package','logical_key'=>'membership_banner_background'],'effects'=>[],
+];
+$membershipHtml = Layout::site('Membership title','Membership body',[],'Distinct Site',false,
+    ['theme_public_presentation'=>$membershipPresentation]);
+$check(str_contains($membershipHtml,'data-theme-component="callout"'),
+    'membership page renders its signed callout component');
+$check(str_contains($membershipHtml,'Distinct Site'),
+    'callout renders its selected site-name token');
+$check(!str_contains($membershipHtml,(string)$membershipPresentation['composition']['page']['rail_text']),
+    'callout omits the unselected safety-summary value');
+$legalPresentation = ThemePublicPresentation::compose(
+    'midnight-luxury',$decoded,'privacy',null,static fn(int $id):bool=>false
+);
+if ($legalPresentation === null) throw new RuntimeException('Missing v2 legal fixture.');
+$legalPresentation['assignments'][] = [
+    'id'=>'footer_background_optional-0','role'=>'footer_background_optional','type'=>'background',
+    'source'=>['kind'=>'package','logical_key'=>'footer_background_optional'],'effects'=>[],
+];
+$legalHtml = Layout::site('Privacy title','Privacy body',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$legalPresentation]);
+$check(str_contains($legalHtml,'data-theme-component="safety-links"')
+    && str_contains($legalHtml,(string)$legalPresentation['composition']['page']['rail_text'])
+    && str_contains($legalHtml,'href="/p/privacy"'),
+    'safety component renders its selected core summary and fixed actions');
 
 $mismatch = $manifest;
 $mismatch['theme_blueprint']['schema'] = ThemePackageBlueprint::DECLARATION_SCHEMA;
@@ -185,7 +240,7 @@ $bad = $blueprint;$bad['pages'][0]['sections'][0]['variant'] = 'url(https://remo
 $badBytes = json_encode($bad, JSON_THROW_ON_ERROR);
 $refuse(static fn()=>ThemePackageBlueprint::decode($badBytes,$manifest,['theme.json'=>$badBytes]),
     'arbitrary CSS-like variant is rejected');
-$forged = ['profile'=>'showcase','sections'=>$home['sections']];
+$forged = ['profile'=>'showcase','sections'=>$home['sections'],'slots'=>$home['slots']];
 $forged['sections'][0]['actions'] = ['https://remote.invalid'];
 $check(ThemeBlueprintV2::presentation('home',$forged) === null
     && ThemePublicComposition::resolve('midnight-luxury','home','editorial-split',$forged) === null,
