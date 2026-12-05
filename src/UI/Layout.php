@@ -73,6 +73,13 @@ final class Layout
             ||!is_array($value['assignments']??null)) return $empty;
         $blueprintPage=$value['blueprint_page']??null;
         if ($blueprintPage!==null&&!is_array($blueprintPage)) return $empty;
+        if($blueprintPage!==null){
+            $authorization=$value['authorization']??null;
+            if(!$authorization instanceof \AdultCore\Theme\ThemePresentationAuthorization)return $empty;
+            $authorizedPage=$authorization->page($page);
+            if($authorizedPage===null||$authorizedPage!==$blueprintPage)return $empty;
+            $blueprintPage=$authorizedPage;
+        }
         $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout,$blueprintPage);
         if ($composition===null) return $empty;
         $sectionRoles=[];

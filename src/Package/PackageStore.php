@@ -9,6 +9,7 @@ use AdultCore\Licensing\CajunWebClient;
 use AdultCore\Licensing\ModuleLicenseManager;
 use AdultCore\Database\Connection;
 use AdultCore\Theme\ThemeCustomizationCompatibility;
+use AdultCore\Theme\ThemeCustomizationMutex;
 use AdultCore\Theme\ThemePackageBlueprint;
 use JsonException;
 use PDO;
@@ -148,7 +149,9 @@ final class PackageStore
         $this->assertDependentVersions($registry,$candidate);
         if ($type === 'theme') {
             $blueprint = ThemePackageBlueprint::validatePackage($candidate, $candidatePackage['files']);
-            $this->assertThemeCustomizationCompatible($id, $blueprint);
+            $pdo=$this->themeCustomizationPdo();$mutex=ThemeCustomizationMutex::acquire($pdo,$id);
+            try {$this->assertThemeCustomizationCompatible($id,$blueprint,$pdo);}
+            finally {$mutex->release();}
         }
         return [
             'id' => $id, 'type' => $type, 'publisher' => $candidate['publisher'],
@@ -215,22 +218,31 @@ final class PackageStore
                     if($this->verifier->verifyInstalled($stage)!==$package['manifest']) {
                         throw new RuntimeException('Staged update identity mismatch.');
                     }
-                    $migration=AdminInfoExtension::migrateSettings($this->installedManifest($type,$id),
-                        $package['manifest'],hash_file('sha256',$current.'/package.json'),
-                        hash('sha256',$package['raw_manifest']),$registry[$category][$id]);
-                    // Persistent marker survives a crash; no registry reader or
-                    // mutator can use a half-replaced package generation.
-                    $this->writeUpdateJournal('apply',$type,$id,$current,$stage,
-                        basename($stage),$plan['current_version'],$plan['proposed_version']);
-                    if(!rename($current,$rollback)||!rename($stage,$current)) {
-                        throw new RuntimeException('Package replacement interrupted; keep recovery files.');
+                    $transitionMutex=null;
+                    $targetBlueprint=null;
+                    if($type==='theme'){
+                        $pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);
+                        $targetBlueprint=ThemePackageBlueprint::validatePackage($package['manifest'],$package['files']);
                     }
-                    $registry[$category][$id]['version']=$plan['proposed_version'];
-                    unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
-                    if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
-                    $this->writeRegistry($registry);
-                    if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
-                    return $plan+['previous_version_retained'=>true,'enabled'=>false];
+                    try {
+                        if($targetBlueprint!==null)$this->assertThemeCustomizationCompatible($id,$targetBlueprint,$pdo);
+                        $migration=AdminInfoExtension::migrateSettings($this->installedManifest($type,$id),
+                            $package['manifest'],hash_file('sha256',$current.'/package.json'),
+                            hash('sha256',$package['raw_manifest']),$registry[$category][$id]);
+                        // Persistent marker survives a crash; no registry reader or
+                        // mutator can use a half-replaced package generation.
+                        $this->writeUpdateJournal('apply',$type,$id,$current,$stage,
+                            basename($stage),$plan['current_version'],$plan['proposed_version']);
+                        if(!rename($current,$rollback)||!rename($stage,$current)) {
+                            throw new RuntimeException('Package replacement interrupted; keep recovery files.');
+                        }
+                        $registry[$category][$id]['version']=$plan['proposed_version'];
+                        unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
+                        if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
+                        $this->writeRegistry($registry);
+                        if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
+                        return $plan+['previous_version_retained'=>true,'enabled'=>false];
+                    } finally {if($transitionMutex!==null)$transitionMutex->release();}
                 } finally {
                     // Once a marker exists, preserve all recovery material.
                     if(!file_exists($pending)&&!is_link($pending)&&is_dir($stage))self::removeDirectory($stage);
@@ -266,38 +278,46 @@ final class PackageStore
                 ||($expectedPrevious!==null&&$old['version']!==$expectedPrevious)){
                 throw new RuntimeException('Rollback versions changed. Reload the package manager.');
             }
-            $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
-            $this->assertDependentVersions($registry,$old);
-            if ($type === 'theme') {
-                $this->assertThemeCustomizationCompatible(
-                    $id,
-                    $this->verifier->verifyInstalledTheme($previous)['blueprint'],
-                );
-            }
-            $pending=$this->directory.'/.package-update-pending';
-            $retired=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
-            $this->writeUpdateJournal('rollback',$type,$id,$current,$previous,
-                basename($retired),$new['version'],$old['version']);
-            if(!rename($current,$retired)||!rename($previous,$current)){
-                throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
-            }
-            $registry[$category][$id]['version']=$old['version'];
-            unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
-            $this->writeRegistry($registry);
-            if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
-            self::removeDirectory($retired);
+            $transitionMutex=null;
+            if($type==='theme'){$pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);}
+            try {
+                $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
+                $this->assertDependentVersions($registry,$old);
+                if ($type === 'theme') {
+                    $this->assertThemeCustomizationCompatible(
+                        $id,
+                        $this->verifier->verifyInstalledTheme($previous)['blueprint'],
+                        $pdo,
+                    );
+                }
+                $pending=$this->directory.'/.package-update-pending';
+                $retired=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
+                $this->writeUpdateJournal('rollback',$type,$id,$current,$previous,
+                    basename($retired),$new['version'],$old['version']);
+                if(!rename($current,$retired)||!rename($previous,$current)){
+                    throw new RuntimeException('Package rollback interrupted; preserve recovery files.');
+                }
+                $registry[$category][$id]['version']=$old['version'];
+                unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
+                $this->writeRegistry($registry);
+                if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
+                self::removeDirectory($retired);
+            } finally {if($transitionMutex!==null)$transitionMutex->release();}
         });
     }
 
     /** @param array<string,mixed> $targetBlueprint */
-    private function assertThemeCustomizationCompatible(string $themeId, array $targetBlueprint): void
+    private function assertThemeCustomizationCompatible(string $themeId, array $targetBlueprint,?PDO $pdo=null): void
     {
         ThemeCustomizationCompatibility::assertRetained(
-            $this->themeCustomizationPdo ?? Connection::open($this->root),
+            $pdo??$this->themeCustomizationPdo(),
             $themeId,
             $targetBlueprint,
         );
     }
+
+    private function themeCustomizationPdo():PDO
+    {return $this->themeCustomizationPdo ?? Connection::open($this->root);}
 
     private function writeUpdateJournal(string $operation,string $type,string $id,string $fromPath,
         string $toPath,string $slot,string $from,string $to): void
@@ -380,42 +400,47 @@ final class PackageStore
                 if(($old['license_sku']??null)!==($new['license_sku']??null)){
                     throw new RuntimeException('Recovery changes paid product identity.');
                 }
-                if ($type === 'theme') {
-                    $targetPath = $phase === 'after_second_rename' ? $current : $source;
-                    $this->assertThemeCustomizationCompatible(
-                        $id,
-                        $this->verifier->verifyInstalledTheme($targetPath)['blueprint'],
-                    );
-                }
-                $this->assertCompatible($new,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
-                $this->assertDependentVersions($registry,$new);
-                $migration=null;
-                if($apply){
-                    if($entry['version']===$j['from']){
-                        $migration=AdminInfoExtension::migrateSettings($old,$new,$j['from_sha256'],$j['to_sha256'],$entry);
-                    }elseif(isset($entry['admin_info_settings'])){
-                        // The registry commit already happened. Validate rather
-                        // than remigrate/reset the new generation on retry.
-                        AdminInfoExtension::settingsState($new,$j['to_sha256'],$entry);
-                        $migration=$entry['admin_info_settings'];
+                $transitionMutex=null;
+                if($type==='theme'){$pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);}
+                try {
+                    if ($type === 'theme') {
+                        $targetPath = $phase === 'after_second_rename' ? $current : $source;
+                        $this->assertThemeCustomizationCompatible(
+                            $id,
+                            $this->verifier->verifyInstalledTheme($targetPath)['blueprint'],
+                            $pdo,
+                        );
                     }
-                }
-                if($phase==='before_first_rename'&&!rename($current,$destination)){
-                    throw new RuntimeException('Recovery first rename failed.');
-                }
-                if($phase!=='after_second_rename'&&!rename($source,$current)){
-                    throw new RuntimeException('Recovery second rename failed.');
-                }
-                $verify($current,'to');$verify($destination,'from');
-                $registry[$category][$id]['version']=$j['to'];
-                unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
-                if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
-                $this->writeRegistry($registry);
-                if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
-                // Preserve the retired rollback generation for operator review;
-                // do not delete evidence during interrupted recovery.
-                return ['operation'=>$j['operation'],'id'=>$id,'version'=>$j['to'],
-                    'recovered_from'=>$phase,'enabled'=>false,'executed_code'=>false];
+                    $this->assertCompatible($new,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
+                    $this->assertDependentVersions($registry,$new);
+                    $migration=null;
+                    if($apply){
+                        if($entry['version']===$j['from']){
+                            $migration=AdminInfoExtension::migrateSettings($old,$new,$j['from_sha256'],$j['to_sha256'],$entry);
+                        }elseif(isset($entry['admin_info_settings'])){
+                            // The registry commit already happened. Validate rather
+                            // than remigrate/reset the new generation on retry.
+                            AdminInfoExtension::settingsState($new,$j['to_sha256'],$entry);
+                            $migration=$entry['admin_info_settings'];
+                        }
+                    }
+                    if($phase==='before_first_rename'&&!rename($current,$destination)){
+                        throw new RuntimeException('Recovery first rename failed.');
+                    }
+                    if($phase!=='after_second_rename'&&!rename($source,$current)){
+                        throw new RuntimeException('Recovery second rename failed.');
+                    }
+                    $verify($current,'to');$verify($destination,'from');
+                    $registry[$category][$id]['version']=$j['to'];
+                    unset($registry[$category][$id]['admin_info_grant'],$registry[$category][$id]['admin_info_settings'],$registry[$category][$id]['pro_guest_grant']);
+                    if($migration!==null)$registry[$category][$id]['admin_info_settings']=$migration;
+                    $this->writeRegistry($registry);
+                    if(!unlink($pending))throw new RuntimeException('Recovery marker retained.');
+                    // Preserve the retired rollback generation for operator review;
+                    // do not delete evidence during interrupted recovery.
+                    return ['operation'=>$j['operation'],'id'=>$id,'version'=>$j['to'],
+                        'recovered_from'=>$phase,'enabled'=>false,'executed_code'=>false];
+                } finally {if($transitionMutex!==null)$transitionMutex->release();}
             });
         }finally{fclose($guard);}
     }

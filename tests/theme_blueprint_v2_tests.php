@@ -169,6 +169,7 @@ $homePresentation = ThemePublicPresentation::compose(
 if ($homePresentation === null) throw new RuntimeException('Missing v2 home presentation fixture.');
 $forgedOptional=$homePresentation;
 $forgedOptional['blueprint_page']['slots'][]='lighting_overlays';
+$forgedOptional['blueprint_page']['declared_slots'][]='lighting_overlays';
 $forgedOptional['assignments'][]=[
     'id'=>'lighting_overlays-0','role'=>'lighting_overlays','type'=>'background','slot_index'=>0,
     'source'=>['kind'=>'design','asset_id'=>8],'effects'=>[],
@@ -263,8 +264,12 @@ $borrowedRole['blueprint_page']['sections'][0]['asset_key'] = 'hero_background';
 $check(!str_contains(Layout::site('Owner title','Owner body',[],'Fixture Site',true,
         ['theme_public_presentation'=>$borrowedRole]),'data-theme-schema="v2"'),
     'layout-side validation refuses a globally valid role outside the signed page slot membership');
-$tokenLimited = $homePresentation;
-$tokenLimited['blueprint_page']['sections'][0]['text_tokens'] = ['page_eyebrow','page_title'];
+$tokenBlueprint=$decoded;
+$tokenBlueprint['pages'][0]['sections'][0]['text_tokens']=['page_eyebrow','page_title'];
+$tokenLimited=ThemePublicPresentation::compose(
+    'midnight-luxury',$tokenBlueprint,'home',null,static fn(int $id):bool=>false
+);
+if($tokenLimited===null)throw new RuntimeException('Missing token-limited presentation fixture.');
 $limitedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
     ['theme_public_presentation'=>$tokenLimited]);
 $check(str_contains($limitedHtml,'data-theme-schema="v2"')

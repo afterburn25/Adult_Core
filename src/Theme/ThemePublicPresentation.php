@@ -248,6 +248,8 @@ final class ThemePublicPresentation
         $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
         $isV2 = ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA;
         if ($isV2 && $blueprintPage === null) return null;
+        $authorization=$isV2?ThemePresentationAuthorization::issue($blueprint,$pageId):null;
+        if($isV2&&$authorization===null)return null;
 
         $catalog = ThemePackageBlueprint::assetCatalog($blueprint, $privatePreview);
         $slots = [];
@@ -315,7 +317,7 @@ final class ThemePublicPresentation
         if ($composition === null) return null;
         return ['theme_id' => $themeId, 'route_id' => $routeId, 'page_id' => $pageId,
             'layout' => $page['layout'], 'blueprint_page' => $blueprintPage,
-            'composition' => $composition, 'assignments' => $assignments];
+            'authorization'=>$authorization,'composition' => $composition, 'assignments' => $assignments];
     }
 
     public static function normalizePageId(string $routeId): ?string

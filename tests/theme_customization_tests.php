@@ -8,6 +8,7 @@ use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemeCustomizationSchema;
 use AdultCore\Theme\ThemeCustomizations;
 use AdultCore\Theme\ThemeCustomizationCompatibility;
+use AdultCore\Theme\ThemeCustomizationMutex;
 use AdultCore\Theme\ThemeBlueprintV2;
 use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Package\PackageStore;
@@ -177,7 +178,17 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
         'update refuses a target generation that would strand retained optional-layer history');
     $compatibleZip=$packageRoot.'/theme-1.4.0.zip';
     themeTransitionPackage($compatibleZip,$sourceManifest,$optionalBlueprint,$packageFiles,$privateKey,'1.4.0');
+    $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
+    $reject(static fn()=>$repository->save('midnight-luxury',$transitionCustomization,1,$optionalBlueprint),
+        'concurrent transition mutex refuses a Design Studio save');
+    $reject(static fn()=>$store->applyUpdate($compatibleZip,'lite',$caps),
+        'concurrent Design Studio mutex refuses an update before compatibility or rename');
+    $held->release();
     $store->applyUpdate($compatibleZip,'lite',$caps);
+    $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
+    $reject(static fn()=>$store->rollbackUpdate('theme','midnight-luxury','lite',$caps,'1.4.0','1.3.0'),
+        'concurrent Design Studio mutex refuses rollback before compatibility or rename');
+    $held->release();
     $store->rollbackUpdate('theme','midnight-luxury','lite',$caps,'1.4.0','1.3.0');
     $check($repository->load('midnight-luxury',$optionalBlueprint)['published']!==null,
         'compatible update and rollback preserve assigned, published and historical optional layers');

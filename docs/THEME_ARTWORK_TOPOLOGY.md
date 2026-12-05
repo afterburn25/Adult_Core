@@ -16,6 +16,8 @@ Artwork references remain signed package-local paths under `assets/`. Admission 
 
 The Design Studio exposes declared optional roles as separate theme-artwork layers. Owners may replace them with eligible local design images, position and scale them per breakpoint, control their bounded layer order and effects, or remove an override to recover the signed package default. Replacing or removing a layer never mutates the signed environment image.
 
-Theme update, rollback and interrupted-transition recovery decode every retained m40 private draft, immutable publication snapshot and history revision against the target generation before any rename journal is created or completed. A target that removes a retained role fails closed. Owners must first remove or explicitly migrate every affected retained revision; compatible generations preserve the bytes unchanged.
+Theme update, rollback and interrupted-transition recovery decode every retained m40 private draft, immutable publication snapshot and history revision against the target generation before any rename journal is created or completed. A per-theme database advisory mutex is shared by save, restore, publish, unpublish and package-transition compatibility/commit, closing the mutation/rename race. A target that removes a retained role fails closed. Owners must first remove or explicitly migrate every affected retained revision; compatible generations preserve the bytes unchanged.
+
+The renderer accepts optional roles only through an opaque in-process authorization issued from the complete verified blueprint. The visible page projection must exactly equal that authorized projection; adding the role to both caller-visible lists does not grant it.
 
 This contract provides topology only. It does not claim that repository source packs contain production artwork or that an unsigned source pack is installable. Package authors must supply and sign rights-cleared image bytes separately.
