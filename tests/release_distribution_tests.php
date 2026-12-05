@@ -69,6 +69,7 @@ try {
         'src/Member/ViewingHistorySchema.php','src/Member/ViewingHistory.php',
         'src/Member/MemberNotificationSchema.php','src/Member/MemberNotifications.php',
         'src/Theme/ThemeCustomization.php','src/Theme/ThemeCustomizationSchema.php','src/Theme/ThemeCustomizations.php',
+        'src/Http/ThemeSlotStudioController.php','public/assets/theme-slot-editor.js',
         'docs/MEMBER_NOTIFICATIONS.md',
         'src/Http/MemberSafetyController.php',
         'src/Support/SiteHealth.php','src/Http/HealthController.php',

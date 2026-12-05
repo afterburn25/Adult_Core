@@ -4,9 +4,9 @@ Preserve the six stable theme IDs and exact staged artwork bytes. Backgrounds ar
 
 ---
 
-## Current beta.12 theme-customization persistence boundary — 2026-12-04
+## Current beta.12 private theme-slot editor boundary — 2026-12-04
 
-Theme customization is private inert state keyed by the stable signed-package theme ID. Preserve exact `ThemePackageBlueprint` roles/cardinality, package-path versus site-local-design ownership, optimistic draft revisions, retained history and byte-immutable publication snapshots. `none` must canonicalize to assignment omission; removal/replacement must never delete package or design bytes. Keep transforms/effects bounded and enumerated, require an existing local design asset for drafts and existing `public_ok` confirmation before publication. m40 stays append-only after m39 with complete forward/rollback verification and full encrypted backup/restore. This boundary grants no editor UI, asset route, public renderer, theme activation, artwork, signing or release authority. All ten gates remain open.
+Theme customization is private inert state keyed by the stable signed-package theme ID. Preserve exact `ThemePackageBlueprint` roles/cardinality, package-path versus site-local-design ownership, optimistic draft revisions, retained history and byte-immutable publication snapshots. The private `site.settings.manage` editor may expose only fixed blueprint slots and authenticated package/design previews. Creator replacement uploads must reuse DesignImages metadata/private-storage controls and require decoded PNG/WebP transparency. Replacing preserves transforms/effects; `none` canonicalizes to omission, and removal/replacement never deletes package, design or background bytes. Keep responsive values/effects bounded and enumerated, client undo/redo non-authoritative, and publication limited to a saved draft whose local assets retain `public_ok`. m40 stays append-only after m39 with complete forward/rollback verification and full encrypted backup/restore. This boundary grants no public customization renderer, public customization asset route, theme activation, artwork, signing or release authority. All ten gates remain open.
 
 ---
 

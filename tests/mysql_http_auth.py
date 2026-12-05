@@ -202,7 +202,6 @@ def main():
                    code == 429 and 'Wait at least 60 seconds' in limited_email_test)
             code, _ = req('/admin/email', {'csrf': 'invalid'})
             ensure('Installed email diagnostic rejects invalid CSRF before transport use', code == 403)
-            exercise_packages(root, port, opener, req, ensure)
             code, license_page = req('/admin/license')
             code, _, license_cache, _=req_binary('/admin/license')
             ensure('Private license and edition administration is not cacheable',
@@ -275,6 +274,10 @@ def main():
             ensure('Setup has CSRF token', setup_token is not None)
             code, _ = req('/admin/setup', {'csrf': setup_token.group(1)})
             ensure('Schema setup redirects after migrations', code == 303)
+            # Signed theme-slot persistence intentionally requires the installed
+            # additive schema. Exercise package installation and its private
+            # editor only after the real browser setup route has applied m40.
+            exercise_packages(root, port, opener, req, ensure)
             code, missing_billing=req('/webhooks/billing')
             ensure('Billing adapter ingress permits POST only',
                    code==405 and 'method' in missing_billing)

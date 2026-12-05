@@ -6,6 +6,14 @@ Stable package IDs remain unchanged so installed registry and site-local customi
 
 ---
 
+## 2026-12-04 — Keep theme-slot editing private and source-preserving
+
+Decision: expose m40 through a core-owned `/admin/design/theme-slots` workspace only for freshly verified installed signed blueprints. Background and creator-cutout roles remain distinct. Replacing a source retains responsive transforms/effects, while removal is canonical omission and cannot delete package or local bytes. Creator replacement uploads reuse private DesignImages custody/metadata limits and additionally require decoded transparent PNG/WebP. Client undo/redo and cutout visibility are non-authoritative conveniences; save/history/publication continue through the strict m40 repository and `public_ok` publication boundary.
+
+Why: a source swap should not destroy site-specific composition, and an editing convenience must not become a second validation, rendering or asset-authorization authority. This increment intentionally adds no public customization renderer, activation, artwork, arbitrary code, signing or release claim.
+
+---
+
 ## Decision: theme customization is stable-ID private state with immutable publication snapshots — 2026-12-04
 
 Package updates must not overwrite site-local composition, and design-asset replacement must not be confused with package ownership. Theme customization is therefore keyed by the signed package's stable theme ID and each assignment retains an exact `package` path or site-local `design` asset ID. `none` is an input instruction that canonicalizes to omission, so removal does not create a tombstone or delete either source.
