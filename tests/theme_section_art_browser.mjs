@@ -84,6 +84,48 @@ try{
         await until(async()=>{try{return await evaluate('location.href==='+JSON.stringify(expected)+'&&document.readyState==="complete"');}catch{return false;}},'Unexpected route '+path);
     }
     await send('Page.enable');
+    await send('DOM.enable');
+    await send('CSS.enable');
+    async function settleHeaderCta(){
+        await evaluate(`(async()=>{
+            const node=document.querySelector('.site-header .site-join');
+            if(!node)return;
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            await Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>{})));
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        })()`,'settled header CTA transitions');
+    }
+    async function forceHeaderCtaState(pseudoClasses){
+        const documentNode=await send('DOM.getDocument',{depth:0});
+        const match=await send('DOM.querySelector',{
+            nodeId:documentNode.root.nodeId,selector:'.site-header .site-join'
+        });
+        if(!match.nodeId)throw Error('Installed header CTA unavailable');
+        await send('CSS.forcePseudoState',{nodeId:match.nodeId,forcedPseudoClasses:pseudoClasses});
+        await settleHeaderCta();
+    }
+    async function headerCtaFact(){
+        return await evaluate(`(()=>{
+            const node=document.querySelector('.site-header .site-join'),style=getComputedStyle(node);
+            const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+            const context=canvas.getContext('2d',{willReadFrequently:true});
+            const color=value=>{context.clearRect(0,0,1,1);context.fillStyle='#000';
+                context.fillStyle=value.trim();context.fillRect(0,0,1,1);
+                const pixel=context.getImageData(0,0,1,1).data;
+                return {rgb:[pixel[0],pixel[1],pixel[2]],alpha:pixel[3]/255};};
+            const luminance=rgb=>{const channel=rgb.map(value=>{value/=255;
+                return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});
+                return .2126*channel[0]+.7152*channel[1]+.0722*channel[2];};
+            const ratio=(first,second)=>{const a=luminance(first),b=luminance(second);
+                return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+            const actual=color(style.color),expected=color(style.getPropertyValue('--pt-header-cta-ink'));
+            const background=color(style.backgroundColor),expectedBackground=color(style.getPropertyValue('--pt-accent'));
+            return {actual:actual.rgb,expected:expected.rgb,background:background.rgb,
+                expectedBackground:expectedBackground.rgb,backgroundImage:style.backgroundImage,
+                ratio:ratio(actual.rgb,background.rgb)};
+        })()`,'header CTA token inspection');
+    }
+    const exactRgb=(actual,expected)=>actual.every((value,index)=>Math.abs(value-expected[index])<=1);
     for(const width of [1440,1200,820,390]){
         const label=width===1440?'desktop':(width===1200?'intermediate':(width===820?'tablet':'mobile'));
         await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:(width===820?1180:1100),deviceScaleFactor:1,mobile:false});
@@ -95,13 +137,20 @@ try{
             // CTA transitions. Await the element's actual transition promises
             // and two render frames so assertions measure the same final
             // cascade as pages that carry both classes from first paint.
-            await evaluate(`(async()=>{
-                const node=document.querySelector('.site-header .site-join');
-                if(!node)return;
-                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-                await Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>{})));
-                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-            })()`,label+' '+route.path+' settled retained-class transitions');
+            await settleHeaderCta();
+            const headerCtaStates=[];
+            for(const [state,pseudoClasses] of [['normal',[]],['hover',['hover']],
+                ['focus',['focus','focus-visible']]]){
+                await forceHeaderCtaState(pseudoClasses);
+                const stateFact=await headerCtaFact();
+                headerCtaStates.push({state,...stateFact});
+                check(exactRgb(stateFact.actual,stateFact.expected)
+                        &&exactRgb(stateFact.background,stateFact.expectedBackground)
+                        &&stateFact.backgroundImage==='none'&&stateFact.ratio>=4.5,
+                    label+' '+route.path+' '+state+' header CTA uses audited tokens '
+                        +JSON.stringify(stateFact));
+            }
+            await forceHeaderCtaState([]);
             const artCount=await evaluate('document.querySelectorAll("[data-theme-section-art]").length',
                 label+' '+route.path+' section count');
             for(let index=0;index<artCount;index++){

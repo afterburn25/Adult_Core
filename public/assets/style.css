@@ -4040,7 +4040,7 @@ body.visual-workspace-active{overflow:hidden}
 .professional-theme .brand-emblem{border-color:var(--pt-edge);background:var(--pt-accent);color:var(--pt-bg)}
 /* These core-owned tokens and selectors deliberately outrank retained legacy
    body-theme rules. Package CSS cannot select or redefine either binding. */
-.public-site.professional-theme .site-header a.site-join{border-color:var(--pt-edge);background:var(--pt-accent);color:var(--pt-header-cta-ink)!important}
+.public-site.professional-theme .site-header a.site-join{border-color:var(--pt-edge);background-color:var(--pt-accent)!important;background-image:none!important;color:var(--pt-header-cta-ink)!important}
 .professional-theme .site-nav a:after{background:var(--pt-accent)}
 .professional-theme .site-main{min-height:720px;background:var(--pt-bg)}
 .theme-composition{position:relative;z-index:110;min-height:720px;padding:clamp(58px,8vw,118px) 0 clamp(54px,7vw,96px)}
