@@ -371,10 +371,13 @@ try {
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
-            check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties&&facts.tabs===6
-                &&facts.devices===3&&facts.quickActions===6&&facts.privatePreview&&facts.inspectorFields===13
-                &&facts.selected===1&&facts.inventory===facts.cards,
-                width+'px installed slot studio exposes the three-pane responsive editing workspace');
+            check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
+                width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
+            check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
+                &&facts.inspectorFields===13,
+                width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
+            check(facts.selected===1&&facts.inventory===facts.cards,
+                width+'px installed slot studio selects one layer and inventories every signed slot '+JSON.stringify(facts));
             check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled&&facts.onboarding
                 &&facts.onboardingSlots===4
                 &&facts.moveHandles>0&&facts.resizeHandles>0,
