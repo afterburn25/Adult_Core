@@ -149,11 +149,39 @@ try{
                 });
                 const highlightContrast=highlightFacts.every(card=>card.entries.every(entry=>
                     entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
+                const ownerSection=document.querySelector('.theme-v2-component-owner-content');
+                const ownerContent=ownerSection?.querySelector(':scope > .theme-v2-section-content');
+                const ownerHeader=ownerContent?.querySelector(':scope > header');
+                const ownerBody=ownerContent?.querySelector(':scope > .theme-v2-owner-content-body');
+                const ownerSectionRect=ownerSection?.getBoundingClientRect();
+                const ownerContentRect=ownerContent?.getBoundingClientRect();
+                const ownerHeaderRect=ownerHeader?.getBoundingClientRect();
+                const ownerBodyRect=ownerBody?.getBoundingClientRect();
+                const ownerSectionStyle=ownerSection&&getComputedStyle(ownerSection);
+                const ownerColumns=ownerContent
+                    ?getComputedStyle(ownerContent).gridTemplateColumns.split(' ').filter(Boolean).length:0;
+                const ownerInnerWidth=ownerSection
+                    ?ownerSection.clientWidth-parseFloat(ownerSectionStyle.paddingLeft)-parseFloat(ownerSectionStyle.paddingRight):0;
+                const ownerGeometry=ownerSection===null?null:{
+                    columns:ownerColumns,
+                    contentUsesInnerWidth:Math.abs(ownerContentRect.width-ownerInnerWidth)<=2,
+                    bodyUsesAvailableWidth:ownerBodyRect.width>=ownerContentRect.width*(innerWidth>1000?.55:.98),
+                    ordered:innerWidth>1000
+                        ?ownerHeaderRect.right<=ownerBodyRect.left+1&&Math.abs(ownerHeaderRect.top-ownerBodyRect.top)<=2
+                        :ownerHeaderRect.bottom<=ownerBodyRect.top+1,
+                    bounded:ownerContentRect.left>=ownerSectionRect.left-1&&ownerContentRect.right<=ownerSectionRect.right+1
+                        &&ownerBodyRect.left>=ownerContentRect.left-1&&ownerBodyRect.right<=ownerContentRect.right+1
+                };
                 const membership=document.querySelector('[data-public-membership-options]');
                 const membershipGrid=membership?.querySelector('.public-membership-grid');
                 const membershipCards=[...(membershipGrid?.querySelectorAll('.public-membership-option')||[])];
                 const membershipRect=membership?.getBoundingClientRect();
                 const cardRects=membershipCards.map(card=>card.getBoundingClientRect());
+                const titleLines=membershipCards.map(card=>{
+                    const heading=card.querySelector('h3');if(!heading)return 0;
+                    const range=document.createRange();range.selectNodeContents(heading);
+                    return range.getClientRects().length;
+                });
                 const membershipGeometry=membership===null?null:{
                     insideViewport:membershipRect.left>=-1&&membershipRect.right<=innerWidth+1&&membershipRect.width>0,
                     cardsBounded:cardRects.every(rect=>rect.left>=membershipRect.left-1&&rect.right<=membershipRect.right+1
@@ -161,7 +189,10 @@ try{
                     cardsSeparate:cardRects.every((first,index)=>cardRects.slice(index+1).every(second=>
                         first.right<=second.left+1||second.right<=first.left+1
                         ||first.bottom<=second.top+1||second.bottom<=first.top+1)),
-                    columns:membershipGrid?getComputedStyle(membershipGrid).gridTemplateColumns.split(' ').filter(Boolean).length:0
+                    columns:membershipGrid?getComputedStyle(membershipGrid).gridTemplateColumns.split(' ').filter(Boolean).length:0,
+                    usesOwnerBody:!!ownerBodyRect&&Math.abs(membershipRect.width-ownerBodyRect.width)<=2,
+                    minimumCardWidth:cardRects.length?Math.min(...cardRects.map(rect=>rect.width)):null,
+                    maximumTitleLines:titleLines.length?Math.max(...titleLines):null
                 };
                 return {
                 status:document.body.classList.contains('professional-theme'),
@@ -176,6 +207,7 @@ try{
                 contrast,
                 highlightFacts,
                 highlightContrast,
+                ownerGeometry,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 remote:[...document.querySelectorAll('[src]')].some(node=>/^https?:/.test(node.getAttribute('src')||'')),
                 privateMedia:[...document.querySelectorAll('[src],[href]')].some(node=>{
@@ -204,6 +236,10 @@ try{
             check((!expectsHighlights&&facts.highlightFacts.length===0)
                 ||(expectsHighlights&&facts.highlightFacts.length===3&&facts.highlightContrast),
                 label+' '+route.path+' rendered highlight descendants use contrast-safe computed colors and surfaces');
+            check(facts.ownerGeometry?.columns===(width>1000?2:1)
+                &&facts.ownerGeometry.contentUsesInnerWidth&&facts.ownerGeometry.bodyUsesAvailableWidth
+                &&facts.ownerGeometry.ordered&&facts.ownerGeometry.bounded,
+                label+' '+route.path+' owner-content wrapper preserves usable header and body columns');
             check(!facts.demo&&!facts.remote&&!facts.privateMedia&&!facts.prices,label+' '+route.path+' safe public boundary');
             if(route.membershipNames!==undefined){
                 const expectedColumns=width<=600?1:(width<=900?2:3);
@@ -213,7 +249,10 @@ try{
                     label+' '+route.path+' exact core-owned public membership snapshot');
                 check(facts.membershipGeometry?.insideViewport&&facts.membershipGeometry.cardsBounded
                     &&facts.membershipGeometry.cardsSeparate
-                    &&(route.membershipNames.length===0||facts.membershipGeometry.columns===expectedColumns),
+                    &&facts.membershipGeometry.usesOwnerBody
+                    &&(route.membershipNames.length===0||(facts.membershipGeometry.columns===expectedColumns
+                        &&facts.membershipGeometry.minimumCardWidth>=210
+                        &&facts.membershipGeometry.maximumTitleLines<=2)),
                     label+' '+route.path+' responsive membership grid geometry');
             }else check(facts.membershipCount===0,label+' '+route.path+' membership data stays route-scoped');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
