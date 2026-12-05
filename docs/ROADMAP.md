@@ -6,6 +6,14 @@ Remaining work includes authorized offline publisher signing and distribution of
 
 ---
 
+## Beta.12 Professional Theme three-pane image editor — development
+
+The installed theme-slot route now exposes the requested professional Structure/Layers/Images sidebar, responsive live canvas and contextual property editor over the existing safe m40 draft domain. Quick actions remain browser-side editing conveniences and submit only the server's fixed slot, responsive and effect vocabulary. The top-bar Publish control only navigates to the separate confirmed snapshot form; it never submits publication implicitly.
+
+Remaining scope includes unified page/component editing on this canvas, full theme-specific page fidelity, signed installable packages, exact-head hosted acceptance, independent accessibility/security review, beta.12 install/update archives and real cPanel/VPS validation. All ten commercial gates remain open.
+
+---
+
 ## Beta.12 five-step creator-image batch replacement — development
 
 The Professional Theme marketplace now enters a real server-driven five-step workflow that uploads multiple transparent PNG/WebP creator images, assigns only blueprint-declared public creator slots, adjusts desktop/tablet/mobile transforms and effects, previews every breakpoint, and performs one optimistic private draft save only after final confirmation. Short-lived session state contains no image bytes or authority. Demo cutouts never become candidate sources, and the wizard neither submits nor mutates background assignments, signed package bytes, activation, published snapshots or page state.

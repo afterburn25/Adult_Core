@@ -344,6 +344,16 @@ try {
                 return !!card.querySelector('[data-slot-move]')&&!!card.querySelector('[data-slot-resize]');
             })()`),width+'px signed cutout selection exposes unsaved pointer controls');
             const facts=await evaluate(`(()=>( {
+                topbar:!!document.querySelector('.theme-studio-topbar'),
+                structure:!!document.querySelector('.theme-studio-left'),
+                canvas:!!document.querySelector('.theme-slot-main'),
+                properties:!!document.querySelector('.theme-studio-properties'),
+                tabs:document.querySelectorAll('.theme-studio-tabs a,.theme-studio-tabs button').length,
+                devices:document.querySelectorAll('[data-studio-device]').length,
+                quickActions:document.querySelectorAll('[data-inspector-action]').length,
+                inspectorFields:document.querySelectorAll('[data-inspector-field]').length,
+                selected:document.querySelectorAll('[data-slot-assignment].is-selected').length,
+                inventory:document.querySelectorAll('[data-slot-inventory] button').length,
                 groups:document.querySelectorAll('.theme-slot-group').length,
                 cards:document.querySelectorAll('[data-slot-assignment]').length,
                 cutouts:document.querySelectorAll('[data-slot-type="creator_cutout"]').length,
@@ -360,6 +370,10 @@ try {
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
+            check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties&&facts.tabs===6
+                &&facts.devices===3&&facts.quickActions===6&&facts.inspectorFields===13
+                &&facts.selected===1&&facts.inventory===facts.cards,
+                width+'px installed slot studio exposes the three-pane responsive editing workspace');
             check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled&&facts.onboarding
                 &&facts.onboardingSlots===4
                 &&facts.moveHandles>0&&facts.resizeHandles>0,
@@ -383,6 +397,23 @@ try {
                 await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:drag.x+30,y:drag.y+12,button:'left',clickCount:1});
                 check(await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)!==${drag.before}`),
                     'Native pointer drag updates the active responsive creator position');
+                check(await evaluate(`(()=>{
+                    const mobile=document.querySelector('[data-studio-device="mobile"]');mobile.click();
+                    const inspector=document.querySelector('[data-inspector-field="x"]');
+                    const card=document.querySelector('[data-slot-role="hero_cutout_primary"].is-selected');
+                    const canonical=card?.querySelector('[name$="[mobile_x]"]');
+                    if(!inspector||!canonical||document.querySelector('[data-theme-slot-editor]').dataset.canvasDevice!=='mobile')return false;
+                    inspector.value='27';inspector.dispatchEvent(new Event('change',{bubbles:true}));
+                    return canonical.value==='27'&&mobile.getAttribute('aria-pressed')==='true';
+                })()`),'Contextual inspector updates the selected canonical mobile transform');
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_cutout_primary"].is-selected');
+                    const visibility=card?.querySelector('[name$="[mobile_visible]"]');
+                    const action=document.querySelector('[data-inspector-action="visibility"]');
+                    if(!visibility||!action)return false;
+                    const before=visibility.value;action.click();
+                    return visibility.value!==before&&['Hide','Show'].includes(action.textContent.trim());
+                })()`),'Contextual quick action changes only the active responsive visibility field');
                 check(await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');
