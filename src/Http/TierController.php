@@ -323,7 +323,8 @@ final class TierController
                 $position=$nextPosition;if($active)$usedPositions[$position]=true;
             }
             $html.='<tr><td><input type="checkbox" name="tier_ids[]" value="'.$id.'"'
-                .($selected?' checked':'').($active?'':' disabled').'></td><td>'.self::e($name).'</td><td>'
+                .($selected?' checked':'').($active?'':' disabled')
+                .' aria-label="Include '.self::e($name).' in the public membership snapshot"></td><td>'.self::e($name).'</td><td>'
                 .($active?'Active label; eligible for explicit publication':'Inactive; cannot be saved or published')
                 .'</td><td><input type="number" name="position['.$id.']" min="1" max="'.PublicMembership::MAX_TIERS
                 .'" value="'.$position.'"'.($active?'':' disabled').' aria-label="Public order for '.self::e($name).'"></td></tr>';

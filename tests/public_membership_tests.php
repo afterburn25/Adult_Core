@@ -7,6 +7,7 @@ require dirname(__DIR__).'/src/Support/Autoload.php';
 use AdultCore\Membership\PublicMembership;
 use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Theme\ThemePublicPresentation;
+use AdultCore\Http\TierController;
 use AdultCore\UI\Layout;
 
 $root=dirname(__DIR__);$checks=0;
@@ -104,6 +105,42 @@ $check(str_contains($controller,'PublicMembership::PUBLISH_CONFIRMATION')
     &&str_contains($repository,"UNPUBLISH_CONFIRMATION='UNPUBLISH MEMBERSHIP NAMES'")
     &&str_contains($controller,'name="revision"')&&str_contains($controller,'published_revision'),
     'admin workflow exposes typed confirmation and optimistic revision fields');
+$adminRenderer=new ReflectionMethod(TierController::class,'publicSnapshotHtml');
+$adminFragment=$adminRenderer->invoke(new TierController($root),[
+    'revision'=>4,
+    'draft_ids'=>[7],
+    'tiers'=>[
+        ['id'=>7,'name'=>'Founders <Circle>','is_active'=>1],
+        ['id'=>8,'name'=>'Inactive & Private','is_active'=>0],
+    ],
+    'published'=>[],
+    'published_revision'=>null,
+],true,'csrf-fixture');
+$adminDom=new DOMDocument();
+$priorLibxml=libxml_use_internal_errors(true);
+$loaded=$adminDom->loadHTML('<!doctype html><html><body>'.$adminFragment.'</body></html>',LIBXML_HTML_NOIMPLIED|LIBXML_HTML_NODEFDTD);
+libxml_clear_errors();libxml_use_internal_errors($priorLibxml);
+$adminXpath=new DOMXPath($adminDom);
+$visibleControls=$adminXpath->query('//input[not(@type="hidden")] | //textarea | //select');
+$labelled=true;
+if($visibleControls===false){$labelled=false;}
+else foreach($visibleControls as $control){
+    if(!$control instanceof DOMElement)continue;
+    $id=$control->getAttribute('id');
+    $hasFor=$id!==''&&$adminXpath->query('//label[@for="'.$id.'"]')->length>0;
+    $hasAncestor=$adminXpath->query('ancestor::label',$control)->length>0;
+    $hasAria=$control->getAttribute('aria-label')!==''||$control->getAttribute('aria-labelledby')!=='';
+    if(!$hasFor&&!$hasAncestor&&!$hasAria){$labelled=false;break;}
+}
+$foundersCheckbox=$adminXpath->query('//input[@type="checkbox" and @name="tier_ids[]" and @value="7"]')->item(0);
+$inactiveCheckbox=$adminXpath->query('//input[@type="checkbox" and @name="tier_ids[]" and @value="8"]')->item(0);
+$check($loaded&&$labelled&&$visibleControls!==false&&$visibleControls->length===5
+    &&$foundersCheckbox instanceof DOMElement
+    &&$foundersCheckbox->getAttribute('aria-label')==='Include Founders <Circle> in the public membership snapshot'
+    &&$inactiveCheckbox instanceof DOMElement
+    &&$inactiveCheckbox->getAttribute('aria-label')==='Include Inactive & Private in the public membership snapshot'
+    &&$inactiveCheckbox->hasAttribute('disabled'),
+    'rendered public snapshot form gives every visible control an exact accessible name');
 $check(str_contains($site,'$slug===\'membership\'')&&str_contains($site,"['public_membership_names']=[]")
     &&str_contains($site,'PublicMembershipSchema::installed'),
     'public controller loads optional data only after the published membership route resolves');
