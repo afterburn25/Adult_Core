@@ -1,3 +1,11 @@
+## Decision: theme screenshots are by-products of installed assertions — 2026-12-05
+
+The per-theme page matrix is captured inside the existing installed HTTP/Chromium acceptance pass, after each viewport has satisfied the exact signed section-art/global-layer order, responsive geometry, contrast, bounded catalog/teaser scope and leakage checks. Screenshot generation does not introduce a mock renderer or a second route configuration. A page with no published creator assignment is captured as the truthful background-preserving fallback rather than being populated with demo data for visual completeness.
+
+The private artifact is synthetic installed evidence only. It cannot authorize publisher artwork, substitute for accessibility/security review, establish cPanel/VPS acceptance, create signed theme packages, qualify beta.12 release archives or close a commercial gate.
+
+---
+
 ## Decision: public catalogs are independent immutable projections — 2026-12-05
 
 Gallery and Video public catalogs use a new m45 singleton snapshot boundary instead of querying or copying private/member media. The published schema is a closed safe-field list and optional exact-byte approved preview binding. It deliberately stores no player/media token: video actions are fixed routes to the existing protected sign-in or member library controller, which remains the only content/stream/download authorization authority. Public filtering is bounded in memory over at most 48 published entries, preserves snapshot order and omits totals so private inventory cannot be inferred.

@@ -1513,7 +1513,7 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and recovered_catalog_asset == replacement_png)
 
         for slug, page_id in inner_page_ids.items():
-            if slug in ('membership', 'galleries', 'videos', 'updates'):
+            if slug in ('membership', 'galleries', 'videos', 'about', 'updates', 'contact'):
                 continue
             code, form = req('/admin/page?id=' + page_id)
             revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
@@ -1603,17 +1603,19 @@ def exercise_packages(root, port, opener, req, ensure):
                          'sections': inner_pages['membership'][1], 'globals': expected_global_art,
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
                         *[{'path': '/p/' + section, 'page': section,
-                           'sections': ({**inner_pages[section][1],
-                                        'highlights': ['gallery_preview_backgrounds',
-                                                       'gallery_preview_backgrounds']}
-                                       if theme_id == 'midnight-luxury' and section == 'galleries'
-                                       else inner_pages[section][1]),
-                            'globals': expected_global_art,
+                           'sections': ({}
+                                        if section == 'about' and theme_id != 'midnight-luxury'
+                                        else ({**inner_pages[section][1],
+                                               'highlights': ['gallery_preview_backgrounds',
+                                                              'gallery_preview_backgrounds']}
+                                              if theme_id == 'midnight-luxury' and section == 'galleries'
+                                              else inner_pages[section][1])),
+                           'globals': expected_global_art,
                            **({'catalog': {'section': section, 'title': catalog_copy[section]['title']}}
                               if section in catalog_copy else {}),
                            **({'teaser': {'section': section, 'title': teaser_copy[section][0]}}
                               if section == 'updates' else {})}
-                          for section in ('galleries', 'videos', 'updates')],
+                          for section in ('galleries', 'videos', 'about', 'updates', 'contact')],
                     ]}),
                     text=True, cwd=root, timeout=180, check=True)
             code, member_login = req('/members/login')
@@ -1686,18 +1688,18 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'Night Pass' not in unpublished_membership
                and unpublished_state['published_json'] is None
                and json.loads(unpublished_state['draft_json']) == [int(night_id), int(founders_id)])
-        for teaser_section in ('galleries', 'videos', 'updates'):
-            teaser_page_id = inner_page_ids[teaser_section]
-            code, teaser_form = req('/admin/page?id=' + teaser_page_id)
-            teaser_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', teaser_form)
-            ensure(f'{teaser_section} page reloads after installed six-theme acceptance',
-                   code == 200 and teaser_revision is not None)
-            code, _ = req('/admin/page?id=' + teaser_page_id, {
-                'csrf': csrf, 'revision': teaser_revision.group(1), 'slug': teaser_section,
-                'title': inner_pages[teaser_section][0],
-                'body': f'Installed signed {teaser_section} page acceptance.',
+        for retained_section in ('galleries', 'videos', 'about', 'updates', 'contact'):
+            retained_page_id = inner_page_ids[retained_section]
+            code, retained_form = req('/admin/page?id=' + retained_page_id)
+            retained_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', retained_form)
+            ensure(f'{retained_section} page reloads after installed six-theme acceptance',
+                   code == 200 and retained_revision is not None)
+            code, _ = req('/admin/page?id=' + retained_page_id, {
+                'csrf': csrf, 'revision': retained_revision.group(1), 'slug': retained_section,
+                'title': inner_pages[retained_section][0],
+                'body': f'Installed signed {retained_section} page acceptance.',
                 'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
-            ensure(f'{teaser_section} page returns to private draft after installed acceptance', code == 303)
+            ensure(f'{retained_section} page returns to private draft after installed acceptance', code == 303)
 
         membership_page_id = inner_page_ids['membership']
         code, membership_form = req('/admin/page?id=' + membership_page_id)
