@@ -140,6 +140,7 @@ try {
         'src/Http/AdminController.php',
         'src/Package/PackageVerifier.php',
         'public/assets/style.css',
+        'src/Theme/ThemeAssetProvenance.php',
         'src/Theme/ThemeCssPolicy.php',
         'src/Theme/ThemePackageBlueprint.php',
         'src/Theme/ThemeBlueprintV2.php',

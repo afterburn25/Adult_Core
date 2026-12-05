@@ -263,13 +263,20 @@ $aboutPresentation=ThemePublicPresentation::compose(themeGenerationFixture($them
     static fn(int $id):bool=>in_array($id,[61,62],true));
 $aboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
     ['theme_public_presentation'=>$aboutPresentation],false,'about');
+$aboutDesignRoles=array_values(array_map(
+    static fn(array $assignment):string=>(string)$assignment['role'],
+    array_filter($aboutPresentation['assignments']??[],
+        static fn(array $assignment):bool=>($assignment['source']['kind']??null)==='design'),
+));
 $check($aboutPresentation!==null
-    &&array_column($aboutPresentation['assignments'],'role')===['about_cutout']
+    &&$aboutDesignRoles===['about_cutout']
     &&str_contains($aboutHtml,'data-theme-section-art="lead"')
     &&str_contains($aboutHtml,'src="/theme-public-asset/about_cutout/61"')
     &&!str_contains($aboutHtml,'/theme-public-asset/section_backgrounds/62')
-    &&!str_contains($aboutHtml,'theme-public-scene'),
-    'v2 refuses an unselected legacy page role instead of leaking it into the global scene');
+    &&str_contains($aboutHtml,'data-theme-role="theme_decorations"')
+    &&str_contains($aboutHtml,'data-theme-role="lighting_overlays"')
+    &&str_contains($aboutHtml,'theme-public-scene'),
+    'v2 admits signed optional global art but refuses an unselected section role from leaking into that scene');
 $forgedAbout=$aboutPresentation;
 $forgedAbout['assignments'][]=['id'=>'section_backgrounds-forged','role'=>'section_backgrounds',
     'type'=>'background','source'=>['kind'=>'design','asset_id'=>62],
@@ -288,10 +295,11 @@ $omittedSlotHome['blueprint_page']['slots']=array_values(array_filter(
 $omittedSlotHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$omittedSlotHome]);
 $check(!str_contains($forgedAboutHtml,'/theme-public-asset/section_backgrounds/62')
-    &&!str_contains($forgedAboutHtml,'theme-public-scene')
+    &&str_contains($forgedAboutHtml,'data-theme-role="theme_decorations"')
+    &&str_contains($forgedAboutHtml,'data-theme-role="lighting_overlays"')
     &&!str_contains($forgedHomeHtml,'/theme-public-asset/about_cutout/63')
     &&!str_contains($omittedSlotHomeHtml,'/theme-public-asset/hero_cutout_primary/41'),
-    'layout independently drops valid-looking roles outside the canonical v2 section and creator-overlay policy');
+    'layout independently drops forged roles outside canonical sections while retaining signed optional global art');
 $v1Blueprint=$blueprint;
 $v1Blueprint['schema']='adult-core-theme-blueprint-v1';
 foreach ($v1Blueprint['pages'] as &$v1Page) {
@@ -370,12 +378,13 @@ $aboutWithoutCutout=ThemePublicPresentation::compose(themeGenerationFixture($the
     static fn(int $id):bool=>false);
 $aboutWithoutCutoutHtml=Layout::site('About','Owner biography',[],'Fixture Site',false,
     ['theme_public_presentation'=>$aboutWithoutCutout],false,'about');
-$check($aboutWithoutCutout!==null&&$aboutWithoutCutout['assignments']===[]
+$check($aboutWithoutCutout!==null
+    &&array_column($aboutWithoutCutout['assignments'],'role')===['lighting_overlays','theme_decorations']
     &&str_contains($aboutWithoutCutoutHtml,'data-theme-asset-key="about_cutout"')
     &&str_contains($aboutWithoutCutoutHtml,'Owner biography')
-    &&!str_contains($aboutWithoutCutoutHtml,'theme-public-scene')
+    &&str_contains($aboutWithoutCutoutHtml,'theme-public-scene')
     &&!str_contains($aboutWithoutCutoutHtml,'data-theme-section-art='),
-    'demo-only About art falls back to usable owner content without a cross-role background');
+    'demo-only About cutout stays absent while signed decoration and lighting remain independently usable');
 $memberHtml=Layout::member('Sign in','<form></form>');
 $check(!str_contains($memberHtml,'/theme.css')&&!str_contains($memberHtml,'/theme-public.css')
     &&!str_contains($memberHtml,'professional-theme'),

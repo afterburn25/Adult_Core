@@ -81,12 +81,16 @@ try {
     $sourceRoot=dirname(__DIR__).'/themes/midnight-luxury';
     $manifest=json_decode((string)file_get_contents($sourceRoot.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
     $manifest['minimum_core_version']='0.1.0';
-    $packageFiles=[
-        'theme.json'=>(string)file_get_contents($sourceRoot.'/payload/theme.json'),
-        'assets/theme.css'=>(string)file_get_contents($sourceRoot.'/payload/assets/theme.css'),
-        'assets/hero-background.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/hero-background.png'),
-        'assets/demo-creator-cutout.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/demo-creator-cutout.png'),
-    ];
+    $payloadRoot=$sourceRoot.'/payload';$packageFiles=[];
+    $payloadPrefix=str_replace('\\','/',(string)realpath($payloadRoot)).'/';
+    $payloadIterator=new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($payloadRoot,FilesystemIterator::SKIP_DOTS),
+    );
+    foreach($payloadIterator as $payloadFile){
+        if(!$payloadFile->isFile()||$payloadFile->isLink())throw new RuntimeException('Unsafe MySQL theme fixture payload.');
+        $payloadReal=str_replace('\\','/',(string)$payloadFile->getRealPath());
+        $packageFiles[substr($payloadReal,strlen($payloadPrefix))]=(string)file_get_contents($payloadFile->getPathname());
+    }
     $baseZip=$packageRoot.'/theme-1.2.0.zip';$nextZip=$packageRoot.'/theme-1.3.0.zip';
     globalThemePackage($baseZip,$manifest,$packageFiles,$privateKey,'1.2.0');
     globalThemePackage($nextZip,$manifest,$packageFiles,$privateKey,'1.3.0');

@@ -881,3 +881,11 @@ Optional roles use the existing inert responsive/layer/effect records and signed
 ## 2026-12-05 — Theme marketplace previews belong to signed installed generations
 
 Preview screenshots are optional inert package assets, not source-directory discovery and not Design Studio media. A package declares exactly desktop, tablet, mobile and backgrounds-only references as local preview paths plus SHA-256; the digest must equal the signed file descriptor and the decoded bytes. Runtime serves only fixed variants after a fresh installed signature/exact-file recheck, behind manager authentication and private no-store headers. This preserves legacy packages while preventing URLs, path selection, private-media disclosure and catalog UI from becoming an activation or purchase authority.
+
+---
+
+## 2026-12-05 — Theme artwork provenance authenticates claims, not rights
+
+The v1.3.0 publisher-source packs bind every packaged PNG/JPEG/WebP exactly once through a fixed signed provenance document. Admission and installed-generation verification recompute each output digest and require bounded source identity, source digest, generation metadata, transformation recipe and people-free/cutout/demo flags. This prevents an unrecorded or substituted image from riding inside an otherwise signed theme.
+
+The record remains a publisher statement, not independent legal or commercial approval. `publisher_review_required` must pair with `commercial_approval=false`; changing it requires external rights, model/property/trademark and disclosure review of the exact source and transformed bytes, followed by authorized offline signing and complete installed/real-host acceptance. Repository source, generated prompts or provenance alone never authorize publication, premium distribution or gate closure.

@@ -1045,4 +1045,10 @@ Theme Blueprint v2 now supports five optional, fixed image-layer roles for decor
 
 Remaining work includes integrating rights-cleared final artwork into the six publisher source packs, authorized offline signing, install/update archives, exact-head hosted qualification, installed screenshots, independent accessibility/security review and real Lite/Pro hosting. No commercial gate is closed.
 
+## Beta.12 separated publisher-source artwork — development
+
+The six stable source packs now use the accepted optional-role topology at version `1.3.0`: distinct people-free section, gallery and membership environments; transparent theme decoration and lighting layers; and the existing separate transparent demo creator cutout. A signed `adult-core-theme-asset-provenance-v1` declaration covers every packaged image exactly once and is rechecked at archive admission and installed-generation verification. Current declarations remain `publisher_review_required` with `commercial_approval=false`.
+
+Next acceptance work is independent rights/licensing review of exact bytes and prompts, authorized offline package signing, signed install/update archives, installed desktop/tablet/mobile/backgrounds-only screenshots, exact-head GitHub qualification, accessibility/security review and real Lite cPanel/Pro VPS installation and upgrade persistence. No beta.12 release package or commercial gate is complete.
+
 ---

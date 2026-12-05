@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Theme\ProfessionalThemeCatalog;
+use AdultCore\Theme\ThemeAssetProvenance;
 use AdultCore\Theme\ThemePackageMetadata;
 use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemeBlueprintV2;
@@ -49,15 +50,25 @@ $expectedArtwork = [
 ];
 $digests = [];
 $compositionDigests = [];
+$payloadFiles = static function (string $directory): array {
+    $files = [];
+    $prefix = str_replace('\\', '/', (string) realpath($directory)) . '/';
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
+    foreach ($iterator as $file) {
+        if (!$file->isFile() || $file->isLink()) throw new RuntimeException('Unsafe theme source fixture path.');
+        $real = str_replace('\\', '/', (string) $file->getRealPath());
+        $files[substr($real, strlen($prefix))] = (string) file_get_contents($file->getPathname());
+    }
+    ksort($files, SORT_STRING);
+    return $files;
+};
 foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $manifest = json_decode((string)file_get_contents($root . '/themes/' . $id . '/manifest.json'), true, 16, JSON_THROW_ON_ERROR);
     $metadata = ThemePackageMetadata::fromManifest($manifest);
     $blueprintBytes = file_get_contents($root . '/themes/' . $id . '/payload/theme.json');
-    $background = (string)file_get_contents($root . '/themes/' . $id . '/payload/assets/hero-background.png');
-    $cutout = (string)file_get_contents($root . '/themes/' . $id . '/payload/assets/demo-creator-cutout.png');
-    $files = ['theme.json' => (string)$blueprintBytes,
-        'assets/theme.css' => (string)file_get_contents($root . '/themes/' . $id . '/payload/assets/theme.css'),
-        'assets/hero-background.png' => $background, 'assets/demo-creator-cutout.png' => $cutout];
+    $files = $payloadFiles($root . '/themes/' . $id . '/payload');
+    $background = $files['assets/hero-background.png'];
+    $cutout = $files['assets/demo-creator-cutout.png'];
     $blueprint = is_string($blueprintBytes)
         ? ThemePackageBlueprint::decode($blueprintBytes, $manifest, $files) : null;
     $css = ProfessionalThemeCatalog::previewCss($root, $id);
@@ -71,14 +82,17 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && $metadata == array_intersect_key($catalog, array_flip([
             'description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features',
         ]))
-        && $manifest['version'] === '1.2.0'
+        && $manifest['version'] === '1.3.0'
         && $manifest['required_capabilities'] === ['fileinfo', 'image_normalization']
         && ($manifest['theme_blueprint']['schema'] ?? null) === ThemeBlueprintV2::DECLARATION_SCHEMA
         && ($manifest['theme_blueprint']['asset_mode'] ?? null) === 'packaged'
         && is_array($blueprint)
         && ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA
         && array_column($blueprint['pages'], 'id') === array_keys(ThemePackageBlueprint::REQUIRED_PAGES)
-        && array_column($blueprint['slots'], 'role') === array_keys(ThemePackageBlueprint::REQUIRED_SLOTS),
+        && array_column($blueprint['slots'], 'role') === [
+            ...array_keys(ThemePackageBlueprint::REQUIRED_SLOTS), 'theme_decorations', 'lighting_overlays',
+        ]
+        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 7,
         $id . ' source manifest and data-only blueprint match the strict catalog contract');
     $publicAssets = ThemePackageBlueprint::assetCatalog($blueprint);
     $previewAssets = ThemePackageBlueprint::assetCatalog($blueprint, true);
@@ -87,7 +101,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && ThemeImagePolicy::inspect($background, 'background', 'assets/hero-background.png')['mime'] === 'image/png'
         && ThemeImagePolicy::inspect($cutout, 'creator_cutout', 'assets/demo-creator-cutout.png')['mime'] === 'image/png',
         $id . ' preserves exact staged artwork bytes and decoded image semantics');
-    $check(count($publicAssets) === 7 && count($previewAssets) === 11
+    $check(count($publicAssets) === 9 && count($previewAssets) === 13
         && ($publicAssets['hero_background']['path'] ?? null) === 'assets/hero-background.png'
         && !isset($publicAssets['hero_cutout_primary'], $publicAssets['demo-hero_cutout_primary'])
         && ($previewAssets['demo-hero_cutout_primary']['path'] ?? null) === 'assets/demo-creator-cutout.png'
@@ -107,7 +121,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $withoutCutoutFiles = ['theme.json' => $withoutCutoutBytes] + $files;
     $removed = ThemePackageBlueprint::decode($withoutCutoutBytes, $manifest, $withoutCutoutFiles);
     $check(ThemePackageBlueprint::assetCatalog($removed) === $publicAssets
-        && count(ThemePackageBlueprint::assetCatalog($removed, true)) === 7,
+        && count(ThemePackageBlueprint::assetCatalog($removed, true)) === 9,
         $id . ' demo cutout removal preserves every coherent background logical asset');
     $check(is_string($css) && is_string($sourcePackCss) && hash_equals($sourcePackCss, $css)
         && strlen($css) > 500
@@ -152,7 +166,7 @@ $check($progress['total'] === 4 && $progress['replaced'] === 1 && $progress['dem
     'creator onboarding distinguishes preview-only demo art, empty slots and uploaded replacements');
 
 $market = ProfessionalThemeCatalog::marketplace([
-    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.2.0', 'enabled' => true, 'blocked' => []],
+    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.3.0', 'enabled' => true, 'blocked' => []],
     ['id' => 'red-velvet', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.0.0', 'enabled' => false, 'blocked' => ['Edition mismatch']],
     ['id' => 'unrelated', 'type' => 'module', 'enabled' => true, 'blocked' => []],
 ], 'lite');
@@ -251,9 +265,7 @@ $check(true, 'bounded local CSS declarations accepted');
 
 $sourceManifest = json_decode((string)file_get_contents($root . '/themes/midnight-luxury/manifest.json'), true, 16, JSON_THROW_ON_ERROR);
 $sourceBlueprint = json_decode((string)file_get_contents($root . '/themes/midnight-luxury/payload/theme.json'), true, 32, JSON_THROW_ON_ERROR);
-$sourceFiles = ['theme.json' => '', 'assets/theme.css' => '.theme{color:white}',
-    'assets/hero-background.png' => (string)file_get_contents($root . '/themes/midnight-luxury/payload/assets/hero-background.png'),
-    'assets/demo-creator-cutout.png' => (string)file_get_contents($root . '/themes/midnight-luxury/payload/assets/demo-creator-cutout.png')];
+$sourceFiles = $payloadFiles($root . '/themes/midnight-luxury/payload');
 $decodeMutation = static function (array $value, array $manifest = []) use ($sourceManifest, $sourceFiles): void {
     $bytes = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     ThemePackageBlueprint::decode($bytes, $manifest === [] ? $sourceManifest : $manifest,

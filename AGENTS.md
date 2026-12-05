@@ -18,7 +18,7 @@ Public membership presentation is an explicit manager-published m43 snapshot of 
 
 ## Current beta.12 six Theme Blueprint v2 publisher-source boundary — 2026-12-05
 
-The six stable Professional Theme source directories declare version `1.2.0` v2 compositions while retaining the exact existing people-free background and transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
+The six stable Professional Theme source directories declare version `1.3.0` v2 compositions with independent people-free environment/overlay assets and the original transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
 
 ---
 
@@ -690,5 +690,11 @@ Marketplace customization actions require a matching freshly reverified publishe
 ## Current signed installed theme-preview boundary — 2026-12-05
 
 Optional `theme_catalog.previews` may name only desktop, tablet, mobile and backgrounds-only local inert images. Preserve exact path/digest equality with the signed file descriptors, decoded image checks during admission and every installed-generation verification, manager authentication, fixed non-path routes, same-origin private no-store delivery and the legacy catalog fallback. Never resolve previews from the unsigned `themes/` source tree, accept URLs/private Design Studio media, infer purchase/entitlement, or bypass signed activation/publication. The six source packs remain unsigned publisher inputs and all commercial gates remain open.
+
+---
+
+## Current beta.12 separated artwork provenance boundary — 2026-12-05
+
+Version `1.3.0` source packs must keep hero/section/gallery/membership environments, transparent theme decoration, transparent lighting and demo creator cutouts as independent signed files. Preserve exact image coverage in `assets/provenance.json`, output/source SHA-256, bounded generation metadata, transformation allowlist, and the people-free/cutout/demo invariants during both archive admission and every installed-generation recheck. Provenance is authenticated publisher self-declaration only: keep current packs `publisher_review_required` with `commercial_approval=false` until external rights review, authorized offline signing, installed screenshots and real-host acceptance complete. Never treat generated prompts, repository inclusion or a valid provenance record as a license, public-release authority or commercial gate closure.
 
 ---

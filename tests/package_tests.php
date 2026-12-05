@@ -982,15 +982,19 @@ try {
     $blueprintManifest=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/manifest.json'),true,16,JSON_THROW_ON_ERROR);
     $blueprintManifest['minimum_core_version']='0.1.0';
     $blueprintZip=$fixtureDir.'/midnight-luxury-blueprint.zip';
-    $blueprintBytes=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/theme.json');
-    $sourceBackground=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/hero-background.png');
-    $sourceDemoCutout=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/demo-creator-cutout.png');
-    packageFixture($blueprintZip,$blueprintManifest,[
-        'assets/theme.css'=>(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/theme.css'),
-        'assets/hero-background.png'=>$sourceBackground,
-        'assets/demo-creator-cutout.png'=>$sourceDemoCutout,
-        'theme.json'=>$blueprintBytes,
-    ],$privateKey);
+    $blueprintPayload=[];
+    $blueprintPayloadRoot=dirname(__DIR__).'/themes/midnight-luxury/payload';
+    $blueprintPrefix=str_replace('\\','/',(string)realpath($blueprintPayloadRoot)).'/';
+    $blueprintIterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($blueprintPayloadRoot,FilesystemIterator::SKIP_DOTS));
+    foreach($blueprintIterator as $file){
+        if(!$file->isFile()||$file->isLink())throw new RuntimeException('Unsafe source theme fixture path.');
+        $real=str_replace('\\','/',(string)$file->getRealPath());
+        $blueprintPayload[substr($real,strlen($blueprintPrefix))]=(string)file_get_contents($file->getPathname());
+    }
+    $blueprintBytes=$blueprintPayload['theme.json'];
+    $sourceBackground=$blueprintPayload['assets/hero-background.png'];
+    $sourceDemoCutout=$blueprintPayload['assets/demo-creator-cutout.png'];
+    packageFixture($blueprintZip,$blueprintManifest,$blueprintPayload,$privateKey);
     $store->install($blueprintZip,'lite',$caps);
     verifyPackageTest('Explicit signed theme blueprint passes archive and installed-generation verification',
         $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v2'
@@ -1024,6 +1028,7 @@ try {
     $assetManifest['publisher']='example-author';
     $assetManifest['theme_blueprint']['asset_mode']='packaged';
     $assetManifest['required_capabilities']=['fileinfo','image_normalization'];
+    unset($assetManifest['asset_provenance']);
     $assetBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
     $opaquePng=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',true);
     $alphaPng=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==',true);
@@ -1098,12 +1103,9 @@ try {
     $invalidBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
     $invalidBlueprint['slots'][1]['responsive']['mobile']['scale']=301;
     $invalidBlueprintZip=$fixtureDir.'/invalid-signed-blueprint.zip';
-    packageFixture($invalidBlueprintZip,$blueprintManifest,[
-        'assets/theme.css'=>'.theme{color:white}',
-        'assets/hero-background.png'=>$sourceBackground,
-        'assets/demo-creator-cutout.png'=>$sourceDemoCutout,
-        'theme.json'=>json_encode($invalidBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
-    ],$privateKey);
+    $invalidBlueprintPayload=$blueprintPayload;
+    $invalidBlueprintPayload['theme.json']=json_encode($invalidBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+    packageFixture($invalidBlueprintZip,$blueprintManifest,$invalidBlueprintPayload,$privateKey);
     expectRefusal('Authentically signed but structurally invalid blueprint is rejected by package admission',
         fn()=> $verifier->inspect($invalidBlueprintZip));
     $reorderedThemeManifest=$themeManifest;

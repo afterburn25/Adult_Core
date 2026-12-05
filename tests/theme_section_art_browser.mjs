@@ -430,7 +430,7 @@ try{
                 label+' '+route.path+' signed core composition with persisted legacy class');
             check(JSON.stringify(facts.sectionMap)===JSON.stringify(route.sections),label+' '+route.path+' exact signed section-art map');
             check(JSON.stringify(facts.globalRoles)===JSON.stringify(route.globals),
-                label+' '+route.path+' exact core-allowed global creator overlays');
+                label+' '+route.path+' exact core-allowed global layers');
             check(Object.entries(facts.loading).every(([section,images])=>images.every(image=>
                 image.decoding==='async'&&(section==='lead'
                     ?image.loading==='eager'&&image.priority==='high'

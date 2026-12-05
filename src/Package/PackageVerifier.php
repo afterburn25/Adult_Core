@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Package;
 
 use AdultCore\Module\ModuleCompatibility;
+use AdultCore\Theme\ThemeAssetProvenance;
 use AdultCore\Theme\ThemePackageMetadata;
 use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemeCssPolicy;
@@ -92,8 +93,9 @@ final class PackageVerifier
                 throw new RuntimeException('Theme package lacks its signed CSS entrypoint.');
             }
             ThemeCssPolicy::validate($files['assets/theme.css']);
-            ThemePackageBlueprint::validatePackage($manifest, $files);
+            $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
             ThemePackageMetadata::validatePackage($manifest, $files);
+            ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint);
         }
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
@@ -166,6 +168,10 @@ final class PackageVerifier
         $blueprint = ThemePackageBlueprint::declaration($data);
         if ($blueprint !== null && !isset($paths[ThemePackageBlueprint::PATH])) {
             throw new RuntimeException('Declared signed theme blueprint is absent from the file manifest.');
+        }
+        $provenance = ThemeAssetProvenance::declaration($data);
+        if ($provenance !== null && !isset($paths[ThemeAssetProvenance::PATH])) {
+            throw new RuntimeException('Declared signed theme asset provenance is absent from the file manifest.');
         }
         // No user-uploaded key can implicitly become trusted; administrators provision
         // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
@@ -272,6 +278,7 @@ final class PackageVerifier
             ThemeCssPolicy::validate($css);
             $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
             ThemePackageMetadata::validatePackage($manifest, $files);
+            ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint);
         }
         return ['manifest' => $manifest, 'blueprint' => $blueprint, 'files' => $files,
             'generation_id' => hash('sha256', $raw . "\0" . $sig)];

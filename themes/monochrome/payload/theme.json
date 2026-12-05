@@ -72,7 +72,9 @@
                 "gallery_banner_background",
                 "membership_banner_background",
                 "callout_cutout",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -123,7 +125,9 @@
             "slots": [
                 "gallery_banner_background",
                 "gallery_preview_backgrounds",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -174,7 +178,9 @@
             "slots": [
                 "section_backgrounds",
                 "callout_cutout",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -214,7 +220,9 @@
             "slots": [
                 "about_cutout",
                 "section_backgrounds",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -265,7 +273,9 @@
             "slots": [
                 "section_backgrounds",
                 "callout_cutout",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -320,7 +330,9 @@
             "slots": [
                 "membership_banner_background",
                 "membership_banner_backgrounds",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -389,7 +401,9 @@
             ],
             "slots": [
                 "section_backgrounds",
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         },
         {
@@ -461,7 +475,9 @@
                 }
             ],
             "slots": [
-                "footer_background_optional"
+                "footer_background_optional",
+                "theme_decorations",
+                "lighting_overlays"
             ]
         }
     ],
@@ -644,7 +660,7 @@
             "type": "background",
             "assets": [
                 {
-                    "path": "assets/hero-background.png",
+                    "path": "assets/backgrounds/section-v1.webp",
                     "demo": false,
                     "public_default": true
                 }
@@ -689,7 +705,7 @@
             "type": "background",
             "assets": [
                 {
-                    "path": "assets/hero-background.png",
+                    "path": "assets/backgrounds/gallery-preview-v1.webp",
                     "demo": false,
                     "public_default": true
                 }
@@ -734,7 +750,7 @@
             "type": "background",
             "assets": [
                 {
-                    "path": "assets/hero-background.png",
+                    "path": "assets/backgrounds/membership-v1.webp",
                     "demo": false,
                     "public_default": true
                 }
@@ -778,7 +794,7 @@
             "role": "gallery_banner_background",
             "type": "background",
             "asset": {
-                "path": "assets/hero-background.png",
+                "path": "assets/backgrounds/gallery-preview-v1.webp",
                 "demo": false,
                 "public_default": true
             },
@@ -821,7 +837,7 @@
             "role": "membership_banner_background",
             "type": "background",
             "asset": {
-                "path": "assets/hero-background.png",
+                "path": "assets/backgrounds/membership-v1.webp",
                 "demo": false,
                 "public_default": true
             },
@@ -907,13 +923,103 @@
             "role": "footer_background_optional",
             "type": "background",
             "asset": {
-                "path": "assets/hero-background.png",
+                "path": "assets/backgrounds/section-v1.webp",
                 "demo": false,
                 "public_default": true
             },
             "layer": {
                 "z_index": -20,
                 "locked": true
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "theme_decorations",
+            "role": "theme_decorations",
+            "type": "background",
+            "assets": [
+                {
+                    "path": "assets/overlays/grunge-collage-frame-v1.webp",
+                    "demo": false,
+                    "public_default": true
+                }
+            ],
+            "layer": {
+                "z_index": 5,
+                "locked": false
+            },
+            "responsive": {
+                "desktop": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "tablet": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                },
+                "mobile": {
+                    "x": 50,
+                    "y": 50,
+                    "scale": 100,
+                    "alignment": "center",
+                    "visible": true
+                }
+            },
+            "effects": {
+                "shadow": "none",
+                "glow": "none",
+                "outline": "none",
+                "opacity": 100
+            }
+        },
+        {
+            "id": "lighting_overlays",
+            "role": "lighting_overlays",
+            "type": "background",
+            "assets": [
+                {
+                    "path": "assets/overlays/lighting-v1.webp",
+                    "demo": false,
+                    "public_default": true
+                }
+            ],
+            "layer": {
+                "z_index": 10,
+                "locked": false
             },
             "responsive": {
                 "desktop": {
