@@ -184,7 +184,10 @@ def main():
             check("beta.7 administrator settings permission works", status == 200 and "ABCD-EF12-3456-7890" not in body)
             moderator, moderator_jar = login(origin, "moderator@example.test", "strong-example-moderator-password")
             status, _ = request(moderator, origin, "/admin")
-            check("beta.7 moderator lacks dashboard authority", status == 403)
+            check("beta.7 moderator is routed away from the owner dashboard", status == 302)
+            status, body = request(moderator, origin, "/admin/moderation")
+            check("beta.7 moderator reaches only the bounded moderation workspace",
+                  status == 200 and "Content moderation" in body)
             status, _ = request(moderator, origin, "/admin/license")
             check("beta.7 moderator lacks site settings authority", status == 403)
             stop_server(server)
@@ -214,6 +217,11 @@ def main():
                   and "Signed beta.7 upgrade fixture" in body)
             status, body = request(owner, origin, "/admin/tiers?view=wizard")
             check("beta.11 membership planning route is installed", status == 200 and "membership" in body.lower())
+            status, _ = request(moderator, origin, "/admin")
+            check("moderator remains routed away from the owner dashboard after upgrade", status == 302)
+            status, body = request(moderator, origin, "/admin/moderation")
+            check("moderator retains bounded moderation access after upgrade",
+                  status == 200 and "Content moderation" in body)
             status, _ = request(moderator, origin, "/admin/license")
             check("moderator remains denied after upgrade", status == 403)
             status, _ = request(anonymous, origin, "/admin")
