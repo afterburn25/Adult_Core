@@ -27,6 +27,21 @@ final class ThemePublicPresentation
         'legal_safety' => ['footer_background_optional'],
     ];
 
+    /**
+     * V2 section artwork is authorized only by the section's signed asset_key.
+     * These creator-only roles are the deliberate exception: the core layout
+     * owns them as page-level overlays so a cutout can remain independent from
+     * the environment selected by a section. Package demo assets still fail
+     * the public-default filter, and a publisher cannot add roles to this map.
+     *
+     * @var array<string,list<string>>
+     */
+    private const V2_GLOBAL_CREATOR_ROLES = [
+        'home' => ['hero_cutout_primary', 'hero_cutout_secondary'],
+        'videos' => ['callout_cutout'],
+        'updates' => ['callout_cutout'],
+    ];
+
     /** @var array<string,string> */
     private const LEGAL_ENTRY_PAGES = [
         'privacy' => 'legal_safety',
@@ -156,13 +171,21 @@ final class ThemePublicPresentation
         foreach (($blueprint['slots'] ?? []) as $slot) {
             if (is_array($slot) && is_string($slot['role'] ?? null)) $slots[$slot['role']] = $slot;
         }
-        $pageRoles = self::PAGE_ROLES[$pageId];
+        $pageRoles = $isV2 ? [] : self::PAGE_ROLES[$pageId];
+        $v2GlobalRoles = [];
         if ($isV2) {
             foreach (($blueprintPage['sections'] ?? []) as $section) {
                 $role = is_array($section) ? ($section['asset_key'] ?? null) : null;
                 if (is_string($role) && in_array($role, $page['slots'] ?? [], true)
                     && !in_array($role, $pageRoles, true)) {
                     $pageRoles[] = $role;
+                }
+            }
+            foreach (self::V2_GLOBAL_CREATOR_ROLES[$pageId] ?? [] as $role) {
+                if (in_array($role, $page['slots'] ?? [], true)
+                    && !in_array($role, $pageRoles, true)) {
+                    $pageRoles[] = $role;
+                    $v2GlobalRoles[] = $role;
                 }
             }
         }
@@ -187,7 +210,7 @@ final class ThemePublicPresentation
                         ['kind' => 'package', 'logical_key' => $key]);
                 }
             }
-            if ($resolved === []) {
+            if ($resolved === [] && !in_array($role, $v2GlobalRoles, true)) {
                 foreach (self::defaultPackageKeys($role, $catalog) as $key) {
                     $resolved[] = self::assignment($role, $slot, null,
                         ['kind' => 'package', 'logical_key' => $key]);

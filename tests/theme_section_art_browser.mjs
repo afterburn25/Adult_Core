@@ -137,8 +137,7 @@ try{
             };})()`,label+' '+route.path+' facts');
             check(facts.status&&facts.schema==='v2'&&facts.page&&facts.coreCss,label+' '+route.path+' signed core composition');
             check(JSON.stringify(facts.sectionMap)===JSON.stringify(route.sections),label+' '+route.path+' exact signed section-art map');
-            const sectionRoles=Object.values(route.sections).flat();
-            check(!facts.globalRoles.some(role=>sectionRoles.includes(role)),label+' '+route.path+' no section role leaked into global scene');
+            check(facts.globalRoles.length===0,label+' '+route.path+' no unselected role leaked into global scene');
             check(Object.entries(facts.loading).every(([section,images])=>images.every(image=>
                 image.decoding==='async'&&(section==='lead'
                     ?image.loading==='eager'&&image.priority==='high'

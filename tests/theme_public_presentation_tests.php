@@ -27,7 +27,7 @@ $directions=[
     'cyber-afterdark'=>['Velvet Cinema','cinema','marquee','screening','reel','ticket','credits','cinema-stack'],
 ];
 $pageRoles=['home'=>'hero_background','galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
-    'about'=>'section_backgrounds','updates'=>'section_backgrounds','membership'=>'membership_banner_background',
+    'about'=>'about_cutout','updates'=>'section_backgrounds','membership'=>'membership_banner_background',
     'contact'=>'section_backgrounds','legal_safety'=>'footer_background_optional'];
 $signatures=[];
 foreach ($layouts as $themeId=>$layout) {
@@ -52,11 +52,14 @@ foreach ($layouts as $themeId=>$layout) {
         $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
         $html=Layout::site('Published title','Owner published body',[],'Fixture Site',$pageId==='home',
             ['theme_public_presentation'=>$page],false,$pageId);
+        $roles=array_column($page['assignments'],'role');
+        $signedArt=$pageId==='about'
+            ?(!in_array($role,$roles,true)&&str_contains($html,'data-theme-asset-key="about_cutout"'))
+            :(in_array($role,$roles,true)&&str_starts_with($page['assignments'][0]['source']['logical_key'],$role));
         $check($page!==null&&$page['page_id']===$pageId&&$page['route_id']===$pageId
-            &&in_array($role,array_column($page['assignments'],'role'),true)
-            &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role)
+            &&$signedArt
             &&count(array_filter($page['assignments'],static fn(array $item):bool=>$item['type']==='creator_cutout'))===0,
-            $themeId.' '.$pageId.' keeps its signed background and never auto-publishes a demo cutout');
+            $themeId.' '.$pageId.' honors its signed section art and never auto-publishes a demo cutout');
         $check(str_contains($html,'theme-family-'.$family)&&str_contains($html,'theme-nav-'.$navigation)
             &&str_contains($html,'theme-cards-'.$cards)&&str_contains($html,'theme-footer-'.$footer)
             &&str_contains($html,'theme-responsive-'.$responsive)
@@ -84,6 +87,19 @@ $check($fallback!==null&&$fallback['theme']['family']==='foundation'
 
 $themeId='midnight-luxury';
 $blueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
+$autoCutoutBlueprint=$blueprint;
+foreach ($autoCutoutBlueprint['slots'] as &$autoSlot) {
+    if (($autoSlot['role']??null)==='hero_cutout_primary') {
+        $autoSlot['asset']['demo']=false;
+        $autoSlot['asset']['public_default']=true;
+    }
+}
+unset($autoSlot);
+$autoCutout=ThemePublicPresentation::compose($themeId,$autoCutoutBlueprint,'home',null,
+    static fn(int $id):bool=>false);
+$check($autoCutout!==null
+    &&!in_array('hero_cutout_primary',array_column($autoCutout['assignments'],'role'),true),
+    'v2 global creator overlays require an immutable publication assignment even if package metadata marks a cutout public-default');
 $responsive=[];
 foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
     $responsive[$breakpoint]=['x'=>$breakpoint==='mobile'?60:25,'y'=>48,'scale'=>$breakpoint==='mobile'?70:110,
@@ -151,6 +167,39 @@ $sectionRevokedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
 $check(!str_contains($sectionRevokedHtml,'/theme-public-asset/gallery_preview_backgrounds/52')
     &&str_contains($sectionRevokedHtml,'src="/theme-asset/gallery_preview_backgrounds-1"'),
     'public_ok revocation removes local section artwork and retains signed environment fallback');
+$aboutCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'about_cutout'=>[['source'=>['kind'=>'design','asset_id'=>61],
+        'responsive'=>$responsive,'effects'=>$effects]],
+    'section_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>62],
+        'responsive'=>$responsive,'effects'=>$effects]],
+]];
+$aboutPresentation=ThemePublicPresentation::compose($themeId,$blueprint,'about',$aboutCustomization,
+    static fn(int $id):bool=>in_array($id,[61,62],true));
+$aboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$aboutPresentation],false,'about');
+$check($aboutPresentation!==null
+    &&array_column($aboutPresentation['assignments'],'role')===['about_cutout']
+    &&str_contains($aboutHtml,'data-theme-section-art="lead"')
+    &&str_contains($aboutHtml,'src="/theme-public-asset/about_cutout/61"')
+    &&!str_contains($aboutHtml,'/theme-public-asset/section_backgrounds/62')
+    &&!str_contains($aboutHtml,'theme-public-scene'),
+    'v2 refuses an unselected legacy page role instead of leaking it into the global scene');
+$v1Blueprint=$blueprint;
+$v1Blueprint['schema']='adult-core-theme-blueprint-v1';
+foreach ($v1Blueprint['pages'] as &$v1Page) {
+    unset($v1Page['profile'],$v1Page['sections']);
+}
+unset($v1Page);
+$v1About=ThemePublicPresentation::compose($themeId,$v1Blueprint,'about',null,
+    static fn(int $id):bool=>false);
+$v1AboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$v1About],false,'about');
+$check($v1About!==null
+    &&in_array('section_backgrounds',array_column($v1About['assignments'],'role'),true)
+    &&str_contains($v1AboutHtml,'theme-public-scene')
+    &&str_contains($v1AboutHtml,'data-theme-role="section_backgrounds"')
+    &&!str_contains($v1AboutHtml,'data-theme-section-art='),
+    'v1 retains its legacy page-role global scene without v2 section wrappers');
 $coreCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
 $componentCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/theme-public-components.css');
 $check(str_contains($html,'theme-effect-shadow-soft')&&str_contains($html,'theme-effect-glow-strong')
@@ -196,14 +245,23 @@ $check(ThemePublicPresentation::compose($themeId,$blueprint,'signin',null,static
     'credential and authenticated member shells remain outside publisher theme rendering');
 
 $pageBackgrounds=['galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
-    'about'=>'section_backgrounds','updates'=>'section_backgrounds',
-    'membership'=>'membership_banner_background','contact'=>'section_backgrounds'];
+    'updates'=>'section_backgrounds','membership'=>'membership_banner_background','contact'=>'section_backgrounds'];
 foreach ($pageBackgrounds as $pageId=>$role) {
     $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
     $check($page!==null&&in_array($role,array_column($page['assignments'],'role'),true)
         &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role),
         $pageId.' receives its exact signed page-specific public background without a creator cutout');
 }
+$aboutWithoutCutout=ThemePublicPresentation::compose($themeId,$blueprint,'about',null,
+    static fn(int $id):bool=>false);
+$aboutWithoutCutoutHtml=Layout::site('About','Owner biography',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$aboutWithoutCutout],false,'about');
+$check($aboutWithoutCutout!==null&&$aboutWithoutCutout['assignments']===[]
+    &&str_contains($aboutWithoutCutoutHtml,'data-theme-asset-key="about_cutout"')
+    &&str_contains($aboutWithoutCutoutHtml,'Owner biography')
+    &&!str_contains($aboutWithoutCutoutHtml,'theme-public-scene')
+    &&!str_contains($aboutWithoutCutoutHtml,'data-theme-section-art='),
+    'demo-only About art falls back to usable owner content without a cross-role background');
 $memberHtml=Layout::member('Sign in','<form></form>');
 $check(!str_contains($memberHtml,'/theme.css')&&!str_contains($memberHtml,'/theme-public.css')
     &&!str_contains($memberHtml,'professional-theme'),

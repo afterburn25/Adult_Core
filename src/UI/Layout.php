@@ -126,7 +126,7 @@ final class Layout
                 $layers.=$image.' alt="" aria-hidden="true">';
             }
         }
-        if ($layers===''&&$sectionArt===[]) return $empty;
+        if ($layers===''&&$sectionArt===[]&&($composition['schema']??null)!=='v2') return $empty;
         return [
             'classes'=>' professional-theme theme-package-'.$theme.' theme-page-'.$page
                 .' theme-entry-'.str_replace('_','-',$route).' theme-layout-'.$layout

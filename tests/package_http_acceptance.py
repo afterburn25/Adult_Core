@@ -728,7 +728,7 @@ def exercise_packages(root, port, opener, req, ensure):
                    and f'theme-page-{page_id}' in inner_html
                    and 'href="/assets/theme-public-components.css"' in inner_html
                    and actual_sections == sections
-                   and not any(role in section_roles for role in global_roles)
+                   and global_roles == []
                    and 'demo-creator-cutout' not in inner_html
                    and '/members/library/' not in inner_html and '$9.99' not in inner_html)
         code, inner_list = req('/admin/pages')

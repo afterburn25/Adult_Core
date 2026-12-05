@@ -1,6 +1,6 @@
 ## Unreleased — signed Theme Blueprint v2
 
-- Bound each verified v2 section `asset_key` to an exact core-owned section-art container while preserving the v1 global-scene DOM, package signature/hash provenance, public-default filtering and exact-role local-asset authorization.
+- Bound each verified v2 section `asset_key` to an exact core-owned section-art container, refused unselected legacy page roles in the v2 global scene, and retained only a closed set of explicitly published creator overlays while preserving the v1 global-scene DOM, package signature/hash provenance, public-default filtering and exact-role local-asset authorization.
 - Added a separate responsive core stylesheet with six fixed contrast-aware surfaces and eager-hero/lazy-below-fold loading, plus installed HTTP/database/Chromium acceptance for exact section maps, `public_ok` revocation, Galleries, Videos, About, Updates, Membership, Contact and legal/safety aliases; demo cutouts, remote URLs, fabricated prices and private-media routes remain excluded.
 - Converted all six Professional Theme publisher source packs to version `1.2.0` v2 documents with distinct profiles and ordered core-component selections across all eight public page identities.
 - Preserved the exact people-free background and transparent demo-cutout bytes; demo assets remain authenticated-preview-only and protected sign-in/member pages remain sectionless.
