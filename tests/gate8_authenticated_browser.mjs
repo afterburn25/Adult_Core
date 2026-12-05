@@ -483,11 +483,17 @@ try {
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
-            check(facts.galleryDefaults.length>=2&&facts.galleryDefaults[0].index==='0'
-                &&facts.galleryDefaults[0].source==='design'&&facts.galleryDefaults[1].index==='1'
-                &&facts.galleryDefaults[1].source==='none'
-                &&facts.galleryDefaults[1].fallback.includes('gallery_preview_backgrounds-2'),
-                width+'px signed list defaults retain distinct override/fallback controls '+JSON.stringify(facts.galleryDefaults));
+            check(facts.galleryDefaults.length===3
+                &&facts.galleryDefaults[0].index==='0'&&facts.galleryDefaults[0].source==='none'
+                &&new URL(facts.galleryDefaults[0].fallback,input.origin).pathname
+                    ==='/admin/design/theme-slots/package-asset/gallery_preview_backgrounds-1'
+                &&facts.galleryDefaults[1].index==='1'&&facts.galleryDefaults[1].source==='none'
+                &&new URL(facts.galleryDefaults[1].fallback,input.origin).pathname
+                    ==='/admin/design/theme-slots/package-asset/gallery_preview_backgrounds-2'
+                &&facts.galleryDefaults[2].index==='2'&&facts.galleryDefaults[2].source==='none'
+                &&facts.galleryDefaults[2].fallback==='',
+                width+'px signed list defaults retain two distinct stable controls and one empty append control '
+                    +JSON.stringify(facts.galleryDefaults));
             check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
                 width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
             check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
