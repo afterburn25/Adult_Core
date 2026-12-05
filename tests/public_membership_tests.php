@@ -52,6 +52,25 @@ $check(str_contains($themed,'data-theme-schema="v2"')
     &&substr_count($themed,'data-public-membership-options')===1
     &&str_contains($themed,'Founders &lt;Circle&gt;'),
     'Blueprint v2 owner-content receives the same core-owned data component');
+$v1=$blueprint;$v1['schema']='adult-core-theme-blueprint-v1';
+foreach($v1['pages'] as &$v1Page){unset($v1Page['profile'],$v1Page['sections']);}unset($v1Page);
+$v1Presentation=ThemePublicPresentation::compose('midnight-luxury',$v1,'membership',null,static fn(int $id):bool=>false);
+$v1Themed=Layout::site('Membership','Owner-published v1 body',[],'Fixture Site',false,[
+    'theme_public_presentation'=>$v1Presentation,
+    'public_membership_names'=>['Night & Day','Founders <Circle>'],
+],false,'membership');
+$check(str_contains($v1Themed,'data-theme-schema="v1"')
+    &&substr_count($v1Themed,'data-public-membership-options')===1
+    &&strpos($v1Themed,'Night &amp; Day')<strpos($v1Themed,'Founders &lt;Circle&gt;')
+    &&!str_contains($v1Themed,'Night & Day')&&!str_contains($v1Themed,'Founders <Circle>'),
+    'actual Blueprint v1 membership composition renders one escaped ordered core snapshot');
+$v1AboutPresentation=ThemePublicPresentation::compose('midnight-luxury',$v1,'about',null,static fn(int $id):bool=>false);
+$v1About=Layout::site('About','Owner-published v1 body',[],'Fixture Site',false,[
+    'theme_public_presentation'=>$v1AboutPresentation,
+    'public_membership_names'=>['Must remain scoped'],
+],false,'about');
+$check(!str_contains($v1About,'data-public-membership-options')&&!str_contains($v1About,'Must remain scoped'),
+    'Blueprint v1 membership data remains route-scoped');
 $blueprintSource=(string)file_get_contents($root.'/src/Theme/ThemeBlueprintV2.php');
 $check(!str_contains($blueprintSource,'public_membership')
     &&!str_contains($blueprintSource,'membership_tiers'),
@@ -64,6 +83,21 @@ $check(str_contains($repository,"SELECT id FROM ac_membership_tiers WHERE is_act
     &&str_contains($repository,'publishedNames')
     &&!str_contains($repository,'TierPlanDrafts')&&!str_contains($repository,'ac_content'),
     'public reader rechecks only tier eligibility and never reads plan or private content metadata');
+$tupleCheck=new ReflectionMethod(PublicMembership::class,'assertPublicationTuple');
+foreach([
+    ['revision'=>'2','published_revision'=>null,'published_json'=>'[{"id":1,"name":"Unsafe"}]','published_at'=>null],
+    ['revision'=>'2','published_revision'=>'2','published_json'=>'[{"id":1,"name":"Unsafe"}]','published_at'=>null],
+    ['revision'=>'2','published_revision'=>'3','published_json'=>'[{"id":1,"name":"Unsafe"}]','published_at'=>'2030-01-01 00:00:00'],
+] as $malformedTuple){
+    try{$tupleCheck->invoke(null,$malformedTuple);throw new RuntimeException('accepted');}
+    catch(ReflectionException $e){throw $e;}
+    catch(RuntimeException $e){$check($e->getMessage()!=='accepted','malformed publication tuple fails closed before public decode');}
+}
+$tupleCheck->invoke(null,[
+    'revision'=>'3','published_revision'=>'2','published_json'=>'[{"id":1,"name":"Safe"}]',
+    'published_at'=>'2030-01-01 00:00:00',
+]);
+$check(true,'coherent retained publication tuple remains readable after a later private draft revision');
 $check(str_contains($controller,'PublicMembership::PUBLISH_CONFIRMATION')
     &&str_contains($controller,'PublicMembership::UNPUBLISH_CONFIRMATION')
     &&str_contains($repository,"PUBLISH_CONFIRMATION='PUBLISH MEMBERSHIP NAMES'")

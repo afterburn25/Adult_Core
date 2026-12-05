@@ -120,10 +120,25 @@ final class PublicMembership
     /** @return array<string,mixed> */
     private function row(bool $lock):array
     {
-        $q=$this->pdo->query('SELECT revision,draft_json,published_revision,published_json FROM ac_public_membership WHERE id=1'.($lock?' FOR UPDATE':''));
+        $q=$this->pdo->query('SELECT revision,draft_json,published_revision,published_json,published_at FROM ac_public_membership WHERE id=1'.($lock?' FOR UPDATE':''));
         $row=$q->fetch(PDO::FETCH_ASSOC);
         if(!is_array($row))throw new RuntimeException('Public membership record is unavailable.');
+        self::assertPublicationTuple($row);
         return $row;
+    }
+
+    /** @param array<string,mixed> $row */
+    private static function assertPublicationTuple(array $row):void
+    {
+        $revision=$row['revision']??null;$publishedRevision=$row['published_revision']??null;
+        $json=$row['published_json']??null;$publishedAt=$row['published_at']??null;
+        if($publishedRevision===null&&$json===null&&$publishedAt===null)return;
+        if(!is_scalar($revision)||preg_match('/^(?:0|[1-9][0-9]*)$/D',(string)$revision)!==1
+            ||!is_scalar($publishedRevision)||preg_match('/^[1-9][0-9]*$/D',(string)$publishedRevision)!==1
+            ||(int)$publishedRevision>(int)$revision||!is_string($json)||$json===''
+            ||!is_string($publishedAt)||preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D',$publishedAt)!==1){
+            throw new RuntimeException('Published membership snapshot is invalid.');
+        }
     }
 
     /** @return list<array{id:int,name:string,is_active:int}> */

@@ -28,7 +28,11 @@ final class PublicMembershipSchema
             published_json TEXT NULL,
             updated_at DATETIME NOT NULL,
             published_at DATETIME NULL,
-            CONSTRAINT public_membership_singleton CHECK (id=1)
+            CONSTRAINT public_membership_singleton CHECK (id=1),
+            CONSTRAINT public_membership_publication_tuple CHECK (
+                (published_revision IS NULL AND published_json IS NULL AND published_at IS NULL)
+                OR (published_revision IS NOT NULL AND published_json IS NOT NULL AND published_at IS NOT NULL)
+            )
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $pdo->exec("INSERT IGNORE INTO ac_public_membership
             (id,revision,draft_json,published_revision,published_json,updated_at,published_at)
@@ -103,10 +107,21 @@ final class PublicMembershipSchema
             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_public_membership'
               AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='id' AND NON_UNIQUE=0");
         if((int)$q->fetchColumn()!==1)throw new RuntimeException('Public membership primary key is invalid.');
-        $row=$pdo->query('SELECT id,revision,draft_json FROM ac_public_membership WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+        $q=$pdo->query("SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+            WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='ac_public_membership'
+              AND CONSTRAINT_NAME='public_membership_publication_tuple' AND CONSTRAINT_TYPE='CHECK'");
+        if((int)$q->fetchColumn()!==1)throw new RuntimeException('Public membership publication constraint is invalid.');
+        $row=$pdo->query('SELECT id,revision,draft_json,published_revision,published_json,published_at FROM ac_public_membership WHERE id=1')
+            ->fetch(PDO::FETCH_ASSOC);
         if(!is_array($row)||(int)$row['id']!==1||(int)$row['revision']<0||!is_string($row['draft_json'])) {
             throw new RuntimeException('Public membership singleton is invalid.');
         }
+        $emptyPublication=$row['published_revision']===null&&$row['published_json']===null&&$row['published_at']===null;
+        $completePublication=preg_match('/^[1-9][0-9]*$/D',(string)$row['published_revision'])===1
+            &&(int)$row['published_revision']<=(int)$row['revision']
+            &&is_string($row['published_json'])&&$row['published_json']!==''
+            &&is_string($row['published_at'])&&$row['published_at']!=='';
+        if(!$emptyPublication&&!$completePublication)throw new RuntimeException('Public membership publication tuple is invalid.');
         if((int)$pdo->query('SELECT COUNT(*) FROM ac_public_membership')->fetchColumn()!==1){
             throw new RuntimeException('Public membership singleton is invalid.');
         }

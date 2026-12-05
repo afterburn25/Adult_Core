@@ -51,6 +51,12 @@ try{
     $check(PublicMembershipSchema::installed($pdo)
         &&(int)$pdo->query('SELECT COUNT(*) FROM ac_public_membership')->fetchColumn()===1,
         'm43 applies idempotently to an existing Lite membership catalog');
+    try{
+        $pdo->exec("UPDATE ac_public_membership SET published_json='[{\"id\":1,\"name\":\"Unsafe\"}]' WHERE id=1");
+        throw new RuntimeException('accepted');
+    }catch(PDOException){$check(true,'database constraint rejects a partial public publication tuple');}
+    $check($pdo->query('SELECT published_json FROM ac_public_membership WHERE id=1')->fetchColumn()===null,
+        'rejected malformed publication leaves the truthful empty tuple intact');
     $publication=new PublicMembership($pdo);
     try{$publication->saveDraft($moderator,0,[$founders]);throw new RuntimeException('accepted');}
     catch(RuntimeException $e){$check($e->getMessage()!=='accepted','restricted moderator cannot manage public membership');}
