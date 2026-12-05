@@ -1,3 +1,11 @@
+## Decision: demo creator artwork is signed preview data, never a public default — 2026-12-04
+
+The six publisher source packs reuse a single people-free environment image across every required background role, so removing or replacing a creator never damages the theme scene and duplicate binary copies are unnecessary. Creator examples remain separate transparent PNGs. Their asset references are exact signed objects with `demo=true` and `public_default=false`; they resolve only to fixed `demo-<role>` keys in authenticated administrator preview and are omitted from the active public catalog. A demo reference on a background or any `demo=true, public_default=true` combination fails closed.
+
+Stable package IDs remain unchanged so installed registry and site-local customization ownership survive the display-name/version update. The checked-in directories are unsigned publisher source, not package authority. This decision adds no automatic publication, renderer, upload UI, signing or release authority and closes no commercial gate.
+
+---
+
 ## Decision: theme customization is stable-ID private state with immutable publication snapshots — 2026-12-04
 
 Package updates must not overwrite site-local composition, and design-asset replacement must not be confused with package ownership. Theme customization is therefore keyed by the signed package's stable theme ID and each assignment retains an exact `package` path or site-local `design` asset ID. `none` is an input instruction that canonicalizes to omission, so removal does not create a tombstone or delete either source.
@@ -12,7 +20,7 @@ Theme image delivery uses logical slot keys derived only from a freshly reverifi
 
 Legacy signed CSS themes remain valid only because absence of a `theme_blueprint` declaration continues to mean CSS-only behavior. A theme that opts in must bind the fixed `payload/theme.json` path and schema in its signed manifest; carrying undeclared blueprint bytes or declaring a missing file fails. The package verifier validates the same strict object during ZIP admission and installed-generation checks, so activation, preview and runtime eligibility cannot rely on a one-time upload decision.
 
-The v1 schema accepts only fixed page/layout, slot/role/type, responsive transform, z-order, visibility and effect fields. It contains no HTML, JavaScript, SQL, route, URL, template or free-form styling surface. Asset references are local signed `assets/` paths; creator cutouts are PNG/WebP and backgrounds are PNG/JPEG/WebP. Unknown keys and enums fail closed. The six source packs temporarily use a publisher/ID-restricted `contract-only-empty` declaration so null assets cannot be mistaken for packaged artwork. This is architecture scaffolding, not an editor, renderer, persistence model or completed theme.
+The v1 schema accepts only fixed page/layout, slot/role/type, responsive transform, z-order, visibility and effect fields. It contains no HTML, JavaScript, SQL, route, URL, template or free-form styling surface. Asset references are either legacy local signed paths or exact signed objects containing only local path, demo status and public-default status; creator cutouts are PNG/WebP and backgrounds are PNG/JPEG/WebP. Unknown keys and enums fail closed. The source packs now use packaged object references, but remain unsigned source rather than completed installable themes.
 
 ---
 

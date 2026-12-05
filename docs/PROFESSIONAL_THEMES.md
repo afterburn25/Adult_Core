@@ -1,25 +1,40 @@
 # Professional Themes and Marketplace — beta.9 development
 
-## Beta.12 blueprint and safe-artwork boundary increments
+## Beta.12 source-artwork increment
 
 Each of the six source manifests now explicitly declares a signed `payload/theme.json` v1 blueprint. The contract fixes all required page IDs, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.
 
-Artwork-bearing packages now also pass strict decoded MIME/dimension checks, with actual transparency required for creator cutouts. The active runtime exposes only fixed logical keys from a freshly reverified installed generation at `/theme-asset/<logical-key>`; manager preview uses `/admin/theme-preview-asset/<logical-key>?id=<package-id>`. Neither route accepts a package path. These six checked-in blueprints deliberately remain `contract-only-empty`, contain no artwork and therefore resolve no route content. They must not be sold, signed or described as completed themes on that basis. A later packaged-artwork milestone must change the mode to `packaged`, supply independently signed people-free backgrounds, and keep creator cutouts optional/removable. No renderer, Design Studio persistence/UI or release package is part of this increment.
+Artwork-bearing packages pass strict decoded MIME/dimension checks, with actual transparency required for creator cutouts. The active runtime exposes only fixed logical keys from a freshly reverified installed generation at `/theme-asset/<logical-key>`; manager preview uses `/admin/theme-preview-asset/<logical-key>?id=<package-id>`. Neither route accepts a package path.
 
-The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) increment now supplies m40 draft/history/publication storage against this vocabulary. It still supplies no editor UI, asset route, renderer, artwork, activation, signature or release package.
+The six checked-in blueprints now use `packaged` mode and exact object references. One people-free environment PNG per theme is reused across the background roles without duplicating bytes. One separate transparent, non-explicit creator PNG is referenced by cutout roles as `demo=true, public_default=false`. Public active-theme catalogs omit those demo references; authenticated administrator preview exposes them only under fixed keys such as `demo-hero_cutout_primary`. Removing every cutout reference leaves the background catalog unchanged. The checked-in directories are still unsigned publisher source and are not installable until separately signed.
 
-This increment adds six responsive, image-free theme directions to the authenticated **Add-ons and themes** workspace:
+The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) increment supplies m40 draft/history/publication storage against this vocabulary. This source-artwork increment adds no renderer, upload/editor UI, new persistence, automatic publication, signing key or release package.
+
+The six source packs retain their original stable IDs for installed-state and customization compatibility while adopting the approved display names:
 
 | Package ID | Direction | Access label | Desktop layout | Mobile layout | Compatibility |
 |---|---|---|---|---|---|
-| `midnight-luxury` | Midnight Luxury | Premium | Editorial split | Stacked editorial | Lite / Pro, core 0.8.6+ |
-| `neon-nights` | Neon Nights | Free | Neon stage | Stacked stage | Lite / Pro, core 0.8.6+ |
-| `red-velvet` | Red Velvet | Premium | Cinema panel | Stacked panel | Lite / Pro, core 0.8.6+ |
-| `pink-obsession` | Pink Obsession | Free | Playful grid | Stacked cards | Lite / Pro, core 0.8.6+ |
-| `monochrome` | Monochrome | Free | Gallery grid | Stacked gallery | Lite / Pro, core 0.8.6+ |
-| `cyber-afterdark` | Cyber Afterdark | Premium | Asymmetric console | Stacked console | Lite / Pro, core 0.8.6+ |
+| `midnight-luxury` | Midnight Temptation | Premium | Editorial split | Stacked editorial | Lite / Pro, core 0.8.6+ |
+| `neon-nights` | Neon After Hours | Free | Neon stage | Stacked stage | Lite / Pro, core 0.8.6+ |
+| `red-velvet` | Red Room | Premium | Cinema panel | Stacked panel | Lite / Pro, core 0.8.6+ |
+| `pink-obsession` | Private Obsession | Free | Playful grid | Stacked cards | Lite / Pro, core 0.8.6+ |
+| `monochrome` | Beautiful Chaos | Free | Gallery grid | Stacked gallery | Lite / Pro, core 0.8.6+ |
+| `cyber-afterdark` | Velvet Cinema | Premium | Asymmetric console | Stacked console | Lite / Pro, core 0.8.6+ |
 
-The cards and full-page desktop/mobile previews are release-bound discovery material. They do not install, purchase, select or activate anything. The source packs contain CSS and JSON only; they contain no model photography, external fonts, trackers, templates, PHP or JavaScript. An exact runtime preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both copies to remain byte-identical.
+The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Source packs contain CSS, JSON and the two inert PNGs listed below; they contain no external fonts, trackers, templates, PHP or JavaScript. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
+
+## Exact artwork inventory
+
+Every image is below the per-file 4 MiB boundary and each source payload remains below 8 MiB. Backgrounds decode as 1672x941 opaque PNG; demo cutouts decode as 1024x1536 PNG with actual alpha. The hashes bind the byte-for-byte staged source:
+
+| Stable ID | `hero-background.png` SHA-256 | `demo-creator-cutout.png` SHA-256 |
+|---|---|---|
+| `midnight-luxury` | `fef57713b4fadfd071e10814fcdb1b6078c0ffa6feb2fb25ddce428195b4801b` | `53f6d26b0dcd7407220398163b9d0e197e80f8c0733e4d31313502f54c18ba56` |
+| `red-velvet` | `1efa45f7d7cae1f2bf67460b48f009932d7beb201e70d56e98bbba852270f2c1` | `241da28b433d00dc5f1f14717bd2533d652f90c0bbc9dd397b972bd9e9629802` |
+| `neon-nights` | `3cc04feccbd5b1da9681814e56e6091837d2ae4248c9405304abd6db297dcb32` | `7d1ffece3eac2d29d6503a0cf71e603152fbe84f27f858630a2bdabbf68812a5` |
+| `pink-obsession` | `1b8a01f397c84c80865610a65ecc750092abf18d792a7139d5b0f4d3fdc46a8d` | `18c1ed9680021f86fb54abd190cef858da3bdb4b21dcbd60e21c40e86401d96f` |
+| `monochrome` | `7218520b8f868cfb1c3be1fb36143f4cb0df2e5b0768ba8e736c2931779fac50` | `5d4cc228425b9df69e9ae4ae0b9db530eaab0f3eae9824e6150d294525c1b52a` |
+| `cyber-afterdark` | `caa678f86fe4c4450cd9c18a8045b04f414811066a04ca9692cdd22b50629c2e` | `3faec52655c0b85c22d833abce21c7045202dab81524d30f7f2bfae3f1da0ac6` |
 
 ## Build and install a real signed theme
 
@@ -30,7 +45,7 @@ php scripts/build-signed-package.php \
   themes/midnight-luxury/manifest.json \
   themes/midnight-luxury/payload \
   /secure/offline/adult-core-studio-private.pem \
-  /secure/output/midnight-luxury-1.0.0.zip
+  /secure/output/midnight-luxury-1.1.0.zip
 ```
 
 Never put that private key in this repository, a release ZIP, GitHub Actions, or the installed site. The site owner installs only the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.
@@ -40,7 +55,7 @@ No pre-signed theme packages or publisher public key are committed in this devel
 ## Activation, update and rollback
 
 - Activation re-verifies publisher trust, every signed byte, edition, core version, capabilities and dependencies. Selecting one theme disables the prior theme in the private package registry.
-- Theme selection changes only signed CSS state. Existing Design Studio text, private/public layout snapshots, navigation, color/typography records and decorative asset records remain in their current database/storage locations.
+- Theme selection changes only the selected signed package presentation state. Existing Design Studio text, private/public layout snapshots, navigation, color/typography records and decorative asset records remain in their current database/storage locations.
 - A signed update requires the current theme to be disabled and must retain ID, publisher and product identity. The previous signed generation is retained privately.
 - **Restore previous signed version** verifies both generations and restores the older bytes while leaving the theme disabled. The administrator must explicitly preview and activate it again.
 - A source-pack catalog card never bypasses these package operations. A package with a colliding ID but another publisher is shown as needing attention.

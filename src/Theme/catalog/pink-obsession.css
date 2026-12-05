@@ -1,4 +1,4 @@
-/* Pink Obsession — data-only Adult Core theme. */
+/* Private Obsession — data-only Adult Core theme. */
 .public-site .site-frame{background:radial-gradient(circle at 10% 20%,#ff5db13d,transparent 30%),radial-gradient(circle at 90% 70%,#9631a23b,transparent 30%),#190a17}.public-site .site-header{background:#230d20dc;border-bottom-color:#ff5db15c}
 .public-site .site-hero-grid{grid-template-columns:minmax(0,.88fr) minmax(380px,1.12fr);gap:44px;min-height:620px}.public-site .site-hero-content{padding:50px 0}.public-site .site-hero h1{font-size:clamp(50px,6.7vw,92px);line-height:.95;letter-spacing:-.065em}.public-site .hero-kicker{color:#ff88c7}.public-site .site-copy{color:#e1bdd3}
 .public-site .hero-art{transform:rotate(2deg)}.public-site .art-glass{width:68%;border-radius:32px;border-color:#ff8dcc77;background:linear-gradient(145deg,#ff5db140,#5b174ce8);box-shadow:40px 44px 0 #ffd3ea17,-38px -34px 0 #9631a226}.public-site .art-orbit{border-color:#ff5db166;border-radius:28px}

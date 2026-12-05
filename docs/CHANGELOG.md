@@ -1,3 +1,12 @@
+## 2026-12-04 — Professional Theme source artwork
+
+- Preserved the six stable package IDs while updating their display names to Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema and advancing source-pack versions to `1.1.0`.
+- Copied twelve verified PNGs byte-for-byte into the unsigned source packs: one people-free environment and one transparent non-explicit demo creator cutout per theme. Blueprints reuse the environment across background roles without duplicating bytes.
+- Extended signed asset references with exact `demo` and `public_default` booleans. Demo creator cutouts receive fixed administrator-preview keys and are absent from the public active catalog; invalid public demo/background combinations fail closed.
+- Added exact SHA-256, decoded MIME/alpha, package-size, public/preview isolation, removal/background-integrity and release-inventory coverage. Added no renderer, upload/editor UI, new persistence, signing key, release archive or gate closure.
+
+---
+
 ## 2026-12-04 — private theme customization persistence
 
 - Added append-only m40 storage for stable-theme private drafts, thirty-revision history and byte-immutable publication snapshots with optimistic revision checks.

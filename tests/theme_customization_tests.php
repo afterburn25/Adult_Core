@@ -42,6 +42,15 @@ $check(array_keys($decoded['slots'])===['hero_background','hero_cutout_primary']
 $check(ThemeCustomization::designAssetIds($decoded)===[7],'design source identity remains a stable local asset ID');
 $check(ThemeCustomization::decode(ThemeCustomization::encode($decoded),'neon-nights',$blueprint)===$decoded,
     'canonical theme customization round trips deterministically');
+$objectBlueprint=$blueprint;
+foreach ($objectBlueprint['slots'] as &$slot) {
+    if (($slot['role']??null)==='hero_background') {
+        $slot['asset']=['path'=>'assets/hero.webp','demo'=>false,'public_default'=>true];
+    }
+}
+unset($slot);
+$check(ThemeCustomization::decode($input,'neon-nights',$objectBlueprint)===$decoded,
+    'signed object asset references retain package customization compatibility');
 $reject(static fn()=>ThemeCustomization::decode($input,'different-theme',$blueprint),
     'theme identity cannot be moved to another theme');
 $bad=$input;$bad['theme_id']='UPPER';

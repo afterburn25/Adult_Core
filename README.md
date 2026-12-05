@@ -1,3 +1,11 @@
+## Professional Theme source artwork — beta.12 development
+
+The six stable Professional Theme source-pack IDs now carry their approved display names and one people-free environment PNG plus one transparent, non-explicit demo creator cutout each. Version `1.1.0` blueprints reuse the environment asset across the required background roles without duplicating bytes. Demo cutouts are explicitly signed metadata with `demo=true` and `public_default=false`: authenticated administrator preview may address their fixed `demo-<role>` logical keys, while the active public theme-asset route omits them completely.
+
+These are unsigned publisher source packs, not downloadable signed themes and not completed public websites. This increment adds no renderer, upload/editor UI, new persistence, signature, release archive, installed screenshot or real-host acceptance. Existing CSS-only themes remain compatible, source IDs are unchanged for installed/state ownership, and all ten commercial gates remain open. Exact source hashes and operator boundaries are in [Professional Themes](docs/PROFESSIONAL_THEMES.md).
+
+---
+
 ## Private theme customization persistence — beta.12 development
 
 Adult Core now has a strict private domain/repository foundation for update-safe theme customization drafts, thirty-revision history and immutable publication snapshots. Additive `m40_theme_customization_persistence_v1` keys site-local state by stable signed theme ID; accepts only the eleven `ThemePackageBlueprint` roles and their cardinality; separates signed-package references from local design-asset IDs; and bounds desktop/tablet/mobile transforms, visibility, layer and fixed effects. A `none` source means assignment removal and never deletes asset bytes.
@@ -8,9 +16,9 @@ This milestone adds no editor UI, public asset route, public renderer, theme act
 
 ## Professional Theme blueprint contract — beta.12 development
 
-The signed data-only theme format now has an explicit opt-in `payload/theme.json` contract and a narrow artwork-delivery boundary. Opted-in image bytes are decoded during admission and every installed-generation recheck; backgrounds accept PNG/JPEG/WebP, while creator cutouts accept PNG/WebP only and must contain actual transparent pixels. The active public route and authenticated administrator preview resolve fixed logical slot keys from that freshly verified signed blueprint, never caller-supplied filesystem paths, and return GET/HEAD responses with exact MIME, length, bounded caching and `nosniff`. Existing CSS-only themes and the six asset-empty contract scaffolds expose no image route content.
+The signed data-only theme format has an explicit opt-in `payload/theme.json` contract and a narrow artwork-delivery boundary. Opted-in image bytes are decoded during admission and every installed-generation recheck; backgrounds accept PNG/JPEG/WebP, while creator cutouts accept PNG/WebP only and must contain actual transparent pixels. The active public route and authenticated administrator preview resolve fixed logical slot keys from that freshly verified signed blueprint, never caller-supplied filesystem paths, and return GET/HEAD responses with exact MIME, length, bounded caching and `nosniff`. Existing CSS-only themes and asset-empty compatibility scaffolds expose no image route content.
 
-The six repository source packs opt in as `contract-only-empty`: their slot assets are intentionally null/empty and this exception is restricted to the release-bound `adult-core-studio` IDs. This milestone adds no artwork, public asset route, renderer, editor UI, persistence, signing key or signed theme release and does not make those packs commercially functional. All ten commercial gates remain open.
+The six repository source packs now use `packaged` blueprints with signed-object references. Public-default environment references use normal logical keys; preview-only demo cutout references use fixed `demo-<role>` keys and are absent from the active public catalog. The source packs remain unsigned and this milestone adds no renderer, editor UI, signing key or signed theme release. All ten commercial gates remain open.
 
 ---
 
@@ -60,7 +68,7 @@ Authorized staff now have a dedicated read-only `/admin/content` library for bou
 
 ## Professional Themes and Marketplace — beta.9 development
 
-The authenticated package workspace now presents six genuinely distinct, responsive, image-free theme directions: Midnight Luxury, Neon Nights, Red Velvet, Pink Obsession, Monochrome and Cyber Afterdark. Each card exposes version/core/edition compatibility, Free/Premium catalog state, desktop/mobile layout metadata and a full non-active preview. Real activation and rollback still require separately delivered publisher-signed ZIP bytes and the existing private package lifecycle; the catalog cannot install or authorize a theme. Saved Design Studio content and customization records are not replaced by theme selection. Theme CSS now fails closed on imports, URLs and legacy executable constructs. See [Professional Themes](docs/PROFESSIONAL_THEMES.md).
+The authenticated package workspace presents six distinct responsive directions under stable package IDs: Midnight Temptation, Neon After Hours, Red Room, Private Obsession, Beautiful Chaos and Velvet Cinema. Each source pack now includes verified environment and preview-only demo-cutout bytes, while real activation and rollback still require a separately delivered publisher-signed ZIP and the existing private package lifecycle. The catalog cannot install or authorize a theme, and demo cutouts cannot become a public default. See [Professional Themes](docs/PROFESSIONAL_THEMES.md).
 
 No signed marketplace downloads, live theme checkout, premium entitlement, real-host evidence or beta.9 release package exists yet. All ten commercial gates remain open.
 

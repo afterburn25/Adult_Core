@@ -179,8 +179,14 @@ final class ThemeCustomization
             $assets=[];
             if ($required['cardinality']==='list') {
                 if (!is_array($slot['assets']??null)||!array_is_list($slot['assets'])) throw new RuntimeException('Theme blueprint slot assets are invalid.');
-                foreach ($slot['assets'] as $asset) if (is_string($asset)) {$assets[]=$asset;self::assertPackageAsset($asset,$required['type']);} else throw new RuntimeException('Theme blueprint slot assets are invalid.');
-            } elseif (is_string($slot['asset']??null)) {$assets[]=$slot['asset'];self::assertPackageAsset($slot['asset'],$required['type']);}
+                foreach ($slot['assets'] as $value) {
+                    $asset=ThemePackageBlueprint::assetReference($value);
+                    if ($asset===null) throw new RuntimeException('Theme blueprint slot assets are invalid.');
+                    $assets[]=$asset['path'];self::assertPackageAsset($asset['path'],$required['type']);
+                }
+            } elseif (($asset=ThemePackageBlueprint::assetReference($slot['asset']??null))!==null) {
+                $assets[]=$asset['path'];self::assertPackageAsset($asset['path'],$required['type']);
+            }
             elseif (($slot['asset']??null)!==null) throw new RuntimeException('Theme blueprint slot asset is invalid.');
             if (count($assets)>8||count(array_unique($assets))!==count($assets)) {
                 throw new RuntimeException('Theme blueprint slot assets are invalid.');

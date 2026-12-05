@@ -1,4 +1,4 @@
-/* Red Velvet — data-only Adult Core theme. */
+/* Red Room — data-only Adult Core theme. */
 .public-site .site-frame{background:linear-gradient(110deg,#120607,#23090d 50%,#100405);color:#f3dfd1}.public-site .site-header{background:#120607eb;border-bottom:3px double #b9273e88}
 .public-site .site-hero{padding-top:54px;padding-bottom:54px}.public-site .site-hero-grid{grid-template-columns:minmax(340px,.85fr) minmax(0,1.15fr);gap:0;border:1px solid #b9273e66;background:#1b080b;box-shadow:0 32px 90px #0008;min-height:560px}
 .public-site .site-hero-content{padding:clamp(40px,6vw,82px)}.public-site .site-hero h1{font-family:Georgia,serif;font-size:clamp(48px,6.2vw,86px);font-weight:500;color:#f3dfd1}.public-site .hero-kicker{color:#df7b89}.public-site .site-copy{color:#cdb3aa}

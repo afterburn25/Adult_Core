@@ -1,20 +1,20 @@
 {
   "id": "midnight-luxury",
-  "name": "Midnight Luxury",
+  "name": "Midnight Temptation",
   "type": "theme",
   "publisher": "adult-core-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_core_version": "0.8.6",
   "editions": ["lite", "pro"],
-  "required_capabilities": [],
+  "required_capabilities": ["fileinfo", "image_normalization"],
   "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
   "theme_catalog": {
-    "description": "Refined midnight editorial with champagne accents and a generous split presentation.",
+    "description": "Luxury black, champagne gold and deep velvet red with an intimate VIP editorial presentation.",
     "access": "premium",
     "desktop_layout": "editorial-split",
     "mobile_layout": "stacked-editorial",
-    "palette": ["#080A10", "#161B28", "#E2C18B", "#F7F1E7"],
-    "features": ["Editorial split hero", "Champagne call to action", "Quiet luxury spacing"]
+    "palette": ["#070609", "#42121D", "#D8B56A", "#F7EEDC"],
+    "features": ["VIP editorial hero", "Champagne call to action", "Velvet-red atmosphere"]
   }
 }

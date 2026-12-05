@@ -1,4 +1,4 @@
-/* Cyber Afterdark — data-only Adult Core theme. */
+/* Velvet Cinema — data-only Adult Core theme. */
 .public-site .site-frame{background:linear-gradient(#38e8e10d 1px,transparent 1px),linear-gradient(90deg,#38e8e10d 1px,transparent 1px),radial-gradient(circle at 65% 24%,#b7ff351c,transparent 26%),#050a0c;background-size:36px 36px,36px 36px,auto,auto}.public-site .site-header{background:#050a0cef;border-bottom:1px solid #38e8e16b}
 .public-site .site-hero-grid{grid-template-columns:minmax(420px,1.18fr) minmax(300px,.82fr);gap:3vw;min-height:620px}.public-site .site-hero-content{padding:55px 0}.public-site .site-hero h1{font-size:clamp(48px,6.6vw,88px);font-weight:750;line-height:.93;letter-spacing:-.055em;text-transform:uppercase}.public-site .hero-kicker{color:#b7ff35}.public-site .site-copy{max-width:650px;color:#a9c4c5}
 .public-site .hero-art{clip-path:polygon(12% 0,100% 0,100% 88%,88% 100%,0 100%,0 12%);border:1px solid #38e8e14f;background:#10212666}.public-site .art-glass{border-radius:0;border-color:#b7ff3570;background:#071114e6;box-shadow:16px -16px 0 #38e8e115,-16px 16px 0 #b7ff3515}.public-site .art-orbit{border-style:dashed;border-color:#38e8e155}
