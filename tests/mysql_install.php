@@ -4992,12 +4992,6 @@ PHP;
     }finally{
         // Clean only synthetic source and private stage entries owned by this test.
         if(is_file($root.'/VERSION'))unlink($root.'/VERSION');
-        foreach(['src/Support/Autoload.php','src/Database/release-schema-contract.json'] as $item){
-            if(is_file($root.'/'.$item))unlink($root.'/'.$item);
-        }
-        foreach(['src/Support','src/Database','src'] as $item){
-            if(is_dir($root.'/'.$item))rmdir($root.'/'.$item);
-        }
         $removeSignedFixture=static function(string $path)use(&$removeSignedFixture):void{
             if(is_link($path)||is_file($path)){@chmod($path,0600);unlink($path);return;}
             if(!is_dir($path))return;
@@ -5007,6 +5001,11 @@ PHP;
             }
             rmdir($path);
         };
+        // Candidate rehearsal may stage any registry-declared migration source,
+        // including newly appended files. This temporary install root owns the
+        // complete synthetic src tree, so remove it recursively instead of
+        // maintaining a stale per-migration cleanup list.
+        $removeSignedFixture($root.'/src');
         $removeSignedFixture($signedDbTmp);
     }
 
@@ -5244,6 +5243,7 @@ PHP;
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch tables created by this test. The database is explicitly disposable.
+    $pdo->exec('DROP TABLE IF EXISTS ac_public_membership');
     $pdo->exec('DROP TABLE IF EXISTS ac_content_schedules');
     $pdo->exec('DROP TABLE IF EXISTS ac_theme_customization_history');
     $pdo->exec('DROP TABLE IF EXISTS ac_theme_customizations');
