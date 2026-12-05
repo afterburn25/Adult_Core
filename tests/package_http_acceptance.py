@@ -739,7 +739,9 @@ def exercise_packages(root, port, opener, req, ensure):
         code, private_canvas_css = req(
             '/admin/design/theme-slots/canvas.css?theme=midnight-luxury&page=home')
         ensure('Installed private canvas CSS is generated only from canonical slot controls',
-               code == 200 and '[data-theme-role="hero_background"]' in private_canvas_css
+               code == 200
+               and re.search(r'\.theme-public-layer\[data-theme-layer="hero_background-[0-9]+"\]\{',
+                             private_canvas_css) is not None
                and '<style' not in private_canvas_css and 'url(http' not in private_canvas_css)
         code, _ = req('/admin/design/theme-slots?theme=midnight-luxury&page=signin')
         ensure('Private Design Studio rejects pages outside its closed public-page enum', code == 422)
