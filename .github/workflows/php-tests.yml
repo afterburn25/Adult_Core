@@ -41,6 +41,13 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r -d '' f; do php -l "$f"; done < <(find src install public tests scripts -type f -name '*.php' -print0)
+      - name: Beta.7 to beta.11 installed-upgrade harness syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n .github/scripts/fetch-beta7-beta11-assets.sh
+          python3 -m py_compile tests/beta11_installed_upgrade_acceptance.py
+          node --check tests/beta11_upgrade_browser_acceptance.mjs
       - name: Unit and installation-gate tests
         run: php tests/run.php
       - name: Optional member viewing-history privacy boundaries

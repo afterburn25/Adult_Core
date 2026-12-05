@@ -10,6 +10,12 @@ Branch `feat/beta12-private-viewing-history` follows merged m37 at exact main `0
 
 ---
 
+## Beta.7 → beta.11 installed-upgrade acceptance workstream — 2026-12-04
+
+The schema-neutral acceptance branch adds an owner-gated workflow for the preserved beta.7 draft (`469574322`) and exact beta.11 draft (`469747742`). It pins all 32 asset IDs/sizes/digests, verifies both signed release sets before executing package code, installs beta.7 into disposable MySQL, applies beta.7 schema through authenticated CSRF-protected HTTP, and consumes the verified beta.11 upgrade bytes with the existing signed operation plan on a stopped disposable installation. It then checks exact runtime state, DB/private-file persistence, administrator/moderator/anonymous authorization and a real Chromium administrator dashboard. It neither rebuilds releases nor changes schema, and all readiness/real-host/rollback-complete claims remain false. Full evidence requires review/merge because unpublished-draft access needs an owner-dispatched default-branch workflow with `contents: write`; do not weaken that boundary to make PR execution automatic.
+
+---
+
 ## 1.0.0-beta.11 release-preparation handoff — 2026-12-04
 
 Branch `release/beta11-private-staging` starts at exact merged main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`. It advances `VERSION` and the owner-only private workflow to beta.11 and binds consolidated release/install/beta.7-upgrade documents into the source inventory and signed release set. The feature PRs have merged and their exact heads passed Linux, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive rendering and S3 protocol checks. Qualify this release branch with fresh Actions and review, merge only the exact accepted head, then dispatch only from the resulting exact main commit. Keep the GitHub release draft unpublished; no commercial gate is closed.

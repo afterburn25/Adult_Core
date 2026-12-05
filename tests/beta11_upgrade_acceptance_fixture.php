@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+use AdultCore\Installer\InstallService;
+use AdultCore\Licensing\CajunWebClient;
+use AdultCore\Release\ExecutableSourceRollback;
+use AdultCore\Release\SourceArchive;
+use AdultCore\Release\SourceRollbackReadiness;
+use AdultCore\Release\SourceStage;
+use AdultCore\Release\SourceTransitionRehearsal;
+use AdultCore\Release\SourceUpdatePreflight;
+use AdultCore\Release\UpgradeArchive;
+
+if (PHP_SAPI !== 'cli'
+    || getenv('AC_TEST_DB_CONFIRM') !== 'YES_THIS_IS_A_DISPOSABLE_DATABASE'
+    || getenv('AC_TEST_DB_HOST') !== '127.0.0.1'
+    || getenv('AC_TEST_DB_NAME') !== 'adultcore_ci') {
+    throw new RuntimeException('The beta.11 upgrade fixture requires the explicit disposable CI database.');
+}
+
+$action = $argv[1] ?? '';
+$root = $argv[2] ?? '';
+if (!in_array($action, ['install', 'seed', 'snapshot', 'transition', 'cleanup'], true)
+    || !is_dir($root) || is_link($root)) {
+    throw new RuntimeException('Invalid beta.11 upgrade acceptance action or root.');
+}
+
+$pdo = new PDO(
+    'mysql:host=127.0.0.1;port=' . (int)(getenv('AC_TEST_DB_PORT') ?: 3306)
+        . ';dbname=adultcore_ci;charset=utf8mb4',
+    (string)getenv('AC_TEST_DB_USER'),
+    (string)getenv('AC_TEST_DB_PASSWORD'),
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+);
+
+$read = static function (string $path, int $limit): string {
+    if (is_link($path) || !is_file($path)) throw new RuntimeException('Acceptance evidence file is missing.');
+    $size = filesize($path);
+    if (!is_int($size) || $size < 1 || $size > $limit) throw new RuntimeException('Acceptance evidence file has an unsafe size.');
+    $bytes = file_get_contents($path);
+    if (!is_string($bytes) || strlen($bytes) !== $size) throw new RuntimeException('Acceptance evidence file changed while reading.');
+    return $bytes;
+};
+$json = static function (array $value): void {
+    echo json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
+};
+
+if ($action === 'cleanup') {
+    $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()")
+        ->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($tables as $table) {
+        if (!is_string($table) || !preg_match('/^ac_[a-z0-9_]+$/D', $table)) {
+            throw new RuntimeException('Refusing cleanup because the disposable database contains an unknown table.');
+        }
+    }
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+    try {
+        foreach ($tables as $table) $pdo->exec('DROP TABLE `' . $table . '`');
+    } finally {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+    }
+    $json(['cleaned' => true, 'tables' => count($tables)]);
+    exit;
+}
+
+if ($action === 'install') {
+    require $root . '/src/Support/Autoload.php';
+    $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()")
+        ->fetchAll(PDO::FETCH_COLUMN);
+    if ($tables !== []) throw new RuntimeException('Disposable database must be empty before beta.7 installation.');
+    $calls = [];
+    $issuer = new CajunWebClient(static function (string $body) use (&$calls): array {
+        $request = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
+        $calls[] = $request['product_id'] ?? null;
+        $authorized = ($request['product_id'] ?? null) === 'SOFTWARE-ADULT-CORE-LITE'
+            && ($request['domain'] ?? null) === '127.0.0.1'
+            && ($request['license_key'] ?? null) === 'ABCD-EF12-3456-7890';
+        return ['status' => 200, 'body' => json_encode(['authorized' => $authorized], JSON_THROW_ON_ERROR)];
+    });
+    (new InstallService($root, $issuer))->install([
+        'license_key' => 'ABCD-EF12-3456-7890',
+        'license_domain' => '127.0.0.1',
+        'db_host' => '127.0.0.1',
+        'db_port' => (int)(getenv('AC_TEST_DB_PORT') ?: 3306),
+        'db_name' => 'adultcore_ci',
+        'db_user' => (string)getenv('AC_TEST_DB_USER'),
+        'db_password' => (string)getenv('AC_TEST_DB_PASSWORD'),
+        'site_name' => 'Signed beta.7 upgrade fixture',
+        'admin_email' => 'owner@example.test',
+        'admin_password' => 'strong-example-admin-password',
+    ]);
+    if ($calls !== array_keys(CajunWebClient::products())) {
+        throw new RuntimeException('Synthetic issuer was not exhaustively product-bound.');
+    }
+    $json(['installed' => true, 'version' => trim((string)file_get_contents($root . '/VERSION')),
+        'edition' => 'lite', 'issuer' => 'synthetic', 'production_ready' => false]);
+    exit;
+}
+
+if ($action === 'seed') {
+    $status = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_users' AND COLUMN_NAME='status'")->fetchColumn();
+    if ($status !== 1) throw new RuntimeException('Beta.7 additive browser setup was not completed.');
+    $insert = $pdo->prepare("INSERT INTO ac_users (email,password_hash,role,status,created_at)
+        VALUES ('moderator@example.test',?,'moderator','active',UTC_TIMESTAMP())");
+    $insert->execute([password_hash('strong-example-moderator-password', PASSWORD_DEFAULT)]);
+    $setting = $pdo->prepare('INSERT INTO ac_settings(setting_key,setting_value) VALUES (?,?)');
+    $setting->execute(['acceptance_beta7_persistence', 'preserve-this-value']);
+    $json(['seeded' => true]);
+    exit;
+}
+
+$snapshot = static function () use ($pdo, $root): array {
+    $users = $pdo->query('SELECT id,email,role,status,password_hash FROM ac_users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($users as &$user) {
+        $user['id'] = (int)$user['id'];
+        $user['password_hash_sha256'] = hash('sha256', (string)$user['password_hash']);
+        unset($user['password_hash']);
+    }
+    unset($user);
+    $settings = $pdo->query('SELECT setting_key,setting_value FROM ac_settings ORDER BY setting_key')->fetchAll(PDO::FETCH_ASSOC);
+    $migrations = $pdo->query('SELECT version FROM ac_schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
+    $files = [];
+    foreach (['config/app-key.php','config/database.php','config/license.php','storage/install-state.json','storage/license-cache.json'] as $relative) {
+        $path = $root . '/' . $relative;
+        if (is_file($path) && !is_link($path)) $files[$relative] = hash_file('sha256', $path);
+    }
+    $record = [
+        'edition' => (string)$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn(),
+        'users' => $users,
+        'settings' => $settings,
+        'migrations' => $migrations,
+        'private_file_sha256' => $files,
+    ];
+    $record['persistence_sha256'] = hash('sha256', json_encode($record, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    return $record;
+};
+
+if ($action === 'snapshot') {
+    $json($snapshot());
+    exit;
+}
+
+if (count($argv) !== 6) throw new RuntimeException('Transition requires beta.7, beta.11 and private work paths.');
+$beta7 = $argv[3];
+$beta11 = $argv[4];
+$private = $argv[5];
+if (!is_dir($beta7) || !is_dir($beta11) || !is_dir($private) || is_link($private)
+    || realpath($private) === '/' || (fileperms($private) & 0077) !== 0) {
+    throw new RuntimeException('Transition fixture paths are unsafe.');
+}
+require dirname(__DIR__) . '/src/Support/Autoload.php';
+
+$paths = static function (string $dir, string $version): array {
+    $base = $dir . '/adult-core-1.0.0-' . $version;
+    return [
+        'zip' => $base . '.zip', 'checksum' => $base . '.zip.sha256',
+        'manifest' => $base . '.manifest.json', 'signature' => $base . '.manifest.sig',
+        'upgrade' => $base . '-upgrade.zip', 'upgrade_checksum' => $base . '-upgrade.zip.sha256',
+        'upgrade_manifest' => $base . '-upgrade.manifest.json', 'upgrade_signature' => $base . '-upgrade.manifest.sig',
+        'matrix' => $base . '.release-matrix.json', 'set' => $base . '.release-set.json',
+        'set_signature' => $base . '.release-set.sig', 'key' => $base . '-STAGING-PUBLIC-KEY.pem',
+    ];
+};
+$old = $paths($beta7, 'beta.7');
+$new = $paths($beta11, 'beta.11');
+$oldKey = $read($old['key'], 8192);
+$newKey = $read($new['key'], 8192);
+if (!hash_equals($oldKey, $newKey)) throw new RuntimeException('Publisher verification key changed between releases.');
+
+$oldSet = json_decode($read($old['set'], 262144), true, 16, JSON_THROW_ON_ERROR);
+$newSet = json_decode($read($new['set'], 262144), true, 16, JSON_THROW_ON_ERROR);
+if (($oldSet['version'] ?? null) !== '1.0.0-beta.7'
+    || ($newSet['version'] ?? null) !== '1.0.0-beta.11'
+    || ($oldSet['gate_evidence']['open_gate_count'] ?? null) !== 10
+    || ($newSet['gate_evidence']['open_gate_count'] ?? null) !== 10
+    || ($oldSet['authorization']['owner_authorized'] ?? null) !== false
+    || ($newSet['authorization']['owner_authorized'] ?? null) !== false
+    || ($oldSet['authorization']['publication_authorized'] ?? null) !== false
+    || ($newSet['authorization']['publication_authorized'] ?? null) !== false) {
+    throw new RuntimeException('Signed release identities or gate status are unexpected.');
+}
+
+$oldManifest = $read($old['manifest'], 262144);
+$oldSignature = $read($old['signature'], 8192);
+$newManifest = $read($new['manifest'], 262144);
+$newSignature = $read($new['signature'], 8192);
+$oldStage = $private . '/beta7-source';
+$newStage = $private . '/beta11-source';
+SourceStage::prepare($root, $old['zip'], $oldManifest, $oldSignature, $oldKey, $oldStage);
+SourceStage::prepare($root, $new['zip'], $newManifest, $newSignature, $newKey, $newStage);
+
+$oldInventory = SourceArchive::verifiedInventory($old['zip'], $oldManifest, $oldSignature, $oldKey);
+$sourceInventory = SourceArchive::verifiedInventory($new['zip'], $newManifest, $newSignature, $newKey);
+$upgradeManifest = $read($new['upgrade_manifest'], 262144);
+$upgradeSignature = $read($new['upgrade_signature'], 8192);
+$upgradeInventory = UpgradeArchive::verifiedInventory($new['upgrade'], $upgradeManifest, $upgradeSignature, $newKey);
+UpgradeArchive::assertExactSourceSubset($sourceInventory, $upgradeInventory);
+if (($oldInventory['source_commit'] ?? null) !== ($oldSet['source_commit'] ?? null)
+    || ($sourceInventory['source_commit'] ?? null) !== ($newSet['source_commit'] ?? null)
+    || !hash_equals((string)$oldSet['artifacts']['source_install']['sha256'], (string)hash_file('sha256', $old['zip']))
+    || !hash_equals((string)$newSet['artifacts']['runtime_upgrade']['sha256'], (string)hash_file('sha256', $new['upgrade']))) {
+    throw new RuntimeException('Verified source/upgrade bytes differ from the preverified release-set identities.');
+}
+
+$upgradeStage = $private . '/beta11-upgrade-bytes';
+if (!mkdir($upgradeStage, 0700) || !chmod($upgradeStage, 0700)) throw new RuntimeException('Cannot create private upgrade stage.');
+$zip = new ZipArchive();
+if ($zip->open($new['upgrade'], ZipArchive::RDONLY) !== true) throw new RuntimeException('Cannot reopen signed upgrade.');
+try {
+    foreach ($upgradeInventory['files'] as $record) {
+        $target = $upgradeStage . '/' . $record['path'];
+        if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0700, true)) throw new RuntimeException('Cannot create upgrade stage path.');
+        chmod(dirname($target), 0700);
+        $input = $zip->getStream($record['path']);
+        $output = fopen($target, 'x+b');
+        if (!is_resource($input) || !is_resource($output)) throw new RuntimeException('Cannot stage signed upgrade entry.');
+        try {
+            chmod($target, 0600);
+            $hash = hash_init('sha256');
+            while (!feof($input)) {
+                $chunk = fread($input, 65536);
+                if (!is_string($chunk)) throw new RuntimeException('Signed upgrade entry became unreadable.');
+                if ($chunk !== '' && fwrite($output, $chunk) !== strlen($chunk)) throw new RuntimeException('Upgrade stage write failed.');
+                hash_update($hash, $chunk);
+            }
+            if (!hash_equals($record['sha256'], hash_final($hash))) throw new RuntimeException('Staged upgrade digest mismatch.');
+        } finally { fclose($input); fclose($output); }
+    }
+} finally { $zip->close(); }
+
+$preflight = SourceUpdatePreflight::inspect(
+    $root, $newStage, $old['zip'], $oldManifest, $oldSignature,
+    $new['zip'], $newManifest, $newSignature, $newKey, $pdo
+);
+$rollback = SourceRollbackReadiness::inspect(
+    $root, $oldStage, $newStage, $old['zip'], $oldManifest, $oldSignature,
+    $new['zip'], $newManifest, $newSignature, $newKey
+);
+$rehearsal = SourceTransitionRehearsal::inspect(
+    $root, $oldStage, $newStage, $old['zip'], $oldManifest, $oldSignature,
+    $new['zip'], $newManifest, $newSignature, $newKey
+);
+if ($preflight['ready_for_activation'] !== false || $rollback['rollback_implemented'] !== false
+    || $rehearsal['ready_for_activation'] !== false || $preflight['installed_database_migrations_checked'] !== true) {
+    throw new RuntimeException('Acceptance evidence attempted to elevate a production readiness flag.');
+}
+
+$observed = SourceUpdatePreflight::inspectInterrupted(
+    $root, $newStage, $old['zip'], $oldManifest, $oldSignature,
+    $new['zip'], $newManifest, $newSignature, $newKey
+);
+while ($observed['applied_operations_observed'] < $observed['planned_operations']) {
+    ExecutableSourceRollback::forwardOne(
+        $root, $upgradeStage, $oldInventory['files'], $sourceInventory['files'], $observed
+    );
+    $observed = SourceUpdatePreflight::inspectInterrupted(
+        $root, $newStage, $old['zip'], $oldManifest, $oldSignature,
+        $new['zip'], $newManifest, $newSignature, $newKey
+    );
+}
+if ($observed['observed_source_state'] !== 'candidate' || trim((string)file_get_contents($root . '/VERSION')) !== '1.0.0-beta.11') {
+    throw new RuntimeException('Disposable installed runtime did not reach the exact signed candidate.');
+}
+
+$json([
+    'schema' => 'adult-core-beta7-beta11-installed-upgrade-acceptance-v1',
+    'baseline_release_id' => 469574322,
+    'candidate_release_id' => 469747742,
+    'baseline_source_commit' => $oldSet['source_commit'],
+    'candidate_source_commit' => $newSet['source_commit'],
+    'baseline_zip_sha256' => $oldSet['artifacts']['source_install']['sha256'],
+    'candidate_upgrade_zip_sha256' => $newSet['artifacts']['runtime_upgrade']['sha256'],
+    'publisher_public_key_sha256' => $newSet['publisher_public_key_sha256'],
+    'transition_plan_sha256' => $preflight['transition_plan_sha256'],
+    'planned_operations' => $observed['planned_operations'],
+    'candidate_runtime_files' => $preflight['candidate_runtime_files'],
+    'installed_database_migrations_checked' => true,
+    'signed_database_contract_changed' => $preflight['declared_database_contract_changed'],
+    'rollback_material_verified' => $rollback['previous_source_stage_verified'],
+    'disposable_inverse_rehearsal_verified' => $rehearsal['baseline_source_restored'],
+    'exact_candidate_runtime_observed' => true,
+    'database_writers_quiesced' => false,
+    'external_workers_quiesced' => false,
+    'production_host_verified' => false,
+    'rollback_implemented' => false,
+    'ready_for_activation' => false,
+    'production_ready' => false,
+]);

@@ -30,6 +30,10 @@ These run without MySQL. With an explicitly disposable MySQL database, rerun `te
 
 # Adult Core tests
 
+## Preserved beta.7 to beta.11 installed upgrade
+
+The owner-gated manual workflow `.github/workflows/beta11-installed-upgrade-acceptance.yml` downloads the existing private draft assets by immutable numeric ID, verifies both signed release sets before executing package code, installs beta.7 into disposable MySQL, applies its authenticated HTTP setup, consumes the exact signed beta.11 runtime-upgrade bytes, and rechecks persistence and authorization over HTTP and Chromium. See `docs/BETA11_INSTALLED_UPGRADE_ACCEPTANCE.md`. This is not cPanel/VPS acceptance or production update/rollback readiness.
+
 From the repository root using PHP 8.3+:
 
 ```sh
