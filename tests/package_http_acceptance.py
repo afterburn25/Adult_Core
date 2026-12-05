@@ -368,7 +368,7 @@ def exercise_packages(root, port, opener, req, ensure):
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
                 'publisher': 'adult-core-studio', 'version': source_manifest['version'],
-                'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
+                'minimum_core_version': source_manifest['minimum_core_version'], 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
                 'theme_catalog': catalog,
                 'theme_blueprint': {'schema': f'theme-blueprint-v{blueprint_version}', 'path': 'theme.json',

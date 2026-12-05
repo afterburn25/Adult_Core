@@ -1,3 +1,11 @@
+## Professional Theme core-version compatibility — beta.12 development
+
+The signed-package compatibility authority now reports the shipped `1.0.0-beta.11` core version instead of the obsolete `0.1.0` bootstrap value. The six unmodified Professional Theme source manifests therefore satisfy their declared `0.8.6+` requirement on both Lite and Pro, while packages requiring stable `1.0.0` or newer still fail closed. Regression coverage keeps the compatibility constant equal to the packaged `VERSION` file and no longer rewrites source-manifest minimums in signed install/customization fixtures.
+
+This repairs local package eligibility only. The six source directories remain unsigned and commercially unapproved; authorized offline signing, licensed artwork, beta.12 packages, real hosting and all commercial gates remain open.
+
+---
+
 ## Signed installed theme preview images — beta.12 development
 
 An optional signed Professional Theme generation may declare exactly four local catalog previews: desktop, tablet, mobile and backgrounds-only. Every reference repeats the exact signed file digest, is decoded under the inert theme-image policy during admission and each installed-generation recheck, and is delivered only to an authenticated package manager with private no-store headers. The marketplace uses responsive `<picture>` selection and an accessible backgrounds-only inspection link; packages cannot provide a URL, HTML, script, arbitrary path, purchase state or activation action.

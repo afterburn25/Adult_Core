@@ -980,7 +980,6 @@ try {
         count($listedTheme)===1&&($listedTheme[0]['theme_catalog']['desktop_layout']??null)==='editorial-split'
         &&($listedTheme[0]['theme_catalog']['access']??null)==='premium');
     $blueprintManifest=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/manifest.json'),true,16,JSON_THROW_ON_ERROR);
-    $blueprintManifest['minimum_core_version']='0.1.0';
     $blueprintZip=$fixtureDir.'/midnight-luxury-blueprint.zip';
     $blueprintPayload=[];
     $blueprintPayloadRoot=dirname(__DIR__).'/themes/midnight-luxury/payload';

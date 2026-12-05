@@ -156,7 +156,6 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     file_put_contents($packageRoot.'/config/trusted-publishers/adult-core-studio.pem',$keyDetails['key']);
     $sourceRoot=dirname(__DIR__).'/themes/midnight-luxury';
     $sourceManifest=json_decode((string)file_get_contents($sourceRoot.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
-    $sourceManifest['minimum_core_version']='0.1.0';
     $sourceBlueprint=json_decode((string)file_get_contents($sourceRoot.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
     $sourceOptionalSlots=array_values(array_filter($sourceBlueprint['slots'],
         static fn(array $slot):bool=>($slot['role']??null)==='lighting_overlays'));
