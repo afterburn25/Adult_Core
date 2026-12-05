@@ -761,7 +761,8 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'layout': 'editorial-split', 'family': 'midnight',
                                   'navigation': 'invitation', 'hero': 'editorial', 'cards': 'gilded',
                                   'cutoutState': 'removed', 'assetId': asset_id,
-                                  'blueprintVersion': 2}),
+                                  'blueprintVersion': 2, 'profile': 'editorial',
+                                  'sections': ['hero', 'owner-content', 'highlights', 'callout']}),
                 text=True, cwd=root, timeout=120, check=True)
         code, _, _ = artwork_request(f'/theme-public-asset/hero_cutout_primary/{asset_id}')
         ensure('Unpublished creator cutout immediately loses public delivery authorization', code == 404)
