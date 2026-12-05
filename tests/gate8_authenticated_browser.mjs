@@ -521,7 +521,7 @@ try {
                     return card.classList.contains('is-selected')
                         &&document.querySelectorAll('[data-slot-assignment].is-selected').length===1;
                 })()`),'Second signed list default is independently selectable from the layer inventory');
-                const fallback=await evaluate(`(()=>{
+                const fallbackSetup=await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');const frame=document.querySelector('[data-theme-page-canvas]');
                     const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
@@ -533,12 +533,33 @@ try {
                     }
                     const before={src:layer.src,hidden:layer.hidden};
                     source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
-                    const after={src:layer.src,hidden:layer.hidden,disabled:layer.getAttribute('aria-disabled')};
-                    document.querySelector('[data-slot-undo]').click();return {before,after};
+                    return {before};
                 })()`);
-                check(fallback!==null&&!fallback.before.hidden&&!fallback.after.hidden&&fallback.after.src!==''
-                    &&fallback.after.src===fallback.before.src&&fallback.after.disabled==='true',
+                check(fallbackSetup!==null&&!fallbackSetup.before.hidden&&fallbackSetup.before.src!=='',
+                    'Background override starts from a visible signed scene '+JSON.stringify(fallbackSetup));
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    return !!layer&&!layer.hidden&&layer.src===${JSON.stringify(fallbackSetup.before.src)}
+                        &&layer.getAttribute('aria-disabled')==='true';
+                })()`),'Background removal did not reach the asynchronous private canvas');
+                const fallback=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    const after={src:layer?.src||'',hidden:layer?.hidden??true,
+                        disabled:layer?.getAttribute('aria-disabled')||''};
+                    document.querySelector('[data-slot-undo]').click();return {after};
+                })()`);
+                check(fallback!==null&&!fallback.after.hidden&&fallback.after.src!==''
+                    &&fallback.after.src===fallbackSetup.before.src&&fallback.after.disabled==='true',
                     'Removing a background override retains the signed server fallback scene '+JSON.stringify(fallback));
+                await until(async()=>await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_background"]');
+                    const layer=document.querySelector('[data-theme-page-canvas]')?.contentDocument
+                        ?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    return card?.querySelector('[data-source-kind]')?.value==='package'
+                        &&layer?.getAttribute('aria-disabled')!== 'true';
+                })()`),'Background undo did not restore the editable canvas assignment');
                 check(await evaluate(`(()=>{
                     const frame=document.querySelector('[data-theme-page-canvas]');
                     const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"][data-canvas-slot-index="0"]');
