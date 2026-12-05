@@ -100,16 +100,24 @@ try {
         'to_sha256'=>hash_file('sha256',$previous.'/package.json')];
     file_put_contents($packages.'/.package-update-pending',json_encode($journal,JSON_THROW_ON_ERROR)."\n");
     chmod($packages.'/.package-update-pending',0600);
-    $currentHash=hash_file('sha256',$current.'/package.json');
+    $registryBefore=(string)file_get_contents($packages.'/registry.json');
+    $journalBefore=(string)file_get_contents($packages.'/.package-update-pending');
+    $currentBefore=globalThemeTree($current);$previousBefore=globalThemeTree($previous);
+    $check(!file_exists($packages.'/'.$retired),'recovery fixture begins before the first rename');
     $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
     refuseGlobal(static fn()=>$store->recoverInterruptedUpdate('lite',$caps),
         'second-session interrupted theme recovery must contend before rename and registry commit');
     $held->release();
-    $check(hash_equals($currentHash,(string)hash_file('sha256',$current.'/package.json'))
-        &&is_file($packages.'/.package-update-pending'),
-        'refused contending recovery leaves signed generation and journal unchanged');
+    $check(hash_equals($registryBefore,(string)file_get_contents($packages.'/registry.json'))
+        &&hash_equals($journalBefore,(string)file_get_contents($packages.'/.package-update-pending'))
+        &&$currentBefore===globalThemeTree($current)
+        &&$previousBefore===globalThemeTree($previous)
+        &&!file_exists($packages.'/'.$retired),
+        'refused recovery preserves exact registry and journal bytes plus both complete generation trees and topology');
     $recovered=$store->recoverInterruptedUpdate('lite',$caps);
-    $check(($recovered['version']??null)==='1.2.0','interrupted theme recovery succeeds after mutex release');
+    $check(($recovered['version']??null)==='1.2.0'
+        &&($recovered['recovered_from']??null)==='before_first_rename',
+        'interrupted theme recovery succeeds from the proven pre-rename phase after mutex release');
     wipeGlobalTheme($packageRoot);
     ThemeCustomizationSchema::rollback($pdo);ThemeCustomizationSchema::verifyRollback($pdo);
     $check(!ThemeCustomizationSchema::installed($pdo),'m40 rollback removes only its tables and marker');
@@ -151,4 +159,24 @@ function wipeGlobalTheme(string $directory):void
     if(!is_dir($directory))return;foreach(new FilesystemIterator($directory)as$entry){
         if($entry->isDir()&&!$entry->isLink())wipeGlobalTheme($entry->getPathname());else unlink($entry->getPathname());
     }rmdir($directory);
+}
+
+/** @return array<string,array{type:string,size?:int,sha256?:string}> */
+function globalThemeTree(string $directory):array
+{
+    if(!is_dir($directory)||is_link($directory))throw new RuntimeException('Unsafe theme tree fixture.');
+    $root=rtrim((string)realpath($directory),DIRECTORY_SEPARATOR);$inventory=[];
+    $iterator=new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST,
+    );
+    foreach($iterator as $entry){
+        $relative=str_replace('\\','/',substr($entry->getPathname(),strlen($root)+1));
+        if($entry->isLink())$inventory[$relative]=['type'=>'link'];
+        elseif($entry->isDir())$inventory[$relative]=['type'=>'directory'];
+        elseif($entry->isFile())$inventory[$relative]=['type'=>'file','size'=>$entry->getSize(),
+            'sha256'=>(string)hash_file('sha256',$entry->getPathname())];
+        else $inventory[$relative]=['type'=>'other'];
+    }
+    ksort($inventory,SORT_STRING);return $inventory;
 }
