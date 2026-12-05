@@ -378,14 +378,22 @@ def exercise_packages(root, port, opener, req, ensure):
                                           'action': 'enable'})
         ensure('Published artwork theme can be selected through guarded admin action', code == 303)
         code, public_theme = req('/')
-        ensure('Installed public homepage composes signed background and explicitly published cutout',
-               code == 200 and 'professional-theme' in public_theme
-               and 'theme-package-http-art-theme' in public_theme
-               and 'theme-layout-editorial-split' in public_theme
-               and 'src="/theme-asset/hero_background"' in public_theme
-               and f'src="/theme-public-asset/hero_cutout_primary/{asset_id}"' in public_theme
-               and 'demo-hero_cutout_primary' not in public_theme
-               and 'assets/demo-creator-cutout.png' not in public_theme)
+        public_facts = {
+            'status': code,
+            'professional': 'professional-theme' in public_theme,
+            'package': 'theme-package-http-art-theme' in public_theme,
+            'layout': 'theme-layout-editorial-split' in public_theme,
+            'background': 'src="/theme-asset/hero_background"' in public_theme,
+            'cutout': f'src="/theme-public-asset/hero_cutout_primary/{asset_id}"' in public_theme,
+            'demo_key': 'demo-hero_cutout_primary' in public_theme,
+            'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
+        }
+        if public_facts != {'status': 200, 'professional': True, 'package': True, 'layout': True,
+                            'background': True, 'cutout': True, 'demo_key': False, 'demo_path': False}:
+            raise AssertionError('Installed public homepage composition mismatch: '
+                                 + json.dumps(public_facts, sort_keys=True)
+                                 + ' body=' + repr(public_theme[:1200]))
+        ensure('Installed public homepage composes signed background and explicitly published cutout', True)
         ensure('Installed public professional-theme footer exposes required safety navigation',
                all(label in public_theme for label in ['>18+</span>', '>Privacy</a>', '>Terms</a>',
                                                         '>Support</a>', '>Report content</a>']))
