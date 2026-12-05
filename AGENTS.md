@@ -1,3 +1,9 @@
+## Current beta.12 explicit public catalog snapshot boundary — 2026-12-05
+
+Galleries and Videos may render only the explicit m45 owner/admin-published catalog snapshot once that migration exists. Preserve the closed safe fields, approved exact-byte preview binding, manager role, CSRF, optimistic drafts, typed publication/removal, separate CMS publication, bounded category/search/stable pagination without totals, and route-bound delivery. Never query or copy private/member content, media IDs, storage/provider values, prices, entitlements or private counts. Video entries may route only to the existing protected sign-in/library shells and must never create a direct media/player token or second streaming authority. Keep plain/v1/v2 markup core-owned and escaped, with truthful empty failure. Real hosting, licensed art, accessibility/security review, staging packaging and all ten gates remain open.
+
+---
+
 ## Current beta.12 public teaser snapshot boundary — 2026-12-05
 
 Galleries, Videos and Updates may render only the explicit m44 owner/admin-published snapshot: bounded public title, summary and optional currently approved exact-byte Design Studio image. Preserve site-settings authorization, CSRF, optimistic drafts, typed publish/unpublish, separate page publication, coherent tuple checks and route-bound asset delivery. Never derive public teaser copy or media from private content, member libraries, commerce, entitlements or theme package data. Plain/v1/v2 markup stays core-owned and escaped; missing or invalid state fails to a truthful empty component. Lite remains request-time only. Real hosting, accessibility/security review, staging packaging and all ten gates remain open.

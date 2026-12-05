@@ -92,9 +92,9 @@ $check(str_contains($publishedAssetSource,'assetMetadata(')&&!str_contains($publ
     &&!str_contains($publishedAssetSource,'hash_file('),
     'asset lookup locates one coherent snapshot item without hashing unrelated assets');
 $check(str_contains($assetController,'fopen($path,\'rb\')')&&str_contains($assetController,'fstat($handle)')
-    &&str_contains($assetController,'stream_get_contents($handle)')&&str_contains($assetController,'rewind($handle)')
-    &&str_contains($assetController,'fpassthru($handle)')&&!str_contains($assetController,'readfile('),
-    'asset delivery authorizes and streams one retained regular-file handle without reopening its path');
+    &&str_contains($assetController,'stream_get_contents($handle)')&&str_contains($assetController,'echo $bytes')
+    &&!str_contains($assetController,'fpassthru($handle)')&&!str_contains($assetController,'readfile('),
+    'asset delivery emits the exact bounded bytes it inspected without a post-hash live-file read');
 $check(str_contains($controller,"[0-9]{0,17}")&&str_contains($assetController,"[0-9]{0,17}")
     &&!str_contains($controller,"[0-9]{0,18}")&&!str_contains($assetController,"[0-9]{0,18}"),
     'admin and public asset identities are capped before integer conversion');
@@ -145,10 +145,10 @@ foreach([
 }
 $check(PublicTeaserSchema::VERSION==='m44_public_teaser_snapshots_v1','m44 migration identity is append-only');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
-$check(($contract['revision']??null)===23&&end($contract['declared_migrations'])===PublicTeaserSchema::VERSION,
-    'signed database contract appends m44');
+$check(($contract['revision']??null)===24&&array_slice($contract['declared_migrations']??[],-2)===[PublicTeaserSchema::VERSION,'m45_public_catalog_snapshots_v1'],
+    'signed database contract retains m44 before m45');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
-$entry=end($registry['migrations']);
+$entry=array_values(array_filter($registry['migrations'],static fn(array $row):bool=>($row['id']??null)===PublicTeaserSchema::VERSION))[0]??null;
 $check(($entry['id']??null)===PublicTeaserSchema::VERSION
     &&($entry['path']??null)==='src/Website/PublicTeaserSchema.php'
     &&hash_equals((string)($entry['sha256']??''),hash('sha256',str_replace("\r\n","\n",(string)file_get_contents($root.'/'.$entry['path'])))),

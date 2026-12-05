@@ -63,6 +63,47 @@ class SectionArtParser(HTMLParser):
             self._global_depth -= 1
 
 
+class PublicCatalogSurfaceParser(HTMLParser):
+    """Inspect only the public-catalog DOM, not unrelated themed shell copy."""
+    _void = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+             'link', 'meta', 'param', 'source', 'track', 'wbr'}
+
+    def __init__(self):
+        super().__init__()
+        self.catalogs = 0
+        self.depth = 0
+        self.text = []
+        self.attributes = []
+        self.structured = []
+        self._structured_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if self.depth == 0 and tag == 'section' and 'data-public-catalog' in values:
+            self.catalogs += 1
+            self.depth = 1
+        elif self.depth and tag not in self._void:
+            self.depth += 1
+        if self.depth:
+            self.attributes.extend((name, value or '') for name, value in attrs)
+            if tag == 'script' and values.get('type', '').lower() in {
+                    'application/ld+json', 'application/json'}:
+                self._structured_depth = self.depth
+
+    def handle_data(self, data):
+        if self.depth:
+            self.text.append(data)
+            if self._structured_depth:
+                self.structured.append(data)
+
+    def handle_endtag(self, tag):
+        if not self.depth or tag in self._void:
+            return
+        if self._structured_depth == self.depth and tag == 'script':
+            self._structured_depth = 0
+        self.depth -= 1
+
+
 def section_art(html):
     parser = SectionArtParser()
     parser.feed(html)
@@ -452,6 +493,77 @@ def exercise_packages(root, port, opener, req, ensure):
                    and json.loads(published['published_json']) == [{
                        'title': title, 'summary': summary, 'preview_asset_id': None,
                        'preview_asset_sha256': None}])
+
+        def public_catalog_state(section):
+            result = subprocess.run(
+                ['php', 'tests/mysql_http_fixture.php', 'public-catalog-state', section],
+                cwd=root, timeout=20, check=True, capture_output=True, text=True)
+            return json.loads(result.stdout)
+
+        catalog_copy = {
+            'galleries': {'key': 'gallery-public', 'title': 'Gallery Public Preview',
+                          'category': 'Editorial',
+                          'description': 'A deliberately public gallery description selected by the site owner.',
+                          'locked': 'public', 'entry_action': 'none'},
+            'videos': {'key': 'video-public', 'title': 'Video Public Preview',
+                       'category': 'Studio Notes',
+                       'description': 'A deliberately public video description with protected viewing boundaries.',
+                       'locked': 'locked', 'entry_action': 'member_library'},
+        }
+
+        def catalog_fields(section, revision, asset=''):
+            first = catalog_copy[section]
+            fields = {'csrf': csrf, 'action': 'save', 'section': section,
+                      'revision': str(revision)}
+            for index in range(48):
+                fields[f'key[{index}]'] = first['key'] if index == 0 else ''
+                fields[f'title[{index}]'] = first['title'] if index == 0 else ''
+                fields[f'category[{index}]'] = first['category'] if index == 0 else ''
+                fields[f'description[{index}]'] = first['description'] if index == 0 else ''
+                fields[f'locked[{index}]'] = first['locked'] if index == 0 else 'public'
+                fields[f'entry_action[{index}]'] = first['entry_action'] if index == 0 else 'none'
+                fields[f'asset_id[{index}]'] = asset if index == 0 else ''
+            return fields
+
+        code, catalog_admin = req('/admin/public-catalogs?section=galleries')
+        ensure('Installed public catalog editor is private and exposes both explicit sections',
+               code == 200 and 'Public catalogs' in catalog_admin
+               and 'Galleries' in catalog_admin and 'Videos' in catalog_admin)
+        for section in ('galleries', 'videos'):
+            pristine = public_catalog_state(section)
+            fields = catalog_fields(section, 0)
+            bad = dict(fields); bad['csrf'] = 'wrong'
+            code, _ = req('/admin/public-catalogs', bad)
+            ensure(f'{section} catalog draft rejects bad CSRF without mutation',
+                   code == 403 and public_catalog_state(section) == pristine)
+            code, _ = req('/admin/public-catalogs', fields)
+            saved = public_catalog_state(section)
+            published_item = {
+                'key': catalog_copy[section]['key'], 'title': catalog_copy[section]['title'],
+                'category': catalog_copy[section]['category'],
+                'description': catalog_copy[section]['description'],
+                'locked': catalog_copy[section]['locked'] == 'locked',
+                'entry_action': catalog_copy[section]['entry_action'],
+                'preview_asset_id': None, 'preview_asset_sha256': None}
+            ensure(f'{section} catalog draft persists privately through installed HTTP',
+                   code == 303 and saved['revision'] == 1 and saved['published_json'] is None
+                   and json.loads(saved['draft_json']) == [published_item])
+            code, _ = req('/admin/public-catalogs', fields)
+            ensure(f'{section} stale catalog revision is refused',
+                   code == 422 and public_catalog_state(section) == saved)
+            code, _ = req('/admin/public-catalogs', {
+                'csrf': csrf, 'action': 'publish', 'section': section, 'revision': '1',
+                'confirmation': 'publish public catalog'})
+            ensure(f'{section} catalog publication requires exact typed confirmation',
+                   code == 422 and public_catalog_state(section) == saved)
+            code, _ = req('/admin/public-catalogs', {
+                'csrf': csrf, 'action': 'publish', 'section': section, 'revision': '1',
+                'confirmation': 'PUBLISH PUBLIC CATALOG'})
+            published = public_catalog_state(section)
+            ensure(f'{section} explicit publication creates only its closed catalog snapshot',
+                   code == 303 and published['revision'] == 2
+                   and published['published_revision'] == 2
+                   and json.loads(published['published_json']) == [published_item])
         code, private_membership_route = req('/p/membership')
         ensure('Published names do not bypass the private membership page lifecycle',
                code == 404 and 'Night Pass' not in private_membership_route
@@ -694,6 +806,10 @@ def exercise_packages(root, port, opener, req, ensure):
         cutout_files = {path.name: path.read_bytes() for path in (root / 'storage/design-assets').iterdir()
                         if path.is_file()}
         ensure('Cutout upload creates one retained private design asset', len(cutout_files) > 0)
+        catalog_asset_paths = [path for path in (root / 'storage/design-assets').iterdir()
+                               if path.is_file() and path.read_bytes() == replacement_png]
+        ensure('Uploaded catalog preview has one exact retained local pathname', len(catalog_asset_paths) == 1)
+        catalog_asset_path = catalog_asset_paths[0]
         gallery_title, gallery_summary = teaser_copy['galleries']
         teaser_asset_fields = {
             'csrf': csrf, 'action': 'save', 'section': 'galleries', 'revision': '2'}
@@ -707,6 +823,12 @@ def exercise_packages(root, port, opener, req, ensure):
             'csrf': csrf, 'action': 'publish', 'section': 'galleries', 'revision': '3',
             'confirmation': 'PUBLISH PUBLIC TEASERS'})
         ensure('Approved gallery preview requires a fresh explicit public snapshot', code == 303)
+        code, _ = req('/admin/public-catalogs', catalog_fields('galleries', 2, asset_id))
+        ensure('Installed gallery catalog accepts only the approved Design Studio preview reference', code == 303)
+        code, _ = req('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'publish', 'section': 'galleries', 'revision': '3',
+            'confirmation': 'PUBLISH PUBLIC CATALOG'})
+        ensure('Approved gallery catalog preview requires a fresh explicit public snapshot', code == 303)
         code, replaced = req(replacement_location)
         ensure('Replacement preview preserves saved transforms before draft save',
                code == 200 and f'value="{asset_id}"' in replaced
@@ -776,6 +898,10 @@ def exercise_packages(root, port, opener, req, ensure):
             f'/public-teaser-asset/galleries/{asset_id}', browser=anonymous)
         ensure('Public teaser preview remains hidden until its CMS page is independently published',
                code == 404 and hidden_teaser_asset == b'')
+        code, _, hidden_catalog_asset = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', browser=anonymous)
+        ensure('Public catalog preview remains hidden until its CMS page is independently published',
+               code == 404 and hidden_catalog_asset == b'')
 
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'enable'})
@@ -880,7 +1006,25 @@ def exercise_packages(root, port, opener, req, ensure):
                        and all(value not in inner_html for value in [
                            '$9.99', '/month', '/ month', 'benefit', '/members/library/',
                            'member count', 'content count', 'Buy now', 'Subscribe']))
-            if slug in teaser_copy:
+            if slug in catalog_copy:
+                entry = catalog_copy[slug]
+                ensure(f'Installed {slug} page renders exactly one explicit public catalog snapshot',
+                       inner_html.count(f'data-public-catalog="{slug}"') == 1
+                       and entry['title'] in inner_html and entry['description'] in inner_html
+                       and 'data-public-catalog-empty' not in inner_html
+                       and 'data-public-teaser-snapshot' not in inner_html
+                       and all(value not in inner_html for value in [
+                           '$9.99', '/month', '/ month', '/members/library/',
+                           'member count', 'content count', 'Buy now', 'Subscribe']))
+                if slug == 'galleries':
+                    ensure('Installed gallery catalog binds the approved preview to its exact public entry key',
+                           f'/public-catalog-asset/galleries/gallery-public/{asset_id}' in inner_html)
+                if slug == 'videos':
+                    ensure('Installed video catalog links only to the existing protected member library shell',
+                           'href="/members/library"' in inner_html
+                           and '/members/library/' not in inner_html
+                           and '/stream/' not in inner_html and '/downloads/' not in inner_html)
+            elif slug in teaser_copy:
                 teaser_title, teaser_summary = teaser_copy[slug]
                 ensure(f'Installed {slug} page renders exactly one explicit public teaser snapshot',
                        inner_html.count(f'data-public-teaser-snapshot="{slug}"') == 1
@@ -901,6 +1045,51 @@ def exercise_packages(root, port, opener, req, ensure):
             ensure(f'Installed inner page {slug} retains an editable persisted identity', match is not None)
             inner_page_ids[slug] = match.group(1)
 
+        code, filtered_gallery = req('/p/galleries?category=Editorial&q=Gallery')
+        code_empty, empty_gallery = req('/p/galleries?q=Video%20Public%20Preview')
+        code_cross, cross_video = req('/p/videos?q=Gallery%20Public%20Preview')
+        catalog_surfaces = []
+        for body in [filtered_gallery, empty_gallery, cross_video]:
+            surface = PublicCatalogSurfaceParser()
+            surface.feed(body)
+            catalog_surfaces.append(surface)
+        filtered_surface, empty_surface, cross_surface = catalog_surfaces
+        ensure('Installed catalog combines its exact public category and search filters',
+               code == 200 and 'Gallery Public Preview' in filtered_gallery
+               and ('data-public-catalog-entry', 'gallery-public') in filtered_surface.attributes
+               and 'data-public-catalog-empty' not in filtered_gallery)
+        ensure('Installed catalog unmatched search returns a truthful empty result',
+               code_empty == 200
+               and not any(name == 'data-public-catalog-entry' for name, _ in empty_surface.attributes)
+               and 'data-public-catalog-empty' in empty_gallery)
+        ensure('Installed catalog search cannot borrow a public entry from another route',
+               code_cross == 200 and cross_surface.catalogs == 1
+               and 'Gallery Public Preview' not in ' '.join(cross_surface.text)
+               and not any(name == 'data-public-catalog-entry' for name, _ in cross_surface.attributes)
+               and 'data-public-catalog-empty' in cross_video)
+        ensure('Installed public catalog DOM exposes no visible or structured total/count',
+               all(surface.catalogs == 1
+                   and re.search(r'\b(?:total|count)\b', ' '.join(surface.text), re.I) is None
+                   and re.search(r'\b(?:total|count)\b', ' '.join(surface.structured), re.I) is None
+                   and all(re.search(r'\b(?:total|count)\b', name, re.I) is None
+                           and re.search(r'\b(?:total|count)\b', value, re.I) is None
+                           for name, value in surface.attributes)
+                   for surface in catalog_surfaces))
+        malformed_snapshot = public_catalog_state('galleries')
+        for suffix in ['category%5B%5D=Editorial', 'q%5B%5D=Gallery',
+                       'category=' + ('x' * 41), 'category=%00', 'category=%FF',
+                       'q=' + ('x' * 81), 'q=%00', 'q=%FF',
+                       'page%5B%5D=1', 'page=0', 'page=51', 'page=abc']:
+            bad_path = '/p/galleries?' + suffix
+            bad_code, _, bad_body = artwork_request(bad_path, browser=anonymous)
+            bad_head, bad_headers, bad_head_body = artwork_request(bad_path, 'HEAD', anonymous)
+            ensure('Malformed catalog query fails closed without publishing or mutating state: ' + suffix,
+                   bad_code == 200 and b'Gallery Public Preview' not in bad_body
+                   and b'data-public-catalog-empty' in bad_body
+                   and bad_head == 200 and bad_head_body == b''
+                   and bad_headers.get('Content-Type', '').startswith('text/html')
+                   and public_catalog_state('galleries') == malformed_snapshot)
+
         public_snapshot_before_reads = public_membership_state()
         code, _, anonymous_membership = artwork_request('/p/membership', browser=anonymous)
         head_code, head_headers, head_body = artwork_request('/p/membership', 'HEAD', anonymous)
@@ -911,7 +1100,18 @@ def exercise_packages(root, port, opener, req, ensure):
                and head_code == 200 and head_body == b''
                and head_headers.get('Content-Type', '').startswith('text/html')
                and public_membership_state() == public_snapshot_before_reads)
-        for section, (teaser_title, _) in teaser_copy.items():
+        for section, entry in catalog_copy.items():
+            before = public_catalog_state(section)
+            code, _, body = artwork_request('/p/' + section, browser=anonymous)
+            head_code, head_headers, head_body = artwork_request('/p/' + section, 'HEAD', anonymous)
+            ensure(f'Anonymous GET and HEAD reveal only the explicit {section} catalog without mutation',
+                   code == 200 and entry['title'].encode() in body
+                   and b'data-public-teaser-snapshot' not in body
+                   and head_code == 200 and head_body == b''
+                   and head_headers.get('Content-Type', '').startswith('text/html')
+                   and public_catalog_state(section) == before)
+        for section in ('updates',):
+            teaser_title, _ = teaser_copy[section]
             before = public_teaser_state(section)
             code, _, body = artwork_request('/p/' + section, browser=anonymous)
             head_code, head_headers, head_body = artwork_request('/p/' + section, 'HEAD', anonymous)
@@ -938,6 +1138,39 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Public teaser asset controller refuses mutation and cross-route asset reuse',
                post_code == 405 and post_body == b'' and wrong_code == 404 and wrong_body == b''
                and overflow_code == 404 and overflow_body == b'')
+        code, catalog_asset_headers, catalog_asset_body = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', browser=anonymous)
+        head_code, head_headers, head_body = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', 'HEAD', anonymous)
+        post_code, _, post_body = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', 'POST', anonymous)
+        wrong_section, _, wrong_section_body = artwork_request(
+            f'/public-catalog-asset/videos/gallery-public/{asset_id}', browser=anonymous)
+        wrong_key, _, wrong_key_body = artwork_request(
+            f'/public-catalog-asset/galleries/video-public/{asset_id}', browser=anonymous)
+        ensure('Catalog preview route serves exact approved bytes and refuses mutation or binding replay',
+               code == 200 and catalog_asset_body == replacement_png
+               and catalog_asset_headers.get('Content-Type') == 'image/png'
+               and head_code == 200 and head_body == b''
+               and head_headers.get('Content-Length') == str(len(replacement_png))
+               and post_code == 405 and post_body == b''
+               and wrong_section == 404 and wrong_section_body == b''
+               and wrong_key == 404 and wrong_key_body == b'')
+        code, _ = req('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'unpublish', 'section': 'videos',
+            'published_revision': '2', 'confirmation': 'UNPUBLISH PUBLIC CATALOG'})
+        code_empty, unpublished_video = req('/p/videos')
+        ensure('Installed typed unpublish removes only the public Video snapshot',
+               code == 303 and code_empty == 200
+               and 'Video Public Preview' not in unpublished_video
+               and 'data-public-catalog-empty' in unpublished_video
+               and json.loads(public_catalog_state('videos')['draft_json'])[0]['key'] == 'video-public')
+        code, _ = req('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'publish', 'section': 'videos', 'revision': '3',
+            'confirmation': 'PUBLISH PUBLIC CATALOG'})
+        code_restored, restored_video = req('/p/videos')
+        ensure('Installed catalog republishes only the retained private draft after explicit confirmation',
+               code == 303 and code_restored == 200 and 'Video Public Preview' in restored_video)
         for tier_id in (night_id, founders_id):
             subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-public-membership-active',
                             tier_id, '0'], cwd=root, timeout=20, check=True, capture_output=True)
@@ -969,8 +1202,10 @@ def exercise_packages(root, port, opener, req, ensure):
                      'sections': sections, 'globals': [],
                      **({'membershipNames': ['Night Pass', 'Founders <Circle>']}
                         if slug == 'membership' else {}),
+                     **({'catalog': {'section': slug, 'title': catalog_copy[slug]['title']}}
+                        if slug in catalog_copy else {}),
                      **({'teaser': {'section': slug, 'title': teaser_copy[slug][0]}}
-                        if slug in teaser_copy else {})}
+                        if slug == 'updates' else {})}
                     for slug, (_, sections) in inner_pages.items()
                     if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
                 ]}),
@@ -1001,12 +1236,41 @@ def exercise_packages(root, port, opener, req, ensure):
                and f'/theme-public-asset/about_cutout/{asset_id}' not in revoked_about)
         code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
         ensure('Installed public_ok revocation immediately refuses exact-role byte re-request', code == 404)
+        code, _, revoked_catalog_asset = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', browser=anonymous)
+        code_page, revoked_gallery_page = req('/p/galleries')
+        ensure('Catalog preview revocation removes bytes without borrowing or removing safe public copy',
+               code == 404 and revoked_catalog_asset == b'' and code_page == 200
+               and 'Gallery Public Preview' in revoked_gallery_page
+               and f'/public-catalog-asset/galleries/gallery-public/{asset_id}' not in revoked_gallery_page)
         subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
                         str(asset_id), '1'], cwd=root, timeout=20, check=True,
                        capture_output=True)
         code, _, restored_about = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
         ensure('Disposable revocation proof restores only the pre-existing public-safe fixture state',
                code == 200 and restored_about == replacement_png)
+        code, _, restored_catalog_asset = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', browser=anonymous)
+        ensure('Catalog preview returns only after the approved asset row and retained bytes recover',
+               code == 200 and restored_catalog_asset == replacement_png)
+        try:
+            catalog_asset_path.write_bytes(b'\0' * len(replacement_png))
+            code_page, stale_gallery_page = req('/p/galleries')
+            stale_code, _, stale_body = artwork_request(
+                f'/public-catalog-asset/galleries/gallery-public/{asset_id}', browser=anonymous)
+            stale_head, _, stale_head_body = artwork_request(
+                f'/public-catalog-asset/galleries/gallery-public/{asset_id}', 'HEAD', anonymous)
+            ensure('Installed stale catalog preview bytes suppress page image and fail closed for GET and HEAD',
+                   code_page == 200 and 'Gallery Public Preview' in stale_gallery_page
+                   and f'/public-catalog-asset/galleries/gallery-public/{asset_id}' not in stale_gallery_page
+                   and stale_code == 404 and stale_body == b''
+                   and stale_head == 404 and stale_head_body == b'')
+        finally:
+            catalog_asset_path.write_bytes(replacement_png)
+        code, _, recovered_catalog_asset = artwork_request(
+            f'/public-catalog-asset/galleries/gallery-public/{asset_id}', browser=anonymous)
+        ensure('Installed stale-byte proof restores the exact approved disposable fixture',
+               code == 200 and recovered_catalog_asset == replacement_png)
 
         for slug, page_id in inner_page_ids.items():
             if slug in ('membership', 'galleries', 'videos', 'updates'):
@@ -1085,7 +1349,10 @@ def exercise_packages(root, port, opener, req, ensure):
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
                         *[{'path': '/p/' + section, 'page': section,
                            'sections': inner_pages[section][1], 'globals': [],
-                           'teaser': {'section': section, 'title': teaser_copy[section][0]}}
+                           **({'catalog': {'section': section, 'title': catalog_copy[section]['title']}}
+                              if section in catalog_copy else {}),
+                           **({'teaser': {'section': section, 'title': teaser_copy[section][0]}}
+                              if section == 'updates' else {})}
                           for section in ('galleries', 'videos', 'updates')],
                     ]}),
                     text=True, cwd=root, timeout=180, check=True)

@@ -25,7 +25,7 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
     'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due',
     'set-design-public-ok','seed-public-membership','set-public-membership-active',
-    'public-membership-state','public-teaser-state'], true)) {
+    'public-membership-state','public-teaser-state','public-catalog-state'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -38,6 +38,17 @@ if (!is_string($name) || !is_string($user) || !is_string($pass)
     throw new RuntimeException('Missing or unsafe disposable test database configuration.');
 }
 $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if ($action === 'public-catalog-state') {
+    $section=$argv[2]??'';
+    if(!in_array($section,\AdultCore\Website\PublicCatalogs::SECTIONS,true)
+        ||!\AdultCore\Website\PublicCatalogSchema::installed($pdo)){
+        throw new RuntimeException('Disposable public catalog state is unavailable.');
+    }
+    $q=$pdo->prepare('SELECT revision,draft_json,published_revision,published_json,updated_at,published_at FROM ac_public_catalogs WHERE section_key=?');
+    $q->execute([$section]);$row=$q->fetch(PDO::FETCH_ASSOC);
+    if(!is_array($row))throw new RuntimeException('Disposable public catalog record is unavailable.');
+    echo json_encode($row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
+}
 if ($action === 'public-teaser-state') {
     $section=$argv[2]??'';
     if(!in_array($section,\AdultCore\Website\PublicTeasers::SECTIONS,true)
@@ -539,6 +550,7 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_public_catalogs');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_teasers');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_membership');
 $pdo->exec('DROP TABLE IF EXISTS ac_content_schedules');

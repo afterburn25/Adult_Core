@@ -121,6 +121,15 @@ if (str_starts_with($path,'/public-teaser-asset/')) {
     exit;
 }
 
+// Catalog preview artwork is public only while the exact page, immutable
+// snapshot entry, approved design row and retained bytes remain coherent.
+if (str_starts_with($path,'/public-catalog-asset/')) {
+    (new \AdultCore\Http\PublicCatalogAssetController($root))->handle(
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+    );
+    exit;
+}
+
 // Shared decorative assets are independently authorized for their global region.
 if (preg_match('#^/design/global-asset/(header|footer)/([1-9][0-9]{0,17})$#D', $path, $globalAssetMatch)===1) {
     if (!in_array(($_SERVER['REQUEST_METHOD']??'GET'),['GET','HEAD'],true)) {

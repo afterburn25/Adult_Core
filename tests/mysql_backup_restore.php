@@ -21,6 +21,7 @@ use AdultCore\Website\PageHistorySchema;
 use AdultCore\Website\SiteIdentitySchema;
 use AdultCore\Website\SiteIdentity;
 use AdultCore\Website\PageRepository;
+use AdultCore\Website\PublicCatalogs;
 use AdultCore\Member\MemberSchema;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\PasswordRecoverySchema;
@@ -333,6 +334,7 @@ try{
     \AdultCore\Design\GlobalNavigationSchema::migrate($pdo);
     \AdultCore\Membership\PublicMembershipSchema::migrate($pdo);
     \AdultCore\Website\PublicTeaserSchema::migrate($pdo);
+    \AdultCore\Website\PublicCatalogSchema::migrate($pdo);
     $recoveryNavigationSettings=\AdultCore\Design\VisualNavigation::defaultSettings();
     $recoveryNavigationSettings['sticky']=true;
     $visualNav->save(json_encode([['type'=>'external','url'=>'https://support.example.test/recovery','label'=>'Recovered support']],JSON_THROW_ON_ERROR),3,$recoveryNavigationSettings);
@@ -533,6 +535,37 @@ try{
     mkdir($src.'/storage/design-assets');
     $asset='\x89PNG\r\n\x1a\n'.random_bytes(300000); // binary-safe data preservation, not a public image
     file_put_contents($src.'/storage/design-assets/creator.png',$asset);
+    $catalogAsset=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',true);
+    if(!is_string($catalogAsset))throw new RuntimeException('Catalog recovery fixture could not be decoded.');
+    $catalogFilename=str_repeat('d',40).'.png';
+    file_put_contents($src.'/storage/design-assets/'.$catalogFilename,$catalogAsset);
+    $pdo->prepare('INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at)
+        VALUES (?,\'image/png\',?,1,UTC_TIMESTAMP())')->execute([$catalogFilename,strlen($catalogAsset)]);
+    $catalogAssetId=(int)$pdo->lastInsertId();
+    $catalogs=new PublicCatalogs($src,$pdo);
+    $galleryCatalog=[['key'=>'backup-gallery','title'=>'Backup Gallery','category'=>'Editorial',
+        'description'=>'A deliberately published gallery description retained through encrypted recovery.',
+        'locked'=>false,'entry_action'=>'none','preview_asset_id'=>$catalogAssetId,'preview_asset_sha256'=>null]];
+    $videoCatalog=[['key'=>'backup-video','title'=>'Backup Video','category'=>'Studio Notes',
+        'description'=>'A deliberately published video description retained through encrypted recovery.',
+        'locked'=>true,'entry_action'=>'member_library','preview_asset_id'=>$catalogAssetId,'preview_asset_sha256'=>null]];
+    foreach(['galleries'=>$galleryCatalog,'videos'=>$videoCatalog] as $section=>$catalogDraft){
+        $catalogs->saveDraft($ownerId,$section,0,$catalogDraft);
+        $catalogs->publish($ownerId,$section,1,PublicCatalogs::PUBLISH_CONFIRMATION);
+        $catalogDraft[0]['title'].=' Private Draft';
+        $catalogDraft[0]['description']='A later private catalog edit that must not replace the published recovery snapshot.';
+        $catalogs->saveDraft($ownerId,$section,2,$catalogDraft);
+    }
+    $beforeCatalogRows=$pdo->query('SELECT section_key,revision,draft_json,published_revision,published_json,published_at
+        FROM ac_public_catalogs ORDER BY section_key')->fetchAll(PDO::FETCH_ASSOC);
+    $beforeCatalogStates=[];
+    foreach(PublicCatalogs::SECTIONS as $section)$beforeCatalogStates[$section]=$catalogs->state($ownerId,$section);
+    $catalogRevisions=array_map('intval',array_column($beforeCatalogRows,'revision','section_key'));
+    $catalogPublishedRevisions=array_map('intval',array_column($beforeCatalogRows,'published_revision','section_key'));
+    verifyRecovery(count($beforeCatalogRows)===2
+        &&$catalogRevisions===['galleries'=>3,'videos'=>3]
+        &&$catalogPublishedRevisions===['galleries'=>2,'videos'=>2],
+        'Both public catalogs retain separate manager drafts, immutable snapshots and exact preview bindings before backup');
     mkdir($src.'/storage/private-media');file_put_contents($src.'/storage/private-media/private.dat',random_bytes(320000));
     mkdir($src.'/storage/sessions');file_put_contents($src.'/storage/sessions/session-a','secret cookie');
     file_put_contents($src.'/storage/.admin-login-ip-abc','[123]');
@@ -877,12 +910,21 @@ try{
         &&\AdultCore\Design\GlobalNavigationSchema::installed($pdo)
         &&\AdultCore\Membership\PublicMembershipSchema::installed($pdo)
         &&\AdultCore\Website\PublicTeaserSchema::installed($pdo)
+        &&\AdultCore\Website\PublicCatalogSchema::installed($pdo)
         &&$restoredNavigation->load()===$beforeNavigation
         &&$restoredNavigation->publishedMenu()===$beforeNavigationMenu
         &&$restoredNavigation->published()===$beforeNavigationPublished
         &&$restoredNavigation->history()===$beforeNavigationHistory
         &&($beforeNavigationMenu[0]['external_url']??null)==='https://support.example.test/recovery',
         'Global navigation draft, history, settings and immutable published menu survive encrypted recovery');
+    $afterCatalogRows=$pdo->query('SELECT section_key,revision,draft_json,published_revision,published_json,published_at
+        FROM ac_public_catalogs ORDER BY section_key')->fetchAll(PDO::FETCH_ASSOC);
+    $restoredCatalogs=new PublicCatalogs($dst,$pdo);$afterCatalogStates=[];
+    foreach(PublicCatalogs::SECTIONS as $section)$afterCatalogStates[$section]=$restoredCatalogs->state($ownerId,$section);
+    verifyRecovery($afterCatalogRows===$beforeCatalogRows
+        &&$afterCatalogStates===$beforeCatalogStates
+        &&file_get_contents($dst.'/storage/design-assets/'.$catalogFilename)===$catalogAsset,
+        'Both catalog draft and published revisions, JSON and exact preview asset binding survive encrypted recovery');
     $restoredGlobalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
     verifyRecovery(\AdultCore\Design\GlobalVisualLayouts::installed($pdo)
         &&$restoredGlobalLayouts->load('header')===$beforeGlobalDraft
@@ -904,7 +946,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1')")->fetchColumn()===25,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1')")->fetchColumn()===26,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $afterMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')

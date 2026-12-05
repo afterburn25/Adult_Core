@@ -287,6 +287,16 @@ jobs:
           AC_TEST_DB_NAME: adultcore_ci
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
+      - name: Explicit public gallery and video catalog snapshot boundaries
+        run: |
+          php tests/public_catalog_tests.php
+          php tests/mysql_public_catalogs.php
+        env:
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
       - name: Private image metadata and malformed-container rejection
         run: php tests/image_metadata_tests.php
       - name: Signed verification assertions and replay protection
