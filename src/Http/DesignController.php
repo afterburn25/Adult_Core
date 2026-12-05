@@ -735,14 +735,14 @@ final class DesignController
             .'<button type="submit" class="install-button" data-nav-save disabled>Save private menu</button></form>'
             .'<script defer src="/assets/visual-navigation.js"></script></section>';
         $html.='<section class="panel"><h2>Navigation publication</h2><p>Publishes the last saved menu. Hidden or unpublished pages and their dropdown children are omitted automatically.</p>'
-            .'<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
+            .'<form class="navigation-publication-form" method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
             .'<input type="hidden" name="design_action" value="navigation_publish"><input type="hidden" name="navigation_revision" value="'.$draft['revision'].'">'
-            .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Publish the saved menu across public pages (an empty menu shows Home only).</label>'
+            .'<label class="navigation-publication-confirm"><input type="checkbox" name="confirm_navigation" value="1" required><span>Publish the saved menu across public pages (an empty menu shows Home only).</span></label>'
             .'<button type="submit" class="install-button">Publish saved menu</button></form>';
         if ($draft['published_revision']!==null) {
-            $html.='<form method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
+            $html.='<form class="navigation-publication-form" method="post" action="/admin/design"><input type="hidden" name="csrf" value="'.$csrf.'">'
                 .'<input type="hidden" name="design_action" value="navigation_reset"><input type="hidden" name="navigation_revision" value="'.$draft['published_revision'].'">'
-                .'<label><input type="checkbox" name="confirm_navigation" value="1" required> Restore default page menu without deleting custom draft.</label>'
+                .'<label class="navigation-publication-confirm"><input type="checkbox" name="confirm_navigation" value="1" required><span>Restore default page menu without deleting custom draft.</span></label>'
                 .'<button type="submit" class="button-secondary">Restore default navigation</button></form>';
         }
         $history=$nav->history();

@@ -57,7 +57,9 @@ $check(!str_contains($hiddenHtml,'class="header-login"')&&!str_contains($hiddenH
 $controller=(string)file_get_contents($root.'/src/Http/DesignController.php');
 $check(str_contains($controller,'navigation_restore')&&str_contains($controller,'navigationPreviewHtml')
     &&str_contains($controller,'GlobalNavigationSchema::installed')
-    &&str_contains($controller,'navigation-settings-grid')&&str_contains($controller,'navigation-action-card'),
+    &&str_contains($controller,'navigation-settings-grid')&&str_contains($controller,'navigation-action-card')
+    &&substr_count($controller,'navigation-publication-form')===2
+    &&substr_count($controller,'navigation-publication-confirm')===2,
     'admin workspace reuses draft/history/preview/publish authority with explicit responsive control groups');
 $check(str_contains($controller,'Always routes to <code>/members/login</code>')
     &&str_contains($controller,'Billing and entitlement decisions remain server-owned')
@@ -72,8 +74,9 @@ $css=(string)file_get_contents($root.'/public/assets/style.css');
 $check(str_contains($css,'.public-site.nav-position-overlay:not(.nav-sticky) .site-header')
     &&str_contains($css,'.public-site.nav-mobile-wrap .site-nav{display:flex')
     &&str_contains($css,'.public-site.nav-mobile-scroll .site-nav{display:flex')
-    &&str_contains($css,'.navigation-settings-grid,.navigation-action-grid{grid-template-columns:1fr}'),
-    'closed header/mobile presets and narrow builder groups render core CSS instead of package styles');
+    &&str_contains($css,'.navigation-settings-grid,.navigation-action-grid{grid-template-columns:1fr}')
+    &&str_contains($css,'.navigation-publication-form button{justify-self:stretch;width:100%}'),
+    'closed header/mobile presets and narrow builder/publication groups render core CSS instead of package styles');
 $check(GlobalNavigationSchema::VERSION==='m42_global_navigation_builder_v1','m42 has stable append-only migration identity');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
 $check(($contract['revision']??null)===21&&end($contract['declared_migrations'])===GlobalNavigationSchema::VERSION,'signed database contract appends m42');

@@ -2956,6 +2956,10 @@ body.visual-workspace-active{overflow:hidden}
 .navigation-setting-check{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;min-width:0;padding-block:4px}
 .navigation-setting-check input{margin-top:.2em}
 .navigation-action-card .form-help{margin:0;line-height:1.55}
+.navigation-publication-form{display:grid;gap:12px;align-items:start;margin-block:18px}
+.navigation-publication-confirm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;min-width:0;line-height:1.55}
+.navigation-publication-confirm input{margin-top:.25em}
+.navigation-publication-form button{justify-self:start;margin:0}
 .nav-preview-links,.nav-preview-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-block:10px}
 .nav-preview-links span,.nav-preview-actions span,.nav-preview-actions strong{padding:8px 10px;border:1px solid #4d5976;border-radius:7px}
 .nav-preview-links [data-external-preview]{border-style:dashed}
@@ -2968,6 +2972,7 @@ body.visual-workspace-active{overflow:hidden}
   .public-site.nav-mobile-actions-stacked .header-actions a{text-align:center}
   .navigation-settings-grid,.navigation-action-grid{grid-template-columns:1fr}
   .navigation-settings-group{padding:14px}
+  .navigation-publication-form button{justify-self:stretch;width:100%}
   .navigation-history li{align-items:flex-start;flex-direction:column}
 }
 

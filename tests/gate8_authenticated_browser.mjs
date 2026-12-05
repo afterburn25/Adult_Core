@@ -936,7 +936,15 @@ try {
                     navigationPreview:main?.querySelector('[data-nav-preview]')?.innerText||'',
                     navigationControls:main?.querySelectorAll('.navigation-setting-control,.navigation-setting-check').length||0,
                     navigationGridColumns:[...main?.querySelectorAll('.navigation-settings-grid,.navigation-action-grid')||[]]
-                        .map(grid=>(getComputedStyle(grid).gridTemplateColumns.match(/px/g)||[]).length)};
+                        .map(grid=>(getComputedStyle(grid).gridTemplateColumns.match(/px/g)||[]).length),
+                    navigationPublication:[...main?.querySelectorAll('.navigation-publication-form')||[]].map(form=>{
+                        const label=form.querySelector('.navigation-publication-confirm')?.getBoundingClientRect();
+                        const button=form.querySelector('button')?.getBoundingClientRect();
+                        return {copy:form.querySelector('.navigation-publication-confirm')?.innerText||'',
+                            separated:!!label&&!!button&&button.top>=label.bottom&&button.left>=form.getBoundingClientRect().left-1
+                                &&button.right<=form.getBoundingClientRect().right+1,
+                            fullWidth:!!button&&Math.abs(button.width-form.getBoundingClientRect().width)<=2};
+                    })};
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
@@ -995,6 +1003,9 @@ try {
                     &&facts.navigationPreview.includes('Support <safe>')
                     &&facts.navigationControls>=12
                     &&facts.navigationGridColumns.every(columns=>columns===(width<=760?1:2))
+                    &&facts.navigationPublication.length===2
+                    &&facts.navigationPublication.every(item=>item.separated&&item.copy.length>20
+                        &&(width>760||item.fullWidth))
                     &&facts.text.includes('Always routes to /members/login')
                     &&facts.text.includes('Billing and entitlement decisions remain server-owned'),
                     label+' installed private global navigation draft and server-owned actions');
