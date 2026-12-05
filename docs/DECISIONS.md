@@ -1,3 +1,11 @@
+## Decision: theme blueprints are explicit signed data, never executable templates — 2026-12-04
+
+Legacy signed CSS themes remain valid only because absence of a `theme_blueprint` declaration continues to mean CSS-only behavior. A theme that opts in must bind the fixed `payload/theme.json` path and schema in its signed manifest; carrying undeclared blueprint bytes or declaring a missing file fails. The package verifier validates the same strict object during ZIP admission and installed-generation checks, so activation, preview and runtime eligibility cannot rely on a one-time upload decision.
+
+The v1 schema accepts only fixed page/layout, slot/role/type, responsive transform, z-order, visibility and effect fields. It contains no HTML, JavaScript, SQL, route, URL, template or free-form styling surface. Asset references are local signed `assets/` paths; creator cutouts are PNG/WebP and backgrounds are PNG/JPEG/WebP. Unknown keys and enums fail closed. The six source packs temporarily use a publisher/ID-restricted `contract-only-empty` declaration so null assets cannot be mistaken for packaged artwork. This is architecture scaffolding, not an editor, renderer, persistence model or completed theme.
+
+---
+
 ## Decision: new-content notifications are opt-in, on-site and authorization-late — 2026-12-04
 
 A publication event is not itself authority to reveal a title. Notification persistence therefore retains only the content identifier, controlled event type and time. The authenticated feed joins current content state and calls the existing entitlement policy before returning any metadata; the linked private-library route independently authorizes the request again. Open reports, revoked membership, changed verification or any other current denial suppresses the notice immediately.

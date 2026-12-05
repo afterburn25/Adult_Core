@@ -8,6 +8,7 @@
   "editions": ["lite", "pro"],
   "required_capabilities": [],
   "dependencies": [],
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
   "theme_catalog": {
     "description": "Refined midnight editorial with champagne accents and a generous split presentation.",
     "access": "premium",

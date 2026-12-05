@@ -1,3 +1,11 @@
+## Professional Theme blueprint contract — beta.12 development
+
+The signed data-only theme format now has an explicit opt-in `payload/theme.json` contract. It pins the ten public/member page identities, the union of eleven background/cutout roles, bounded per-device transforms, layer order and fixed effect enums. Package admission and every installed-generation recheck validate the same bytes and reject unknown fields, executable/template data, remote URLs, traversal, missing signed assets and role/type confusion. Existing CSS-only themes remain compatible when they do not declare a blueprint.
+
+The six repository source packs opt in as `contract-only-empty`: their slot assets are intentionally null/empty and this exception is restricted to the release-bound `adult-core-studio` IDs. This milestone adds no artwork, public asset route, renderer, editor UI, persistence, signing key or signed theme release and does not make those packs commercially functional. All ten commercial gates remain open.
+
+---
+
 ## Private on-site member notifications — beta.12 development
 
 Members can explicitly opt in to notices shown only inside their authenticated account when content is newly published or restored. The preference is off by default, starts from future publication events, and creates no email, push message, provider request or public activity feed. Titles and links are returned only after the existing entitlement policy authorizes that member at read time; open reports, lost membership and other current restrictions immediately suppress the metadata. Marking notices read advances a private event cursor, including past inaccessible events, so later entitlement changes cannot resurrect old private activity.

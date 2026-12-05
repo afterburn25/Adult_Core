@@ -1,5 +1,11 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.12 blueprint-contract increment
+
+Each of the six source manifests now explicitly declares a signed `payload/theme.json` v1 blueprint. The contract fixes all required page IDs, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.
+
+These six checked-in blueprints deliberately use `contract-only-empty`. They contain no artwork and must not be sold, signed or described as completed themes on that basis. The exception is restricted to these release-bound IDs and publisher. A later packaged-artwork milestone must change the mode to `packaged`, supply the required independently signed people-free backgrounds, and keep creator cutouts optional/removable. No renderer, public asset route, Design Studio persistence/UI or release package is part of this increment.
+
 This increment adds six responsive, image-free theme directions to the authenticated **Add-ons and themes** workspace:
 
 | Package ID | Direction | Access label | Desktop layout | Mobile layout | Compatibility |

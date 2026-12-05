@@ -1,3 +1,12 @@
+## 2026-12-04 — signed Professional Theme blueprint contract
+
+- Added an explicit, signed `theme_blueprint` manifest declaration and strict data-only `payload/theme.json` validator.
+- Pinned ten required page IDs and eleven required typed image-slot roles, with separate singular/list asset forms, bounded desktop/tablet/mobile transforms, z-order, visibility and fixed effect enums.
+- Reused the validator for ZIP admission and installed-generation runtime rechecks; refused undeclared/missing blueprints, unknown fields/enums, role/type confusion, unsafe or remote references and unsigned assets.
+- Preserved CSS-only package compatibility when no blueprint is declared. Added asset-empty scaffolds only for the six release-bound source packs; no images, renderer, routes, persistence, editor UI, signing or release completion is claimed.
+
+---
+
 ## 2026-12-04 — beta.12 private on-site notification increment
 
 - Added a default-off, revision-protected member preference for notices shown only inside the authenticated account.

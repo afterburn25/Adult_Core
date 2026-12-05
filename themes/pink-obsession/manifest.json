@@ -8,6 +8,7 @@
   "editions": ["lite", "pro"],
   "required_capabilities": [],
   "dependencies": [],
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
   "theme_catalog": {
     "description": "Playful rose and magenta cards with rounded geometry and an energetic asymmetric grid.",
     "access": "free",

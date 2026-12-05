@@ -1,3 +1,11 @@
+## Signed theme blueprint boundary — 2026-12-04
+
+An opted-in theme blueprint is authenticated by the existing publisher signature and exact file hashes, then revalidated from installed bytes whenever package eligibility is checked. The v1 schema is an exact-key data contract: fixed pages/layouts, fixed image-slot roles/types, local signed asset paths, bounded breakpoint transforms, layer values and effect enums. It has no HTML, JavaScript, SQL, URL, route, template, font or arbitrary CSS field. Cutout references accept only PNG/WebP paths and background references only PNG/JPEG/WebP paths. Existing CSS-only packages remain compatible only when they carry neither the declaration nor `theme.json`.
+
+The six repository blueprints are restricted asset-empty scaffolds, not functional themes or publication authority. This boundary does not implement asset MIME/alpha inspection, public serving, upload normalization, draft/version persistence, authorization, rendering or installed-host acceptance; those remain separate fail-closed milestones.
+
+---
+
 ## MFA-bound privileged password recovery boundary — 2026-12-03
 
 `/admin/recover` issues a short-lived hashed token only for active privileged accounts with a pre-existing MFA row and always returns a neutral response. The emailed link is insufficient: reset requires a current TOTP or one unused recovery code. Under row locks, factor consumption, password-hash replacement, recovery-token removal, private audit and `staff_session_epoch` revocation commit together or roll back together. The flow cannot change role/status or disable MFA. Real provider delivery, no-factor offline owner recovery, real-host accessibility/browser review and independent security acceptance remain open.

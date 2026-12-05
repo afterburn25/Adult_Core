@@ -1,3 +1,11 @@
+## 1.0.0-beta.12 Professional Theme architecture — signed blueprint contract
+
+The first theme-architecture increment is a strict, inert package contract only. An explicitly opted-in signed theme may carry `payload/theme.json` describing the exact home, galleries, videos, about, updates, membership, contact, sign-in, member-dashboard and legal/safety pages plus the required background/cutout slots. Per-breakpoint transform, visibility, layer and effect values are bounded enums/integers; assets must be signed local package paths with cutouts limited to PNG/WebP. Admission and installed runtime checks share the validator. CSS-only themes without an opt-in retain compatibility.
+
+The six source packs currently use a release-bound asset-empty contract mode, so they are not complete visual packages. Subsequent separately reviewed milestones must add people-free artwork, independently replaceable cutouts, private persisted draft/version history, editor controls, guarded public asset delivery, full page rendering, installed browser acceptance, signing and staging packaging. No schema migration, route or commercial gate is part of this increment.
+
+---
+
 ## 1.0.0-beta.12 member engagement — private on-site notifications
 
 Workstream C adds a default-off member preference and a bounded private feed for newly published or restored content. Publication events contain only a content identifier, event type and time. The installed application re-runs the complete current entitlement policy before selecting any title or returning a library link, and the destination rechecks authorization again. Enabling begins after the current event cursor; marking all read intentionally advances past inaccessible events so later entitlement changes do not reveal old private activity. No email, push, provider contact or public feed exists.
