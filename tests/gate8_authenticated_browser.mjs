@@ -579,18 +579,49 @@ try {
                     const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"][data-canvas-slot-index="0"]');
                     return layer?.style.left==='${bridgeTarget}%';
                 })()`),'Inspector-to-canonical-to-canvas state did not synchronize');
-                const isolation=await evaluate(`(()=>{
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    return !!cutout&&!!background&&!cutout.hidden&&!background.hidden;
+                })()`),'Assigned creator and background layers were not both visible before isolation preview');
+                const isolationBefore=await evaluate(`(()=>{
                     const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
                     const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
                     const background=doc?.querySelector('[data-theme-role="hero_background"]');
                     const toggle=document.querySelector('[data-toggle-cutouts]');
                     if(!cutout||!background||!toggle)return null;
-                    const before={cutout:cutout.hidden,background:background.hidden};toggle.click();
-                    const without={cutout:cutout.hidden,background:background.hidden,pressed:toggle.getAttribute('aria-pressed')};
-                    toggle.click();
-                    return {before,without,restored:{cutout:cutout.hidden,background:background.hidden}};
+                    const before={cutout:cutout.hidden,background:background.hidden};toggle.click();return {before};
                 })()`);
-                check(isolation!==null&&!isolation.before.cutout&&!isolation.before.background
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    return !!cutout&&!!background&&cutout.hidden&&!background.hidden
+                        &&toggle?.getAttribute('aria-pressed')==='true';
+                })()`),'Without-cutouts preview did not reach the asynchronous private canvas');
+                const without=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    const state={cutout:cutout?.hidden??false,background:background?.hidden??true,
+                        pressed:toggle?.getAttribute('aria-pressed')||''};toggle?.click();return state;
+                })()`);
+                await until(async()=>await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    const cutout=doc?.querySelector('[data-theme-role="hero_cutout_primary"]');
+                    const background=doc?.querySelector('[data-theme-role="hero_background"]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    return !!cutout&&!!background&&!cutout.hidden&&!background.hidden
+                        &&toggle?.getAttribute('aria-pressed')==='false';
+                })()`),'Restored cutout preview did not reach the asynchronous private canvas');
+                const isolation={before:isolationBefore?.before||null,without,
+                    restored:await evaluate(`(()=>{const doc=document.querySelector('[data-theme-page-canvas]')?.contentDocument;
+                        return {cutout:doc?.querySelector('[data-theme-role="hero_cutout_primary"]')?.hidden??true,
+                            background:doc?.querySelector('[data-theme-role="hero_background"]')?.hidden??true};})()`)};
+                check(isolation.before!==null&&!isolation.before.cutout&&!isolation.before.background
                     &&isolation.without.cutout&&!isolation.without.background&&isolation.without.pressed==='true'
                     &&!isolation.restored.cutout&&!isolation.restored.background,
                     'Preview without cutouts hides only replaceable creator art '+JSON.stringify(isolation));
