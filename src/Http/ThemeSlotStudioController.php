@@ -571,11 +571,20 @@ final class ThemeSlotStudioController
         }
         $csrf=self::e(AdminSession::csrf());$hidden=$previewMode==='without';
         $html=$onboarding?$this->onboarding($themeId,$blueprint,$customization):'';
-        $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'"><section class="panel theme-slot-main">'
-            .'<div class="theme-slot-heading"><div><span class="eyebrow">SIGNED THEME / PRIVATE OVERRIDES</span><h2>'.self::e($name).'</h2></div>'
+        $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'">'
+            .'<header class="panel theme-studio-topbar"><div><span class="eyebrow">SIGNED THEME / PRIVATE DRAFT</span><h2>'.self::e($name).'</h2><small>Theme image slots · revision '.(int)$state['revision'].'</small></div>'
+            .'<div class="theme-studio-device-switcher" role="group" aria-label="Canvas preview device"><button type="button" class="button-secondary is-current" data-studio-device="desktop" aria-pressed="true">Desktop</button><button type="button" class="button-secondary" data-studio-device="tablet" aria-pressed="false">Tablet</button><button type="button" class="button-secondary" data-studio-device="mobile" aria-pressed="false">Mobile</button></div>'
             .'<div class="theme-slot-toolbar"><button type="button" class="button-secondary" data-slot-undo disabled>Undo</button>'
             .'<button type="button" class="button-secondary" data-slot-redo disabled>Redo</button>'
-            .'<button type="button" class="button-secondary" data-toggle-cutouts aria-pressed="'.($hidden?'true':'false').'">'.($hidden?'Show creator cutouts':'Preview without creator cutouts').'</button></div></div>'
+            .'<button type="button" class="button-secondary" data-studio-preview aria-pressed="false">Preview slots</button>'
+            .'<button type="button" class="button-secondary" data-toggle-cutouts aria-pressed="'.($hidden?'true':'false').'">'.($hidden?'Show creator cutouts':'Preview without creator cutouts').'</button>'
+            .'<a class="button-secondary" href="#theme-draft-history">History</a><a class="button-secondary" href="#theme-studio-help">Help</a><a class="button-secondary" href="/admin/design">Exit editor</a>'
+            .'<button class="install-button" type="submit" form="theme-slot-form">Save draft</button><a class="button-secondary" href="#theme-customization-publication">Publish…</a></div></header>'
+            .'<aside class="panel theme-studio-left" aria-label="Design Studio structure"><nav class="theme-studio-tabs" aria-label="Design Studio panels"><a href="/admin/pages">Pages</a><a href="/admin/design">Sections</a><button type="button" class="is-current" data-studio-panel="layers" aria-pressed="true">Layers</button><button type="button" data-studio-panel="images" aria-pressed="false">Images</button><a href="/admin/packages">Themes</a><a href="/admin/design?layout=1">Templates</a></nav>'
+            .'<section data-studio-panel-content="layers"><h3>Layers</h3><p>Select a background or creator layer to edit it.</p><ol data-layer-panel></ol></section>'
+            .'<section data-studio-panel-content="images" hidden><h3>Image slots</h3><p>Background artwork and replaceable creator images stay independent.</p><div data-slot-inventory></div></section></aside>'
+            .'<section class="panel theme-slot-main">'
+            .'<div class="theme-slot-heading"><div><span class="eyebrow">LIVE PRIVATE CANVAS</span><h3>Theme artwork and creator layers</h3><p>Click a layer, drag the creator image, or use the contextual controls. Changes remain private until saved.</p></div></div>'
             .'<form id="theme-slot-form" method="post" action="/admin/design/theme-slots" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="theme_id" value="'.self::e($themeId).'">'
             .'<input type="hidden" name="theme_slot_action" value="save"><input type="hidden" name="revision" value="'.(int)$state['revision'].'">'
@@ -596,13 +605,25 @@ final class ThemeSlotStudioController
             $html.='</section>';
         }
         $html.='</div><p role="status" aria-live="polite" data-slot-status>Changes are private until saved. Publication uses only the last saved draft.</p>'
-            .'<button class="install-button" type="submit">Save private theme draft</button></form></section>'
-            .'<aside class="panel theme-layer-panel"><h2>Layer panel</h2><p>Backgrounds, cutouts and their current per-device layer values.</p><ol data-layer-panel></ol>'
-            .'<h3>Replace Creator Images</h3><p>Choose a creator slot, upload a transparent PNG/WebP, then review and save. Replacing keeps the slot transforms and effects. Uploading or removing never deletes other assets.</p>'
-            .$this->uploadForm($themeId,$slots,$csrf).'</aside></div>';
+            .'<button class="install-button theme-studio-fallback-save" type="submit">Save private theme draft</button></form></section>'
+            .'<aside class="panel theme-studio-properties" aria-label="Selected layer properties"><p class="eyebrow">SELECTED LAYER</p><h2 data-inspector-title>Choose a layer</h2><p data-inspector-help>Select a layer in the canvas or Layers panel. Creator Cutout means an image layered over the signed environment; replacing it never changes the background.</p>'
+            .'<div class="theme-studio-quick-actions" data-inspector-actions><button type="button" class="button-secondary" data-inspector-action="replace">Replace image</button><button type="button" class="button-secondary" data-inspector-action="duplicate">Duplicate</button><button type="button" class="button-secondary" data-inspector-action="visibility">Hide</button><button type="button" class="button-secondary" data-inspector-action="delete">Delete</button><button type="button" class="button-secondary" data-inspector-action="forward">Bring forward</button><button type="button" class="button-secondary" data-inspector-action="backward">Send backward</button></div>'
+            .'<fieldset class="theme-studio-inspector-grid" data-inspector-controls disabled><legend>Device placement</legend>'
+            .$this->inspectorNumber('x','studio-inspector-x','Horizontal X',0,-100,200)
+            .$this->inspectorNumber('y','studio-inspector-y','Vertical Y',0,-100,200)
+            .$this->inspectorNumber('scale','studio-inspector-scale','Scale %',100,10,300)
+            .$this->inspectorNumber('layer','studio-inspector-layer','Layer order',0,-100,100)
+            .'<label>Alignment<select id="studio-inspector-alignment" data-inspector-field="alignment"><option value="start">Start</option><option value="center">Center</option><option value="end">End</option></select></label><label>Visibility<select id="studio-inspector-visible" data-inspector-field="visible"><option value="1">Visible</option><option value="0">Hidden</option></select></label></fieldset>'
+            .'<fieldset class="theme-studio-inspector-grid" data-inspector-effects disabled><legend>Creator image style</legend>'
+            .$this->inspectorNumber('opacity','studio-inspector-opacity','Opacity %',100,0,100)
+            .$this->inspectorNumber('brightness','studio-inspector-brightness','Brightness %',100,0,200)
+            .$this->inspectorNumber('contrast','studio-inspector-contrast','Contrast %',100,0,200)
+            .'<label>Shadow<select id="studio-inspector-shadow" data-inspector-field="shadow"><option value="none">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select></label><label>Glow<select id="studio-inspector-glow" data-inspector-field="glow"><option value="none">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select></label><label>Edge outline<select id="studio-inspector-outline" data-inspector-field="outline"><option value="none">None</option><option value="light">Light</option><option value="dark">Dark</option><option value="accent">Accent</option></select></label><label>Soft fade<select id="studio-inspector-soft-fade" data-inspector-field="soft_fade"><option value="none">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select></label></fieldset>'
+            .'<section class="theme-studio-replace" id="theme-studio-replace"><h3>Replace Creator Images</h3><p>Upload a transparent PNG/WebP into the selected creator slot. Position and styling are preserved by default.</p>'
+            .$this->uploadForm($themeId,$slots,$csrf).'</section><section id="theme-studio-help"><h3>Editing help</h3><p><strong>Creator Cutout:</strong> the replaceable creator image above the environment. <strong>Hero Background:</strong> signed scene artwork that remains when a cutout is removed.</p></section></aside></div>';
         $history=(new ThemeCustomizations($pdo))->history($themeId);
         $older=array_filter($history,static fn(array $item):bool=>(int)$item['revision']<(int)$state['revision']);
-        $html.='<section class="panel"><h2>Private theme draft history</h2><p>Restoring creates a new private revision and never changes the published snapshot.</p>';
+        $html.='<section class="panel" id="theme-draft-history"><h2>Private theme draft history</h2><p>Restoring creates a new private revision and never changes the published snapshot.</p>';
         if ($older!==[]) {
             $html.='<form method="post" action="/admin/design/theme-slots" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'">'
                 .'<input type="hidden" name="theme_id" value="'.self::e($themeId).'"><input type="hidden" name="theme_slot_action" value="restore">'
@@ -610,7 +631,7 @@ final class ThemeSlotStudioController
             foreach ($older as $item) $html.='<option value="'.(int)$item['revision'].'">Revision '.(int)$item['revision'].' — '.self::e((string)$item['saved_at']).' UTC</option>';
             $html.='</select></label><label><input type="checkbox" name="confirm_restore" value="1" required> Restore this as a new private draft.</label><button class="button-secondary" type="submit">Restore private draft</button></form>';
         } else $html.='<p>No earlier saved revision is available.</p>';
-        $html.='</section><section class="panel"><h2>Theme customization publication</h2><p>Draft revision '.(int)$state['revision'].'. '
+        $html.='</section><section class="panel" id="theme-customization-publication"><h2>Theme customization publication</h2><p>Draft revision '.(int)$state['revision'].'. '
             .($state['published']===null?'No customization snapshot is published.':'Published customization revision '.(int)$state['published']['revision'].'.')
             .' The bounded public presentation consumes only this immutable snapshot when the signed theme and page are separately active.</p>';
         if ((int)$state['revision']>0) $html.='<form method="post" action="/admin/design/theme-slots" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'">'
@@ -641,7 +662,7 @@ final class ThemeSlotStudioController
         }
         $renderPreview=$preview!==''?$preview:$demoPreview;
         $dragPreview=$slot['type']==='creator_cutout';
-        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'"'.($demoPreview!==''?' data-demo-preview="'.self::e($demoPreview).'"':'').'>'
+        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" tabindex="0" aria-label="Edit '.self::e(self::label($role)).'"'.($demoPreview!==''?' data-demo-preview="'.self::e($demoPreview).'"':'').'>'
             .'<header><div><span class="theme-slot-kind">'.($slot['type']==='creator_cutout'?'Creator cutout':'Background').'</span><h4>'.self::e(self::label($role)).($slot['cardinality']==='list'?' #'.($index+1):'').'</h4></div>'
             .'<button type="button" class="button-secondary" data-remove-assignment>Remove assignment</button></header>'
             .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($renderPreview===''?'<span>No override assigned</span>':'<img src="'.self::e($renderPreview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'.($demoPreview!==''?'<small>Preview-only demo; no creator image is assigned to the private draft.</small>':'')
@@ -846,6 +867,8 @@ final class ThemeSlotStudioController
 
     private function number(string $name,string $id,string $label,int $value,int $min,int $max):string
     {return '<label for="'.$id.'">'.$label.'<input id="'.$id.'" name="'.$name.'" type="number" min="'.$min.'" max="'.$max.'" step="1" value="'.$value.'"></label>';}
+    private function inspectorNumber(string $field,string $id,string $label,int $value,int $min,int $max):string
+    {return '<label for="'.$id.'">'.$label.'<input id="'.$id.'" data-inspector-field="'.$field.'" type="number" min="'.$min.'" max="'.$max.'" step="1" value="'.$value.'"></label>';}
     private static function themeId(mixed $value):string
     {if (!is_string($value)||preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$value)!==1) throw new RuntimeException('Choose a valid installed theme.');return $value;}
     private static function revision(mixed $value,int $minimum):int

@@ -32,6 +32,28 @@ $check(str_contains($controller,'ThemeCustomizationSchema::installed($pdo)')
     &&str_contains($controller,'previewableThemeGeneration'),'editor requires installed m40 and a freshly verified installed blueprint');
 $check(str_contains($controller,"['background'=>'Background and environment artwork','creator_cutout'=>'Replaceable creator images']"),
     'background and creator-cutout controls are distinct groups');
+$check(str_contains($controller,'theme-studio-topbar')&&str_contains($controller,'theme-studio-left')
+    &&str_contains($controller,'theme-slot-main')&&str_contains($controller,'theme-studio-properties'),
+    'installed slot editor renders top bar plus structure, canvas and contextual property regions');
+$check(str_contains($controller,'data-studio-device="desktop"')
+    &&str_contains($controller,'data-studio-device="tablet"')
+    &&str_contains($controller,'data-studio-device="mobile"'),
+    'top bar exposes desktop tablet and mobile private-canvas modes');
+$check(str_contains($controller,'data-studio-preview')
+    &&str_contains($script,"root.classList.toggle('is-preview-mode')")
+    &&str_contains($script,'This is not the anonymous public-page preview.'),
+    'top bar provides an explicit private slot preview without implying public-page fidelity');
+$check(str_contains($controller,'>Pages</a>')&&str_contains($controller,'>Sections</a>')
+    &&str_contains($controller,'>Layers</button>')&&str_contains($controller,'>Images</button>')
+    &&str_contains($controller,'>Themes</a>')&&str_contains($controller,'>Templates</a>'),
+    'structure sidebar exposes the six requested builder destinations');
+$check(str_contains($controller,'data-inspector-action="replace"')
+    &&str_contains($controller,'data-inspector-action="duplicate"')
+    &&str_contains($controller,'data-inspector-action="visibility"')
+    &&str_contains($controller,'data-inspector-action="delete"')
+    &&str_contains($controller,'data-inspector-action="forward"')
+    &&str_contains($controller,'data-inspector-action="backward"'),
+    'contextual creator inspector exposes replace duplicate visibility delete and layer-order actions');
 $check(str_contains($controller,'ThemeCreatorOnboarding::progress')
     &&str_contains($controller,"(\$_GET['onboarding']??null)==='creator-images'")
     &&str_contains($controller,"(\$_GET['preview_cutouts']??null)==='without'")
@@ -104,6 +126,9 @@ $check(str_contains($controller,'ThemePackageBlueprint::assetCatalog($blueprint,
 $check(str_contains($design,'/admin/design/theme-slots'),'Design Studio exposes the professional-theme slot workspace');
 $check(str_contains($script,"cloneNode(true)")&&str_contains($script,'replaceChildren')&&!str_contains($script,'innerHTML'),
     'undo and redo retain inert DOM state without HTML string injection');
+$check(str_contains($script,'copyLiveState(saved, clone);')
+    &&strpos($script,'copyLiveState(saved, clone);')<strpos($script,'groups.replaceChildren.apply'),
+    'undo and redo restore live input and select values before replacing the canonical form controls');
 $check(str_contains($script,"undo.length > 30")&&str_contains($script,"data-slot-undo")&&str_contains($script,"data-slot-redo"),
     'client undo/redo is bounded and wired to explicit controls');
 $check(str_contains($script,"hide-creator-cutouts")&&str_contains($script,"aria-pressed"),
@@ -112,6 +137,16 @@ $check(str_contains($script,"groups.addEventListener('pointerdown'")
     &&str_contains($script,'data-slot-move')&&str_contains($script,'data-slot-resize')
     &&str_contains($controller,'data-preview-breakpoint'),
     'creator cutouts have per-breakpoint pointer positioning and resize controls');
+$check(str_contains($script,'data-inspector-field')&&str_contains($script,'canonicalField')
+    &&str_contains($script,'data-studio-device')&&str_contains($script,'data-select-card'),
+    'three-pane enhancement binds the selected layer inspector and responsive canvas to canonical form fields');
+$check(substr_count($script,"[data-slot-assignment][data-slot-type=\"creator_cutout\"]")===2
+    &&!str_contains($script,"groups.querySelector('[data-slot-type=\"creator_cutout\"]')"),
+    'initial selection targets a creator assignment card rather than its containing slot group');
+$check(str_contains($script,'function appendAssignment(role)')
+    &&!str_contains($script,'add.click();')
+    &&str_contains($script,"record(before, 'Duplicated as a new private list assignment."),
+    'eligible list duplication is recorded as one atomic undo/redo action');
 $check(str_contains($script,"Image source changed; transforms and effects were preserved.")
     &&str_contains($script,"Image bytes and background slots were not deleted."),
     'replacement/removal behavior is communicated in the editor');
@@ -119,8 +154,13 @@ $check(str_contains($script,"CSS.escape(role)")&&str_contains($script,"cards.len
     'list slot cloning is selector-safe and honors domain cardinality');
 $check(str_contains($script,"card.id = 'slot-' + role.replace(/_/g, '-') + '-' + index"),
     'dynamic list assignments retain unique stable onboarding anchors');
-$check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'@media(max-width:650px)')
+$check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'.theme-studio-topbar')
+    &&str_contains($style,'.theme-studio-left')&&str_contains($style,'.theme-studio-properties')
+    &&str_contains($style,'@media(max-width:650px)')
     &&str_contains($style,':focus-visible'),'slot editor has responsive and keyboard-visible styling');
+$check(str_contains($style,'.admin-site .theme-slot-workspace>.panel:is(')
+    &&str_contains($style,'.theme-studio-properties){margin:0}'),
+    'workspace panels suppress inherited adjacent-panel margins so the grid gap remains authoritative');
 $check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'"),
     'full release runtime inventory asserts controller and editor script');
 $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")

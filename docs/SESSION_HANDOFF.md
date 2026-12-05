@@ -8,6 +8,14 @@ The HTTP fixture signs v2 archives, proves a correctly signed unknown component 
 
 ---
 
+## Professional Theme three-pane image-editor handoff — 2026-12-05
+
+Branch `feat/beta12-design-studio-canvas` starts from merged main `4d02d1ac8e320b79760b1b99e8e6668d9979b529`. It reorganizes `/admin/design/theme-slots` into an installed top bar, left Structure/Layers/Image Slots region, responsive private canvas and right selected-layer inspector. The inspector and quick actions mirror the existing named inputs; the server still decodes every submitted slot through `ThemeCustomization`, rechecks signed generations/local bytes and writes only an optimistic private m40 revision.
+
+No new publication authority exists. Save draft uses the existing form, Publish merely links to the separately confirmed snapshot form, preview-without-cutouts remains non-persistent, and remove/replace never deletes package, background or local bytes. Exact-head hosted Linux/MySQL/MariaDB/Chromium, review/merge, signed packages, release archives, real hosting and all commercial gates remain pending.
+
+---
+
 ## Beta.12 five-step creator-image batch wizard handoff — 2026-12-05
 
 Branch `feat/beta12-theme-batch-wizard` is rebased on merged main `c5511aaaf701c103436108f80bf9d5df1492285f`. `/admin/design/theme-slots/creator-wizard` is a core-owned, session-bounded five-step workflow: batch upload, signed-role assignment, responsive adjustment, private preview and one final optimistic m40 draft save. Uploads reuse DesignImages metadata/private-storage checks plus actual-alpha validation. Only creator roles shared with `ThemePublicPresentation` are available; preview-only demo sources are stripped, and background/package assignments are copied through unchanged.

@@ -794,6 +794,31 @@ def exercise_packages(root, port, opener, req, ensure):
                all((root / 'storage/design-assets' / name).read_bytes() == value
                    for name, value in cutout_files.items()))
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            code, _ = req('/admin/page', {
+                'csrf': csrf, 'slug': 'videos', 'title': 'Videos',
+                'body': 'Installed private-theme draft isolation fixture.',
+                'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
+            ensure('Slot-studio mutation proof publishes the exact core Videos route first', code == 303)
+            # The browser mutates section_backgrounds. Exercise /p/videos because that
+            # exact list role is consumed there; comparing / would be causally
+            # insensitive because the bounded home presentation does not read it.
+            unpublished_section_marker = (b'left:31%;top:-12%;transform:translate(-50%,-50%) '
+                                          b'scale(1.43);z-index:11;')
+            code, public_before_slot_studio = req('/p/videos')
+            ensure('Slot-studio mutation proof captures a public route that consumes the tested list role',
+                   code == 200 and 'data-theme-layer="section_backgrounds-0"' in public_before_slot_studio)
+            code, css_headers_before_slot_studio, public_css_before_slot_studio = artwork_request(
+                '/theme-public.css?page=videos')
+            ensure('Slot-studio mutation proof captures the consumed role placement CSS before editing',
+                   code == 200
+                   and css_headers_before_slot_studio.get('Content-Type') == 'text/css; charset=UTF-8'
+                   and b'data-theme-layer="section_backgrounds-0"' in public_css_before_slot_studio
+                   and unpublished_section_marker not in public_css_before_slot_studio)
+            design_asset_bytes_before_slot_studio = {
+                path.name: path.read_bytes()
+                for path in (root / 'storage/design-assets').iterdir()
+                if path.is_file()
+            }
             studio_cookies = [
                 {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
                 for handler in opener.handlers
@@ -807,6 +832,28 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'cookies': studio_cookies, 'mode': 'theme-slot-studio',
                                   'theme': 'midnight-luxury'}),
                 text=True, cwd=root, timeout=120, check=True)
+            code, public_after_slot_studio = req('/p/videos')
+            css_code_after_slot_studio, _, public_css_after_slot_studio = artwork_request(
+                '/theme-public.css?page=videos')
+            design_asset_bytes_after_slot_studio = {
+                path.name: path.read_bytes()
+                for path in (root / 'storage/design-assets').iterdir()
+                if path.is_file()
+            }
+            ensure('Private duplicate, delete and draft persistence leave the published presentation byte-identical',
+                   code == 200 and public_after_slot_studio == public_before_slot_studio
+                   and css_code_after_slot_studio == 200
+                   and public_css_after_slot_studio == public_css_before_slot_studio
+                   and unpublished_section_marker not in public_css_after_slot_studio)
+            ensure('Private duplicate, delete and draft persistence leave every stored design asset byte-identical',
+                   design_asset_bytes_after_slot_studio == design_asset_bytes_before_slot_studio)
+
+        code, wizard_baseline = req(studio_path)
+        wizard_baseline_match = re.search(r'name="revision" value="([1-9][0-9]*)"', wizard_baseline)
+        ensure('Batch wizard acceptance captures its immediate private and publication baseline',
+               code == 200 and wizard_baseline_match is not None
+               and 'No customization snapshot is published.' in wizard_baseline)
+        wizard_baseline_revision = int(wizard_baseline_match.group(1))
 
         def wizard_post(fields, files=None):
             if files is None:
@@ -862,7 +909,7 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 303 and assignment_location.endswith('&step=2'))
         code, unchanged = req(studio_path)
         ensure('Uploading a batch does not save or publish theme customization',
-               code == 200 and 'name="revision" value="4"' in unchanged
+               code == 200 and f'name="revision" value="{wizard_baseline_revision}"' in unchanged
                and 'No customization snapshot is published.' in unchanged)
         code, assignment_page = req(assignment_location)
         batch_ids = list(dict.fromkeys(re.findall(r'value="design:([1-9][0-9]*)"', assignment_page)))
@@ -915,7 +962,9 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'demo-creator-cutout' not in preview_page)
         code, unchanged = req(studio_path)
         ensure('Assignment and responsive preview still leave the optimistic draft untouched',
-               code == 200 and 'name="revision" value="4"' in unchanged)
+               code == 200
+               and f'name="revision" value="{wizard_baseline_revision}"' in unchanged
+               and 'No customization snapshot is published.' in unchanged)
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
             wizard_cookies = [
                 {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
@@ -946,7 +995,8 @@ def exercise_packages(root, port, opener, req, ensure):
         code, wizard_saved = req(final_location)
         background_card = re.search(r'data-slot-role="hero_background".*?</article>', wizard_saved, re.S)
         ensure('Saved batch increments exactly once while retaining background assignment and publication state',
-               code == 200 and 'name="revision" value="5"' in wizard_saved
+               code == 200
+               and f'name="revision" value="{wizard_baseline_revision + 1}"' in wizard_saved
                and 'No customization snapshot is published.' in wizard_saved
                and background_card is not None and 'assets/hero-background.png' in background_card.group(0)
                and f'value="{batch_ids[0]}"' in wizard_saved and 'value="44"' in wizard_saved)

@@ -6,6 +6,14 @@ Version 1 validation and rendering remain unchanged. Credential/member page decl
 
 ---
 
+## Decision: contextual theme controls mirror canonical private-draft fields — 2026-12-05
+
+The three-pane theme image editor does not introduce a second persistence model. Its responsive canvas switcher, selected-layer inspector and quick actions write only into the existing server-rendered named inputs for signed slot identity, bounded transforms, visibility, layer and effect enums. The unchanged POST path then performs the authoritative `ThemeCustomization` decode, signed-generation recheck, asset-byte validation, CSRF/role enforcement and optimistic m40 save.
+
+Undo/redo, layer selection, Images/Layers tabs, private slot preview and cutout-free preview remain transient editing chrome. The slot preview hides sidebars but is deliberately labelled as private and never presented as the complete anonymous page canvas. The top-bar Publish affordance is an anchor to the separately confirmed immutable-snapshot form rather than a state-changing shortcut. This preserves non-JavaScript operation and prevents visual convenience controls from becoming authorization or publication authority.
+
+---
+
 ## Decision: creator-image batch work remains ephemeral until one final optimistic save — 2026-12-05
 
 The five-step replacement wizard stores only the authenticated administrator ID, stable theme ID, captured draft revision, bounded local asset IDs and canonical inert customization arrays in a short-lived private PHP session. Uploading creates ordinary retained private DesignImages assets, but assignment, responsive adjustment and preview do not write m40. Final confirmation alone calls `ThemeCustomizations::save()` against the captured revision, so concurrent edits fail rather than being overwritten.

@@ -12,6 +12,16 @@
     var redoButton = root.querySelector('[data-slot-redo]');
     var toggleButton = root.querySelector('[data-toggle-cutouts]');
     var uploadForm = root.querySelector('[data-cutout-upload]');
+    var previewButton = root.querySelector('[data-studio-preview]');
+    var inventory = root.querySelector('[data-slot-inventory]');
+    var inspectorTitle = root.querySelector('[data-inspector-title]');
+    var inspectorHelp = root.querySelector('[data-inspector-help]');
+    var inspectorControls = root.querySelector('[data-inspector-controls]');
+    var inspectorEffects = root.querySelector('[data-inspector-effects]');
+    var inspectorFields = Array.from(root.querySelectorAll('[data-inspector-field]'));
+    var deviceButtons = Array.from(root.querySelectorAll('[data-studio-device]'));
+    var studioBreakpoint = 'desktop';
+    var selectedId = '';
     var undo = [];
     var redo = [];
     var timer = 0;
@@ -42,6 +52,7 @@
 
     function restore(saved) {
         var clone = saved.cloneNode(true);
+        copyLiveState(saved, clone);
         groups.replaceChildren.apply(groups, Array.from(clone.childNodes));
         refreshAll();
         lastSnapshot = snapshot();
@@ -83,6 +94,71 @@
     function transformField(card, field) {
         var suffix = '[' + previewBreakpoint(card) + '_' + field + ']';
         return card.querySelector('[name$="' + suffix + '"]');
+    }
+
+    function canonicalField(card, field) {
+        if (['x', 'y', 'scale', 'layer', 'alignment', 'visible'].includes(field)) {
+            return transformField(card, field);
+        }
+        return card.querySelector('[name$="[' + field + ']"]');
+    }
+
+    function selectedCard() {
+        return selectedId ? groups.querySelector('#' + CSS.escape(selectedId)) : null;
+    }
+
+    function syncInspector() {
+        var card = selectedCard();
+        var enabled = !!card;
+        inspectorControls.disabled = !enabled;
+        inspectorEffects.disabled = !enabled || card.getAttribute('data-slot-type') !== 'creator_cutout';
+        root.querySelectorAll('[data-inspector-action]').forEach(function (button) {
+            var action = button.getAttribute('data-inspector-action');
+            button.disabled = !enabled || (action === 'duplicate' && card && !card.querySelector('h4').textContent.includes('#'));
+            if (action === 'replace' && card) button.textContent = card.getAttribute('data-slot-type') === 'creator_cutout'
+                ? 'Replace image' : 'Choose artwork';
+        });
+        if (!card) {
+            inspectorTitle.textContent = 'Choose a layer';
+            return;
+        }
+        inspectorTitle.textContent = card.querySelector('h4').textContent;
+        inspectorHelp.textContent = card.getAttribute('data-slot-type') === 'creator_cutout'
+            ? 'Creator Cutout: a replaceable transparent image layered above the signed environment. Device settings are independent.'
+            : 'Theme Background: signed environment artwork. It stays intact when creator images are removed or replaced.';
+        inspectorFields.forEach(function (field) {
+            var source = canonicalField(card, field.getAttribute('data-inspector-field'));
+            if (source) field.value = source.value;
+        });
+        var visibility = canonicalField(card, 'visible');
+        var visibilityAction = root.querySelector('[data-inspector-action="visibility"]');
+        if (visibilityAction && visibility) visibilityAction.textContent = visibility.value === '1' ? 'Hide' : 'Show';
+        var role = card.getAttribute('data-slot-role');
+        var index = card.getAttribute('data-slot-index');
+        if (uploadForm && card.getAttribute('data-slot-type') === 'creator_cutout') {
+            var roleField = uploadForm.querySelector('[data-upload-role]');
+            var indexField = uploadForm.querySelector('[name="slot_index"]');
+            if (roleField.querySelector('option[value="' + CSS.escape(role) + '"]')) roleField.value = role;
+            indexField.value = index;
+            refreshUpload();
+        }
+    }
+
+    function selectCard(card, focus) {
+        if (!card) return;
+        selectedId = card.id;
+        groups.querySelectorAll('[data-slot-assignment]').forEach(function (candidate) {
+            candidate.classList.toggle('is-selected', candidate === card);
+            candidate.setAttribute('aria-current', candidate === card ? 'true' : 'false');
+        });
+        root.querySelectorAll('[data-select-card]').forEach(function (button) {
+            button.classList.toggle('is-current', button.getAttribute('data-select-card') === selectedId);
+        });
+        var breakpointSelect = card.querySelector('[data-preview-breakpoint]');
+        if (breakpointSelect) breakpointSelect.value = studioBreakpoint;
+        applyCreatorPreview(card);
+        syncInspector();
+        if (focus) card.focus({ preventScroll: true });
     }
 
     function applyCreatorPreview(card) {
@@ -139,9 +215,9 @@
 
     function refreshLayers() {
         layerPanel.replaceChildren();
+        if (inventory) inventory.replaceChildren();
         groups.querySelectorAll('[data-slot-assignment]').forEach(function (card) {
             var kind = card.querySelector('[data-source-kind]').value;
-            if (kind === 'none') return;
             var item = document.createElement('li');
             var label = card.querySelector('h4').textContent;
             var layers = [];
@@ -149,18 +225,43 @@
                 var field = card.querySelector('[name$="[' + breakpoint + '_layer]"]');
                 layers.push(breakpoint.charAt(0).toUpperCase() + ': ' + (field ? field.value : '?'));
             });
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('data-select-card', card.id);
             var strong = document.createElement('strong');
             strong.textContent = label;
             var detail = document.createElement('span');
-            detail.textContent = ' ' + kind + ' · ' + layers.join(' · ');
-            item.append(strong, detail);
+            detail.textContent = (card.getAttribute('data-slot-type') === 'creator_cutout' ? 'Creator image' : 'Background')
+                + ' · ' + (kind === 'none' ? 'not assigned' : kind) + ' · ' + layers.join(' · ');
+            button.append(strong, detail);
+            item.appendChild(button);
             layerPanel.appendChild(item);
+            if (inventory) {
+                var slot = document.createElement('button');
+                slot.type = 'button';
+                slot.setAttribute('data-select-card', card.id);
+                var slotLabel = document.createElement('strong');
+                slotLabel.textContent = label;
+                var slotDetail = document.createElement('span');
+                slotDetail.textContent = (card.getAttribute('data-slot-type') === 'creator_cutout' ? 'Replaceable cutout' : 'Environment artwork')
+                    + ' · ' + (kind === 'none' ? 'empty' : kind);
+                slot.append(slotLabel, slotDetail);
+                inventory.appendChild(slot);
+            }
         });
         if (!layerPanel.childElementCount) {
             var empty = document.createElement('li');
             empty.textContent = 'No slot overrides assigned.';
             layerPanel.appendChild(empty);
         }
+        if (!selectedCard()) {
+            var preferred = groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
+                || groups.querySelector('[data-slot-assignment]');
+            if (preferred) selectedId = preferred.id;
+        }
+        root.querySelectorAll('[data-select-card]').forEach(function (button) {
+            button.classList.toggle('is-current', button.getAttribute('data-select-card') === selectedId);
+        });
     }
 
     function refreshUpload() {
@@ -178,6 +279,8 @@
         groups.querySelectorAll('[data-slot-assignment]').forEach(refreshCard);
         refreshLayers();
         refreshUpload();
+        selectCard(selectedCard() || groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
+            || groups.querySelector('[data-slot-assignment]'));
     }
 
     function renumberCard(card, role, index) {
@@ -194,6 +297,145 @@
         var heading = card.querySelector('h4');
         if (heading && / #\d+$/.test(heading.textContent)) heading.textContent = heading.textContent.replace(/ #\d+$/, ' #' + (index + 1));
     }
+
+    function appendAssignment(role) {
+        var cards = groups.querySelectorAll('[data-slot-role="' + CSS.escape(role) + '"]');
+        if (cards.length >= 8) {
+            announce('This list slot already has eight assignment positions.');
+            return null;
+        }
+        var template = cards[cards.length - 1];
+        if (!template) return null;
+        var copy = template.cloneNode(true);
+        copy.classList.add('is-new');
+        copy.querySelector('[data-source-kind]').value = 'none';
+        renumberCard(copy, role, cards.length);
+        var add = groups.querySelector('[data-add-slot="' + CSS.escape(role) + '"]');
+        if (!add) return null;
+        add.before(copy);
+        refreshCard(copy);
+        return copy;
+    }
+
+    root.addEventListener('click', function (event) {
+        var target = event.target;
+        if (!(target instanceof Element)) return;
+        var selector = target.closest('[data-select-card]');
+        if (selector) {
+            var selected = groups.querySelector('#' + CSS.escape(selector.getAttribute('data-select-card')));
+            if (selected) {
+                selectCard(selected, true);
+                selected.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+        }
+        var card = target.closest('[data-slot-assignment]');
+        if (card) selectCard(card, false);
+    });
+
+    groups.addEventListener('keydown', function (event) {
+        if (!['Enter', ' '].includes(event.key) || event.target !== event.target.closest('[data-slot-assignment]')) return;
+        event.preventDefault();
+        selectCard(event.target.closest('[data-slot-assignment]'), false);
+    });
+
+    root.querySelectorAll('[data-studio-panel]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var panel = button.getAttribute('data-studio-panel');
+            root.querySelectorAll('[data-studio-panel]').forEach(function (candidate) {
+                var current = candidate === button;
+                candidate.classList.toggle('is-current', current);
+                candidate.setAttribute('aria-pressed', current ? 'true' : 'false');
+            });
+            root.querySelectorAll('[data-studio-panel-content]').forEach(function (content) {
+                content.hidden = content.getAttribute('data-studio-panel-content') !== panel;
+            });
+        });
+    });
+
+    deviceButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+            studioBreakpoint = button.getAttribute('data-studio-device');
+            deviceButtons.forEach(function (candidate) {
+                var current = candidate === button;
+                candidate.classList.toggle('is-current', current);
+                candidate.setAttribute('aria-pressed', current ? 'true' : 'false');
+            });
+            groups.querySelectorAll('[data-preview-breakpoint]').forEach(function (select) {
+                select.value = studioBreakpoint;
+                var card = select.closest('[data-slot-assignment]');
+                if (card) applyCreatorPreview(card);
+            });
+            root.setAttribute('data-canvas-device', studioBreakpoint);
+            syncInspector();
+            announce('Canvas preview switched to ' + studioBreakpoint + '.');
+        });
+    });
+
+    inspectorFields.forEach(function (field) {
+        function update() {
+            var card = selectedCard();
+            if (!card) return;
+            var canonical = canonicalField(card, field.getAttribute('data-inspector-field'));
+            if (!canonical) return;
+            var before = lastSnapshot;
+            canonical.value = field.value;
+            canonical.dispatchEvent(new Event('change', { bubbles: true }));
+            refreshCard(card);
+            refreshLayers();
+            selectCard(card);
+            if (snapshot().isEqualNode(before)) return;
+        }
+        field.addEventListener('change', update);
+    });
+
+    root.querySelectorAll('[data-inspector-action]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var card = selectedCard();
+            if (!card) return;
+            var action = button.getAttribute('data-inspector-action');
+            if (action === 'replace') {
+                if (card.getAttribute('data-slot-type') === 'background') {
+                    var source = card.querySelector('[data-source-kind]');
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    if (source) source.focus();
+                    announce('Choose signed package artwork or an uploaded design image for this background slot.');
+                    return;
+                }
+                var replace = root.querySelector('#theme-studio-replace');
+                if (replace) replace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                var upload = uploadForm && uploadForm.querySelector('input[type="file"]');
+                if (upload) upload.focus();
+                announce('Choose a transparent PNG or WebP. The current placement and effects will be retained.');
+                return;
+            }
+            var before = snapshot();
+            if (action === 'delete') {
+                card.querySelector('[data-source-kind]').value = 'none';
+            } else if (action === 'visibility') {
+                var visibility = canonicalField(card, 'visible');
+                visibility.value = visibility.value === '1' ? '0' : '1';
+            } else if (action === 'forward' || action === 'backward') {
+                var layer = canonicalField(card, 'layer');
+                layer.value = String(Math.max(-100, Math.min(100, Number(layer.value) + (action === 'forward' ? 1 : -1))));
+            } else if (action === 'duplicate') {
+                var copy = appendAssignment(card.getAttribute('data-slot-role'));
+                if (!copy) return;
+                copyLiveState(card, copy);
+                refreshCard(copy);
+                refreshLayers();
+                selectCard(copy, true);
+                record(before, 'Duplicated as a new private list assignment. Save the draft to retain it.');
+                return;
+            }
+            refreshCard(card);
+            refreshLayers();
+            selectCard(card);
+            record(before, action === 'delete'
+                ? 'Assignment removed. Image bytes and independent backgrounds were not deleted.'
+                : 'Selected layer ' + action + ' updated for ' + studioBreakpoint + '.');
+        });
+    });
 
     groups.addEventListener('click', function (event) {
         var target = event.target;
@@ -226,16 +468,9 @@
         var add = target.closest('[data-add-slot]');
         if (add) {
             var role = add.getAttribute('data-add-slot');
-            var cards = groups.querySelectorAll('[data-slot-role="' + CSS.escape(role) + '"]');
-            if (cards.length >= 8) { announce('This list slot already has eight assignment positions.'); return; }
             var addition = snapshot();
-            var template = cards[cards.length - 1];
-            var copy = template.cloneNode(true);
-            copy.classList.add('is-new');
-            copy.querySelector('[data-source-kind]').value = 'none';
-            renumberCard(copy, role, cards.length);
-            add.before(copy);
-            refreshCard(copy);
+            var copy = appendAssignment(role);
+            if (!copy) return;
             refreshLayers();
             record(addition, 'Another private assignment position was added.');
         }
@@ -344,8 +579,19 @@
         announce(hidden ? 'Creator cutouts are hidden in this private editor preview.' : 'Creator cutouts are visible in this private editor preview.');
     });
 
+    previewButton.addEventListener('click', function () {
+        var previewing = root.classList.toggle('is-preview-mode');
+        previewButton.setAttribute('aria-pressed', previewing ? 'true' : 'false');
+        previewButton.textContent = previewing ? 'Return to edit' : 'Preview slots';
+        announce(previewing
+            ? 'Private slot preview is open. This is not the anonymous public-page preview.'
+            : 'Returned to the private slot editor.');
+    });
+
     if (uploadForm) uploadForm.addEventListener('change', refreshUpload);
     form.addEventListener('submit', function () { window.clearTimeout(timer); });
+    root.classList.add('is-studio-enhanced');
+    root.setAttribute('data-canvas-device', studioBreakpoint);
     refreshAll();
     buttons();
 }());

@@ -331,8 +331,9 @@ try {
         }
         console.log('Beta.12 installed '+input.theme+' member dashboard: '+checks+' checks.');
     }else if(input.mode==='theme-slot-studio'){
-        for(const width of [1440,390]){
-            await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});
+        for(const width of [1440,1200,820,390]){
+            const height=width===390?844:(width===820?1180:1100);
+            await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&onboarding=creator-images');
             check(await evaluate(`(()=>{
                 const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
@@ -344,6 +345,17 @@ try {
                 return !!card.querySelector('[data-slot-move]')&&!!card.querySelector('[data-slot-resize]');
             })()`),width+'px signed cutout selection exposes unsaved pointer controls');
             const facts=await evaluate(`(()=>( {
+                topbar:!!document.querySelector('.theme-studio-topbar'),
+                structure:!!document.querySelector('.theme-studio-left'),
+                canvas:!!document.querySelector('.theme-slot-main'),
+                properties:!!document.querySelector('.theme-studio-properties'),
+                tabs:document.querySelectorAll('.theme-studio-tabs a,.theme-studio-tabs button').length,
+                devices:document.querySelectorAll('[data-studio-device]').length,
+                quickActions:document.querySelectorAll('[data-inspector-action]').length,
+                privatePreview:!!document.querySelector('[data-studio-preview]'),
+                inspectorFields:document.querySelectorAll('[data-inspector-field]').length,
+                selected:document.querySelectorAll('[data-slot-assignment].is-selected').length,
+                inventory:document.querySelectorAll('[data-slot-inventory] button').length,
                 groups:document.querySelectorAll('.theme-slot-group').length,
                 cards:document.querySelectorAll('[data-slot-assignment]').length,
                 cutouts:document.querySelectorAll('[data-slot-type="creator_cutout"]').length,
@@ -360,6 +372,13 @@ try {
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
+            check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
+                width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
+            check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
+                &&facts.inspectorFields===13,
+                width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
+            check(facts.selected===1&&facts.inventory===facts.cards,
+                width+'px installed slot studio selects one layer and inventories every signed slot '+JSON.stringify(facts));
             check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled&&facts.onboarding
                 &&facts.onboardingSlots===4
                 &&facts.moveHandles>0&&facts.resizeHandles>0,
@@ -384,6 +403,90 @@ try {
                 check(await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)!==${drag.before}`),
                     'Native pointer drag updates the active responsive creator position');
                 check(await evaluate(`(()=>{
+                    const mobile=document.querySelector('[data-studio-device="mobile"]');mobile.click();
+                    const inspector=document.querySelector('[data-inspector-field="x"]');
+                    const card=document.querySelector('[data-slot-role="hero_cutout_primary"].is-selected');
+                    const canonical=card?.querySelector('[name$="[mobile_x]"]');
+                    if(!inspector||!canonical||document.querySelector('[data-theme-slot-editor]').dataset.canvasDevice!=='mobile')return false;
+                    inspector.value='27';inspector.dispatchEvent(new Event('change',{bubbles:true}));
+                    return canonical.value==='27'&&mobile.getAttribute('aria-pressed')==='true';
+                })()`),'Contextual inspector updates the selected canonical mobile transform');
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_cutout_primary"].is-selected');
+                    const visibility=card?.querySelector('[name$="[mobile_visible]"]');
+                    const action=document.querySelector('[data-inspector-action="visibility"]');
+                    if(!visibility||!action)return false;
+                    const before=visibility.value;action.click();
+                    return visibility.value!==before&&['Hide','Show'].includes(action.textContent.trim());
+                })()`),'Contextual quick action changes only the active responsive visibility field');
+                const duplicateProof=await evaluate(`(()=>{
+                    const role='section_backgrounds';
+                    const card=document.querySelector('[data-slot-role="'+role+'"]');
+                    const canonical=card=>{
+                        const value=suffix=>card.querySelector('[name$="['+suffix+']"]')?.value??null;
+                        const sourceKind=card.querySelector('[data-source-kind]')?.value??null;
+                        return {source:{kind:sourceKind,packageAsset:card.querySelector('[data-package-asset]')?.value??null,
+                            designAsset:card.querySelector('[data-design-asset]')?.value??null},
+                            responsive:Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,{
+                                x:value(device+'_x'),y:value(device+'_y'),scale:value(device+'_scale'),
+                                layer:value(device+'_layer'),alignment:value(device+'_alignment'),visible:value(device+'_visible')}])),
+                            effects:{opacity:value('opacity'),brightness:value('brightness'),contrast:value('contrast'),
+                                shadow:value('shadow'),glow:value('glow'),outline:value('outline'),softFade:value('soft_fade')}};
+                    };
+                    const equal=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
+                    const before=document.querySelectorAll('[data-slot-role="'+role+'"]').length;
+                    if(!card)return {ok:false,reason:'missing original list card'};
+                    const source=card.querySelector('[data-source-kind]');
+                    const packageAsset=card.querySelector('[data-package-asset]');
+                    if(!source||!packageAsset||packageAsset.options.length<2)return {ok:false,reason:'missing signed list artwork'};
+                    if(!packageAsset.value)packageAsset.selectedIndex=1;
+                    source.value='package';
+                    const values={desktop_x:'31',desktop_y:'-12',desktop_scale:'143',desktop_layer:'11',desktop_alignment:'end',desktop_visible:'1',
+                        tablet_x:'7',tablet_y:'22',tablet_scale:'117',tablet_layer:'9',tablet_alignment:'center',tablet_visible:'0',
+                        mobile_x:'-18',mobile_y:'41',mobile_scale:'83',mobile_layer:'6',mobile_alignment:'start',mobile_visible:'1',
+                        opacity:'73',brightness:'121',contrast:'88',shadow:'strong',glow:'soft',outline:'accent',soft_fade:'soft'};
+                    Object.entries(values).forEach(([suffix,value])=>{card.querySelector('[name$="['+suffix+']"]').value=value;});
+                    source.dispatchEvent(new Event('change',{bubbles:true}));
+                    card.click();
+                    const original=canonical(card);
+                    const heroBackground=canonical(document.querySelector('[data-slot-role="hero_background"]'));
+                    const heroCutout=canonical(document.querySelector('[data-slot-role="hero_cutout_primary"]'));
+                    const duplicate=document.querySelector('[data-inspector-action="duplicate"]');
+                    if(!duplicate||duplicate.disabled)return {ok:false,reason:'duplicate unavailable'};duplicate.click();
+                    let cards=[...document.querySelectorAll('[data-slot-role="'+role+'"]')];
+                    const clone=cards[cards.length-1];
+                    const added=cards.length===before+1&&equal(canonical(clone),original)
+                        &&equal(canonical(card),original)
+                        &&equal(canonical(document.querySelector('[data-slot-role="hero_background"]')),heroBackground)
+                        &&equal(canonical(document.querySelector('[data-slot-role="hero_cutout_primary"]')),heroCutout);
+                    document.querySelector('[data-slot-undo]').click();
+                    const undone=document.querySelectorAll('[data-slot-role="'+role+'"]').length===before;
+                    document.querySelector('[data-slot-redo]').click();
+                    cards=[...document.querySelectorAll('[data-slot-role="'+role+'"]')];
+                    const restored=cards[cards.length-1];
+                    const redone=cards.length===before+1&&equal(canonical(restored),original)
+                        &&equal(canonical(cards[0]),original);
+                    restored.click();
+                    document.querySelector('[data-inspector-action="delete"]').click();
+                    const deleted=canonical(restored);
+                    const isolated=deleted.source.kind==='none'&&equal(canonical(cards[0]),original)
+                        &&equal(canonical(document.querySelector('[data-slot-role="hero_background"]')),heroBackground)
+                        &&equal(canonical(document.querySelector('[data-slot-role="hero_cutout_primary"]')),heroCutout);
+                    return {ok:added&&undone&&redone&&isolated,added,undone,redone,isolated,original,heroBackground};
+                })()`);
+                check(duplicateProof.ok,
+                    'Duplicate and Delete preserve exact canonical assignments and one atomic history entry '+JSON.stringify(duplicateProof));
+                check(await evaluate(`(()=>{
+                    const preview=document.querySelector('[data-studio-preview]');preview.click();
+                    const open=document.querySelector('[data-theme-slot-editor]').classList.contains('is-preview-mode')
+                        &&preview.getAttribute('aria-pressed')==='true'
+                        &&getComputedStyle(document.querySelector('.theme-studio-left')).display==='none'
+                        &&getComputedStyle(document.querySelector('.theme-studio-properties')).display==='none';
+                    preview.click();
+                    return open&&!document.querySelector('[data-theme-slot-editor]').classList.contains('is-preview-mode')
+                        &&preview.getAttribute('aria-pressed')==='false';
+                })()`),'Private slot preview hides editing sidebars and clearly returns to edit mode');
+                check(await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');
                     if(!source||source.value!=='package')return false;
@@ -399,12 +502,85 @@ try {
                     return document.querySelector('[data-theme-slot-editor]').classList.contains('hide-creator-cutouts')
                         &&toggle.getAttribute('aria-pressed')==='true';
                 })()`),'Preview-without-cutouts toggle updates visible and accessibility state');
+                await evaluate(`(()=>{
+                    document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value='none';
+                    document.querySelector('#theme-slot-form').requestSubmit();
+                    return true;
+                })()`);
+                await until(async()=>await evaluate(`location.pathname==='/admin/design/theme-slots'&&new URLSearchParams(location.search).get('result')==='saved'`),
+                    'Private Design Studio draft did not save and redirect');
+                await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&onboarding=creator-images');
+                const persisted=await evaluate(`(()=>{
+                    const canonical=card=>{
+                        const value=suffix=>card.querySelector('[name$="['+suffix+']"]')?.value??null;
+                        const sourceKind=card.querySelector('[data-source-kind]')?.value??null;
+                        return {source:{kind:sourceKind,packageAsset:card.querySelector('[data-package-asset]')?.value??null,
+                            designAsset:card.querySelector('[data-design-asset]')?.value??null},
+                            responsive:Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,{
+                                x:value(device+'_x'),y:value(device+'_y'),scale:value(device+'_scale'),
+                                layer:value(device+'_layer'),alignment:value(device+'_alignment'),visible:value(device+'_visible')}])),
+                            effects:{opacity:value('opacity'),brightness:value('brightness'),contrast:value('contrast'),
+                                shadow:value('shadow'),glow:value('glow'),outline:value('outline'),softFade:value('soft_fade')}};
+                    };
+                    const equal=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
+                    const cards=[...document.querySelectorAll('[data-slot-role="section_backgrounds"]')];
+                    const assigned=cards.filter(card=>card.querySelector('[data-source-kind]').value!=='none');
+                    return {assigned:assigned.length,cards:cards.length,original:assigned[0]?canonical(assigned[0]):null,
+                        background:canonical(document.querySelector('[data-slot-role="hero_background"]')),
+                        cutout:document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value,
+                        ok:assigned.length===1&&equal(canonical(assigned[0]),${JSON.stringify(duplicateProof.original)})
+                            &&equal(canonical(document.querySelector('[data-slot-role="hero_background"]')),${JSON.stringify(duplicateProof.heroBackground)})
+                            &&document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value==='none'};
+                })()`);
+                check(persisted.ok,
+                    'Installed save and reload persists only the canonical original and removes only the deleted assignment '+JSON.stringify(persisted));
             }
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                await evaluate(`(()=>{window.scrollTo(0,0);return true})()`);
+                await delay(120);
+                const framing=await evaluate(`(()=>{
+                    const workspace=document.querySelector('[data-theme-slot-editor]');
+                    const onboarding=document.querySelector('.theme-creator-onboarding');
+                    const topbar=document.querySelector('.theme-studio-topbar');
+                    const left=document.querySelector('.theme-studio-left');
+                    const canvas=document.querySelector('.theme-slot-main');
+                    const properties=document.querySelector('.theme-studio-properties');
+                    if(!workspace||!onboarding||!topbar||!left||!canvas||!properties)return null;
+                    const wr=workspace.getBoundingClientRect(),or=onboarding.getBoundingClientRect();
+                    const tr=topbar.getBoundingClientRect(),lr=left.getBoundingClientRect();
+                    const cr=canvas.getBoundingClientRect(),pr=properties.getBoundingClientRect();
+                    const box=rect=>({left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height});
+                    return {gap:wr.top-or.bottom,topbarOffset:tr.top-wr.top,workspace:box(wr),topbar:box(tr),
+                        left:box(lr),canvas:box(cr),properties:box(pr),
+                        rowSpread:Math.max(lr.top,cr.top,pr.top)-Math.min(lr.top,cr.top,pr.top),
+                        rowGap:Math.min(lr.top,cr.top,pr.top)-tr.bottom};
+                })()`);
+                check(framing!==null&&framing.gap>=0&&framing.gap<=48&&Math.abs(framing.topbarOffset)<=2,
+                    width+'px workspace follows onboarding without a capture-layout gap '+JSON.stringify(framing));
+                const panes=['left','canvas','properties'];
+                check(panes.every(name=>framing[name].width>0&&framing[name].left>=framing.workspace.left-2
+                    &&framing[name].right<=framing.workspace.right+2),
+                    width+'px all three panes have positive contained widths '+JSON.stringify(framing));
+                if(width===1440)check(framing.rowSpread<=2&&framing.rowGap>=0&&framing.rowGap<=20
+                    &&framing.left.right<=framing.canvas.left+2&&framing.canvas.right<=framing.properties.left+2,
+                    'Desktop uses three ordered non-overlapping columns beneath the top bar '+JSON.stringify(framing));
+                if(width===1200)check(Math.abs(framing.left.top-framing.canvas.top)<=2
+                    &&framing.left.right<=framing.canvas.left+2
+                    &&framing.properties.top>=Math.max(framing.left.bottom,framing.canvas.bottom)-2,
+                    'Compact desktop uses two ordered columns and a non-overlapping full-row properties pane '+JSON.stringify(framing));
+                if(width<=820)check(framing.canvas.top>=framing.left.bottom-2
+                    &&framing.properties.top>=framing.canvas.bottom-2,
+                    width+'px single-column studio preserves left, canvas, properties order without overlap '+JSON.stringify(framing));
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                const label=width===1440?'desktop':(width===1200?'compact':(width===820?'tablet':'mobile'));
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
-                    'adult-core-beta12-theme-slot-studio-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
+                    'adult-core-beta12-theme-slot-studio-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+                await evaluate(`(()=>{document.querySelector('[data-theme-slot-editor]').scrollIntoView({block:'start'});return true})()`);
+                await delay(120);
+                const workspaceScreenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-theme-slot-workspace-'+label+'.png'),Buffer.from(workspaceScreenshot.data,'base64'));
             }
         }
         console.log('Beta.12 installed private theme-slot studio: '+checks+' checks.');

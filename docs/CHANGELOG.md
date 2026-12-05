@@ -9,6 +9,15 @@
 
 ---
 
+## Unreleased — Professional Theme three-pane image editor
+
+- Reorganized the installed signed-slot editor into a top bar plus Structure/Layers/Image Slots, responsive private canvas and contextual selected-layer property regions.
+- Added desktop/tablet/mobile canvas switching and selected-layer placement/effect controls that mirror the same allowlisted canonical form fields.
+- Added safe replace, eligible-list duplicate, show/hide, removal and layer-order quick actions; removal remains assignment-only and publication remains separately confirmed.
+- Extended focused and installed Chromium coverage plus screenshot evidence for the three-pane, mobile, pointer and contextual-inspector workflows.
+
+---
+
 ## Unreleased — five-step creator-image batch replacement
 
 - Added a real installed five-step **Replace Creator Images** wizard: multi-upload, signed-slot assignment, responsive adjustment, private preview and final save.

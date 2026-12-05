@@ -1,3 +1,18 @@
+## Professional Theme three-pane image workspace — beta.12
+
+`/admin/design/theme-slots` now renders a professional installed workspace around the existing private signed-slot editor:
+
+- the left Structure region links Pages, Sections, Themes and Templates and provides interactive Layers and Image Slots views;
+- the center private canvas keeps background and creator assignments visibly separate, with click selection plus creator move/resize handles;
+- the right contextual inspector edits the selected layer's current desktop/tablet/mobile placement and its bounded effect presets;
+- the top bar switches device mode and provides undo, redo, a private slot-only preview, cutout-free preview, history, help, draft save, exit and a link to the separately confirmed publication form.
+
+Replace, eligible-list duplicate, show/hide, remove, bring-forward and send-backward are unsaved editing actions. They update the same canonical form controls used without JavaScript. Server-side role, CSRF, signed-generation, optimistic revision, structured decode and asset-byte checks remain authoritative. Removing a cutout never deletes its file or the independent background assignment. Publishing is not a top-bar shortcut: it still requires the saved revision, public-safe local assets and the explicit confirmation in the publication section.
+
+The **Preview slots** mode hides editor sidebars only so the administrator can inspect the signed artwork and assigned image slots at the selected breakpoint. It is not the complete anonymous website preview. A unified page/component canvas and full theme-specific public-page fidelity remain separate pending work.
+
+---
+
 ## Professional theme image slots — beta.12 private editor
 
 Marketplace links can open the workspace with `onboarding=creator-images` and an optional closed preview mode, `preview_cutouts=with|without`. The guide derives its checklist from the freshly verified blueprint, reports whether each creator role is empty, demo preview, signed package art or an uploaded replacement, and can preselect a declared upload role. Query parameters never create slots, identify package paths or mutate state.
