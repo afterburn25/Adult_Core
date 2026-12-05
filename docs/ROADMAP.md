@@ -1,3 +1,11 @@
+## 1.0.0-beta.12 member engagement — private on-site notifications
+
+Workstream C adds a default-off member preference and a bounded private feed for newly published or restored content. Publication events contain only a content identifier, event type and time. The installed application re-runs the complete current entitlement policy before selecting any title or returning a library link, and the destination rechecks authorization again. Enabling begins after the current event cursor; marking all read intentionally advances past inaccessible events so later entitlement changes do not reveal old private activity. No email, push, provider contact or public feed exists.
+
+Local focused PHP, syntax and contract checks pass. Disposable MySQL/MariaDB installed HTTP, authenticated mobile/desktop Chromium, full Linux Actions, review and merge remain required before this increment is accepted. Beta.12 packaging, real Lite/Pro hosting, external providers, independent accessibility/security review and all ten commercial gates remain open.
+
+---
+
 ## Beta.12 member engagement — optional viewing history
 
 Workstream B adds member-controlled, default-off recent viewing with per-member persistence, clear/disable erasure, current entitlement revalidation and responsive installed UI. It deliberately adds no analytics, recommendation profile, administrator access or unavailable-content metadata. Exact-head Actions, real Lite/Pro hosting, independent accessibility/security/privacy review and all ten commercial gates remain open.

@@ -95,7 +95,7 @@ claim(str_contains($memberDashboard,'member+&lt;private&gt;@example.test')
     && str_contains($memberDashboard,'Private &lt;Pixie&gt;')
     && !str_contains($memberDashboard,'<script>alert(1)</script>'),
     'Member dashboard escapes account-owned identity and state');
-foreach (['/members/library','/members/profile','/members/email','/members/password',
+foreach (['/members/library','/members/notifications','/members/profile','/members/email','/members/password',
     '/members/sessions','/members/creator','/members/report'] as $memberRoute) {
     claim(str_contains($memberDashboard,'href="'.$memberRoute.'"'),
         'Member dashboard exposes authorized task route '.$memberRoute);
@@ -161,6 +161,7 @@ $publicRouter=(string)file_get_contents(dirname(__DIR__).'/public/index.php');
 claim(str_contains($publicRouter,"'/members/password'")
     && str_contains($publicRouter,"'/members/sessions'")
     && str_contains($publicRouter,"'/members/profile'")
+    && str_contains($publicRouter,"'/members/notifications'")
     && str_contains($publicRouter,'MemberController($root,false,$purchaseProvider)')
     && str_contains($publicRouter,'str_starts_with($path,\'/downloads/\')')
     && str_contains($publicRouter,'PrivateDownloadController($root,$purchaseProvider)'),

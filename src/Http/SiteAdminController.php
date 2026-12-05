@@ -38,6 +38,7 @@ use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Member\ViewingHistorySchema;
+use AdultCore\Member\MemberNotificationSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
@@ -258,6 +259,7 @@ final class SiteAdminController
             StaffPasswordRecoverySchema::migrate($pdo);
             MemberCollectionsSchema::migrate($pdo);
             ViewingHistorySchema::migrate($pdo);
+            MemberNotificationSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -314,6 +316,7 @@ final class SiteAdminController
             'MFA-bound privileged password recovery'=>StaffPasswordRecoverySchema::VERSION,
             'Private member favorites and collections'=>MemberCollectionsSchema::VERSION,
             'Optional member viewing history'=>ViewingHistorySchema::VERSION,
+            'Private on-site member notifications'=>MemberNotificationSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

@@ -1,6 +1,7 @@
 """Disposable Pro install, database and real SMTP worker-alert acceptance."""
 
 import http.cookiejar
+import html
 import json
 import os
 import pathlib
@@ -99,8 +100,14 @@ def main():
             setup_token = re.search(r'name="csrf" value="([a-f0-9]{64})"', setup_page)
             ensure(code == 200 and setup_token is not None,
                    'Installed Pro setup must expose an authenticated migration action')
-            code, _ = request('/admin/setup', {'csrf': setup_token.group(1)})
-            ensure(code == 303, 'Installed Pro administrator setup must apply migrations')
+            code, setup_result = request('/admin/setup', {'csrf': setup_token.group(1)})
+            setup_main = re.search(r'<main[^>]*>(.*?)</main>', setup_result, re.DOTALL)
+            setup_detail = html.unescape(re.sub(
+                r'\s+', ' ', re.sub(r'<[^>]+>', ' ', setup_main.group(1) if setup_main else setup_result)
+            )).strip()[:1000]
+            ensure(code == 303,
+                   'Installed Pro administrator setup must apply migrations; '
+                   f'HTTP {code}: {setup_detail}')
 
             state = SmtpState()
             smtp = SmtpServer(('127.0.0.1', 0), state)

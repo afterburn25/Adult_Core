@@ -139,6 +139,7 @@ try {
         'src/Member/MemberPasswordChange.php','src/Member/MemberSessionRevocation.php',
         'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php','src/Member/MemberCollectionsSchema.php',
         'src/Member/ViewingHistorySchema.php','src/Member/ViewingHistory.php',
+        'src/Member/MemberNotificationSchema.php','src/Member/MemberNotifications.php',
         'src/Http/MemberSafetyController.php',
         'src/Support/SiteHealth.php','src/Http/HealthController.php',
         'src/Member/EmailDelivery.php','src/Member/SmtpTransport.php','src/Http/EmailDeliveryController.php',
