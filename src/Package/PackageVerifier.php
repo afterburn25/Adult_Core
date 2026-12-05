@@ -190,7 +190,7 @@ final class PackageVerifier
      * Return immutable-in-memory bytes only after a fresh signature, exact-file,
      * hash, CSS and blueprint/image recheck of an installed theme generation.
      *
-     * @return array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     * @return array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>,generation_id:string}
      */
     public function verifyInstalledTheme(string $directory): array
     {
@@ -202,10 +202,11 @@ final class PackageVerifier
             'manifest' => $package['manifest'],
             'blueprint' => $package['blueprint'],
             'files' => $package['files'],
+            'generation_id' => $package['generation_id'],
         ];
     }
 
-    /** @return array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>} */
+    /** @return array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>,generation_id:string} */
     private function verifyInstalledPackage(string $directory): array
     {
         if (!is_dir($directory) || is_link($directory)
@@ -270,7 +271,8 @@ final class PackageVerifier
             ThemeCssPolicy::validate($css);
             $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
         }
-        return ['manifest' => $manifest, 'blueprint' => $blueprint, 'files' => $files];
+        return ['manifest' => $manifest, 'blueprint' => $blueprint, 'files' => $files,
+            'generation_id' => hash('sha256', $raw . "\0" . $sig)];
     }
 
     private static function assertArchivePath(string $path): void

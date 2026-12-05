@@ -120,6 +120,14 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
         'later draft edits do not mutate the publication snapshot');
     $check($repository->restore('neon-nights',2,1,$blueprint)===3,'restore creates a new draft revision');
     $check($repository->load('neon-nights',$blueprint)['published']===$published,'restore never publishes');
+    $heldMutation=ThemeCustomizationMutex::acquire($pdo,'neon-nights');
+    $reject(static fn()=>$repository->publish('neon-nights',3,$blueprint),
+        'shared transition mutex refuses a concurrent publish');
+    $reject(static fn()=>$repository->unpublish('neon-nights',1),
+        'shared transition mutex refuses a concurrent unpublish');
+    $reject(static fn()=>$repository->restore('neon-nights',3,1,$blueprint),
+        'shared transition mutex refuses a concurrent history restore');
+    $heldMutation->release();
     $repository->unpublish('neon-nights',1);
     $check($repository->load('neon-nights',$blueprint)['published']===null,'unpublish removes only publication assignment');
     $private=$input;$private['theme_id']='pink-obsession';$private['slots']['hero_cutout_primary'][0]['source']['asset_id']=8;
@@ -179,6 +187,8 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $compatibleZip=$packageRoot.'/theme-1.4.0.zip';
     themeTransitionPackage($compatibleZip,$sourceManifest,$optionalBlueprint,$packageFiles,$privateKey,'1.4.0');
     $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
+    $reject(static fn()=>ThemeCustomizationMutex::acquire($pdo,'midnight-luxury'),
+        'one database session cannot re-enter a MySQL-style named theme mutex');
     $reject(static fn()=>$repository->save('midnight-luxury',$transitionCustomization,1,$optionalBlueprint),
         'concurrent transition mutex refuses a Design Studio save');
     $reject(static fn()=>$store->applyUpdate($compatibleZip,'lite',$caps),
@@ -189,7 +199,20 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $reject(static fn()=>$store->rollbackUpdate('theme','midnight-luxury','lite',$caps,'1.4.0','1.3.0'),
         'concurrent Design Studio mutex refuses rollback before compatibility or rename');
     $held->release();
-    $store->rollbackUpdate('theme','midnight-luxury','lite',$caps,'1.4.0','1.3.0');
+    $packages=$packageRoot.'/storage/packages';$current=$packages.'/themes/midnight-luxury';
+    $previous=$packages.'/.previous-themes-midnight-luxury';$retired='.retired-'.str_repeat('a',24);
+    $journal=['schema'=>'package-transition-v2','operation'=>'rollback','type'=>'theme','id'=>'midnight-luxury',
+        'from'=>'1.4.0','to'=>'1.3.0','slot'=>$retired,
+        'from_sha256'=>hash_file('sha256',$current.'/package.json'),
+        'to_sha256'=>hash_file('sha256',$previous.'/package.json')];
+    file_put_contents($packages.'/.package-update-pending',json_encode($journal,JSON_THROW_ON_ERROR)."\n");
+    chmod($packages.'/.package-update-pending',0600);
+    $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
+    $reject(static fn()=>$store->recoverInterruptedUpdate('lite',$caps),
+        'concurrent Design Studio mutex refuses theme recovery before rename or registry commit');
+    $held->release();
+    $recovered=$store->recoverInterruptedUpdate('lite',$caps);
+    $check(($recovered['version']??null)==='1.3.0','recovery completes only after the shared mutex is released');
     $check($repository->load('midnight-luxury',$optionalBlueprint)['published']!==null,
         'compatible update and rollback preserve assigned, published and historical optional layers');
     wipeThemeTransition($packageRoot);

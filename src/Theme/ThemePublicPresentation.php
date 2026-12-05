@@ -96,15 +96,15 @@ final class ThemePublicPresentation
     {
         if (self::normalizePageId($pageId) === null) return null;
         [$edition, $capabilities] = $this->runtime();
-        $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
-        if ($package === null) return null;
+        $generation = ThemeVerifiedGeneration::active($this->root, $edition, $capabilities);
+        if ($generation === null) return null;
+        $blueprint = $generation->blueprint();
         $published = null;
         if (ThemeCustomizationSchema::installed($this->pdo)) {
-            $published = (new ThemeCustomizations($this->pdo))->snapshot($package['id'], $package['blueprint']);
+            $published = (new ThemeCustomizations($this->pdo))->snapshot($generation->themeId(), $blueprint);
         }
         return self::compose(
-            $package['id'],
-            $package['blueprint'],
+            $generation,
             $pageId,
             $published['customization'] ?? null,
             fn(int $id): bool => $this->isPublicDesignAsset($id),
@@ -159,23 +159,20 @@ final class ThemePublicPresentation
     }
 
     /**
-     * Pure bounded composition used by runtime and focused tests.
+     * Bounded composition authorized by a freshly verified installed generation.
      *
-     * @param array<string,mixed> $blueprint
      * @param null|array<string,mixed> $customization
      * @param callable(int):bool $publicDesignAsset
      * @return null|array{theme_id:string,route_id:string,page_id:string,layout:string,blueprint_page:?array<string,mixed>,composition:array<string,mixed>,assignments:list<array<string,mixed>>}
      */
     public static function compose(
-        string $themeId,
-        array $blueprint,
+        ThemeVerifiedGeneration $generation,
         string $pageId,
         ?array $customization,
         callable $publicDesignAsset,
     ): ?array {
         return self::composeWithPolicy(
-            $themeId,
-            $blueprint,
+            $generation,
             $pageId,
             $customization,
             $publicDesignAsset,
@@ -192,21 +189,18 @@ final class ThemePublicPresentation
      * preview-only demo cutouts. The returned marker is consumed only by the
      * core Layout renderer; public routes continue to call compose().
      *
-     * @param array<string,mixed> $blueprint
      * @param null|array<string,mixed> $customization
      * @param callable(int):bool $privateDesignAsset
      * @return null|array<string,mixed>
      */
     public static function composeStudio(
-        string $themeId,
-        array $blueprint,
+        ThemeVerifiedGeneration $generation,
         string $pageId,
         ?array $customization,
         callable $privateDesignAsset,
     ): ?array {
         $presentation = self::composeWithPolicy(
-            $themeId,
-            $blueprint,
+            $generation,
             $pageId,
             $customization,
             $privateDesignAsset,
@@ -218,20 +212,21 @@ final class ThemePublicPresentation
     }
 
     /**
-     * @param array<string,mixed> $blueprint
      * @param null|array<string,mixed> $customization
      * @param callable(int):bool $designAsset
      * @return null|array<string,mixed>
      */
     private static function composeWithPolicy(
-        string $themeId,
-        array $blueprint,
+        ThemeVerifiedGeneration $generation,
         string $pageId,
         ?array $customization,
         callable $designAsset,
         bool $privatePreview,
         bool $includeDemoCutouts,
     ): ?array {
+        $themeId = $generation->themeId();
+        $generationId = $generation->generationId();
+        $blueprint = $generation->blueprint();
         $routeId = $pageId;
         $pageId = self::normalizePageId($pageId);
         if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $themeId) !== 1 || $pageId === null) return null;
@@ -248,7 +243,7 @@ final class ThemePublicPresentation
         $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
         $isV2 = ($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA;
         if ($isV2 && $blueprintPage === null) return null;
-        $authorization=$isV2?ThemePresentationAuthorization::issue($blueprint,$pageId):null;
+        $authorization=$isV2?ThemePresentationAuthorization::issue($generation,$pageId):null;
         if($isV2&&$authorization===null)return null;
 
         $catalog = ThemePackageBlueprint::assetCatalog($blueprint, $privatePreview);
@@ -315,7 +310,8 @@ final class ThemePublicPresentation
         }
         $composition = ThemePublicComposition::resolve($themeId, $pageId, $page['layout'], $blueprintPage);
         if ($composition === null) return null;
-        return ['theme_id' => $themeId, 'route_id' => $routeId, 'page_id' => $pageId,
+        return ['theme_id' => $themeId, 'generation_id'=>$generationId,
+            'route_id' => $routeId, 'page_id' => $pageId,
             'layout' => $page['layout'], 'blueprint_page' => $blueprintPage,
             'authorization'=>$authorization,'composition' => $composition, 'assignments' => $assignments];
     }

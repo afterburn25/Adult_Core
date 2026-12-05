@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__).'/src/Support/Autoload.php';
+require __DIR__.'/theme_generation_fixture.php';
 
 use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemePublicComposition;
@@ -32,7 +33,7 @@ $pageRoles=['home'=>'hero_background','galleries'=>'gallery_banner_background','
 $signatures=[];
 foreach ($layouts as $themeId=>$layout) {
     $blueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
-    $presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',null,static fn(int $id):bool=>false);
+    $presentation=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'home',null,static fn(int $id):bool=>false);
     $check($presentation!==null&&$presentation['layout']===$layout,
         $themeId.' retains its signed distinct homepage layout');
     $check(in_array('hero_background',array_column($presentation['assignments'],'role'),true)
@@ -49,7 +50,7 @@ foreach ($layouts as $themeId=>$layout) {
         $themeId.' resolves its complete core-owned visual direction vocabulary');
     $signatures[]=implode('|',[$navigation,$hero,$cards,$membership,$footer,$responsive]);
     foreach ($pageRoles as $pageId=>$role) {
-        $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
+        $page=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),$pageId,null,static fn(int $id):bool=>false);
         $html=Layout::site('Published title','Owner published body',[],'Fixture Site',$pageId==='home',
             ['theme_public_presentation'=>$page],false,$pageId);
         $roles=array_column($page['assignments'],'role');
@@ -74,7 +75,7 @@ $check(count(array_unique($signatures))===6&&ThemePublicComposition::stableTheme
 
 $midnightBlueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
 foreach (['privacy','terms','support','legal-safety','report-content'] as $legalRoute) {
-    $legal=ThemePublicPresentation::compose('midnight-luxury',$midnightBlueprint,$legalRoute,null,
+    $legal=ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$midnightBlueprint),$legalRoute,null,
         static fn(int $id):bool=>false);
     $check($legal!==null&&$legal['route_id']===$legalRoute&&$legal['page_id']==='legal_safety'
         &&$legal['assignments'][0]['role']==='footer_background_optional',
@@ -95,7 +96,7 @@ foreach ($autoCutoutBlueprint['slots'] as &$autoSlot) {
     }
 }
 unset($autoSlot);
-$autoCutout=ThemePublicPresentation::compose($themeId,$autoCutoutBlueprint,'home',null,
+$autoCutout=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$autoCutoutBlueprint),'home',null,
     static fn(int $id):bool=>false);
 $check($autoCutout!==null
     &&!in_array('hero_cutout_primary',array_column($autoCutout['assignments'],'role'),true),
@@ -112,7 +113,7 @@ $demo=['source'=>['kind'=>'package','asset'=>'assets/demo-creator-cutout.png'],'
 $customization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
     'hero_cutout_primary'=>[$design],'hero_cutout_secondary'=>[$demo],
 ]];
-$presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',$customization,
+$presentation=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'home',$customization,
     static fn(int $id):bool=>$id===41);
 $check($presentation!==null&&in_array('gallery_preview_backgrounds',array_column($presentation['assignments'],'role'),true),
     'signed backgrounds and explicitly published public-safe creator cutout compose together');
@@ -125,9 +126,9 @@ $check($cutout['role']==='hero_cutout_primary'&&$cutout['source']===['kind'=>'de
 $check(!array_filter($presentation['assignments'],static fn(array $a):bool=>($a['role']??null)==='hero_cutout_secondary'),
     'preview-only demo package cutout cannot cross the public catalog boundary');
 $check(ThemePublicPresentation::studioPageIds()===['home','galleries','videos','about','updates','membership','contact','legal_safety']
-    &&ThemePublicPresentation::composeStudio($themeId,$blueprint,'signin',$customization,static fn(int $id):bool=>true)===null,
+    &&ThemePublicPresentation::composeStudio(themeGenerationFixture($themeId,$blueprint),'signin',$customization,static fn(int $id):bool=>true)===null,
     'studio projection accepts only the closed eight-page public composition vocabulary');
-$studio=ThemePublicPresentation::composeStudio($themeId,$blueprint,'home',$customization,
+$studio=ThemePublicPresentation::composeStudio(themeGenerationFixture($themeId,$blueprint),'home',$customization,
     static fn(int $id):bool=>$id===41);
 $studioCutouts=[];
 foreach ($studio['assignments'] as $assignment) if (in_array($assignment['role'],['hero_cutout_primary','hero_cutout_secondary'],true)) {
@@ -142,7 +143,7 @@ $removedBackground=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'s
     'hero_background'=>[['source'=>['kind'=>'none']]],
 ]];
 $removedBackgroundStudio=ThemePublicPresentation::composeStudio(
-    $themeId,$blueprint,'home',$removedBackground,static fn(int $id):bool=>false
+    themeGenerationFixture($themeId,$blueprint),'home',$removedBackground,static fn(int $id):bool=>false
 );
 $removedBackgroundLayers=array_values(array_filter($removedBackgroundStudio['assignments'],
     static fn(array $assignment):bool=>$assignment['role']==='hero_background'));
@@ -158,7 +159,7 @@ foreach ($multiDefaultBlueprint['slots'] as &$multiDefaultSlot) {
 }
 unset($multiDefaultSlot);
 $multiDefault=ThemePublicPresentation::composeStudio(
-    $themeId,$multiDefaultBlueprint,'home',null,static fn(int $id):bool=>false
+    themeGenerationFixture($themeId,$multiDefaultBlueprint),'home',null,static fn(int $id):bool=>false
 );
 $multiDefaultLayers=array_values(array_filter($multiDefault['assignments'],
     static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
@@ -173,7 +174,7 @@ $multiOverride=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots
     ],
 ]];
 $multiOverridePresentation=ThemePublicPresentation::composeStudio(
-    $themeId,$multiDefaultBlueprint,'home',$multiOverride,static fn(int $id):bool=>$id===41
+    themeGenerationFixture($themeId,$multiDefaultBlueprint),'home',$multiOverride,static fn(int $id):bool=>$id===41
 );
 $multiOverrideLayers=array_values(array_filter($multiOverridePresentation['assignments'],
     static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
@@ -184,7 +185,7 @@ $check(array_column($multiOverrideLayers,'slot_index')===[0,1]
 $multiRemoved=$multiOverride;
 $multiRemoved['slots']['gallery_preview_backgrounds'][0]=['source'=>['kind'=>'none']];
 $multiRemovedPresentation=ThemePublicPresentation::composeStudio(
-    $themeId,$multiDefaultBlueprint,'home',$multiRemoved,static fn(int $id):bool=>false
+    themeGenerationFixture($themeId,$multiDefaultBlueprint),'home',$multiRemoved,static fn(int $id):bool=>false
 );
 $multiRemovedLayers=array_values(array_filter($multiRemovedPresentation['assignments'],
     static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
@@ -238,14 +239,14 @@ $sectionCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId
     'gallery_preview_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>52],
         'responsive'=>$responsive,'effects'=>$effects]],
 ]];
-$sectionPublished=ThemePublicPresentation::compose($themeId,$blueprint,'home',$sectionCustomization,
+$sectionPublished=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'home',$sectionCustomization,
     static fn(int $id):bool=>$id===52);
 $sectionPublishedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$sectionPublished]);
 $check(preg_match('#data-theme-section-art="highlights"[^>]*>.*src="/theme-public-asset/gallery_preview_backgrounds/52"#s',
         $sectionPublishedHtml)===1,
     'explicitly published public-safe local artwork binds to its signed v2 section role');
-$sectionRevoked=ThemePublicPresentation::compose($themeId,$blueprint,'home',$sectionCustomization,
+$sectionRevoked=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'home',$sectionCustomization,
     static fn(int $id):bool=>false);
 $sectionRevokedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$sectionRevoked]);
@@ -258,7 +259,7 @@ $aboutCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'
     'section_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>62],
         'responsive'=>$responsive,'effects'=>$effects]],
 ]];
-$aboutPresentation=ThemePublicPresentation::compose($themeId,$blueprint,'about',$aboutCustomization,
+$aboutPresentation=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'about',$aboutCustomization,
     static fn(int $id):bool=>in_array($id,[61,62],true));
 $aboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
     ['theme_public_presentation'=>$aboutPresentation],false,'about');
@@ -297,7 +298,7 @@ foreach ($v1Blueprint['pages'] as &$v1Page) {
     unset($v1Page['profile'],$v1Page['sections']);
 }
 unset($v1Page);
-$v1About=ThemePublicPresentation::compose($themeId,$v1Blueprint,'about',null,
+$v1About=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$v1Blueprint),'about',null,
     static fn(int $id):bool=>false);
 $v1AboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
     ['theme_public_presentation'=>$v1About],false,'about');
@@ -353,19 +354,19 @@ $check(!str_contains($forgedHtml,'theme-family-evil')&&!str_contains($forgedHtml
 $check(str_contains($html,'>18+</span>')&&str_contains($html,'>Privacy</a>')
     &&str_contains($html,'>Terms</a>')&&str_contains($html,'>Support</a>')
     &&str_contains($html,'>Report content</a>'),'public theme footer carries required safety and legal navigation');
-$check(ThemePublicPresentation::compose($themeId,$blueprint,'signin',null,static fn(int $id):bool=>true)===null
-    &&ThemePublicPresentation::compose($themeId,$blueprint,'member_dashboard',null,static fn(int $id):bool=>true)===null,
+$check(ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'signin',null,static fn(int $id):bool=>true)===null
+    &&ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'member_dashboard',null,static fn(int $id):bool=>true)===null,
     'credential and authenticated member shells remain outside publisher theme rendering');
 
 $pageBackgrounds=['galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
     'updates'=>'section_backgrounds','membership'=>'membership_banner_background','contact'=>'section_backgrounds'];
 foreach ($pageBackgrounds as $pageId=>$role) {
-    $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
+    $page=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),$pageId,null,static fn(int $id):bool=>false);
     $check($page!==null&&in_array($role,array_column($page['assignments'],'role'),true)
         &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role),
         $pageId.' receives its exact signed page-specific public background without a creator cutout');
 }
-$aboutWithoutCutout=ThemePublicPresentation::compose($themeId,$blueprint,'about',null,
+$aboutWithoutCutout=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'about',null,
     static fn(int $id):bool=>false);
 $aboutWithoutCutoutHtml=Layout::site('About','Owner biography',[],'Fixture Site',false,
     ['theme_public_presentation'=>$aboutWithoutCutout],false,'about');

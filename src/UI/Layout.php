@@ -76,7 +76,9 @@ final class Layout
         if($blueprintPage!==null){
             $authorization=$value['authorization']??null;
             if(!$authorization instanceof \AdultCore\Theme\ThemePresentationAuthorization)return $empty;
-            $authorizedPage=$authorization->page($page);
+            $generationId=$value['generation_id']??null;
+            if(!is_string($generationId)||preg_match('/^[a-f0-9]{64}$/D',$generationId)!==1)return $empty;
+            $authorizedPage=$authorization->page($theme,$generationId,$page);
             if($authorizedPage===null||$authorizedPage!==$blueprintPage)return $empty;
             $blueprintPage=$authorizedPage;
         }

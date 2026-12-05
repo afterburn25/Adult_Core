@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/Support/Autoload.php';
+require __DIR__ . '/theme_generation_fixture.php';
 
 use AdultCore\Theme\ThemeBlueprintV2;
 use AdultCore\Theme\ThemeCustomization;
@@ -131,7 +132,7 @@ $layeredCustomization['slots']=['lighting_overlays'=>[array_replace_recursive(
 $check(ThemeCustomization::decode($layeredCustomization,'midnight-luxury',$layeredDecoded)===$layeredCustomization,
     'customization accepts only a blueprint-declared closed v2 artwork layer');
 $layeredPresentation=ThemePublicPresentation::compose(
-    'midnight-luxury',$layeredDecoded,'home',$layeredCustomization,static fn(int $id):bool=>$id===8
+    themeGenerationFixture('midnight-luxury',$layeredDecoded),'home',$layeredCustomization,static fn(int $id):bool=>$id===8
 );
 if ($layeredPresentation===null) throw new RuntimeException('Missing layered v2 presentation fixture.');
 $layeredHtml=Layout::site('Layered title','Layered body',[],'Fixture Site',true,
@@ -157,16 +158,33 @@ $check($composition !== null && $composition['schema'] === 'v2'
     && $composition['blueprint_id'] === 'midnight-luxury-home-v2',
     'core composition consumes canonical v2 page data');
 $presented = ThemePublicPresentation::compose(
-    'midnight-luxury', $decoded, 'privacy', null, static fn(int $id): bool => false
+    themeGenerationFixture('midnight-luxury',$decoded), 'privacy', null, static fn(int $id): bool => false
 );
 $check($presented !== null && $presented['page_id'] === 'legal_safety'
     && $presented['route_id'] === 'privacy'
     && ($presented['composition']['profile'] ?? null) === 'policy',
     'legal alias resolves the signed v2 legal-safety profile');
 $homePresentation = ThemePublicPresentation::compose(
-    'midnight-luxury', $decoded, 'home', null, static fn(int $id): bool => false
+    themeGenerationFixture('midnight-luxury',$decoded), 'home', null, static fn(int $id): bool => false
 );
 if ($homePresentation === null) throw new RuntimeException('Missing v2 home presentation fixture.');
+try {
+    \AdultCore\Theme\ThemePresentationAuthorization::issue($decoded,'home');
+    $check(false,'ordinary unverified blueprint arrays cannot issue renderer authorization');
+} catch (TypeError) {
+    $check(true,'ordinary unverified blueprint arrays cannot issue renderer authorization');
+}
+$otherGeneration=themeGenerationFixture('midnight-luxury',$decoded,str_repeat('b',64));
+$otherPresentation=ThemePublicPresentation::compose(
+    $otherGeneration,'home',null,static fn(int $id):bool=>false
+);
+if($otherPresentation===null)throw new RuntimeException('Missing alternate generation fixture.');
+$crossGeneration=$homePresentation;
+$crossGeneration['authorization']=$otherPresentation['authorization'];
+$crossGenerationHtml=Layout::site('Owner title','Owner body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$crossGeneration]);
+$check(!str_contains($crossGenerationHtml,'data-theme-schema="v2"'),
+    'renderer authorization cannot be replayed across signed installed generations');
 $forgedOptional=$homePresentation;
 $forgedOptional['blueprint_page']['slots'][]='lighting_overlays';
 $forgedOptional['blueprint_page']['declared_slots'][]='lighting_overlays';
@@ -222,7 +240,7 @@ $forgedAssetHtml=Layout::site('Owner title','Owner body',[],'Fixture Site',true,
 $check(!str_contains($forgedAssetHtml,'demo-hero_cutout_primary'),
     'layout rejects forged role types and cross-role logical keys before section placement');
 $v1Presentation = ThemePublicPresentation::compose(
-    'midnight-luxury',$fixture(1),'home',null,static fn(int $id):bool=>false
+    themeGenerationFixture('midnight-luxury',$fixture(1)),'home',null,static fn(int $id):bool=>false
 );
 if ($v1Presentation === null) throw new RuntimeException('Missing v1 presentation fixture.');
 $v1Presentation['assignments'][] = [
@@ -250,7 +268,7 @@ $forgedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
 $check(!str_contains($forgedHtml,'unsafe') && str_contains($forgedHtml,'data-theme-component="hero"'),
     'layout recomputes v2 sections and ignores caller-supplied composition markup');
 $borrowedRole = ThemePublicPresentation::compose(
-    'midnight-luxury',$decoded,'galleries',null,static fn(int $id):bool=>false
+    themeGenerationFixture('midnight-luxury',$decoded),'galleries',null,static fn(int $id):bool=>false
 );
 if ($borrowedRole === null) throw new RuntimeException('Missing v2 galleries fixture.');
 $borrowedRole['assignments'][] = [
@@ -267,7 +285,7 @@ $check(!str_contains(Layout::site('Owner title','Owner body',[],'Fixture Site',t
 $tokenBlueprint=$decoded;
 $tokenBlueprint['pages'][0]['sections'][0]['text_tokens']=['page_eyebrow','page_title'];
 $tokenLimited=ThemePublicPresentation::compose(
-    'midnight-luxury',$tokenBlueprint,'home',null,static fn(int $id):bool=>false
+    themeGenerationFixture('midnight-luxury',$tokenBlueprint),'home',null,static fn(int $id):bool=>false
 );
 if($tokenLimited===null)throw new RuntimeException('Missing token-limited presentation fixture.');
 $limitedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
@@ -278,7 +296,7 @@ $check(str_contains($limitedHtml,'data-theme-schema="v2"')
     'renderer omits core theme and rail values when their signed tokens are absent');
 
 $membershipPresentation = ThemePublicPresentation::compose(
-    'midnight-luxury',$decoded,'membership',null,static fn(int $id):bool=>false
+    themeGenerationFixture('midnight-luxury',$decoded),'membership',null,static fn(int $id):bool=>false
 );
 if ($membershipPresentation === null) throw new RuntimeException('Missing v2 membership fixture.');
 $membershipPresentation['assignments'][] = [
@@ -294,7 +312,7 @@ $check(str_contains($membershipHtml,'Distinct Site'),
 $check(!str_contains($membershipHtml,(string)$membershipPresentation['composition']['page']['rail_text']),
     'callout omits the unselected safety-summary value');
 $legalPresentation = ThemePublicPresentation::compose(
-    'midnight-luxury',$decoded,'privacy',null,static fn(int $id):bool=>false
+    themeGenerationFixture('midnight-luxury',$decoded),'privacy',null,static fn(int $id):bool=>false
 );
 if ($legalPresentation === null) throw new RuntimeException('Missing v2 legal fixture.');
 $legalPresentation['assignments'][] = [
@@ -369,7 +387,7 @@ $v1Manifest['theme_blueprint']['schema'] = ThemePackageBlueprint::DECLARATION_SC
 $v1Bytes = json_encode($v1, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 $v1Decoded = ThemePackageBlueprint::decode($v1Bytes,$v1Manifest,['theme.json'=>$v1Bytes]);
 $check($v1Decoded['schema'] === ThemePackageBlueprint::SCHEMA
-    && ThemePublicPresentation::compose('midnight-luxury',$v1Decoded,'home',null,
+    && ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$v1Decoded),'home',null,
         static fn(int $id):bool=>false)['composition']['schema'] === 'v1',
     'v1 decode and public composition remain backward compatible');
 

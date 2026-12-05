@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__).'/src/Support/Autoload.php';
+require __DIR__.'/theme_generation_fixture.php';
 
 use AdultCore\Membership\PublicMembership;
 use AdultCore\Membership\PublicMembershipSchema;
@@ -43,7 +44,7 @@ $check(str_contains($forged,'data-public-membership-empty')&&!str_contains($forg
     'renderer fails the complete component closed for malformed caller data');
 
 $blueprint=json_decode((string)file_get_contents($root.'/themes/midnight-luxury/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
-$presentation=ThemePublicPresentation::compose('midnight-luxury',$blueprint,'membership',null,static fn(int $id):bool=>false);
+$presentation=ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$blueprint),'membership',null,static fn(int $id):bool=>false);
 $themed=Layout::site('Membership','Owner-published body',[],'Fixture Site',false,[
     'theme_public_presentation'=>$presentation,
     'public_membership_names'=>['Founders <Circle>','Night Pass'],
@@ -55,7 +56,7 @@ $check(str_contains($themed,'data-theme-schema="v2"')
     'Blueprint v2 owner-content receives the same core-owned data component');
 $v1=$blueprint;$v1['schema']='adult-core-theme-blueprint-v1';
 foreach($v1['pages'] as &$v1Page){unset($v1Page['profile'],$v1Page['sections']);}unset($v1Page);
-$v1Presentation=ThemePublicPresentation::compose('midnight-luxury',$v1,'membership',null,static fn(int $id):bool=>false);
+$v1Presentation=ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$v1),'membership',null,static fn(int $id):bool=>false);
 $v1Themed=Layout::site('Membership','Owner-published v1 body',[],'Fixture Site',false,[
     'theme_public_presentation'=>$v1Presentation,
     'public_membership_names'=>['Night & Day','Founders <Circle>'],
@@ -65,7 +66,7 @@ $check(str_contains($v1Themed,'data-theme-schema="v1"')
     &&strpos($v1Themed,'Night &amp; Day')<strpos($v1Themed,'Founders &lt;Circle&gt;')
     &&!str_contains($v1Themed,'Night & Day')&&!str_contains($v1Themed,'Founders <Circle>'),
     'actual Blueprint v1 membership composition renders one escaped ordered core snapshot');
-$v1AboutPresentation=ThemePublicPresentation::compose('midnight-luxury',$v1,'about',null,static fn(int $id):bool=>false);
+$v1AboutPresentation=ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$v1),'about',null,static fn(int $id):bool=>false);
 $v1About=Layout::site('About','Owner-published v1 body',[],'Fixture Site',false,[
     'theme_public_presentation'=>$v1AboutPresentation,
     'public_membership_names'=>['Must remain scoped'],

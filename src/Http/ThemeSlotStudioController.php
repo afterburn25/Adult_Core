@@ -23,6 +23,7 @@ use AdultCore\Theme\ThemeCustomizations;
 use AdultCore\Theme\ThemeImagePolicy;
 use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemePublicPresentation;
+use AdultCore\Theme\ThemeVerifiedGeneration;
 use AdultCore\UI\Layout;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PublicTeasers;
@@ -511,14 +512,15 @@ final class ThemeSlotStudioController
     private function canvas(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
         $themeId=self::themeId($_GET['theme']??null);$pageId=self::canvasPage($_GET['page']??null);
-        $package=$store->previewableThemeGeneration($themeId,$edition,$capabilities);
-        if ($package===null||$package['blueprint']===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
-        $state=(new ThemeCustomizations($pdo))->load($themeId,$package['blueprint']);
-        $customization=$this->uploadedReplacement($pdo,$themeId,$package['blueprint'],$state['customization'])
+        $generation=ThemeVerifiedGeneration::preview($this->root,$themeId,$edition,$capabilities);
+        if ($generation===null||$generation->blueprint()===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
+        $blueprint=$generation->blueprint();
+        $state=(new ThemeCustomizations($pdo))->load($themeId,$blueprint);
+        $customization=$this->uploadedReplacement($pdo,$themeId,$blueprint,$state['customization'])
             ??$state['customization'];
         $designs=new DesignRepository($pdo);
         $presentation=ThemePublicPresentation::composeStudio(
-            $themeId,$package['blueprint'],$pageId,$customization,
+            $generation,$pageId,$customization,
             static fn(int $id):bool=>is_array($designs->asset($id)),
         );
         $defaults=[
@@ -569,12 +571,12 @@ final class ThemeSlotStudioController
     private function canvasCss(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
         $themeId=self::themeId($_GET['theme']??null);$pageId=self::canvasPage($_GET['page']??null);
-        $package=$store->previewableThemeGeneration($themeId,$edition,$capabilities);
-        if ($package===null||$package['blueprint']===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
-        $state=(new ThemeCustomizations($pdo))->load($themeId,$package['blueprint']);
+        $generation=ThemeVerifiedGeneration::preview($this->root,$themeId,$edition,$capabilities);
+        if ($generation===null||$generation->blueprint()===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
+        $state=(new ThemeCustomizations($pdo))->load($themeId,$generation->blueprint());
         $designs=new DesignRepository($pdo);
         $presentation=ThemePublicPresentation::composeStudio(
-            $themeId,$package['blueprint'],$pageId,$state['customization'],
+            $generation,$pageId,$state['customization'],
             static fn(int $id):bool=>is_array($designs->asset($id)),
         );
         header('Content-Type: text/css; charset=utf-8');

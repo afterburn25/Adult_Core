@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__).'/src/Support/Autoload.php';
+require __DIR__.'/theme_generation_fixture.php';
 
 use AdultCore\Theme\ThemePublicPresentation;
 use AdultCore\UI\Layout;
@@ -45,7 +46,7 @@ $themes=['midnight-luxury','neon-nights','red-velvet','pink-obsession','monochro
 foreach($themes as $theme){
     $blueprint=json_decode((string)file_get_contents($root.'/themes/'.$theme.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
     foreach(PublicTeasers::SECTIONS as $section){
-        $presentation=ThemePublicPresentation::compose($theme,$blueprint,$section,null,static fn(int $id):bool=>false);
+        $presentation=ThemePublicPresentation::compose(themeGenerationFixture($theme,$blueprint),$section,null,static fn(int $id):bool=>false);
         $html=Layout::site(ucfirst($section),'Owner published route body',[],'Fixture Site',false,[
             'theme_public_presentation'=>$presentation,'public_teasers'=>$items,
         ],false,$section);
@@ -60,7 +61,7 @@ $blueprint=json_decode((string)file_get_contents($root.'/themes/midnight-luxury/
 $blueprint['schema']='adult-core-theme-blueprint-v1';
 foreach($blueprint['pages'] as &$page){unset($page['profile'],$page['sections']);}unset($page);
 foreach(PublicTeasers::SECTIONS as $section){
-    $presentation=ThemePublicPresentation::compose('midnight-luxury',$blueprint,$section,null,static fn(int $id):bool=>false);
+    $presentation=ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$blueprint),$section,null,static fn(int $id):bool=>false);
     $html=Layout::site(ucfirst($section),'Owner published v1 body',[],'Fixture Site',false,[
         'theme_public_presentation'=>$presentation,'public_teasers'=>$items,
     ],false,$section);
