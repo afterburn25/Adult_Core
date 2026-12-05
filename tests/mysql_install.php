@@ -1384,8 +1384,7 @@ try {
         } catch (RuntimeException $error) {
             if (!str_contains($error->getMessage(),'already in progress')) throw $error;
         }
-        $themeContender=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,
-            [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+        $themeContender=Connection::open($root);
         try {
             ThemeCustomizationMutex::acquire($themeContender,'shared-theme');
             throw new RuntimeException('Second-session theme mutex contention was accepted.');

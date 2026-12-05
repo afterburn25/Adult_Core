@@ -9,8 +9,10 @@ use AdultCore\Design\DesignSchema;
 use AdultCore\Member\MemberNotificationSchema;
 use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemeCustomizationSchema;
+use AdultCore\Theme\ThemeCustomizationMutex;
 use AdultCore\Theme\ThemeCustomizations;
 use AdultCore\Theme\ThemePackageBlueprint;
+use AdultCore\Package\PackageStore;
 if (getenv('AC_TEST_DB_CONFIRM')!=='YES_THIS_IS_A_DISPOSABLE_DATABASE') {
     fwrite(STDERR,"Refusing theme customization test without disposable database confirmation.\n");exit(2);
 }
@@ -20,6 +22,7 @@ if (!is_string($name)||!is_string($user)||!is_string($pass)||$name===''||$user==
     throw new RuntimeException('Disposable MySQL theme customization test configuration incomplete.');
 }
 $pdo=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$contender=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 Schema::assertFresh($pdo);
 $checks=0;$check=static function(bool $ok,string $label)use(&$checks):void {if (!$ok) throw new RuntimeException('MySQL theme customization test failed: '.$label);++$checks;};
 $tables=['ac_theme_customization_history','ac_theme_customizations','ac_design_settings','ac_design_assets','ac_schema_migrations'];
@@ -42,18 +45,72 @@ try {
         'hero_cutout_primary'=>[globalAssignment($asset,$responsive)],
     ]];
     $repo=new ThemeCustomizations($pdo);
+    $contendingRepo=new ThemeCustomizations($contender);
     $check($repo->save('neon-nights',$customization,0,$blueprint)===1,'first private draft saves');
+    $held=ThemeCustomizationMutex::acquire($pdo,'neon-nights');
+    refuseGlobal(static fn()=>$contendingRepo->publish('neon-nights',1,$blueprint),
+        'second-session publish must contend on shared database/theme mutex');
+    $held->release();
     $repo->publish('neon-nights',1,$blueprint);
     $snapshot=$repo->load('neon-nights',$blueprint)['published'];
+    $held=ThemeCustomizationMutex::acquire($pdo,'neon-nights');
+    refuseGlobal(static fn()=>$contendingRepo->unpublish('neon-nights',1),
+        'second-session unpublish must contend on shared database/theme mutex');
+    $held->release();
     $customization['slots']['hero_cutout_primary'][0]['responsive']['mobile']['visible']=false;
     $repo->save('neon-nights',$customization,1,$blueprint);
     $loaded=$repo->load('neon-nights',$blueprint);
     $check($loaded['revision']===2&&$loaded['published']===$snapshot&&$loaded['customization']!==$snapshot['customization'],
         'published bytes remain immutable while the optimistic draft advances');
+    $held=ThemeCustomizationMutex::acquire($pdo,'neon-nights');
+    refuseGlobal(static fn()=>$contendingRepo->restore('neon-nights',2,1,$blueprint),
+        'second-session history restore must contend on shared database/theme mutex');
+    $held->release();
     $check($repo->restore('neon-nights',2,1,$blueprint)===3&&count($repo->history('neon-nights'))===3,
         'history restore creates a new private revision');
     try {$repo->save('neon-nights',$customization,2,$blueprint);throw new RuntimeException('stale write accepted');}
     catch (RuntimeException $e) {$check($e->getMessage()!=='stale write accepted','stale revision fails closed');}
+    $packageRoot=sys_get_temp_dir().'/ac-mysql-theme-recovery-'.bin2hex(random_bytes(8));
+    mkdir($packageRoot,0700);mkdir($packageRoot.'/storage',0700);mkdir($packageRoot.'/config',0700);
+    mkdir($packageRoot.'/config/trusted-publishers',0700);file_put_contents($packageRoot.'/VERSION',"1.0.0-beta.11\n");
+    $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);
+    if($key===false||!openssl_pkey_export($key,$privateKey))throw new RuntimeException('MySQL theme recovery key unavailable.');
+    $keyDetails=openssl_pkey_get_details($key);
+    if(!is_array($keyDetails)||!is_string($keyDetails['key']??null))throw new RuntimeException('MySQL theme recovery public key unavailable.');
+    file_put_contents($packageRoot.'/config/trusted-publishers/adult-core-studio.pem',$keyDetails['key']);
+    $sourceRoot=dirname(__DIR__).'/themes/midnight-luxury';
+    $manifest=json_decode((string)file_get_contents($sourceRoot.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
+    $manifest['minimum_core_version']='0.1.0';
+    $packageFiles=[
+        'theme.json'=>(string)file_get_contents($sourceRoot.'/payload/theme.json'),
+        'assets/theme.css'=>(string)file_get_contents($sourceRoot.'/payload/assets/theme.css'),
+        'assets/hero-background.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/hero-background.png'),
+        'assets/demo-creator-cutout.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/demo-creator-cutout.png'),
+    ];
+    $baseZip=$packageRoot.'/theme-1.2.0.zip';$nextZip=$packageRoot.'/theme-1.3.0.zip';
+    globalThemePackage($baseZip,$manifest,$packageFiles,$privateKey,'1.2.0');
+    globalThemePackage($nextZip,$manifest,$packageFiles,$privateKey,'1.3.0');
+    $store=new PackageStore($packageRoot,null,$contender);$caps=['fileinfo','image_normalization','storage_writable'];
+    $store->install($baseZip,'lite',$caps);$store->applyUpdate($nextZip,'lite',$caps);
+    $packages=$packageRoot.'/storage/packages';$current=$packages.'/themes/midnight-luxury';
+    $previous=$packages.'/.previous-themes-midnight-luxury';$retired='.retired-'.str_repeat('b',24);
+    $journal=['schema'=>'package-transition-v2','operation'=>'rollback','type'=>'theme','id'=>'midnight-luxury',
+        'from'=>'1.3.0','to'=>'1.2.0','slot'=>$retired,
+        'from_sha256'=>hash_file('sha256',$current.'/package.json'),
+        'to_sha256'=>hash_file('sha256',$previous.'/package.json')];
+    file_put_contents($packages.'/.package-update-pending',json_encode($journal,JSON_THROW_ON_ERROR)."\n");
+    chmod($packages.'/.package-update-pending',0600);
+    $currentHash=hash_file('sha256',$current.'/package.json');
+    $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
+    refuseGlobal(static fn()=>$store->recoverInterruptedUpdate('lite',$caps),
+        'second-session interrupted theme recovery must contend before rename and registry commit');
+    $held->release();
+    $check(hash_equals($currentHash,(string)hash_file('sha256',$current.'/package.json'))
+        &&is_file($packages.'/.package-update-pending'),
+        'refused contending recovery leaves signed generation and journal unchanged');
+    $recovered=$store->recoverInterruptedUpdate('lite',$caps);
+    $check(($recovered['version']??null)==='1.2.0','interrupted theme recovery succeeds after mutex release');
+    wipeGlobalTheme($packageRoot);
     ThemeCustomizationSchema::rollback($pdo);ThemeCustomizationSchema::verifyRollback($pdo);
     $check(!ThemeCustomizationSchema::installed($pdo),'m40 rollback removes only its tables and marker');
     echo "Passed {$checks} disposable MySQL/MariaDB theme customization checks.\n";
@@ -67,4 +124,31 @@ function globalAssignment(int $asset,array $responsive):array
     return ['source'=>['kind'=>'design','asset_id'=>$asset],'responsive'=>$responsive,'effects'=>[
         'opacity'=>100,'brightness'=>100,'contrast'=>100,'shadow'=>'soft','glow'=>'none','outline'=>'none','soft_fade'=>'none',
     ]];
+}
+
+function refuseGlobal(callable $operation,string $label):void
+{
+    try{$operation();}catch(RuntimeException $error){
+        if(str_contains($error->getMessage(),'already in progress'))return;
+        throw $error;
+    }
+    throw new RuntimeException('MySQL theme customization test failed: '.$label);
+}
+
+/** @param array<string,mixed> $manifest @param array<string,string> $files */
+function globalThemePackage(string $path,array $manifest,array $files,string $privateKey,string $version):void
+{
+    @unlink($path);$manifest['version']=$version;$manifest['files']=[];
+    foreach($files as $name=>$bytes)$manifest['files'][]=['path'=>$name,'sha256'=>hash('sha256',$bytes)];
+    $raw=json_encode($manifest,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT);
+    if(!openssl_sign($raw,$signature,$privateKey,OPENSSL_ALGO_SHA256))throw new RuntimeException('MySQL theme recovery signature failed.');
+    $zip=new PharData($path,0,null,Phar::ZIP);$zip['package.json']=$raw;$zip['package.sig']=base64_encode($signature);
+    foreach($files as $name=>$bytes)$zip['payload/'.$name]=$bytes;unset($zip);
+}
+
+function wipeGlobalTheme(string $directory):void
+{
+    if(!is_dir($directory))return;foreach(new FilesystemIterator($directory)as$entry){
+        if($entry->isDir()&&!$entry->isLink())wipeGlobalTheme($entry->getPathname());else unlink($entry->getPathname());
+    }rmdir($directory);
 }
