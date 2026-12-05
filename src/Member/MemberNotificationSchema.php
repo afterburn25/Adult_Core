@@ -32,7 +32,7 @@ final class MemberNotificationSchema
             event_type VARCHAR(16) NOT NULL,
             created_at DATETIME NOT NULL,
             INDEX ix_member_content_events_content (content_id,id),
-            FOREIGN KEY (content_id) REFERENCES ac_content(id)
+            FOREIGN KEY (content_id) REFERENCES ac_content(id) ON DELETE RESTRICT
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $pdo->exec("CREATE TABLE IF NOT EXISTS ac_member_notification_preferences (
             user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
