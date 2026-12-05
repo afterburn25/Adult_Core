@@ -30,7 +30,7 @@ $check(str_contains($binding,'protected moderation probe')
     &&str_contains($controller,'parent gallery private and unpublished'),
     'Protected moderation UI exposes separate approve/reject controls and truthful boundary text');
 $check(str_contains($build,'src/Creator/CreatorVideoModeration.php')
-    &&($contract['revision']??null)===21
+    &&($contract['revision']??null)===22
     &&($contract['declared_migrations'][7]??null)==='m30_creator_video_delivery_registration_v1',
     'Moderation implementation ships in the unified source package without inventing a new migration');
 

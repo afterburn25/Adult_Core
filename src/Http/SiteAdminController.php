@@ -40,6 +40,7 @@ use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Member\ViewingHistorySchema;
 use AdultCore\Member\MemberNotificationSchema;
 use AdultCore\Membership\MembershipSchema;
+use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Verification\VerificationSchema;
@@ -266,6 +267,7 @@ final class SiteAdminController
             ThemeCustomizationSchema::migrate($pdo);
             ContentScheduleSchema::migrate($pdo);
             GlobalNavigationSchema::migrate($pdo);
+            PublicMembershipSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -326,6 +328,7 @@ final class SiteAdminController
             'Private theme customization drafts and publication snapshots'=>ThemeCustomizationSchema::VERSION,
             'Private scheduled publication calendar'=>ContentScheduleSchema::VERSION,
             'Global navigation builder'=>GlobalNavigationSchema::VERSION,
+            'Explicit public membership tier-name snapshots'=>PublicMembershipSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

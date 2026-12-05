@@ -1,3 +1,11 @@
+## Decision: public membership names require a separate explicit snapshot — 2026-12-05
+
+An active membership-tier record is internal eligibility data, not public publishing intent. The public Membership page therefore reads only a manager-published ordered snapshot that copies tier IDs and names after a fresh active-state check. Saving a draft, renaming a tier, activating a page or installing a theme cannot implicitly publish names. Current inactive or missing tier records suppress their copied names immediately; a rename requires republishing.
+
+The renderer is fixed core code and the signed theme grammar is unchanged. It emits names and a neutral sign-in clarification only—never price, benefits, inventory/counts, checkout, payment, entitlement or private-media claims. This keeps the feature Lite-safe and prevents package data or internal tier state from becoming public commerce authority.
+
+---
+
 ## Decision: Theme Blueprint v2 selects only bounded core composition data — 2026-12-05
 
 Version 2 is an explicit signed schema, not a template language. Every page chooses one allowlisted profile and a bounded ordered list of allowlisted core components, variants, text tokens, fixed actions and signed asset-role keys. Unknown fields and values fail admission. Packages cannot provide executable code, markup, CSS values, URLs, prices or private-media references, and the renderer revalidates the canonical page projection at its trust boundary.

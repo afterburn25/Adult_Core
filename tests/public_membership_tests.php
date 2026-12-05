@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+use AdultCore\Membership\PublicMembership;
+use AdultCore\Membership\PublicMembershipSchema;
+use AdultCore\Theme\ThemePublicPresentation;
+use AdultCore\UI\Layout;
+
+$root=dirname(__DIR__);$checks=0;
+$check=static function(bool $ok,string $label)use(&$checks):void{
+    if(!$ok)throw new RuntimeException('Public membership test failed: '.$label);++$checks;
+};
+
+$plain=Layout::site('Membership','Owner-published membership introduction',[],'Fixture Site',false,[
+    'public_membership_names'=>['Founders <Circle>','Night & Day'],
+],false,'membership');
+$check(substr_count($plain,'data-public-membership-options')===1
+    &&str_contains($plain,'Founders &lt;Circle&gt;')&&!str_contains($plain,'Founders <Circle>')
+    &&strpos($plain,'Founders &lt;Circle&gt;')<strpos($plain,'Night &amp; Day'),
+    'plain public page renders only escaped explicitly ordered tier names');
+$check(!str_contains($plain,'$9.99')&&!str_contains($plain,'benefit')
+    &&!str_contains($plain,'/members/library/')&&!str_contains($plain,'checkout'),
+    'plain public component invents no price, benefit, private route or checkout claim');
+$empty=Layout::site('Membership','Public body',[],'Fixture Site',false,[
+    'public_membership_names'=>[],
+],false,'membership');
+$check(str_contains($empty,'data-public-membership-empty')
+    &&str_contains($empty,'No membership options are currently published.'),
+    'missing publication renders a truthful empty state');
+$other=Layout::site('About','Public body',[],'Fixture Site',false,[
+    'public_membership_names'=>['Must not cross routes'],
+],false,'about');
+$check(!str_contains($other,'data-public-membership-options')&&!str_contains($other,'Must not cross routes'),
+    'forged membership data cannot cross into another public page');
+$forged=Layout::site('Membership','Public body',[],'Fixture Site',false,[
+    'public_membership_names'=>['Valid name',"unsafe\nname"],
+],false,'membership');
+$check(str_contains($forged,'data-public-membership-empty')&&!str_contains($forged,'Valid name'),
+    'renderer fails the complete component closed for malformed caller data');
+
+$blueprint=json_decode((string)file_get_contents($root.'/themes/midnight-luxury/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
+$presentation=ThemePublicPresentation::compose('midnight-luxury',$blueprint,'membership',null,static fn(int $id):bool=>false);
+$themed=Layout::site('Membership','Owner-published body',[],'Fixture Site',false,[
+    'theme_public_presentation'=>$presentation,
+    'public_membership_names'=>['Founders <Circle>','Night Pass'],
+],false,'membership');
+$check(str_contains($themed,'data-theme-schema="v2"')
+    &&str_contains($themed,'theme-v2-component-owner-content')
+    &&substr_count($themed,'data-public-membership-options')===1
+    &&str_contains($themed,'Founders &lt;Circle&gt;'),
+    'Blueprint v2 owner-content receives the same core-owned data component');
+$blueprintSource=(string)file_get_contents($root.'/src/Theme/ThemeBlueprintV2.php');
+$check(!str_contains($blueprintSource,'public_membership')
+    &&!str_contains($blueprintSource,'membership_tiers'),
+    'signed Blueprint v2 grammar gains no package-controlled membership data token');
+
+$repository=(string)file_get_contents($root.'/src/Membership/PublicMembership.php');
+$controller=(string)file_get_contents($root.'/src/Http/TierController.php');
+$site=(string)file_get_contents($root.'/src/Website/PublicSite.php');
+$check(str_contains($repository,"SELECT id FROM ac_membership_tiers WHERE is_active=1")
+    &&str_contains($repository,'publishedNames')
+    &&!str_contains($repository,'TierPlanDrafts')&&!str_contains($repository,'ac_content'),
+    'public reader rechecks only tier eligibility and never reads plan or private content metadata');
+$check(str_contains($controller,'PublicMembership::PUBLISH_CONFIRMATION')
+    &&str_contains($controller,'PublicMembership::UNPUBLISH_CONFIRMATION')
+    &&str_contains($repository,"PUBLISH_CONFIRMATION='PUBLISH MEMBERSHIP NAMES'")
+    &&str_contains($repository,"UNPUBLISH_CONFIRMATION='UNPUBLISH MEMBERSHIP NAMES'")
+    &&str_contains($controller,'name="revision"')&&str_contains($controller,'published_revision'),
+    'admin workflow exposes typed confirmation and optimistic revision fields');
+$check(str_contains($site,'$slug===\'membership\'')&&str_contains($site,"['public_membership_names']=[]")
+    &&str_contains($site,'PublicMembershipSchema::installed'),
+    'public controller loads optional data only after the published membership route resolves');
+$check(PublicMembershipSchema::VERSION==='m43_public_membership_snapshot_v1',
+    'm43 has a stable append-only migration identity');
+
+$contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
+$check(($contract['revision']??null)===22&&end($contract['declared_migrations'])===PublicMembershipSchema::VERSION,
+    'signed database contract appends m43');
+$registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
+$entry=end($registry['migrations']);
+$check(($entry['id']??null)===PublicMembershipSchema::VERSION
+    &&($entry['path']??null)==='src/Membership/PublicMembershipSchema.php'
+    &&($entry['verify_forward']??null)==='verifyForward'&&($entry['rollback']??null)==='rollback',
+    'signed migration registry binds the exact m43 lifecycle');
+
+fwrite(STDOUT,"Passed {$checks} public membership snapshot checks.\n");

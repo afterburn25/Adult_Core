@@ -1389,6 +1389,13 @@ try {
     \AdultCore\Design\GlobalNavigationSchema::verifyRollback($pdo);
     \AdultCore\Design\GlobalNavigationSchema::migrate($pdo);
     \AdultCore\Design\GlobalNavigationSchema::verifyForward($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::migrate($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::migrate($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::verifyForward($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::rollback($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::verifyRollback($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::migrate($pdo);
+    \AdultCore\Membership\PublicMembershipSchema::verifyForward($pdo);
     ThemeCustomizationSchema::rollback($pdo);
     ThemeCustomizationSchema::verifyRollback($pdo);
     MemberNotificationSchema::rollback($pdo);

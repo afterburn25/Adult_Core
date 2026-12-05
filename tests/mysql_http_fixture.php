@@ -24,7 +24,8 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
     'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due',
-    'set-design-public-ok'], true)) {
+    'set-design-public-ok','seed-public-membership','set-public-membership-active',
+    'public-membership-state'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -37,6 +38,36 @@ if (!is_string($name) || !is_string($user) || !is_string($pass)
     throw new RuntimeException('Missing or unsafe disposable test database configuration.');
 }
 $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if ($action === 'public-membership-state') {
+    if (!\AdultCore\Membership\PublicMembershipSchema::installed($pdo)) {
+        throw new RuntimeException('Disposable public membership schema is unavailable.');
+    }
+    $row=$pdo->query('SELECT revision,draft_json,published_revision,published_json,updated_at,published_at FROM ac_public_membership WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+    if(!is_array($row))throw new RuntimeException('Disposable public membership record is unavailable.');
+    echo json_encode($row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
+}
+if ($action === 'seed-public-membership') {
+    if (!\AdultCore\Membership\PublicMembershipSchema::installed($pdo)) {
+        throw new RuntimeException('Disposable public membership schema is unavailable.');
+    }
+    $insert=$pdo->prepare('INSERT INTO ac_membership_tiers(name,is_active) VALUES (?,?)');
+    $ids=[];
+    foreach([['Founders <Circle>',1],['Night Pass',1],['Private Draft 999',0]] as [$label,$active]){
+        $insert->execute([$label,$active]);$ids[$label]=(int)$pdo->lastInsertId();
+    }
+    echo json_encode($ids,JSON_THROW_ON_ERROR);exit;
+}
+if ($action === 'set-public-membership-active') {
+    $id=$argv[2]??null;$value=$argv[3]??null;
+    if(!is_string($id)||preg_match('/^[1-9][0-9]{0,17}$/D',$id)!==1
+        ||!is_string($value)||!in_array($value,['0','1'],true)){
+        throw new RuntimeException('Disposable public membership state is invalid.');
+    }
+    $q=$pdo->prepare("UPDATE ac_membership_tiers SET is_active=? WHERE id=? AND name IN ('Founders <Circle>','Night Pass')");
+    $q->execute([(int)$value,(int)$id]);
+    if($q->rowCount()!==1)throw new RuntimeException('Disposable public membership tier unavailable.');
+    echo 'Disposable public membership eligibility updated.';exit;
+}
 if ($action === 'set-design-public-ok') {
     $id=$argv[2]??null;$value=$argv[3]??null;
     if (!is_string($id)||preg_match('/^[1-9][0-9]{0,17}$/D',$id)!==1
@@ -497,6 +528,7 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_public_membership');
 $pdo->exec('DROP TABLE IF EXISTS ac_content_schedules');
 $pdo->exec('DROP TABLE IF EXISTS ac_theme_customization_history');
 $pdo->exec('DROP TABLE IF EXISTS ac_theme_customizations');

@@ -1,3 +1,11 @@
+## Explicit public membership names — beta.12 development
+
+Managers can prepare a private ordered list of active tier labels and publish an immutable name-only snapshot to the core Membership page. Publication requires CSRF, optimistic revision matching and exact typed confirmation; the CMS page must also be published independently. Public output contains no prices, benefits, counts, checkout claims, private media or entitlement authority, and inactive tiers disappear immediately. The component is core-owned in plain and signed Theme Blueprint v2 pages, so packages cannot choose its data source. See [Public membership tier-name snapshot](docs/PUBLIC_MEMBERSHIP_SNAPSHOT.md).
+
+This Lite-safe slice uses request-time MySQL/MariaDB only. Installed CI is not real hosting, provider, accessibility or independent-security acceptance, and no commercial gate is closed.
+
+---
+
 ## Signed Theme Blueprint v2 — beta.12 development
 
 Professional Theme packages may now opt into a backward-compatible, signed data-only `adult-core-theme-blueprint-v2` document. It adds closed per-page profiles and bounded arrangements of core-owned hero, owner-content, highlights, callout and safety-link components for Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety aliases. Packages still cannot provide PHP, JavaScript, HTML, arbitrary CSS, remote URLs, private media URLs or prices; protected sign-in/member pages remain sectionless core shells. Version 1 packages remain valid and unchanged.

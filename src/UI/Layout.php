@@ -185,6 +185,39 @@ final class Layout
         return $html;
     }
 
+    /** @return list<string> */
+    private static function publicMembershipNames(mixed $value):array
+    {
+        if(!is_array($value)||!array_is_list($value)||count($value)>12)return [];
+        $names=[];
+        foreach($value as $name){
+            if(!is_string($name)||strlen($name)<2||strlen($name)>120||trim($name)!==$name
+                ||preg_match('/[\x00-\x1f\x7f]/',$name)===1||preg_match('//u',$name)!==1){
+                return [];
+            }
+            $names[]=$name;
+        }
+        return $names;
+    }
+
+    private static function publicMembershipComponent(mixed $value):string
+    {
+        $names=self::publicMembershipNames($value);
+        $items='';
+        foreach($names as $name){
+            $items.='<article class="public-membership-option"><span aria-hidden="true">◇</span><h3>'
+                .self::escape($name).'</h3><p>Access is confirmed separately after sign-in.</p></article>';
+        }
+        $body=$items===''?'<p class="public-membership-empty" data-public-membership-empty>'
+            .'No membership options are currently published.</p>'
+            :'<div class="public-membership-grid">'.$items.'</div>';
+        return '<section class="public-membership-options" data-public-membership-options aria-labelledby="public-membership-heading">'
+            .'<header><p>PUBLIC TIER NAMES</p><h2 id="public-membership-heading">Membership options</h2>'
+            .'<span>Names and order published by this site owner</span></header>'.$body
+            .'<p class="public-membership-note">Registration does not confirm payment, age verification, membership or private-content access.</p>'
+            .'</section>';
+    }
+
     /** @param array<string,mixed> $composition */
     private static function professionalThemePage(
         string $title,
@@ -194,10 +227,11 @@ final class Layout
         ?string $structured,
         string $homepageHighlights,
         array $sectionArt,
+        string $membershipOptions,
     ): string {
         if (($composition['schema']??null)==='v2'&&is_array($composition['sections']??null)) {
             return self::professionalThemeV2(
-                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt
+                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt,$membershipOptions
             );
         }
         $theme=$composition['theme'];$page=$composition['page'];
@@ -228,7 +262,8 @@ final class Layout
             .'<aside class="theme-composition-rail"><span>'.self::escape((string)$theme['name']).'</span><strong>'
             .self::escape((string)$page['rail_label']).'</strong><p>'.self::escape((string)$page['rail_text']).'</p>'
             .'<small>'.self::escape($siteName).'</small></aside></section>'
-            .'<div class="theme-composition-body site-container">'.$content.$highlights.'</div></div>';
+            .'<div class="theme-composition-body site-container">'.$content
+            .($kind==='membership'?$membershipOptions:'').$highlights.'</div></div>';
     }
 
     /** @param array<string,mixed> $composition */
@@ -240,6 +275,7 @@ final class Layout
         ?string $structured,
         string $homepageHighlights,
         array $sectionArt,
+        string $membershipOptions,
     ): string {
         $theme=$composition['theme'];$page=$composition['page'];$sections='';
         $bodyMarkup=nl2br(self::escape($body),false);
@@ -266,7 +302,9 @@ final class Layout
                         ?'<div class="theme-owner-layout" aria-label="Published page layout">'.$structured.'</div>'
                         :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>'):'';
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>':'').$published;
+                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .'<div class="theme-v2-owner-content-body">'.$published
+                    .(((string)$page['kind']==='membership')?$membershipOptions:'').'</div>';
             } elseif ($component==='highlights') {
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
                     .self::escape((string)$page['content_heading']).'</h2></header>':'')
@@ -350,6 +388,8 @@ final class Layout
         $size = in_array(($design['image_size'] ?? 'large'), ['small','medium','large'], true) ? (string)($design['image_size'] ?? 'large') : 'large';
         $assetId = (int)($design['public_asset_id'] ?? 0);
         $professional=self::themePublicPresentation($design['theme_public_presentation']??null);
+        $membershipOptions=$currentSlug==='membership'
+            ?self::publicMembershipComponent($design['public_membership_names']??[]):'';
         $art = $professional['scene']!=='' ? '' : ($homepage && $assetId > 0
             ? '<div class="hero-image-frame"><div class="cutout-positioner"><img class="design-portrait" loading="eager" src="/design/asset/' . $assetId . '" alt="Decorative homepage image"></div></div>'
             : '<div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>'
@@ -444,11 +484,11 @@ final class Layout
             . ($editorMarkup!==null
                 ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
                 : ($professional['composition']!==null
-                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'])
+                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'],$membershipOptions)
                 : ($structured!==null
-                ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured
+                ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured.$membershipOptions
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
-                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : ''))))
+                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : $membershipOptions))))
             . '</main><footer class="site-footer'.($professional['composition']===null?'':' theme-public-footer').'">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><nav class="site-safety-links" aria-label="Safety and legal">'
             . '<span>18+</span><a href="/p/privacy">Privacy</a><a href="/p/terms">Terms</a>'

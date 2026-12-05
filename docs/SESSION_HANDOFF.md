@@ -1,3 +1,13 @@
+## Public membership snapshot handoff — 2026-12-05
+
+- Branch `feat/beta12-public-membership-snapshot` is based on merged main `110e120558dfbf9d2c1138abf724ef777dbaf05b` and appends m43 after the signed Theme Blueprint v2 foundation.
+- `PublicMembership` stores one optimistic private ordered-ID draft and one explicitly published copied `{id,name}` snapshot. Only active tier IDs can be saved/published; current inactive/missing records suppress output without rewriting history.
+- `/admin/tiers` retains existing site-settings authority and CSRF, and adds exact typed publish/unpublish confirmations. Page publication remains separate.
+- `PublicSite` supplies names only on a published Membership route; `Layout` renders escaped core markup in plain and v2 pages. No package controls the source and no price, benefit, count, purchase or private-content claim is emitted.
+- Local and hosted exact-head qualification, review, real hosting and staging packaging remain required. No release or gate is closed.
+
+---
+
 ## Beta.12 signed section-art handoff — 2026-12-05
 
 Branch `feat/beta12-theme-section-art` starts from exact merged main `1a71cf0f868d239a108983c5559efa7819d82d77`. It extends the verified v2 projection so a section's signed `asset_key` resolves through the unchanged non-demo public catalog or immutable published customization and renders inside that exact core-owned section. The layout recomputes section membership from the canonical blueprint projection; package markup, CSS, URLs, prices and private-media paths remain unrepresentable. Missing/revoked artwork leaves safe owner content, and v1 retains its global scene DOM.

@@ -109,6 +109,8 @@ try {
         'public/assets/visual-navigation.js',
         'src/Design/VisualNavigation.php',
         'src/Design/GlobalNavigationSchema.php',
+        'src/Membership/PublicMembership.php',
+        'src/Membership/PublicMembershipSchema.php',
         'src/Media/AdminContentCatalog.php',
         'src/Http/AdminContentLibraryController.php',
         'src/Membership/TierPlanDrafts.php',

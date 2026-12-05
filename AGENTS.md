@@ -1,3 +1,9 @@
+## Current beta.12 public membership tier-name snapshot boundary — 2026-12-05
+
+Public membership presentation is an explicit manager-published m43 snapshot of ordered active tier IDs and copied names only. Preserve site-settings authorization, CSRF, optimistic drafts, exact typed publish/unpublish confirmation, and separate CMS page publication. Public reads must suppress inactive/missing tiers and never expose prices, benefits, counts, checkout/payment claims, private media or entitlement state. Theme Blueprint v2 packages cannot select this data source; rendering remains core-owned and escaped. Lite requires only bounded request-time MySQL/MariaDB work. Real provider/hosting/accessibility/security acceptance and all ten gates remain open.
+
+---
+
 ## Current beta.12 six Theme Blueprint v2 publisher-source boundary — 2026-12-05
 
 The six stable Professional Theme source directories declare version `1.2.0` v2 compositions while retaining the exact existing people-free background and transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.

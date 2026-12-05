@@ -13,6 +13,8 @@ use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\VisualNavigation;
 use AdultCore\Theme\ThemePublicPresentation;
+use AdultCore\Membership\PublicMembership;
+use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\MemberSession;
 use AdultCore\Member\PasswordRecovery;
@@ -119,6 +121,19 @@ final class PublicSite
                 if ($presentation !== null) $design['theme_public_presentation'] = $presentation;
             } catch (Throwable) {
                 // Preserve the generic public page when optional theme state is unavailable.
+            }
+            if ($slug==='membership') {
+                // Page publication and tier-name publication are independent.
+                // Missing, stale or malformed optional state stays a truthful
+                // empty public component rather than exposing entitlement data.
+                $design['public_membership_names']=[];
+                try {
+                    if (PublicMembershipSchema::installed($pdo)) {
+                        $design['public_membership_names']=(new PublicMembership($pdo))->publishedNames();
+                    }
+                } catch (Throwable) {
+                    $design['public_membership_names']=[];
+                }
             }
             $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug);
         } catch (Throwable) {

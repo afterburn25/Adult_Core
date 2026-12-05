@@ -9,6 +9,7 @@ const input=JSON.parse(readFileSync(0,'utf8'));
 if(process.env.AC_TEST_DB_CONFIRM!=='YES_THIS_IS_A_DISPOSABLE_DATABASE'
     ||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(input.origin)
     ||input.legacyBodyClass!=='theme-rose-ivory'
+    ||typeof input.artifactPrefix!=='string'||!/^[a-z0-9-]{1,48}$/.test(input.artifactPrefix)
     ||!Array.isArray(input.routes)||input.routes.length<1||input.routes.length>16)
     throw Error('Disposable loopback fixture only');
 for(const route of input.routes){
@@ -19,6 +20,10 @@ for(const route of input.routes){
         ||route.globals.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))
         ||!route.sections||Array.isArray(route.sections)||typeof route.sections!=='object'
         ||Object.keys(route.sections).length>6
+        ||(route.membershipNames!==undefined&&(!Array.isArray(route.membershipNames)
+            ||route.membershipNames.length>12||route.membershipNames.some(name=>
+                typeof name!=='string'||name.length<2||name.length>120)))
+        ||(route.page==='membership')!==(route.membershipNames!==undefined)
         ||Object.entries(route.sections).some(([section,roles])=>
             !/^[a-z][a-z0-9-]{1,31}$/.test(section)||!Array.isArray(roles)||roles.length>8
             ||roles.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))))
@@ -79,8 +84,8 @@ try{
         await until(async()=>{try{return await evaluate('location.href==='+JSON.stringify(expected)+'&&document.readyState==="complete"');}catch{return false;}},'Unexpected route '+path);
     }
     await send('Page.enable');
-    for(const width of [1440,820,390]){
-        const label=width===1440?'desktop':(width===820?'tablet':'mobile');
+    for(const width of [1440,1200,820,390]){
+        const label=width===1440?'desktop':(width===1200?'intermediate':(width===820?'tablet':'mobile'));
         await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:(width===820?1180:1100),deviceScaleFactor:1,mobile:false});
         for(const route of input.routes){
             await visit(route.path);
@@ -144,6 +149,20 @@ try{
                 });
                 const highlightContrast=highlightFacts.every(card=>card.entries.every(entry=>
                     entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
+                const membership=document.querySelector('[data-public-membership-options]');
+                const membershipGrid=membership?.querySelector('.public-membership-grid');
+                const membershipCards=[...(membershipGrid?.querySelectorAll('.public-membership-option')||[])];
+                const membershipRect=membership?.getBoundingClientRect();
+                const cardRects=membershipCards.map(card=>card.getBoundingClientRect());
+                const membershipGeometry=membership===null?null:{
+                    insideViewport:membershipRect.left>=-1&&membershipRect.right<=innerWidth+1&&membershipRect.width>0,
+                    cardsBounded:cardRects.every(rect=>rect.left>=membershipRect.left-1&&rect.right<=membershipRect.right+1
+                        &&rect.width>0&&rect.height>0),
+                    cardsSeparate:cardRects.every((first,index)=>cardRects.slice(index+1).every(second=>
+                        first.right<=second.left+1||second.right<=first.left+1
+                        ||first.bottom<=second.top+1||second.bottom<=first.top+1)),
+                    columns:membershipGrid?getComputedStyle(membershipGrid).gridTemplateColumns.split(' ').filter(Boolean).length:0
+                };
                 return {
                 status:document.body.classList.contains('professional-theme'),
                 legacyClass:document.body.classList.contains(${JSON.stringify(input.legacyBodyClass)}),
@@ -165,6 +184,10 @@ try{
                 }),
                 prices:document.body.innerText.includes('$9.99')
                     ||document.body.innerText.includes('/ month')||document.body.innerText.includes('/month'),
+                membershipCount:document.querySelectorAll('[data-public-membership-options]').length,
+                membershipNames:membershipCards.map(card=>card.querySelector('h3')?.textContent||''),
+                membershipEmpty:membership?.querySelector('[data-public-membership-empty]')!==null,
+                membershipGeometry,
                 overflow:document.documentElement.scrollWidth>innerWidth+1
             };})()`,label+' '+route.path+' facts');
             check(facts.status&&facts.legacyClass&&facts.schema==='v2'&&facts.page&&facts.coreCss,
@@ -182,12 +205,23 @@ try{
                 ||(expectsHighlights&&facts.highlightFacts.length===3&&facts.highlightContrast),
                 label+' '+route.path+' rendered highlight descendants use contrast-safe computed colors and surfaces');
             check(!facts.demo&&!facts.remote&&!facts.privateMedia&&!facts.prices,label+' '+route.path+' safe public boundary');
+            if(route.membershipNames!==undefined){
+                const expectedColumns=width<=600?1:(width<=900?2:3);
+                check(facts.membershipCount===1
+                    &&JSON.stringify(facts.membershipNames)===JSON.stringify(route.membershipNames)
+                    &&facts.membershipEmpty===(route.membershipNames.length===0),
+                    label+' '+route.path+' exact core-owned public membership snapshot');
+                check(facts.membershipGeometry?.insideViewport&&facts.membershipGeometry.cardsBounded
+                    &&facts.membershipGeometry.cardsSeparate
+                    &&(route.membershipNames.length===0||facts.membershipGeometry.columns===expectedColumns),
+                    label+' '+route.path+' responsive membership grid geometry');
+            }else check(facts.membershipCount===0,label+' '+route.path+' membership data stays route-scoped');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/membership','/p/privacy'].includes(route.path)){
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
-                    'adult-core-beta12-section-art-'+route.page+'-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+                    'adult-core-beta12-section-art-'+input.artifactPrefix+'-'+route.page+'-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
             }
         }
     }

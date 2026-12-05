@@ -371,6 +371,7 @@ try{
             'm40_theme_customization_persistence_v1',
             'm41_content_scheduled_publication_v1',
             'm42_global_navigation_builder_v1',
+            'm43_public_membership_snapshot_v1',
         ]),true),
         'Tests did not modify real source schema contract');
     $realRegistry=json_decode((string)file_get_contents(

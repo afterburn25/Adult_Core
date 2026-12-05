@@ -32,11 +32,11 @@ $check(str_contains($setup,'BillingSchema::migrate($pdo)')
     &&str_contains($setup,"'Verified billing lifecycle storage'=>BillingSchema::VERSION")
     &&str_contains($health,'BillingSchema::VERSION'),
     'normal setup and health require the installed schema');
-$check(($contract['revision']??null)===21
-    &&array_slice($contract['declared_migrations']??[],-9)===[
+$check(($contract['revision']??null)===22
+    &&array_slice($contract['declared_migrations']??[],-10)===[
         'm34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1',
         'm36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1',
-        'm38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1'],
+        'm38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1'],
     'signed contract retains billing history before appended m39 and m40');
 $check(str_contains($milestones,'installed default-off billing lifecycle storage')
     &&str_contains($milestones,'default-off HTTPS canonical adapter ingress')

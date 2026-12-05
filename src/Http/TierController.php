@@ -10,6 +10,8 @@ use AdultCore\Database\Connection;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\PromotionDrafts;
+use AdultCore\Membership\PublicMembership;
+use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Membership\TierCatalog;
 use AdultCore\Membership\TierPlanDrafts;
 use AdultCore\UI\Layout;
@@ -55,6 +57,7 @@ final class TierController
             $catalog=new TierCatalog($pdo);
             $plans=new TierPlanDrafts($pdo);
             $promotions=new PromotionDrafts($pdo);
+            $public=PublicMembershipSchema::installed($pdo)?new PublicMembership($pdo):null;
             if ($method==='POST') {
                 $action=$_POST['action']??null;
                 if ($action==='create') {
@@ -69,11 +72,26 @@ final class TierController
                     if ($id===false || $id===null) throw new RuntimeException('Invalid tier ID.');
                     $catalog->rename((int)$id,$admin['id'],
                         self::string($_POST['expected_name']??null),self::string($_POST['name']??null));
+                } elseif ($action==='public_save') {
+                    if($public===null)throw new RuntimeException('Apply public membership setup first.');
+                    $revision=self::positiveOrZero($_POST['revision']??null,'Invalid public membership revision.');
+                    $public->saveDraft((int)$admin['id'],$revision,
+                        self::orderedTierIds($_POST['tier_ids']??[],$_POST['position']??[]));
+                } elseif ($action==='public_publish') {
+                    if($public===null)throw new RuntimeException('Apply public membership setup first.');
+                    $revision=self::positiveOrZero($_POST['revision']??null,'Invalid public membership revision.');
+                    $public->publish((int)$admin['id'],$revision,self::string($_POST['confirmation']??null));
+                } elseif ($action==='public_unpublish') {
+                    if($public===null)throw new RuntimeException('Apply public membership setup first.');
+                    $revision=self::positive($_POST['published_revision']??null,'Invalid published membership revision.');
+                    $public->unpublish((int)$admin['id'],$revision,self::string($_POST['confirmation']??null));
                 } else {
                     throw new RuntimeException('Unsupported tier action.');
                 }
                 $result=match($action){
-                    'create_plan'=>'plan-saved','create_promotion'=>'promotion-saved',default=>'saved',
+                    'create_plan'=>'plan-saved','create_promotion'=>'promotion-saved',
+                    'public_save'=>'public-draft','public_publish'=>'public-published',
+                    'public_unpublish'=>'public-unpublished',default=>'saved',
                 };
                 header('Location: /admin/tiers?result='.$result,true,303);
                 return;
@@ -86,7 +104,9 @@ final class TierController
                 $this->render(200,'Create promotion draft',$this->promotionHtml($plans));
                 return;
             }
-            $this->render(200,'Membership tiers',$this->listHtml($catalog,$plans,$promotions));
+            $this->render(200,'Membership tiers',$this->listHtml(
+                $catalog,$plans,$promotions,$public?->state((int)$admin['id']),$public!==null
+            ));
         } catch (RuntimeException $e) {
             $allow=[
                 'Enter a valid tier name of 2–120 bytes without control characters.',
@@ -118,6 +138,16 @@ final class TierController
                 'A promotion draft with this code already exists.',
                 'Promotion draft catalog limit reached.',
                 'Enter a valid fixed discount with no more than two decimal places.',
+                'Apply public membership setup first.','Invalid public membership revision.',
+                'Invalid published membership revision.','Invalid public membership tier order.',
+                'Choose 1–12 active tier names.','Choose only currently active tier names for public membership.',
+                'Public membership draft changed; reload before saving.',
+                'Public membership draft changed; reload before publishing.',
+                'Published membership snapshot changed; reload before removing it.',
+                'Type the public membership publication confirmation exactly.',
+                'Type the public membership removal confirmation exactly.',
+                'Save at least one active tier name before publishing.',
+                'Public membership management permission required.',
             ];
             $message=in_array($e->getMessage(),$allow,true)
                 ? $e->getMessage():'Could not save membership tier.';
@@ -133,7 +163,44 @@ final class TierController
         return $value;
     }
 
-    private function listHtml(TierCatalog $catalog,TierPlanDrafts $plans,PromotionDrafts $promotions): string
+    private static function positiveOrZero(mixed $value,string $message):int
+    {
+        if(!is_string($value)||preg_match('/^(?:0|[1-9][0-9]{0,9})$/D',$value)!==1)throw new RuntimeException($message);
+        return (int)$value;
+    }
+
+    private static function positive(mixed $value,string $message):int
+    {
+        $number=self::positiveOrZero($value,$message);
+        if($number<1)throw new RuntimeException($message);
+        return $number;
+    }
+
+    /** @return list<int> */
+    private static function orderedTierIds(mixed $ids,mixed $positions):array
+    {
+        if(!is_array($ids)||!is_array($positions)||count($ids)>PublicMembership::MAX_TIERS) {
+            throw new RuntimeException('Invalid public membership tier order.');
+        }
+        $ordered=[];$seen=[];$usedPositions=[];
+        foreach($ids as $raw){
+            if(!is_string($raw)||preg_match('/^[1-9][0-9]{0,18}$/D',$raw)!==1||isset($seen[$raw])) {
+                throw new RuntimeException('Invalid public membership tier order.');
+            }
+            $position=$positions[$raw]??null;
+            if(!is_string($position)||preg_match('/^(?:[1-9]|1[0-2])$/D',$position)!==1||isset($usedPositions[$position])) {
+                throw new RuntimeException('Invalid public membership tier order.');
+            }
+            $id=(int)$raw;if($id<1)throw new RuntimeException('Invalid public membership tier order.');
+            $seen[$raw]=true;$usedPositions[$position]=true;$ordered[]=['id'=>$id,'position'=>(int)$position];
+        }
+        usort($ordered,static fn(array $a,array $b):int=>$a['position']<=>$b['position']);
+        return array_column($ordered,'id');
+    }
+
+    /** @param null|array<string,mixed> $publicState */
+    private function listHtml(TierCatalog $catalog,TierPlanDrafts $plans,PromotionDrafts $promotions,
+                              ?array $publicState,bool $publicReady): string
     {
         $csrf=self::e(AdminSession::csrf());
         $html='<p class="intro">Define labels for membership tiers without creating subscriptions or processing payments. '
@@ -146,6 +213,12 @@ final class TierController
             $html.='<p role="status">Membership plan draft saved with access disabled. No checkout or membership was created.</p>';
         } elseif(($_GET['result']??'')==='promotion-saved') {
             $html.='<p role="status">Promotion planning draft saved disabled. It cannot be redeemed or change a member price.</p>';
+        } elseif(($_GET['result']??'')==='public-draft') {
+            $html.='<p role="status">Private public-membership draft saved. The website was not changed.</p>';
+        } elseif(($_GET['result']??'')==='public-published') {
+            $html.='<p role="status">Tier names published. No price, benefit, membership or entitlement was created.</p>';
+        } elseif(($_GET['result']??'')==='public-unpublished') {
+            $html.='<p role="status">Public tier-name snapshot removed. Private draft and tier records remain.</p>';
         }
         $html.='<section class="panel"><p class="eyebrow">GUIDED SETUP</p><h2>Build a membership plan</h2>'
             .'<p>Describe benefits, duration, pricing and renewal behavior without handling database relationships. '
@@ -180,6 +253,7 @@ final class TierController
         $html.='</tbody></table></section>'
             .'<p class="muted">For safety, tiers cannot be deleted, deactivated, priced or assigned to members on this page. '
             .'Those operations need a contracted adult-content payment processor, lifecycle safeguards and independent deployment acceptance.</p>';
+        $html.=$this->publicSnapshotHtml($publicState,$publicReady,$csrf);
         $configured=array_values(array_filter($plans->all(),static fn(array $row):bool=>is_array($row['plan']??null)));
         if($configured!==[]){
             $html.='<section class="panel"><h2>Plan drafts</h2><div class="card-grid">';
@@ -216,6 +290,78 @@ final class TierController
             $html.='</div></section>';
         }
         return $html;
+    }
+
+    /** @param null|array<string,mixed> $state */
+    private function publicSnapshotHtml(?array $state,bool $ready,string $csrf):string
+    {
+        if(!$ready||$state===null){
+            return '<section class="panel" id="public-membership"><p class="eyebrow">PUBLIC MEMBERSHIP</p>'
+                .'<h2>Publish tier names</h2><p>Apply the additive public membership schema under '
+                .'<a href="/admin/setup">Site setup</a> before preparing a public tier-name snapshot.</p></section>';
+        }
+        $draft=is_array($state['draft_ids']??null)?$state['draft_ids']:[];
+        $positions=[];foreach($draft as $index=>$id)if(is_int($id))$positions[$id]=$index+1;
+        $usedPositions=array_fill_keys(array_values($positions),true);$nextPosition=1;
+        $tiers=is_array($state['tiers']??null)?$state['tiers']:[];
+        $html='<section class="panel public-membership-admin" id="public-membership">'
+            .'<p class="eyebrow">EXPLICIT PUBLIC SNAPSHOT</p><h2>Publish tier names only</h2>'
+            .'<p>Select and order currently active tier labels. Saving remains private. Publishing copies only the names '
+            .'and order into an immutable public snapshot—never prices, benefits, member/content counts, checkout state or access promises.</p>'
+            .'<form method="post" action="/admin/tiers#public-membership" class="install-form">'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="public_save">'
+            .'<input type="hidden" name="revision" value="'.(int)$state['revision'].'">'
+            .'<table class="page-table"><thead><tr><th>Publish</th><th>Tier name</th><th>Eligibility</th><th>Order</th></tr></thead><tbody>';
+        foreach($tiers as $tier){
+            if(!is_array($tier))continue;
+            $id=(int)($tier['id']??0);$name=(string)($tier['name']??'');$active=(int)($tier['is_active']??0)===1;
+            if($id<1)continue;
+            $selected=isset($positions[$id]);
+            if($selected){$position=$positions[$id];}
+            else{
+                while(isset($usedPositions[$nextPosition])&&$nextPosition<PublicMembership::MAX_TIERS)$nextPosition++;
+                $position=$nextPosition;if($active)$usedPositions[$position]=true;
+            }
+            $html.='<tr><td><input type="checkbox" name="tier_ids[]" value="'.$id.'"'
+                .($selected?' checked':'').($active?'':' disabled').'></td><td>'.self::e($name).'</td><td>'
+                .($active?'Active label; eligible for explicit publication':'Inactive; cannot be saved or published')
+                .'</td><td><input type="number" name="position['.$id.']" min="1" max="'.PublicMembership::MAX_TIERS
+                .'" value="'.$position.'"'.($active?'':' disabled').' aria-label="Public order for '.self::e($name).'"></td></tr>';
+        }
+        if($tiers===[])$html.='<tr><td colspan="4">No tier labels are configured.</td></tr>';
+        $html.='</tbody></table><button class="button-secondary" type="submit">Save private tier-name draft</button></form>';
+        $published=is_array($state['published']??null)?$state['published']:[];
+        if($published===[]){
+            $html.='<div class="notice"><strong>No public snapshot.</strong> The public membership page shows a truthful empty state.</div>';
+        }else{
+            $html.='<h3>Currently published snapshot</h3><ol class="public-membership-admin-list">';
+            foreach($published as $item){
+                if(!is_array($item))continue;
+                $name=self::e((string)($item['name']??''));$active=($item['active']??false)===true;
+                $current=(string)($item['current_name']??'');
+                $detail=$active?'Visible while the tier remains active.':'Hidden publicly because the tier is inactive or missing.';
+                if($active&&$current!==''&&$current!==(string)($item['name']??''))$detail.=' Current private label is “'.self::e($current).'”; republish to change public text.';
+                $html.='<li><strong>'.$name.'</strong><small>'.$detail.'</small></li>';
+            }
+            $html.='</ol>';
+        }
+        $html.='<div class="public-membership-publication-grid"><form method="post" action="/admin/tiers#public-membership" class="install-form">'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="public_publish">'
+            .'<input type="hidden" name="revision" value="'.(int)$state['revision'].'">'
+            .'<label>Type <code>'.PublicMembership::PUBLISH_CONFIRMATION.'</code> to publish the saved names and order'
+            .'<input name="confirmation" autocomplete="off" required></label>'
+            .'<button class="install-button" type="submit"'.($draft===[]?' disabled':'').'>Publish saved tier names</button></form>';
+        $publishedRevision=$state['published_revision']??null;
+        if(is_int($publishedRevision)){
+            $html.='<form method="post" action="/admin/tiers#public-membership" class="install-form">'
+                .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="public_unpublish">'
+                .'<input type="hidden" name="published_revision" value="'.$publishedRevision.'">'
+                .'<label>Type <code>'.PublicMembership::UNPUBLISH_CONFIRMATION.'</code> to remove the public snapshot'
+                .'<input name="confirmation" autocomplete="off" required></label>'
+                .'<button class="button-secondary" type="submit">Remove public tier names</button></form>';
+        }
+        return $html.'</div><p class="muted">Registration and sign-in remain separate core routes. This snapshot cannot activate checkout, '
+            .'grant membership or authorize private content.</p></section>';
     }
 
     private function promotionHtml(TierPlanDrafts $plans):string

@@ -1778,6 +1778,14 @@ def main():
                    code==200 and 'href="/members">My account</a>' in member_public_home
                    and 'href="/members/login">Secure sign in</a>' not in member_public_home
                    and 'href="/join">Join VIP' not in member_public_home)
+            member_snapshot_before=json.loads(subprocess.check_output(
+                php_fixture+['public-membership-state'],cwd=root,text=True))
+            code,member_private_membership=req('/p/membership')
+            member_snapshot_after=json.loads(subprocess.check_output(
+                php_fixture+['public-membership-state'],cwd=root,text=True))
+            ensure('Authenticated member GET cannot mutate or bypass the private membership page',
+                   code==404 and 'Night Pass' not in member_private_membership
+                   and member_snapshot_after==member_snapshot_before)
             exercise_theme_member_shells(root, port, opener, req, ensure)
             code, library = req('/members/library')
             ensure('Pending member sees neutral private library, no unverified content',

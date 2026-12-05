@@ -37,6 +37,75 @@
   --radius: 18px;
   font-synthesis: none;
 }
+
+/* Explicit public membership tier-name snapshot. Core-owned text and layout;
+   no price, benefit, checkout or package-controlled content enters this UI. */
+.public-membership-options {
+    background: linear-gradient(145deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 2%));
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 18%);
+    margin: 2rem auto 4rem;
+    max-width: 1180px;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    width: min(calc(100% - 2rem), 1180px);
+}
+.public-membership-options > header {
+    align-items: end;
+    display: grid;
+    gap: .3rem 1.5rem;
+    grid-template-columns: 1fr auto;
+    margin-bottom: 1.25rem;
+}
+.public-membership-options > header p {
+    color: var(--accent);
+    font-size: .72rem;
+    font-weight: 800;
+    grid-column: 1 / -1;
+    letter-spacing: .18em;
+    margin: 0;
+}
+.public-membership-options > header h2 { margin: 0; }
+.public-membership-options > header span,
+.public-membership-note { color: var(--muted); }
+.public-membership-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.public-membership-option {
+    background: rgb(255 255 255 / 6%);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    min-width: 0;
+    padding: 1.25rem;
+}
+.public-membership-option > span { color: var(--accent); font-size: 1.35rem; }
+.public-membership-option h3 { margin: .45rem 0; overflow-wrap: anywhere; }
+.public-membership-option p,
+.public-membership-note { font-size: .9rem; margin-bottom: 0; }
+.public-membership-empty {
+    border: 1px dashed var(--border);
+    border-radius: 18px;
+    color: var(--muted);
+    margin: 0;
+    padding: 1.5rem;
+}
+.public-membership-admin-list { display: grid; gap: .65rem; padding-left: 1.5rem; }
+.public-membership-admin-list li { padding-left: .35rem; }
+.public-membership-admin-list small { color: var(--muted); display: block; margin-top: .15rem; }
+.public-membership-publication-grid { display: grid; gap: 1rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
+
+@media (max-width: 900px) {
+    .public-membership-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .public-membership-publication-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+    .public-membership-options { border-radius: 20px; margin-bottom: 2.5rem; width: min(calc(100% - 1rem), 1180px); }
+    .public-membership-options > header { align-items: start; grid-template-columns: 1fr; }
+    .public-membership-options > header p { grid-column: auto; }
+    .public-membership-grid { grid-template-columns: 1fr; }
+}
 html { scroll-behavior: smooth; }
 body { color:var(--text); background:var(--bg); font-family: Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; line-height:1.6; -webkit-font-smoothing:antialiased; }
 ::selection { background:#8f7ad4; color:#fff; }
@@ -4009,3 +4078,6 @@ body.visual-workspace-active{overflow:hidden}
 
 /* The workspace grid owns its spacing; global adjacent-panel margins must not stack onto it. */
 .admin-site .theme-slot-workspace>.panel:is(.theme-studio-topbar,.theme-studio-left,.theme-slot-main,.theme-studio-properties){margin:0}
+
+/* Keep the core-owned published body and membership snapshot in one bounded v2 column. */
+.theme-v2-owner-content-body{min-width:0}

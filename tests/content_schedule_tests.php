@@ -16,7 +16,7 @@ $check(str_contains($controller,"RolePolicy::allows(\$admin['role'],'content.pub
 $check(str_contains($runner,'publishDraft')&&str_contains($runner,'publicationEligible'),'due runner delegates to final content and Pro video publication authorities');
 $check(str_contains($cli,'InstallationGate::READY')&&str_contains($cli,'->run(10)'),'installed CLI is readiness-gated and bounded');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,512,JSON_THROW_ON_ERROR);
-$check(($contract['revision']??null)===21&&array_slice($contract['declared_migrations']??[],-2)===[ContentScheduleSchema::VERSION,'m42_global_navigation_builder_v1'],'signed DB contract retains m41 before appended m42');
+$check(($contract['revision']??null)===22&&array_slice($contract['declared_migrations']??[],-3)===[ContentScheduleSchema::VERSION,'m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1'],'signed DB contract retains m41 before appended m42 and m43');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,512,JSON_THROW_ON_ERROR);$entry=null;
 foreach($registry['migrations'] as $candidate)if(($candidate['id']??null)===ContentScheduleSchema::VERSION)$entry=$candidate;
 $schema=(string)file_get_contents($root.'/src/Media/ContentScheduleSchema.php');

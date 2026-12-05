@@ -335,6 +335,71 @@ def exercise_packages(root, port, opener, req, ensure):
         token = re.search(r'name="csrf" value="([a-f0-9]{64})"', page)
         ensure('Authenticated package manager has CSRF', code == 200 and token is not None)
         csrf = token.group(1)
+
+        def public_membership_state():
+            result = subprocess.run(
+                ['php', 'tests/mysql_http_fixture.php', 'public-membership-state'],
+                cwd=root, timeout=20, check=True, capture_output=True, text=True)
+            return json.loads(result.stdout)
+
+        seeded = subprocess.run(
+            ['php', 'tests/mysql_http_fixture.php', 'seed-public-membership'],
+            cwd=root, timeout=20, check=True, capture_output=True, text=True)
+        public_tier_ids = json.loads(seeded.stdout)
+        founders_id = str(public_tier_ids['Founders <Circle>'])
+        night_id = str(public_tier_ids['Night Pass'])
+        inactive_id = str(public_tier_ids['Private Draft 999'])
+        code, tier_admin = req('/admin/tiers')
+        ensure('Installed public membership editor distinguishes active and inactive labels',
+               code == 200 and 'Founders &lt;Circle&gt;' in tier_admin and 'Night Pass' in tier_admin
+               and 'Private Draft 999' in tier_admin
+               and re.search(r'name="tier_ids\[\]" value="' + re.escape(inactive_id)
+                             + r'" disabled', tier_admin) is not None)
+        pristine_public_membership = public_membership_state()
+        code, _ = req('/admin/tiers', {
+            'csrf': 'wrong', 'action': 'public_save', 'revision': '0',
+            'tier_ids[0]': night_id, f'position[{night_id}]': '1'})
+        ensure('Public membership draft rejects bad CSRF without mutation',
+               code == 403 and public_membership_state() == pristine_public_membership)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_save', 'revision': '0',
+            'tier_ids[0]': inactive_id, f'position[{inactive_id}]': '1'})
+        ensure('Inactive tier cannot enter a public membership draft',
+               code == 422 and public_membership_state() == pristine_public_membership)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_save', 'revision': '0',
+            'tier_ids[0]': night_id, 'tier_ids[1]': founders_id,
+            f'position[{night_id}]': '1', f'position[{founders_id}]': '2'})
+        saved_public_membership = public_membership_state()
+        ensure('Ordered public tier-name draft persists privately through real HTTP',
+               code == 303 and saved_public_membership['revision'] == 1
+               and json.loads(saved_public_membership['draft_json']) == [int(night_id), int(founders_id)]
+               and saved_public_membership['published_json'] is None)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_save', 'revision': '0',
+            'tier_ids[0]': founders_id, f'position[{founders_id}]': '1'})
+        ensure('Stale public membership draft revision is refused',
+               code == 422 and public_membership_state() == saved_public_membership)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_publish', 'revision': '1',
+            'confirmation': 'publish membership names'})
+        ensure('Public tier-name publication requires exact typed confirmation',
+               code == 422 and public_membership_state() == saved_public_membership)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_publish', 'revision': '1',
+            'confirmation': 'PUBLISH MEMBERSHIP NAMES'})
+        published_public_membership = public_membership_state()
+        ensure('Explicit manager publication creates only the ordered tier-name snapshot',
+               code == 303 and published_public_membership['revision'] == 2
+               and published_public_membership['published_revision'] == 2
+               and json.loads(published_public_membership['published_json']) == [
+                   {'id': int(night_id), 'name': 'Night Pass'},
+                   {'id': int(founders_id), 'name': 'Founders <Circle>'}])
+        code, private_membership_route = req('/p/membership')
+        ensure('Published names do not bypass the private membership page lifecycle',
+               code == 404 and 'Night Pass' not in private_membership_route
+               and 'Founders &lt;Circle&gt;' not in private_membership_route
+               and public_membership_state() == published_public_membership)
         ensure('Package manager exposes visual overview and discovery controls',
                'class="package-summary"' in page and 'id="package-search"' in page
                and 'id="package-status"' in page and 'id="package-install"' in page)
@@ -731,6 +796,15 @@ def exercise_packages(root, port, opener, req, ensure):
                    and global_roles == []
                    and 'demo-creator-cutout' not in inner_html
                    and '/members/library/' not in inner_html and '$9.99' not in inner_html)
+            if slug == 'membership':
+                ensure('Installed membership page renders the exact escaped published name order only',
+                       inner_html.count('data-public-membership-options') == 1
+                       and inner_html.index('Night Pass') < inner_html.index('Founders &lt;Circle&gt;')
+                       and 'Private Draft 999' not in inner_html
+                       and 'data-public-membership-empty' not in inner_html
+                       and all(value not in inner_html for value in [
+                           '$9.99', '/month', '/ month', 'benefit', '/members/library/',
+                           'member count', 'content count', 'Buy now', 'Subscribe']))
         code, inner_list = req('/admin/pages')
         ensure('Installed inner-page publication is persisted in the real database',
                code == 200 and all(f'<td>{slug}</td><td>published</td>' in inner_list
@@ -740,14 +814,47 @@ def exercise_packages(root, port, opener, req, ensure):
             ensure(f'Installed inner page {slug} retains an editable persisted identity', match is not None)
             inner_page_ids[slug] = match.group(1)
 
+        public_snapshot_before_reads = public_membership_state()
+        code, _, anonymous_membership = artwork_request('/p/membership', browser=anonymous)
+        head_code, head_headers, head_body = artwork_request('/p/membership', 'HEAD', anonymous)
+        ensure('Anonymous GET and HEAD reveal only the published tier-name snapshot without mutation',
+               code == 200 and b'Night Pass' in anonymous_membership
+               and b'Founders &lt;Circle&gt;' in anonymous_membership
+               and b'Private Draft 999' not in anonymous_membership
+               and head_code == 200 and head_body == b''
+               and head_headers.get('Content-Type', '').startswith('text/html')
+               and public_membership_state() == public_snapshot_before_reads)
+        for tier_id in (night_id, founders_id):
+            subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-public-membership-active',
+                            tier_id, '0'], cwd=root, timeout=20, check=True, capture_output=True)
+        code, inactive_membership = req('/p/membership')
+        ensure('Deactivated published tiers disappear immediately into a truthful empty state',
+               code == 200 and 'Night Pass' not in inactive_membership
+               and 'Founders &lt;Circle&gt;' not in inactive_membership
+               and 'data-public-membership-empty' in inactive_membership)
+        for tier_id in (night_id, founders_id):
+            subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-public-membership-active',
+                            tier_id, '1'], cwd=root, timeout=20, check=True, capture_output=True)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_publish', 'revision': '2',
+            'confirmation': 'PUBLISH MEMBERSHIP NAMES'})
+        code_after_publish, restored_membership = req('/p/membership')
+        ensure('Manager can republish the retained private draft after eligibility recovery',
+               code == 303 and code_after_publish == 200
+               and restored_membership.index('Night Pass')
+                   < restored_membership.index('Founders &lt;Circle&gt;'))
+
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
             subprocess.run(
                 ['node', str(root / 'tests/theme_section_art_browser.mjs')],
                 input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'artifactPrefix': 'midnight-installed',
                                   'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                     {'path': '/p/' + slug,
                      'page': ('legal_safety' if slug == 'privacy' else slug),
-                     'sections': sections, 'globals': []}
+                     'sections': sections, 'globals': [],
+                     **({'membershipNames': ['Night Pass', 'Founders <Circle>']}
+                        if slug == 'membership' else {})}
                     for slug, (_, sections) in inner_pages.items()
                     if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
                 ]}),
@@ -786,6 +893,8 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and restored_about == replacement_png)
 
         for slug, page_id in inner_page_ids.items():
+            if slug == 'membership':
+                continue
             code, form = req('/admin/page?id=' + page_id)
             revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
             ensure(f'Installed inner page {slug} reloads before cleanup', code == 200 and revision is not None)
@@ -848,13 +957,18 @@ def exercise_packages(root, port, opener, req, ensure):
                 subprocess.run(
                     ['node', str(root / 'tests/theme_section_art_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}',
-                                      'legacyBodyClass': 'theme-rose-ivory', 'routes': [{
-                        'path': '/', 'page': 'home', 'sections': {
-                            'lead': ['hero_background'],
-                            'highlights': ['gallery_preview_backgrounds'],
-                        }, 'globals': (['hero_cutout_primary']
-                                       if initial_state == 'replacement' else [])}]}),
-                    text=True, cwd=root, timeout=120, check=True)
+                                      'artifactPrefix': theme_id,
+                                      'legacyBodyClass': 'theme-rose-ivory', 'routes': [
+                        {'path': '/', 'page': 'home', 'sections': {
+                                'lead': ['hero_background'],
+                                'highlights': ['gallery_preview_backgrounds'],
+                            }, 'globals': (['hero_cutout_primary']
+                                           if initial_state == 'replacement' else [])},
+                        {'path': '/p/membership', 'page': 'membership',
+                         'sections': inner_pages['membership'][1], 'globals': [],
+                         'membershipNames': ['Night Pass', 'Founders <Circle>']},
+                    ]}),
+                    text=True, cwd=root, timeout=180, check=True)
             code, member_login = req('/members/login')
             ensure(f'{theme_id} safely wraps the installed credential shell with core identity only',
                    code == 200 and 'member-theme' in member_login
@@ -907,6 +1021,34 @@ def exercise_packages(root, port, opener, req, ensure):
                     'csrf': csrf, 'theme_id': theme_id, 'theme_slot_action': 'unpublish',
                     'published_revision': '1', 'confirm_publication': '1'})
                 ensure(f'{theme_id} replacement can be safely unpublished', code == 303)
+
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_unpublish', 'published_revision': '3',
+            'confirmation': 'remove public tier names'})
+        retained_public_membership = public_membership_state()
+        ensure('Public membership unpublish requires exact typed confirmation',
+               code == 422 and retained_public_membership['published_json'] is not None)
+        code, _ = req('/admin/tiers', {
+            'csrf': csrf, 'action': 'public_unpublish', 'published_revision': '3',
+            'confirmation': 'UNPUBLISH MEMBERSHIP NAMES'})
+        code_after_unpublish, unpublished_membership = req('/p/membership')
+        unpublished_state = public_membership_state()
+        ensure('Explicit unpublish removes public names but preserves the private ordered draft',
+               code == 303 and code_after_unpublish == 200
+               and 'data-public-membership-empty' in unpublished_membership
+               and 'Night Pass' not in unpublished_membership
+               and unpublished_state['published_json'] is None
+               and json.loads(unpublished_state['draft_json']) == [int(night_id), int(founders_id)])
+        membership_page_id = inner_page_ids['membership']
+        code, membership_form = req('/admin/page?id=' + membership_page_id)
+        membership_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', membership_form)
+        ensure('Membership page reloads after installed six-theme acceptance',
+               code == 200 and membership_revision is not None)
+        code, _ = req('/admin/page?id=' + membership_page_id, {
+            'csrf': csrf, 'revision': membership_revision.group(1), 'slug': 'membership',
+            'title': 'Membership', 'body': 'Installed signed membership page acceptance.',
+            'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
+        ensure('Membership page returns to private draft after installed acceptance', code == 303)
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'enable'})
         ensure('Synthetic cutout theme is reselected before publication-revocation checks', code == 303)
