@@ -808,7 +808,7 @@ def exercise_packages(root, port, opener, req, ensure):
                and onboarding.count('Replace this image') == 4
                and 'data-initial-cutouts="without"' in onboarding
                and 'class="theme-slot-workspace hide-creator-cutouts"' in onboarding
-               and 'data-demo-preview-notice' not in onboarding
+               and 'data-demo-preview-notice hidden' in onboarding
                and '<option value="about_cutout" data-cardinality="single" selected>' in onboarding
                and 'Open five-step batch replacement wizard' in onboarding
                and 'Publication remains a separate confirmed action and never happens automatically.' in onboarding
@@ -880,8 +880,8 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'value="12"' in saved)
         code, assigned_demo_studio = req(
             studio_path + '&onboarding=creator-images&preview_cutouts=with')
-        ensure('Demo notice is absent when every signed demo-capable creator slot is assigned',
-               code == 200 and 'data-demo-preview-notice' not in assigned_demo_studio
+        ensure('Demo notice is hidden when every signed demo-capable creator slot is assigned',
+               code == 200 and 'data-demo-preview-notice hidden' in assigned_demo_studio
                and 'data-demo-preview=' not in assigned_demo_studio)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',

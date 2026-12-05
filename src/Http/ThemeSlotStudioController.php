@@ -675,23 +675,25 @@ final class ThemeSlotStudioController
         }
         $pageLabels=['home'=>'Home','galleries'=>'Galleries','videos'=>'Videos','about'=>'About','updates'=>'Updates',
             'membership'=>'Membership','contact'=>'Contact / support','legal_safety'=>'Legal / safety'];
-        $hasTransientDemo=false;
-        foreach ($slots as $slot) {
+        $hasDemoInventory=false;$hasTransientDemo=false;
+        foreach ($slots as $role=>$slot) {
             if (($slot['type']??null)!=='creator_cutout') continue;
             $hasDemoCutout=false;
             foreach (($slot['package_assets']??[]) as $item) {
                 if (($item['demo']??false)===true) {$hasDemoCutout=true;break;}
             }
             if (!$hasDemoCutout) continue;
-            $assignments=$customization['slots'][$slot['role']]??[];
+            $hasDemoInventory=true;
+            $assignments=$customization['slots'][$role]??[];
             $limit=max(count($assignments),$slot['cardinality']==='single'?1:0);
             if ($limit<($slot['cardinality']==='single'?1:8)) ++$limit;
             for ($index=0;$index<$limit;++$index) {
                 if (($assignments[$index]['source']['kind']??'none')==='none') {$hasTransientDemo=true;break 2;}
             }
         }
-        $demoNotice=$previewMode==='with'&&$hasTransientDemo
-            ?'<p class="theme-demo-preview-notice" data-demo-preview-notice><strong>Preview-only demo;</strong> no creator image is assigned to these demo layers, and demo artwork is never published automatically.</p>':'';
+        $demoVisible=$previewMode==='with'&&$hasTransientDemo;
+        $demoNotice=$hasDemoInventory
+            ?'<p class="theme-demo-preview-notice" data-demo-preview-notice'.($demoVisible?'':' hidden').'><strong>Preview-only demo;</strong> no creator image is assigned to these demo layers, and demo artwork is never published automatically.</p>':'';
         $html=$onboarding?$this->onboarding($themeId,$blueprint,$customization):'';
         $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'">'
             .'<header class="panel theme-studio-topbar"><div><span class="eyebrow">SIGNED THEME / PRIVATE DRAFT</span><h2>'.self::e($name).'</h2><small>'.self::e($pageLabels[$pageId]).' canvas · revision '.(int)$state['revision'].'</small></div>'

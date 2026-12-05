@@ -313,6 +313,13 @@ try {
                     return document.querySelector('[data-demo-preview-notice]')?.hidden===true
                         &&cards.every(card=>card.querySelector('[data-source-kind]').value!=='none');
                 })()`),width+'px assigning every demo-capable layer immediately removes the transient demo notice');
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-type="creator_cutout"][data-demo-preview]');
+                    const source=card?.querySelector('[data-source-kind]');const notice=document.querySelector('[data-demo-preview-notice]');
+                    if(!source||!notice||!notice.hidden)return false;source.value='none';
+                    source.dispatchEvent(new Event('change',{bubbles:true}));
+                    return !notice.hidden&&card.querySelector('[data-assignment-preview] img')!==null;
+                })()`),width+'px removing an assignment immediately restores its truthful transient demo notice');
             }
             check(facts.noOverflow,width+'px '+input.theme+' demo preview has no document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
