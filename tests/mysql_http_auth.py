@@ -1634,6 +1634,9 @@ def main():
             code, anonymous_saved = req('/members/saved')
             ensure('Anonymous saved-content page redirects without metadata',
                    code == 303 and 'Fixture gallery' not in anonymous_saved)
+            code, anonymous_viewing_history = req('/members/history')
+            ensure('Anonymous viewing history redirects without metadata',
+                   code == 303 and 'Recently viewed' not in anonymous_viewing_history)
             code, anonymous_detail = req(f'/members/library/{draft_id}')
             ensure('Anonymous gallery details require an authenticated member',
                    code == 303 and 'Private test draft' not in anonymous_detail)
@@ -1667,6 +1670,19 @@ def main():
             ensure('Pending member saved page contains no unauthorized content metadata',
                    code == 200 and 'No currently authorized content is saved here.' in pending_saved
                    and 'Fixture gallery' not in pending_saved)
+            code, history_off = req('/members/history')
+            history_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',history_off)
+            ensure('Viewing history is private and off by default',
+                   code==200 and history_csrf is not None and 'Recording is off' in history_off)
+            history_state=json.loads(subprocess.check_output(
+                php_fixture+['viewing-history-state'],cwd=root,text=True))
+            ensure('Default-off history has no retained rows',history_state=={'enabled':False,'count':0})
+            code, _=req('/members/history',{'csrf':'bad','action':'enable'})
+            ensure('Viewing-history enable rejects bad CSRF',code==403)
+            code, _=req('/members/history',{'csrf':history_csrf.group(1),'action':'unknown'})
+            ensure('Viewing-history rejects unknown actions',code==422)
+            code, enabled_history=req('/members/history',{'csrf':history_csrf.group(1),'action':'enable'})
+            ensure('Member explicitly enables their own history',code==200 and 'Recording is on' in enabled_history)
             code, no_creator = req('/members/creator')
             ensure('Regular member has no automatic creator privileges',
                    code == 403 and 'save_draft' not in no_creator)
@@ -3389,6 +3405,40 @@ def main():
                    code == 200 and 'Approved local fixture album' in approved_detail
                    and f'src="/media/{media_id}"' in approved_detail
                    and 'Protected gallery image' in approved_detail)
+            history_state=json.loads(subprocess.check_output(
+                php_fixture+['viewing-history-state'],cwd=root,text=True))
+            code, recorded_history=req('/members/history')
+            recorded_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',recorded_history)
+            ensure('Authorized detail is retained and rendered after reauthorization',
+                   history_state=={'enabled':True,'count':1} and code==200
+                   and recorded_csrf is not None and 'Approved local fixture album' in recorded_history
+                   and f'href="/members/library/{gallery_id}"' in recorded_history)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                history_browser_cookies = [
+                    {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                    for handler in opener.handlers
+                    if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                    for cookie in handler.cookiejar
+                    if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+                ]
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': history_browser_cookies,
+                                      'mode': 'member-history'}),
+                    text=True, cwd=root, timeout=120, check=True)
+            code, cleared_history=req('/members/history',{
+                'csrf':recorded_csrf.group(1),'action':'clear'})
+            history_state=json.loads(subprocess.check_output(
+                php_fixture+['viewing-history-state'],cwd=root,text=True))
+            ensure('Clear erases rows while preserving the enabled preference',
+                   code==200 and history_state=={'enabled':True,'count':0}
+                   and 'Viewing history was cleared' in cleared_history)
+            code, _=req('/members/library/' + gallery_id)
+            history_state=json.loads(subprocess.check_output(
+                php_fixture+['viewing-history-state'],cwd=root,text=True))
+            ensure('A later authorized view can be retained after clear',
+                   code==200 and history_state=={'enabled':True,'count':1})
             subprocess.check_output(php_fixture+['stage-library-pagination'],cwd=root)
             code, first_library_page=req('/members/library')
             older_library_link=re.search(r'href="/members/library\?before=([1-9][0-9]*)"',first_library_page)
@@ -3522,6 +3572,19 @@ def main():
                    code == 200 and 'Approved local fixture album' not in revoked_saved
                    and f'/members/library/{gallery_id}' not in revoked_saved
                    and 'HTTP saved list' in revoked_saved)
+            code, revoked_history=req('/members/history')
+            ensure('Revoked content leaks no title, link or identifier through history',
+                   code==200 and 'Approved local fixture album' not in revoked_history
+                   and f'/members/library/{gallery_id}' not in revoked_history
+                   and '>Recently viewed<' not in revoked_history)
+            revoked_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',revoked_history)
+            code, disabled_history=req('/members/history',{
+                'csrf':revoked_csrf.group(1),'action':'disable'})
+            history_state=json.loads(subprocess.check_output(
+                php_fixture+['viewing-history-state'],cwd=root,text=True))
+            ensure('Turning history off erases retained member rows',
+                   code==200 and history_state=={'enabled':False,'count':0}
+                   and 'Recording is off' in disabled_history)
             code, _, _, revoked_image = req_binary('/media/' + media_id)
             ensure('Revocation also immediately denies direct private media HTTP requests',
                    code == 404 and not revoked_image.startswith(b'\x89PNG'))

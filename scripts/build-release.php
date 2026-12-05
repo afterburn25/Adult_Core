@@ -128,7 +128,7 @@ try {
     }
     foreach ([
         'public/index.php', 'install/index.php',
-        'src/Capability/PublicRootSafety.php', 'src/Membership/MemberLibrary.php',
+        'src/Capability/PublicRootSafety.php', 'src/Membership/MemberLibrary.php','src/Membership/MemberSavedContent.php',
         'public/assets/install-wizard.js', 'src/Installer/InstallInput.php',
         'src/Membership/TierCatalog.php', 'src/Membership/TierPlanDrafts.php', 'src/Http/TierController.php',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
@@ -137,7 +137,8 @@ try {
         'src/Member/MemberDirectory.php',
         'src/Member/MemberSafetySchema.php','src/Member/LocalMemberSafety.php',
         'src/Member/MemberPasswordChange.php','src/Member/MemberSessionRevocation.php',
-        'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php',
+        'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php','src/Member/MemberCollectionsSchema.php',
+        'src/Member/ViewingHistorySchema.php','src/Member/ViewingHistory.php',
         'src/Http/MemberSafetyController.php',
         'src/Support/SiteHealth.php','src/Http/HealthController.php',
         'src/Member/EmailDelivery.php','src/Member/SmtpTransport.php','src/Http/EmailDeliveryController.php',
@@ -195,7 +196,7 @@ try {
         'config/editions/lite.json', 'config/editions/pro.json',
         'docs/RELEASE_DISTRIBUTION.md', 'docs/COMMERCIAL_ACCEPTANCE_SET.md', 'docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md', 'docs/CONFIGURATION_REFERENCE.md',
-        'docs/ADMIN_GUIDE.md', 'docs/MEMBER_GUIDE.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md',
+        'docs/ADMIN_GUIDE.md', 'docs/MEMBER_GUIDE.md','docs/MEMBER_FAVORITES_COLLECTIONS.md','docs/MEMBER_VIEWING_HISTORY.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md',
         'docs/RELEASE_NOTES_1.0_RC.md',
         'docs/RELEASE_NOTES_1.0.0-BETA.11.md',
         'docs/STAGING_INSTALL_1.0.0-BETA.11.md',

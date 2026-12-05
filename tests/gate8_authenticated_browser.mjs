@@ -94,6 +94,10 @@ try {
         await visit('/admin/content','/admin/login');
         check(await evaluate('!document.body.innerText.includes("ADVANCED CONTENT MANAGEMENT")'),
             'Anonymous content operations workspace refused');
+    }else if(input.mode==='member-history'){
+        await visit('/members/history','/members/login');
+        check(await evaluate('!document.body.innerText.includes("Recently viewed")'),
+            'Anonymous viewing history refused');
     }else{
         await visit('/members/creator','/members/login');
         check(await evaluate('!document.querySelector("[name=summary]")'),'Anonymous creator workspace refused');
@@ -245,6 +249,40 @@ try {
             writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-beta7-addon-configuration.png'),Buffer.from(screenshot.data,'base64'));
         }
         console.log('Installed signed add-on configuration: '+checks+' checks.');
+    }else if(input.mode==='member-history'){
+        for(const width of [390,1280]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+            await visit('/members/history');
+            const facts=await evaluate(`(()=>{
+                const main=document.querySelector('main#main-content');
+                const controls=[...main.querySelectorAll('.viewing-history-controls button')];
+                return {heading:main?.querySelector('h1')?.textContent,
+                    section:main?.querySelector('#viewing-history-title')?.textContent,
+                    items:main?.querySelectorAll('.viewing-history-list>li').length||0,
+                    controls:controls.map(node=>node.textContent.trim()),
+                    labelled:controls.every(node=>node.textContent.trim().length>0),
+                    noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+                    privateTerms:/private_storage_key|input_key|provider/i.test(main?.innerText||'')};
+            })()`);
+            const label=width+'px viewing history';
+            check(facts.heading==='Viewing history'&&facts.section==='Viewing history and privacy'
+                &&facts.items===1,label+' authorized recent item');
+            check(facts.labelled&&facts.controls.includes('Clear viewing history')
+                &&facts.controls.includes('Turn off and clear')&&!facts.privateTerms,
+                label+' explicit keyboard controls without private storage metadata');
+            check(facts.noOverflow,label+' has no document overflow');
+            await evaluate('document.querySelector(".skip-link").focus()');
+            check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),
+                label+' skip link focus');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-viewing-history-'+(width===390?'mobile':'desktop')+'.png'),
+                    Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.12 disposable member viewing history: '+checks+' checks.');
     }else if(input.mode==='member-library'){
         await visit('/members/saved');
         check(await evaluate(`!!document.querySelector('#collection-name')

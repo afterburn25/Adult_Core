@@ -1,3 +1,9 @@
+## Beta.12 member engagement — optional viewing history
+
+Workstream B adds member-controlled, default-off recent viewing with per-member persistence, clear/disable erasure, current entitlement revalidation and responsive installed UI. It deliberately adds no analytics, recommendation profile, administrator access or unavailable-content metadata. Exact-head Actions, real Lite/Pro hosting, independent accessibility/security/privacy review and all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.11 consolidated package — release preparation
 
 Build one beta.11 private candidate from exact accepted main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`, which contains merged PRs #271, #274, #273 and #272. Require the sanitized universal web-install ZIP, authenticated runtime-only beta.7-to-beta.11 upgrade, signed manifests/release set, checksums, private Actions exports and byte-for-byte draft fetch-back. Preserve beta.7 and all earlier signed drafts. Real Lite cPanel and Pro VPS installation/upgrade persistence, external provider acceptance, manual accessibility/cross-browser review and independent security/legal review remain required; all ten gates stay OPEN.

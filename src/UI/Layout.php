@@ -237,6 +237,7 @@ final class Layout
             .'<nav aria-label="Member account actions"><ul class="member-action-grid">'
             .self::memberAction('/members/library','Private library','Browse only content currently authorized for this account.','library')
             .self::memberAction('/members/saved','Favorites and collections','Organize content this account is still authorized to open.','saved')
+            .self::memberAction('/members/history','Viewing history','Choose whether this account keeps recently viewed authorized content.','history')
             .$profileAction
             .self::memberAction('/members/email','Email settings','Confirm or replace the address used by this local account.','email')
             .self::memberAction('/members/password','Change password','Rotate your password and revoke older sessions.','password')

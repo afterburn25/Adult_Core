@@ -29,6 +29,7 @@ use AdultCore\Member\MemberSafetySchema;
 use AdultCore\Member\MemberProfileSchema;
 use AdultCore\Member\MemberProfiles;
 use AdultCore\Member\MemberCollectionsSchema;
+use AdultCore\Member\ViewingHistorySchema;
 use AdultCore\Member\LocalMemberSafety;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Creator\CreatorSchema;
@@ -321,6 +322,7 @@ try{
     StaffSchema::migrate($pdo);
     StaffPasswordRecoverySchema::migrate($pdo);
     MemberCollectionsSchema::migrate($pdo);
+    ViewingHistorySchema::migrate($pdo);
     $galleryDraftId=$creators->saveDraft($memberId,null,null,
         'Recoverable gallery presentation','Retain this complete private gallery presentation through recovery.');
     $review->submit($memberId,$galleryDraftId,1);
@@ -335,12 +337,20 @@ try{
     $savedCollectionId=(int)$pdo->lastInsertId();
     $pdo->prepare('INSERT INTO ac_member_collection_items(collection_id,content_id,created_at)
         VALUES (?,?,UTC_TIMESTAMP())')->execute([$savedCollectionId,$galleryContentId]);
+    $pdo->prepare('INSERT INTO ac_member_viewing_preferences(user_id,history_enabled,updated_at)
+        VALUES (?,1,UTC_TIMESTAMP())')->execute([$memberId]);
+    $pdo->prepare('INSERT INTO ac_member_viewing_history(user_id,content_id,viewed_at)
+        VALUES (?,?,UTC_TIMESTAMP())')->execute([$memberId,$galleryContentId]);
     $beforeMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')
             ->fetchAll(PDO::FETCH_ASSOC),
         'collections'=>$pdo->query('SELECT id,user_id,name,created_at,updated_at FROM ac_member_collections ORDER BY id')
             ->fetchAll(PDO::FETCH_ASSOC),
         'items'=>$pdo->query('SELECT collection_id,content_id,created_at FROM ac_member_collection_items ORDER BY collection_id,content_id')
+            ->fetchAll(PDO::FETCH_ASSOC),
+        'history_preferences'=>$pdo->query('SELECT user_id,history_enabled,updated_at FROM ac_member_viewing_preferences ORDER BY user_id')
+            ->fetchAll(PDO::FETCH_ASSOC),
+        'history'=>$pdo->query('SELECT user_id,content_id,viewed_at FROM ac_member_viewing_history ORDER BY user_id,content_id')
             ->fetchAll(PDO::FETCH_ASSOC),
     ];
     $pdo->prepare('INSERT INTO ac_creator_content
@@ -843,7 +853,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1')")->fetchColumn()===18,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1')")->fetchColumn()===19,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $afterMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')
@@ -852,9 +862,14 @@ try{
             ->fetchAll(PDO::FETCH_ASSOC),
         'items'=>$pdo->query('SELECT collection_id,content_id,created_at FROM ac_member_collection_items ORDER BY collection_id,content_id')
             ->fetchAll(PDO::FETCH_ASSOC),
+        'history_preferences'=>$pdo->query('SELECT user_id,history_enabled,updated_at FROM ac_member_viewing_preferences ORDER BY user_id')
+            ->fetchAll(PDO::FETCH_ASSOC),
+        'history'=>$pdo->query('SELECT user_id,content_id,viewed_at FROM ac_member_viewing_history ORDER BY user_id,content_id')
+            ->fetchAll(PDO::FETCH_ASSOC),
     ];
-    verifyRecovery(MemberCollectionsSchema::installed($pdo)&&$afterMemberSaved===$beforeMemberSaved,
-        'Private member favorites and collection references survive encrypted recovery exactly');
+    verifyRecovery(MemberCollectionsSchema::installed($pdo)&&ViewingHistorySchema::installed($pdo)
+        &&$afterMemberSaved===$beforeMemberSaved,
+        'Private member favorites, collections and optional viewing history survive encrypted recovery exactly');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
     $restoredQueueIds=array_map(static fn(array $row):int=>(int)$row['id'],$restoredQueue);sort($restoredQueueIds);
     $expectedQueueIds=[$submittedDraftId,$galleryDraftId];sort($expectedQueueIds);

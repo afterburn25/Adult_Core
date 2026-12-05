@@ -35,6 +35,8 @@ use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\EmailDelivery;
 use AdultCore\Member\MemberSession;
 use AdultCore\Member\MemberCollectionsSchema;
+use AdultCore\Member\ViewingHistory;
+use AdultCore\Member\ViewingHistorySchema;
 use AdultCore\Moderation\ModerationRepository;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Media\PrivateMedia;
@@ -178,6 +180,10 @@ final class MemberController
                 $this->savedContent($pdo,$method,$accounts);
                 return;
             }
+            if ($path === '/members/history') {
+                $this->viewingHistory($pdo,$method,$accounts);
+                return;
+            }
             if (str_starts_with($path, '/members/library/')) {
                 if ($method !== 'GET') { $this->denyMethod('GET'); return; }
                 if (preg_match('#^/members/library/([1-9][0-9]{0,17})$#D', $path, $match) !== 1) {
@@ -210,6 +216,14 @@ final class MemberController
                     // An unauthorized, unapproved or missing item is the
                     // same external response: no gallery metadata disclosure.
                     $this->view(404,'Not found','<p>Gallery unavailable.</p>'); return;
+                }
+                // Recording is best-effort and occurs only after the complete
+                // library authorization path has returned an approved detail.
+                // A history outage must never block the authorized gallery.
+                try {
+                    (new ViewingHistory($pdo,$purchasesEnabled,false,$this->verifiedPurchaseProvider))
+                        ->recordAuthorizedView((int)$member['id'],(int)$gallery['id']);
+                } catch (Throwable) {
                 }
                 $hasVideo=false;
                 foreach($gallery['media'] as $asset)if($asset['mime_type']==='application/vnd.apple.mpegurl')$hasVideo=true;
@@ -271,6 +285,7 @@ final class MemberController
                     . 'Unverified or unpublished content is never listed.</p>'
                     . MemberLibrary::render($library['items'],$purchasesEnabled,$library['next'],$before!==null,$search,$access,$savedControls)
                     . '<p><a href="/members/saved">View favorites and collections</a></p>'
+                    . '<p><a href="/members/history">Viewing history and privacy</a></p>'
                     . '<p><a href="/members">Back to your account</a></p>',true);
                 return;
             }
@@ -367,6 +382,36 @@ final class MemberController
         $notice=($_GET['result']??null)==='updated'?'Your private saved-content list was updated.':null;
         $this->view(200,'Favorites and collections',MemberSavedContent::renderPage(
             $saved->page($memberId),MemberSession::csrf(),$notice
+        ),true);
+    }
+
+    private function viewingHistory(PDO $pdo,string $method,MemberAccounts $accounts):void
+    {
+        if(!in_array($method,['GET','POST'],true)){$this->denyMethod('GET, POST');return;}
+        $member=$this->member($accounts);
+        if($member===null){$this->redirect('/members/login');return;}
+        if(!ViewingHistorySchema::installed($pdo)){
+            $this->view(503,'Setup required','<p>Ask the site owner to apply the viewing-history migration.</p>');return;
+        }
+        $licensed=(new LicenseManager($this->root))->config();
+        $purchasesEnabled=$this->verifiedPurchaseProvider!==null&&($licensed['edition']??null)==='pro';
+        $history=new ViewingHistory($pdo,$purchasesEnabled,false,$this->verifiedPurchaseProvider);
+        $notice=null;
+        if($method==='POST'){
+            if(!MemberSession::csrfValid($_POST['csrf']??null)){
+                $this->view(403,'Invalid token','<p>Reload your viewing-history controls and retry.</p>');return;
+            }
+            $action=$_POST['action']??null;
+            if(!is_string($action)||!in_array($action,['enable','clear','disable'],true)){
+                $this->view(422,'Invalid privacy action','<p>Reload your viewing-history controls and retry.</p>');return;
+            }
+            if($action==='enable'){$history->setEnabled((int)$member['id'],true);$notice='Viewing history is now on.';}
+            elseif($action==='clear'){$history->clear((int)$member['id']);$notice='Viewing history was cleared.';}
+            else{$history->setEnabled((int)$member['id'],false);$notice='Viewing history is off and all saved history was cleared.';}
+        }
+        $enabled=$history->enabled((int)$member['id']);
+        $this->view(200,'Viewing history',ViewingHistory::render(
+            $enabled,$history->recentAuthorized((int)$member['id']),MemberSession::csrf(),$notice
         ),true);
     }
 

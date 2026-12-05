@@ -4,7 +4,7 @@ This is a provider-neutral, fail-closed internal contract. It does not identify 
 
 ## Migration
 
-After a verified backup, **Admin → Setup** applies `m34_performer_consent_media_scope_v1` after m33 and the original verification ledger. It creates `ac_performer_consent_scopes`, introduced signed database contract revision 13 and deliberately does not bless legacy generic consent assertions. The current append-only contract is revision 16 after m37. Existing consent timestamps are cleared, human performer approvals return to pending, and affected published content plus retained media are quarantined/pending until independently asserted scope and all separate review steps are renewed.
+After a verified backup, **Admin → Setup** applies `m34_performer_consent_media_scope_v1` after m33 and the original verification ledger. It creates `ac_performer_consent_scopes`, introduced signed database contract revision 13 and deliberately does not bless legacy generic consent assertions. The current append-only contract is revision 17 after m38. Existing consent timestamps are cleared, human performer approvals return to pending, and affected published content plus retained media are quarantined/pending until independently asserted scope and all separate review steps are renewed.
 
 ## Signed contract
 
