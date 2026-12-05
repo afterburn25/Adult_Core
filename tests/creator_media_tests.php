@@ -76,7 +76,7 @@ $ok(str_contains($member,'name="action" value="withdraw_image"')
 $ok(str_contains($setup,'CreatorMediaSchema::migrate($pdo)')
     && str_contains($setup,'Private creator media intake'),
     'Site setup installs and reports the creator media migration');
-$ok(($contract['revision']??null)===19
+$ok(($contract['revision']??null)===20
     && ($contract['declared_migrations']??null)===[
         CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION,MediaScanSchema::VERSION,
         CreatorVideoSchema::VERSION,'m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1',
@@ -85,7 +85,7 @@ $ok(($contract['revision']??null)===19
         'm33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1',
         'm35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1',
         'm37_member_favorites_collections_v1','m38_member_viewing_history_v1',
-        'm39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1'],
+        'm39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1'],
     'Signed database contract declares the additive migration append-only');
 
 echo "Passed {$checks} private creator media boundary checks.\n";

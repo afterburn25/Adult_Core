@@ -116,6 +116,7 @@ try {
         'src/Member/ViewingHistory.php',
         'src/Member/MemberNotificationSchema.php',
         'src/Theme/ThemeCustomization.php','src/Theme/ThemeCustomizationSchema.php','src/Theme/ThemeCustomizations.php',
+        'src/Media/ContentScheduleSchema.php','src/Media/ContentSchedules.php','src/Media/ScheduledPublicationRunner.php',
         'src/Http/ThemeSlotStudioController.php','public/assets/theme-slot-editor.js',
         'src/Member/MemberNotifications.php',
         'src/Theme/ProfessionalThemeCatalog.php',
@@ -140,6 +141,7 @@ try {
         'scripts/ship-backup-s3.php',
         'scripts/fetch-backup-s3.php',
         'scripts/check-backup-s3.php',
+        'scripts/publish-scheduled-content.php',
         'examples/pro-worker/adult-core-creator-video.service',
         'examples/pro-worker/adult-core-creator-video.timer',
     ] as $operatorRuntime) {

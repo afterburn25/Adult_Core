@@ -4,6 +4,14 @@ The private visual builder now has distinct Components, Canvas, and Layers & pro
 
 ---
 
+## 1.0.0-beta.10 advanced content management — scheduled publication
+
+The private content library now retains owner/administrator UTC publication schedules with optimistic revisions, cancellation, a calendar and bounded manual/cPanel-cron execution. A schedule changes no content state. Due attempts call the existing final publication authority and repeat current actor, creator-plan, scan, review, presentation, report, takedown, tier, exact consent-scope and Pro video-binding checks. m41, rollback, Setup, Site Health, signed contract/registry revision 20, release inventories and encrypted recovery are wired.
+
+Real cPanel/VPS execution, monitoring, independent security/accessibility review and commercial acceptance remain required. No stable release is published and all ten gates stay open.
+
+---
+
 ## 1.0.0-beta.12 Professional Theme architecture — source artwork
 
 The six stable-ID publisher source packs now carry exact verified people-free environment PNGs and transparent non-explicit demo creator cutouts under their approved display names. Blueprint references distinguish public-default backgrounds from preview-only demo cutouts, reuse one coherent environment without duplicating bytes, and preserve background catalogs when cutout assignments are removed. Public active-theme resolution excludes demo keys; authenticated administrator preview may resolve only fixed `demo-<role>` keys after the usual installed-generation recheck.

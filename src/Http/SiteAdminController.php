@@ -61,6 +61,7 @@ use AdultCore\Design\GlobalTextStyles;
 use AdultCore\Design\GlobalColors;
 use AdultCore\Design\CutoutPlacement;
 use AdultCore\Theme\ThemeCustomizationSchema;
+use AdultCore\Media\ContentScheduleSchema;
 use PDO;
 use Throwable;
 use RuntimeException;
@@ -262,6 +263,7 @@ final class SiteAdminController
             ViewingHistorySchema::migrate($pdo);
             MemberNotificationSchema::migrate($pdo);
             ThemeCustomizationSchema::migrate($pdo);
+            ContentScheduleSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -320,6 +322,7 @@ final class SiteAdminController
             'Optional member viewing history'=>ViewingHistorySchema::VERSION,
             'Private on-site member notifications'=>MemberNotificationSchema::VERSION,
             'Private theme customization drafts and publication snapshots'=>ThemeCustomizationSchema::VERSION,
+            'Private scheduled publication calendar'=>ContentScheduleSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

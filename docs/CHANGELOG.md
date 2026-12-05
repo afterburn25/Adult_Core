@@ -6,6 +6,15 @@
 
 ---
 
+## Unreleased — beta.10 scheduled publication calendar
+
+- Added append-only m41 schedule custody with optimistic revisions, UTC time bounds, cancellation, token-bound finite due claims and crash recovery.
+- Added owner/administrator CSRF controls to the private content library plus a bounded installed CLI suitable for cPanel cron; restricted moderators remain read-only.
+- Due execution delegates to the existing final publication and Pro video authorities, so current consent, scans, approvals, reports, takedowns, tiers and bindings remain mandatory.
+- Wired Setup, Site Health, signed DB contract/registry revision 20, source/runtime upgrade inventories, MySQL/MariaDB, installed HTTP/Chromium and exact encrypted recovery coverage. Real-host and independent acceptance remain open.
+
+---
+
 ## 2026-12-04 — Professional Theme source artwork
 
 - Preserved the six stable package IDs while updating their display names to Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema and advancing source-pack versions to `1.1.0`.

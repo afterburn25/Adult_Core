@@ -121,15 +121,15 @@ $health=(string)file_get_contents($root.'/src/Support/SiteHealth.php');
 $build=(string)file_get_contents($root.'/scripts/build-release.php');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,16,JSON_THROW_ON_ERROR);
-$entry=end($registry['migrations']);
+$entry=null;foreach($registry['migrations'] as $candidate)if(($candidate['id']??null)===ThemeCustomizationSchema::VERSION)$entry=$candidate;
 $check(ThemeCustomizationSchema::VERSION==='m40_theme_customization_persistence_v1','m40 has stable migration ID');
 $check(is_array($entry)&&($entry['id']??null)===ThemeCustomizationSchema::VERSION
     &&($entry['path']??null)==='src/Theme/ThemeCustomizationSchema.php'
     &&($entry['sha256']??null)===hash('sha256',str_replace(["\r\n","\r"],"\n",$schema))
     &&($entry['verify_forward']??null)==='verifyForward'&&($entry['rollback']??null)==='rollback'
     &&($entry['verify_rollback']??null)==='verifyRollback','signed migration registry binds exact canonical m40 source');
-$check(($contract['revision']??null)===19&&end($contract['declared_migrations'])===ThemeCustomizationSchema::VERSION,
-    'database contract appends m40 and advances exactly one revision');
+$check(($contract['revision']??null)===20&&in_array(ThemeCustomizationSchema::VERSION,$contract['declared_migrations'],true),
+    'database contract retains m40 after the appended schedule migration');
 $check(str_contains($setup,'ThemeCustomizationSchema::migrate($pdo)')
     &&str_contains($setup,"'Private theme customization drafts and publication snapshots'=>ThemeCustomizationSchema::VERSION")
     &&str_contains($health,'ThemeCustomizationSchema::VERSION'),'authenticated Setup and generic Site Health include m40');
