@@ -137,6 +137,9 @@ $check(str_contains($script,"groups.addEventListener('pointerdown'")
 $check(str_contains($script,'data-inspector-field')&&str_contains($script,'canonicalField')
     &&str_contains($script,'data-studio-device')&&str_contains($script,'data-select-card'),
     'three-pane enhancement binds the selected layer inspector and responsive canvas to canonical form fields');
+$check(substr_count($script,"[data-slot-assignment][data-slot-type=\"creator_cutout\"]")===2
+    &&!str_contains($script,"groups.querySelector('[data-slot-type=\"creator_cutout\"]')"),
+    'initial selection targets a creator assignment card rather than its containing slot group');
 $check(str_contains($script,'function appendAssignment(role)')
     &&!str_contains($script,'add.click();')
     &&str_contains($script,"record(before, 'Duplicated as a new private list assignment."),

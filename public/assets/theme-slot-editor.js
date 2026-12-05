@@ -254,7 +254,8 @@
             layerPanel.appendChild(empty);
         }
         if (!selectedCard()) {
-            var preferred = groups.querySelector('[data-slot-type="creator_cutout"]') || groups.querySelector('[data-slot-assignment]');
+            var preferred = groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
+                || groups.querySelector('[data-slot-assignment]');
             if (preferred) selectedId = preferred.id;
         }
         root.querySelectorAll('[data-select-card]').forEach(function (button) {
@@ -277,7 +278,8 @@
         groups.querySelectorAll('[data-slot-assignment]').forEach(refreshCard);
         refreshLayers();
         refreshUpload();
-        selectCard(selectedCard() || groups.querySelector('[data-slot-type="creator_cutout"]') || groups.querySelector('[data-slot-assignment]'));
+        selectCard(selectedCard() || groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
+            || groups.querySelector('[data-slot-assignment]'));
     }
 
     function renumberCard(card, role, index) {
