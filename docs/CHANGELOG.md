@@ -16,6 +16,13 @@
 
 ---
 
+## Preserved beta.7 → beta.11 installed-upgrade acceptance harness — 2026-12-04
+
+- Added an owner-gated Actions path that fetches the two existing private drafts by immutable release/asset identity and verifies all checksums and detached release-set signatures without rebuilding either release.
+- Added disposable MySQL, installed HTTP and Chromium coverage for beta.7 setup, exact signed beta.11 runtime transition, persistence and authorization, while retaining explicit false production/rollback/readiness claims.
+
+---
+
 ## 1.0.0-beta.11 consolidated private staging preparation — 2026-12-04
 
 - Advanced the private staging identity from preserved beta.7 to beta.11 on exact integrated main `0aeac76cb20c7fc9363adf7c8e0f437e1a783e87`.
