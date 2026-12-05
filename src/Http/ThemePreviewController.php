@@ -27,8 +27,9 @@ final class ThemePreviewController
             $this->error(403, 'Theme preview requires package-management permission.');
             return;
         }
-        if ($method !== 'GET') {
-            header('Allow: GET');
+        $assetRoute = preg_match('#^/admin/theme-preview-asset/([a-z][a-z0-9_-]{1,95})$#D', $path, $assetMatch) === 1;
+        if (($assetRoute && !in_array($method, ['GET', 'HEAD'], true)) || (!$assetRoute && $method !== 'GET')) {
+            header('Allow: ' . ($assetRoute ? 'GET, HEAD' : 'GET'));
             $this->error(405, 'Theme preview is read-only.');
             return;
         }
@@ -67,6 +68,15 @@ final class ThemePreviewController
             }
             $capabilities = (new HostInspector($this->root))->inspect($_SERVER['DOCUMENT_ROOT'] ?? null)['capabilities'];
             $assets = new ThemeAssets($this->root);
+            if ($assetRoute) {
+                $asset = $assets->previewAsset($id, $assetMatch[1], $edition, $capabilities);
+                if ($asset === null) {
+                    $this->error(404, 'The signed theme artwork is unavailable or failed integrity verification.');
+                    return;
+                }
+                ThemeAssetController::serve($asset, $method, true);
+                return;
+            }
             $css = $assets->previewCss($id, $edition, $capabilities);
             if ($css === null) {
                 $this->error(404, 'The signed theme is unavailable, incompatible or failed integrity verification.');

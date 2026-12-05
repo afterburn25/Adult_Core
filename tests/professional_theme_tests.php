@@ -7,6 +7,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 use AdultCore\Theme\ProfessionalThemeCatalog;
 use AdultCore\Theme\ThemePackageMetadata;
 use AdultCore\Theme\ThemePackageBlueprint;
+use AdultCore\Theme\ThemeImagePolicy;
 use AdultCore\Theme\ThemeCssPolicy;
 use AdultCore\Http\AdminController;
 
@@ -167,15 +168,26 @@ $packagedManifest = $sourceManifest;
 $packagedManifest['id'] = 'packaged-theme';
 $packagedManifest['publisher'] = 'example-author';
 $packagedManifest['theme_blueprint']['asset_mode'] = 'packaged';
+$packagedManifest['required_capabilities'] = ['fileinfo', 'image_normalization'];
+$missingImageCapability = $packagedManifest;
+$missingImageCapability['required_capabilities'] = ['fileinfo'];
+$refuse(static fn() => ThemePackageBlueprint::declaration($missingImageCapability),
+    'artwork packages must declare complete decoded-image host requirements');
 $packagedBlueprint = $sourceBlueprint;
 $packagedFiles = ['theme.json' => '', 'assets/theme.css' => '.theme{color:white}'];
+$opaquePng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', true);
+$alphaPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==', true);
+if (!is_string($opaquePng) || !is_string($alphaPng)) throw new RuntimeException('Image fixture decode failed.');
 foreach ($packagedBlueprint['slots'] as &$slot) {
     if (in_array($slot['role'], ['section_backgrounds', 'gallery_preview_backgrounds', 'membership_banner_backgrounds'], true)) {
-        $slot['assets'] = ['assets/' . $slot['role'] . '.webp'];
-        $packagedFiles[$slot['assets'][0]] = 'fixture';
+        $slot['assets'] = ['assets/' . $slot['role'] . '.png'];
+        $packagedFiles[$slot['assets'][0]] = $opaquePng;
     } elseif (in_array($slot['role'], ['hero_background', 'gallery_banner_background', 'membership_banner_background'], true)) {
-        $slot['asset'] = 'assets/' . $slot['role'] . '.jpg';
-        $packagedFiles[$slot['asset']] = 'fixture';
+        $slot['asset'] = 'assets/' . $slot['role'] . '.png';
+        $packagedFiles[$slot['asset']] = $opaquePng;
+    } elseif ($slot['role'] === 'hero_cutout_primary') {
+        $slot['asset'] = 'assets/hero_cutout_primary.png';
+        $packagedFiles[$slot['asset']] = $alphaPng;
     }
 }
 unset($slot);
@@ -183,8 +195,15 @@ $packagedBytes = json_encode($packagedBlueprint, JSON_UNESCAPED_SLASHES | JSON_T
 $packagedFiles['theme.json'] = $packagedBytes;
 $check(ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $packagedFiles)['schema']
     === ThemePackageBlueprint::SCHEMA, 'packaged mode accepts only complete signed local background references');
+$catalog = ThemePackageBlueprint::assetCatalog(
+    ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $packagedFiles)
+);
+$check(($catalog['hero_background']['path'] ?? null) === 'assets/hero_background.png'
+    && ($catalog['section_backgrounds-1']['path'] ?? null) === 'assets/section_backgrounds.png'
+    && ($catalog['hero_cutout_primary']['type'] ?? null) === 'creator_cutout',
+    'validated blueprints resolve only stable fixed logical artwork keys');
 $unsignedFiles = $packagedFiles;
-unset($unsignedFiles['assets/hero_background.jpg']);
+unset($unsignedFiles['assets/hero_background.png']);
 $refuse(static fn() => ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $unsignedFiles),
     'packaged mode refuses an asset absent from the signed file inventory');
 $badCutout = $packagedBlueprint;
@@ -193,5 +212,38 @@ $badCutoutBytes = json_encode($badCutout, JSON_UNESCAPED_SLASHES | JSON_THROW_ON
 $refuse(static fn() => ThemePackageBlueprint::decode($badCutoutBytes, $packagedManifest,
     ['theme.json' => $badCutoutBytes, 'assets/not-transparent.jpg' => 'fixture'] + $packagedFiles),
     'creator cutout slots refuse non-PNG/WebP asset types');
+$opaqueCutout = $packagedBlueprint;
+$opaqueCutout['slots'][1]['asset'] = 'assets/opaque-cutout.png';
+$opaqueCutoutBytes = json_encode($opaqueCutout, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$refuse(static fn() => ThemePackageBlueprint::decode($opaqueCutoutBytes, $packagedManifest,
+    ['theme.json' => $opaqueCutoutBytes, 'assets/opaque-cutout.png' => $opaquePng] + $packagedFiles),
+    'creator cutout slots require decoded pixels with actual transparency');
+$mimeMismatch = $packagedBlueprint;
+$mimeMismatch['slots'][0]['asset'] = 'assets/mismatched.jpg';
+$mimeMismatchBytes = json_encode($mimeMismatch, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$refuse(static fn() => ThemePackageBlueprint::decode($mimeMismatchBytes, $packagedManifest,
+    ['theme.json' => $mimeMismatchBytes, 'assets/mismatched.jpg' => $opaquePng] + $packagedFiles),
+    'signed filename extensions cannot override decoded image MIME');
+$oversizedPng = substr_replace($opaquePng, pack('N', 9000), 16, 4);
+$oversizedPng = substr_replace($oversizedPng,
+    hash('crc32b', substr($oversizedPng, 12, 17), true), 29, 4);
+$refuse(static fn() => ThemeImagePolicy::inspect($oversizedPng, 'background', 'assets/oversized.png'),
+    'decoded theme image dimensions are bounded before full pixel decode');
+$alpha = ThemeImagePolicy::inspect($alphaPng, 'creator_cutout', 'assets/cutout.png');
+$check($alpha['mime'] === 'image/png' && $alpha['width'] === 1 && $alpha['height'] === 1,
+    'cutout inspection returns bounded decoded metadata');
+$webpImage = imagecreatetruecolor(2, 1);
+imagealphablending($webpImage, false);
+imagesavealpha($webpImage, true);
+$transparent = imagecolorallocatealpha($webpImage, 255, 0, 0, 127);
+imagefilledrectangle($webpImage, 0, 0, 1, 0, $transparent);
+ob_start();
+$webpWritten = imagewebp($webpImage, null, 100);
+$alphaWebp = ob_get_clean();
+imagedestroy($webpImage);
+if (!$webpWritten || !is_string($alphaWebp)) throw new RuntimeException('WebP fixture encode failed.');
+$webp = ThemeImagePolicy::inspect($alphaWebp, 'creator_cutout', 'assets/cutout.webp');
+$check($webp['mime'] === 'image/webp' && $webp['width'] === 2 && $webp['height'] === 1,
+    'transparent WebP cutouts pass the same decoded alpha boundary');
 
 echo "Passed {$checks} professional theme catalog checks.\n";

@@ -183,6 +183,31 @@ final class PackageVerifier
 
     public function verifyInstalled(string $directory): array
     {
+        return $this->verifyInstalledPackage($directory)['manifest'];
+    }
+
+    /**
+     * Return immutable-in-memory bytes only after a fresh signature, exact-file,
+     * hash, CSS and blueprint/image recheck of an installed theme generation.
+     *
+     * @return array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     */
+    public function verifyInstalledTheme(string $directory): array
+    {
+        $package = $this->verifyInstalledPackage($directory);
+        if (($package['manifest']['type'] ?? null) !== 'theme') {
+            throw new RuntimeException('Installed package is not a theme.');
+        }
+        return [
+            'manifest' => $package['manifest'],
+            'blueprint' => $package['blueprint'],
+            'files' => $package['files'],
+        ];
+    }
+
+    /** @return array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>} */
+    private function verifyInstalledPackage(string $directory): array
+    {
         if (!is_dir($directory) || is_link($directory)
             || !is_file($directory . '/package.json') || !is_file($directory . '/package.sig')) {
             throw new RuntimeException('Installed package is missing or invalid.');
@@ -194,13 +219,27 @@ final class PackageVerifier
         }
         $manifest = $this->verifyManifest($raw, $sig);
         $expected = ['package.json' => true, 'package.sig' => true];
+        $files = [];
+        $totalBytes = 0;
         foreach ($manifest['files'] as $file) {
             $expected['payload/' . $file['path']] = true;
             $destination = $directory . '/payload/' . $file['path'];
-            if (!is_file($destination) || is_link($destination) || filesize($destination) > self::MAX_ENTRY_BYTES
-                || !hash_equals($file['sha256'], (string) hash_file('sha256', $destination))) {
+            clearstatcache(true, $destination);
+            $size = @filesize($destination);
+            if (!is_file($destination) || is_link($destination) || !is_int($size)
+                || $size < 0 || $size > self::MAX_ENTRY_BYTES) {
                 throw new RuntimeException('Installed package integrity check failed.');
             }
+            $totalBytes += $size;
+            if ($totalBytes > self::MAX_TOTAL_BYTES) {
+                throw new RuntimeException('Installed package exceeds the signed package size limit.');
+            }
+            $bytes = @file_get_contents($destination);
+            if (!is_string($bytes) || strlen($bytes) !== $size
+                || !hash_equals($file['sha256'], hash('sha256', $bytes))) {
+                throw new RuntimeException('Installed package integrity check failed.');
+            }
+            $files[$file['path']] = $bytes;
         }
         $base = rtrim($directory, '/') . '/';
         $iterator = new \RecursiveIteratorIterator(
@@ -222,26 +261,16 @@ final class PackageVerifier
         }
         if(AdminInfoExtension::declared($manifest))AdminInfoExtension::read($directory,$manifest);
         if(ProGuestPackage::declared($manifest))ProGuestPackage::read($directory,$manifest);
+        $blueprint = [];
         if (($manifest['type'] ?? null) === 'theme') {
-            $css = file_get_contents($directory . '/payload/assets/theme.css');
+            $css = $files['assets/theme.css'] ?? null;
             if (!is_string($css)) {
                 throw new RuntimeException('Installed theme CSS is unreadable.');
             }
             ThemeCssPolicy::validate($css);
-            $files = [];
-            foreach ($manifest['files'] as $file) {
-                $files[$file['path']] = '';
-            }
-            if (array_key_exists(ThemePackageBlueprint::PATH, $files)) {
-                $blueprint = file_get_contents($directory . '/payload/' . ThemePackageBlueprint::PATH);
-                if (!is_string($blueprint)) {
-                    throw new RuntimeException('Installed theme blueprint is unreadable.');
-                }
-                $files[ThemePackageBlueprint::PATH] = $blueprint;
-            }
-            ThemePackageBlueprint::validatePackage($manifest, $files);
+            $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
         }
-        return $manifest;
+        return ['manifest' => $manifest, 'blueprint' => $blueprint, 'files' => $files];
     }
 
     private static function assertArchivePath(string $path): void

@@ -20,6 +20,7 @@ final class ThemePackageBlueprint
     public const SCHEMA = 'adult-core-theme-blueprint-v1';
     public const DECLARATION_SCHEMA = 'theme-blueprint-v1';
     public const MAX_BYTES = 65_536;
+    private const MAX_TOTAL_ASSET_PIXELS = 96_000_000;
 
     /** @var array<string,string> */
     public const REQUIRED_PAGES = [
@@ -86,6 +87,13 @@ final class ThemePackageBlueprint
                 || !in_array($manifest['id'] ?? null, self::CONTRACT_ONLY_IDS, true))) {
             throw new RuntimeException('Contract-only empty blueprints are restricted to the six release-bound source packs.');
         }
+        if ($declaration['asset_mode'] === 'packaged') {
+            $capabilities = $manifest['required_capabilities'] ?? null;
+            if (!is_array($capabilities) || !in_array('fileinfo', $capabilities, true)
+                || !in_array('image_normalization', $capabilities, true)) {
+                throw new RuntimeException('Packaged theme artwork must declare its decoded image host requirements.');
+            }
+        }
         return $declaration;
     }
 
@@ -137,6 +145,36 @@ final class ThemePackageBlueprint
         return $blueprint;
     }
 
+    /**
+     * Resolve the fixed public logical-key vocabulary from an already
+     * validated signed blueprint. No package path is accepted from a caller.
+     *
+     * @param array<string,mixed> $blueprint
+     * @return array<string,array{path:string,type:string}>
+     */
+    public static function assetCatalog(array $blueprint): array
+    {
+        $catalog = [];
+        foreach (($blueprint['slots'] ?? []) as $slot) {
+            if (!is_array($slot) || array_is_list($slot)) continue;
+            $role = $slot['role'] ?? null;
+            if (!is_string($role) || !isset(self::REQUIRED_SLOTS[$role])) continue;
+            $definition = self::REQUIRED_SLOTS[$role];
+            if ($definition['cardinality'] === 'single') {
+                if (is_string($slot['asset'] ?? null)) {
+                    $catalog[$role] = ['path' => $slot['asset'], 'type' => $definition['type']];
+                }
+                continue;
+            }
+            foreach (($slot['assets'] ?? []) as $index => $asset) {
+                if (is_string($asset)) {
+                    $catalog[$role . '-' . ($index + 1)] = ['path' => $asset, 'type' => $definition['type']];
+                }
+            }
+        }
+        return $catalog;
+    }
+
     /** @param mixed $value @param array<string,string> $files
      * @return array<string,array<string,mixed>>
      */
@@ -147,6 +185,8 @@ final class ThemePackageBlueprint
         }
         $result = [];
         $referencedAssets = [];
+        $validatedAssetTypes = [];
+        $decodedPixels = 0;
         foreach ($value as $slot) {
             if (!is_array($slot) || array_is_list($slot)) {
                 throw new RuntimeException('Invalid signed theme blueprint slot.');
@@ -188,7 +228,17 @@ final class ThemePackageBlueprint
                 throw new RuntimeException('Duplicate signed theme blueprint asset reference.');
             }
             foreach ($assets as $asset) {
-                self::validateAsset($asset, $definition['type'], $files);
+                $validationKey = $definition['type'] . "\0" . $asset;
+                if (!isset($validatedAssetTypes[$validationKey])) {
+                    $metadata = self::validateAsset($asset, $definition['type'], $files);
+                    $validatedAssetTypes[$validationKey] = true;
+                    if (!isset($referencedAssets[$asset])) {
+                        $decodedPixels += $metadata['width'] * $metadata['height'];
+                        if ($decodedPixels > self::MAX_TOTAL_ASSET_PIXELS) {
+                            throw new RuntimeException('Signed theme blueprint artwork exceeds the decoded pixel budget.');
+                        }
+                    }
+                }
                 $referencedAssets[$asset] = true;
             }
             $result[$role] = $slot;
@@ -317,8 +367,8 @@ final class ThemePackageBlueprint
         }
     }
 
-    /** @param array<string,string> $files */
-    private static function validateAsset(string $asset, string $type, array $files): void
+    /** @param array<string,string> $files @return array{mime:string,width:int,height:int,sha256:string} */
+    private static function validateAsset(string $asset, string $type, array $files): array
     {
         if (strlen($asset) > 160 || !str_starts_with($asset, 'assets/')
             || str_contains($asset, '\\') || str_contains($asset, '//')
@@ -328,6 +378,7 @@ final class ThemePackageBlueprint
             || !array_key_exists($asset, $files)) {
             throw new RuntimeException('Invalid, remote or unsigned signed theme blueprint asset reference.');
         }
+        return ThemeImagePolicy::inspect($files[$asset], $type, $asset);
     }
 
     /** @param array<string,mixed> $value @param list<string> $expected */

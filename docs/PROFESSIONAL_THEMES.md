@@ -1,10 +1,10 @@
 # Professional Themes and Marketplace — beta.9 development
 
-## Beta.12 blueprint-contract increment
+## Beta.12 blueprint and safe-artwork boundary increments
 
 Each of the six source manifests now explicitly declares a signed `payload/theme.json` v1 blueprint. The contract fixes all required page IDs, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.
 
-These six checked-in blueprints deliberately use `contract-only-empty`. They contain no artwork and must not be sold, signed or described as completed themes on that basis. The exception is restricted to these release-bound IDs and publisher. A later packaged-artwork milestone must change the mode to `packaged`, supply the required independently signed people-free backgrounds, and keep creator cutouts optional/removable. No renderer, public asset route, Design Studio persistence/UI or release package is part of this increment.
+Artwork-bearing packages now also pass strict decoded MIME/dimension checks, with actual transparency required for creator cutouts. The active runtime exposes only fixed logical keys from a freshly reverified installed generation at `/theme-asset/<logical-key>`; manager preview uses `/admin/theme-preview-asset/<logical-key>?id=<package-id>`. Neither route accepts a package path. These six checked-in blueprints deliberately remain `contract-only-empty`, contain no artwork and therefore resolve no route content. They must not be sold, signed or described as completed themes on that basis. A later packaged-artwork milestone must change the mode to `packaged`, supply independently signed people-free backgrounds, and keep creator cutouts optional/removable. No renderer, Design Studio persistence/UI or release package is part of this increment.
 
 The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) increment now supplies m40 draft/history/publication storage against this vocabulary. It still supplies no editor UI, asset route, renderer, artwork, activation, signature or release package.
 

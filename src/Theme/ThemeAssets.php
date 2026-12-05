@@ -7,7 +7,7 @@ namespace AdultCore\Theme;
 use AdultCore\Package\PackageStore;
 use RuntimeException;
 
-/** Serves only signed CSS from the selected trusted theme, never executable template code. */
+/** Resolves only freshly verified signed CSS/artwork, never executable template code. */
 final class ThemeAssets
 {
     public function __construct(private readonly string $root) {}
@@ -44,6 +44,30 @@ final class ThemeAssets
         return $this->readCss($id);
     }
 
+    /** @param list<string> $capabilities
+     * @return null|array{bytes:string,mime:string,width:int,height:int,sha256:string}
+     */
+    public function asset(string $key, string $edition, array $capabilities): ?array
+    {
+        $registryPath = $this->root . '/storage/packages/registry.json';
+        if (!is_file($registryPath) || is_link($registryPath)) return null;
+        $registry = json_decode((string)file_get_contents($registryPath), true, 12);
+        $id = is_array($registry) ? ($registry['selected_theme'] ?? null) : null;
+        if (!is_string($id)) return null;
+        $package = (new PackageStore($this->root))->runnableThemeGeneration($id, $edition, $capabilities);
+        return $package === null ? null : $this->readAsset($package, $key);
+    }
+
+    /** @param list<string> $capabilities
+     * @return null|array{bytes:string,mime:string,width:int,height:int,sha256:string}
+     */
+    public function previewAsset(string $id, string $key, string $edition, array $capabilities): ?array
+    {
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $id) !== 1) return null;
+        $package = (new PackageStore($this->root))->previewableThemeGeneration($id, $edition, $capabilities);
+        return $package === null ? null : $this->readAsset($package, $key);
+    }
+
     private function readCss(string $id): ?string
     {
         $cssPath = $this->root . '/storage/packages/themes/' . $id . '/payload/assets/theme.css';
@@ -52,5 +76,22 @@ final class ThemeAssets
         }
         // The caller performs a fresh signature and all-file integrity check.
         return file_get_contents($cssPath) ?: null;
+    }
+
+    /** @param array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>} $package
+     * @return null|array{bytes:string,mime:string,width:int,height:int,sha256:string}
+     */
+    private function readAsset(array $package, string $key): ?array
+    {
+        if (preg_match('/^[a-z][a-z0-9_-]{1,95}$/D', $key) !== 1) return null;
+        try {
+            $entry = ThemePackageBlueprint::assetCatalog($package['blueprint'])[$key] ?? null;
+            if (!is_array($entry)) return null;
+            $bytes = $package['files'][$entry['path']] ?? null;
+            if (!is_string($bytes)) return null;
+            return ['bytes' => $bytes] + ThemeImagePolicy::inspect($bytes, $entry['type'], $entry['path']);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }
