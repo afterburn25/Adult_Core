@@ -365,6 +365,27 @@ def exercise_packages(root, port, opener, req, ensure):
             'revision': '2', 'confirm_publication': '1'})
         ensure('Public-safe transparent local cutout passes real snapshot publication checks', code == 303)
 
+        # This package exercise intentionally runs before the broader page
+        # lifecycle publishes the homepage. Publish the existing draft through
+        # its real guarded HTTP editor only for public-renderer acceptance, then
+        # restore the original draft before returning to the wider fixture.
+        code, page_list = req('/admin/pages')
+        home_match = re.search(
+            r'<td>home</td><td>draft</td><td><a href="/admin/page\?id=([1-9][0-9]*)"',
+            page_list)
+        ensure('Public theme acceptance locates the existing private homepage draft',
+               code == 200 and home_match is not None)
+        home_id = home_match.group(1)
+        code, home_form = req('/admin/page?id=' + home_id)
+        home_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', home_form)
+        ensure('Public theme acceptance binds the exact homepage revision',
+               code == 200 and home_revision is not None)
+        code, _ = req('/admin/page?id=' + home_id, {
+            'csrf': csrf, 'revision': home_revision.group(1), 'slug': 'home',
+            'title': 'Theme fixture home', 'body': 'Signed public theme acceptance.',
+            'status': 'published', 'show_in_menu': '1', 'nav_position': '100'})
+        ensure('Public theme acceptance publishes through the real guarded page editor', code == 303)
+
         def artwork_request(path, method='GET', browser=opener):
             request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method)
             try:
@@ -433,6 +454,15 @@ def exercise_packages(root, port, opener, req, ensure):
                and f'/theme-public-asset/hero_cutout_primary/{asset_id}' not in public_theme)
         code, _, _ = artwork_request(f'/theme-public-asset/hero_cutout_primary/{asset_id}')
         ensure('Unpublished creator cutout immediately loses public delivery authorization', code == 404)
+        code, home_form = req('/admin/page?id=' + home_id)
+        home_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', home_form)
+        ensure('Public theme acceptance reloads the advanced homepage revision',
+               code == 200 and home_revision is not None)
+        code, _ = req('/admin/page?id=' + home_id, {
+            'csrf': csrf, 'revision': home_revision.group(1), 'slug': 'home',
+            'title': 'Welcome', 'body': 'Your membership website is being prepared.',
+            'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
+        ensure('Public theme acceptance restores the original private homepage state', code == 303)
         removal = {'csrf': csrf, 'theme_id': 'http-art-theme',
                    'theme_slot_action': 'save', 'revision': '3'}
         removal.update(slot_fields('hero_background', 'package', 'package_asset',
