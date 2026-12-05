@@ -598,10 +598,9 @@ def exercise_packages(root, port, opener, req, ensure):
             'background': 'src="/theme-asset/hero_background"' in public_theme,
             'cutout': f'src="/theme-public-asset/hero_cutout_primary/{asset_id}"' in public_theme,
             'schema': 'data-theme-schema="v2"' in public_theme,
-            'profile': 'data-theme-profile="showcase"' in public_theme,
-            'sections': all(component in public_theme for component in [
-                'data-theme-component="hero"', 'data-theme-component="owner-content"',
-                'data-theme-component="highlights"']),
+            'profile': 'data-theme-profile="editorial"' in public_theme,
+            'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
+                        == ['hero', 'owner-content', 'highlights', 'callout'],
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
         }
