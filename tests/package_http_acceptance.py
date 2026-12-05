@@ -73,8 +73,9 @@ def exercise_packages(root, port, opener, req, ensure):
                 archive.writestr('payload/' + manifest['files'][0]['path'], payload)
             return path.read_bytes()
 
-        def build_art_theme():
-            blueprint = json.loads((root / 'themes/midnight-luxury/payload/theme.json').read_text())
+        def build_art_theme(package_id='http-art-theme', source_theme='midnight-luxury'):
+            blueprint = json.loads((root / f'themes/{source_theme}/payload/theme.json').read_text())
+            source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
             opaque = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==')
             alpha = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==')
             payloads = {'assets/theme.css': b'.site-frame{--signed-art:verified}'}
@@ -93,17 +94,11 @@ def exercise_packages(root, port, opener, req, ensure):
                     payloads['assets/demo-creator-cutout.png'] = alpha
             payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
             manifest = {
-                'id': 'midnight-luxury', 'name': 'Midnight Temptation', 'type': 'theme',
+                'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
                 'publisher': 'adult-core-studio', 'version': '1.1.0',
                 'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
-                'theme_catalog': {
-                    'description': 'A complete publisher-signed theme artwork fixture.',
-                    'access': 'free', 'desktop_layout': 'editorial-split',
-                    'mobile_layout': 'stacked-editorial',
-                    'palette': ['#080A10', '#161B28', '#E2C18B', '#F7F1E7'],
-                    'features': ['Signed environment art', 'Replaceable creator cutout'],
-                },
+                'theme_catalog': source_manifest['theme_catalog'],
                 'theme_blueprint': {'schema': 'theme-blueprint-v1', 'path': 'theme.json',
                                     'asset_mode': 'packaged'},
                 'files': [{'path': name, 'sha256': hashlib.sha256(value).hexdigest()}
@@ -460,6 +455,47 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'mode': 'theme-public-shell', 'theme': 'midnight-luxury',
                                   'assetId': asset_id}),
                 text=True, cwd=root, timeout=120, check=True)
+
+        release_directions = {
+            'midnight-luxury': ('editorial-split', 'midnight', 'invitation', 'editorial', 'gilded'),
+            'red-velvet': ('cinema-panel', 'red-room', 'crimson-bar', 'lounge', 'cinema'),
+            'neon-nights': ('neon-stage', 'neon', 'neon-pills', 'club-stage', 'glow-grid'),
+            'pink-obsession': ('playful-grid', 'obsession', 'script-line', 'diary', 'polaroid'),
+            'monochrome': ('gallery-grid', 'chaos', 'torn-strip', 'collage', 'zine'),
+            'cyber-afterdark': ('asymmetric-console', 'cinema', 'marquee', 'screening', 'reel'),
+        }
+        for theme_id, (layout, family, navigation, hero, cards) in release_directions.items():
+            if theme_id != 'midnight-luxury':
+                fixture, _, _ = build_art_theme(theme_id, theme_id)
+                code, _ = upload({'csrf': csrf, 'action': 'install'}, fixture)
+                ensure(f'{theme_id} signed composition fixture installs through real HTTP', code == 303)
+            code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': theme_id,
+                                              'action': 'enable'})
+            ensure(f'{theme_id} selects through the guarded administrator action', code == 303)
+            code, themed_home = req('/')
+            ensure(f'{theme_id} renders its installed core-owned full-page composition',
+                   code == 200 and f'theme-package-{theme_id}' in themed_home
+                   and f'theme-layout-{layout}' in themed_home
+                   and f'theme-family-{family}' in themed_home
+                   and f'theme-nav-{navigation}' in themed_home
+                   and f'theme-cards-{cards}' in themed_home
+                   and f'theme-hero-{hero}' in themed_home
+                   and f'data-theme-blueprint="{theme_id}-home-v1"' in themed_home
+                   and 'src="/theme-asset/hero_background"' in themed_home
+                   and '/theme-public-asset/' not in themed_home
+                   and 'demo-creator-cutout' not in themed_home
+                   and '$9.99' not in themed_home)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': [],
+                                      'mode': 'theme-composition', 'theme': theme_id,
+                                      'layout': layout, 'family': family, 'navigation': navigation,
+                                      'hero': hero, 'cards': cards}),
+                    text=True, cwd=root, timeout=120, check=True)
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
+                                          'action': 'enable'})
+        ensure('Synthetic cutout theme is reselected before publication-revocation checks', code == 303)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'restore',
             'revision': '2', 'source_revision': '1', 'confirm_restore': '1'})
