@@ -351,6 +351,7 @@ try {
                 tabs:document.querySelectorAll('.theme-studio-tabs a,.theme-studio-tabs button').length,
                 devices:document.querySelectorAll('[data-studio-device]').length,
                 quickActions:document.querySelectorAll('[data-inspector-action]').length,
+                privatePreview:!!document.querySelector('[data-studio-preview]'),
                 inspectorFields:document.querySelectorAll('[data-inspector-field]').length,
                 selected:document.querySelectorAll('[data-slot-assignment].is-selected').length,
                 inventory:document.querySelectorAll('[data-slot-inventory] button').length,
@@ -371,7 +372,7 @@ try {
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
             check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties&&facts.tabs===6
-                &&facts.devices===3&&facts.quickActions===6&&facts.inspectorFields===13
+                &&facts.devices===3&&facts.quickActions===6&&facts.privatePreview&&facts.inspectorFields===13
                 &&facts.selected===1&&facts.inventory===facts.cards,
                 width+'px installed slot studio exposes the three-pane responsive editing workspace');
             check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled&&facts.onboarding
@@ -414,6 +415,30 @@ try {
                     const before=visibility.value;action.click();
                     return visibility.value!==before&&['Hide','Show'].includes(action.textContent.trim());
                 })()`),'Contextual quick action changes only the active responsive visibility field');
+                check(await evaluate(`(()=>{
+                    const role='section_backgrounds';
+                    const card=document.querySelector('[data-slot-role="'+role+'"]');
+                    const before=document.querySelectorAll('[data-slot-role="'+role+'"]').length;
+                    if(!card)return false;card.click();
+                    const duplicate=document.querySelector('[data-inspector-action="duplicate"]');
+                    if(!duplicate||duplicate.disabled)return false;duplicate.click();
+                    const added=document.querySelectorAll('[data-slot-role="'+role+'"]').length===before+1;
+                    document.querySelector('[data-slot-undo]').click();
+                    const undone=document.querySelectorAll('[data-slot-role="'+role+'"]').length===before;
+                    document.querySelector('[data-slot-redo]').click();
+                    const redone=document.querySelectorAll('[data-slot-role="'+role+'"]').length===before+1;
+                    return added&&undone&&redone;
+                })()`),'Duplicate is one atomic undo and redo action for an eligible list slot');
+                check(await evaluate(`(()=>{
+                    const preview=document.querySelector('[data-studio-preview]');preview.click();
+                    const open=document.querySelector('[data-theme-slot-editor]').classList.contains('is-preview-mode')
+                        &&preview.getAttribute('aria-pressed')==='true'
+                        &&getComputedStyle(document.querySelector('.theme-studio-left')).display==='none'
+                        &&getComputedStyle(document.querySelector('.theme-studio-properties')).display==='none';
+                    preview.click();
+                    return open&&!document.querySelector('[data-theme-slot-editor]').classList.contains('is-preview-mode')
+                        &&preview.getAttribute('aria-pressed')==='false';
+                })()`),'Private slot preview hides editing sidebars and clearly returns to edit mode');
                 check(await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');

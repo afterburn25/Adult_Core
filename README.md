@@ -10,7 +10,7 @@ The installed acceptance fixture signs and installs Theme Blueprint v2 packages,
 
 The installed Professional Theme slot workspace now presents its existing signed-slot and m40 private-draft controls as a real three-pane Design Studio: Structure/Layers/Image Slots on the left, a responsive live canvas in the center, and selected-layer placement/effect controls on the right. Desktop, tablet and mobile canvas modes update the same bounded canonical fields used by the server. Creator quick actions can replace, duplicate eligible list items, hide/show, remove, or adjust layer order without changing signed backgrounds or deleting image bytes.
 
-The top bar exposes undo, redo, cutout-free preview, history, help, draft save and a link to the separately confirmed publication section. This is installed editor functionality, not arbitrary template execution or automatic publication. Hosted exact-head browser evidence, real Lite/Pro hosting, accessibility/security review, signed theme distribution, staging packaging and every commercial gate remain open.
+The top bar exposes undo, redo, a clearly labelled private slot preview, cutout-free preview, history, help, draft save and a link to the separately confirmed publication section. The slot preview is not represented as the finished anonymous page canvas; unified page/component editing remains pending. This is installed editor functionality, not arbitrary template execution or automatic publication. Hosted exact-head browser evidence, real Lite/Pro hosting, accessibility/security review, signed theme distribution, staging packaging and every commercial gate remain open.
 
 ---
 

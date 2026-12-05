@@ -39,6 +39,10 @@ $check(str_contains($controller,'data-studio-device="desktop"')
     &&str_contains($controller,'data-studio-device="tablet"')
     &&str_contains($controller,'data-studio-device="mobile"'),
     'top bar exposes desktop tablet and mobile private-canvas modes');
+$check(str_contains($controller,'data-studio-preview')
+    &&str_contains($script,"root.classList.toggle('is-preview-mode')")
+    &&str_contains($script,'This is not the anonymous public-page preview.'),
+    'top bar provides an explicit private slot preview without implying public-page fidelity');
 $check(str_contains($controller,'>Pages</a>')&&str_contains($controller,'>Sections</a>')
     &&str_contains($controller,'>Layers</button>')&&str_contains($controller,'>Images</button>')
     &&str_contains($controller,'>Themes</a>')&&str_contains($controller,'>Templates</a>'),
@@ -133,6 +137,10 @@ $check(str_contains($script,"groups.addEventListener('pointerdown'")
 $check(str_contains($script,'data-inspector-field')&&str_contains($script,'canonicalField')
     &&str_contains($script,'data-studio-device')&&str_contains($script,'data-select-card'),
     'three-pane enhancement binds the selected layer inspector and responsive canvas to canonical form fields');
+$check(str_contains($script,'function appendAssignment(role)')
+    &&!str_contains($script,'add.click();')
+    &&str_contains($script,"record(before, 'Duplicated as a new private list assignment."),
+    'eligible list duplication is recorded as one atomic undo/redo action');
 $check(str_contains($script,"Image source changed; transforms and effects were preserved.")
     &&str_contains($script,"Image bytes and background slots were not deleted."),
     'replacement/removal behavior is communicated in the editor');

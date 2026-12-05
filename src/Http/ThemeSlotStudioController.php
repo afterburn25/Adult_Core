@@ -576,6 +576,7 @@ final class ThemeSlotStudioController
             .'<div class="theme-studio-device-switcher" role="group" aria-label="Canvas preview device"><button type="button" class="button-secondary is-current" data-studio-device="desktop" aria-pressed="true">Desktop</button><button type="button" class="button-secondary" data-studio-device="tablet" aria-pressed="false">Tablet</button><button type="button" class="button-secondary" data-studio-device="mobile" aria-pressed="false">Mobile</button></div>'
             .'<div class="theme-slot-toolbar"><button type="button" class="button-secondary" data-slot-undo disabled>Undo</button>'
             .'<button type="button" class="button-secondary" data-slot-redo disabled>Redo</button>'
+            .'<button type="button" class="button-secondary" data-studio-preview aria-pressed="false">Preview slots</button>'
             .'<button type="button" class="button-secondary" data-toggle-cutouts aria-pressed="'.($hidden?'true':'false').'">'.($hidden?'Show creator cutouts':'Preview without creator cutouts').'</button>'
             .'<a class="button-secondary" href="#theme-draft-history">History</a><a class="button-secondary" href="#theme-studio-help">Help</a><a class="button-secondary" href="/admin/design">Exit editor</a>'
             .'<button class="install-button" type="submit" form="theme-slot-form">Save draft</button><a class="button-secondary" href="#theme-customization-publication">Publish…</a></div></header>'

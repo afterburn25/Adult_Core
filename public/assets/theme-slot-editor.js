@@ -12,6 +12,7 @@
     var redoButton = root.querySelector('[data-slot-redo]');
     var toggleButton = root.querySelector('[data-toggle-cutouts]');
     var uploadForm = root.querySelector('[data-cutout-upload]');
+    var previewButton = root.querySelector('[data-studio-preview]');
     var inventory = root.querySelector('[data-slot-inventory]');
     var inspectorTitle = root.querySelector('[data-inspector-title]');
     var inspectorHelp = root.querySelector('[data-inspector-help]');
@@ -294,6 +295,25 @@
         if (heading && / #\d+$/.test(heading.textContent)) heading.textContent = heading.textContent.replace(/ #\d+$/, ' #' + (index + 1));
     }
 
+    function appendAssignment(role) {
+        var cards = groups.querySelectorAll('[data-slot-role="' + CSS.escape(role) + '"]');
+        if (cards.length >= 8) {
+            announce('This list slot already has eight assignment positions.');
+            return null;
+        }
+        var template = cards[cards.length - 1];
+        if (!template) return null;
+        var copy = template.cloneNode(true);
+        copy.classList.add('is-new');
+        copy.querySelector('[data-source-kind]').value = 'none';
+        renumberCard(copy, role, cards.length);
+        var add = groups.querySelector('[data-add-slot="' + CSS.escape(role) + '"]');
+        if (!add) return null;
+        add.before(copy);
+        refreshCard(copy);
+        return copy;
+    }
+
     root.addEventListener('click', function (event) {
         var target = event.target;
         if (!(target instanceof Element)) return;
@@ -396,11 +416,8 @@
                 var layer = canonicalField(card, 'layer');
                 layer.value = String(Math.max(-100, Math.min(100, Number(layer.value) + (action === 'forward' ? 1 : -1))));
             } else if (action === 'duplicate') {
-                var add = groups.querySelector('[data-add-slot="' + CSS.escape(card.getAttribute('data-slot-role')) + '"]');
-                if (!add) return;
-                add.click();
-                var copies = groups.querySelectorAll('[data-slot-role="' + CSS.escape(card.getAttribute('data-slot-role')) + '"]');
-                var copy = copies[copies.length - 1];
+                var copy = appendAssignment(card.getAttribute('data-slot-role'));
+                if (!copy) return;
                 copyLiveState(card, copy);
                 refreshCard(copy);
                 refreshLayers();
@@ -448,16 +465,9 @@
         var add = target.closest('[data-add-slot]');
         if (add) {
             var role = add.getAttribute('data-add-slot');
-            var cards = groups.querySelectorAll('[data-slot-role="' + CSS.escape(role) + '"]');
-            if (cards.length >= 8) { announce('This list slot already has eight assignment positions.'); return; }
             var addition = snapshot();
-            var template = cards[cards.length - 1];
-            var copy = template.cloneNode(true);
-            copy.classList.add('is-new');
-            copy.querySelector('[data-source-kind]').value = 'none';
-            renumberCard(copy, role, cards.length);
-            add.before(copy);
-            refreshCard(copy);
+            var copy = appendAssignment(role);
+            if (!copy) return;
             refreshLayers();
             record(addition, 'Another private assignment position was added.');
         }
@@ -564,6 +574,15 @@
         toggleButton.setAttribute('aria-pressed', hidden ? 'true' : 'false');
         toggleButton.textContent = hidden ? 'Show creator cutouts' : 'Preview without creator cutouts';
         announce(hidden ? 'Creator cutouts are hidden in this private editor preview.' : 'Creator cutouts are visible in this private editor preview.');
+    });
+
+    previewButton.addEventListener('click', function () {
+        var previewing = root.classList.toggle('is-preview-mode');
+        previewButton.setAttribute('aria-pressed', previewing ? 'true' : 'false');
+        previewButton.textContent = previewing ? 'Return to edit' : 'Preview slots';
+        announce(previewing
+            ? 'Private slot preview is open. This is not the anonymous public-page preview.'
+            : 'Returned to the private slot editor.');
     });
 
     if (uploadForm) uploadForm.addEventListener('change', refreshUpload);
