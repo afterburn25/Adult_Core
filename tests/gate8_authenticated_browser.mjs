@@ -115,6 +115,12 @@ try {
         await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("Replace Creator Images")'),
             'Anonymous theme-slot studio refused');
+    }else if(input.mode==='theme-creator-wizard'){
+        if(typeof input.wizardPath!=='string'||!/^\/admin\/design\/theme-slots\/creator-wizard\?theme=[a-z][a-z0-9-]{1,63}&wizard=[a-f0-9]{32}&step=4$/.test(input.wizardPath))
+            throw Error('Invalid creator wizard fixture');
+        await visit(input.wizardPath,'/admin/login');
+        check(await evaluate('!document.body.innerText.includes("FIVE-STEP PRIVATE WORKFLOW")'),
+            'Anonymous creator-image wizard refused');
     }else if(input.mode==='addon-configuration'){
         if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.addon))throw Error('Invalid synthetic add-on fixture');
         await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon),'/admin/login');
@@ -394,6 +400,73 @@ try {
             }
         }
         console.log('Beta.12 installed private theme-slot studio: '+checks+' checks.');
+    }else if(input.mode==='theme-creator-wizard'){
+        for(const [device,width,height] of [['desktop',1440,1050],['tablet',900,1000],['mobile',390,844]]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+            await visit(input.wizardPath);
+            await until(async()=>await evaluate('[...document.querySelectorAll("[data-wizard-static-preview] img")].every(image=>image.complete&&image.naturalWidth>0)'),
+                device+' creator wizard previews did not decode');
+            const facts=await evaluate(`(()=>{
+                const previews=[...document.querySelectorAll('[data-wizard-static-preview]')];
+                const images=previews.map(card=>{
+                    const image=card.querySelector('[data-wizard-image]');
+                    const stage=card.querySelector('.theme-slot-thumb');
+                    const imageRect=image.getBoundingClientRect(),stageRect=stage.getBoundingClientRect();
+                    const canvas=document.createElement('canvas');
+                    canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+                    const context=canvas.getContext('2d',{willReadFrequently:true});
+                    context.drawImage(image,0,0);
+                    const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+                    let transparent=0,nontransparent=0,opaque=0,colorful=0;
+                    for(let index=0;index<pixels.length;index+=4){
+                        const alpha=pixels[index+3];
+                        if(alpha===0){transparent++;continue;}
+                        nontransparent++;
+                        if(alpha===255)opaque++;
+                        if(Math.max(pixels[index],pixels[index+1],pixels[index+2])
+                            -Math.min(pixels[index],pixels[index+1],pixels[index+2])>=40)colorful++;
+                    }
+                    const intersectionWidth=Math.max(0,Math.min(imageRect.right,stageRect.right)
+                        -Math.max(imageRect.left,stageRect.left));
+                    const intersectionHeight=Math.max(0,Math.min(imageRect.bottom,stageRect.bottom)
+                        -Math.max(imageRect.top,stageRect.top));
+                    const style=getComputedStyle(image);
+                    return {naturalWidth:image.naturalWidth,naturalHeight:image.naturalHeight,
+                        renderedWidth:imageRect.width,renderedHeight:imageRect.height,
+                        intersectionArea:intersectionWidth*intersectionHeight,
+                        transparent,nontransparent,opaque,colorful,
+                        displayed:style.display!=='none'&&style.visibility==='visible'&&Number(style.opacity)>0};
+                });
+                return {
+                    heading:document.querySelector('main h1')?.textContent,
+                    current:document.querySelector('.creator-wizard-progress [aria-current="step"]')?.textContent.trim(),
+                    steps:document.querySelectorAll('.creator-wizard-progress li').length,
+                    previews:previews.length,images,
+                    devices:[...document.querySelectorAll('[data-wizard-static-preview] h5')].map(node=>node.textContent.trim()),
+                    demos:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
+                    saveButtons:[...document.querySelectorAll('button')].filter(button=>/Save private creator-image draft/.test(button.textContent)).length,
+                    labelled:[...document.querySelectorAll('input:not([type=hidden]),select')].every(field=>field.labels?.length),
+                    noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+                };
+            })()`);
+            check(facts.heading==='Replace Creator Images'&&facts.current.includes('Preview')&&facts.steps===5,
+                device+' wizard exposes the five-step server workflow at private preview');
+            check(facts.previews===6&&['Desktop','Tablet','Mobile'].every(label=>facts.devices.includes(label))&&!facts.demos,
+                device+' wizard previews both assigned cutouts at every breakpoint without demo assets');
+            check(facts.images.length===6&&facts.images.every(image=>image.naturalWidth===16&&image.naturalHeight===16
+                &&image.renderedWidth>20&&image.renderedHeight>20&&image.intersectionArea>400
+                &&image.transparent>0&&image.nontransparent>0&&image.opaque>0&&image.colorful>0&&image.displayed),
+                device+' wizard panes visibly compose decoded RGBA pixels within each preview stage');
+            check(facts.saveButtons===0&&facts.labelled&&facts.noOverflow,
+                device+' preview has labelled controls, no premature save and no document overflow');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-creator-batch-wizard-'+device+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.12 installed creator batch wizard: '+checks+' checks.');
     }else if(input.mode==='content-library'){
         for(const width of [320,1280]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});

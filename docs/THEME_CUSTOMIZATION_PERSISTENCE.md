@@ -8,6 +8,8 @@ This beta.12 work includes the installed database/domain foundation, private adm
 
 Source replacement changes only `source` and preserves the selected assignment's responsive transforms/effects. Creator previews provide pointer move/resize handles for the selected desktop, tablet or mobile breakpoint; the adjacent bounded number fields remain the keyboard-accessible and server-authoritative controls. Removal submits `none`, which the domain canonicalizes to omission; it cannot unlink uploaded or package bytes. The browser's bounded undo/redo stack and preview-without-cutouts toggle affect only unsaved private editor state. Server validation remains authoritative.
 
+The marketplace's **Replace Creator Images** action opens a separate five-step batch workflow over the same domain and repository. A private server session holds at most eight uploaded asset IDs plus inert candidate JSON for 30 minutes. Batch upload, role assignment, responsive adjustment and preview never save m40; only final confirmation performs one optimistic draft save using the revision captured at start. The wizard accepts no background role or caller path, strips demo package references, and never publishes, activates or deletes anything.
+
 The creator replacement upload accepts transparent PNG/WebP, reuses `DesignImages` byte/dimension/metadata/private-storage controls, then additionally decodes the image through `ThemeImagePolicy` to require actual alpha. Package previews are resolved from fixed logical keys, and local previews reuse the authenticated design-asset route. Publication continues to require `public_ok` for every referenced local asset and copies only a saved revision.
 
 ## Stored contract

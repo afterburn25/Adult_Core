@@ -12,6 +12,8 @@ $controller=(string)file_get_contents($root.'/src/Http/ThemeSlotStudioController
 $admin=(string)file_get_contents($root.'/src/Http/AdminController.php');
 $design=(string)file_get_contents($root.'/src/Http/DesignController.php');
 $script=(string)file_get_contents($root.'/public/assets/theme-slot-editor.js');
+$wizardScript=(string)file_get_contents($root.'/public/assets/theme-creator-wizard.js');
+$batch=(string)file_get_contents($root.'/src/Theme/ThemeCreatorBatch.php');
 $style=(string)file_get_contents($root.'/public/assets/style.css');
 $build=(string)file_get_contents($root.'/scripts/build-release.php');
 $releaseTest=(string)file_get_contents($root.'/tests/release_distribution_tests.php');
@@ -35,6 +37,30 @@ $check(str_contains($controller,'ThemeCreatorOnboarding::progress')
     &&str_contains($controller,"(\$_GET['preview_cutouts']??null)==='without'")
     &&str_contains($controller,'Publication remains a separate confirmed action and never happens automatically.'),
     'guided multi-slot replacement is blueprint-derived with explicit private preview and publication separation');
+$check(str_contains($admin,'/admin/design/theme-slots/creator-wizard?theme=')
+    &&str_contains($controller,"'/admin/design/theme-slots/creator-wizard'")
+    &&str_contains($controller,'FIVE-STEP PRIVATE WORKFLOW')
+    &&str_contains($controller,'Draft revision ')
+    &&str_contains($controller,"\$repository->save(\$themeId,\$candidate,(int)\$state['revision'],\$blueprint)"),
+    'marketplace enters the five-step optimistic wizard and only final confirmation saves the private draft');
+$check(str_contains($batch,'ThemePublicPresentation::creatorRoles()')
+    &&str_contains($batch,'ThemePackageBlueprint::assetCatalog($blueprint,true)')
+    &&str_contains($batch,"str_starts_with(\$key,'demo-'.\$role.'-')")
+    &&str_contains($batch,"Creator image is not part of this private upload batch."),
+    'batch domain is limited to renderer roles and strips preview demos while refusing foreign asset IDs');
+$check(str_contains($controller,"name=\"creator_cutouts[]\"")
+    &&str_contains($controller,'ThemeCreatorBatch::MAX_UPLOADS')
+    &&str_contains($controller,"ThemeImagePolicy::inspect(\$bytes,'creator_cutout'")
+    &&str_contains($controller,"DesignImages(\$this->root,\$pdo)"),
+    'multi-upload retains existing private metadata, alpha and storage controls');
+$check(str_contains($controller,"'upload'")&&str_contains($controller,"'assign'")
+    &&str_contains($controller,"'adjust'")&&str_contains($controller,"'review'")
+    &&str_contains($controller,"'save'")&&str_contains($controller,'confirm_private_save'),
+    'all five wizard transitions are explicit CSRF-protected server actions with final save confirmation');
+$check(str_contains($wizardScript,'data-wizard-adjustment')
+    &&str_contains($wizardScript,'data-wizard-static-preview')
+    &&!str_contains($wizardScript,'innerHTML'),
+    'responsive wizard enhancement uses inert DOM controls and leaves server forms authoritative');
 $onboarding=(string)file_get_contents($root.'/src/Theme/ThemeCreatorOnboarding.php');
 $presentation=(string)file_get_contents($root.'/src/Theme/ThemePublicPresentation.php');
 $check(str_contains($onboarding,'ThemePublicPresentation::creatorRoles()')
@@ -98,9 +124,13 @@ $check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'@media
 $check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'"),
     'full release runtime inventory asserts controller and editor script');
 $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
+    &&str_contains($build,"'src/Theme/ThemeCreatorBatch.php'")
+    &&str_contains($build,"'public/assets/theme-creator-wizard.js'")
     &&str_contains($releaseTest,"'src/Theme/ThemeCreatorOnboarding.php'")
+    &&str_contains($releaseTest,"'src/Theme/ThemeCreatorBatch.php'")
+    &&str_contains($releaseTest,"'public/assets/theme-creator-wizard.js'")
     &&str_contains($upgradeTest,"'src/Theme/ThemeCreatorOnboarding.php'"),
-    'full and upgrade distributions require the creator-onboarding domain helper');
+    'full and upgrade distributions require the creator onboarding and batch wizard runtime');
 $check(str_contains($releaseTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($releaseTest,"'public/assets/theme-slot-editor.js'"),
     'full distribution test asserts slot-editor runtime');
 $check(str_contains($upgradeTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($upgradeTest,"'public/assets/theme-slot-editor.js'"),

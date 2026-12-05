@@ -160,8 +160,8 @@ $check(str_contains($verifiedHtml, 'Verified installed generation')
     && str_contains($verifiedHtml, 'Preview with creator cutouts')
     && str_contains($verifiedHtml, 'Preview backgrounds only')
     && str_contains($verifiedHtml, 'Replace Creator Images')
-    && str_contains($verifiedHtml, 'onboarding=creator-images'),
-    'verified marketplace state exposes bounded preview and creator-image onboarding actions');
+    && str_contains($verifiedHtml, '/admin/design/theme-slots/creator-wizard?theme='),
+    'verified marketplace state exposes bounded preview and five-step creator-image actions');
 $check(str_contains($html, 'Saved Design Studio text, layouts, navigation, palettes and private assets remain'),
     'marketplace explains saved customization preservation');
 

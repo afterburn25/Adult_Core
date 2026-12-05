@@ -1,3 +1,11 @@
+## Beta.12 five-step creator-image batch replacement — development
+
+The Professional Theme marketplace now enters a real server-driven five-step workflow that uploads multiple transparent PNG/WebP creator images, assigns only blueprint-declared public creator slots, adjusts desktop/tablet/mobile transforms and effects, previews every breakpoint, and performs one optimistic private draft save only after final confirmation. Short-lived session state contains no image bytes or authority. Demo cutouts never become candidate sources, and the wizard neither submits nor mutates background assignments, signed package bytes, activation, published snapshots or page state.
+
+Required remaining acceptance: exact-head hosted Linux suites; disposable MySQL and MariaDB installed HTTP; authenticated Chromium desktop/tablet/mobile screenshots; full and upgrade distribution inventory; independent accessibility/security review; real Lite cPanel and Pro VPS exercise; and beta.12 packaging. All ten commercial gates remain open.
+
+---
+
 ## Beta.12 six distinct public Professional Theme systems — development
 
 All six stable Professional Theme IDs now select core-owned, bounded composition catalogs across Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety routes. Each has a distinct navigation, hero, content-card, membership, footer, typography and responsive treatment while retaining the signed environment when no creator cutout is published. The protected sign-in/member renderer accepts only an allowlisted core identity after active-generation verification. Package data cannot introduce credential markup/artwork, templates, CSS, prices or private-media URLs, and demo cutouts remain preview-only.

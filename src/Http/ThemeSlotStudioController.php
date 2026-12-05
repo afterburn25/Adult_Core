@@ -14,6 +14,7 @@ use AdultCore\Package\PackageStore;
 use AdultCore\Theme\ThemeAssets;
 use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemeCustomizationSchema;
+use AdultCore\Theme\ThemeCreatorBatch;
 use AdultCore\Theme\ThemeCreatorOnboarding;
 use AdultCore\Theme\ThemeCustomizations;
 use AdultCore\Theme\ThemeImagePolicy;
@@ -26,6 +27,9 @@ use Throwable;
 /** Private, core-owned editor for m40 theme slot assignments. */
 final class ThemeSlotStudioController
 {
+    private const WIZARD_SESSION_KEY='theme_creator_batch_wizards';
+    private const WIZARD_TTL=1800;
+
     public function __construct(private readonly string $root) {}
 
     /** @param array{id:int,email:string,role:string} $admin */
@@ -38,12 +42,13 @@ final class ThemeSlotStudioController
         }
         $packageAsset=preg_match('#^/admin/design/theme-slots/package-asset/([a-z][a-z0-9_-]{1,95})$#D',$path,$match)===1;
         if ($packageAsset) {$this->packageAsset($match[1],$method);return;}
-        if (!in_array($path,['/admin/design/theme-slots','/admin/design/theme-slots/upload'],true)) {
+        if (!in_array($path,['/admin/design/theme-slots','/admin/design/theme-slots/upload','/admin/design/theme-slots/creator-wizard'],true)) {
             $this->render(404,'Not found','<p>Unknown theme-slot editor route.</p>');return;
         }
         if (($path==='/admin/design/theme-slots/upload'&&$method!=='POST')
+            ||($path==='/admin/design/theme-slots/creator-wizard'&&!in_array($method,['GET','POST'],true))
             ||($path==='/admin/design/theme-slots'&&!in_array($method,['GET','POST'],true))) {
-            header('Allow: '.($path==='/admin/design/theme-slots'?'GET, POST':'POST'));
+            header('Allow: '.($path==='/admin/design/theme-slots/upload'?'POST':'GET, POST'));
             $this->render(405,'Method not allowed','<p>Method not allowed.</p>');return;
         }
         if ($method==='POST'&&!AdminSession::csrfValid($_POST['csrf']??null)) {
@@ -58,6 +63,9 @@ final class ThemeSlotStudioController
             }
             [$edition,$capabilities]=$this->runtime();
             $store=new PackageStore($this->root);
+            if ($path==='/admin/design/theme-slots/creator-wizard') {
+                $this->creatorWizard($pdo,$store,$edition,$capabilities,$method,$admin);return;
+            }
             if ($path==='/admin/design/theme-slots/upload') {
                 $this->uploadCutout($pdo,$store,$edition,$capabilities);return;
             }
@@ -145,6 +153,342 @@ final class ThemeSlotStudioController
             .'&replace_role='.rawurlencode($role).'&replace_index='.$index.'&uploaded_asset='.$asset,true,303);
     }
 
+    /** @param list<string> $capabilities @param array{id:int,email:string,role:string} $admin */
+    private function creatorWizard(PDO $pdo,PackageStore $store,string $edition,array $capabilities,string $method,array $admin):void
+    {
+        $themeId=self::themeId($method==='POST'?($_POST['theme_id']??null):($_GET['theme']??null));
+        $package=$store->previewableThemeGeneration($themeId,$edition,$capabilities);
+        if ($package===null||$package['blueprint']===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
+        $blueprint=$package['blueprint'];$repository=new ThemeCustomizations($pdo);
+        if ($method==='GET') {
+            $token=$_GET['wizard']??null;
+            if ($token===null) {
+                $this->render(200,'Replace Creator Images',$this->wizardStart($themeId,(string)$package['manifest']['name']));return;
+            }
+            $state=$this->wizardState($token,(int)$admin['id'],$themeId,$blueprint,$pdo);
+            $step=self::revision($_GET['step']??'1',1);
+            if ($step>5||$step>(int)$state['highest_step']) throw new RuntimeException('Complete the earlier creator-image wizard steps first.');
+            $this->render(200,'Replace Creator Images',$this->wizardPage($pdo,$themeId,(string)$package['manifest']['name'],$token,$step,$state,$blueprint));
+            return;
+        }
+        $action=$_POST['wizard_action']??null;
+        if (!is_string($action)) throw new RuntimeException('Choose a creator-image wizard action.');
+        if ($action==='start') {
+            $loaded=$repository->load($themeId,$blueprint);
+            $base=ThemeCreatorBatch::withoutDemoAssignments($themeId,$blueprint,$loaded['customization']);
+            $token=bin2hex(random_bytes(16));$now=time();
+            $state=['admin_id'=>(int)$admin['id'],'theme_id'=>$themeId,'revision'=>(int)$loaded['revision'],
+                'created_at'=>$now,'updated_at'=>$now,'highest_step'=>1,'asset_ids'=>[],
+                'base'=>$base,'candidate'=>$base];
+            $this->storeWizard($token,$state);$this->wizardRedirect($themeId,$token,1);return;
+        }
+        $token=$_POST['wizard']??null;
+        $state=$this->wizardState($token,(int)$admin['id'],$themeId,$blueprint,$pdo);
+        if ($action==='cancel') {
+            unset($_SESSION[self::WIZARD_SESSION_KEY][$token]);
+            header('Location: /admin/design/theme-slots?theme='.rawurlencode($themeId),true,303);return;
+        }
+        if ($action==='upload') {
+            $uploads=$this->wizardUploads($_FILES['creator_cutouts']??null);
+            if (count($state['asset_ids'])+count($uploads)>ThemeCreatorBatch::MAX_UPLOADS) throw new RuntimeException('A creator-image batch may contain at most eight uploads.');
+            $public=($_POST['public_use_confirm']??null)==='1';
+            if (!$public&&($_POST['public_use_confirm']??null)!==null) throw new RuntimeException('Invalid public-use confirmation.');
+            foreach ($uploads as $upload) {
+                $inspected=DesignImages::inspect($upload['tmp_name']);
+                if (!in_array($inspected['mime'],['image/png','image/webp'],true)) throw new RuntimeException('Creator cutouts must be transparent PNG or WebP images.');
+                $bytes=file_get_contents($upload['tmp_name']);
+                if (!is_string($bytes)) throw new RuntimeException('Unable to inspect creator cutout bytes.');
+                ThemeImagePolicy::inspect($bytes,'creator_cutout','assets/creator-cutout.'.$inspected['extension']);
+            }
+            $images=new DesignImages($this->root,$pdo);
+            foreach ($uploads as $upload) $state['asset_ids'][]=$images->upload($upload,$public);
+            $state['highest_step']=max(2,(int)$state['highest_step']);$state['updated_at']=time();
+            $this->storeWizard($token,$state);$this->wizardRedirect($themeId,$token,2);return;
+        }
+        if ($action==='assign') {
+            $selections=$_POST['assignments']??null;
+            if (!is_array($selections)||array_is_list($selections)) throw new RuntimeException('Choose creator-image assignments.');
+            $state['candidate']=ThemeCreatorBatch::assign($themeId,$blueprint,$state['base'],$selections,$state['asset_ids']);
+            $this->assertCutoutAssignments($pdo,$state['candidate'],$blueprint);
+            $state['highest_step']=max(3,(int)$state['highest_step']);$state['updated_at']=time();
+            $this->storeWizard($token,$state);$this->wizardRedirect($themeId,$token,3);return;
+        }
+        if ($action==='adjust') {
+            $state['candidate']=$this->wizardCustomizationFromPost($themeId,$blueprint,$state['candidate']);
+            $this->assertCutoutAssignments($pdo,$state['candidate'],$blueprint);
+            $state['highest_step']=max(4,(int)$state['highest_step']);$state['updated_at']=time();
+            $this->storeWizard($token,$state);$this->wizardRedirect($themeId,$token,4);return;
+        }
+        if ($action==='review') {
+            if ((int)$state['highest_step']<4) throw new RuntimeException('Complete responsive creator-image review first.');
+            $state['highest_step']=5;$state['updated_at']=time();$this->storeWizard($token,$state);
+            $this->wizardRedirect($themeId,$token,5);return;
+        }
+        if ($action==='save') {
+            if ((int)$state['highest_step']<5||($_POST['confirm_private_save']??null)!=='1') throw new RuntimeException('Confirm saving this private creator-image draft.');
+            $candidate=ThemeCreatorBatch::withoutDemoAssignments($themeId,$blueprint,$state['candidate']);
+            $this->assertCutoutAssignments($pdo,$candidate,$blueprint);
+            $repository->save($themeId,$candidate,(int)$state['revision'],$blueprint);
+            unset($_SESSION[self::WIZARD_SESSION_KEY][$token]);
+            header('Location: /admin/design/theme-slots?theme='.rawurlencode($themeId).'&result=wizard-saved',true,303);return;
+        }
+        throw new RuntimeException('Unknown creator-image wizard action.');
+    }
+
+    private function wizardStart(string $themeId,string $name):string
+    {
+        $csrf=self::e(AdminSession::csrf());
+        return '<section class="panel creator-wizard-intro"><p class="eyebrow">FIVE-STEP PRIVATE WORKFLOW</p><h2>'.self::e($name).'</h2>'
+            .'<p>Upload several transparent creator cutouts, assign only signed blueprint roles, adjust each breakpoint, preview, then save one optimistic private draft. Demo cutouts are preview-only. Backgrounds, package bytes, activation and publication are not changed.</p>'
+            .'<form method="post" action="/admin/design/theme-slots/creator-wizard" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="theme_id" value="'.self::e($themeId).'"><input type="hidden" name="wizard_action" value="start"><button class="install-button" type="submit">Start private replacement wizard</button></form>'
+            .'<p><a href="/admin/design/theme-slots?theme='.rawurlencode($themeId).'">Return to Theme image slots</a></p></section>';
+    }
+
+    /** @param array<string,mixed> $state @param array<string,mixed> $blueprint */
+    private function wizardPage(PDO $pdo,string $themeId,string $name,string $token,int $step,array $state,array $blueprint):string
+    {
+        $csrf=self::e(AdminSession::csrf());$tokenEsc=self::e($token);$themeEsc=self::e($themeId);
+        $labels=['Upload images','Assign slots','Adjust devices','Preview','Save draft'];
+        $html='<section class="panel creator-wizard" data-creator-wizard><p class="eyebrow">FIVE-STEP PRIVATE WORKFLOW</p><div class="creator-wizard-heading"><div><h2>'.self::e($name).'</h2><p>Draft revision '.(int)$state['revision'].' remains unchanged until step 5.</p></div><a href="/admin/design/theme-slots?theme='.rawurlencode($themeId).'">Exit to slot editor</a></div><ol class="creator-wizard-progress" aria-label="Creator image replacement progress">';
+        foreach ($labels as $index=>$label) {
+            $number=$index+1;$class=$number===$step?' is-current':($number<$step?' is-complete':'');
+            $html.='<li class="'.$class.'"'.($number===$step?' aria-current="step"':'').'><span>'.$number.'</span>'.self::e($label).'</li>';
+        }
+        $html.='</ol>';
+        $hidden='<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="theme_id" value="'.$themeEsc.'"><input type="hidden" name="wizard" value="'.$tokenEsc.'">';
+        if ($step===1) {
+            $html.='<h3>1. Upload creator images</h3><p>Select up to '.ThemeCreatorBatch::MAX_UPLOADS.' transparent PNG/WebP cutouts. Files are retained in private DesignImages storage; this step does not write a theme draft.</p>'
+                .'<form method="post" action="/admin/design/theme-slots/creator-wizard" enctype="multipart/form-data" class="install-form" data-wizard-upload>'.$hidden.'<input type="hidden" name="wizard_action" value="upload">'
+                .'<label>Transparent creator images <input name="creator_cutouts[]" type="file" accept="image/png,image/webp" multiple required></label>'
+                .'<label><input type="checkbox" name="public_use_confirm" value="1"> Mark every image in this batch as non-explicit, rights-cleared and eligible for a future separately confirmed publication. Leave unchecked for private preview.</label>'
+                .'<button class="install-button" type="submit">Upload batch and continue</button></form>';
+        } elseif ($step===2) {
+            $rows=$this->wizardAssetRows($pdo,$state['asset_ids']);
+            $html.='<h3>2. Assign uploaded images</h3><p>Only creator roles declared by the freshly verified signed blueprint are available. One upload may be reused; signed backgrounds are not listed.</p><form method="post" action="/admin/design/theme-slots/creator-wizard" class="install-form">'.$hidden.'<input type="hidden" name="wizard_action" value="assign"><div class="creator-wizard-assignments">';
+            foreach (ThemeCreatorBatch::positions($blueprint,$state['base'],count($rows)) as $position) {
+                $current=$state['base']['slots'][$position['role']][$position['index']]['source']??null;
+                $description=is_array($current)?(($current['kind']??null)==='design'?'uploaded image #'.(int)$current['asset_id']:'signed package image'):'no existing assignment';
+                $nameField='assignments['.$position['role'].']['.$position['index'].']';
+                $html.='<label>'.self::e($position['label']).'<small>Current: '.self::e($description).'</small><select name="'.$nameField.'" required><option value="keep">Keep current assignment</option><option value="none">No creator image</option>';
+                foreach ($rows as $asset) $html.='<option value="design:'.(int)$asset['id'].'">Batch image #'.(int)$asset['id'].((int)$asset['public_ok']===1?' — public-safe':' — private preview').'</option>';
+                $html.='</select></label>';
+            }
+            $html.='</div><button class="install-button" type="submit">Apply assignments and continue</button></form>';
+        } elseif ($step===3) {
+            $assignments=$this->wizardCreatorAssignments($blueprint,$state['candidate']);
+            $html.='<h3>3. Adjust desktop, tablet and mobile</h3><p>Replacement keeps the prior transform and effects. Numeric fields are the authoritative no-JavaScript controls.</p><form method="post" action="/admin/design/theme-slots/creator-wizard" class="install-form">'.$hidden.'<input type="hidden" name="wizard_action" value="adjust"><div class="creator-wizard-adjustments">';
+            if ($assignments===[]) $html.='<p>No creator images are assigned. Continue to verify the background-only result.</p>';
+            foreach ($assignments as $item) $html.=$this->wizardAdjustmentCard($themeId,$blueprint,$item['role'],$item['index'],$item['assignment']);
+            $html.='</div><button class="install-button" type="submit">Save adjustments in this wizard and preview</button></form>';
+        } elseif ($step===4) {
+            $assignments=$this->wizardCreatorAssignments($blueprint,$state['candidate']);
+            $html.='<h3>4. Preview all responsive placements</h3><p>This authenticated preview reads only the in-session candidate. It does not save, publish or activate a theme.</p><div class="creator-wizard-preview-grid">';
+            if ($assignments===[]) $html.='<p>No creator cutouts will be assigned; signed environment artwork remains intact.</p>';
+            foreach ($assignments as $item) $html.=$this->wizardPreviewCards($themeId,$blueprint,$item['role'],$item['index'],$item['assignment']);
+            $html.='</div><form method="post" action="/admin/design/theme-slots/creator-wizard" class="install-form">'.$hidden.'<input type="hidden" name="wizard_action" value="review"><button class="install-button" type="submit">Review final private draft</button></form>';
+        } else {
+            $assignments=$this->wizardCreatorAssignments($blueprint,$state['candidate']);
+            $html.='<h3>5. Save one private draft</h3><p>This is the only step that writes m40 customization state. It uses optimistic revision '.(int)$state['revision'].' and never changes the published snapshot, active theme or page publication.</p><ul class="creator-wizard-review">';
+            if ($assignments===[]) $html.='<li>Background-only creator presentation; no cutouts assigned.</li>';
+            foreach ($assignments as $item) {
+                $source=$item['assignment']['source'];
+                $html.='<li><strong>'.self::e(self::label($item['role'])).'</strong> — '.(($source['kind']??null)==='design'?'uploaded image #'.(int)$source['asset_id']:'existing signed package image').'</li>';
+            }
+            $html.='</ul><form method="post" action="/admin/design/theme-slots/creator-wizard" class="install-form">'.$hidden.'<input type="hidden" name="wizard_action" value="save"><label><input type="checkbox" name="confirm_private_save" value="1" required> Save these creator assignments as one new private draft revision. Do not publish or activate anything.</label><button class="install-button" type="submit">Save private creator-image draft</button></form>';
+        }
+        $html.='<form method="post" action="/admin/design/theme-slots/creator-wizard" class="install-form creator-wizard-cancel">'.$hidden.'<input type="hidden" name="wizard_action" value="cancel"><button class="button-secondary" type="submit">Cancel wizard</button></form></section><script defer src="/assets/theme-creator-wizard.js"></script>';
+        return $html;
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function wizardUploads(mixed $files):array
+    {
+        if (!is_array($files)||!is_array($files['name']??null)||!is_array($files['type']??null)
+            ||!is_array($files['tmp_name']??null)||!is_array($files['error']??null)||!is_array($files['size']??null)) {
+            throw new RuntimeException('Select one or more transparent PNG or WebP uploads.');
+        }
+        $count=count($files['name']);
+        if ($count<1||$count>ThemeCreatorBatch::MAX_UPLOADS
+            ||count($files['type'])!==$count||count($files['tmp_name'])!==$count
+            ||count($files['error'])!==$count||count($files['size'])!==$count) {
+            throw new RuntimeException('Select between one and eight creator images.');
+        }
+        $result=[];
+        for ($index=0;$index<$count;++$index) {
+            $upload=['name'=>$files['name'][$index]??null,'type'=>$files['type'][$index]??null,
+                'tmp_name'=>$files['tmp_name'][$index]??null,'error'=>$files['error'][$index]??null,
+                'size'=>$files['size'][$index]??null];
+            if (!is_string($upload['name'])||!is_string($upload['type'])||!is_string($upload['tmp_name'])
+                ||!is_int($upload['error'])||!is_int($upload['size'])||$upload['error']!==UPLOAD_ERR_OK
+                ||!is_uploaded_file($upload['tmp_name'])) {
+                throw new RuntimeException('Every creator image must be a valid completed upload.');
+            }
+            $result[]=$upload;
+        }
+        return $result;
+    }
+
+    /** @param list<int> $ids @return list<array<string,mixed>> */
+    private function wizardAssetRows(PDO $pdo,array $ids):array
+    {
+        $repository=new DesignRepository($pdo);$result=[];$seen=[];
+        foreach ($ids as $id) {
+            if (!is_int($id)||$id<1||isset($seen[$id])) throw new RuntimeException('Private creator-image batch state is invalid.');
+            $row=$repository->asset($id);
+            if (!is_array($row)) throw new RuntimeException('A private creator image is no longer available.');
+            $this->assertDesignCutout($row);$result[]=$row;$seen[$id]=true;
+        }
+        return $result;
+    }
+
+    /** @param array<string,mixed> $blueprint @param array<string,mixed> $customization
+     * @return list<array{role:string,index:int,assignment:array<string,mixed>}>
+     */
+    private function wizardCreatorAssignments(array $blueprint,array $customization):array
+    {
+        $result=[];
+        foreach (ThemeCreatorBatch::slots($blueprint) as $role=>$slot) {
+            foreach (($customization['slots'][$role]??[]) as $index=>$assignment) {
+                if (is_array($assignment)) $result[]=['role'=>$role,'index'=>(int)$index,'assignment'=>$assignment];
+            }
+        }
+        return $result;
+    }
+
+    /** @param array<string,mixed> $blueprint @param array<string,mixed> $candidate @return array<string,mixed> */
+    private function wizardCustomizationFromPost(string $themeId,array $blueprint,array $candidate):array
+    {
+        $posted=$_POST['cutouts']??null;$assignments=$this->wizardCreatorAssignments($blueprint,$candidate);
+        if (!is_array($posted)||array_is_list($posted)) {
+            if ($assignments===[]&&$posted===null) return $candidate;
+            throw new RuntimeException('Invalid responsive creator-image form.');
+        }
+        $expected=[];
+        foreach ($assignments as $item) $expected[$item['role']][$item['index']]=true;
+        foreach ($posted as $role=>$items) {
+            if (!is_string($role)||!isset($expected[$role])||!is_array($items)) throw new RuntimeException('Unknown responsive creator slot.');
+            foreach ($items as $index=>$item) if (!isset($expected[$role][(int)$index])||!is_array($item)) throw new RuntimeException('Unknown responsive creator slot.');
+        }
+        foreach ($assignments as $item) {
+            $role=$item['role'];$index=$item['index'];$values=$posted[$role][$index]??null;
+            if (!is_array($values)||array_is_list($values)) throw new RuntimeException('Complete every responsive creator-image control.');
+            $responsive=[];
+            foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
+                $responsive[$breakpoint]=[
+                    'x'=>self::postedInt($values,$breakpoint.'_x'),'y'=>self::postedInt($values,$breakpoint.'_y'),
+                    'scale'=>self::postedInt($values,$breakpoint.'_scale'),'layer'=>self::postedInt($values,$breakpoint.'_layer'),
+                    'alignment'=>self::postedEnum($values,$breakpoint.'_alignment',['start','center','end']),
+                    'visible'=>self::postedEnum($values,$breakpoint.'_visible',['0','1'])==='1',
+                ];
+            }
+            $candidate['slots'][$role][$index]=['source'=>$item['assignment']['source'],'responsive'=>$responsive,'effects'=>[
+                'opacity'=>self::postedInt($values,'opacity'),'brightness'=>self::postedInt($values,'brightness'),
+                'contrast'=>self::postedInt($values,'contrast'),'shadow'=>self::postedEnum($values,'shadow',['none','soft','strong']),
+                'glow'=>self::postedEnum($values,'glow',['none','soft','strong']),
+                'outline'=>self::postedEnum($values,'outline',['none','light','dark','accent']),
+                'soft_fade'=>self::postedEnum($values,'soft_fade',['none','soft','strong']),
+            ]];
+        }
+        return ThemeCustomization::decode($candidate,$themeId,$blueprint);
+    }
+
+    /** @param array<string,mixed> $blueprint @param array<string,mixed> $assignment */
+    private function wizardAdjustmentCard(string $themeId,array $blueprint,string $role,int $index,array $assignment):string
+    {
+        $base='cutouts['.$role.']['.$index.']';$id='wizard-'.str_replace('_','-',$role).'-'.$index;
+        $preview=$this->wizardPreviewUrl($themeId,$blueprint,$role,$assignment);
+        $html='<article class="creator-wizard-card" data-wizard-adjustment><header><div><span class="theme-slot-kind">Creator cutout</span><h4>'.self::e(self::label($role)).'</h4></div><label>Live preview device<select data-wizard-device><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label></header>'
+            .'<div class="theme-slot-thumb" data-wizard-stage><img src="'.self::e($preview).'" alt="Private creator image preview" data-wizard-image></div><div class="theme-breakpoint-grid">';
+        foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
+            $transform=$assignment['responsive'][$breakpoint];$prefix=$base.'['.$breakpoint.'_';
+            $html.='<fieldset data-wizard-breakpoint="'.$breakpoint.'"><legend>'.ucfirst($breakpoint).'</legend>'
+                .$this->number($prefix.'x]',$id.'-'.$breakpoint.'-x','Horizontal X',(int)$transform['x'],-100,200)
+                .$this->number($prefix.'y]',$id.'-'.$breakpoint.'-y','Vertical Y',(int)$transform['y'],-100,200)
+                .$this->number($prefix.'scale]',$id.'-'.$breakpoint.'-scale','Scale %',(int)$transform['scale'],10,300)
+                .$this->number($prefix.'layer]',$id.'-'.$breakpoint.'-layer','Layer',(int)$transform['layer'],-100,100)
+                .'<label>Alignment<select name="'.$prefix.'alignment]">';
+            foreach (['start','center','end'] as $alignment) $html.='<option value="'.$alignment.'"'.($transform['alignment']===$alignment?' selected':'').'>'.ucfirst($alignment).'</option>';
+            $html.='</select></label><label>Visibility<select name="'.$prefix.'visible]"><option value="1"'.($transform['visible']?' selected':'').'>Visible</option><option value="0"'.(!$transform['visible']?' selected':'').'>Hidden</option></select></label></fieldset>';
+        }
+        $effects=$assignment['effects'];$html.='</div><details><summary>Image effects</summary><div class="theme-effects-grid">'
+            .$this->number($base.'[opacity]',$id.'-opacity','Opacity %',(int)$effects['opacity'],0,100)
+            .$this->number($base.'[brightness]',$id.'-brightness','Brightness %',(int)$effects['brightness'],0,200)
+            .$this->number($base.'[contrast]',$id.'-contrast','Contrast %',(int)$effects['contrast'],0,200);
+        foreach (['shadow'=>['none','soft','strong'],'glow'=>['none','soft','strong'],'outline'=>['none','light','dark','accent'],'soft_fade'=>['none','soft','strong']] as $field=>$options) {
+            $html.='<label>'.self::label($field).'<select name="'.$base.'['.$field.']">';
+            foreach ($options as $option) $html.='<option value="'.$option.'"'.($effects[$field]===$option?' selected':'').'>'.ucfirst($option).'</option>';
+            $html.='</select></label>';
+        }
+        return $html.'</div></details></article>';
+    }
+
+    /** @param array<string,mixed> $blueprint @param array<string,mixed> $assignment */
+    private function wizardPreviewCards(string $themeId,array $blueprint,string $role,int $index,array $assignment):string
+    {
+        $url=$this->wizardPreviewUrl($themeId,$blueprint,$role,$assignment);
+        $html='<section class="creator-wizard-preview-set"><h4>'.self::e(self::label($role)).'</h4><div>';
+        foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
+            $transform=$assignment['responsive'][$breakpoint];$effects=$assignment['effects'];
+            $html.='<article class="creator-wizard-device-preview" data-wizard-static-preview data-x="'.(int)$transform['x'].'" data-y="'.(int)$transform['y'].'" data-scale="'.(int)$transform['scale'].'" data-visible="'.($transform['visible']?'1':'0').'" data-opacity="'.(int)$effects['opacity'].'" data-brightness="'.(int)$effects['brightness'].'" data-contrast="'.(int)$effects['contrast'].'"><h5>'.ucfirst($breakpoint).'</h5><div class="theme-slot-thumb"><img src="'.self::e($url).'" alt="'.self::e(self::label($role).' '.$breakpoint.' preview').'" data-wizard-image></div><dl><div><dt>X / Y</dt><dd>'.(int)$transform['x'].' / '.(int)$transform['y'].'</dd></div><div><dt>Scale</dt><dd>'.(int)$transform['scale'].'%</dd></div><div><dt>Layer</dt><dd>'.(int)$transform['layer'].'</dd></div><div><dt>Visibility</dt><dd>'.($transform['visible']?'Visible':'Hidden').'</dd></div></dl></article>';
+        }
+        return $html.'</div></section>';
+    }
+
+    /** @param array<string,mixed> $blueprint @param array<string,mixed> $assignment */
+    private function wizardPreviewUrl(string $themeId,array $blueprint,string $role,array $assignment):string
+    {
+        $source=$assignment['source']??[];
+        if (($source['kind']??null)==='design') return '/admin/design/asset/'.(int)$source['asset_id'];
+        if (($source['kind']??null)==='package'&&is_string($source['asset']??null)) {
+            $slot=$this->slotMap($blueprint)[$role]??null;
+            foreach (($slot['package_assets']??[]) as $asset) {
+                if ($asset['path']===$source['asset']&&!str_starts_with($asset['key'],'demo-')) {
+                    return '/admin/design/theme-slots/package-asset/'.rawurlencode($asset['key']).'?theme='.rawurlencode($themeId);
+                }
+            }
+        }
+        throw new RuntimeException('Creator image preview is unavailable.');
+    }
+
+    /** @param array<string,mixed> $blueprint @return array<string,mixed> */
+    private function wizardState(mixed $token,int $adminId,string $themeId,array $blueprint,PDO $pdo):array
+    {
+        if (!is_string($token)||preg_match('/^[a-f0-9]{32}$/D',$token)!==1) throw new RuntimeException('Creator-image wizard session is invalid.');
+        $state=$_SESSION[self::WIZARD_SESSION_KEY][$token]??null;$now=time();
+        if (!is_array($state)||($state['admin_id']??null)!==$adminId||($state['theme_id']??null)!==$themeId
+            ||!is_int($state['revision']??null)||$state['revision']<0||!is_int($state['created_at']??null)
+            ||!is_int($state['updated_at']??null)||$state['created_at']>$now||$state['updated_at']>$now
+            ||$now-$state['updated_at']>self::WIZARD_TTL||!is_int($state['highest_step']??null)
+            ||$state['highest_step']<1||$state['highest_step']>5||!is_array($state['asset_ids']??null)
+            ||count($state['asset_ids'])>ThemeCreatorBatch::MAX_UPLOADS||!is_array($state['base']??null)||!is_array($state['candidate']??null)) {
+            unset($_SESSION[self::WIZARD_SESSION_KEY][$token]);
+            throw new RuntimeException('Creator-image wizard expired or is invalid. Start again.');
+        }
+        $state['base']=ThemeCreatorBatch::withoutDemoAssignments($themeId,$blueprint,$state['base']);
+        $state['candidate']=ThemeCreatorBatch::withoutDemoAssignments($themeId,$blueprint,$state['candidate']);
+        $this->wizardAssetRows($pdo,$state['asset_ids']);
+        return $state;
+    }
+
+    /** @param array<string,mixed> $state */
+    private function storeWizard(string $token,array $state):void
+    {
+        $now=time();$all=$_SESSION[self::WIZARD_SESSION_KEY]??[];
+        if (!is_array($all)) $all=[];
+        foreach ($all as $key=>$candidate) {
+            if (!is_string($key)||!is_array($candidate)||!is_int($candidate['updated_at']??null)
+                ||$candidate['updated_at']>$now||$now-$candidate['updated_at']>self::WIZARD_TTL) unset($all[$key]);
+        }
+        $all[$token]=$state;
+        uasort($all,static fn(array $a,array $b):int=>($b['updated_at']??0)<=>($a['updated_at']??0));
+        $_SESSION[self::WIZARD_SESSION_KEY]=array_slice($all,0,3,true);
+    }
+
+    private function wizardRedirect(string $themeId,string $token,int $step):void
+    {
+        header('Location: /admin/design/theme-slots/creator-wizard?theme='.rawurlencode($themeId).'&wizard='.rawurlencode($token).'&step='.$step,true,303);
+    }
+
     /** @param list<string> $capabilities */
     private function page(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
@@ -178,6 +522,7 @@ final class ThemeSlotStudioController
         $result=$_GET['result']??null;
         $notice=match($result){
             'saved'=>'Private theme customization draft saved.',
+            'wizard-saved'=>'Creator-image batch saved as one new private draft. The published snapshot, active theme and pages were not changed.',
             'restored'=>'Earlier customization restored as a new private draft.',
             'published'=>'Saved customization snapshot published for the bounded public presentation. Theme activation and page publication remain separate.',
             'unpublished'=>'Published customization snapshot removed; the private draft remains.',
@@ -360,7 +705,8 @@ final class ThemeSlotStudioController
         $progress=ThemeCreatorOnboarding::progress($blueprint,$customization);
         $html='<section class="panel theme-creator-onboarding" aria-labelledby="creator-onboarding-title"><p class="eyebrow">GUIDED SETUP</p><h2 id="creator-onboarding-title">Replace Creator Images</h2>'
             .'<p>Work through each verified creator slot used by the bounded public presentation without changing the signed environment artwork. Demo cutouts are authenticated previews only and never become a public default.</p>'
-            .'<ol class="theme-onboarding-steps"><li><strong>Choose a slot</strong><span>Only blueprint-declared creator layers are listed.</span></li><li><strong>Upload and position</strong><span>Use a transparent PNG/WebP, then adjust responsive controls.</span></li><li><strong>Save the private draft</strong><span>Publication remains a separate confirmed action and never happens automatically.</span></li></ol>'
+            .'<p><a class="install-button" href="/admin/design/theme-slots/creator-wizard?theme='.rawurlencode($themeId).'">Open five-step batch replacement wizard</a></p>'
+            .'<ol class="theme-onboarding-steps"><li><strong>Upload a batch</strong><span>Add several transparent PNG/WebP cutouts without saving the draft.</span></li><li><strong>Assign signed slots</strong><span>Only blueprint-declared creator layers are listed.</span></li><li><strong>Adjust every device</strong><span>Review desktop, tablet and mobile placement.</span></li><li><strong>Preview</strong><span>Verify all responsive positions without publication.</span></li><li><strong>Save once</strong><span>One optimistic private draft is written only at the final step. Publication remains a separate confirmed action and never happens automatically.</span></li></ol>'
             .'<p><strong>'.$progress['replaced'].' of '.$progress['total'].'</strong> creator slots currently use uploaded images.</p><div class="theme-onboarding-slots">';
         foreach ($progress['slots'] as $slot) {
             $anchor='slot-'.str_replace('_','-',$slot['role']).'-'.$slot['index'];

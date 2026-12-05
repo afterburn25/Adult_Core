@@ -948,7 +948,7 @@ final class AdminController
                 . ($customizable
                     ? '<a href="/admin/design/theme-slots?theme='.rawurlencode($id).'&amp;onboarding=creator-images&amp;preview_cutouts=with">Preview with creator cutouts</a>'
                         .'<a href="/admin/design/theme-slots?theme='.rawurlencode($id).'&amp;onboarding=creator-images&amp;preview_cutouts=without">Preview backgrounds only</a>'
-                        .'<a class="install-button" href="/admin/design/theme-slots?theme='.rawurlencode($id).'&amp;onboarding=creator-images">Replace Creator Images</a>'
+                        .'<a class="install-button" href="/admin/design/theme-slots/creator-wizard?theme='.rawurlencode($id).'">Replace Creator Images</a>'
                     : ($state === 'available'
                     ? '<a href="#package-install">Install a publisher-signed ZIP</a>'
                     : '<a href="#package-catalog">Open signed activation &amp; rollback controls</a>'))

@@ -1,3 +1,11 @@
+## Five-step creator-image batch replacement — beta.12 development
+
+Verified installed Professional Themes now offer a real five-step **Replace Creator Images** wizard. An authenticated administrator can upload up to eight transparent PNG/WebP cutouts through the existing private DesignImages custody, assign only the signed blueprint's public creator roles, retain or adjust bounded desktop/tablet/mobile transforms and effects, preview every breakpoint, and save exactly one optimistic private draft at the final confirmed step. Steps 1–4 do not write m40 customization state.
+
+Wizard state is short-lived and server-side. Preview-only demo cutouts are removed from the candidate and never persist or publish; background assignments and package bytes are never submitted by the wizard. Saving does not activate a theme, publish the customization snapshot or publish a page. Disposable installed MySQL/MariaDB HTTP and Chromium coverage provides implementation evidence only; real hosting, accessibility, independent security, signed theme distribution and all commercial gates remain open.
+
+---
+
 ## Six core-owned Professional Theme compositions — beta.12 development
 
 The six stable theme IDs now select distinct core-owned public component systems rather than sharing one marketing shell. Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema each have fixed navigation, hero, content-card, membership, footer, typography and responsive vocabularies across Home, Galleries, Videos, About, Updates, Membership, Contact and the shared legal/safety presentation. Published page text remains owner-controlled and escaped; packages still supply only signed inert blueprint/asset data. Privacy, terms, support, legal-safety and report-content page slugs map to the signed legal/safety role. Sign-in and authenticated member pages retain the protected core shell and may consume only the freshly verified stable theme ID to select fixed core chrome; package CSS, artwork, customization, labels and templates never enter those credential surfaces.

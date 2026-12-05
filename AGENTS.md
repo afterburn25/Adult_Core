@@ -1,3 +1,9 @@
+## Current beta.12 five-step creator-image batch wizard boundary — 2026-12-05
+
+The installed `/admin/design/theme-slots/creator-wizard` flow may upload at most eight transparent PNG/WebP images through DesignImages, assign only freshly verified blueprint creator roles consumed by `ThemePublicPresentation`, adjust bounded desktop/tablet/mobile values, preview, and save one optimistic private draft only at final confirmation. Keep its session state short-lived, admin-bound and inert; recheck signed generation and local bytes on every request. Preview demos must be stripped, backgrounds and package bytes must pass through unchanged, and no wizard action may activate, publish, delete bytes or change pages. Steps 1–4 must not write m40. Preserve installed MySQL/MariaDB/HTTP/Chromium/package/upgrade evidence. All ten gates remain open.
+
+---
+
 ## Current beta.10 scheduled-publication boundary — 2026-12-04
 
 Scheduled publication is private intent, never approval. Preserve owner/administrator `content.publish` plus CSRF for schedule/cancel/manual execution, optimistic schedule revisions, UTC bounded times, finite batches, token-bound crash recovery and generic failure codes. Every due attempt must invoke the existing `ModerationRepository::publishDraft()` and Pro video eligibility authority so active actor, creator plan, title, tier, scans, human review, gallery presentation, reports, takedowns, exact performer consent scopes and authenticated video binding are revalidated at execution. Restricted moderators remain read-only. Keep m41 append-only after m40 with complete forward/rollback verification and exact encrypted backup recovery. Lite may use bounded cPanel cron without a daemon; do not claim real-host supervisor, provider or gate acceptance. All ten gates remain open.

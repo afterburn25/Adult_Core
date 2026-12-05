@@ -1,3 +1,11 @@
+## Beta.12 five-step creator-image batch wizard handoff — 2026-12-05
+
+Branch `feat/beta12-theme-batch-wizard` is rebased on merged main `c5511aaaf701c103436108f80bf9d5df1492285f`. `/admin/design/theme-slots/creator-wizard` is a core-owned, session-bounded five-step workflow: batch upload, signed-role assignment, responsive adjustment, private preview and one final optimistic m40 draft save. Uploads reuse DesignImages metadata/private-storage checks plus actual-alpha validation. Only creator roles shared with `ThemePublicPresentation` are available; preview-only demo sources are stripped, and background/package assignments are copied through unchanged.
+
+The session retains IDs and inert canonical customization only, expires after 30 minutes and is limited to three recent wizard instances. Every request re-verifies the installed signed generation and every local asset. Steps 1–4 do not mutate the draft; step 5 saves once against the revision captured at start. No action publishes a customization, activates a package, publishes a page or deletes bytes. The browser fixture uses a visible 16×16 RGBA cutout and verifies decoded transparent/opaque pixels plus nonzero six-pane composition bounds. Exact-head hosted MySQL/MariaDB/HTTP/Chromium/package/upgrade evidence, review and merge remain required. No gate is closed.
+
+---
+
 ## Beta.12 six-theme composition handoff — 2026-12-05
 
 - Branch `feat/beta12-theme-compositions` is based on merged main `9c0b8842c9cde1fe94a5a695765be0395be44c00`, preserving the m41 schedule, bounded public renderer, disabled promotion-draft inventories and verified theme marketplace onboarding.
