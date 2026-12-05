@@ -25,6 +25,7 @@ class SectionArtParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.sections = {}
+        self.section_sources = {}
         self.global_roles = []
         self._section = None
         self._section_depth = 0
@@ -41,11 +42,13 @@ class SectionArtParser(HTMLParser):
             self._section = values['data-theme-section-art']
             self._section_depth = 1
             self.sections[self._section] = []
+            self.section_sources[self._section] = []
         elif self._section_depth and tag == 'div':
             self._section_depth += 1
         if tag == 'img' and 'data-theme-role' in values:
             if self._section is not None:
                 self.sections[self._section].append(values['data-theme-role'])
+                self.section_sources[self._section].append(values.get('src', ''))
             elif self._global_depth:
                 self.global_roles.append(values['data-theme-role'])
 
@@ -748,13 +751,29 @@ def exercise_packages(root, port, opener, req, ensure):
                 ]}),
                 text=True, cwd=root, timeout=180, check=True)
 
+        code, pre_revocation_about = req('/p/about')
+        pre_parser = SectionArtParser()
+        pre_parser.feed(pre_revocation_about)
+        ensure('Installed revocation proof starts from the exact published about cutout binding',
+               code == 200
+               and pre_parser.sections == {'lead': ['about_cutout']}
+               and pre_parser.section_sources == {
+                   'lead': [f'/theme-public-asset/about_cutout/{asset_id}']}
+               and pre_parser.global_roles == [])
         subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
                         str(asset_id), '0'], cwd=root, timeout=20, check=True,
                        capture_output=True)
         code, revoked_about = req('/p/about')
+        revoked_parser = SectionArtParser()
+        revoked_parser.feed(revoked_about)
         ensure('Installed public_ok revocation removes local section art on a fresh page request',
-               code == 200 and f'/theme-public-asset/about_cutout/{asset_id}' not in revoked_about
-               and 'src="/theme-asset/section_backgrounds"' in revoked_about)
+               code == 200
+               and 'data-theme-section="lead"' in revoked_about
+               and 'data-theme-asset-key="about_cutout"' in revoked_about
+               and revoked_parser.sections == {}
+               and revoked_parser.section_sources == {}
+               and revoked_parser.global_roles == []
+               and f'/theme-public-asset/about_cutout/{asset_id}' not in revoked_about)
         code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
         ensure('Installed public_ok revocation immediately refuses exact-role byte re-request', code == 404)
         subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
