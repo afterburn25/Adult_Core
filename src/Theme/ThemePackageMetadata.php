@@ -14,6 +14,7 @@ use RuntimeException;
  */
 final class ThemePackageMetadata
 {
+    private const PREVIEW_VARIANTS = ['desktop', 'tablet', 'mobile', 'backgrounds_only'];
     private const DESKTOP_LAYOUTS = [
         'editorial-split', 'neon-stage', 'cinema-panel',
         'playful-grid', 'gallery-grid', 'asymmetric-console',
@@ -24,7 +25,7 @@ final class ThemePackageMetadata
     ];
 
     /** @param array<string,mixed> $manifest
-     * @return null|array{description:string,access:string,desktop_layout:string,mobile_layout:string,palette:list<string>,features:list<string>}
+     * @return null|array{description:string,access:string,desktop_layout:string,mobile_layout:string,palette:list<string>,features:list<string>,previews?:array<string,array{path:string,sha256:string}>}
      */
     public static function fromManifest(array $manifest): ?array
     {
@@ -37,6 +38,7 @@ final class ThemePackageMetadata
         }
         $keys = array_keys($metadata);
         $expected = ['access', 'description', 'desktop_layout', 'features', 'mobile_layout', 'palette'];
+        if (array_key_exists('previews', $metadata)) $expected[] = 'previews';
         sort($keys, SORT_STRING);
         if ($keys !== $expected) {
             throw new RuntimeException('Invalid signed theme catalog metadata.');
@@ -70,10 +72,86 @@ final class ThemePackageMetadata
                 throw new RuntimeException('Invalid signed theme catalog feature.');
             }
         }
-        return [
+        $result = [
             'description' => trim($description), 'access' => $access,
             'desktop_layout' => $desktop, 'mobile_layout' => $mobile,
             'palette' => array_values($palette), 'features' => array_values($features),
         ];
+        if (array_key_exists('previews', $metadata)) {
+            $result['previews'] = self::previews($metadata['previews']);
+        }
+        return $result;
+    }
+
+    /**
+     * Recheck the signed descriptor binding and decoded image policy after all
+     * exact package bytes have passed the manifest hash verification.
+     *
+     * @param array<string,mixed> $manifest
+     * @param array<string,string> $files
+     */
+    public static function validatePackage(array $manifest, array $files): void
+    {
+        $metadata = self::fromManifest($manifest);
+        $previews = $metadata['previews'] ?? null;
+        if (!is_array($previews)) return;
+        $descriptors = [];
+        foreach (($manifest['files'] ?? []) as $file) {
+            if (is_array($file) && is_string($file['path'] ?? null) && is_string($file['sha256'] ?? null)) {
+                $descriptors[$file['path']] = $file['sha256'];
+            }
+        }
+        foreach ($previews as $reference) {
+            $path = $reference['path'];
+            $bytes = $files[$path] ?? null;
+            if (!is_string($bytes) || !isset($descriptors[$path])
+                || !hash_equals($reference['sha256'], $descriptors[$path])
+                || !hash_equals($reference['sha256'], hash('sha256', $bytes))) {
+                throw new RuntimeException('Signed theme preview does not match its package file descriptor.');
+            }
+            ThemeImagePolicy::inspect($bytes, 'background', $path);
+        }
+    }
+
+    /** @param array<string,mixed> $manifest @return null|array{path:string,sha256:string} */
+    public static function previewReference(array $manifest, string $variant): ?array
+    {
+        if (!in_array($variant, self::PREVIEW_VARIANTS, true)) return null;
+        $metadata = self::fromManifest($manifest);
+        $reference = $metadata['previews'][$variant] ?? null;
+        return is_array($reference) ? $reference : null;
+    }
+
+    /** @return array<string,array{path:string,sha256:string}> */
+    private static function previews(mixed $value): array
+    {
+        if (!is_array($value) || array_is_list($value)) {
+            throw new RuntimeException('Signed theme previews are invalid.');
+        }
+        $keys = array_keys($value);
+        sort($keys, SORT_STRING);
+        $expected = self::PREVIEW_VARIANTS;
+        sort($expected, SORT_STRING);
+        if ($keys !== $expected) throw new RuntimeException('Signed theme previews must declare every fixed viewport.');
+        $normalized = [];
+        $seen = [];
+        foreach (self::PREVIEW_VARIANTS as $variant) {
+            $reference = $value[$variant] ?? null;
+            if (!is_array($reference) || array_is_list($reference)) {
+                throw new RuntimeException('Invalid signed theme preview reference.');
+            }
+            $referenceKeys = array_keys($reference);
+            sort($referenceKeys, SORT_STRING);
+            if ($referenceKeys !== ['path', 'sha256']) throw new RuntimeException('Invalid signed theme preview reference.');
+            $path = $reference['path'] ?? null;
+            $sha256 = $reference['sha256'] ?? null;
+            if (!is_string($path) || preg_match('#^assets/previews/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp)$#iD', $path) !== 1
+                || !is_string($sha256) || preg_match('/^[a-f0-9]{64}$/D', $sha256) !== 1 || isset($seen[$path])) {
+                throw new RuntimeException('Invalid or duplicate signed theme preview asset.');
+            }
+            $seen[$path] = true;
+            $normalized[$variant] = ['path' => $path, 'sha256' => $sha256];
+        }
+        return $normalized;
     }
 }

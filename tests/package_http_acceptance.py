@@ -300,7 +300,8 @@ def exercise_packages(root, port, opener, req, ensure):
 
         def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
                             blueprint_version=2, invalid_v2_component=False,
-                            two_gallery_defaults=False, strip_demo_cutouts=False):
+                            two_gallery_defaults=False, strip_demo_cutouts=False,
+                            preview_descriptor_mismatch=False):
             source_payload = root / f'themes/{source_theme}/payload'
             blueprint = json.loads((source_payload / 'theme.json').read_text())
             if blueprint_version == 1:
@@ -331,6 +332,14 @@ def exercise_packages(root, port, opener, req, ensure):
             alpha = fixture_png(180, 300, palette[2], palette[-1], True)
             payloads['assets/hero-background.png'] = opaque
             payloads['assets/demo-creator-cutout.png'] = alpha
+            preview_payloads = {
+                'desktop': ('assets/previews/desktop.png', opaque),
+                'tablet': ('assets/previews/tablet.png', alpha),
+                'mobile': ('assets/previews/mobile.png', alpha),
+                'backgrounds_only': ('assets/previews/backgrounds-only.png', opaque),
+            }
+            for _, (preview_path, preview_bytes) in preview_payloads.items():
+                payloads[preview_path] = preview_bytes
             if two_gallery_defaults:
                 payloads['assets/gallery-preview-second.png'] = gallery_second
                 gallery_slot = next(slot for slot in blueprint['slots']
@@ -341,12 +350,20 @@ def exercise_packages(root, port, opener, req, ensure):
                     'public_default': True,
                 })
             payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
+            catalog = dict(source_manifest['theme_catalog'])
+            catalog['previews'] = {
+                variant: {'path': preview_path,
+                          'sha256': hashlib.sha256(preview_bytes + (
+                              b'not-the-signed-file' if preview_descriptor_mismatch and variant == 'desktop'
+                              else b'')).hexdigest()}
+                for variant, (preview_path, preview_bytes) in preview_payloads.items()
+            }
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
                 'publisher': 'adult-core-studio', 'version': source_manifest['version'],
                 'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
-                'theme_catalog': source_manifest['theme_catalog'],
+                'theme_catalog': catalog,
                 'theme_blueprint': {'schema': f'theme-blueprint-v{blueprint_version}', 'path': 'theme.json',
                                     'asset_mode': 'packaged'},
                 'files': [{'path': name, 'sha256': hashlib.sha256(value).hexdigest()}
@@ -711,6 +728,12 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 422 and not (store / 'themes/midnight-luxury').exists()
                and 'iframe' not in invalid_body)
 
+        invalid_preview_theme, _, _ = build_art_theme(
+            package_id='bad-preview-digest', preview_descriptor_mismatch=True)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, invalid_preview_theme)
+        ensure('Signed preview metadata cannot disagree with the signed file descriptor',
+               code == 422 and not (store / 'themes/bad-preview-digest').exists())
+
         art_theme, alpha_png, opaque_png = build_art_theme(
             blueprint_version=2, two_gallery_defaults=True)
         replacement_png = fixture_png(180, 300, (236, 0, 185), (74, 181, 255), True)
@@ -728,7 +751,25 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and 'Verified installed generation' in marketplace
                and 'Preview with creator cutouts' in marketplace
                and 'Preview backgrounds only' in marketplace
+               and '/admin/theme-preview-image/desktop?id=midnight-luxury' in marketplace
+               and '/admin/theme-preview-image/tablet?id=midnight-luxury' in marketplace
+               and '/admin/theme-preview-image/mobile?id=midnight-luxury' in marketplace
+               and '/admin/theme-preview-image/backgrounds-only?id=midnight-luxury' in marketplace
                and '/admin/design/theme-slots/creator-wizard?theme=midnight-luxury' in marketplace)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            preview_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': preview_cookies,
+                                  'mode': 'theme-marketplace-images'}),
+                text=True, cwd=root, timeout=120, check=True)
 
         studio_path = '/admin/design/theme-slots?theme=midnight-luxury'
         code, studio = req(studio_path)
@@ -1968,6 +2009,33 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Authenticated artwork HEAD returns exact metadata without bytes',
                code == 200 and body == b'' and headers.get('Content-Length') == str(len(alpha_png))
                and headers.get('X-Content-Type-Options') == 'nosniff')
+        preview_expectations = {
+            'desktop': opaque_png, 'tablet': alpha_png, 'mobile': alpha_png,
+            'backgrounds-only': opaque_png,
+        }
+        for variant, expected in preview_expectations.items():
+            route = f'/admin/theme-preview-image/{variant}?id=midnight-luxury'
+            code, headers, body = artwork_request(route)
+            ensure(f'Authenticated {variant} marketplace preview returns exact signed local bytes',
+                   code == 200 and body == expected and headers.get('Content-Type') == 'image/png'
+                   and headers.get('Cache-Control') == 'private, no-store, max-age=0'
+                   and headers.get('Cross-Origin-Resource-Policy') == 'same-origin')
+            code, headers, body = artwork_request(route, 'HEAD')
+            ensure(f'Authenticated {variant} marketplace preview supports bodyless HEAD',
+                   code == 200 and body == b''
+                   and headers.get('Content-Length') == str(len(expected)))
+        code, _, _ = artwork_request(
+            '/admin/theme-preview-image/desktop?id=midnight-luxury', browser=anonymous)
+        ensure('Marketplace preview images require an authenticated package manager',
+               code in (302, 303, 401, 403))
+        code, _, _ = artwork_request('/admin/theme-preview-image/arbitrary?id=midnight-luxury')
+        ensure('Marketplace preview route cannot address arbitrary variants or package paths', code == 404)
+        signed_preview_path = store / 'themes/midnight-luxury/payload/assets/previews/desktop.png'
+        signed_preview_path.write_bytes(alpha_png)
+        code, _, _ = artwork_request('/admin/theme-preview-image/desktop?id=midnight-luxury')
+        ensure('Marketplace preview delivery rechecks the exact signed generation after byte tampering',
+               code == 404)
+        signed_preview_path.write_bytes(opaque_png)
         code, _, _ = artwork_request('/admin/theme-preview-asset/..%2Fpackage.json?id=midnight-luxury')
         ensure('Artwork preview route refuses encoded traversal instead of accepting a package path', code == 404)
         code, _, _ = artwork_request(

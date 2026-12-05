@@ -1,5 +1,13 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.12 signed installed marketplace previews
+
+An installed signed theme may add `theme_catalog.previews` with exactly `desktop`, `tablet`, `mobile` and `backgrounds_only`. Each value contains only a local `assets/previews/*.(png|jpg|jpeg|webp)` path and lowercase SHA-256. Paths must be unique and must exactly match both the digest in the signed `files` descriptor and the decoded in-memory bytes. Admission and every installed-generation recheck apply the existing still-image MIME, dimensions, container and secure-decoder policy.
+
+The package manager renders those verified images through fixed authenticated routes: `/admin/theme-preview-image/desktop`, `/tablet`, `/mobile` and `/backgrounds-only`, each with a strict package ID query. GET and HEAD are supported; responses are same-origin, `nosniff` and `private, no-store`. No package path or URL is accepted. A responsive `<picture>` chooses the viewport image and a separate accessible backgrounds-only link preserves review of the environment without creator art. Missing optional metadata leaves the existing core-owned catalog miniature, so legacy CSS-only and blueprint packages remain compatible.
+
+These previews are presentation evidence only. They cannot activate, select, purchase, publish or grant entitlement to a theme. The six repository directories remain unsigned publisher inputs and are not modified by this feature; final preview bitmaps belong in a separately authorized signed publisher package. Backup includes the already allowed private signed package tree, and source install/upgrade distributions include the runtime verifier/controller/UI changes without treating source packs as signed products.
+
 ## Core-owned public membership data
 
 On the Membership page, both plain and Theme Blueprint v2 layouts may include the explicitly manager-published tier-name snapshot. It is supplied by core after page publication and is not part of the signed theme grammar. A package cannot select, replace or enrich its data source. Only escaped copied names and order render; prices, benefits, counts, checkout claims, entitlements and private media remain excluded. See [Public membership tier-name snapshot](PUBLIC_MEMBERSHIP_SNAPSHOT.md).
@@ -94,7 +102,7 @@ No pre-signed theme packages or publisher public key are committed in this devel
 
 ## CSS and metadata security
 
-Optional signed `theme_catalog` metadata has an exact bounded schema: description, Free/Premium label, one audited desktop layout ID, one audited mobile layout ID, four colors and two-to-four short feature labels. Unknown fields—including remote image fields—are refused.
+Optional signed `theme_catalog` metadata has an exact bounded schema: description, Free/Premium label, one audited desktop layout ID, one audited mobile layout ID, four colors, two-to-four short feature labels and, when present, the exact four local preview references described above. Unknown fields—including remote image fields—are refused.
 
 Theme CSS must include `payload/assets/theme.css`. Admission and installed-byte verification reject invalid UTF-8, control bytes, `@import`, every `url(...)` fetch, `expression(...)`, `javascript:`, `behavior:`, `-moz-binding` and embedded style tags. This intentionally prevents remote photos, fonts, tracking pixels and legacy CSS execution. It is still CSS presentation, not a sandbox for executable extensions.
 

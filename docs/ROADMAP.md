@@ -1,3 +1,11 @@
+## Signed installed theme preview images — implemented locally, acceptance open
+
+- Implemented: optional exact four-variant metadata, signed descriptor/digest/decoded-image rechecks, fixed authenticated GET/HEAD delivery, responsive accessible package-manager rendering and legacy miniature fallback.
+- Deliberately absent: bitmap creation, source-pack changes, remote URLs, private-media references, checkout, entitlement, activation or publication side effects.
+- Still required: hosted exact-head qualification, independent review, authorized publisher art/signing, beta.12 packaging, real Lite/Pro hosting and accessibility/security acceptance. All ten gates remain open.
+
+---
+
 ## Public gallery/video catalogs — implemented locally, acceptance open
 
 Core now has manager-published safe Gallery and Video catalog projections with exact preview binding, bounded public filters/pagination and plain/v1/v2 composition. Remaining work before any commercial claim includes successful hosted CI, independent review, signed staging packaging, real cPanel/VPS testing, licensed final art, accessibility acceptance and all existing release gates.

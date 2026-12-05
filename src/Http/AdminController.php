@@ -16,6 +16,7 @@ use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageCatalog;
 use AdultCore\Theme\ProfessionalThemeCatalog;
 use AdultCore\Theme\ThemeCreatorOnboarding;
+use AdultCore\Theme\ThemePackageMetadata;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Licensing\EditionUpgrade;
 use AdultCore\UI\Layout;
@@ -226,7 +227,8 @@ final class AdminController
         }
         if (in_array($path, ['/admin/theme-preview', '/admin/theme-preview.css',
             '/admin/theme-catalog-preview', '/admin/theme-catalog-preview.css'], true)
-            || str_starts_with($path, '/admin/theme-preview-asset/')) {
+            || str_starts_with($path, '/admin/theme-preview-asset/')
+            || str_starts_with($path, '/admin/theme-preview-image/')) {
             (new ThemePreviewController($this->root))->handle($path, $method, $admin);
             return;
         }
@@ -929,15 +931,29 @@ final class AdminController
             $state = (string)($theme['state'] ?? 'available');
             $access = (string)($theme['access'] ?? 'free');
             $customizable = ($theme['customizable'] ?? false) === true;
+            $previewImages = ($theme['preview_images'] ?? false) === true;
             $stateLabel = match ($state) {
                 'active' => 'Active', 'installed' => 'Installed', 'attention' => 'Needs attention',
                 'update_available' => 'Update available', default => 'Source pack',
             };
-            $out .= '<article class="theme-market-card theme-market-' . self::escape($id) . '">'
-                . '<div class="theme-market-previews" aria-label="Responsive preview for ' . self::escape((string)$theme['name']) . '">'
-                . '<div class="theme-market-desktop"><i></i><span></span><span></span><b></b></div>'
-                . '<div class="theme-market-mobile"><i></i><span></span><b></b></div></div>'
-                . '<div class="theme-market-card-head"><div><h3>' . self::escape((string)$theme['name']) . '</h3>'
+            $out .= '<article class="theme-market-card theme-market-' . self::escape($id) . '">';
+            if ($previewImages) {
+                $base = '/admin/theme-preview-image/';
+                $query = '?id=' . rawurlencode($id);
+                $name = self::escape((string)$theme['name']);
+                $out .= '<figure class="theme-market-previews theme-market-preview-images">'
+                    .'<picture><source media="(min-width: 920px)" srcset="'.$base.'desktop'.$query.'">'
+                    .'<source media="(min-width: 560px)" srcset="'.$base.'tablet'.$query.'">'
+                    .'<img src="'.$base.'mobile'.$query.'" alt="Responsive installed preview of '.$name.'" loading="lazy" decoding="async"></picture>'
+                    .'<a class="theme-market-background-preview" href="'.$base.'backgrounds-only'.$query.'" target="_blank" rel="noopener" aria-label="Open '.$name.' backgrounds-only preview">'
+                    .'<img src="'.$base.'backgrounds-only'.$query.'" alt="" loading="lazy" decoding="async"><span>Backgrounds only</span></a>'
+                    .'<figcaption>Verified signed desktop, tablet and mobile previews</figcaption></figure>';
+            } else {
+                $out .= '<div class="theme-market-previews" aria-label="Responsive design direction for ' . self::escape((string)$theme['name']) . '">'
+                    . '<div class="theme-market-desktop"><i></i><span></span><span></span><b></b></div>'
+                    . '<div class="theme-market-mobile"><i></i><span></span><b></b></div></div>';
+            }
+            $out .= '<div class="theme-market-card-head"><div><h3>' . self::escape((string)$theme['name']) . '</h3>'
                 . '<small>v' . self::escape((string)$theme['version']) . ' · Core ' . self::escape((string)$theme['minimum_core_version']) . '+ · Lite / Pro</small></div>'
                 . '<div class="package-badges"><span class="pill ' . ($access === 'premium' ? 'pill-warning' : 'pill-yes') . '">'
                 . self::escape(ucfirst($access)) . '</span><span class="pill pill-neutral">' . self::escape($stateLabel) . '</span></div></div>'
@@ -970,10 +986,17 @@ final class AdminController
     {
         $themes=ProfessionalThemeCatalog::marketplace($packages,$edition);
         foreach ($themes as &$theme) {
-            $theme['edition']=$edition;$theme['customizable']=false;$theme['creator_slot_count']=0;
+            $theme['edition']=$edition;$theme['customizable']=false;$theme['creator_slot_count']=0;$theme['preview_images']=false;
             if (($theme['compatible']??false)!==true||($theme['state']??null)==='attention') continue;
             $verified=$store->previewableThemeGeneration((string)$theme['id'],$edition,$capabilities);
-            if ($verified===null||$verified['blueprint']===[]) continue;
+            if ($verified===null) continue;
+            try {
+                $metadata=ThemePackageMetadata::fromManifest($verified['manifest']);
+                $theme['preview_images']=isset($metadata['previews'])&&is_array($metadata['previews']);
+            } catch (Throwable) {
+                $theme['preview_images']=false;
+            }
+            if ($verified['blueprint']===[]) continue;
             $progress=ThemeCreatorOnboarding::progress($verified['blueprint']);
             $theme['customizable']=true;$theme['creator_slot_count']=$progress['total'];
         }

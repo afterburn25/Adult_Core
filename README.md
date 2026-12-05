@@ -1,3 +1,11 @@
+## Signed installed theme preview images — beta.12 development
+
+An optional signed Professional Theme generation may declare exactly four local catalog previews: desktop, tablet, mobile and backgrounds-only. Every reference repeats the exact signed file digest, is decoded under the inert theme-image policy during admission and each installed-generation recheck, and is delivered only to an authenticated package manager with private no-store headers. The marketplace uses responsive `<picture>` selection and an accessible backgrounds-only inspection link; packages cannot provide a URL, HTML, script, arbitrary path, purchase state or activation action.
+
+The six checked-in theme directories remain unsigned publisher source inputs and intentionally do not gain preview bytes in this increment. Authorized publisher signing, final licensed art, staging archives, real Lite/Pro hosting, accessibility/security acceptance and every commercial gate remain open.
+
+---
+
 ## Explicit public gallery/video catalogs — beta.12 development
 
 Managers can now author and explicitly publish closed, immutable Gallery and Video catalog snapshots under `/admin/public-catalogs`. Public search/category/pagination operates only on those snapshots and exposes no private totals. Optional preview art is exact-byte bound to approved Design Studio assets. Video entries can link only to the existing protected sign-in/library shells; no media ID, URL, storage key, player token, price, entitlement or private record is copied into public state. See `docs/PUBLIC_CATALOG_SNAPSHOTS.md`. Real hosting, licensed final art, accessibility/security acceptance, staging packaging and all commercial gates remain open.
