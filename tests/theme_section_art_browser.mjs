@@ -149,6 +149,20 @@ try{
                 });
                 const highlightContrast=highlightFacts.every(card=>card.entries.every(entry=>
                     entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
+                const componentTextFacts=[
+                    ...[...document.querySelectorAll('.theme-v2-component-hero .theme-composition-rail strong')]
+                        .map(node=>({node,token:'--pt-ink'})),
+                    ...[...document.querySelectorAll('.theme-v2-component-callout .theme-v2-section-content>div:first-child>p, .theme-v2-component-callout .theme-v2-section-content>div:first-child>small')]
+                        .map(node=>({node,token:'--pt-muted'}))
+                ].map(({node,token})=>{
+                    const section=node.closest('.theme-v2-section'),actual=color(getComputedStyle(node).color);
+                    const expected=color(getComputedStyle(section).getPropertyValue(token));
+                    const background=surface(node);
+                    return {tag:node.tagName.toLowerCase(),token,actual:actual.rgb,expected:expected.rgb,
+                        ratio:ratio(actual.rgb,background)};
+                });
+                const componentTextBound=componentTextFacts.length>=1&&componentTextFacts.every(entry=>
+                    entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1));
                 const heroSection=document.querySelector('.theme-v2-component-hero');
                 const heroContent=heroSection?.querySelector(':scope > .theme-v2-section-content');
                 const heroChildren=[...(heroContent?.children||[])];
@@ -255,6 +269,8 @@ try{
                 contrast,
                 highlightFacts,
                 highlightContrast,
+                componentTextFacts,
+                componentTextBound,
                 heroGeometry,
                 ownerGeometry,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
@@ -285,6 +301,9 @@ try{
             check((!expectsHighlights&&facts.highlightFacts.length===0)
                 ||(expectsHighlights&&facts.highlightFacts.length===3&&facts.highlightContrast),
                 label+' '+route.path+' rendered highlight descendants use contrast-safe computed colors and surfaces');
+            check(facts.componentTextBound,
+                label+' '+route.path+' hero and callout text uses contrast-safe audited tokens '
+                    +JSON.stringify(facts.componentTextFacts));
             const expectedHeroColumns=width<=1000||facts.heroGeometry?.profile==='club-stage'?1:2;
             const wideProfile=width<=1000||facts.heroGeometry?.profile==='club-stage'
                 ||(facts.heroGeometry?.profile==='diary'
