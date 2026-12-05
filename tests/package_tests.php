@@ -91,7 +91,7 @@ $fixtureDir = $root . '/fixtures';
 mkdir($fixtureDir, 0700);
 $verifier = new PackageVerifier($root . '/config/trusted-publishers');
 $store = new PackageStore($root);
-$caps = ['fileinfo', 'storage_writable'];
+$caps = ['fileinfo', 'storage_writable', 'image_normalization'];
 try {
     $catalogFixtures = [
         ['id'=>'search-module','name'=>'Searchable Module','type'=>'module','version'=>'1.0.0','publisher'=>'publisher-one','enabled'=>true,'blocked'=>[]],
@@ -991,6 +991,52 @@ try {
         $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v1'
         &&$verifier->verifyInstalled($root.'/storage/packages/themes/midnight-luxury')['id']==='midnight-luxury'
         &&$store->isPreviewableTheme('midnight-luxury','lite',$caps));
+    verifyPackageTest('Contract-only empty blueprint exposes no logical artwork',
+        (new ThemeAssets($root))->previewAsset('midnight-luxury','hero_background','lite',$caps)===null);
+    $assetManifest=$blueprintManifest;
+    $assetManifest['id']='signed-art-theme';
+    $assetManifest['publisher']='example-author';
+    $assetManifest['theme_blueprint']['asset_mode']='packaged';
+    $assetManifest['required_capabilities']=['fileinfo','image_normalization'];
+    $assetBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
+    $opaquePng=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',true);
+    $alphaPng=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==',true);
+    if(!is_string($opaquePng)||!is_string($alphaPng))throw new RuntimeException('Image fixture decode failed.');
+    $assetContents=['assets/theme.css'=>'.theme{color:white}'];
+    foreach($assetBlueprint['slots'] as &$slot){
+        if(in_array($slot['role'],['section_backgrounds','gallery_preview_backgrounds','membership_banner_backgrounds'],true)){
+            $slot['assets']=['assets/'.$slot['role'].'.png'];
+            $assetContents[$slot['assets'][0]]=$opaquePng;
+        }elseif(in_array($slot['role'],['hero_background','gallery_banner_background','membership_banner_background'],true)){
+            $slot['asset']='assets/'.$slot['role'].'.png';
+            $assetContents[$slot['asset']]=$opaquePng;
+        }elseif($slot['role']==='hero_cutout_primary'){
+            $slot['asset']='assets/hero_cutout_primary.png';
+            $assetContents[$slot['asset']]=$alphaPng;
+        }
+    }
+    unset($slot);
+    $assetContents['theme.json']=json_encode($assetBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+    $assetZip=$fixtureDir.'/signed-art-theme.zip';
+    packageFixture($assetZip,$assetManifest,$assetContents,$privateKey);
+    $store->install($assetZip,'lite',$caps);
+    $assetThemes=new ThemeAssets($root);
+    $previewArtwork=$assetThemes->previewAsset('signed-art-theme','hero_cutout_primary','lite',$caps);
+    verifyPackageTest('Disabled signed theme exposes only a fixed logical preview artwork key',
+        is_array($previewArtwork)&&$previewArtwork['bytes']===$alphaPng&&$previewArtwork['mime']==='image/png'
+        &&$assetThemes->previewAsset('signed-art-theme','../package.json','lite',$caps)===null
+        &&$assetThemes->previewAsset('signed-art-theme','assets_hero_cutout_primary_png','lite',$caps)===null);
+    $store->changeStatus('theme','signed-art-theme',true,'lite',$caps);
+    $activeArtwork=$assetThemes->asset('hero_background','lite',$caps);
+    verifyPackageTest('Active signed theme resolves verified artwork bytes by logical key',
+        is_array($activeArtwork)&&$activeArtwork['bytes']===$opaquePng);
+    $assetPath=$root.'/storage/packages/themes/signed-art-theme/payload/assets/hero_cutout_primary.png';
+    file_put_contents($assetPath,$opaquePng);
+    verifyPackageTest('Runtime artwork recheck refuses hash-tampered installed bytes',
+        $assetThemes->asset('hero_cutout_primary','lite',$caps)===null
+        &&$assetThemes->previewAsset('signed-art-theme','hero_cutout_primary','lite',$caps)===null);
+    file_put_contents($assetPath,$alphaPng);
+    $store->changeStatus('theme','signed-art-theme',false,'lite',$caps);
     $tamperedInstalledBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
     $tamperedInstalledBlueprint['slots'][1]['responsive']['mobile']['scale']=301;
     file_put_contents($root.'/storage/packages/themes/midnight-luxury/payload/theme.json',
@@ -1051,7 +1097,8 @@ try {
     $themeAssets = new ThemeAssets($root);
     verifyPackageTest('Disabled signed theme is privately previewable',
         $store->isPreviewableTheme('midnight-theme', 'lite', $caps)
-        && $themeAssets->previewCss('midnight-theme', 'lite', $caps) === '.theme{color:white}');
+        && $themeAssets->previewCss('midnight-theme', 'lite', $caps) === '.theme{color:white}'
+        && $themeAssets->previewAsset('midnight-theme', 'hero_background', 'lite', $caps) === null);
     verifyPackageTest('Preview does not activate a disabled signed theme',
         $themeAssets->css('lite', $caps) === null);
     $store->changeStatus('theme', 'midnight-theme', true, 'lite', $caps);

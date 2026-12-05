@@ -195,7 +195,17 @@ if ($path === '/design.css' || preg_match('#^/design/asset/([1-9][0-9]{0,18})$#D
     exit;
 }
 
-// Active themes expose only a signed CSS asset; other package files stay private.
+// Active themes expose only fixed logical artwork keys resolved from a freshly
+// reverified signed blueprint. Callers never supply package paths.
+if (str_starts_with($path, '/theme-asset/')) {
+    (new \AdultCore\Http\ThemeAssetController($root))->handle(
+        $path, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET')
+    );
+    exit;
+}
+
+// Active themes expose only signed CSS and signed logical artwork assets;
+// every other package file stays private.
 if ($path === '/theme.css') {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
         header('Allow: GET');

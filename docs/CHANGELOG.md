@@ -7,6 +7,15 @@
 
 ---
 
+## 2026-12-04 — signed theme artwork boundary
+
+- Added strict decoded MIME and dimension checks for signed blueprint artwork. Backgrounds accept PNG/JPEG/WebP; creator cutouts accept PNG/WebP and require at least one actually transparent decoded pixel. Extension/MIME confusion fails closed.
+- Installed verification now retains only the exact bounded bytes it freshly signature/hash/exact-file checked, then repeats CSS, blueprint and image validation before logical resolution.
+- Added fixed logical-key GET/HEAD delivery for the selected active theme and manager-authenticated no-store preview. Routes never accept filesystem paths or expose arbitrary package files; successful responses carry exact MIME/length, ETag, same-origin resource policy and `nosniff`.
+- Added traversal, MIME, alpha, signed-hash tamper, authentication, HEAD, cache and header coverage. Legacy CSS-only themes and six asset-empty source scaffolds remain compatible and expose no artwork. No artwork packages, uploads, persistence/UI, signing or release are claimed; all commercial gates remain open.
+
+---
+
 ## 2026-12-04 — signed Professional Theme blueprint contract
 
 - Added an explicit, signed `theme_blueprint` manifest declaration and strict data-only `payload/theme.json` validator.

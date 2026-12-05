@@ -212,7 +212,8 @@ final class AdminController
             return;
         }
         if (in_array($path, ['/admin/theme-preview', '/admin/theme-preview.css',
-            '/admin/theme-catalog-preview', '/admin/theme-catalog-preview.css'], true)) {
+            '/admin/theme-catalog-preview', '/admin/theme-catalog-preview.css'], true)
+            || str_starts_with($path, '/admin/theme-preview-asset/')) {
             (new ThemePreviewController($this->root))->handle($path, $method, $admin);
             return;
         }

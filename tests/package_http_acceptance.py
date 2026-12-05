@@ -69,6 +69,52 @@ def exercise_packages(root, port, opener, req, ensure):
                 archive.writestr('payload/' + manifest['files'][0]['path'], payload)
             return path.read_bytes()
 
+        def build_art_theme():
+            blueprint = json.loads((root / 'themes/midnight-luxury/payload/theme.json').read_text())
+            opaque = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==')
+            alpha = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==')
+            payloads = {'assets/theme.css': b'.site-frame{--signed-art:verified}'}
+            for slot in blueprint['slots']:
+                if slot['role'] in ('section_backgrounds', 'gallery_preview_backgrounds',
+                                     'membership_banner_backgrounds'):
+                    slot['assets'] = ['assets/' + slot['role'] + '.png']
+                    payloads[slot['assets'][0]] = opaque
+                elif slot['role'] in ('hero_background', 'gallery_banner_background',
+                                       'membership_banner_background'):
+                    slot['asset'] = 'assets/' + slot['role'] + '.png'
+                    payloads[slot['asset']] = opaque
+                elif slot['role'] == 'hero_cutout_primary':
+                    slot['asset'] = 'assets/hero_cutout_primary.png'
+                    payloads[slot['asset']] = alpha
+            payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
+            manifest = {
+                'id': 'http-art-theme', 'name': 'HTTP artwork theme', 'type': 'theme',
+                'publisher': 'http-fixture-publisher', 'version': '1.0.0',
+                'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
+                'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
+                'theme_catalog': {
+                    'description': 'A complete publisher-signed theme artwork fixture.',
+                    'access': 'free', 'desktop_layout': 'editorial-split',
+                    'mobile_layout': 'stacked-editorial',
+                    'palette': ['#080A10', '#161B28', '#E2C18B', '#F7F1E7'],
+                    'features': ['Signed environment art', 'Replaceable creator cutout'],
+                },
+                'theme_blueprint': {'schema': 'theme-blueprint-v1', 'path': 'theme.json',
+                                    'asset_mode': 'packaged'},
+                'files': [{'path': name, 'sha256': hashlib.sha256(value).hexdigest()}
+                          for name, value in payloads.items()],
+            }
+            raw = json.dumps(manifest, separators=(',', ':')).encode()
+            signature = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(key)],
+                                       input=raw, capture_output=True, check=True, timeout=10).stdout
+            path = directory / ('art-' + secrets.token_hex(4) + '.zip')
+            with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_STORED) as archive:
+                archive.writestr('package.json', raw)
+                archive.writestr('package.sig', base64.b64encode(signature))
+                for name, value in payloads.items():
+                    archive.writestr('payload/' + name, value)
+            return path.read_bytes(), alpha, opaque
+
         base = build('1.0.0', b'original fixture')
         update = build('1.1.0', b'replacement fixture')
         other = build('1.1.0', b'different signed bytes')
@@ -190,10 +236,66 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/theme-preview?id=http-theme', {})
         ensure('Theme preview refuses state-changing request methods',
                code == 405 and registry.read_bytes() == preview_state)
+        art_theme, alpha_png, opaque_png = build_art_theme()
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, art_theme)
+        ensure('Signed decoded artwork theme installs disabled through real HTTP',
+               code == 303 and json.loads(registry.read_bytes())['themes']['http-art-theme']['enabled'] is False)
+
+        def artwork_request(path, method='GET', browser=opener):
+            request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method)
+            try:
+                response = browser.open(request, timeout=12)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                return response.status, dict(response.headers.items()), response.read()
+
+        code, headers, body = artwork_request(
+            '/admin/theme-preview-asset/hero_cutout_primary?id=http-art-theme')
+        ensure('Authenticated preview resolves only the signed logical cutout key',
+               code == 200 and body == alpha_png and headers.get('Content-Type') == 'image/png'
+               and headers.get('X-Content-Type-Options') == 'nosniff'
+               and headers.get('Cache-Control') == 'private, no-store, max-age=0')
+        code, headers, body = artwork_request(
+            '/admin/theme-preview-asset/hero_cutout_primary?id=http-art-theme', 'HEAD')
+        ensure('Authenticated artwork HEAD returns exact metadata without bytes',
+               code == 200 and body == b'' and headers.get('Content-Length') == str(len(alpha_png))
+               and headers.get('X-Content-Type-Options') == 'nosniff')
+        code, _, _ = artwork_request('/admin/theme-preview-asset/..%2Fpackage.json?id=http-art-theme')
+        ensure('Artwork preview route refuses encoded traversal instead of accepting a package path', code == 404)
+        code, _, _ = artwork_request(
+            '/admin/theme-preview-asset/hero_cutout_primary?id=http-art-theme', browser=anonymous)
+        ensure('Artwork preview route requires an authenticated package manager', code in (302, 303, 401, 403))
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
+                                          'action': 'enable'})
+        ensure('Signed artwork theme can be selected through guarded admin action', code == 303)
+        code, headers, body = artwork_request('/theme-asset/hero_background')
+        ensure('Public active artwork route emits verified bytes with bounded cache and nosniff',
+               code == 200 and body == opaque_png and headers.get('Content-Type') == 'image/png'
+               and headers.get('Cache-Control') == 'public, max-age=300, must-revalidate'
+               and headers.get('X-Content-Type-Options') == 'nosniff')
+        code, headers, body = artwork_request('/theme-asset/hero_background', 'HEAD')
+        ensure('Public artwork HEAD is bodyless and retains verified length and cache policy',
+               code == 200 and body == b'' and headers.get('Content-Length') == str(len(opaque_png))
+               and headers.get('Cache-Control') == 'public, max-age=300, must-revalidate')
+        code, headers, _ = artwork_request('/theme-asset/hero_background', 'POST')
+        ensure('Public artwork route permits only GET and HEAD',
+               code == 405 and headers.get('Allow') == 'GET, HEAD')
+        code, _, _ = artwork_request('/theme-asset/assets_theme_css')
+        ensure('Public artwork route cannot address arbitrary signed package files', code == 404)
+        art_path = store / 'themes/http-art-theme/payload/assets/hero_background.png'
+        art_path.write_bytes(alpha_png)
+        code, _, _ = artwork_request('/theme-asset/hero_background')
+        ensure('Public artwork route fails closed after signed hash tampering', code == 404)
+        art_path.write_bytes(opaque_png)
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
+                                          'action': 'disable'})
+        ensure('Artwork fixture can be disabled without changing its signed generation', code == 303)
+        tamper_state = registry.read_bytes()
         theme_path.write_bytes(b'tampered')
         code, _ = req('/admin/theme-preview.css?id=http-theme')
         ensure('Real HTTP theme preview fails closed after payload tampering',
-               code == 404 and registry.read_bytes() == preview_state)
+               code == 404 and registry.read_bytes() == tamper_state)
         theme_path.write_bytes(theme_css)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, base)
         ensure('Signed package installs via real multipart POST', code == 303 and (installed / 'payload/readme.txt').read_bytes() == b'original fixture')

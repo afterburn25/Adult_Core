@@ -1,6 +1,6 @@
 ## Gate 8 signed theme blueprint contract implemented; functional theme acceptance absent — 2026-12-04
 
-Explicitly opted-in publisher-signed themes can now bind a strict inert `payload/theme.json` contract, and both package admission and installed-generation checks refuse altered, undeclared, executable-shaped, remote or structurally invalid blueprint data. The six repository source packs contain asset-empty contract scaffolds only. No theme artwork, public image delivery, page renderer, editor persistence/UI, installed browser screenshots, signed package, real Lite/Pro host or independent accessibility/security acceptance exists from this increment. Gate 8 and all ten commercial gates remain OPEN.
+Explicitly opted-in publisher-signed themes now have a narrow decoded-artwork and logical-key HTTP boundary. Admission and installed-generation checks enforce signed hashes, decoded MIME/dimensions and cutout transparency; active public GET/HEAD and manager-only preview never accept package paths. The six repository source packs remain asset-empty contract scaffolds, so these routes return no theme artwork for them. No actual theme artwork, page renderer, editor persistence/UI, installed screenshots, signed package, real Lite/Pro host or independent accessibility/security acceptance exists from this increment. Gate 8 and all ten commercial gates remain OPEN.
 
 ---
 

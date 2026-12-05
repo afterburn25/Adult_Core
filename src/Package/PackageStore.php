@@ -963,6 +963,53 @@ final class PackageStore
         }
     }
 
+    /** @param list<string> $capabilities
+     * @return null|array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     */
+    public function runnableThemeGeneration(string $id, string $edition, array $capabilities): ?array
+    {
+        return $this->verifiedThemeGeneration($id, $edition, $capabilities, false);
+    }
+
+    /** @param list<string> $capabilities
+     * @return null|array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     */
+    public function previewableThemeGeneration(string $id, string $edition, array $capabilities): ?array
+    {
+        return $this->verifiedThemeGeneration($id, $edition, $capabilities, true);
+    }
+
+    /** @param list<string> $capabilities
+     * @return null|array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     */
+    private function verifiedThemeGeneration(string $id, string $edition, array $capabilities, bool $preview): ?array
+    {
+        try {
+            return $this->readLocked(function () use ($id, $edition, $capabilities, $preview): ?array {
+                self::validateId($id);
+                $registry = $this->readRegistry();
+                $state = $registry['themes'][$id] ?? null;
+                if (!is_array($state) || (!$preview && (!($state['enabled'] ?? false)
+                    || ($registry['selected_theme'] ?? null) !== $id))) {
+                    return null;
+                }
+                $package = $this->verifier->verifyInstalledTheme($this->directory . '/themes/' . $id);
+                $manifest = $package['manifest'];
+                if (($manifest['id'] ?? null) !== $id || $manifest['publisher'] !== $state['publisher']
+                    || $manifest['version'] !== $state['version']) {
+                    return null;
+                }
+                $this->assertCompatible(
+                    $manifest, $edition, $capabilities,
+                    $this->runtimeActiveModules($registry, $edition, $capabilities),
+                );
+                return $package;
+            });
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /** @param array<string,mixed> $manifest
      * @param list<string> $capabilities
      * @param list<string> $activeModules
@@ -1120,6 +1167,27 @@ final class PackageStore
             if (!flock($handle, LOCK_EX)) {
                 throw new RuntimeException('Package lock unavailable.');
             }
+            return $callback();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /** Prevent a cooperating package replacement/activation from racing verified bytes. */
+    private function readLocked(callable $callback): mixed
+    {
+        if (!is_dir($this->directory) || is_link($this->directory)) {
+            throw new RuntimeException('Private package storage unavailable.');
+        }
+        $lock = $this->directory . '/.lock';
+        if (!is_file($lock) || is_link($lock)) {
+            throw new RuntimeException('Package lock is unavailable or unsafe.');
+        }
+        $handle = fopen($lock, 'rb');
+        if ($handle === false) throw new RuntimeException('Package lock unavailable.');
+        try {
+            if (!flock($handle, LOCK_SH)) throw new RuntimeException('Package lock unavailable.');
             return $callback();
         } finally {
             flock($handle, LOCK_UN);
