@@ -4006,3 +4006,6 @@ body.visual-workspace-active{overflow:hidden}
 
 /* Private slot preview hides editor sidebars only; it is not the anonymous site preview. */
 .theme-slot-workspace.is-preview-mode .theme-studio-left,.theme-slot-workspace.is-preview-mode .theme-studio-properties{display:none}.theme-slot-workspace.is-preview-mode .theme-slot-main{grid-column:1/-1}.theme-slot-workspace.is-preview-mode [data-studio-preview]{border-color:#b09aff;background:rgba(166,140,247,.16)}
+
+/* The workspace grid owns its spacing; global adjacent-panel margins must not stack onto it. */
+.admin-site .theme-slot-workspace>.panel:is(.theme-studio-topbar,.theme-studio-left,.theme-slot-main,.theme-studio-properties){margin:0}

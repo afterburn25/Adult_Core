@@ -155,6 +155,9 @@ $check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'.theme
     &&str_contains($style,'.theme-studio-left')&&str_contains($style,'.theme-studio-properties')
     &&str_contains($style,'@media(max-width:650px)')
     &&str_contains($style,':focus-visible'),'slot editor has responsive and keyboard-visible styling');
+$check(str_contains($style,'.admin-site .theme-slot-workspace>.panel:is(')
+    &&str_contains($style,'.theme-studio-properties){margin:0}'),
+    'workspace panels suppress inherited adjacent-panel margins so the grid gap remains authoritative');
 $check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'"),
     'full release runtime inventory asserts controller and editor script');
 $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
