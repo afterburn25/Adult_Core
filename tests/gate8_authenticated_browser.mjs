@@ -260,11 +260,15 @@ try {
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)
                 +'&onboarding=creator-images&preview_cutouts=with');
-            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-slot-thumb img")].every(image=>image.complete&&image.naturalWidth>0)'),
+            await until(async()=>await evaluate('(()=>{const images=[...document.querySelectorAll(".theme-slot-thumb img")];return images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0)})()'),
                 width+'px demo artwork did not decode');
             const facts=await evaluate(`(()=>( {
                 workspace:!!document.querySelector('[data-theme-slot-editor][data-initial-cutouts="with"]'),
-                demo:!!document.querySelector('[data-demo-preview] img[src*="/admin/theme-preview-asset/demo-"]'),
+                demo:[...document.querySelectorAll('[data-demo-preview] img')].some(image=>{
+                    const url=new URL(image.src);
+                    return url.pathname.startsWith('/admin/design/theme-slots/package-asset/demo-')
+                        &&url.searchParams.get('theme')===${JSON.stringify(input.theme)};
+                }),
                 hidden:document.querySelector('[data-theme-slot-editor]')?.classList.contains('hide-creator-cutouts'),
                 notice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
                 publishWarning:document.body.innerText.includes('never happens automatically'),
