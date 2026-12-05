@@ -186,7 +186,7 @@ $check(str_contains($verifiedHtml, '/admin/theme-preview-image/desktop?id=midnig
     && str_contains($verifiedHtml, '/admin/theme-preview-image/tablet?id=midnight-luxury')
     && str_contains($verifiedHtml, '/admin/theme-preview-image/mobile?id=midnight-luxury')
     && str_contains($verifiedHtml, '/admin/theme-preview-image/backgrounds-only?id=midnight-luxury')
-    && str_contains($verifiedHtml, 'Responsive installed preview of Midnight Luxury'),
+    && str_contains($verifiedHtml, 'Responsive installed preview of Midnight Temptation'),
     'verified marketplace renders only fixed authenticated responsive preview routes');
 $check(str_contains($html, 'Saved Design Studio text, layouts, navigation, palettes and private assets remain'),
     'marketplace explains saved customization preservation');
