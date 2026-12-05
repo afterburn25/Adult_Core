@@ -1,3 +1,12 @@
+## Unreleased — separated Professional Theme artwork topology
+
+- Added five closed optional Theme Blueprint v2 artwork roles for decorative, lighting, texture, decoration and section-transition layers while retaining the original eleven required roles and exact v1 behavior.
+- Kept every layer data-only, page-declared, signed-package-local and subject to the existing decoded image, byte, dimension, aggregate-pixel, signature, exact-file and installed-generation checks.
+- Exposed optional layers independently in public composition and the Design Studio; gallery placeholders and membership banners keep their existing dedicated roles and creator cutouts remain separately typed.
+- Added package admission/install, customization/render and release/upgrade inventory coverage. Repository source-pack bitmap files are unchanged; signed packages, real hosting and all commercial gates remain open.
+
+---
+
 ## Unreleased — explicit public gallery/video catalog snapshots
 
 - Added additive m45 private drafts and immutable manager-published snapshots for Gallery and Video catalogs.

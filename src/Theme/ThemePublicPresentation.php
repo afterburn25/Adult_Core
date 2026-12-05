@@ -71,7 +71,7 @@ final class ThemePublicPresentation
         $roles = [];
         foreach (self::PAGE_ROLES as $pageRoles) {
             foreach ($pageRoles as $role) {
-                if ((ThemePackageBlueprint::REQUIRED_SLOTS[$role]['type'] ?? null) === 'creator_cutout') {
+                if ((ThemePackageBlueprint::slotDefinition($role)['type'] ?? null) === 'creator_cutout') {
                     $roles[$role] = true;
                 }
             }
@@ -83,6 +83,12 @@ final class ThemePublicPresentation
     public static function v2GlobalCreatorRoles(string $pageId): array
     {
         return self::V2_GLOBAL_CREATOR_ROLES[$pageId] ?? [];
+    }
+
+    /** @return list<string> Closed v2 artwork roles rendered as page-level inert layers. */
+    public static function v2GlobalArtworkRoles(): array
+    {
+        return array_keys(ThemePackageBlueprint::OPTIONAL_V2_SLOTS);
     }
 
     /** @return null|array<string,mixed> Canonical core-renderer presentation; never package markup or CSS. */
@@ -129,7 +135,7 @@ final class ThemePublicPresentation
      */
     public function authorizedDesignAsset(string $role, int $id): ?array
     {
-        if (!isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role]) || $id < 1) return null;
+        if (ThemePackageBlueprint::slotDefinition($role) === null || $id < 1) return null;
         [$edition, $capabilities] = $this->runtime();
         $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
         if ($package === null || !ThemeCustomizationSchema::installed($this->pdo)) return null;
@@ -263,6 +269,12 @@ final class ThemePublicPresentation
                     && !in_array($role, $pageRoles, true)) {
                     $pageRoles[] = $role;
                     $v2GlobalRoles[] = $role;
+                }
+            }
+            foreach (self::v2GlobalArtworkRoles() as $role) {
+                if (in_array($role, $page['slots'] ?? [], true)
+                    && !in_array($role, $pageRoles, true)) {
+                    $pageRoles[] = $role;
                 }
             }
         }

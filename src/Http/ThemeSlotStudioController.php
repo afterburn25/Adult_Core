@@ -147,9 +147,9 @@ final class ThemeSlotStudioController
         if ($package===null||$package['blueprint']===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
         $role=$_POST['slot_role']??null;
         $index=self::revision($_POST['slot_index']??null,0);
-        if (!is_string($role)||!isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role])
-            ||ThemePackageBlueprint::REQUIRED_SLOTS[$role]['type']!=='creator_cutout'
-            ||(ThemePackageBlueprint::REQUIRED_SLOTS[$role]['cardinality']==='single'&&$index!==0)||$index>7) {
+        $slotDefinition=is_string($role)?ThemePackageBlueprint::slotDefinition($role):null;
+        if (!is_array($slotDefinition)||$slotDefinition['type']!=='creator_cutout'
+            ||($slotDefinition['cardinality']==='single'&&$index!==0)||$index>7) {
             throw new RuntimeException('Choose a valid creator cutout slot.');
         }
         $upload=$_FILES['creator_cutout']??null;
@@ -641,9 +641,9 @@ final class ThemeSlotStudioController
         $position=filter_var($index,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>7]]);
         $assetRow=is_int($assetId)?(new DesignRepository($pdo))->asset($assetId):null;
         if (!is_int($assetId)||!is_int($position)||!is_array($assetRow)
-            ||!isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role])
-            ||ThemePackageBlueprint::REQUIRED_SLOTS[$role]['type']!=='creator_cutout'
-            ||(ThemePackageBlueprint::REQUIRED_SLOTS[$role]['cardinality']==='single'&&$position!==0)) return null;
+            ||!is_array($slotDefinition=ThemePackageBlueprint::slotDefinition($role))
+            ||$slotDefinition['type']!=='creator_cutout'
+            ||($slotDefinition['cardinality']==='single'&&$position!==0)) return null;
         try {$this->assertDesignCutout($assetRow);} catch (Throwable) {return null;}
         $definitions=$this->slotMap($blueprint);
         if (!isset($definitions[$role])) return null;
@@ -668,7 +668,7 @@ final class ThemeSlotStudioController
         $canvasQuery='theme='.rawurlencode($themeId).'&page='.rawurlencode($pageId);
         $uploaded=$_GET['uploaded_asset']??null;$replaceRole=$_GET['replace_role']??null;$replaceIndex=$_GET['replace_index']??null;
         if (is_string($uploaded)&&preg_match('/^[1-9][0-9]{0,17}$/D',$uploaded)===1
-            &&is_string($replaceRole)&&isset(ThemePackageBlueprint::REQUIRED_SLOTS[$replaceRole])
+            &&is_string($replaceRole)&&ThemePackageBlueprint::slotDefinition($replaceRole)!==null
             &&is_string($replaceIndex)&&preg_match('/^[0-7]$/D',$replaceIndex)===1) {
             $canvasQuery.='&uploaded_asset='.rawurlencode($uploaded).'&replace_role='.rawurlencode($replaceRole)
                 .'&replace_index='.rawurlencode($replaceIndex);
@@ -789,7 +789,7 @@ final class ThemeSlotStudioController
                 if (!is_array($section)) continue;
                 $component=(string)$section['component'];$id=(string)$section['id'];$role=$section['asset_key'];
                 $roles=[];
-                if (is_string($role)&&isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role])) {$roles[]=$role;$used[$role]=true;}
+                if (is_string($role)&&ThemePackageBlueprint::slotDefinition($role)!==null) {$roles[]=$role;$used[$role]=true;}
                 $link=match($component){
                     'owner-content'=>$this->componentEditorLink($pageId),
                     'highlights'=>in_array($pageId,PublicTeasers::SECTIONS,true)?'/admin/public-teasers':'/admin/design#visual-layout',
@@ -802,6 +802,11 @@ final class ThemeSlotStudioController
                 if (in_array($role,$canonical['slots'],true)&&!isset($used[$role])) $overlays[]=$role;
             }
             if ($overlays!==[]) $html.=$this->componentLayer('Page creator overlays','Editable declared cutouts','#theme-studio-replace',$overlays);
+            $artwork=[];
+            foreach (ThemePublicPresentation::v2GlobalArtworkRoles() as $role) {
+                if (in_array($role,$canonical['slots'],true)&&!isset($used[$role])) $artwork[]=$role;
+            }
+            if ($artwork!==[]) $html.=$this->componentLayer('Theme artwork layers','Signed backgrounds, overlays and transitions','#theme-studio-slots',$artwork);
         } else {
             $roles=ThemePublicPresentation::studioPageRoles($pageId);
             $html.=$this->componentLayer('Neutral page composition','Safe v1/core fallback',$this->componentEditorLink($pageId),$roles);
@@ -814,7 +819,7 @@ final class ThemeSlotStudioController
     {
         $children='';
         foreach ($roles as $role) {
-            if (!isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role])) continue;
+            if (ThemePackageBlueprint::slotDefinition($role)===null) continue;
             $children.='<li class="theme-page-layer-slot"><strong>'.self::e(self::label($role)).'</strong><ol data-component-slot-list data-layer-role="'.self::e($role).'"></ol></li>';
         }
         return '<li class="theme-page-layer-component" data-core-component-node><div><strong>'.self::e($label).'</strong><span>'.self::e($kind).'</span><a href="'.self::e($link).'">Open owning editor</a></div>'.($children===''?'':'<ol>'.$children.'</ol>').'</li>';
@@ -1027,7 +1032,7 @@ final class ThemeSlotStudioController
         $catalog=ThemePackageBlueprint::assetCatalog($blueprint,true);$result=[];
         foreach (($blueprint['slots']??[]) as $slot) {
             if (!is_array($slot)||!is_string($slot['role']??null)) continue;
-            $role=$slot['role'];$required=ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null;
+            $role=$slot['role'];$required=ThemePackageBlueprint::slotDefinition($role);
             if ($required===null) continue;$package=[];
             foreach ($catalog as $key=>$entry) {
                 if ($key===$role||$key==='demo-'.$role||str_starts_with($key,$role.'-')

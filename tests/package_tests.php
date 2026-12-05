@@ -1034,6 +1034,12 @@ try {
         }
     }
     unset($slot);
+    $optionalArtwork=$assetBlueprint['slots'][4];
+    $optionalArtwork['id']=$optionalArtwork['role']='section_transitions';
+    $optionalArtwork['assets']=['assets/section-transition.png'];
+    $assetBlueprint['slots'][]=$optionalArtwork;
+    $assetBlueprint['pages'][0]['slots'][]='section_transitions';
+    $assetContents['assets/section-transition.png']=$alphaPng;
     $assetContents['theme.json']=json_encode($assetBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
     $assetZip=$fixtureDir.'/signed-art-theme.zip';
     packageFixture($assetZip,$assetManifest,$assetContents,$privateKey);
@@ -1042,6 +1048,7 @@ try {
     $previewArtwork=$assetThemes->previewAsset('signed-art-theme','hero_cutout_primary','lite',$caps);
     verifyPackageTest('Disabled signed theme exposes only a fixed logical preview artwork key',
         is_array($previewArtwork)&&$previewArtwork['bytes']===$alphaPng&&$previewArtwork['mime']==='image/png'
+        &&($assetThemes->previewAsset('signed-art-theme','section_transitions-1','lite',$caps)['bytes']??null)===$alphaPng
         &&$assetThemes->previewAsset('signed-art-theme','../package.json','lite',$caps)===null
         &&$assetThemes->previewAsset('signed-art-theme','assets_hero_cutout_primary_png','lite',$caps)===null);
     $store->changeStatus('theme','signed-art-theme',true,'lite',$caps);

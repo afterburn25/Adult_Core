@@ -18,7 +18,7 @@ final class ThemeCreatorOnboarding
         foreach (ThemePackageBlueprint::assetCatalog($blueprint,true) as $key=>$asset) {
             if (($asset['demo']??false)===true&&is_string($asset['path']??null)) {
                 $demoPaths[$asset['path']]=true;
-                foreach (ThemePackageBlueprint::REQUIRED_SLOTS as $candidate=>$definition) {
+                foreach (ThemePackageBlueprint::slotDefinitions($blueprint['schema']??null) as $candidate=>$definition) {
                     if ($definition['type']==='creator_cutout'&&($key==='demo-'.$candidate||str_starts_with($key,'demo-'.$candidate.'-'))) $demoRoles[$candidate]=true;
                 }
             }
@@ -27,7 +27,7 @@ final class ThemeCreatorOnboarding
         $publicRoles=array_fill_keys(ThemePublicPresentation::creatorRoles(),true);
         foreach (($blueprint['slots']??[]) as $slot) {
             if (!is_array($slot)||!is_string($slot['role']??null)) continue;
-            $role=$slot['role'];$required=ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null;
+            $role=$slot['role'];$required=ThemePackageBlueprint::slotDefinition($role);
             if (!is_array($required)||$required['type']!=='creator_cutout'||!isset($publicRoles[$role])) continue;
             $assignments=$customization['slots'][$role]??[];
             if (!is_array($assignments)||$assignments===[]) $assignments=[['source'=>['kind'=>'none']]];

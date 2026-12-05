@@ -116,6 +116,30 @@ $check(ThemeCustomization::decode(
         $customization,'midnight-luxury',$decoded
     ) === $customization,
     'private customization accepts the already validated closed v2 schema');
+$layeredBlueprint=$blueprint;
+$layeredSlot=$layeredBlueprint['slots'][4];
+$layeredSlot['id']=$layeredSlot['role']='lighting_overlays';
+$layeredSlot['assets']=[];
+$layeredBlueprint['slots'][]=$layeredSlot;
+$layeredBlueprint['pages'][0]['slots'][]='lighting_overlays';
+$layeredBytes=json_encode($layeredBlueprint,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+$layeredDecoded=ThemePackageBlueprint::decode($layeredBytes,$manifest,['theme.json'=>$layeredBytes]);
+$layeredCustomization=$customization;
+$layeredCustomization['slots']=['lighting_overlays'=>[array_replace_recursive(
+    $customization['slots']['hero_background'][0],['source'=>['kind'=>'design','asset_id'=>8]]
+)]];
+$check(ThemeCustomization::decode($layeredCustomization,'midnight-luxury',$layeredDecoded)===$layeredCustomization,
+    'customization accepts only a blueprint-declared closed v2 artwork layer');
+$layeredPresentation=ThemePublicPresentation::compose(
+    'midnight-luxury',$layeredDecoded,'home',$layeredCustomization,static fn(int $id):bool=>$id===8
+);
+if ($layeredPresentation===null) throw new RuntimeException('Missing layered v2 presentation fixture.');
+$layeredHtml=Layout::site('Layered title','Layered body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$layeredPresentation]);
+$check(str_contains($layeredHtml,'data-theme-role="lighting_overlays"')
+    &&str_contains($layeredHtml,'src="/theme-public-asset/lighting_overlays/8"')
+    &&str_contains($layeredHtml,'<div class="theme-public-scene"'),
+    'closed decorative artwork renders as an independent page layer, not flattened into a background');
 $unsupportedBlueprint = $decoded;
 $unsupportedBlueprint['schema'] = 'adult-core-theme-blueprint-v3';
 $refuse(static fn()=>ThemeCustomization::decode(
@@ -199,6 +223,14 @@ $check(str_contains($v1Html,'data-theme-schema="v1"')
     &&str_contains($v1Html,'<div class="theme-public-scene"')
     &&!str_contains($v1Html,'data-theme-section-art='),
     'v1 keeps its existing global scene DOM and never acquires v2 section wrappers');
+$forgedV1Artwork=$v1Presentation;
+$forgedV1Artwork['assignments'][]=[
+    'id'=>'lighting_overlays-1','role'=>'lighting_overlays','type'=>'background','slot_index'=>0,
+    'source'=>['kind'=>'design','asset_id'=>8],'effects'=>[],
+];
+$check(!str_contains(Layout::site('Legacy title','Legacy body',[],'Fixture Site',true,
+        ['theme_public_presentation'=>$forgedV1Artwork]),'/theme-public-asset/lighting_overlays/8'),
+    'v1 layout-side validation rejects forged v2-only artwork roles');
 $forgedRender = $homePresentation;
 $forgedRender['composition']['sections'] = [['html'=>'<script>unsafe</script>']];
 $forgedHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,

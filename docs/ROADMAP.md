@@ -1030,3 +1030,11 @@ Additive m31 introduces an owner/admin-only, creator-content-scoped evidence hol
 ## 1.0.0-beta.12 Professional Theme marketplace onboarding
 
 The installed administrator marketplace now connects a matching freshly verified signed blueprint to the existing private theme-slot studio and accepted bounded public-presentation role contract. It reports package/compatibility/onboarding state and provides with-cutouts, backgrounds-only and guided replacement entry points. The guide is read-only until existing upload/save services are used; immutable snapshot publication, signed-theme activation and page publication remain separate. Unsigned source packs, blocked generations and incompatible editions cannot unlock it. Downloadable publisher-signed theme packages, six complete page-component systems, installed screenshots, real-host acceptance and beta.12 packaging remain required. All ten commercial gates remain OPEN.
+
+## Beta.12 separated theme artwork topology — development
+
+Theme Blueprint v2 now supports five optional, fixed image-layer roles for decorative overlays, lighting, textures, decorations and section transitions. The existing gallery-placeholder and membership-banner roles remain explicit, and creator cutouts stay independently replaceable. Old v2 packages remain valid and v1 retains its exact original slot contract. All artwork still passes signed local-path, decoded-image, exact-file and installed-generation verification.
+
+Remaining work includes integrating rights-cleared final artwork into the six publisher source packs, authorized offline signing, install/update archives, exact-head hosted qualification, installed screenshots, independent accessibility/security review and real Lite/Pro hosting. No commercial gate is closed.
+
+---

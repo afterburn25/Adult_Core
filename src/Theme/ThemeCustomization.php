@@ -173,13 +173,14 @@ final class ThemeCustomization
             ||!is_array($blueprint['slots']??null)||!array_is_list($blueprint['slots'])) {
             throw new RuntimeException('A validated signed theme blueprint is required.');
         }
+        $definitions=ThemePackageBlueprint::slotDefinitions($blueprint['schema']);
         $result=[];
         foreach ($blueprint['slots'] as $slot) {
             $role=is_array($slot)?($slot['role']??null):null;
-            if (!is_string($role)||!isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role])||isset($result[$role])) {
+            if (!is_string($role)||!isset($definitions[$role])||isset($result[$role])) {
                 throw new RuntimeException('Theme blueprint slot vocabulary is invalid.');
             }
-            $required=ThemePackageBlueprint::REQUIRED_SLOTS[$role];
+            $required=$definitions[$role];
             if (($slot['id']??null)!==$role||($slot['type']??null)!==$required['type']) {
                 throw new RuntimeException('Theme blueprint slot identity is invalid.');
             }
@@ -201,8 +202,7 @@ final class ThemeCustomization
             $result[$role]=['type'=>$required['type'],'cardinality'=>$required['cardinality'],'assets'=>$assets];
         }
         $actual=array_keys($result);$required=array_keys(ThemePackageBlueprint::REQUIRED_SLOTS);
-        sort($actual,SORT_STRING);sort($required,SORT_STRING);
-        if ($actual!==$required) throw new RuntimeException('Theme blueprint slot vocabulary is incomplete.');
+        if (array_diff($required,$actual)!==[]) throw new RuntimeException('Theme blueprint slot vocabulary is incomplete.');
         return $result;
     }
 

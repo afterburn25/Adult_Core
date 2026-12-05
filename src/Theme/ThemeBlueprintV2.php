@@ -131,7 +131,7 @@ final class ThemeBlueprintV2
         try {
             $pageSlots = self::pageSlots(
                 $value['slots'] ?? null,
-                array_keys(ThemePackageBlueprint::REQUIRED_SLOTS),
+                array_keys(ThemePackageBlueprint::slotDefinitions(self::SCHEMA)),
             );
             self::validateComposition($pageId, $value['profile'] ?? null, $value['sections'] ?? null, $pageSlots);
         } catch (RuntimeException) {
@@ -180,7 +180,7 @@ final class ThemeBlueprintV2
     private static function pageSlots(mixed $value, array $slotIds): array
     {
         if (!is_array($value) || !array_is_list($value)
-            || count($value) > count(ThemePackageBlueprint::REQUIRED_SLOTS)
+            || count($value) > count(ThemePackageBlueprint::slotDefinitions(self::SCHEMA))
             || count(array_unique($value, SORT_REGULAR)) !== count($value)) {
             throw new RuntimeException('Invalid signed Theme Blueprint v2 page slots.');
         }
@@ -249,7 +249,7 @@ final class ThemeBlueprintV2
     private static function validateAssetKey(mixed $value, ?array $pageSlots): void
     {
         if ($value === null) return;
-        if (!is_string($value) || !isset(ThemePackageBlueprint::REQUIRED_SLOTS[$value])
+        if (!is_string($value) || ThemePackageBlueprint::slotDefinition($value) === null
             || ($pageSlots !== null && !in_array($value, $pageSlots, true))) {
             throw new RuntimeException('Theme Blueprint v2 section asset key is not an allowed signed slot role.');
         }

@@ -2063,3 +2063,11 @@ Branch `feat/creator-evidence-retention-holds` adds m31 `ac_creator_evidence_hol
 ## Beta.12 verified Professional Theme onboarding handoff — 2026-12-05
 
 Branch `feat/beta12-theme-marketplace` is rebased on merged main `d0ed03fc1fcf50beb42af8164911b1febfe01795`. It adds a read-only blueprint-derived onboarding projection, freshly verifies each matching installed signed generation before exposing marketplace customization actions, and adds explicit with/without-cutout preview links plus a guided multi-role replacement checklist. The checklist reuses the accepted bounded public-presentation role contract, m40 drafts, Design Image uploads and explicit publication; no query or catalog row can create state, choose arbitrary paths, activate a theme or auto-publish. Qualify with focused PHP checks, disposable MySQL 8/MariaDB 10.11 installed HTTP, authenticated Chromium, distribution tests and independent review. Do not merge before exact-head Actions qualify. Real hosting, signed theme delivery, complete page-component systems, screenshots and beta.12 packaging remain open; all gates stay open.
+
+## Separated theme artwork topology handoff — 2026-12-05
+
+Branch `feat/beta12-theme-art-topology` starts from exact merged main `6d4d4d09b5d56eb4326ba6e0899b16a99af4c004`. It keeps v1 exact and old v2 packages valid while allowing five fixed optional v2 list roles for decorative overlays, lighting overlays, texture overlays, theme decorations and section transitions. Existing gallery-preview and membership-banner roles supply their named categories. Optional layers use the unchanged signed local asset reference, decoded still-image, page membership, transforms, bounded z-order/effects and installed-generation verification paths.
+
+The public renderer and Design Studio accept only blueprint-declared optional roles and layout-side revalidate them. The six source-pack bitmap files were not edited and no final artwork, signature or downloadable package is claimed. Run the v2, Professional Theme, public-presentation, customization, slot-studio, package, release-distribution and upgrade-distribution suites; Windows lacks the PHP extensions for signed package/image lanes, so hosted Linux acceptance remains required. No gate is closed.
+
+---
