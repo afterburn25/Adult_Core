@@ -91,6 +91,10 @@ try{
             await visit(route.path);
             await evaluate(`document.body.classList.add(${JSON.stringify(input.legacyBodyClass)})`,
                 label+' '+route.path+' retained legacy body class');
+            // The production header CTA deliberately transitions color and
+            // background for 200ms. Measure the retained legacy cascade only
+            // after those real CSS transitions have reached their final state.
+            await delay(300);
             const artCount=await evaluate('document.querySelectorAll("[data-theme-section-art]").length',
                 label+' '+route.path+' section count');
             for(let index=0;index<artCount;index++){
