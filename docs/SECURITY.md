@@ -1,3 +1,9 @@
+## Public Professional Theme rendering boundary — 2026-12-05
+
+The public theme scene is server-owned markup over a freshly verified selected blueprint and, optionally, an immutable published customization snapshot. Package assets must resolve through the exact signed role's non-demo public logical catalog. Local cutouts use `/theme-public-asset/<role>/<id>` and are served only while the active theme, exact published role assignment and current `public_ok` row all agree; the existing filename/MIME/size/metadata checks still apply. Dynamic CSS contains only normalized bounded numbers, while visual effect enums map to fixed core presets. Sign-in and authenticated member shells never consume this renderer or publisher CSS.
+
+---
+
 ## Signed theme blueprint boundary — 2026-12-04
 
 An opted-in theme blueprint is authenticated by the existing publisher signature and exact file hashes, then revalidated from installed bytes whenever package eligibility is checked. Referenced images additionally require matching file extension, `fileinfo` MIME, decoded MIME, bounded dimensions and a successful GD decode; cutout PNG/WebP images must contain at least one decoded pixel with nonzero transparency. Backgrounds accept PNG/JPEG/WebP. Runtime holds the exact freshly hashed bytes in memory and maps only fixed logical slot keys, so a request never supplies or opens a filesystem path. Public delivery is GET/HEAD with bounded revalidation caching, exact type/length and `nosniff`; administrator preview reuses package-manager authorization and is no-store. Existing CSS-only and explicit empty-contract packages resolve no image keys.

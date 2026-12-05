@@ -364,6 +364,82 @@ def exercise_packages(root, port, opener, req, ensure):
             'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'publish',
             'revision': '2', 'confirm_publication': '1'})
         ensure('Public-safe transparent local cutout passes real snapshot publication checks', code == 303)
+
+        # This package exercise intentionally runs before the broader page
+        # lifecycle publishes the homepage. Publish the existing draft through
+        # its real guarded HTTP editor only for public-renderer acceptance, then
+        # restore the original draft before returning to the wider fixture.
+        code, page_list = req('/admin/pages')
+        home_match = re.search(
+            r'<td>home</td><td>draft</td><td><a href="/admin/page\?id=([1-9][0-9]*)"',
+            page_list)
+        ensure('Public theme acceptance locates the existing private homepage draft',
+               code == 200 and home_match is not None)
+        home_id = home_match.group(1)
+        code, home_form = req('/admin/page?id=' + home_id)
+        home_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', home_form)
+        ensure('Public theme acceptance binds the exact homepage revision',
+               code == 200 and home_revision is not None)
+        code, _ = req('/admin/page?id=' + home_id, {
+            'csrf': csrf, 'revision': home_revision.group(1), 'slug': 'home',
+            'title': 'Theme fixture home', 'body': 'Signed public theme acceptance.',
+            'status': 'published', 'show_in_menu': '1', 'nav_position': '100'})
+        ensure('Public theme acceptance publishes through the real guarded page editor', code == 303)
+
+        def artwork_request(path, method='GET', browser=opener):
+            request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method)
+            try:
+                response = browser.open(request, timeout=12)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                return response.status, dict(response.headers.items()), response.read()
+
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
+                                          'action': 'enable'})
+        ensure('Published artwork theme can be selected through guarded admin action', code == 303)
+        code, public_theme = req('/')
+        public_facts = {
+            'status': code,
+            'professional': 'professional-theme' in public_theme,
+            'package': 'theme-package-http-art-theme' in public_theme,
+            'layout': 'theme-layout-editorial-split' in public_theme,
+            'background': 'src="/theme-asset/hero_background"' in public_theme,
+            'cutout': f'src="/theme-public-asset/hero_cutout_primary/{asset_id}"' in public_theme,
+            'demo_key': 'demo-hero_cutout_primary' in public_theme,
+            'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
+        }
+        if public_facts != {'status': 200, 'professional': True, 'package': True, 'layout': True,
+                            'background': True, 'cutout': True, 'demo_key': False, 'demo_path': False}:
+            raise AssertionError('Installed public homepage composition mismatch: '
+                                 + json.dumps(public_facts, sort_keys=True)
+                                 + ' body=' + repr(public_theme[:1200]))
+        ensure('Installed public homepage composes signed background and explicitly published cutout', True)
+        ensure('Installed public professional-theme footer exposes required safety navigation',
+               all(label in public_theme for label in ['>18+</span>', '>Privacy</a>', '>Terms</a>',
+                                                        '>Support</a>', '>Report content</a>']))
+        code, headers, public_css = artwork_request('/theme-public.css?page=home')
+        ensure('Public placement CSS is bounded normalized data without publisher URLs or markup',
+               code == 200 and headers.get('Content-Type') == 'text/css; charset=UTF-8'
+               and b'left:12%;' in public_css and b'url(' not in public_css
+               and b'assets/' not in public_css and b'</style>' not in public_css)
+        code, headers, body = artwork_request(
+            f'/theme-public-asset/hero_cutout_primary/{asset_id}')
+        ensure('Exact-role published cutout delivery rechecks the immutable public snapshot',
+               code == 200 and body == alpha_png and headers.get('Content-Type') == 'image/png'
+               and headers.get('X-Content-Type-Options') == 'nosniff')
+        code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Published cutout cannot be replayed under a different signed role', code == 404)
+        code, headers, body = artwork_request(
+            f'/theme-public-asset/hero_cutout_primary/{asset_id}', 'HEAD')
+        ensure('Exact-role published cutout HEAD is bodyless with verified length',
+               code == 200 and body == b'' and headers.get('Content-Length') == str(len(alpha_png)))
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': [],
+                                  'mode': 'theme-public-shell', 'assetId': asset_id}),
+                text=True, cwd=root, timeout=120, check=True)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'restore',
             'revision': '2', 'source_revision': '1', 'confirm_restore': '1'})
@@ -372,6 +448,21 @@ def exercise_packages(root, port, opener, req, ensure):
             'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'unpublish',
             'published_revision': '2', 'confirm_publication': '1'})
         ensure('Unpublish removes only the immutable publication assignment', code == 303)
+        code, public_theme = req('/')
+        ensure('Unpublishing removes the creator cutout while retaining signed environment artwork',
+               code == 200 and 'src="/theme-asset/hero_background"' in public_theme
+               and f'/theme-public-asset/hero_cutout_primary/{asset_id}' not in public_theme)
+        code, _, _ = artwork_request(f'/theme-public-asset/hero_cutout_primary/{asset_id}')
+        ensure('Unpublished creator cutout immediately loses public delivery authorization', code == 404)
+        code, home_form = req('/admin/page?id=' + home_id)
+        home_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', home_form)
+        ensure('Public theme acceptance reloads the advanced homepage revision',
+               code == 200 and home_revision is not None)
+        code, _ = req('/admin/page?id=' + home_id, {
+            'csrf': csrf, 'revision': home_revision.group(1), 'slug': 'home',
+            'title': 'Welcome', 'body': 'Your membership website is being prepared.',
+            'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
+        ensure('Public theme acceptance restores the original private homepage state', code == 303)
         removal = {'csrf': csrf, 'theme_id': 'http-art-theme',
                    'theme_slot_action': 'save', 'revision': '3'}
         removal.update(slot_fields('hero_background', 'package', 'package_asset',
@@ -405,15 +496,6 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'theme': 'http-art-theme'}),
                 text=True, cwd=root, timeout=120, check=True)
 
-        def artwork_request(path, method='GET', browser=opener):
-            request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method)
-            try:
-                response = browser.open(request, timeout=12)
-            except urllib.error.HTTPError as error:
-                response = error
-            with response:
-                return response.status, dict(response.headers.items()), response.read()
-
         code, headers, body = artwork_request(
             '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme')
         ensure('Authenticated preview resolves only the signed logical cutout key',
@@ -430,9 +512,6 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _, _ = artwork_request(
             '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme', browser=anonymous)
         ensure('Artwork preview route requires an authenticated package manager', code in (302, 303, 401, 403))
-        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
-                                          'action': 'enable'})
-        ensure('Signed artwork theme can be selected through guarded admin action', code == 303)
         code, headers, body = artwork_request('/theme-asset/hero_background')
         ensure('Public active artwork route emits verified bytes with bounded cache and nosniff',
                code == 200 and body == opaque_png and headers.get('Content-Type') == 'image/png'

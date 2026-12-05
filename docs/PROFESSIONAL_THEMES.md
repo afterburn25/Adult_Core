@@ -1,5 +1,13 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.12 public presentation increment
+
+The selected, enabled theme can now drive a server-owned public scene on the exact anonymous page IDs `home`, `galleries`, `videos`, `about`, `updates`, `membership` and `contact`. Each page receives its signed layout identity and a page-specific public-default environment role. A people-free background therefore remains intact when no creator image is assigned. The six home layout IDs map to fixed core responsive arrangements; packages still cannot supply templates, HTML, JavaScript, URLs or free-form placement CSS.
+
+Published creator images render only from the immutable m40 snapshot. Package assignments must resolve back to a public logical key for that exact signed role, so `demo=true, public_default=false` cutouts cannot resolve publicly. Local images use `/theme-public-asset/<exact-role>/<id>`; every GET/HEAD rechecks the active verified generation, exact published role assignment and current `public_ok` flag before private-disk delivery. `/theme-public.css?page=<fixed-id>` emits only normalized numeric placement/filter declarations. Shadow, glow, outline and soft-fade enums map to fixed core CSS presets.
+
+Sign-in and authenticated member shells deliberately remain outside this renderer and do not load publisher theme CSS or publisher markup. Public output adds core-owned 18+, privacy, terms, support and report-content navigation. A missing or invalid optional theme falls back to the existing plain public page rather than exposing draft state or causing a theme-derived outage.
+
 ## Beta.12 source-artwork increment
 
 Each of the six source manifests now explicitly declares a signed `payload/theme.json` v1 blueprint. The contract fixes all required page IDs, background/cutout slot roles, singular versus list-valued assets, desktop/tablet/mobile transforms, z-order and bounded effects. `PackageVerifier` validates it both from the uploaded ZIP and from installed bytes during normal signed-generation rechecks. A CSS-only theme that does not declare the blueprint remains compatible; a theme cannot smuggle an undeclared blueprint or refer to a URL, executable template or unsigned asset.
@@ -8,7 +16,7 @@ Artwork-bearing packages pass strict decoded MIME/dimension checks, with actual 
 
 The six checked-in blueprints now use `packaged` mode and exact object references. One people-free environment PNG per theme is reused across the background roles without duplicating bytes. One separate transparent, non-explicit creator PNG is referenced by cutout roles as `demo=true, public_default=false`. Public active-theme catalogs omit those demo references; authenticated administrator preview exposes them only under fixed keys such as `demo-hero_cutout_primary`. Removing every cutout reference leaves the background catalog unchanged. The checked-in directories are still unsigned publisher source and are not installable until separately signed.
 
-The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) work now supplies m40 draft/history/publication storage plus a private core-owned named-slot editor against this vocabulary. The editor uses only authenticated fixed-key package/design previews; it still supplies no public customization renderer, artwork, activation, signature or release package.
+The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) work supplies m40 draft/history/publication storage plus a private core-owned named-slot editor against this vocabulary. The public presentation increment consumes only the immutable published snapshot and does not expose drafts. It adds no artwork, signing authority or release package.
 
 The six source packs retain their original stable IDs for installed-state and customization compatibility while adopting the approved display names:
 
@@ -72,9 +80,10 @@ Run:
 
 ```sh
 php tests/professional_theme_tests.php
+php tests/theme_public_presentation_tests.php
 php tests/package_tests.php
 php tests/ui_tests.php
 python3 tests/mysql_http_auth.py  # disposable MySQL/MariaDB fixture only
 ```
 
-The installed browser fixture verifies all six cards, distinct desktop/mobile miniatures, a full catalog preview at desktop and 390 px, exact installed signed-theme preview and screenshot artifacts. Real cPanel/VPS theme installation, cross-browser/accessibility review, offline publisher signing, premium distribution/entitlement, independent security review and a packaged beta.9 candidate remain separate acceptance work. No commercial gate is closed.
+The installed browser fixture verifies all six cards, distinct desktop/mobile miniatures, a full catalog preview, exact installed signed-theme preview, anonymous public background/cutout composition, removal fallback and desktop/mobile screenshot artifacts. The milestone is still a shared public shell rather than six complete page-component systems. Real cPanel/VPS theme installation, cross-browser/accessibility review, offline publisher signing, premium distribution/entitlement, independent security review and a packaged beta.12 candidate remain separate acceptance work. No commercial gate is closed.

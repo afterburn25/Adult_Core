@@ -15,7 +15,7 @@ final class Layout
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null): string
+    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null, ?string $themePublicStylesheet=null): string
     {
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -23,6 +23,7 @@ final class Layout
             . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
             . '<link rel="stylesheet" href="/assets/style.css">'
             . ($themeStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themeStylesheet) . '">')
+            . ($themePublicStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themePublicStylesheet) . '">')
             . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
@@ -53,6 +54,53 @@ final class Layout
             . '<span class="brand-type"><strong>' . self::escape($first) . ($rest === '' ? '' : '<span>' . self::escape($rest) . '</span>') . '</strong><small>'
             . ($admin ? 'CONTROL CENTER' : 'THE MEMBERSHIP EXPERIENCE')
             . '</small></span></a>';
+    }
+
+    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string} */
+    private static function themePublicPresentation(mixed $value): array
+    {
+        $empty=['classes'=>'','stylesheet'=>null,'scene'=>''];
+        if (!is_array($value)) return $empty;
+        $theme=(string)($value['theme_id']??'');$page=(string)($value['page_id']??'');$layout=(string)($value['layout']??'');
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$theme)!==1
+            ||preg_match('/^[a-z][a-z_]{1,31}$/D',$page)!==1
+            ||preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$layout)!==1
+            ||!is_array($value['assignments']??null)) return $empty;
+        $layers='';
+        foreach ($value['assignments'] as $assignment) {
+            if (!is_array($assignment)) continue;
+            $id=(string)($assignment['id']??'');$role=(string)($assignment['role']??'');$type=(string)($assignment['type']??'');
+            if (preg_match('/^[a-z][a-z0-9_-]{1,95}$/D',$id)!==1
+                ||preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$role)!==1
+                ||!in_array($type,['background','creator_cutout'],true)) continue;
+            $source=$assignment['source']??null;
+            if (!is_array($source)) continue;
+            $src='';
+            if (($source['kind']??null)==='package'&&is_string($source['logical_key']??null)
+                &&preg_match('/^[a-z][a-z0-9_-]{1,95}$/D',$source['logical_key'])===1) {
+                $src='/theme-asset/'.$source['logical_key'];
+            } elseif (($source['kind']??null)==='design'&&is_int($source['asset_id']??null)&&$source['asset_id']>0) {
+                $src='/theme-public-asset/'.$role.'/'.$source['asset_id'];
+            }
+            if ($src==='') continue;
+            $effects=$assignment['effects']??[];
+            $classes=['theme-public-layer','theme-public-'.$type];
+            $effectEnums=['shadow'=>['none','soft','strong'],'glow'=>['none','soft','strong'],
+                'outline'=>['none','light','dark','accent'],'soft_fade'=>['none','soft','strong']];
+            foreach ($effectEnums as $effect=>$allowed) {
+                $name=is_array($effects)?(string)($effects[$effect]??'none'):'none';
+                if (!in_array($name,$allowed,true)) $name='none';
+                $classes[]='theme-effect-'.str_replace('_','-',$effect).'-'.$name;
+            }
+            $layers.='<img class="'.implode(' ',$classes).'" data-theme-layer="'.self::escape($id).'"'
+                .' data-theme-role="'.self::escape($role).'" src="'.self::escape($src).'" alt="" aria-hidden="true">';
+        }
+        if ($layers==='') return $empty;
+        return [
+            'classes'=>' professional-theme theme-package-'.$theme.' theme-page-'.$page.' theme-layout-'.$layout,
+            'stylesheet'=>'/theme-public.css?page='.$page,
+            'scene'=>'<div class="theme-public-scene" aria-hidden="true">'.$layers.'</div>',
+        ];
     }
 
     /**
@@ -94,11 +142,12 @@ final class Layout
         $side = ($design['image_side'] ?? 'right') === 'left' ? 'left' : 'right';
         $size = in_array(($design['image_size'] ?? 'large'), ['small','medium','large'], true) ? (string)($design['image_size'] ?? 'large') : 'large';
         $assetId = (int)($design['public_asset_id'] ?? 0);
-        $art = $homepage && $assetId > 0
+        $professional=self::themePublicPresentation($design['theme_public_presentation']??null);
+        $art = $professional['scene']!=='' ? '' : ($homepage && $assetId > 0
             ? '<div class="hero-image-frame"><div class="cutout-positioner"><img class="design-portrait" loading="eager" src="/design/asset/' . $assetId . '" alt="Decorative homepage image"></div></div>'
             : '<div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>'
                 . '<div class="art-glass"><div class="art-symbol">' . self::escape($siteFirst) . '<span>✧</span>' . self::escape($siteLast) . '</div><div class="art-caption">CURATED BY YOU <span>YOUR SPACE</span></div></div>'
-                . '<div class="art-spark art-spark-one">✦</div><div class="art-spark art-spark-two">✧</div>';
+                . '<div class="art-spark art-spark-one">✦</div><div class="art-spark art-spark-two">✧</div>');
         $content = '<div class="site-hero-grid"><div class="site-hero-content">'
             . '<div class="hero-kicker"><span class="kicker-line"></span> ' . self::escape($siteName) . ' <span class="kicker-diamond">✦</span> YOUR PRIVATE SPACE</div>'
             . '<h1>' . self::escape($title) . '</h1>'
@@ -148,12 +197,13 @@ final class Layout
             $layoutPageId=$design['page_visual_id'];
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size, $siteName, $layoutPageId, $themeStylesheet)
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'], $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
             . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
             . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
             . '<main id="main-content" tabindex="-1" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
+            . $professional['scene']
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
                 . '<strong>' . self::escape($adminPreviewLabel) . '</strong> · This is not the live website.'
                 . ' Preview changes remain unpublished. <a href="' . self::escape($adminPreviewReturn) . '">Return to administration</a></div></div>' : '')
@@ -164,7 +214,10 @@ final class Layout
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
                     . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : '')))
             . '</main><footer class="site-footer">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
-            . ' ' . self::escape($siteName) . '</span><span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
+            . ' ' . self::escape($siteName) . '</span><nav class="site-safety-links" aria-label="Safety and legal">'
+            . '<span>18+</span><a href="/p/privacy">Privacy</a><a href="/p/terms">Terms</a>'
+            . '<a href="/p/support">Support</a><a href="/members/report">Report content</a></nav>'
+            . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
     public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false):string

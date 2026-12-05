@@ -76,7 +76,12 @@ try {
     }
     await send('Page.enable');
     await send('Network.enable');
-    if(input.mode==='brand-styles'){
+    if(input.mode==='theme-public-shell'){
+        if(!/^[1-9][0-9]{0,18}$/.test(input.assetId))throw Error('Invalid public theme cutout fixture');
+        await visit('/');
+        check(await evaluate('document.body.classList.contains("professional-theme")'),
+            'Anonymous public theme shell is visible without a session');
+    }else if(input.mode==='brand-styles'){
         await visit('/admin/design?brand_styles=1','/admin/login');
         check(await evaluate('!document.body.innerText.includes("Professional style recipes")'),
             'Anonymous brand style workspace refused');
@@ -118,7 +123,45 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='theme-slot-studio'){
+    if(input.mode==='theme-public-shell'){
+        for(const width of [1440,390]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});
+            await visit('/');
+            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-public-layer")].every(image=>image.complete&&image.naturalWidth>0)'),
+                width+'px public theme artwork did not decode');
+            const facts=await evaluate(`(()=>( {
+                professional:document.body.classList.contains('professional-theme'),
+                package:document.body.classList.contains('theme-package-http-art-theme'),
+                page:document.body.classList.contains('theme-page-home'),
+                layout:document.body.classList.contains('theme-layout-editorial-split'),
+                background:document.querySelector('[data-theme-role="hero_background"]')?.getAttribute('src'),
+                cutout:document.querySelector('[data-theme-role="hero_cutout_primary"]')?.getAttribute('src'),
+                demos:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
+                stylesheet:[...document.styleSheets].some(sheet=>new URL(sheet.href).pathname==='/theme-public.css'),
+                legal:[...document.querySelectorAll('.site-safety-links a')].map(a=>a.textContent.trim()),
+                age:document.querySelector('.site-safety-links span')?.textContent.trim(),
+                scene:!!document.querySelector('.theme-public-scene'),
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+            }))()`);
+            check(facts.professional&&facts.package&&facts.page&&facts.layout&&facts.scene,
+                width+'px signed page-aware public theme identity');
+            check(facts.background==='/theme-asset/hero_background'
+                &&facts.cutout==='/theme-public-asset/hero_cutout_primary/'+input.assetId&&!facts.demos,
+                width+'px independent signed background and explicitly published creator cutout');
+            check(facts.stylesheet&&facts.age==='18+'
+                &&['Privacy','Terms','Support','Report content'].every(label=>facts.legal.includes(label)),
+                width+'px bounded placement CSS and safety navigation');
+            check(facts.noOverflow,width+'px public theme shell has no document overflow');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-theme-public-shell-'+(width===390?'mobile':'desktop')+'.png'),
+                    Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.12 installed anonymous public theme shell: '+checks+' checks.');
+    }else if(input.mode==='theme-slot-studio'){
         for(const width of [1440,390]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});
             await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme));

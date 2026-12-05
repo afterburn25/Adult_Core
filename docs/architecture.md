@@ -7,6 +7,10 @@
 - `EditionSelector` uses `config/editions/*.json` and `HostInspector` capabilities. A VPS without the provisioned Pro service qualifies only for Lite when Lite checks pass.
 - Pro service downtime after a completed installation will eventually degrade affected Pro modules, **not silently downgrade the persisted edition**.
 
+## Public Professional Theme presentation
+
+The anonymous public marketing renderer recognizes seven fixed page IDs and composes only core-owned markup from the active theme's freshly verified signed blueprint. Public-default package backgrounds use logical `/theme-asset/` keys. Published local cutouts use an exact-role route that rechecks the immutable snapshot and `public_ok` before private-disk delivery. Placement CSS is generated from bounded numbers; effects map to fixed core classes. Demo assets, draft state, caller paths, publisher markup and credential/member shells are outside this boundary.
+
 ## Installation and routing boundary
 
 - Top-level `install/` is **outside** `public/` and holds installation-only code. `public/index.php` includes `install/index.php` only when setup is incomplete.

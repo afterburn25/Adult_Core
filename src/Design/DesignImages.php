@@ -86,7 +86,7 @@ final class DesignImages
     }
 
     /** Files served from private disk must match DB metadata, without filesystem traversal. */
-    public function serve(array $asset): void
+    public function serve(array $asset, bool $head = false): void
     {
         $filename = (string) ($asset['filename'] ?? '');
         $mime = (string) ($asset['mime'] ?? '');
@@ -106,6 +106,6 @@ final class DesignImages
         header('Content-Disposition: inline; filename="design-image.' . pathinfo($filename, PATHINFO_EXTENSION) . '"');
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store');
-        readfile($path);
+        if (!$head) readfile($path);
     }
 }

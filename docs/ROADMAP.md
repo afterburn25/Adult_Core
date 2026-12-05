@@ -12,6 +12,14 @@ Real cPanel/VPS execution, monitoring, independent security/accessibility review
 
 ---
 
+## Beta.12 bounded public Professional Theme shell — development
+
+The next coherent renderer slice now composes the selected theme's freshly verified signed blueprint into core-owned public scenes for Home, Galleries, Videos, About, Updates, Membership and Contact. Every page retains a signed public-default background when creator imagery is absent. Explicitly published local creator cutouts are served only through exact-role, active-generation and current-`public_ok` reauthorization; demo cutouts remain preview-only. Responsive placement is numeric bounded CSS and effects select fixed core presets.
+
+Remaining theme scope includes distinct component systems for galleries, video catalogs, updates, membership offers and support content; sign-in/member styling that remains strictly core-owned; accessibility/cross-browser review; signed theme distribution; beta.12 packaging; and real Lite/Pro host acceptance. The existing beta.1 staging release is unchanged and all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.12 Professional Theme architecture — source artwork
 
 The six stable-ID publisher source packs now carry exact verified people-free environment PNGs and transparent non-explicit demo creator cutouts under their approved display names. Blueprint references distinguish public-default backgrounds from preview-only demo cutouts, reuse one coherent environment without duplicating bytes, and preserve background catalogs when cutout assignments are removed. Public active-theme resolution excludes demo keys; authenticated administrator preview may resolve only fixed `demo-<role>` keys after the usual installed-generation recheck.

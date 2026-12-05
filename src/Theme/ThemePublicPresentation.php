@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AdultCore\Theme;
+
+use AdultCore\Capability\HostInspector;
+use PDO;
+use RuntimeException;
+
+/**
+ * Composes a bounded public presentation from a freshly verified signed theme
+ * blueprint and an immutable published customization snapshot. It never
+ * accepts markup, CSS, URLs or filesystem paths from an HTTP caller.
+ */
+final class ThemePublicPresentation
+{
+    /** @var array<string,list<string>> */
+    private const PAGE_ROLES = [
+        'home' => ['hero_background', 'hero_cutout_primary', 'hero_cutout_secondary'],
+        'galleries' => ['gallery_banner_background'],
+        'videos' => ['section_backgrounds', 'callout_cutout'],
+        'about' => ['section_backgrounds', 'about_cutout'],
+        'updates' => ['section_backgrounds', 'callout_cutout'],
+        'membership' => ['membership_banner_background'],
+        'contact' => ['section_backgrounds'],
+    ];
+
+    public function __construct(private readonly string $root, private readonly PDO $pdo) {}
+
+    /** @return null|array{theme_id:string,page_id:string,layout:string,assignments:list<array<string,mixed>>} */
+    public function resolve(string $pageId): ?array
+    {
+        if (!isset(self::PAGE_ROLES[$pageId])) return null;
+        [$edition, $capabilities] = $this->runtime();
+        $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
+        if ($package === null) return null;
+        $published = null;
+        if (ThemeCustomizationSchema::installed($this->pdo)) {
+            $published = (new ThemeCustomizations($this->pdo))->snapshot($package['id'], $package['blueprint']);
+        }
+        return self::compose(
+            $package['id'],
+            $package['blueprint'],
+            $pageId,
+            $published['customization'] ?? null,
+            fn(int $id): bool => $this->isPublicDesignAsset($id),
+        );
+    }
+
+    /**
+     * Re-authorize a public design image against the active signed role and
+     * current immutable publication snapshot on every request.
+     *
+     * @return null|array{id:int,filename:string,mime:string,byte_size:int}
+     */
+    public function authorizedDesignAsset(string $role, int $id): ?array
+    {
+        if (!isset(ThemePackageBlueprint::REQUIRED_SLOTS[$role]) || $id < 1) return null;
+        [$edition, $capabilities] = $this->runtime();
+        $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
+        if ($package === null || !ThemeCustomizationSchema::installed($this->pdo)) return null;
+        $published = (new ThemeCustomizations($this->pdo))->snapshot($package['id'], $package['blueprint']);
+        if ($published === null) return null;
+        $authorized = false;
+        foreach (($published['customization']['slots'][$role] ?? []) as $assignment) {
+            if (($assignment['source']['kind'] ?? null) === 'design'
+                && ($assignment['source']['asset_id'] ?? null) === $id) {
+                $authorized = true;
+                break;
+            }
+        }
+        if (!$authorized) return null;
+        $q = $this->pdo->prepare('SELECT id,filename,mime,byte_size FROM ac_design_assets WHERE id=? AND public_ok=1 LIMIT 1');
+        $q->execute([$id]);
+        $row = $q->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) return null;
+        return ['id' => (int)$row['id'], 'filename' => (string)$row['filename'],
+            'mime' => (string)$row['mime'], 'byte_size' => (int)$row['byte_size']];
+    }
+
+    /**
+     * Pure bounded composition used by runtime and focused tests.
+     *
+     * @param array<string,mixed> $blueprint
+     * @param null|array<string,mixed> $customization
+     * @param callable(int):bool $publicDesignAsset
+     * @return null|array{theme_id:string,page_id:string,layout:string,assignments:list<array<string,mixed>>}
+     */
+    public static function compose(
+        string $themeId,
+        array $blueprint,
+        string $pageId,
+        ?array $customization,
+        callable $publicDesignAsset,
+    ): ?array {
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $themeId) !== 1 || !isset(self::PAGE_ROLES[$pageId])) return null;
+        $page = null;
+        foreach (($blueprint['pages'] ?? []) as $candidate) {
+            if (is_array($candidate) && ($candidate['id'] ?? null) === $pageId) {
+                $page = $candidate;
+                break;
+            }
+        }
+        if (!is_array($page) || !is_string($page['layout'] ?? null)
+            || preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $page['layout']) !== 1) return null;
+
+        $catalog = ThemePackageBlueprint::assetCatalog($blueprint, false);
+        $slots = [];
+        foreach (($blueprint['slots'] ?? []) as $slot) {
+            if (is_array($slot) && is_string($slot['role'] ?? null)) $slots[$slot['role']] = $slot;
+        }
+        $assignments = [];
+        foreach (self::PAGE_ROLES[$pageId] as $role) {
+            $slot = $slots[$role] ?? null;
+            if (!is_array($slot) || !in_array($role, $page['slots'] ?? [], true)) continue;
+            $publishedAssignments = is_array($customization['slots'][$role] ?? null)
+                ? $customization['slots'][$role] : [];
+            $resolved = [];
+            foreach ($publishedAssignments as $assignment) {
+                if (!is_array($assignment)) continue;
+                $source = $assignment['source'] ?? null;
+                if (!is_array($source)) continue;
+                if (($source['kind'] ?? null) === 'design' && is_int($source['asset_id'] ?? null)
+                    && $publicDesignAsset($source['asset_id'])) {
+                    $resolved[] = self::assignment($role, $slot, $assignment,
+                        ['kind' => 'design', 'asset_id' => $source['asset_id']]);
+                } elseif (($source['kind'] ?? null) === 'package' && is_string($source['asset'] ?? null)) {
+                    $key = self::packageKey($role, $source['asset'], $catalog);
+                    if ($key !== null) $resolved[] = self::assignment($role, $slot, $assignment,
+                        ['kind' => 'package', 'logical_key' => $key]);
+                }
+            }
+            if ($resolved === []) {
+                foreach (self::defaultPackageKeys($role, $catalog) as $key) {
+                    $resolved[] = self::assignment($role, $slot, null,
+                        ['kind' => 'package', 'logical_key' => $key]);
+                    if (($slot['type'] ?? null) === 'background') break;
+                }
+            }
+            foreach ($resolved as $assignment) {
+                $assignment['id'] = $role . '-' . count($assignments);
+                $assignments[] = $assignment;
+            }
+        }
+        return ['theme_id' => $themeId, 'page_id' => $pageId, 'layout' => $page['layout'],
+            'assignments' => $assignments];
+    }
+
+    /** @param array<string,mixed> $presentation */
+    public static function css(array $presentation): string
+    {
+        $css = '';
+        foreach (($presentation['assignments'] ?? []) as $assignment) {
+            if (!is_array($assignment) || preg_match('/^[a-z][a-z0-9_-]{1,95}$/D', (string)($assignment['id'] ?? '')) !== 1) continue;
+            $selector = '.theme-public-layer[data-theme-layer="' . $assignment['id'] . '"]';
+            $effects = $assignment['effects'];
+            $css .= $selector . '{opacity:' . ($effects['opacity'] / 100)
+                . ';filter:brightness(' . $effects['brightness'] . '%) contrast(' . $effects['contrast'] . '%);}' . "\n";
+            foreach (['desktop' => null, 'tablet' => 900, 'mobile' => 600] as $breakpoint => $maximum) {
+                $transform = $assignment['responsive'][$breakpoint];
+                $rule = $selector . '{left:' . $transform['x'] . '%;top:' . $transform['y'] . '%;'
+                    . 'transform:translate(-50%,-50%) scale(' . ($transform['scale'] / 100) . ');'
+                    . 'z-index:' . $transform['layer'] . ';display:' . ($transform['visible'] ? 'block' : 'none') . ';'
+                    . 'object-position:' . self::objectPosition($transform['alignment']) . ' center;}';
+                $css .= $maximum === null ? $rule . "\n" : '@media(max-width:' . $maximum . 'px){' . $rule . '}' . "\n";
+            }
+        }
+        return $css;
+    }
+
+    /** @param array<string,mixed> $slot @param null|array<string,mixed> $saved @param array<string,mixed> $source */
+    private static function assignment(string $role, array $slot, ?array $saved, array $source): array
+    {
+        $responsive = [];
+        foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
+            $base = $slot['responsive'][$breakpoint];
+            $override = $saved['responsive'][$breakpoint] ?? null;
+            $responsive[$breakpoint] = is_array($override) ? $override : [
+                'x' => $base['x'], 'y' => $base['y'], 'scale' => $base['scale'],
+                'alignment' => $base['alignment'], 'visible' => $base['visible'],
+                'layer' => (int)($slot['layer']['z_index'] ?? 0),
+            ];
+        }
+        $baseEffects = $slot['effects'];
+        $effects = is_array($saved['effects'] ?? null) ? $saved['effects'] : [
+            'opacity' => $baseEffects['opacity'], 'brightness' => 100, 'contrast' => 100,
+            'shadow' => $baseEffects['shadow'], 'glow' => $baseEffects['glow'],
+            'outline' => $baseEffects['outline'], 'soft_fade' => 'none',
+        ];
+        return ['role' => $role, 'type' => (string)$slot['type'], 'source' => $source,
+            'responsive' => $responsive, 'effects' => $effects];
+    }
+
+    /** @param array<string,array<string,mixed>> $catalog */
+    private static function packageKey(string $role, string $path, array $catalog): ?string
+    {
+        foreach (self::defaultPackageKeys($role, $catalog) as $key) {
+            if (($catalog[$key]['path'] ?? null) === $path) return $key;
+        }
+        return null;
+    }
+
+    /** @param array<string,array<string,mixed>> $catalog @return list<string> */
+    private static function defaultPackageKeys(string $role, array $catalog): array
+    {
+        $keys = [];
+        foreach ($catalog as $key => $entry) {
+            if (($key === $role || preg_match('/^' . preg_quote($role, '/') . '-[1-8]$/D', $key) === 1)
+                && ($entry['demo'] ?? true) === false && ($entry['public_default'] ?? false) === true) {
+                $keys[] = $key;
+            }
+        }
+        return $keys;
+    }
+
+    private function isPublicDesignAsset(int $id): bool
+    {
+        $q = $this->pdo->prepare('SELECT COUNT(*) FROM ac_design_assets WHERE id=? AND public_ok=1');
+        $q->execute([$id]);
+        return (int)$q->fetchColumn() === 1;
+    }
+
+    /** @return array{0:string,1:list<string>} */
+    private function runtime(): array
+    {
+        $state = json_decode((string)file_get_contents($this->root . '/storage/install-state.json'), true, 8, JSON_THROW_ON_ERROR);
+        $edition = $state['edition'] ?? null;
+        if (!in_array($edition, ['lite', 'pro'], true)) throw new RuntimeException('Unknown installed edition.');
+        $capabilities = (new HostInspector($this->root))->inspect($_SERVER['DOCUMENT_ROOT'] ?? null)['capabilities'];
+        return [$edition, $capabilities];
+    }
+
+    private static function objectPosition(string $alignment): string
+    {
+        return match ($alignment) {'start' => 'left', 'end' => 'right', default => 'center'};
+    }
+}

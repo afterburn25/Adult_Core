@@ -12,6 +12,7 @@ use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\VisualNavigation;
+use AdultCore\Theme\ThemePublicPresentation;
 use PDO;
 use Throwable;
 
@@ -101,6 +102,15 @@ final class PublicSite
                 if ($slug === 'home' && $assetId > 0 && $designRepo->publicAsset($assetId) !== null) {
                     $design['public_asset_id'] = $assetId;
                 }
+            }
+            // Professional themes are optional decoration. A missing, stale or
+            // invalid package never turns a published plain-text page into an
+            // outage; only freshly verified signed presentation data is used.
+            try {
+                $presentation = (new ThemePublicPresentation($this->root, $pdo))->resolve($slug);
+                if ($presentation !== null) $design['theme_public_presentation'] = $presentation;
+            } catch (Throwable) {
+                // Preserve the generic public page when optional theme state is unavailable.
             }
             $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug);
         } catch (Throwable) {

@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-12-05 — bounded public Professional Theme presentation
+
+- Added a server-owned public scene for Home, Galleries, Videos, About, Updates, Membership and Contact using the selected theme's freshly verified signed blueprint and page/layout vocabulary.
+- Rendered public-default environment art independently from creator cutouts; demo cutouts remain excluded, while explicit published local cutouts use an exact-role route that rechecks snapshot assignment and `public_ok` on every request.
+- Added core-generated responsive placement CSS, fixed core effect presets, required footer safety links, focused unit coverage and installed anonymous HTTP/Chromium acceptance with desktop/mobile screenshots.
+- Kept sign-in/member credential shells outside publisher theming. No signed source pack, staging archive, real-host acceptance or commercial-gate closure is claimed.
+
+---
+
 ## 2026-12-04 — Professional Theme source artwork
 
 - Preserved the six stable package IDs while updating their display names to Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema and advancing source-pack versions to `1.1.0`.
