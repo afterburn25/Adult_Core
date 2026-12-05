@@ -337,22 +337,32 @@ try {
             +'&onboarding=creator-images&preview_cutouts=with');
         const before=await evaluate(`(()=>{
             const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+            const card=cards[0];
             const notice=document.querySelector('[data-demo-preview-notice]');
             return {cards:cards.length,assigned:cards.every(card=>card.querySelector('[data-source-kind]')?.value!=='none'),
-                noticeHidden:notice?.hidden===true,visibleNotice:document.body.innerText.includes('Preview-only demo; no creator image is assigned')};
+                noticeHidden:notice?.hidden===true,visibleNotice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
+                demoFallback:card?.dataset.demoPreview||'',
+                previewOnly:card?.querySelector('[data-assignment-preview]')?.classList.contains('is-preview-only')||false,
+                handles:card?.querySelectorAll('[data-slot-move],[data-slot-resize]').length||0};
         })()`);
-        check(before.cards>0&&before.assigned&&before.noticeHidden&&!before.visibleNotice,
+        check(before.cards>0&&before.assigned&&before.noticeHidden&&!before.visibleNotice
+            &&before.demoFallback!==''&&!before.previewOnly&&before.handles===2,
             'Persisted fully assigned creator slots retain inert demo fallback metadata '+JSON.stringify(before));
         const removed=await evaluate(`(()=>{
             const card=document.querySelector('[data-slot-type="creator_cutout"][data-demo-preview]');
             const source=card?.querySelector('[data-source-kind]');if(!card||!source)return null;
+            const expected=new URL(card.dataset.demoPreview,location.origin);
             source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
             const image=card.querySelector('[data-assignment-preview] img');const notice=document.querySelector('[data-demo-preview-notice]');
-            return {noticeVisible:notice?.hidden===false,preview:image?.src||'',
+            const actual=image?new URL(image.src):null;
+            return {noticeVisible:notice?.hidden===false,preview:image?.src||'',expected:expected.href,
+                exactPreview:actual?.href===expected.href,
+                exactPath:actual?.pathname==='/admin/design/theme-slots/package-asset/demo-'+card.dataset.slotRole,
+                exactTheme:actual?.searchParams.get('theme')===${JSON.stringify(input.theme)},
                 previewOnly:card.querySelector('[data-assignment-preview]')?.classList.contains('is-preview-only')||false,
                 handles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length};
         })()`);
-        check(removed!==null&&removed.noticeVisible&&removed.preview.includes('/package-asset/demo-')
+        check(removed!==null&&removed.noticeVisible&&removed.exactPreview&&removed.exactPath&&removed.exactTheme
             &&removed.previewOnly&&removed.handles===0,
             'Reloaded assigned slot removal restores signed demo fallback and truthful notice '+JSON.stringify(removed));
         console.log('Beta.12 installed assigned demo reload: '+checks+' checks.');
