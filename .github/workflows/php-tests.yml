@@ -206,6 +206,7 @@ jobs:
       - name: Guided membership plan draft boundaries
         run: |
           php tests/membership_plan_wizard_tests.php
+          php tests/membership_promotion_draft_tests.php
           node --check public/assets/membership-wizard.js
       - name: Staff lifecycle policy and validation
         run: php tests/staff_tests.php

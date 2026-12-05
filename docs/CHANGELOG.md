@@ -24,6 +24,15 @@
 
 ---
 
+## Unreleased — private membership promotion planning
+
+- Added a manager-only promotion-draft workspace for configured paid monthly, annual and fixed-duration membership plans.
+- Retains bounded code, description, percentage/fixed discount, UTC schedule and redemption-cap planning in the installed database. Fixed discounts must match the plan currency and remain below its configured price.
+- Every campaign is private and structurally disabled with no activation, redemption, checkout, payment-confirmation, membership or entitlement path. Added focused validation, installed MySQL/MariaDB HTTP persistence, authenticated responsive Chromium evidence and clean-install/upgrade inventory coverage.
+- No processor adapter, live transaction, public offer, provider redemption or commercial-gate closure is claimed.
+
+---
+
 ## 2026-12-04 — Professional Theme source artwork
 
 - Preserved the six stable package IDs while updating their display names to Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema and advancing source-pack versions to `1.1.0`.
