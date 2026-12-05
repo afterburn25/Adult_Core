@@ -41,5 +41,7 @@ $html=ViewingHistory::render(true,[['id'=>9,'title'=>'Private <script>title','vi
 $check(str_contains($html,'Clear viewing history')&&str_contains($html,'Turn off and clear')&&str_contains($html,'Private &lt;script&gt;title')&&!str_contains($html,'Private <script>'),'controls and private titles render safely');
 $check(str_contains($service,'canView($userId,$id)')&&substr_count($service,'canView($userId,$id)')>=2,'recent rows are authorized before and after title lookup');
 $check(str_contains($service,"WHERE user_id=?")&&str_contains($service,'DELETE FROM ac_member_viewing_history WHERE user_id=?'),'reads and erasure remain member scoped');
+$check(str_contains($service,"status IN ('pending','active')"),
+    'signed-in pending members may control privacy without gaining content entitlement');
 
 echo "Passed {$checks} viewing-history privacy checks.\n";

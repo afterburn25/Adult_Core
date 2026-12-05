@@ -31,7 +31,7 @@ final class ViewingHistory
     public function setEnabled(int $userId,bool $enabled):void
     {
         $this->transaction(function()use($userId,$enabled):void{
-            $this->requireActiveMember($userId);
+            $this->requireAvailableMember($userId);
             $this->lockPreference($userId);
             $q=$this->pdo->prepare('INSERT INTO ac_member_viewing_preferences(user_id,history_enabled,updated_at) VALUES (?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE history_enabled=VALUES(history_enabled),updated_at=UTC_TIMESTAMP()');
             $q->execute([$userId,$enabled?1:0]);
@@ -42,7 +42,7 @@ final class ViewingHistory
     public function clear(int $userId):void
     {
         $this->transaction(function()use($userId):void{
-            $this->requireActiveMember($userId);$this->lockPreference($userId);
+            $this->requireAvailableMember($userId);$this->lockPreference($userId);
             $q=$this->pdo->prepare('DELETE FROM ac_member_viewing_history WHERE user_id=?');$q->execute([$userId]);
         });
     }
@@ -51,7 +51,7 @@ final class ViewingHistory
     {
         if($userId<1||$contentId<1||!ViewingHistorySchema::installed($this->pdo)||!$this->entitlements()->canView($userId,$contentId))return;
         $this->transaction(function()use($userId,$contentId):void{
-            $this->requireActiveMember($userId);$this->lockPreference($userId);
+            $this->requireAvailableMember($userId);$this->lockPreference($userId);
             $enabled=$this->pdo->prepare('SELECT history_enabled FROM ac_member_viewing_preferences WHERE user_id=? LIMIT 1');$enabled->execute([$userId]);
             if((int)$enabled->fetchColumn()!==1)return;
             $q=$this->pdo->prepare('INSERT INTO ac_member_viewing_history(user_id,content_id,viewed_at) VALUES (?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE viewed_at=UTC_TIMESTAMP()');$q->execute([$userId,$contentId]);
@@ -101,9 +101,9 @@ final class ViewingHistory
     }
 
     private function entitlements():Entitlements{return new Entitlements($this->pdo,$this->allowVerifiedPurchases,$this->requireVerifiedSubscriptions,$this->verifiedPurchaseProvider);}
-    private function requireActiveMember(int $userId):void
+    private function requireAvailableMember(int $userId):void
     {
-        $q=$this->pdo->prepare("SELECT 1 FROM ac_users WHERE id=? AND role='member' AND status='active' LIMIT 1");$q->execute([$userId]);
+        $q=$this->pdo->prepare("SELECT 1 FROM ac_users WHERE id=? AND role='member' AND status IN ('pending','active') LIMIT 1");$q->execute([$userId]);
         if(!$q->fetchColumn())throw new RuntimeException('Viewing history unavailable.');
     }
     private function lockPreference(int $userId):void
