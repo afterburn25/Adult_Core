@@ -184,6 +184,22 @@ $check($aboutPresentation!==null
     &&!str_contains($aboutHtml,'/theme-public-asset/section_backgrounds/62')
     &&!str_contains($aboutHtml,'theme-public-scene'),
     'v2 refuses an unselected legacy page role instead of leaking it into the global scene');
+$forgedAbout=$aboutPresentation;
+$forgedAbout['assignments'][]=['id'=>'section_backgrounds-forged','role'=>'section_backgrounds',
+    'type'=>'background','source'=>['kind'=>'design','asset_id'=>62],
+    'responsive'=>$responsive,'effects'=>$effects];
+$forgedAboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
+    ['theme_public_presentation'=>$forgedAbout],false,'about');
+$forgedHome=$presentation;
+$forgedHome['assignments'][]=['id'=>'about_cutout-forged','role'=>'about_cutout',
+    'type'=>'creator_cutout','source'=>['kind'=>'design','asset_id'=>63],
+    'responsive'=>$responsive,'effects'=>$effects];
+$forgedHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$forgedHome]);
+$check(!str_contains($forgedAboutHtml,'/theme-public-asset/section_backgrounds/62')
+    &&!str_contains($forgedAboutHtml,'theme-public-scene')
+    &&!str_contains($forgedHomeHtml,'/theme-public-asset/about_cutout/63'),
+    'layout independently drops valid-looking roles outside the canonical v2 section and creator-overlay policy');
 $v1Blueprint=$blueprint;
 $v1Blueprint['schema']='adult-core-theme-blueprint-v1';
 foreach ($v1Blueprint['pages'] as &$v1Page) {

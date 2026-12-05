@@ -745,7 +745,8 @@ def exercise_packages(root, port, opener, req, ensure):
                 ['node', str(root / 'tests/theme_section_art_browser.mjs')],
                 input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'routes': [
                     {'path': '/p/' + slug,
-                     'page': ('legal_safety' if slug == 'privacy' else slug), 'sections': sections}
+                     'page': ('legal_safety' if slug == 'privacy' else slug),
+                     'sections': sections, 'globals': []}
                     for slug, (_, sections) in inner_pages.items()
                     if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
                 ]}),
@@ -849,7 +850,8 @@ def exercise_packages(root, port, opener, req, ensure):
                         'path': '/', 'page': 'home', 'sections': {
                             'lead': ['hero_background'],
                             'highlights': ['gallery_preview_backgrounds'],
-                        }}]}),
+                        }, 'globals': (['hero_cutout_primary']
+                                       if initial_state == 'replacement' else [])}]}),
                     text=True, cwd=root, timeout=120, check=True)
             code, member_login = req('/members/login')
             ensure(f'{theme_id} safely wraps the installed credential shell with core identity only',

@@ -67,6 +67,12 @@ final class ThemePublicPresentation
         return array_keys($roles);
     }
 
+    /** @return list<string> Fixed page-level v2 creator overlays; never package-selected vocabulary. */
+    public static function v2GlobalCreatorRoles(string $pageId): array
+    {
+        return self::V2_GLOBAL_CREATOR_ROLES[$pageId] ?? [];
+    }
+
     /** @return null|array<string,mixed> Canonical core-renderer presentation; never package markup or CSS. */
     public function resolve(string $pageId): ?array
     {
@@ -181,7 +187,7 @@ final class ThemePublicPresentation
                     $pageRoles[] = $role;
                 }
             }
-            foreach (self::V2_GLOBAL_CREATOR_ROLES[$pageId] ?? [] as $role) {
+            foreach (self::v2GlobalCreatorRoles($pageId) as $role) {
                 if (in_array($role, $page['slots'] ?? [], true)
                     && !in_array($role, $pageRoles, true)) {
                     $pageRoles[] = $role;

@@ -75,7 +75,9 @@ final class Layout
         $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout,$blueprintPage);
         if ($composition===null) return $empty;
         $sectionRoles=[];
-        if (($composition['schema']??null)==='v2') {
+        $isV2=($composition['schema']??null)==='v2';
+        $v2GlobalRoles=[];
+        if ($isV2) {
             foreach (($composition['sections']??[]) as $index=>$section) {
                 $role=is_array($section)?($section['asset_key']??null):null;
                 $id=is_array($section)?($section['id']??null):null;
@@ -84,6 +86,8 @@ final class Layout
                     $sectionRoles[$role][]=['id'=>$id,'eager'=>$index===0&&$component==='hero'];
                 }
             }
+            $v2GlobalRoles=array_fill_keys(
+                \AdultCore\Theme\ThemePublicPresentation::v2GlobalCreatorRoles($page),true);
         }
         $layers='';$sectionArt=[];
         foreach ($value['assignments'] as $assignment) {
@@ -104,6 +108,8 @@ final class Layout
                 $src='/theme-public-asset/'.$role.'/'.$source['asset_id'];
             }
             if ($src==='') continue;
+            if ($isV2&&!isset($sectionRoles[$role])
+                &&(!isset($v2GlobalRoles[$role])||$type!=='creator_cutout')) continue;
             $effects=$assignment['effects']??[];
             $classes=['theme-public-layer','theme-public-'.$type];
             $effectEnums=['shadow'=>['none','soft','strong'],'glow'=>['none','soft','strong'],
@@ -126,7 +132,7 @@ final class Layout
                 $layers.=$image.' alt="" aria-hidden="true">';
             }
         }
-        if ($layers===''&&$sectionArt===[]&&($composition['schema']??null)!=='v2') return $empty;
+        if ($layers===''&&$sectionArt===[]&&!$isV2) return $empty;
         return [
             'classes'=>' professional-theme theme-package-'.$theme.' theme-page-'.$page
                 .' theme-entry-'.str_replace('_','-',$route).' theme-layout-'.$layout

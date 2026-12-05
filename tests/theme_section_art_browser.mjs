@@ -14,6 +14,8 @@ for(const route of input.routes){
     if(typeof route.path!=='string'||!(route.path==='/'||/^\/p\/[a-z0-9][a-z0-9-]{0,79}$/.test(route.path))
         ||typeof route.page!=='string'||!/^[a-z][a-z_]{1,31}$/.test(route.page)
         ||route.path==='/'&&route.page!=='home'||route.path!=='/'&&route.page==='home'
+        ||!Array.isArray(route.globals)||route.globals.length>4
+        ||route.globals.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))
         ||!route.sections||Array.isArray(route.sections)||typeof route.sections!=='object'
         ||Object.keys(route.sections).length>6
         ||Object.entries(route.sections).some(([section,roles])=>
@@ -137,7 +139,8 @@ try{
             };})()`,label+' '+route.path+' facts');
             check(facts.status&&facts.schema==='v2'&&facts.page&&facts.coreCss,label+' '+route.path+' signed core composition');
             check(JSON.stringify(facts.sectionMap)===JSON.stringify(route.sections),label+' '+route.path+' exact signed section-art map');
-            check(facts.globalRoles.length===0,label+' '+route.path+' no unselected role leaked into global scene');
+            check(JSON.stringify(facts.globalRoles)===JSON.stringify(route.globals),
+                label+' '+route.path+' exact core-allowed global creator overlays');
             check(Object.entries(facts.loading).every(([section,images])=>images.every(image=>
                 image.decoding==='async'&&(section==='lead'
                     ?image.loading==='eager'&&image.priority==='high'
