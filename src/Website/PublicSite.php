@@ -145,6 +145,32 @@ final class PublicSite
                     }
                 }catch(Throwable){$design['public_teasers']=[];}
             }
+            if(in_array($slug,PublicCatalogs::SECTIONS,true)){
+                // m45 is a separate explicit publication authority. Query
+                // parameters filter only the immutable public snapshot; they
+                // never select or count private/member content.
+                $design['public_catalog_active']=false;
+                $design['public_catalog']=PublicCatalogs::presentation(null);
+                try{
+                    if(PublicCatalogSchema::installed($pdo)){
+                        $design['public_catalog_active']=true;
+                        $category='';if(array_key_exists('category',$_GET)){
+                            if(!is_string($_GET['category']))throw new \RuntimeException('Invalid public catalog category.');
+                            $category=$_GET['category'];
+                        }
+                        $search='';if(array_key_exists('q',$_GET)){
+                            if(!is_string($_GET['q']))throw new \RuntimeException('Invalid public catalog search.');
+                            $search=$_GET['q'];
+                        }
+                        $pageRaw=array_key_exists('page',$_GET)?$_GET['page']:'1';
+                        if(!is_string($pageRaw)||preg_match('/^[1-9][0-9]{0,1}$/D',$pageRaw)!==1){
+                            throw new \RuntimeException('Invalid public catalog page.');
+                        }
+                        $page=(int)$pageRaw;
+                        $design['public_catalog']=(new PublicCatalogs($this->root,$pdo))->published($slug,$category,$search,$page);
+                    }
+                }catch(Throwable){$design['public_catalog']=PublicCatalogs::presentation(null);}
+            }
             $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug);
         } catch (Throwable) {
             http_response_code(503);

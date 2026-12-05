@@ -1395,6 +1395,11 @@ try {
     \AdultCore\Website\PublicTeaserSchema::migrate($pdo);
     \AdultCore\Website\PublicTeaserSchema::migrate($pdo);
     \AdultCore\Website\PublicTeaserSchema::verifyForward($pdo);
+    \AdultCore\Website\PublicCatalogSchema::migrate($pdo);
+    \AdultCore\Website\PublicCatalogSchema::migrate($pdo);
+    \AdultCore\Website\PublicCatalogSchema::verifyForward($pdo);
+    \AdultCore\Website\PublicCatalogSchema::rollback($pdo);
+    \AdultCore\Website\PublicCatalogSchema::verifyRollback($pdo);
     \AdultCore\Website\PublicTeaserSchema::rollback($pdo);
     \AdultCore\Website\PublicTeaserSchema::verifyRollback($pdo);
     \AdultCore\Website\PublicTeaserSchema::migrate($pdo);
@@ -1403,6 +1408,8 @@ try {
     \AdultCore\Membership\PublicMembershipSchema::verifyRollback($pdo);
     \AdultCore\Membership\PublicMembershipSchema::migrate($pdo);
     \AdultCore\Membership\PublicMembershipSchema::verifyForward($pdo);
+    \AdultCore\Website\PublicCatalogSchema::migrate($pdo);
+    \AdultCore\Website\PublicCatalogSchema::verifyForward($pdo);
     ThemeCustomizationSchema::rollback($pdo);
     ThemeCustomizationSchema::verifyRollback($pdo);
     MemberNotificationSchema::rollback($pdo);
@@ -5250,6 +5257,7 @@ PHP;
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch tables created by this test. The database is explicitly disposable.
+    $pdo->exec('DROP TABLE IF EXISTS ac_public_catalogs');
     $pdo->exec('DROP TABLE IF EXISTS ac_public_teasers');
     $pdo->exec('DROP TABLE IF EXISTS ac_public_membership');
     $pdo->exec('DROP TABLE IF EXISTS ac_content_schedules');

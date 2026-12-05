@@ -1,3 +1,9 @@
+## Explicit public catalog handoff — 2026-12-05
+
+`PublicCatalogSchema`, `PublicCatalogs`, the manager controller, route-bound exact-byte preview controller and core renderer add independently published Gallery/Video catalogs. Public state is closed to public copy/category/indicator/core action and approved image ID+digest; it never reads private content/media/member/commerce tables. Search/category/page are bounded, order is stable and no total is exposed. Video actions only enter the existing protected member shells. Run `php tests/public_catalog_tests.php`, disposable `php tests/mysql_public_catalogs.php`, installed package HTTP acceptance and the three-width section-art Chromium suite. This does not close real-host, provider, artwork, accessibility, security, packaging or commercial gates.
+
+---
+
 ## Public teaser snapshot handoff — 2026-12-05
 
 - Branch `feature/beta12-public-teaser-snapshots` starts from exact main `4eb31006adff3e70199528de54779713f2347195` and appends m44.

@@ -42,6 +42,7 @@ use AdultCore\Member\MemberNotificationSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Website\PublicTeaserSchema;
+use AdultCore\Website\PublicCatalogSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Verification\VerificationSchema;
@@ -270,6 +271,7 @@ final class SiteAdminController
             GlobalNavigationSchema::migrate($pdo);
             PublicMembershipSchema::migrate($pdo);
             PublicTeaserSchema::migrate($pdo);
+            PublicCatalogSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -332,6 +334,7 @@ final class SiteAdminController
             'Global navigation builder'=>GlobalNavigationSchema::VERSION,
             'Explicit public membership tier-name snapshots'=>PublicMembershipSchema::VERSION,
             'Explicit public gallery, video and update teaser snapshots'=>PublicTeaserSchema::VERSION,
+            'Explicit public gallery and video catalog snapshots'=>PublicCatalogSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

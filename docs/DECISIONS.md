@@ -1,3 +1,9 @@
+## Decision: public catalogs are independent immutable projections — 2026-12-05
+
+Gallery and Video public catalogs use a new m45 singleton snapshot boundary instead of querying or copying private/member media. The published schema is a closed safe-field list and optional exact-byte approved preview binding. It deliberately stores no player/media token: video actions are fixed routes to the existing protected sign-in or member library controller, which remains the only content/stream/download authorization authority. Public filtering is bounded in memory over at most 48 published entries, preserves snapshot order and omits totals so private inventory cannot be inferred.
+
+---
+
 ## Decision: public teasers require deliberate route snapshots — 2026-12-05
 
 Private content records and media are not public publishing intent. Galleries, Videos and Updates therefore consume only separate owner/admin-published snapshots of bounded public title/summary text and optional already-approved Design Studio preview asset IDs. Saving a draft, publishing private content, installing a theme or publishing a CMS page cannot create or rewrite these snapshots.

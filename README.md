@@ -1,3 +1,9 @@
+## Explicit public gallery/video catalogs — beta.12 development
+
+Managers can now author and explicitly publish closed, immutable Gallery and Video catalog snapshots under `/admin/public-catalogs`. Public search/category/pagination operates only on those snapshots and exposes no private totals. Optional preview art is exact-byte bound to approved Design Studio assets. Video entries can link only to the existing protected sign-in/library shells; no media ID, URL, storage key, player token, price, entitlement or private record is copied into public state. See `docs/PUBLIC_CATALOG_SNAPSHOTS.md`. Real hosting, licensed final art, accessibility/security acceptance, staging packaging and all commercial gates remain open.
+
+---
+
 ## Explicit public gallery, video and update teasers — beta.12 development
 
 Owners and administrators can prepare private ordered teasers for Galleries, Videos and Updates from a fixed core safe-copy vocabulary, then explicitly publish or remove a route-scoped snapshot with CSRF, optimistic revisions and exact typed confirmation. Core-owned plain, signed Blueprint v1 and v2 renderers expose only the selected phrases and optional approved SHA-256-bound Design Studio preview images. Private content titles/media, prices, counts, purchase/access claims and entitlement state are structurally absent. See [Explicit public teaser snapshots](docs/PUBLIC_TEASER_SNAPSHOTS.md).

@@ -243,6 +243,48 @@ final class Layout
             .$body.'<p class="public-teaser-note">These public teasers do not confirm membership, payment or private-content access.</p></section>';
     }
 
+    private static function publicCatalogComponent(string $section,mixed $value):string
+    {
+        if(!in_array($section,\AdultCore\Website\PublicCatalogs::SECTIONS,true))return '';
+        $catalog=\AdultCore\Website\PublicCatalogs::presentation($value);
+        $label=$section==='galleries'?'Gallery catalog':'Video catalog';$cards='';
+        foreach($catalog['items'] as $item){
+            $asset=$item['preview_asset_id'];$image=is_int($asset)
+                ?'<img loading="lazy" decoding="async" src="/public-catalog-asset/'.$section.'/'.self::escape($item['key']).'/'.$asset.'" alt="">':'';
+            $indicator=$item['locked']?'<span class="public-catalog-status is-locked">Locked</span>'
+                :'<span class="public-catalog-status is-public">Public preview</span>';
+            $action=match($item['entry_action']){
+                'sign_in'=>'<a class="btn btn-outline" href="/members/login">Member sign in</a>',
+                'member_library'=>'<a class="btn btn-outline" href="/members/library">Open protected library</a>',default=>'',
+            };
+            $cards.='<article class="public-catalog-card" data-public-catalog-entry="'.self::escape($item['key']).'">'.$image
+                .'<div class="public-catalog-card-body"><div class="public-catalog-meta">'.$indicator.'<span>'.self::escape($item['category']).'</span></div>'
+                .'<h3>'.self::escape($item['title']).'</h3><p>'.self::escape($item['description']).'</p>'.$action.'</div></article>';
+        }
+        $options='<option value="">All public categories</option>';
+        foreach($catalog['categories'] as $category)$options.='<option value="'.self::escape($category).'"'
+            .($catalog['category']===$category?' selected':'').'>'.self::escape($category).'</option>';
+        $query=function(int $page)use($catalog):string{
+            $values=[];if($catalog['category']!=='')$values['category']=$catalog['category'];
+            if($catalog['search']!=='')$values['q']=$catalog['search'];if($page>1)$values['page']=$page;
+            return $values===[]?'':'?'.http_build_query($values,'','&',PHP_QUERY_RFC3986);
+        };
+        $pagination='<nav class="public-catalog-pagination" aria-label="'.$label.' pages">'
+            .($catalog['has_previous']?'<a class="btn btn-outline" rel="prev" href="/p/'.$section.$query($catalog['page']-1).'">Previous page</a>':'')
+            .'<span>Page '.$catalog['page'].'</span>'
+            .($catalog['has_next']?'<a class="btn btn-outline" rel="next" href="/p/'.$section.$query($catalog['page']+1).'">Next page</a>':'').'</nav>';
+        $body=$cards===''?'<p class="public-catalog-empty" data-public-catalog-empty>No matching public entries are currently published.</p>'
+            :'<div class="public-catalog-grid">'.$cards.'</div>'.$pagination;
+        return '<section class="public-catalog public-catalog-'.$section.'" data-public-catalog="'.$section.'" aria-labelledby="public-catalog-heading-'.$section.'">'
+            .'<header><p>EXPLICIT OWNER-PUBLISHED SNAPSHOT</p><h2 id="public-catalog-heading-'.$section.'">'.$label.'</h2>'
+            .'<span>Only deliberately public copy and approved preview artwork appears here.</span></header>'
+            .'<form class="public-catalog-filters" method="get" action="/p/'.$section.'" role="search">'
+            .'<label for="public-catalog-category-'.$section.'">Category</label><select id="public-catalog-category-'.$section.'" name="category">'.$options.'</select>'
+            .'<label for="public-catalog-search-'.$section.'">Search this public catalog</label><input id="public-catalog-search-'.$section.'" name="q" value="'
+            .self::escape($catalog['search']).'" maxlength="80"><button class="btn btn-primary" type="submit">Filter public entries</button></form>'
+            .$body.'<p class="public-catalog-note">Catalog indicators and links do not confirm payment, age, membership, entitlement or private-content access.</p></section>';
+    }
+
     /** @param array<string,mixed> $composition */
     private static function professionalThemePage(
         string $title,
@@ -417,8 +459,12 @@ final class Layout
         $professional=self::themePublicPresentation($design['theme_public_presentation']??null);
         $membershipOptions=$currentSlug==='membership'
             ?self::publicMembershipComponent($design['public_membership_names']??[]):'';
-        $teaserOptions=$currentSlug!==null&&in_array($currentSlug,\AdultCore\Website\PublicTeasers::SECTIONS,true)
-            ?self::publicTeaserComponent($currentSlug,$design['public_teasers']??[]):'';
+        $catalogActive=($design['public_catalog_active']??false)===true&&$currentSlug!==null
+            &&in_array($currentSlug,\AdultCore\Website\PublicCatalogs::SECTIONS,true);
+        $teaserOptions=$catalogActive
+            ?self::publicCatalogComponent($currentSlug,$design['public_catalog']??null)
+            :($currentSlug!==null&&in_array($currentSlug,\AdultCore\Website\PublicTeasers::SECTIONS,true)
+                ?self::publicTeaserComponent($currentSlug,$design['public_teasers']??[]):'');
         $art = $professional['scene']!=='' ? '' : ($homepage && $assetId > 0
             ? '<div class="hero-image-frame"><div class="cutout-positioner"><img class="design-portrait" loading="eager" src="/design/asset/' . $assetId . '" alt="Decorative homepage image"></div></div>'
             : '<div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>'
@@ -647,6 +693,7 @@ final class Layout
             ['group'=>'START HERE','url'=>'/admin/setup','label'=>'Database setup','icon'=>'settings','description'=>'Review and apply additive local schemas after backup.'],
             ['group'=>'WEBSITE','url'=>'/admin/pages','label'=>'Pages','icon'=>'pages','description'=>'Draft, preview, and explicitly publish website pages.'],
             ['group'=>'WEBSITE','url'=>'/admin/public-teasers','label'=>'Public teasers','icon'=>'pages','description'=>'Draft and explicitly publish safe gallery, video, and update teaser snapshots.'],
+            ['group'=>'WEBSITE','url'=>'/admin/public-catalogs','label'=>'Public catalogs','icon'=>'pages','description'=>'Draft and explicitly publish safe gallery and video catalog snapshots.'],
             ['group'=>'WEBSITE','url'=>'/admin/site','label'=>'Site identity','icon'=>'settings','description'=>'Change the installed website name.'],
             ['group'=>'WEBSITE','url'=>'/admin/design','label'=>'Design studio','icon'=>'puzzle','description'=>'Edit private visual drafts before publication.'],
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/members','label'=>'Members','icon'=>'members','description'=>'Review local accounts without implying age or access approval.'],

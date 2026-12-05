@@ -70,12 +70,14 @@ final class PublicTeaserAssetController
                 ||$dimensions[0]>4096||$dimensions[1]>4096)return false;
             ImageMetadataPolicy::assertAllowedBytes($bytes,$mime);
             if($beforeStream!==null)$beforeStream($path);
-            if(!rewind($handle))return false;
             $extension=match($mime){'image/png'=>'png','image/webp'=>'webp','image/jpeg'=>'jpg'};
             header('Content-Type: '.$mime);header('Content-Length: '.(string)$expectedSize);
             header('Content-Disposition: inline; filename="public-teaser.'.$extension.'"');
             header('X-Content-Type-Options: nosniff');header('Cache-Control: private, no-store');
-            if(!$head&&fpassthru($handle)!==$expectedSize)return false;
+            // Emit the bounded bytes that were actually inspected and hashed.
+            // A same-inode overwrite or pathname replacement after the hook
+            // cannot change this immutable in-request value.
+            if(!$head)echo $bytes;
             return true;
         }finally{fclose($handle);}
     }

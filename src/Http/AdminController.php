@@ -176,6 +176,10 @@ final class AdminController
             (new PublicTeaserController($this->root))->handle($method,$admin);
             return;
         }
+        if ($path === '/admin/public-catalogs') {
+            (new PublicCatalogController($this->root))->handle($method,$admin);
+            return;
+        }
         if ($path === '/admin/members/manage') {
             (new MemberSafetyController($this->root))->handle($method,$admin);
             return;

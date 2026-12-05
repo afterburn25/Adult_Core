@@ -1,3 +1,12 @@
+## Unreleased — explicit public gallery/video catalog snapshots
+
+- Added additive m45 private drafts and immutable manager-published snapshots for Gallery and Video catalogs.
+- Added closed public fields, approved exact-byte preview binding, fixed protected-shell actions, bounded category/search/pagination without totals, and fail-closed plain/v1/v2 rendering.
+- Added manager role, CSRF, optimistic revision and exact typed publish/unpublish controls plus disposable MySQL/MariaDB, installed HTTP and Chromium coverage.
+- No private content/media rows, prices, entitlements, storage keys, media URLs, direct player token or provider behavior were added; real-host/release/gate acceptance remains open.
+
+---
+
 ## Unreleased — explicit public teaser snapshots
 
 - Added additive m44 storage for independent Galleries, Videos and Updates private drafts and immutable public snapshots.

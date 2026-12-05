@@ -1,3 +1,9 @@
+## Public gallery/video catalogs — implemented locally, acceptance open
+
+Core now has manager-published safe Gallery and Video catalog projections with exact preview binding, bounded public filters/pagination and plain/v1/v2 composition. Remaining work before any commercial claim includes successful hosted CI, independent review, signed staging packaging, real cPanel/VPS testing, licensed final art, accessibility acceptance and all existing release gates.
+
+---
+
 ## Public teaser snapshots — implemented, externally unaccepted
 
 - Implemented: additive m44 storage, route-scoped owner/admin drafts, typed publish/unpublish, approved exact-byte preview references, plain/v1/v2 rendering and installed acceptance for Galleries, Videos and Updates.
