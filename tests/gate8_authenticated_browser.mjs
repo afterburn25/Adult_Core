@@ -805,8 +805,8 @@ try {
                 })()`);
                 check(persisted.ok,
                     'Installed save and reload persists only the canonical original and removes only the deleted assignment '+JSON.stringify(persisted));
-                const pageProfiles={home:'showcase',galleries:'catalog',videos:'streaming',about:'profile',
-                    updates:'journal',membership:'access',contact:'support',legal_safety:'policy'};
+                const pageProfiles={home:'editorial',galleries:'catalog',videos:'cinema',about:'editorial',
+                    updates:'journal',membership:'comparison',contact:'direct',legal_safety:'policy'};
                 for(const [page,profile] of Object.entries(pageProfiles)){
                     await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page='+encodeURIComponent(page));
                     await until(async()=>await evaluate(`(()=>{
