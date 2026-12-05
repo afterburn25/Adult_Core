@@ -50,6 +50,7 @@ use AdultCore\Pro\VideoAssetBinding;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\MemberSubscriptionSummary;
 use AdultCore\UI\Layout;
+use AdultCore\Theme\ThemePublicPresentation;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -57,6 +58,8 @@ use Throwable;
 /** Registration and private account shell. Content is NEVER unlocked based on signup alone. */
 final class MemberController
 {
+    private ?PDO $themePdo = null;
+
     public function __construct(
         private readonly string $root,
         private readonly bool $enableVerifiedBilling=false,
@@ -76,6 +79,7 @@ final class MemberController
         try {
             MemberSession::start($this->root, $https);
             $pdo = Connection::open($this->root);
+            $this->themePdo = $pdo;
             $migration = $pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
             $migration->execute([MemberSchema::VERSION]);
             if ((int)$migration->fetchColumn() !== 1) {
@@ -249,7 +253,7 @@ final class MemberController
                     // Only an authorized gallery loads its same-origin player
                     // or bounded purchased-download controls.
                     header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-                    echo Layout::member('Private gallery',$galleryHtml,$localPlayer,$privateDownloads);
+                    echo Layout::member('Private gallery',$galleryHtml,$localPlayer,$privateDownloads,false,$this->memberTheme());
                 }else{
                     $this->view(200,'Private gallery',$galleryHtml);
                 }
@@ -1448,7 +1452,18 @@ final class MemberController
     private function view(int $status, string $title, string $content, bool $spacious=false): void
     {
         http_response_code($status);
-        echo Layout::member($title, $content, false, false, $spacious);
+        echo Layout::member($title, $content, false, false, $spacious, $this->memberTheme());
+    }
+
+    /** @return null|array{theme_id:string,theme:array<string,string>} */
+    private function memberTheme(): ?array
+    {
+        if ($this->themePdo === null) return null;
+        try {
+            return (new ThemePublicPresentation($this->root, $this->themePdo))->credentialIdentity();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function denyMethod(string $allowed): void { header('Allow: '.$allowed);$this->view(405,'Method not allowed','<p>Unsupported method.</p>'); }

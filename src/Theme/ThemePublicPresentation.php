@@ -24,6 +24,16 @@ final class ThemePublicPresentation
         'updates' => ['section_backgrounds', 'callout_cutout'],
         'membership' => ['membership_banner_background'],
         'contact' => ['section_backgrounds'],
+        'legal_safety' => ['footer_background_optional'],
+    ];
+
+    /** @var array<string,string> */
+    private const LEGAL_ENTRY_PAGES = [
+        'privacy' => 'legal_safety',
+        'terms' => 'legal_safety',
+        'support' => 'legal_safety',
+        'legal-safety' => 'legal_safety',
+        'report-content' => 'legal_safety',
     ];
 
     public function __construct(private readonly string $root, private readonly PDO $pdo) {}
@@ -42,10 +52,10 @@ final class ThemePublicPresentation
         return array_keys($roles);
     }
 
-    /** @return null|array{theme_id:string,page_id:string,layout:string,assignments:list<array<string,mixed>>} */
+    /** @return null|array{theme_id:string,route_id:string,page_id:string,layout:string,composition:array<string,mixed>,assignments:list<array<string,mixed>>} */
     public function resolve(string $pageId): ?array
     {
-        if (!isset(self::PAGE_ROLES[$pageId])) return null;
+        if (self::normalizePageId($pageId) === null) return null;
         [$edition, $capabilities] = $this->runtime();
         $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
         if ($package === null) return null;
@@ -60,6 +70,22 @@ final class ThemePublicPresentation
             $published['customization'] ?? null,
             fn(int $id): bool => $this->isPublicDesignAsset($id),
         );
+    }
+
+    /**
+     * Return only a fixed core identity for credential/member chrome.
+     *
+     * The active generation is reverified, but no package artwork, CSS,
+     * customization, label or template crosses into the protected shell.
+     *
+     * @return null|array{theme_id:string,theme:array<string,string>}
+     */
+    public function credentialIdentity(): ?array
+    {
+        [$edition, $capabilities] = $this->runtime();
+        $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
+        if ($package === null) return null;
+        return ThemePublicComposition::credentialIdentity($package['id']);
     }
 
     /**
@@ -99,7 +125,7 @@ final class ThemePublicPresentation
      * @param array<string,mixed> $blueprint
      * @param null|array<string,mixed> $customization
      * @param callable(int):bool $publicDesignAsset
-     * @return null|array{theme_id:string,page_id:string,layout:string,assignments:list<array<string,mixed>>}
+     * @return null|array{theme_id:string,route_id:string,page_id:string,layout:string,composition:array<string,mixed>,assignments:list<array<string,mixed>>}
      */
     public static function compose(
         string $themeId,
@@ -108,7 +134,9 @@ final class ThemePublicPresentation
         ?array $customization,
         callable $publicDesignAsset,
     ): ?array {
-        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $themeId) !== 1 || !isset(self::PAGE_ROLES[$pageId])) return null;
+        $routeId = $pageId;
+        $pageId = self::normalizePageId($pageId);
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $themeId) !== 1 || $pageId === null) return null;
         $page = null;
         foreach (($blueprint['pages'] ?? []) as $candidate) {
             if (is_array($candidate) && ($candidate['id'] ?? null) === $pageId) {
@@ -157,8 +185,16 @@ final class ThemePublicPresentation
                 $assignments[] = $assignment;
             }
         }
-        return ['theme_id' => $themeId, 'page_id' => $pageId, 'layout' => $page['layout'],
-            'assignments' => $assignments];
+        $composition = ThemePublicComposition::resolve($themeId, $pageId, $page['layout']);
+        if ($composition === null) return null;
+        return ['theme_id' => $themeId, 'route_id' => $routeId, 'page_id' => $pageId,
+            'layout' => $page['layout'], 'composition' => $composition, 'assignments' => $assignments];
+    }
+
+    public static function normalizePageId(string $routeId): ?string
+    {
+        if (isset(self::PAGE_ROLES[$routeId])) return $routeId;
+        return self::LEGAL_ENTRY_PAGES[$routeId] ?? null;
     }
 
     /** @param array<string,mixed> $presentation */

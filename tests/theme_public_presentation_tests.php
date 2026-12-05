@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__).'/src/Support/Autoload.php';
 
 use AdultCore\Theme\ThemeCustomization;
+use AdultCore\Theme\ThemePublicComposition;
 use AdultCore\Theme\ThemePublicPresentation;
 use AdultCore\UI\Layout;
 
@@ -17,6 +18,18 @@ $layouts=[
     'midnight-luxury'=>'editorial-split','neon-nights'=>'neon-stage','red-velvet'=>'cinema-panel',
     'pink-obsession'=>'playful-grid','monochrome'=>'gallery-grid','cyber-afterdark'=>'asymmetric-console',
 ];
+$directions=[
+    'midnight-luxury'=>['Midnight Temptation','midnight','invitation','editorial','gilded','velvet','salon','editorial-stack'],
+    'red-velvet'=>['Red Room','red-room','crimson-bar','lounge','cinema','spotlight','curtain','lounge-stack'],
+    'neon-nights'=>['Neon After Hours','neon','neon-pills','club-stage','glow-grid','console','ticker','stage-stack'],
+    'pink-obsession'=>['Private Obsession','obsession','script-line','diary','polaroid','ribbon','signature','airy-stack'],
+    'monochrome'=>['Beautiful Chaos','chaos','torn-strip','collage','zine','poster','sticker','zine-stack'],
+    'cyber-afterdark'=>['Velvet Cinema','cinema','marquee','screening','reel','ticket','credits','cinema-stack'],
+];
+$pageRoles=['home'=>'hero_background','galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
+    'about'=>'section_backgrounds','updates'=>'section_backgrounds','membership'=>'membership_banner_background',
+    'contact'=>'section_backgrounds','legal_safety'=>'footer_background_optional'];
+$signatures=[];
 foreach ($layouts as $themeId=>$layout) {
     $blueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
     $presentation=ThemePublicPresentation::compose($themeId,$blueprint,'home',null,static fn(int $id):bool=>false);
@@ -26,7 +39,47 @@ foreach ($layouts as $themeId=>$layout) {
         &&$presentation['assignments'][0]['role']==='hero_background'
         &&$presentation['assignments'][0]['source']['logical_key']==='hero_background',
         $themeId.' publishes its signed scene but never auto-publishes its demo cutout');
+    $composition=$presentation['composition'];
+    [$name,$family,$navigation,$hero,$cards,$membership,$footer,$responsive]=$directions[$themeId];
+    $check($composition['theme']['name']===$name&&$composition['theme']['family']===$family
+        &&$composition['theme']['navigation']===$navigation&&$composition['theme']['hero']===$hero
+        &&$composition['theme']['cards']===$cards&&$composition['theme']['membership']===$membership
+        &&$composition['theme']['footer']===$footer&&$composition['theme']['responsive']===$responsive,
+        $themeId.' resolves its complete core-owned visual direction vocabulary');
+    $signatures[]=implode('|',[$navigation,$hero,$cards,$membership,$footer,$responsive]);
+    foreach ($pageRoles as $pageId=>$role) {
+        $page=ThemePublicPresentation::compose($themeId,$blueprint,$pageId,null,static fn(int $id):bool=>false);
+        $html=Layout::site('Published title','Owner published body',[],'Fixture Site',$pageId==='home',
+            ['theme_public_presentation'=>$page],false,$pageId);
+        $check($page!==null&&$page['page_id']===$pageId&&$page['route_id']===$pageId
+            &&$page['assignments'][0]['role']===$role
+            &&str_starts_with($page['assignments'][0]['source']['logical_key'],$role)
+            &&count(array_filter($page['assignments'],static fn(array $item):bool=>$item['type']==='creator_cutout'))===0,
+            $themeId.' '.$pageId.' keeps its signed background and never auto-publishes a demo cutout');
+        $check(str_contains($html,'theme-family-'.$family)&&str_contains($html,'theme-nav-'.$navigation)
+            &&str_contains($html,'theme-cards-'.$cards)&&str_contains($html,'theme-footer-'.$footer)
+            &&str_contains($html,'theme-responsive-'.$responsive)
+            &&str_contains($html,'data-theme-blueprint="'.$themeId.'-'.$pageId.'-v1"')
+            &&str_contains($html,'Owner published body')&&!str_contains($html,'$9.99')
+            &&!str_contains($html,'demo-creator')&&!str_contains($html,'/members/library/'),
+            $themeId.' '.$pageId.' renders a distinct safe core component composition without invented prices or private URLs');
+    }
 }
+$check(count(array_unique($signatures))===6&&ThemePublicComposition::stableThemeIds()===array_keys($directions),
+    'all six release-bound themes have distinct complete component signatures in stable catalog order');
+
+$midnightBlueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
+foreach (['privacy','terms','support','legal-safety','report-content'] as $legalRoute) {
+    $legal=ThemePublicPresentation::compose('midnight-luxury',$midnightBlueprint,$legalRoute,null,
+        static fn(int $id):bool=>false);
+    $check($legal!==null&&$legal['route_id']===$legalRoute&&$legal['page_id']==='legal_safety'
+        &&$legal['assignments'][0]['role']==='footer_background_optional',
+        $legalRoute.' maps to the signed legal/safety page and background without expanding package authority');
+}
+$fallback=ThemePublicComposition::resolve('http-art-theme','home','editorial-split');
+$check($fallback!==null&&$fallback['theme']['family']==='foundation'
+    &&$fallback['theme']['navigation']==='foundation',
+    'third-party signed themes receive a safe core foundation composition instead of executable package templates');
 
 $themeId='midnight-luxury';
 $blueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
@@ -61,8 +114,10 @@ $check(str_contains($css,'left:60%;')&&str_contains($css,'scale(0.7)')
 $html=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$presentation]);
 $check(str_contains($html,'professional-theme')&&str_contains($html,'theme-package-midnight-luxury')
-    &&str_contains($html,'theme-layout-editorial-split')&&str_contains($html,'/theme-public.css?page=home'),
-    'public shell exposes only bounded server-owned theme identity classes and placement stylesheet');
+    &&str_contains($html,'theme-layout-editorial-split')&&str_contains($html,'theme-family-midnight')
+    &&str_contains($html,'theme-nav-invitation')&&str_contains($html,'theme-hero-editorial')
+    &&str_contains($html,'theme-membership-velvet')&&str_contains($html,'/theme-public.css?page=home'),
+    'public shell exposes only bounded server-owned theme identity and component classes plus placement stylesheet');
 $check(str_contains($html,'src="/theme-asset/hero_background"')
     &&str_contains($html,'src="/theme-public-asset/hero_cutout_primary/41"')
     &&!str_contains($html,'demo-creator-cutout')&&!str_contains($html,'assets/demo-'),
@@ -78,6 +133,24 @@ $check(str_contains($html,'theme-effect-shadow-soft')&&str_contains($html,'theme
     &&str_contains($coreCss,'.theme-effect-shadow-soft{--theme-shadow:')
     &&str_contains($coreCss,'.theme-effect-glow-strong{--theme-glow:'),
     'simultaneous bounded shadow and glow enums compose through fixed server-owned CSS presets');
+$check(str_contains($coreCss,'.theme-package-midnight-luxury{')
+    &&str_contains($coreCss,'.theme-package-red-velvet{')
+    &&str_contains($coreCss,'.theme-package-neon-nights{')
+    &&str_contains($coreCss,'.theme-package-pink-obsession{')
+    &&str_contains($coreCss,'.theme-package-monochrome{')
+    &&str_contains($coreCss,'.theme-package-cyber-afterdark{')
+    &&str_contains($coreCss,'.theme-nav-invitation ')&&str_contains($coreCss,'.theme-nav-crimson-bar ')
+    &&str_contains($coreCss,'.theme-nav-neon-pills ')&&str_contains($coreCss,'.theme-nav-script-line ')
+    &&str_contains($coreCss,'.theme-nav-torn-strip ')&&str_contains($coreCss,'.theme-nav-marquee ')
+    &&str_contains($coreCss,'@media(max-width:1000px)')&&str_contains($coreCss,'@media(max-width:760px)'),
+    'core stylesheet implements six distinct navigation, typography, card, footer and responsive directions');
+$forged=$presentation;
+$forged['composition']['theme']=['family'=>'evil','navigation'=>'evil','hero'=>'evil','cards'=>'evil',
+    'membership'=>'evil','footer'=>'evil','responsive'=>'evil','name'=>'Injected'];
+$forgedHtml=Layout::site('Safe','Body',[],'Fixture Site',true,['theme_public_presentation'=>$forged]);
+$check(!str_contains($forgedHtml,'theme-family-evil')&&!str_contains($forgedHtml,'Injected')
+    &&str_contains($forgedHtml,'theme-family-midnight'),
+    'layout recomputes the core composition and ignores caller-supplied component vocabulary');
 $check(str_contains($html,'>18+</span>')&&str_contains($html,'>Privacy</a>')
     &&str_contains($html,'>Terms</a>')&&str_contains($html,'>Support</a>')
     &&str_contains($html,'>Report content</a>'),'public theme footer carries required safety and legal navigation');
@@ -99,5 +172,23 @@ $memberHtml=Layout::member('Sign in','<form></form>');
 $check(!str_contains($memberHtml,'/theme.css')&&!str_contains($memberHtml,'/theme-public.css')
     &&!str_contains($memberHtml,'professional-theme'),
     'credential and member shell output does not load publisher or public-presentation CSS');
+$credential=ThemePublicComposition::credentialIdentity('neon-nights');
+$themedMember=Layout::member('Sign in','<form><input name="password"></form>',false,false,false,$credential);
+$check($credential!==null&&str_contains($themedMember,'member-theme theme-package-neon-nights')
+    &&str_contains($themedMember,'theme-family-neon')
+    &&str_contains($themedMember,'Neon After Hours</span> · Protected core access')
+    &&!str_contains($themedMember,'/theme.css')&&!str_contains($themedMember,'/theme-public.css'),
+    'stable active identity adds core-only branded credential chrome without package CSS or artwork');
+$check(ThemePublicComposition::credentialIdentity('publisher-theme')===null
+    &&!str_contains(Layout::member('Sign in','Safe',false,false,false,['theme_id'=>'publisher-theme']),'member-theme'),
+    'third-party package identity cannot style the credential or authenticated member shell');
+$forgedCredential=['theme_id'=>'neon-nights','theme'=>['name'=>'Injected','family'=>'evil']];
+$forgedMember=Layout::member('Account','Safe',false,false,true,$forgedCredential);
+$check(str_contains($forgedMember,'Neon After Hours')&&str_contains($forgedMember,'theme-family-neon')
+    &&!str_contains($forgedMember,'Injected')&&!str_contains($forgedMember,'theme-family-evil'),
+    'member layout recomputes its fixed core identity and ignores caller-provided theme values');
+$check(str_contains($coreCss,'.member-theme {')&&str_contains($coreCss,'.member-theme.theme-family-neon ')
+    &&str_contains($coreCss,'.member-theme.theme-family-chaos '),
+    'core stylesheet owns bounded branded sign-in and member-dashboard treatments');
 
 echo "Theme public presentation tests passed: {$checks}.\n";

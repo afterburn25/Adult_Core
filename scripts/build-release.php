@@ -141,7 +141,7 @@ try {
         'src/Member/MemberProfileSchema.php','src/Member/MemberProfiles.php','src/Member/MemberCollectionsSchema.php',
         'src/Member/ViewingHistorySchema.php','src/Member/ViewingHistory.php',
         'src/Member/MemberNotificationSchema.php','src/Member/MemberNotifications.php',
-        'src/Theme/ThemeCustomization.php','src/Theme/ThemeCustomizationSchema.php','src/Theme/ThemeCustomizations.php','src/Theme/ThemePublicPresentation.php',
+        'src/Theme/ThemeCustomization.php','src/Theme/ThemeCustomizationSchema.php','src/Theme/ThemeCustomizations.php','src/Theme/ThemePublicComposition.php','src/Theme/ThemePublicPresentation.php',
         'src/Media/ContentScheduleSchema.php','src/Media/ContentSchedules.php','src/Media/ScheduledPublicationRunner.php','scripts/publish-scheduled-content.php',
         'src/Http/ThemeSlotStudioController.php','src/Http/ThemePublicAssetController.php','src/Http/ThemePublicStyleController.php','public/assets/theme-slot-editor.js',
         'src/Http/MemberSafetyController.php',

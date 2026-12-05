@@ -1,3 +1,12 @@
+## 2026-12-05 — six core-owned Professional Theme compositions
+
+- Added fixed core component blueprints for Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema, each with distinct navigation, hero, cards, membership, footer, typography and responsive behavior.
+- Applied the compositions to Home, Galleries, Videos, About, Updates, Membership, Contact and the signed legal/safety page; privacy, terms, support, legal-safety and report-content slugs share that bounded policy composition.
+- Kept published site text escaped, retained signed background fallback without a cutout, and excluded preview demo cutouts, invented prices and private-media URLs. Credential/member shells accept only a fixed core identity derived from the reverified stable theme ID; package CSS, artwork, customization and templates stay outside.
+- Added focused boundary checks plus installed signed-package HTTP/Chromium desktop/tablet/mobile evidence for all six directions, including 90 demo/removed/replacement/sign-in/member-dashboard screenshots, and release/install/upgrade inventories. Real hosting, accessibility, independent review, publisher signing, staging packaging and every commercial gate remain open.
+
+---
+
 ## Unreleased — Advanced Design Studio three-region workspace
 
 - Reorganized the private visual builder into a collapsible Components panel, central live canvas and independent Layers & properties panel.

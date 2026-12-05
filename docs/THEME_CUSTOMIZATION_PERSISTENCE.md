@@ -1,6 +1,6 @@
 # Private theme customization persistence
 
-This beta.12 work includes the installed database/domain foundation, private administrator slot editor and a bounded public consumer for the immutable publication snapshot. The public consumer is limited to seven anonymous marketing page IDs, signed logical package assets and exact-role `public_ok` local design images. It adds no artwork package, signing authority or release package.
+This beta.12 work includes the installed database/domain foundation, private administrator slot editor and a bounded public consumer for the immutable publication snapshot. The public consumer covers seven marketing pages plus the signed legal/safety page, signed logical package assets and exact-role `public_ok` local design images. Fixed privacy, terms, support, legal-safety and report-content aliases reuse that policy role. It adds no artwork package, signing authority or release package.
 
 ## Private Design Studio integration
 
@@ -26,7 +26,7 @@ Each retained assignment has exact desktop/tablet/mobile values for x/y, scale, 
 
 Draft saves require the referenced local design assets to exist. Publication additionally requires every design asset to have the existing `public_ok` decorative-use confirmation. The public exact-role delivery route reauthorizes the active signed generation, immutable assignment and current flag on every request, then reuses the existing filename/MIME/size/metadata checks against private disk. Package sources must resolve through the exact role's non-demo public catalog. Draft references alone never authorize delivery.
 
-The public scene consumes page-specific backgrounds even without a customization snapshot, preserving environment art when creator images are absent. It consumes cutouts only from an explicit publication. Dynamic placement CSS contains bounded numeric values only; effect enums select fixed core styles. Sign-in and authenticated member shells remain core-owned and do not consume publisher theme CSS or customization markup.
+The public scene consumes page-specific backgrounds even without a customization snapshot, preserving environment art when creator images are absent. It consumes cutouts only from an explicit publication. Dynamic placement CSS contains bounded numeric values only; effect enums select fixed core styles. Sign-in and authenticated member shells remain core-owned. A freshly verified stable ID may select fixed core palette/name/family chrome, but publisher theme CSS, artwork, labels, customization and markup never enter those surfaces.
 
 ## Installation, recovery and rollback
 
@@ -34,4 +34,4 @@ Authenticated **Admin → Setup** applies m40 after the current design schema an
 
 Full-site encrypted backup/restore includes both tables through the existing complete-database mechanism. Focused tests cover canonical validation, SQLite-compatible repository SQL when the driver is available, disposable MySQL/MariaDB migration/revision/history/publication behavior, installation rollback/reapply and exact backup recovery. Rollback drops only m40 tables and its marker, so operators must back up first if customization state matters.
 
-All ten commercial gates remain open. CI or disposable database evidence is not real Lite cPanel, Pro VPS, accessibility, independent security or release acceptance. Complete six-theme component/page fidelity remains future work beyond this shared signed public shell.
+All ten commercial gates remain open. The six stable IDs now have distinct core-owned component/page systems and installed responsive fixtures, but CI or disposable database evidence is not real Lite cPanel, Pro VPS, accessibility, independent security or release acceptance. Dynamic gallery/video data integration, owner-host validation, signed theme distribution and beta.12 packaging remain future work.

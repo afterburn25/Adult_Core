@@ -1,3 +1,11 @@
+## Six core-owned Professional Theme compositions — beta.12 development
+
+The six stable theme IDs now select distinct core-owned public component systems rather than sharing one marketing shell. Midnight Temptation, Red Room, Neon After Hours, Private Obsession, Beautiful Chaos and Velvet Cinema each have fixed navigation, hero, content-card, membership, footer, typography and responsive vocabularies across Home, Galleries, Videos, About, Updates, Membership, Contact and the shared legal/safety presentation. Published page text remains owner-controlled and escaped; packages still supply only signed inert blueprint/asset data. Privacy, terms, support, legal-safety and report-content page slugs map to the signed legal/safety role. Sign-in and authenticated member pages retain the protected core shell and may consume only the freshly verified stable theme ID to select fixed core chrome; package CSS, artwork, customization, labels and templates never enter those credential surfaces.
+
+Installed acceptance signs and installs synthetic equivalents of all six packages, activates them through real guarded administrator HTTP, and inspects desktop, tablet and mobile Chromium output. It captures 90 state-specific screenshots across private demo preview, public creator removed, explicit creator replacement, sign-in and authenticated member-dashboard states. It asserts signed background fallback, no demo-cutout auto-publication, no invented price or private-media URL, required safety links and no document overflow. This does not constitute real cPanel/VPS, accessibility, independent security, signed publisher-package, staging-release or commercial acceptance. All ten gates remain open.
+
+---
+
 ## Advanced Design Studio workspace — beta.8 follow-on development
 
 The visual page builder now presents its existing editing capabilities in a professional three-region workspace: a left **Components** library, central live canvas, and right **Layers & properties** navigator. Components and layers can be collapsed independently without changing the private draft. Clean preview temporarily removes both editing panels and returning to edit restores the administrator's panel choices. Desktop, tablet and mobile Chromium interaction coverage verifies the panel controls alongside the existing builder workflow.

@@ -56,16 +56,21 @@ final class Layout
             . '</small></span></a>';
     }
 
-    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string} */
+    /** @param mixed $value @return array{classes:string,stylesheet:?string,scene:string,composition:?array<string,mixed>} */
     private static function themePublicPresentation(mixed $value): array
     {
-        $empty=['classes'=>'','stylesheet'=>null,'scene'=>''];
+        $empty=['classes'=>'','stylesheet'=>null,'scene'=>'','composition'=>null];
         if (!is_array($value)) return $empty;
-        $theme=(string)($value['theme_id']??'');$page=(string)($value['page_id']??'');$layout=(string)($value['layout']??'');
+        $theme=(string)($value['theme_id']??'');$route=(string)($value['route_id']??'');
+        $page=(string)($value['page_id']??'');$layout=(string)($value['layout']??'');
         if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$theme)!==1
+            ||preg_match('/^[a-z][a-z0-9_-]{1,31}$/D',$route)!==1
             ||preg_match('/^[a-z][a-z_]{1,31}$/D',$page)!==1
             ||preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$layout)!==1
+            ||\AdultCore\Theme\ThemePublicPresentation::normalizePageId($route)!==$page
             ||!is_array($value['assignments']??null)) return $empty;
+        $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout);
+        if ($composition===null) return $empty;
         $layers='';
         foreach ($value['assignments'] as $assignment) {
             if (!is_array($assignment)) continue;
@@ -97,10 +102,81 @@ final class Layout
         }
         if ($layers==='') return $empty;
         return [
-            'classes'=>' professional-theme theme-package-'.$theme.' theme-page-'.$page.' theme-layout-'.$layout,
+            'classes'=>' professional-theme theme-package-'.$theme.' theme-page-'.$page
+                .' theme-entry-'.str_replace('_','-',$route).' theme-layout-'.$layout
+                .' theme-family-'.$composition['theme']['family'].' theme-nav-'.$composition['theme']['navigation']
+                .' theme-cards-'.$composition['theme']['cards'].' theme-footer-'.$composition['theme']['footer']
+                .' theme-responsive-'.$composition['theme']['responsive'],
             'stylesheet'=>'/theme-public.css?page='.$page,
             'scene'=>'<div class="theme-public-scene" aria-hidden="true">'.$layers.'</div>',
+            'composition'=>$composition,
         ];
+    }
+
+    /** @param mixed $value @return null|array{theme_id:string,theme:array<string,string>} */
+    private static function memberThemeIdentity(mixed $value): ?array
+    {
+        if (!is_array($value) || !is_string($value['theme_id'] ?? null)) return null;
+        return \AdultCore\Theme\ThemePublicComposition::credentialIdentity($value['theme_id']);
+    }
+
+    /** @param list<string> $actions */
+    private static function themePublicActions(array $actions): string
+    {
+        $catalog=[
+            'join'=>['url'=>'/join','label'=>'Explore membership'],
+            'signin'=>['url'=>'/members/login','label'=>'Member sign in'],
+            'report'=>['url'=>'/members/report','label'=>'Report content'],
+        ];
+        $html='';
+        foreach ($actions as $index=>$action) {
+            if (!isset($catalog[$action])) continue;
+            $item=$catalog[$action];
+            $html.='<a class="theme-action '.($index===0?'theme-action-primary':'theme-action-secondary')
+                .'" href="'.$item['url'].'">'.self::escape($item['label'])
+                .'<span aria-hidden="true">↗</span></a>';
+        }
+        return $html;
+    }
+
+    /** @param array<string,mixed> $composition */
+    private static function professionalThemePage(
+        string $title,
+        string $body,
+        string $siteName,
+        array $composition,
+        ?string $structured,
+        string $homepageHighlights,
+    ): string {
+        $theme=$composition['theme'];$page=$composition['page'];
+        $family=(string)$theme['family'];$hero=(string)$theme['hero'];
+        $kind=(string)$page['kind'];$membership=(string)$theme['membership'];
+        $bodyMarkup=nl2br(self::escape($body),false);
+        $bodyInHero=($page['body_in_hero']??false)===true;
+        $actions=self::themePublicActions(is_array($page['actions']??null)?$page['actions']:[]);
+        $heroCopy=$bodyInHero?'<div class="theme-composition-copy">'.$bodyMarkup.'</div>':'';
+        $content='';
+        if ($structured!==null) {
+            $content='<section class="theme-owner-layout" aria-label="Published page layout">'.$structured.'</section>';
+        } elseif (!$bodyInHero) {
+            $content='<section class="theme-content-stage theme-content-'.$kind.'" aria-labelledby="theme-content-heading">'
+                .'<header><span>'.self::escape((string)$page['eyebrow']).'</span><h2 id="theme-content-heading">'
+                .self::escape((string)$page['content_heading']).'</h2></header>'
+                .'<div class="theme-owner-copy">'.$bodyMarkup.'</div></section>';
+        }
+        $highlights=$kind==='home'&&$homepageHighlights!==''
+            ?'<section class="theme-highlight-stage" aria-label="Published highlights">'.$homepageHighlights.'</section>':'';
+        return '<div class="theme-composition theme-composition-'.$family.' theme-component-'.$kind
+            .' theme-hero-'.$hero.' theme-membership-'.$membership.'" data-theme-blueprint="'
+            .self::escape((string)$composition['blueprint_id']).'">'
+            .'<section class="theme-composition-hero site-container" aria-labelledby="theme-page-title">'
+            .'<div class="theme-composition-heading"><p class="theme-composition-eyebrow">'
+            .self::escape((string)$page['eyebrow']).'</p><h1 id="theme-page-title">'.self::escape($title).'</h1>'
+            .$heroCopy.'<div class="theme-composition-actions">'.$actions.'</div></div>'
+            .'<aside class="theme-composition-rail"><span>'.self::escape((string)$theme['name']).'</span><strong>'
+            .self::escape((string)$page['rail_label']).'</strong><p>'.self::escape((string)$page['rail_text']).'</p>'
+            .'<small>'.self::escape($siteName).'</small></aside></section>'
+            .'<div class="theme-composition-body site-container">'.$content.$highlights.'</div></div>';
     }
 
     /**
@@ -198,7 +274,7 @@ final class Layout
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
         return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'], $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
-            . '<div class="site-frame"><header class="site-header"><div class="site-container site-header-inner">'
+            . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions"><a class="header-login" href="/members/login">Sign in</a>'
             . '<a class="site-join" href="/join">Get access <span aria-hidden="true">↗</span></a></div></div>'.$globalMarkup['header'].'</header>'
@@ -209,23 +285,30 @@ final class Layout
                 . ' Preview changes remain unpublished. <a href="' . self::escape($adminPreviewReturn) . '">Return to administration</a></div></div>' : '')
             . ($editorMarkup!==null
                 ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
+                : ($professional['composition']!==null
+                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary)
                 : ($structured!==null
                 ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
-                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : '')))
-            . '</main><footer class="site-footer">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
+                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : ''))))
+            . '</main><footer class="site-footer'.($professional['composition']===null?'':' theme-public-footer').'">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><nav class="site-safety-links" aria-label="Safety and legal">'
             . '<span>18+</span><a href="/p/privacy">Privacy</a><a href="/p/terms">Terms</a>'
             . '<a href="/p/support">Support</a><a href="/members/report">Report content</a></nav>'
             . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
-    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false):string
+    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false,mixed $themeIdentity=null):string
     {
-        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':''))
+        $theme=self::memberThemeIdentity($themeIdentity);
+        $themeClasses=$theme===null?'':' member-theme theme-package-'.$theme['theme_id']
+            .' theme-family-'.$theme['theme']['family'].' theme-responsive-'.$theme['theme']['responsive'];
+        $themeMark=$theme===null?'':'<p class="member-theme-mark"><span>'.self::escape($theme['theme']['name'])
+            .'</span> · Protected core access</p>';
+        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':'').$themeClasses)
             . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
             . '<main id="main-content" tabindex="-1" class="auth-main'.($spacious?' member-dashboard-main':'').'"><div class="auth-panel'.($spacious?' member-dashboard-panel':'').'">'
-            . '<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
+            . $themeMark.'<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
             . '<h1>' . self::escape($title) . '</h1>' . $content
             . '</div><p class="auth-aside">A private space, handled with care.</p></main>'
             . '<footer class="auth-footer">Adult Core · Self-hosted membership</footer></div>'
