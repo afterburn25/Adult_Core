@@ -10,11 +10,39 @@ import os
 import pathlib
 import re
 import secrets
+import struct
 import subprocess
 import tempfile
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
+
+
+def fixture_png(width, height, first, second, transparent_cutout=False):
+    """Build a small, fully decodable RGBA PNG without external fixture tooling."""
+    rows = []
+    for y in range(height):
+        row = bytearray([0])
+        for x in range(width):
+            blend = (x + y) / max(1, width + height - 2)
+            rgb = tuple(round(first[channel] * (1 - blend) + second[channel] * blend)
+                        for channel in range(3))
+            alpha = 255
+            if transparent_cutout:
+                nx = (x - (width - 1) / 2) / max(1, width * .36)
+                ny = (y - (height - 1) / 2) / max(1, height * .47)
+                alpha = 245 if nx * nx + ny * ny <= 1 else 0
+            row.extend((*rgb, alpha))
+        rows.append(bytes(row))
+
+    def chunk(name, data):
+        return (struct.pack('>I', len(data)) + name + data
+                + struct.pack('>I', zlib.crc32(name + data) & 0xffffffff))
+
+    header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header)
+            + chunk(b'IDAT', zlib.compress(b''.join(rows), 9)) + chunk(b'IEND', b''))
 
 
 def exercise_theme_member_shells(root, port, opener, req, ensure):
@@ -124,8 +152,15 @@ def exercise_packages(root, port, opener, req, ensure):
                 str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()
                 for path in source_payload.rglob('*') if path.is_file()
             }
-            opaque = payloads['assets/hero-background.png']
-            alpha = payloads['assets/demo-creator-cutout.png']
+            palette = [tuple(bytes.fromhex(color.removeprefix('#'))) for color
+                       in source_manifest['theme_catalog']['palette']]
+            # The source-art suites verify every exact catalog byte. The real HTTP fixture uses
+            # smaller decoded images so PHP's common 2 MiB multipart default cannot discard the
+            # request before Adult Core's independent 8 MiB signed-package boundary sees it.
+            opaque = fixture_png(320, 180, palette[0], palette[2])
+            alpha = fixture_png(180, 300, palette[2], palette[-1], True)
+            payloads['assets/hero-background.png'] = opaque
+            payloads['assets/demo-creator-cutout.png'] = alpha
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
                 'publisher': 'adult-core-studio', 'version': '1.1.0',
@@ -270,10 +305,15 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Theme preview refuses state-changing request methods',
                code == 405 and registry.read_bytes() == preview_state)
         art_theme, alpha_png, opaque_png = build_art_theme()
-        replacement_png = (root / 'themes/neon-nights/payload/assets/demo-creator-cutout.png').read_bytes()
-        code, _ = upload({'csrf': csrf, 'action': 'install'}, art_theme)
-        ensure('Signed decoded artwork theme installs disabled through real HTTP',
-               code == 303 and json.loads(registry.read_bytes())['themes']['midnight-luxury']['enabled'] is False)
+        replacement_png = fixture_png(180, 300, (236, 0, 185), (74, 181, 255), True)
+        ensure('Decoded artwork HTTP fixture stays below common PHP multipart defaults',
+               len(art_theme) < 2_000_000)
+        code, install_body = upload({'csrf': csrf, 'action': 'install'}, art_theme)
+        if (code != 303 or not registry.exists()
+                or json.loads(registry.read_bytes())['themes']['midnight-luxury']['enabled'] is not False):
+            raise AssertionError('Signed decoded artwork theme did not install through real HTTP: '
+                                 f'status={code}, bytes={len(art_theme)}, body={install_body[:500]!r}')
+        ensure('Signed decoded artwork theme installs disabled through real HTTP', True)
 
         code, marketplace = req('/admin/packages')
         ensure('Installed marketplace exposes only freshly verified creator onboarding',
