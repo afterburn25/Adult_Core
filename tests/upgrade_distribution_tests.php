@@ -138,7 +138,6 @@ try {
         'src/Theme/ThemeCssPolicy.php',
         'src/Theme/ThemePackageBlueprint.php',
         'src/Theme/ThemeBlueprintV2.php',
-        'docs/THEME_ARTWORK_TOPOLOGY.md',
         'src/Theme/catalog/midnight-luxury.css',
         'src/Theme/catalog/neon-nights.css',
         'src/Theme/catalog/red-velvet.css',
@@ -149,6 +148,16 @@ try {
         $check(in_array($themeRuntime, $upgradePaths, true),
             'Upgrade carries Professional Theme runtime ' . $themeRuntime);
     }
+    $topologyZip = new ZipArchive();
+    if ($topologyZip->open($upgrade, ZipArchive::RDONLY) !== true) {
+        throw new RuntimeException('Could not inspect separated artwork upgrade fixture.');
+    }
+    $topologyRuntime = $topologyZip->getFromName('src/Theme/ThemePackageBlueprint.php');
+    $topologyZip->close();
+    $check(is_string($topologyRuntime)
+        && str_contains($topologyRuntime, "'decorative_overlays'")
+        && str_contains($topologyRuntime, "'section_transitions'"),
+        'Upgrade carries the closed separated-artwork topology runtime');
     foreach ([
         'scripts/process-creator-video.php',
         'scripts/creator-video-worker-lifecycle.php',
