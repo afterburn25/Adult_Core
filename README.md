@@ -1,3 +1,11 @@
+## Explicit public gallery, video and update teasers — beta.12 development
+
+Owners and administrators can prepare private ordered teasers for Galleries, Videos and Updates from a fixed core safe-copy vocabulary, then explicitly publish or remove a route-scoped snapshot with CSRF, optimistic revisions and exact typed confirmation. Core-owned plain, signed Blueprint v1 and v2 renderers expose only the selected phrases and optional approved SHA-256-bound Design Studio preview images. Private content titles/media, prices, counts, purchase/access claims and entitlement state are structurally absent. See [Explicit public teaser snapshots](docs/PUBLIC_TEASER_SNAPSHOTS.md).
+
+The additive m44 storage and request-time rendering remain Lite-safe. Installed CI is not real hosting, accessibility, security or staging-release acceptance; all commercial gates remain open.
+
+---
+
 ## Explicit public membership names — beta.12 development
 
 Managers can prepare a private ordered list of active tier labels and publish an immutable name-only snapshot to the core Membership page. Publication requires CSRF, optimistic revision matching and exact typed confirmation; the CMS page must also be published independently. Public output contains no prices, benefits, counts, checkout claims, private media or entitlement authority, and inactive tiers disappear immediately. The component is core-owned in plain and signed Theme Blueprint v2 pages, so packages cannot choose its data source. See [Public membership tier-name snapshot](docs/PUBLIC_MEMBERSHIP_SNAPSHOT.md).

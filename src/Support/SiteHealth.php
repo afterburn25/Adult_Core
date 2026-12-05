@@ -30,6 +30,7 @@ use AdultCore\Media\ContentScheduleSchema;
 use AdultCore\Design\GlobalNavigationSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\PublicMembershipSchema;
+use AdultCore\Website\PublicTeaserSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Creator\CreatorSchema;
@@ -138,6 +139,7 @@ final class SiteHealth
             ContentScheduleSchema::VERSION,
             GlobalNavigationSchema::VERSION,
             PublicMembershipSchema::VERSION,
+            PublicTeaserSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);

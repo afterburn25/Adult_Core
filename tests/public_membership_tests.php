@@ -148,10 +148,10 @@ $check(PublicMembershipSchema::VERSION==='m43_public_membership_snapshot_v1',
     'm43 has a stable append-only migration identity');
 
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
-$check(($contract['revision']??null)===22&&end($contract['declared_migrations'])===PublicMembershipSchema::VERSION,
-    'signed database contract appends m43');
+$check(($contract['revision']??null)===23&&array_slice($contract['declared_migrations']??[],-2)===[PublicMembershipSchema::VERSION,'m44_public_teaser_snapshots_v1'],
+    'signed database contract retains m43 before appended m44');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
-$entry=end($registry['migrations']);
+$entry=$registry['migrations'][count($registry['migrations'])-2];
 $check(($entry['id']??null)===PublicMembershipSchema::VERSION
     &&($entry['path']??null)==='src/Membership/PublicMembershipSchema.php'
     &&($entry['verify_forward']??null)==='verifyForward'&&($entry['rollback']??null)==='rollback',

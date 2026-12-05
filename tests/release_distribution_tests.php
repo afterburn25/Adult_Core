@@ -59,6 +59,7 @@ try {
         'public/index.php','src/Membership/MemberLibrary.php','src/Membership/MemberSavedContent.php',
         'src/Membership/TierCatalog.php','src/Http/TierController.php',
         'src/Membership/PublicMembership.php','src/Membership/PublicMembershipSchema.php','docs/PUBLIC_MEMBERSHIP_SNAPSHOT.md',
+        'src/Website/PublicTeasers.php','src/Website/PublicTeaserSchema.php','src/Http/PublicTeaserController.php','src/Http/PublicTeaserAssetController.php','docs/PUBLIC_TEASER_SNAPSHOTS.md',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
         'public/assets/page-editor.js','public/assets/visual-layout-editor.js','public/assets/visual-navigation.js','docs/VISUAL_LAYOUT_BUILDER.md',
         'src/Design/VisualNavigation.php','src/Design/GlobalNavigationSchema.php','docs/GLOBAL_NAVIGATION_BUILDER.md',

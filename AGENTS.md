@@ -1,3 +1,9 @@
+## Current beta.12 public teaser snapshot boundary — 2026-12-05
+
+Galleries, Videos and Updates may render only the explicit m44 owner/admin-published snapshot: bounded public title, summary and optional currently approved exact-byte Design Studio image. Preserve site-settings authorization, CSRF, optimistic drafts, typed publish/unpublish, separate page publication, coherent tuple checks and route-bound asset delivery. Never derive public teaser copy or media from private content, member libraries, commerce, entitlements or theme package data. Plain/v1/v2 markup stays core-owned and escaped; missing or invalid state fails to a truthful empty component. Lite remains request-time only. Real hosting, accessibility/security review, staging packaging and all ten gates remain open.
+
+---
+
 ## Current beta.12 public membership tier-name snapshot boundary — 2026-12-05
 
 Public membership presentation is an explicit manager-published m43 snapshot of ordered active tier IDs and copied names only. Preserve site-settings authorization, CSRF, optimistic drafts, exact typed publish/unpublish confirmation, and separate CMS page publication. Public reads must suppress inactive/missing tiers and never expose prices, benefits, counts, checkout/payment claims, private media or entitlement state. Theme Blueprint v2 packages cannot select this data source; rendering remains core-owned and escaped. Lite requires only bounded request-time MySQL/MariaDB work. Real provider/hosting/accessibility/security acceptance and all ten gates remain open.

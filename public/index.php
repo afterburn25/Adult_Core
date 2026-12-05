@@ -112,6 +112,15 @@ if ($licenseStatus !== 'valid' && !in_array($path, ['/admin/login', '/admin/logo
     exit;
 }
 
+// Preview artwork is public only while both its CMS page and the explicit
+// owner-published teaser snapshot still reference the approved design asset.
+if (str_starts_with($path,'/public-teaser-asset/')) {
+    (new \AdultCore\Http\PublicTeaserAssetController($root))->handle(
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+    );
+    exit;
+}
+
 // Shared decorative assets are independently authorized for their global region.
 if (preg_match('#^/design/global-asset/(header|footer)/([1-9][0-9]{0,17})$#D', $path, $globalAssetMatch)===1) {
     if (!in_array(($_SERVER['REQUEST_METHOD']??'GET'),['GET','HEAD'],true)) {

@@ -395,6 +395,63 @@ def exercise_packages(root, port, opener, req, ensure):
                and json.loads(published_public_membership['published_json']) == [
                    {'id': int(night_id), 'name': 'Night Pass'},
                    {'id': int(founders_id), 'name': 'Founders <Circle>'}])
+
+        def public_teaser_state(section):
+            result = subprocess.run(
+                ['php', 'tests/mysql_http_fixture.php', 'public-teaser-state', section],
+                cwd=root, timeout=20, check=True, capture_output=True, text=True)
+            return json.loads(result.stdout)
+
+        teaser_copy = {
+            'galleries': ('Studio public preview', 'An editorial preview selected for public visitors.'),
+            'videos': ('Featured public preview', 'A public preview selected by the site owner.'),
+            'updates': ('New public preview', 'A new public note from the site owner.'),
+        }
+        code, teaser_admin = req('/admin/public-teasers?section=galleries')
+        ensure('Installed public teaser editor is private and exposes all three explicit sections',
+               code == 200 and 'Public teasers' in teaser_admin
+               and all(label in teaser_admin for label in ['Galleries', 'Videos', 'Updates']))
+        for section, (title, summary) in teaser_copy.items():
+            pristine = public_teaser_state(section)
+            fields = {'csrf': csrf, 'action': 'save', 'section': section, 'revision': '0'}
+            for index in range(8):
+                fields[f'title[{index}]'] = title if index == 0 else ''
+                fields[f'summary[{index}]'] = summary if index == 0 else ''
+                fields[f'asset_id[{index}]'] = ''
+            bad = dict(fields); bad['csrf'] = 'wrong'
+            code, _ = req('/admin/public-teasers', bad)
+            ensure(f'{section} teaser draft rejects bad CSRF without mutation',
+                   code == 403 and public_teaser_state(section) == pristine)
+            if section == 'galleries':
+                overflow = dict(fields); overflow['asset_id[0]'] = '9999999999999999999'
+                code, _ = req('/admin/public-teasers', overflow)
+                ensure('Overflowing public teaser asset identity is refused before integer coercion',
+                       code == 422 and public_teaser_state(section) == pristine)
+            code, _ = req('/admin/public-teasers', fields)
+            saved = public_teaser_state(section)
+            ensure(f'{section} teaser draft persists privately through installed HTTP',
+                   code == 303 and saved['revision'] == 1 and saved['published_json'] is None
+                   and json.loads(saved['draft_json']) == [{
+                       'title': title, 'summary': summary, 'preview_asset_id': None,
+                       'preview_asset_sha256': None}])
+            code, _ = req('/admin/public-teasers', fields)
+            ensure(f'{section} stale teaser revision is refused',
+                   code == 422 and public_teaser_state(section) == saved)
+            code, _ = req('/admin/public-teasers', {
+                'csrf': csrf, 'action': 'publish', 'section': section, 'revision': '1',
+                'confirmation': 'publish public teasers'})
+            ensure(f'{section} teaser publication requires exact typed confirmation',
+                   code == 422 and public_teaser_state(section) == saved)
+            code, _ = req('/admin/public-teasers', {
+                'csrf': csrf, 'action': 'publish', 'section': section, 'revision': '1',
+                'confirmation': 'PUBLISH PUBLIC TEASERS'})
+            published = public_teaser_state(section)
+            ensure(f'{section} explicit publication creates only its bounded public snapshot',
+                   code == 303 and published['revision'] == 2
+                   and published['published_revision'] == 2
+                   and json.loads(published['published_json']) == [{
+                       'title': title, 'summary': summary, 'preview_asset_id': None,
+                       'preview_asset_sha256': None}])
         code, private_membership_route = req('/p/membership')
         ensure('Published names do not bypass the private membership page lifecycle',
                code == 404 and 'Night Pass' not in private_membership_route
@@ -637,6 +694,19 @@ def exercise_packages(root, port, opener, req, ensure):
         cutout_files = {path.name: path.read_bytes() for path in (root / 'storage/design-assets').iterdir()
                         if path.is_file()}
         ensure('Cutout upload creates one retained private design asset', len(cutout_files) > 0)
+        gallery_title, gallery_summary = teaser_copy['galleries']
+        teaser_asset_fields = {
+            'csrf': csrf, 'action': 'save', 'section': 'galleries', 'revision': '2'}
+        for index in range(8):
+            teaser_asset_fields[f'title[{index}]'] = gallery_title if index == 0 else ''
+            teaser_asset_fields[f'summary[{index}]'] = gallery_summary if index == 0 else ''
+            teaser_asset_fields[f'asset_id[{index}]'] = asset_id if index == 0 else ''
+        code, _ = req('/admin/public-teasers', teaser_asset_fields)
+        ensure('Installed gallery teaser accepts only the approved Design Studio preview reference', code == 303)
+        code, _ = req('/admin/public-teasers', {
+            'csrf': csrf, 'action': 'publish', 'section': 'galleries', 'revision': '3',
+            'confirmation': 'PUBLISH PUBLIC TEASERS'})
+        ensure('Approved gallery preview requires a fresh explicit public snapshot', code == 303)
         code, replaced = req(replacement_location)
         ensure('Replacement preview preserves saved transforms before draft save',
                code == 200 and f'value="{asset_id}"' in replaced
@@ -701,6 +771,11 @@ def exercise_packages(root, port, opener, req, ensure):
                 response = error
             with response:
                 return response.status, dict(response.headers.items()), response.read()
+
+        code, _, hidden_teaser_asset = artwork_request(
+            f'/public-teaser-asset/galleries/{asset_id}', browser=anonymous)
+        ensure('Public teaser preview remains hidden until its CMS page is independently published',
+               code == 404 and hidden_teaser_asset == b'')
 
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'enable'})
@@ -805,6 +880,18 @@ def exercise_packages(root, port, opener, req, ensure):
                        and all(value not in inner_html for value in [
                            '$9.99', '/month', '/ month', 'benefit', '/members/library/',
                            'member count', 'content count', 'Buy now', 'Subscribe']))
+            if slug in teaser_copy:
+                teaser_title, teaser_summary = teaser_copy[slug]
+                ensure(f'Installed {slug} page renders exactly one explicit public teaser snapshot',
+                       inner_html.count(f'data-public-teaser-snapshot="{slug}"') == 1
+                       and teaser_title in inner_html and teaser_summary in inner_html
+                       and 'data-public-teaser-empty' not in inner_html
+                       and all(value not in inner_html for value in [
+                           '$9.99', '/month', '/ month', '/members/library/',
+                           'member count', 'content count', 'Buy now', 'Subscribe']))
+                if slug == 'galleries':
+                    ensure('Installed gallery route binds the approved preview to the route-scoped public controller',
+                           f'/public-teaser-asset/galleries/{asset_id}' in inner_html)
         code, inner_list = req('/admin/pages')
         ensure('Installed inner-page publication is persisted in the real database',
                code == 200 and all(f'<td>{slug}</td><td>published</td>' in inner_list
@@ -824,6 +911,33 @@ def exercise_packages(root, port, opener, req, ensure):
                and head_code == 200 and head_body == b''
                and head_headers.get('Content-Type', '').startswith('text/html')
                and public_membership_state() == public_snapshot_before_reads)
+        for section, (teaser_title, _) in teaser_copy.items():
+            before = public_teaser_state(section)
+            code, _, body = artwork_request('/p/' + section, browser=anonymous)
+            head_code, head_headers, head_body = artwork_request('/p/' + section, 'HEAD', anonymous)
+            ensure(f'Anonymous GET and HEAD reveal only the explicit {section} snapshot without mutation',
+                   code == 200 and teaser_title.encode() in body
+                   and head_code == 200 and head_body == b''
+                   and head_headers.get('Content-Type', '').startswith('text/html')
+                   and public_teaser_state(section) == before)
+        code, asset_headers, teaser_asset_body = artwork_request(
+            f'/public-teaser-asset/galleries/{asset_id}', browser=anonymous)
+        head_code, head_headers, head_body = artwork_request(
+            f'/public-teaser-asset/galleries/{asset_id}', 'HEAD', anonymous)
+        ensure('Anonymous gallery preview GET and HEAD serve only the approved exact bytes',
+               code == 200 and teaser_asset_body == replacement_png
+               and asset_headers.get('Content-Type') == 'image/png'
+               and head_code == 200 and head_body == b''
+               and head_headers.get('Content-Length') == str(len(replacement_png)))
+        post_code, _, post_body = artwork_request(
+            f'/public-teaser-asset/galleries/{asset_id}', 'POST', anonymous)
+        wrong_code, _, wrong_body = artwork_request(
+            f'/public-teaser-asset/videos/{asset_id}', browser=anonymous)
+        overflow_code, _, overflow_body = artwork_request(
+            '/public-teaser-asset/galleries/9999999999999999999', browser=anonymous)
+        ensure('Public teaser asset controller refuses mutation and cross-route asset reuse',
+               post_code == 405 and post_body == b'' and wrong_code == 404 and wrong_body == b''
+               and overflow_code == 404 and overflow_body == b'')
         for tier_id in (night_id, founders_id):
             subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-public-membership-active',
                             tier_id, '0'], cwd=root, timeout=20, check=True, capture_output=True)
@@ -854,7 +968,9 @@ def exercise_packages(root, port, opener, req, ensure):
                      'page': ('legal_safety' if slug == 'privacy' else slug),
                      'sections': sections, 'globals': [],
                      **({'membershipNames': ['Night Pass', 'Founders <Circle>']}
-                        if slug == 'membership' else {})}
+                        if slug == 'membership' else {}),
+                     **({'teaser': {'section': slug, 'title': teaser_copy[slug][0]}}
+                        if slug in teaser_copy else {})}
                     for slug, (_, sections) in inner_pages.items()
                     if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
                 ]}),
@@ -893,7 +1009,7 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and restored_about == replacement_png)
 
         for slug, page_id in inner_page_ids.items():
-            if slug == 'membership':
+            if slug in ('membership', 'galleries', 'videos', 'updates'):
                 continue
             code, form = req('/admin/page?id=' + page_id)
             revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
@@ -967,6 +1083,10 @@ def exercise_packages(root, port, opener, req, ensure):
                         {'path': '/p/membership', 'page': 'membership',
                          'sections': inner_pages['membership'][1], 'globals': [],
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
+                        *[{'path': '/p/' + section, 'page': section,
+                           'sections': inner_pages[section][1], 'globals': [],
+                           'teaser': {'section': section, 'title': teaser_copy[section][0]}}
+                          for section in ('galleries', 'videos', 'updates')],
                     ]}),
                     text=True, cwd=root, timeout=180, check=True)
             code, member_login = req('/members/login')
@@ -1039,6 +1159,19 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'Night Pass' not in unpublished_membership
                and unpublished_state['published_json'] is None
                and json.loads(unpublished_state['draft_json']) == [int(night_id), int(founders_id)])
+        for teaser_section in ('galleries', 'videos', 'updates'):
+            teaser_page_id = inner_page_ids[teaser_section]
+            code, teaser_form = req('/admin/page?id=' + teaser_page_id)
+            teaser_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', teaser_form)
+            ensure(f'{teaser_section} page reloads after installed six-theme acceptance',
+                   code == 200 and teaser_revision is not None)
+            code, _ = req('/admin/page?id=' + teaser_page_id, {
+                'csrf': csrf, 'revision': teaser_revision.group(1), 'slug': teaser_section,
+                'title': inner_pages[teaser_section][0],
+                'body': f'Installed signed {teaser_section} page acceptance.',
+                'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
+            ensure(f'{teaser_section} page returns to private draft after installed acceptance', code == 303)
+
         membership_page_id = inner_page_ids['membership']
         code, membership_form = req('/admin/page?id=' + membership_page_id)
         membership_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', membership_form)

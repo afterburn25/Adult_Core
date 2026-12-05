@@ -1,3 +1,12 @@
+## Unreleased — explicit public teaser snapshots
+
+- Added additive m44 storage for independent Galleries, Videos and Updates private drafts and immutable public snapshots.
+- Added manager-only CSRF/revision/typed-confirmation administration plus fail-closed approved Design Studio preview assets.
+- Added core-owned plain/v1/v2 rendering, truthful empty states, installed HTTP/Chromium coverage and release inventory wiring.
+- This is implementation evidence only; real hosting, independent review, staging packaging and every commercial gate remain open.
+
+---
+
 ## Unreleased — explicit public membership tier names
 
 - Added additive m43 storage for a private ordered tier-ID draft and explicit immutable name-only publication snapshot.

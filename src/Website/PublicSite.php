@@ -135,6 +135,16 @@ final class PublicSite
                     $design['public_membership_names']=[];
                 }
             }
+            if(in_array($slug,PublicTeasers::SECTIONS,true)){
+                // Teaser copy is a separate explicit snapshot. Never derive a
+                // public title or preview from private moderation/media rows.
+                $design['public_teasers']=[];
+                try{
+                    if(PublicTeaserSchema::installed($pdo)){
+                        $design['public_teasers']=(new PublicTeasers($this->root,$pdo))->published($slug);
+                    }
+                }catch(Throwable){$design['public_teasers']=[];}
+            }
             $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug);
         } catch (Throwable) {
             http_response_code(503);

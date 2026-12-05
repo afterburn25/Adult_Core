@@ -1,3 +1,11 @@
+## Decision: public teasers require deliberate route snapshots — 2026-12-05
+
+Private content records and media are not public publishing intent. Galleries, Videos and Updates therefore consume only separate owner/admin-published snapshots of bounded public title/summary text and optional already-approved Design Studio preview asset IDs. Saving a draft, publishing private content, installing a theme or publishing a CMS page cannot create or rewrite these snapshots.
+
+The core renderer and public asset controller revalidate the fixed route, coherent publication tuple, page publication, current asset reference, approval flag and exact local bytes. Signed theme grammar remains unchanged. Prices, counts, purchase/access language, entitlements and private identifiers are rejected or structurally absent.
+
+---
+
 ## Decision: public membership names require a separate explicit snapshot — 2026-12-05
 
 An active membership-tier record is internal eligibility data, not public publishing intent. The public Membership page therefore reads only a manager-published ordered snapshot that copies tier IDs and names after a fresh active-state check. Saving a draft, renaming a tier, activating a page or installing a theme cannot implicitly publish names. Current inactive or missing tier records suppress their copied names immediately; a rename requires republishing.
