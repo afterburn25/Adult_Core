@@ -275,19 +275,19 @@ try{
             const expectedHeroColumns=width<=1000||facts.heroGeometry?.profile==='club-stage'?1:2;
             const wideProfile=width<=1000||facts.heroGeometry?.profile==='club-stage'
                 ||(facts.heroGeometry?.profile==='diary'
-                    &&Math.abs(facts.heroGeometry.columnRatio-.85/1.15)<=.12
+                    &&Math.abs(facts.heroGeometry.columnRatio-.85/1.15)<=.02
                     &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===0
                     &&facts.heroGeometry.headingBeforeRail)
                 ||(facts.heroGeometry?.profile==='collage'
-                    &&Math.abs(facts.heroGeometry.columnRatio-.72/1.28)<=.12
+                    &&Math.abs(facts.heroGeometry.columnRatio-.72/1.28)<=.02
                     &&facts.heroGeometry.headingOrder===2&&facts.heroGeometry.railOrder===0
                     &&!facts.heroGeometry.headingBeforeRail)
                 ||(facts.heroGeometry?.profile==='screening'
-                    &&Math.abs(facts.heroGeometry.columnRatio-.88/1.12)<=.12
+                    &&Math.abs(facts.heroGeometry.columnRatio-.88/1.12)<=.02
                     &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===-1
                     &&!facts.heroGeometry.headingBeforeRail)
                 ||(facts.heroGeometry?.profile==='default'
-                    &&Math.abs(facts.heroGeometry.columnRatio-1.3/.7)<=.12
+                    &&Math.abs(facts.heroGeometry.columnRatio-1.3/.7)<=.02
                     &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===0
                     &&facts.heroGeometry.headingBeforeRail);
             check(facts.heroGeometry?.columns===expectedHeroColumns&&wideProfile
