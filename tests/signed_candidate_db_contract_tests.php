@@ -350,7 +350,7 @@ try{
 
     $realContract=json_decode((string)file_get_contents(
         $repo.'/src/Database/release-schema-contract.json'),true,16,JSON_THROW_ON_ERROR);
-    $check($realContract===json_decode($contract(21,[
+    $check($realContract===json_decode($contract(22,[
             'm23_creator_private_media_intake_v1',
             'm24_creator_takedown_cases_v1',
             'm25_signed_media_scan_publication_v1',
