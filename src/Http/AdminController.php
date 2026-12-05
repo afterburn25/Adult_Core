@@ -15,6 +15,7 @@ use AdultCore\Capability\HostInspector;
 use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageCatalog;
 use AdultCore\Theme\ProfessionalThemeCatalog;
+use AdultCore\Theme\ThemeCreatorOnboarding;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Licensing\EditionUpgrade;
 use AdultCore\UI\Layout;
@@ -669,7 +670,7 @@ final class AdminController
             $visiblePackages = PackageCatalog::filter($packages, $filters);
             $this->page('Add-ons and themes', self::packagesContent($edition, $visiblePackages, $error, $success, $preview,
                 $store->adminInfoPanels($edition,$capabilities,(string)($_SERVER['HTTP_HOST']??'')), $filters, $summary,
-                ProfessionalThemeCatalog::marketplace($packages, $edition)));
+                self::themeMarketplace($store,$packages,$edition,$capabilities)));
         } catch (Throwable) {
             $this->error(503, 'Package manager unavailable', 'Could not access the private package store.');
         }
@@ -912,13 +913,14 @@ final class AdminController
     {
         $out = '<section class="panel theme-marketplace" id="professional-themes"><div class="package-catalog-heading"><div>'
             . '<p class="eyebrow">PROFESSIONAL THEMES</p><h2>Choose a visual direction</h2>'
-            . '<p class="muted">Six responsive, image-free source packs. Previewing does not install, purchase or activate a package.</p>'
+            . '<p class="muted">Six responsive branded directions. Catalog previews are not installed themes; creator-image tools require a freshly verified publisher-signed package.</p>'
             . '</div><span class="pill pill-neutral">' . count($themes) . ' directions</span></div>'
             . '<div class="theme-market-grid">';
         foreach ($themes as $theme) {
             $id = (string)($theme['id'] ?? '');
             $state = (string)($theme['state'] ?? 'available');
             $access = (string)($theme['access'] ?? 'free');
+            $customizable = ($theme['customizable'] ?? false) === true;
             $stateLabel = match ($state) {
                 'active' => 'Active', 'installed' => 'Installed', 'attention' => 'Needs attention',
                 'update_available' => 'Update available', default => 'Source pack',
@@ -931,7 +933,11 @@ final class AdminController
                 . '<small>v' . self::escape((string)$theme['version']) . ' · Core ' . self::escape((string)$theme['minimum_core_version']) . '+ · Lite / Pro</small></div>'
                 . '<div class="package-badges"><span class="pill ' . ($access === 'premium' ? 'pill-warning' : 'pill-yes') . '">'
                 . self::escape(ucfirst($access)) . '</span><span class="pill pill-neutral">' . self::escape($stateLabel) . '</span></div></div>'
-                . '<p>' . self::escape((string)$theme['description']) . '</p><ul>';
+                . '<p>' . self::escape((string)$theme['description']) . '</p>'
+                . '<dl class="theme-market-verification"><dt>Signed package</dt><dd>'
+                . ($customizable?'Verified installed generation':($state==='available'?'Not installed':'Unavailable or needs attention'))
+                . '</dd><dt>Host compatibility</dt><dd>'.(($theme['compatible']??false)?'Compatible with installed '.strtoupper((string)($theme['edition']??'')).' edition':'Not compatible with this edition')
+                . '</dd><dt>Creator-image onboarding</dt><dd>'.($customizable?((int)($theme['creator_slot_count']??0)).' verified blueprint slots':'Install or repair the matching signed blueprint first').'</dd></dl><ul>';
             foreach (($theme['features'] ?? []) as $feature) {
                 $out .= '<li>' . self::escape((string)$feature) . '</li>';
             }
@@ -939,12 +945,32 @@ final class AdminController
                 . self::escape(str_replace('-', ' ', (string)$theme['desktop_layout'])) . ' · <strong>Mobile:</strong> '
                 . self::escape(str_replace('-', ' ', (string)$theme['mobile_layout'])) . '</p>'
                 . '<div class="theme-market-actions"><a class="button-secondary" href="/admin/theme-catalog-preview?id=' . rawurlencode($id) . '">Preview desktop / mobile</a>'
-                . ($state === 'available'
+                . ($customizable
+                    ? '<a href="/admin/design/theme-slots?theme='.rawurlencode($id).'&amp;onboarding=creator-images&amp;preview_cutouts=with">Preview with creator cutouts</a>'
+                        .'<a href="/admin/design/theme-slots?theme='.rawurlencode($id).'&amp;onboarding=creator-images&amp;preview_cutouts=without">Preview backgrounds only</a>'
+                        .'<a class="install-button" href="/admin/design/theme-slots?theme='.rawurlencode($id).'&amp;onboarding=creator-images">Replace Creator Images</a>'
+                    : ($state === 'available'
                     ? '<a href="#package-install">Install a publisher-signed ZIP</a>'
-                    : '<a href="#package-catalog">Open signed activation &amp; rollback controls</a>')
+                    : '<a href="#package-catalog">Open signed activation &amp; rollback controls</a>'))
                 . '</div></article>';
         }
-        return $out . '</div><div class="notice"><strong>Customization safety:</strong> Theme activation changes only the selected signed CSS generation. Saved Design Studio text, layouts, navigation, palettes and private assets remain in their existing records. Updates retain one signed rollback generation; rollback stays disabled until explicitly reactivated.</div></section>';
+        return $out . '</div><div class="notice"><strong>Customization safety:</strong> Theme activation selects the freshly verified bounded public presentation. Only a separately confirmed immutable customization snapshot can add creator images to its fixed roles; private drafts and demo cutouts never render publicly. Saved Design Studio text, layouts, navigation, palettes and private assets remain in their existing records. Updates retain one signed rollback generation; rollback stays disabled until explicitly reactivated.</div></section>';
+    }
+
+    /** @param list<array<string,mixed>> $packages @param list<string> $capabilities @return list<array<string,mixed>> */
+    private static function themeMarketplace(PackageStore $store,array $packages,string $edition,array $capabilities):array
+    {
+        $themes=ProfessionalThemeCatalog::marketplace($packages,$edition);
+        foreach ($themes as &$theme) {
+            $theme['edition']=$edition;$theme['customizable']=false;$theme['creator_slot_count']=0;
+            if (($theme['compatible']??false)!==true||($theme['state']??null)==='attention') continue;
+            $verified=$store->previewableThemeGeneration((string)$theme['id'],$edition,$capabilities);
+            if ($verified===null||$verified['blueprint']===[]) continue;
+            $progress=ThemeCreatorOnboarding::progress($verified['blueprint']);
+            $theme['customizable']=true;$theme['creator_slot_count']=$progress['total'];
+        }
+        unset($theme);
+        return $themes;
     }
 
     /** @param array<string,mixed> $package */

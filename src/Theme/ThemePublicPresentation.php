@@ -28,6 +28,20 @@ final class ThemePublicPresentation
 
     public function __construct(private readonly string $root, private readonly PDO $pdo) {}
 
+    /** @return list<string> Fixed creator roles consumed by the bounded public presentation. */
+    public static function creatorRoles(): array
+    {
+        $roles = [];
+        foreach (self::PAGE_ROLES as $pageRoles) {
+            foreach ($pageRoles as $role) {
+                if ((ThemePackageBlueprint::REQUIRED_SLOTS[$role]['type'] ?? null) === 'creator_cutout') {
+                    $roles[$role] = true;
+                }
+            }
+        }
+        return array_keys($roles);
+    }
+
     /** @return null|array{theme_id:string,page_id:string,layout:string,assignments:list<array<string,mixed>>} */
     public function resolve(string $pageId): ?array
     {

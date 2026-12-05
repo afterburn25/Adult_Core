@@ -1375,3 +1375,9 @@ Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memor
 - Added a dependency-free bounded SMTP transport with AUTH PLAIN/LOGIN, certificate-verified implicit TLS or required STARTTLS, fixed-origin neutral messages, response/message limits and loopback-only plaintext relay. Existing `mail()` configuration remains backward compatible.
 - Added owner/admin **Email delivery** diagnostics with redacted configuration state and a CSRF-protected one-per-minute neutral test sent only to the signed-in administrator address.
 - Added real loopback SMTP authentication/delivery/refusal tests and installed MySQL/MariaDB HTTP handoff coverage for diagnostics, signup confirmation and password recovery. No external provider, mailbox or real host was contacted; all ten commercial gates remain open.
+## Unreleased — beta.12 verified theme marketplace onboarding
+
+- Added explicit signed-generation, installed-edition compatibility and blueprint-onboarding state to all six Professional Theme marketplace cards.
+- Added authenticated preview-with/without-cutouts controls and a blueprint-derived multi-slot **Replace Creator Images** guide that reuses the private m40 customization, Design Image upload and separate publication boundaries.
+- Added PHP, installed MySQL/MariaDB HTTP and authenticated responsive Chromium coverage plus full/upgrade package inventory assertions.
+- Reused the accepted bounded public-presentation role contract; added no arbitrary theme code, downloadable signed theme package, automatic activation/publication, credentials or provider behavior. All ten commercial gates remain open.

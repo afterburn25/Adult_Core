@@ -120,7 +120,7 @@ try {
         'src/Media/ContentScheduleSchema.php','src/Media/ContentSchedules.php','src/Media/ScheduledPublicationRunner.php',
         'src/Http/ThemeSlotStudioController.php','src/Http/ThemePublicAssetController.php','src/Http/ThemePublicStyleController.php','public/assets/theme-slot-editor.js',
         'src/Member/MemberNotifications.php',
-        'src/Theme/ProfessionalThemeCatalog.php',
+          'src/Theme/ProfessionalThemeCatalog.php','src/Theme/ThemeCreatorOnboarding.php',
         'src/Theme/ThemePackageMetadata.php',
         'src/Theme/ThemeCssPolicy.php',
         'src/Theme/ThemePackageBlueprint.php',

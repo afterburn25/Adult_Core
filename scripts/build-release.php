@@ -173,7 +173,7 @@ try {
         'docs/CREATOR_VIDEO_INTAKE.md','docs/CREATOR_VIDEO_JOBS.md','docs/CREATOR_VIDEO_PROCESSING.md','docs/ADVANCED_CONTENT_MANAGEMENT.md','docs/SCHEDULED_PUBLICATION.md',
         'src/Http/CreatorReviewController.php',
         'src/Http/CreatorAdminController.php','src/Http/ThemePreviewController.php',
-        'src/Theme/ProfessionalThemeCatalog.php','src/Theme/ThemePackageMetadata.php','src/Theme/ThemeCssPolicy.php','src/Theme/ThemeAssets.php','src/Theme/ThemePackageBlueprint.php','src/Theme/ThemeImagePolicy.php',
+        'src/Theme/ProfessionalThemeCatalog.php','src/Theme/ThemeCreatorOnboarding.php','src/Theme/ThemePackageMetadata.php','src/Theme/ThemeCssPolicy.php','src/Theme/ThemeAssets.php','src/Theme/ThemePackageBlueprint.php','src/Theme/ThemeImagePolicy.php',
         'src/Http/ThemeAssetController.php',
         'src/Theme/catalog/midnight-luxury.css','src/Theme/catalog/neon-nights.css','src/Theme/catalog/red-velvet.css',
         'src/Theme/catalog/pink-obsession.css','src/Theme/catalog/monochrome.css','src/Theme/catalog/cyber-afterdark.css',

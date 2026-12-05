@@ -1,14 +1,18 @@
 ## Professional theme image slots — beta.12 private editor
 
+Marketplace links can open the workspace with `onboarding=creator-images` and an optional closed preview mode, `preview_cutouts=with|without`. The guide derives its checklist from the freshly verified blueprint, reports whether each creator role is empty, demo preview, signed package art or an uploaded replacement, and can preselect a declared upload role. Query parameters never create slots, identify package paths or mutate state.
+
+The guide is only an entry layer over existing safe services. Uploads remain private until explicitly marked public-safe, draft saving remains optimistic, and publication remains a separate confirmed repository action. Demo cutouts are never public defaults and preview mode does not change saved state.
+
 After applying `m40_theme_customization_persistence_v1`, authorized administrators can open **Design Studio → Theme image slots** (`/admin/design/theme-slots`) for any installed signed theme with a freshly verified `ThemePackageBlueprint`. The workspace groups background/environment slots separately from creator-cutout slots and exposes only the blueprint's fixed role/cardinality vocabulary.
 
 Each assigned source is either signed package artwork or an existing private Design Studio image. Desktop, tablet and mobile position, scale, alignment, visibility and layer values are independent; a breakpoint selector drives pointer move/resize handles in each creator preview while labeled numeric fields provide the same keyboard-accessible values. Opacity, brightness, contrast, shadow, glow, outline and soft-fade remain bounded domain values. Replacing a source preserves those controls. Removing a source omits only the assignment—it does not delete signed package bytes, an uploaded image, or any background slot.
 
 The **Replace Creator Images** form accepts actual transparent PNG/WebP only, reusing Design Studio metadata limits and private storage. Uploading creates a private asset and places it in the selected creator slot for review; the administrator must still save the optimistic draft. The public-use checkbox is only an operator declaration for non-explicit rights-cleared decorative imagery. It is not performer/age/consent verification. Do not upload explicit media or identity documents here.
 
-The private editor provides a layer summary, client-only undo/redo, and a preview-without-cutouts toggle. Draft history restoration creates a new revision. Publishing copies the saved draft to m40's immutable customization snapshot and requires every local image to be `public_ok`; it does not activate a theme or add a public renderer. Without JavaScript, the server-rendered forms still replace/remove, save, restore and publish safely. Package previews and uploaded-image previews remain authenticated, no-store responses.
+The private editor provides a layer summary, client-only undo/redo, and a preview-without-cutouts toggle. Draft history restoration creates a new revision. Publishing copies the saved draft to m40's immutable customization snapshot and requires every local image to be `public_ok`; it does not activate a theme or publish a page. The accepted bounded public presentation consumes only that immutable snapshot and the same fixed role contract. Without JavaScript, the server-rendered forms still replace/remove, save, restore and publish safely. Package previews and uploaded-image previews remain authenticated, no-store responses.
 
-Focused checks: `php tests/theme_slot_studio_tests.php`, `php tests/theme_customization_tests.php`, then the disposable MySQL/MariaDB installed HTTP/Chromium suite. Real Lite/Pro hosting, accessibility, independent security, artwork packages, public rendering and beta.12 signing/release remain open.
+Focused checks: `php tests/theme_slot_studio_tests.php`, `php tests/theme_customization_tests.php`, then the disposable MySQL/MariaDB installed HTTP/Chromium suite. Real Lite/Pro hosting, accessibility, independent security, signed artwork packages, complete page-component systems and beta.12 signing/release remain open.
 
 ## Live drag-and-resize controls — 0.8.6.2-design-dev
 

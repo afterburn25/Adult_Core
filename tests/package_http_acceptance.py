@@ -24,8 +24,10 @@ def exercise_packages(root, port, opener, req, ensure):
     prior = store / '.previous-modules-http-acceptance'
     registry = store / 'registry.json'
     anchor = root / 'config/trusted-publishers/http-fixture-publisher.pem'
+    studio_anchor = root / 'config/trusted-publishers/adult-core-studio.pem'
     ensure('Package fixture starts with no matching package or trust anchor',
-           not installed.exists() and not prior.exists() and not anchor.exists())
+           not installed.exists() and not prior.exists() and not anchor.exists()
+           and not studio_anchor.exists())
     anchor.parent.mkdir(mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='ac-http-package-signing-') as tmp:
         directory = pathlib.Path(tmp)
@@ -37,6 +39,8 @@ def exercise_packages(root, port, opener, req, ensure):
         public = subprocess.check_output(['openssl', 'pkey', '-in', str(key), '-pubout'], timeout=10)
         anchor.write_bytes(public)
         anchor.chmod(0o600)
+        studio_anchor.write_bytes(public)
+        studio_anchor.chmod(0o600)
 
         def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None, guest=False, package_type='module'):
             payload_path = 'assets/theme.css' if package_type == 'theme' else 'readme.txt'
@@ -89,8 +93,8 @@ def exercise_packages(root, port, opener, req, ensure):
                     payloads['assets/demo-creator-cutout.png'] = alpha
             payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
             manifest = {
-                'id': 'http-art-theme', 'name': 'HTTP artwork theme', 'type': 'theme',
-                'publisher': 'http-fixture-publisher', 'version': '1.0.0',
+                'id': 'midnight-luxury', 'name': 'Midnight Temptation', 'type': 'theme',
+                'publisher': 'adult-core-studio', 'version': '1.1.0',
                 'minimum_core_version': '0.1.0', 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
                 'theme_catalog': {
@@ -240,9 +244,16 @@ def exercise_packages(root, port, opener, req, ensure):
         art_theme, alpha_png, opaque_png = build_art_theme()
         code, _ = upload({'csrf': csrf, 'action': 'install'}, art_theme)
         ensure('Signed decoded artwork theme installs disabled through real HTTP',
-               code == 303 and json.loads(registry.read_bytes())['themes']['http-art-theme']['enabled'] is False)
+               code == 303 and json.loads(registry.read_bytes())['themes']['midnight-luxury']['enabled'] is False)
 
-        studio_path = '/admin/design/theme-slots?theme=http-art-theme'
+        code, marketplace = req('/admin/packages')
+        ensure('Installed marketplace exposes only freshly verified creator onboarding',
+               code == 200 and 'Verified installed generation' in marketplace
+               and 'Preview with creator cutouts' in marketplace
+               and 'Preview backgrounds only' in marketplace
+               and '/admin/design/theme-slots?theme=midnight-luxury&amp;onboarding=creator-images' in marketplace)
+
+        studio_path = '/admin/design/theme-slots?theme=midnight-luxury'
         code, studio = req(studio_path)
         studio_ok = (code == 200 and 'Replaceable creator images' in studio
                      and 'Background and environment artwork' in studio
@@ -252,6 +263,14 @@ def exercise_packages(root, port, opener, req, ensure):
             raise AssertionError('Installed signed blueprint theme-slot editor failed: '
                                  f'status={code}, body={studio[:1200]!r}')
         ensure('Installed signed blueprint exposes the private theme-slot editor', True)
+        code, onboarding = req('/admin/design/theme-slots?theme=midnight-luxury&onboarding=creator-images&preview_cutouts=without&replace_role=about_cutout&replace_index=0')
+        ensure('Guided creator onboarding enumerates verified slots and honors background-only preview',
+               code == 200 and 'GUIDED SETUP' in onboarding
+               and onboarding.count('Replace this image') == 4
+               and 'data-initial-cutouts="without"' in onboarding
+               and 'class="theme-slot-workspace hide-creator-cutouts"' in onboarding
+               and '<option value="about_cutout" data-cardinality="single" selected>' in onboarding
+               and 'Publication remains a separate confirmed action and never happens automatically.' in onboarding)
         try:
             denied = anonymous.open(f'http://127.0.0.1:{port}{studio_path}', timeout=12)
         except urllib.error.HTTPError as error:
@@ -260,7 +279,7 @@ def exercise_packages(root, port, opener, req, ensure):
             denied_code = denied.status
         ensure('Anonymous theme-slot editor access is refused', denied_code in (302, 303, 401, 403))
         code, _ = req('/admin/design/theme-slots', {
-            'csrf': 'wrong', 'theme_id': 'http-art-theme', 'theme_slot_action': 'save',
+            'csrf': 'wrong', 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', 'slots[hero_cutout_primary][0][source_kind]': 'none'})
         ensure('Theme-slot mutation rejects invalid CSRF', code == 403)
 
@@ -286,7 +305,7 @@ def exercise_packages(root, port, opener, req, ensure):
                            prefix + '[soft_fade]': 'none'})
             return fields
 
-        draft = {'csrf': csrf, 'theme_id': 'http-art-theme',
+        draft = {'csrf': csrf, 'theme_id': 'midnight-luxury',
                  'theme_slot_action': 'save', 'revision': '0'}
         draft.update(slot_fields('hero_background', 'package', 'package_asset',
                                  'assets/hero-background.png'))
@@ -304,17 +323,17 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'name="slots[hero_cutout_primary][0][desktop_x]"' in saved
                and 'value="12"' in saved)
         code, _ = req('/admin/design/theme-slots', {
-            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'save',
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', **slot_fields('hero_cutout_primary', 'none')})
         ensure('Stale optimistic theme-slot revision is rejected', code == 422)
         code, _ = req('/admin/design/theme-slots', {
-            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'publish',
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'publish',
             'revision': '1', 'confirm_publication': '1'})
         ensure('Saved theme customization snapshot publishes through real HTTP', code == 303)
         code, published = req(studio_path)
-        ensure('Published customization revision is visible without activating a renderer',
+        ensure('Published customization revision is visible without activating the signed theme',
                code == 200 and 'Published customization revision 1.' in published
-               and 'this editor does not add one' in published)
+               and 'bounded public presentation consumes only this immutable snapshot' in published)
 
         def upload_cutout(fields, image):
             boundary = 'ACCutout' + secrets.token_hex(16)
@@ -337,10 +356,10 @@ def exercise_packages(root, port, opener, req, ensure):
                 return response.status, response.headers.get('Location', ''), response.read().decode(errors='replace')
 
         code, replacement_location, _ = upload_cutout({
-            'csrf': csrf, 'theme_id': 'http-art-theme', 'slot_role': 'hero_cutout_primary',
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'slot_role': 'hero_cutout_primary',
             'slot_index': '0', 'public_use_confirm': '1'}, alpha_png)
         ensure('Transparent creator PNG uploads privately for explicit slot replacement',
-               code == 303 and replacement_location.startswith('/admin/design/theme-slots?theme=http-art-theme'))
+               code == 303 and replacement_location.startswith('/admin/design/theme-slots?theme=midnight-luxury'))
         asset_match = re.search(r'uploaded_asset=([1-9][0-9]*)', replacement_location)
         ensure('Cutout upload redirects with a stable local asset identity', asset_match is not None)
         asset_id = asset_match.group(1)
@@ -352,7 +371,7 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and f'value="{asset_id}"' in replaced
                and 'name="slots[hero_cutout_primary][0][desktop_x]"' in replaced
                and 'value="12"' in replaced)
-        replacement = {'csrf': csrf, 'theme_id': 'http-art-theme',
+        replacement = {'csrf': csrf, 'theme_id': 'midnight-luxury',
                        'theme_slot_action': 'save', 'revision': '1'}
         replacement.update(slot_fields('hero_background', 'package', 'package_asset',
                                        'assets/hero-background.png'))
@@ -361,7 +380,7 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/design/theme-slots', replacement)
         ensure('Uploaded cutout replacement persists without flattening the background', code == 303)
         code, _ = req('/admin/design/theme-slots', {
-            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'publish',
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'publish',
             'revision': '2', 'confirm_publication': '1'})
         ensure('Public-safe transparent local cutout passes real snapshot publication checks', code == 303)
 
@@ -395,14 +414,14 @@ def exercise_packages(root, port, opener, req, ensure):
             with response:
                 return response.status, dict(response.headers.items()), response.read()
 
-        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'enable'})
         ensure('Published artwork theme can be selected through guarded admin action', code == 303)
         code, public_theme = req('/')
         public_facts = {
             'status': code,
             'professional': 'professional-theme' in public_theme,
-            'package': 'theme-package-http-art-theme' in public_theme,
+            'package': 'theme-package-midnight-luxury' in public_theme,
             'layout': 'theme-layout-editorial-split' in public_theme,
             'background': 'src="/theme-asset/hero_background"' in public_theme,
             'cutout': f'src="/theme-public-asset/hero_cutout_primary/{asset_id}"' in public_theme,
@@ -438,14 +457,15 @@ def exercise_packages(root, port, opener, req, ensure):
             subprocess.run(
                 ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                 input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': [],
-                                  'mode': 'theme-public-shell', 'assetId': asset_id}),
+                                  'mode': 'theme-public-shell', 'theme': 'midnight-luxury',
+                                  'assetId': asset_id}),
                 text=True, cwd=root, timeout=120, check=True)
         code, _ = req('/admin/design/theme-slots', {
-            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'restore',
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'restore',
             'revision': '2', 'source_revision': '1', 'confirm_restore': '1'})
         ensure('Theme-slot history restore creates a new private revision', code == 303)
         code, _ = req('/admin/design/theme-slots', {
-            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'unpublish',
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'unpublish',
             'published_revision': '2', 'confirm_publication': '1'})
         ensure('Unpublish removes only the immutable publication assignment', code == 303)
         code, public_theme = req('/')
@@ -463,7 +483,7 @@ def exercise_packages(root, port, opener, req, ensure):
             'title': 'Welcome', 'body': 'Your membership website is being prepared.',
             'status': 'draft', 'show_in_menu': '1', 'nav_position': '100'})
         ensure('Public theme acceptance restores the original private homepage state', code == 303)
-        removal = {'csrf': csrf, 'theme_id': 'http-art-theme',
+        removal = {'csrf': csrf, 'theme_id': 'midnight-luxury',
                    'theme_slot_action': 'save', 'revision': '3'}
         removal.update(slot_fields('hero_background', 'package', 'package_asset',
                                    'assets/hero-background.png'))
@@ -493,24 +513,24 @@ def exercise_packages(root, port, opener, req, ensure):
                 ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                 input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                   'cookies': studio_cookies, 'mode': 'theme-slot-studio',
-                                  'theme': 'http-art-theme'}),
+                                  'theme': 'midnight-luxury'}),
                 text=True, cwd=root, timeout=120, check=True)
 
         code, headers, body = artwork_request(
-            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme')
+            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=midnight-luxury')
         ensure('Authenticated preview resolves only the signed logical cutout key',
                code == 200 and body == alpha_png and headers.get('Content-Type') == 'image/png'
                and headers.get('X-Content-Type-Options') == 'nosniff'
                and headers.get('Cache-Control') == 'private, no-store, max-age=0')
         code, headers, body = artwork_request(
-            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme', 'HEAD')
+            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=midnight-luxury', 'HEAD')
         ensure('Authenticated artwork HEAD returns exact metadata without bytes',
                code == 200 and body == b'' and headers.get('Content-Length') == str(len(alpha_png))
                and headers.get('X-Content-Type-Options') == 'nosniff')
-        code, _, _ = artwork_request('/admin/theme-preview-asset/..%2Fpackage.json?id=http-art-theme')
+        code, _, _ = artwork_request('/admin/theme-preview-asset/..%2Fpackage.json?id=midnight-luxury')
         ensure('Artwork preview route refuses encoded traversal instead of accepting a package path', code == 404)
         code, _, _ = artwork_request(
-            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme', browser=anonymous)
+            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=midnight-luxury', browser=anonymous)
         ensure('Artwork preview route requires an authenticated package manager', code in (302, 303, 401, 403))
         code, headers, body = artwork_request('/theme-asset/hero_background')
         ensure('Public active artwork route emits verified bytes with bounded cache and nosniff',
@@ -528,12 +548,12 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Public artwork route cannot address arbitrary signed package files', code == 404)
         code, _, _ = artwork_request('/theme-asset/demo-hero_cutout_primary')
         ensure('Public artwork route never serves a signed demo creator cutout', code == 404)
-        art_path = store / 'themes/http-art-theme/payload/assets/hero-background.png'
+        art_path = store / 'themes/midnight-luxury/payload/assets/hero-background.png'
         art_path.write_bytes(alpha_png)
         code, _, _ = artwork_request('/theme-asset/hero_background')
         ensure('Public artwork route fails closed after signed hash tampering', code == 404)
         art_path.write_bytes(opaque_png)
-        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'disable'})
         ensure('Artwork fixture can be disabled without changing its signed generation', code == 303)
         tamper_state = registry.read_bytes()

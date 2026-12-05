@@ -69,7 +69,8 @@
         var kind = card.querySelector('[data-source-kind]').value;
         var selector = kind === 'package' ? '[data-package-asset]' : '[data-design-asset]';
         var source = card.querySelector(selector);
-        if (kind === 'none' || !source) return '';
+        if (kind === 'none') return card.getAttribute('data-demo-preview') || '';
+        if (!source) return '';
         var option = source.options[source.selectedIndex];
         return option ? option.getAttribute('data-preview-src') || '' : '';
     }
@@ -181,6 +182,7 @@
 
     function renumberCard(card, role, index) {
         card.setAttribute('data-slot-index', String(index));
+        card.id = 'slot-' + role.replace(/_/g, '-') + '-' + index;
         card.querySelectorAll('[name]').forEach(function (field) {
             field.name = field.name.replace(/slots\[[^\]]+\]\[\d+\]/, 'slots[' + role + '][' + index + ']');
         });
@@ -332,6 +334,9 @@
         announce('Redid the unsaved slot change.');
     });
 
+    var initiallyHidden = root.classList.contains('hide-creator-cutouts');
+    toggleButton.setAttribute('aria-pressed', initiallyHidden ? 'true' : 'false');
+    toggleButton.textContent = initiallyHidden ? 'Show creator cutouts' : 'Preview without creator cutouts';
     toggleButton.addEventListener('click', function () {
         var hidden = root.classList.toggle('hide-creator-cutouts');
         toggleButton.setAttribute('aria-pressed', hidden ? 'true' : 'false');
