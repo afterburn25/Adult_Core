@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Theme\ThemeBlueprintV2;
+use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemePublicComposition;
 use AdultCore\Theme\ThemePublicPresentation;
@@ -94,6 +95,26 @@ $decoded = ThemePackageBlueprint::decode($bytes, $manifest, ['theme.json'=>$byte
 $check($decoded['schema'] === ThemeBlueprintV2::SCHEMA
     && count($decoded['pages']) === count(ThemePackageBlueprint::REQUIRED_PAGES),
     'complete signed v2 document decodes without changing slot verification');
+$responsive=[];
+foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
+    $responsive[$breakpoint]=[
+        'x'=>0,'y'=>0,'scale'=>100,'alignment'=>'center','visible'=>true,'layer'=>0,
+    ];
+}
+$customization = ['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>'midnight-luxury','slots'=>[
+    'hero_background'=>[['source'=>['kind'=>'design','asset_id'=>7],
+        'responsive'=>$responsive,'effects'=>['opacity'=>100,'brightness'=>100,'contrast'=>100,
+            'shadow'=>'none','glow'=>'none','outline'=>'none','soft_fade'=>'none']]],
+]];
+$check(ThemeCustomization::decode(
+        $customization,'midnight-luxury',$decoded
+    ) === $customization,
+    'private customization accepts the already validated closed v2 schema');
+$unsupportedBlueprint = $decoded;
+$unsupportedBlueprint['schema'] = 'adult-core-theme-blueprint-v3';
+$refuse(static fn()=>ThemeCustomization::decode(
+        $customization,'midnight-luxury',$unsupportedBlueprint
+    ),'private customization rejects unsupported blueprint schemas');
 $home = ThemePackageBlueprint::pagePresentation($decoded, 'home');
 $check($home !== null && $home['profile'] === 'showcase'
     && in_array('hero_background',$home['slots'],true)
