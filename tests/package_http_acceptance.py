@@ -794,15 +794,26 @@ def exercise_packages(root, port, opener, req, ensure):
                all((root / 'storage/design-assets' / name).read_bytes() == value
                    for name, value in cutout_files.items()))
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
-            # The browser mutates section_backgrounds. Exercise /videos because that
+            code, _ = req('/admin/page', {
+                'csrf': csrf, 'slug': 'videos', 'title': 'Videos',
+                'body': 'Installed private-theme draft isolation fixture.',
+                'status': 'published', 'show_in_menu': '0', 'nav_position': '50'})
+            ensure('Slot-studio mutation proof publishes the exact core Videos route first', code == 303)
+            # The browser mutates section_backgrounds. Exercise /p/videos because that
             # exact list role is consumed there; comparing / would be causally
             # insensitive because the bounded home presentation does not read it.
-            unpublished_section_marker = ('left:31%;top:-12%;transform:translate(-50%,-50%) '
-                                          'scale(1.43);z-index:11;')
-            code, public_before_slot_studio = req('/videos')
+            unpublished_section_marker = (b'left:31%;top:-12%;transform:translate(-50%,-50%) '
+                                          b'scale(1.43);z-index:11;')
+            code, public_before_slot_studio = req('/p/videos')
             ensure('Slot-studio mutation proof captures a public route that consumes the tested list role',
-                   code == 200 and 'data-theme-layer="section_backgrounds-0"' in public_before_slot_studio
-                   and unpublished_section_marker not in public_before_slot_studio)
+                   code == 200 and 'data-theme-layer="section_backgrounds-0"' in public_before_slot_studio)
+            code, css_headers_before_slot_studio, public_css_before_slot_studio = artwork_request(
+                '/theme-public.css?page=videos')
+            ensure('Slot-studio mutation proof captures the consumed role placement CSS before editing',
+                   code == 200
+                   and css_headers_before_slot_studio.get('Content-Type') == 'text/css; charset=UTF-8'
+                   and b'data-theme-layer="section_backgrounds-0"' in public_css_before_slot_studio
+                   and unpublished_section_marker not in public_css_before_slot_studio)
             design_asset_bytes_before_slot_studio = {
                 path.name: path.read_bytes()
                 for path in (root / 'storage/design-assets').iterdir()
@@ -821,7 +832,9 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'cookies': studio_cookies, 'mode': 'theme-slot-studio',
                                   'theme': 'midnight-luxury'}),
                 text=True, cwd=root, timeout=120, check=True)
-            code, public_after_slot_studio = req('/videos')
+            code, public_after_slot_studio = req('/p/videos')
+            css_code_after_slot_studio, _, public_css_after_slot_studio = artwork_request(
+                '/theme-public.css?page=videos')
             design_asset_bytes_after_slot_studio = {
                 path.name: path.read_bytes()
                 for path in (root / 'storage/design-assets').iterdir()
@@ -829,7 +842,9 @@ def exercise_packages(root, port, opener, req, ensure):
             }
             ensure('Private duplicate, delete and draft persistence leave the published presentation byte-identical',
                    code == 200 and public_after_slot_studio == public_before_slot_studio
-                   and unpublished_section_marker not in public_after_slot_studio)
+                   and css_code_after_slot_studio == 200
+                   and public_css_after_slot_studio == public_css_before_slot_studio
+                   and unpublished_section_marker not in public_css_after_slot_studio)
             ensure('Private duplicate, delete and draft persistence leave every stored design asset byte-identical',
                    design_asset_bytes_after_slot_studio == design_asset_bytes_before_slot_studio)
 
