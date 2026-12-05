@@ -848,6 +848,15 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'value="12"' in saved)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
+            'revision': '1', 'slots[gallery_preview_backgrounds][1][source_kind]': 'none'})
+        code_after_sparse, after_sparse = req(studio_path)
+        ensure('Sparse nonzero-first slot positions are rejected without reindexing or draft mutation',
+               code == 422 and code_after_sparse == 200
+               and 'name="revision" value="1"' in after_sparse
+               and 'name="slots[hero_cutout_primary][0][desktop_x]"' in after_sparse
+               and 'value="12"' in after_sparse)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', **slot_fields('hero_cutout_primary', 'none')})
         ensure('Stale optimistic theme-slot revision is rejected', code == 422)
         code, _ = req('/admin/design/theme-slots', {
@@ -945,8 +954,10 @@ def exercise_packages(root, port, opener, req, ensure):
             '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home')
         ensure('Saved private canvas keeps override index zero and signed-default index one isolated',
                code == 200
-               and 'data-theme-layer="gallery_preview_backgrounds-0"' in list_canvas
-               and 'data-theme-layer="gallery_preview_backgrounds-1"' in list_canvas
+               and re.search(r'data-theme-role="gallery_preview_backgrounds"[^>]*'
+                             r'data-canvas-slot-index="0"', list_canvas) is not None
+               and re.search(r'data-theme-role="gallery_preview_backgrounds"[^>]*'
+                             r'data-canvas-slot-index="1"', list_canvas) is not None
                and f'src="/admin/design/asset/{asset_id}"' in list_canvas
                and ('src="/admin/design/theme-slots/package-asset/'
                     'gallery_preview_backgrounds-2?theme=midnight-luxury"') in list_canvas)

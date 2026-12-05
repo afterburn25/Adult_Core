@@ -112,6 +112,7 @@ $check(str_contains($controller,'data-demo-preview')
 $check(str_contains($controller,'defaultControlCount($slot)')
     &&str_contains($controller,'Signed theme default at this stable list position')
     &&str_contains($controller,"while (count(\$slot)>\$minimum")
+    &&str_contains($controller,'array_keys($items)!==$expectedKeys')
     &&str_contains($customization,"A bounded none")
     &&str_contains($presentation,'$positions=max(count($defaultKeys),count($publishedAssignments))'),
     'signed list defaults retain stable materialized controls and per-index fallback semantics');

@@ -923,7 +923,10 @@ final class ThemeSlotStudioController
         foreach ($definitions as $role=>$definition) {
             $items=$posted[$role]??[];
             if (!is_array($items)||count($items)>($definition['cardinality']==='single'?1:8)) throw new RuntimeException('Invalid theme-slot assignments.');
-            ksort($items,SORT_NUMERIC);$slot=[];
+            ksort($items,SORT_NUMERIC);
+            $expectedKeys=$items===[]?[]:range(0,count($items)-1);
+            if (array_keys($items)!==$expectedKeys) throw new RuntimeException('Theme-slot assignment positions must be contiguous.');
+            $slot=[];
             foreach ($items as $item) {
                 if (!is_array($item)||array_is_list($item)) throw new RuntimeException('Invalid theme-slot assignment.');
                 $kind=$item['source_kind']??null;
