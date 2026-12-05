@@ -73,6 +73,22 @@ final class ThemePublicPresentation
     }
 
     /**
+     * Return only a fixed core identity for credential/member chrome.
+     *
+     * The active generation is reverified, but no package artwork, CSS,
+     * customization, label or template crosses into the protected shell.
+     *
+     * @return null|array{theme_id:string,theme:array<string,string>}
+     */
+    public function credentialIdentity(): ?array
+    {
+        [$edition, $capabilities] = $this->runtime();
+        $package = (new ThemeAssets($this->root))->activeGeneration($edition, $capabilities);
+        if ($package === null) return null;
+        return ThemePublicComposition::credentialIdentity($package['id']);
+    }
+
+    /**
      * Re-authorize a public design image against the active signed role and
      * current immutable publication snapshot on every request.
      *

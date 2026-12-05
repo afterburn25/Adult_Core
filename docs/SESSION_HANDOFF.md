@@ -1,10 +1,10 @@
 ## Beta.12 six-theme composition handoff — 2026-12-05
 
-- Branch `feat/beta12-theme-compositions` is based on merged main `9045d83a05898a93e88d99120a64d0ed42181034`, preserving the m41 schedule, bounded public renderer and disabled promotion-draft inventories.
+- Branch `feat/beta12-theme-compositions` is based on merged main `9c0b8842c9cde1fe94a5a695765be0395be44c00`, preserving the m41 schedule, bounded public renderer, disabled promotion-draft inventories and verified theme marketplace onboarding.
 - `ThemePublicComposition` maps the six stable signed package IDs to fixed core navigation, hero, cards, membership, footer, typography and responsive systems across seven marketing pages plus public legal/safety aliases.
-- Layout recomputes the composition from trusted theme/page/layout identity; package data cannot supply markup or CSS. Missing creator cutouts preserve the signed environment, and preview-only demo cutouts never auto-publish.
-- Installed acceptance selects synthetic signed packages through guarded administrator HTTP and checks all six anonymously in Chromium at 1440, 820 and 390 pixels, producing 18 screenshots when the hosted browser lane runs.
-- Focused presentation and UI checks pass locally. This Windows PHP lacks the GD/Fileinfo, OpenSSL and ZIP extensions required for the full signed install/upgrade suite, so exact-head hosted Linux Actions must qualify those paths.
+- Layout recomputes the composition from trusted theme/page/layout identity; package data cannot supply markup or CSS. Missing creator cutouts preserve the signed environment, and preview-only demo cutouts never auto-publish. Sign-in/member pages retain the protected renderer and accept only fixed core chrome from a reverified allowlisted stable ID.
+- Installed acceptance selects synthetic signed packages through guarded administrator HTTP and checks all six in Chromium at 1440, 820 and 390 pixels, producing 90 demo-preview/removed/replacement/sign-in/authenticated-dashboard screenshots when the hosted browser lane runs.
+- Focused presentation (143), UI (77), member-foundation (119), customization (26), schedule (10) and disabled-promotion (17) checks pass locally. This Windows PHP lacks the GD/Fileinfo, OpenSSL and ZIP extensions required for the full signed install/upgrade suite, so exact-head hosted Linux Actions must qualify those paths.
 - Dynamic authorized content/offer integration, owner-approved pricing/copy, signed beta.12 distribution, independent accessibility/security review and real Lite/Pro hosting remain. No release was published and no gate is closed.
 
 ---

@@ -26,7 +26,7 @@ Each retained assignment has exact desktop/tablet/mobile values for x/y, scale, 
 
 Draft saves require the referenced local design assets to exist. Publication additionally requires every design asset to have the existing `public_ok` decorative-use confirmation. The public exact-role delivery route reauthorizes the active signed generation, immutable assignment and current flag on every request, then reuses the existing filename/MIME/size/metadata checks against private disk. Package sources must resolve through the exact role's non-demo public catalog. Draft references alone never authorize delivery.
 
-The public scene consumes page-specific backgrounds even without a customization snapshot, preserving environment art when creator images are absent. It consumes cutouts only from an explicit publication. Dynamic placement CSS contains bounded numeric values only; effect enums select fixed core styles. Sign-in and authenticated member shells remain core-owned and do not consume publisher theme CSS or customization markup.
+The public scene consumes page-specific backgrounds even without a customization snapshot, preserving environment art when creator images are absent. It consumes cutouts only from an explicit publication. Dynamic placement CSS contains bounded numeric values only; effect enums select fixed core styles. Sign-in and authenticated member shells remain core-owned. A freshly verified stable ID may select fixed core palette/name/family chrome, but publisher theme CSS, artwork, labels, customization and markup never enter those surfaces.
 
 ## Installation, recovery and rollback
 

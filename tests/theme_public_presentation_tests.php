@@ -172,5 +172,23 @@ $memberHtml=Layout::member('Sign in','<form></form>');
 $check(!str_contains($memberHtml,'/theme.css')&&!str_contains($memberHtml,'/theme-public.css')
     &&!str_contains($memberHtml,'professional-theme'),
     'credential and member shell output does not load publisher or public-presentation CSS');
+$credential=ThemePublicComposition::credentialIdentity('neon-nights');
+$themedMember=Layout::member('Sign in','<form><input name="password"></form>',false,false,false,$credential);
+$check($credential!==null&&str_contains($themedMember,'member-theme theme-package-neon-nights')
+    &&str_contains($themedMember,'theme-family-neon')
+    &&str_contains($themedMember,'Neon After Hours</span> · Protected core access')
+    &&!str_contains($themedMember,'/theme.css')&&!str_contains($themedMember,'/theme-public.css'),
+    'stable active identity adds core-only branded credential chrome without package CSS or artwork');
+$check(ThemePublicComposition::credentialIdentity('publisher-theme')===null
+    &&!str_contains(Layout::member('Sign in','Safe',false,false,false,['theme_id'=>'publisher-theme']),'member-theme'),
+    'third-party package identity cannot style the credential or authenticated member shell');
+$forgedCredential=['theme_id'=>'neon-nights','theme'=>['name'=>'Injected','family'=>'evil']];
+$forgedMember=Layout::member('Account','Safe',false,false,true,$forgedCredential);
+$check(str_contains($forgedMember,'Neon After Hours')&&str_contains($forgedMember,'theme-family-neon')
+    &&!str_contains($forgedMember,'Injected')&&!str_contains($forgedMember,'theme-family-evil'),
+    'member layout recomputes its fixed core identity and ignores caller-provided theme values');
+$check(str_contains($coreCss,'.member-theme {')&&str_contains($coreCss,'.member-theme.theme-family-neon ')
+    &&str_contains($coreCss,'.member-theme.theme-family-chaos '),
+    'core stylesheet owns bounded branded sign-in and member-dashboard treatments');
 
 echo "Theme public presentation tests passed: {$checks}.\n";

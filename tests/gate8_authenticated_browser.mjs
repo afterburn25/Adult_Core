@@ -87,9 +87,20 @@ try {
             if(typeof input[field]!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input[field]))
                 throw Error('Invalid theme composition fixture');
         }
+        if(!['removed','replacement'].includes(input.cutoutState))throw Error('Invalid cutout state');
+        if(input.cutoutState==='replacement'&&!/^[1-9][0-9]*$/.test(String(input.assetId)))
+            throw Error('Invalid replacement identity');
         await visit('/');
         check(await evaluate('document.body.classList.contains("professional-theme")'),
             'Anonymous installed theme composition is visible without a session');
+    }else if(input.mode==='theme-cutout-demo'){
+        if(typeof input.theme!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))
+            throw Error('Invalid demo theme fixture');
+    }else if(input.mode==='theme-member-dashboard'){
+        for(const field of ['theme','family']){
+            if(typeof input[field]!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input[field]))
+                throw Error('Invalid member theme fixture');
+        }
     }else if(input.mode==='brand-styles'){
         await visit('/admin/design?brand_styles=1','/admin/login');
         check(await evaluate('!document.body.innerText.includes("Professional style recipes")'),
@@ -203,8 +214,9 @@ try {
             check(facts.professional&&facts.package&&facts.layout&&facts.family&&facts.navigation
                 &&facts.cards&&facts.hero&&facts.blueprint===input.theme+'-home-v1',
                 width+'px '+input.theme+' core-owned component identity');
-            check(facts.background==='/theme-asset/hero_background'&&facts.cutouts===0&&!facts.demo,
-                width+'px '+input.theme+' retains signed scene without auto-publishing demo cutouts');
+            const expectedCutouts=input.cutoutState==='replacement'?1:0;
+            check(facts.background==='/theme-asset/hero_background'&&facts.cutouts===expectedCutouts&&!facts.demo,
+                width+'px '+input.theme+' retains signed scene with explicit '+input.cutoutState+' cutout state');
             check(facts.components>=3&&facts.actions.includes('/join')&&facts.actions.includes('/members/login')
                 &&!facts.prices&&!facts.privateMedia,
                 width+'px '+input.theme+' full-page components avoid fake prices and private media URLs');
@@ -216,10 +228,90 @@ try {
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                 const label=width===390?'mobile':(width===820?'tablet':'desktop');
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
-                    'adult-core-beta12-'+input.theme+'-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+                    'adult-core-beta12-'+input.theme+'-'+input.cutoutState+'-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+            await visit('/members/login');
+            const member=await evaluate(`(()=>( {
+                themed:document.body.classList.contains('member-theme'),
+                package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
+                family:document.body.classList.contains(${JSON.stringify('theme-family-'+input.family)}),
+                mark:document.querySelector('.member-theme-mark')?.textContent,
+                password:!!document.querySelector('input[type=password]'),
+                packageCss:[...document.styleSheets].some(sheet=>['/theme.css','/theme-public.css'].includes(new URL(sheet.href).pathname)),
+                artwork:!!document.querySelector('.theme-public-scene,.theme-public-layer'),
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+            }))()`);
+            check(member.themed&&member.package&&member.family&&member.mark?.includes('Protected core access')
+                &&member.password&&!member.packageCss&&!member.artwork,
+                width+'px '+input.theme+' core-only branded sign-in preserves the protected credential shell');
+            check(member.noOverflow,width+'px '+input.theme+' sign-in has no document overflow');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                const label=width===390?'mobile':(width===820?'tablet':'desktop');
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-'+input.theme+'-signin-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
             }
         }
         console.log('Beta.12 installed '+input.theme+' composition: '+checks+' checks.');
+    }else if(input.mode==='theme-cutout-demo'){
+        for(const width of [1440,820,390]){
+            const height=width===390?844:(width===820?1180:1100);
+            await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+            await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)
+                +'&onboarding=creator-images&preview_cutouts=with');
+            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-slot-thumb img")].every(image=>image.complete&&image.naturalWidth>0)'),
+                width+'px demo artwork did not decode');
+            const facts=await evaluate(`(()=>( {
+                workspace:!!document.querySelector('[data-theme-slot-editor][data-initial-cutouts="with"]'),
+                demo:!!document.querySelector('[data-demo-preview] img[src*="/admin/theme-preview-asset/demo-"]'),
+                hidden:document.querySelector('[data-theme-slot-editor]')?.classList.contains('hide-creator-cutouts'),
+                notice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
+                publishWarning:document.body.innerText.includes('never happens automatically'),
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+            }))()`);
+            check(facts.workspace&&facts.demo&&!facts.hidden&&facts.notice&&facts.publishWarning,
+                width+'px '+input.theme+' renders demo cutouts only inside authenticated preview');
+            check(facts.noOverflow,width+'px '+input.theme+' demo preview has no document overflow');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                const label=width===390?'mobile':(width===820?'tablet':'desktop');
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-'+input.theme+'-demo-preview-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.12 installed '+input.theme+' demo preview: '+checks+' checks.');
+    }else if(input.mode==='theme-member-dashboard'){
+        for(const width of [1440,820,390]){
+            const height=width===390?844:(width===820?1180:1100);
+            await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+            await visit('/members','/members/login');
+            const facts=await evaluate(`(()=>( {
+                themed:document.body.classList.contains('member-theme'),
+                dashboard:document.body.classList.contains('member-dashboard-page'),
+                package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
+                family:document.body.classList.contains(${JSON.stringify('theme-family-'+input.family)}),
+                account:!!document.querySelector('[data-member-account-dashboard]'),
+                mark:document.querySelector('.member-theme-mark')?.textContent,
+                packageCss:[...document.styleSheets].some(sheet=>['/theme.css','/theme-public.css'].includes(new URL(sheet.href).pathname)),
+                artwork:!!document.querySelector('.theme-public-scene,.theme-public-layer'),
+                password:!!document.querySelector('input[type=password]'),
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+            }))()`);
+            check(facts.themed&&facts.dashboard&&facts.package&&facts.family&&facts.account
+                &&facts.mark?.includes('Protected core access')&&!facts.packageCss&&!facts.artwork&&!facts.password,
+                width+'px '+input.theme+' core-only branded member dashboard preserves authenticated content');
+            check(facts.noOverflow,width+'px '+input.theme+' member dashboard has no document overflow');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                const label=width===390?'mobile':(width===820?'tablet':'desktop');
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-'+input.theme+'-member-dashboard-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.12 installed '+input.theme+' member dashboard: '+checks+' checks.');
     }else if(input.mode==='theme-slot-studio'){
         for(const width of [1440,390]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});

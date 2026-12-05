@@ -22,7 +22,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from package_http_acceptance import exercise_packages
+from package_http_acceptance import exercise_packages, exercise_theme_member_shells
 from smtp_delivery_integration import Server as SmtpServer, State as SmtpState
 
 SOURCE = pathlib.Path(__file__).resolve().parents[1]
@@ -1703,6 +1703,7 @@ def main():
             ensure('Member login CSRF', code == 200 and member_token is not None)
             code, _ = req('/members/login', {'csrf': member_token.group(1), 'email': 'member@test.example', 'password': 'strong-example-member-password'})
             ensure('Member login redirects', code == 303)
+            exercise_theme_member_shells(root, port, opener, req, ensure)
             code, library = req('/members/library')
             ensure('Pending member sees neutral private library, no unverified content',
                    code == 200 and 'No content is currently available' in library

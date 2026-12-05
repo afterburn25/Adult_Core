@@ -113,6 +113,13 @@ final class Layout
         ];
     }
 
+    /** @param mixed $value @return null|array{theme_id:string,theme:array<string,string>} */
+    private static function memberThemeIdentity(mixed $value): ?array
+    {
+        if (!is_array($value) || !is_string($value['theme_id'] ?? null)) return null;
+        return \AdultCore\Theme\ThemePublicComposition::credentialIdentity($value['theme_id']);
+    }
+
     /** @param list<string> $actions */
     private static function themePublicActions(array $actions): string
     {
@@ -291,12 +298,17 @@ final class Layout
             . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
-    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false):string
+    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false,mixed $themeIdentity=null):string
     {
-        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':''))
+        $theme=self::memberThemeIdentity($themeIdentity);
+        $themeClasses=$theme===null?'':' member-theme theme-package-'.$theme['theme_id']
+            .' theme-family-'.$theme['theme']['family'].' theme-responsive-'.$theme['theme']['responsive'];
+        $themeMark=$theme===null?'':'<p class="member-theme-mark"><span>'.self::escape($theme['theme']['name'])
+            .'</span> · Protected core access</p>';
+        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':'').$themeClasses)
             . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
             . '<main id="main-content" tabindex="-1" class="auth-main'.($spacious?' member-dashboard-main':'').'"><div class="auth-panel'.($spacious?' member-dashboard-panel':'').'">'
-            . '<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
+            . $themeMark.'<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
             . '<h1>' . self::escape($title) . '</h1>' . $content
             . '</div><p class="auth-aside">A private space, handled with care.</p></main>'
             . '<footer class="auth-footer">Adult Core · Self-hosted membership</footer></div>'

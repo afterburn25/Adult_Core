@@ -17,6 +17,49 @@ import urllib.request
 import zipfile
 
 
+def exercise_theme_member_shells(root, port, opener, req, ensure):
+    """Exercise already-installed stable themes around an authenticated member shell."""
+    root = pathlib.Path(root)
+    code, package_page = req('/admin/packages')
+    token = re.search(r'name="csrf" value="([a-f0-9]{64})"', package_page)
+    ensure('Theme member-shell acceptance retains an authenticated administrator session',
+           code == 200 and token is not None)
+    csrf = token.group(1)
+    directions = {
+        'midnight-luxury': 'midnight', 'red-velvet': 'red-room', 'neon-nights': 'neon',
+        'pink-obsession': 'obsession', 'monochrome': 'chaos', 'cyber-afterdark': 'cinema',
+    }
+    browser_cookies = [
+        {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+        for handler in opener.handlers
+        if isinstance(handler, urllib.request.HTTPCookieProcessor)
+        for cookie in handler.cookiejar
+        if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+    ]
+    for theme_id, family in directions.items():
+        code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': theme_id,
+                                          'action': 'enable'})
+        ensure(f'{theme_id} selects before authenticated member-shell acceptance', code == 303)
+        code, dashboard = req('/members')
+        ensure(f'{theme_id} safely wraps the authenticated dashboard without package presentation data',
+               code == 200 and 'member-dashboard-page' in dashboard
+               and 'data-member-account-dashboard' in dashboard and 'member-theme' in dashboard
+               and f'theme-package-{theme_id}' in dashboard and f'theme-family-{family}' in dashboard
+               and 'Protected core access' in dashboard
+               and '/theme.css' not in dashboard and '/theme-public.css' not in dashboard
+               and 'theme-public-layer' not in dashboard)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': browser_cookies, 'mode': 'theme-member-dashboard',
+                                  'theme': theme_id, 'family': family}),
+                text=True, cwd=root, timeout=120, check=True)
+    code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'cyber-afterdark',
+                                      'action': 'disable'})
+    ensure('Theme member-shell acceptance leaves no Professional Theme active', code == 303)
+
+
 def exercise_packages(root, port, opener, req, ensure):
     root = pathlib.Path(root)
     store = root / 'storage/packages'
@@ -73,26 +116,16 @@ def exercise_packages(root, port, opener, req, ensure):
                 archive.writestr('payload/' + manifest['files'][0]['path'], payload)
             return path.read_bytes()
 
-        def build_art_theme(package_id='http-art-theme', source_theme='midnight-luxury'):
-            blueprint = json.loads((root / f'themes/{source_theme}/payload/theme.json').read_text())
+        def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury'):
+            source_payload = root / f'themes/{source_theme}/payload'
+            blueprint = json.loads((source_payload / 'theme.json').read_text())
             source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
-            opaque = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==')
-            alpha = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==')
-            payloads = {'assets/theme.css': b'.site-frame{--signed-art:verified}'}
-            for slot in blueprint['slots']:
-                if slot['type'] == 'background' and 'assets' in slot:
-                    slot['assets'] = [{'path': 'assets/hero-background.png', 'demo': False,
-                                       'public_default': True}]
-                    payloads['assets/hero-background.png'] = opaque
-                elif slot['type'] == 'background':
-                    slot['asset'] = {'path': 'assets/hero-background.png', 'demo': False,
-                                     'public_default': True}
-                    payloads['assets/hero-background.png'] = opaque
-                else:
-                    slot['asset'] = {'path': 'assets/demo-creator-cutout.png', 'demo': True,
-                                     'public_default': False}
-                    payloads['assets/demo-creator-cutout.png'] = alpha
-            payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
+            payloads = {
+                str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()
+                for path in source_payload.rglob('*') if path.is_file()
+            }
+            opaque = payloads['assets/hero-background.png']
+            alpha = payloads['assets/demo-creator-cutout.png']
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
                 'publisher': 'adult-core-studio', 'version': '1.1.0',
@@ -237,6 +270,7 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Theme preview refuses state-changing request methods',
                code == 405 and registry.read_bytes() == preview_state)
         art_theme, alpha_png, opaque_png = build_art_theme()
+        replacement_png = (root / 'themes/neon-nights/payload/assets/demo-creator-cutout.png').read_bytes()
         code, _ = upload({'csrf': csrf, 'action': 'install'}, art_theme)
         ensure('Signed decoded artwork theme installs disabled through real HTTP',
                code == 303 and json.loads(registry.read_bytes())['themes']['midnight-luxury']['enabled'] is False)
@@ -352,7 +386,7 @@ def exercise_packages(root, port, opener, req, ensure):
 
         code, replacement_location, _ = upload_cutout({
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'slot_role': 'hero_cutout_primary',
-            'slot_index': '0', 'public_use_confirm': '1'}, alpha_png)
+            'slot_index': '0', 'public_use_confirm': '1'}, replacement_png)
         ensure('Transparent creator PNG uploads privately for explicit slot replacement',
                code == 303 and replacement_location.startswith('/admin/design/theme-slots?theme=midnight-luxury'))
         asset_match = re.search(r'uploaded_asset=([1-9][0-9]*)', replacement_location)
@@ -440,14 +474,14 @@ def exercise_packages(root, port, opener, req, ensure):
         code, headers, body = artwork_request(
             f'/theme-public-asset/hero_cutout_primary/{asset_id}')
         ensure('Exact-role published cutout delivery rechecks the immutable public snapshot',
-               code == 200 and body == alpha_png and headers.get('Content-Type') == 'image/png'
+               code == 200 and body == replacement_png and headers.get('Content-Type') == 'image/png'
                and headers.get('X-Content-Type-Options') == 'nosniff')
         code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
         ensure('Published cutout cannot be replayed under a different signed role', code == 404)
         code, headers, body = artwork_request(
             f'/theme-public-asset/hero_cutout_primary/{asset_id}', 'HEAD')
         ensure('Exact-role published cutout HEAD is bodyless with verified length',
-               code == 200 and body == b'' and headers.get('Content-Length') == str(len(alpha_png)))
+               code == 200 and body == b'' and headers.get('Content-Length') == str(len(replacement_png)))
         if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
             subprocess.run(
                 ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
@@ -464,15 +498,30 @@ def exercise_packages(root, port, opener, req, ensure):
             'monochrome': ('gallery-grid', 'chaos', 'torn-strip', 'collage', 'zine'),
             'cyber-afterdark': ('asymmetric-console', 'cinema', 'marquee', 'screening', 'reel'),
         }
+        studio_cookies = [
+            {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+            for handler in opener.handlers
+            if isinstance(handler, urllib.request.HTTPCookieProcessor)
+            for cookie in handler.cookiejar
+            if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+        ]
         for theme_id, (layout, family, navigation, hero, cards) in release_directions.items():
             if theme_id != 'midnight-luxury':
                 fixture, _, _ = build_art_theme(theme_id, theme_id)
                 code, _ = upload({'csrf': csrf, 'action': 'install'}, fixture)
                 ensure(f'{theme_id} signed composition fixture installs through real HTTP', code == 303)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': studio_cookies, 'mode': 'theme-cutout-demo',
+                                      'theme': theme_id}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': theme_id,
                                               'action': 'enable'})
             ensure(f'{theme_id} selects through the guarded administrator action', code == 303)
             code, themed_home = req('/')
+            initial_state = 'replacement' if theme_id == 'midnight-luxury' else 'removed'
             ensure(f'{theme_id} renders its installed core-owned full-page composition',
                    code == 200 and f'theme-package-{theme_id}' in themed_home
                    and f'theme-layout-{layout}' in themed_home
@@ -482,17 +531,58 @@ def exercise_packages(root, port, opener, req, ensure):
                    and f'theme-hero-{hero}' in themed_home
                    and f'data-theme-blueprint="{theme_id}-home-v1"' in themed_home
                    and 'src="/theme-asset/hero_background"' in themed_home
-                   and '/theme-public-asset/' not in themed_home
+                   and ((f'/theme-public-asset/hero_cutout_primary/{asset_id}' in themed_home)
+                        if initial_state == 'replacement' else ('/theme-public-asset/' not in themed_home))
                    and 'demo-creator-cutout' not in themed_home
                    and '$9.99' not in themed_home)
+            code, member_login = req('/members/login')
+            ensure(f'{theme_id} safely wraps the installed credential shell with core identity only',
+                   code == 200 and 'member-theme' in member_login
+                   and f'theme-package-{theme_id}' in member_login
+                   and f'theme-family-{family}' in member_login
+                   and 'Protected core access' in member_login
+                   and '/theme.css' not in member_login and '/theme-public.css' not in member_login
+                   and 'theme-public-layer' not in member_login)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 subprocess.run(
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': [],
                                       'mode': 'theme-composition', 'theme': theme_id,
                                       'layout': layout, 'family': family, 'navigation': navigation,
-                                      'hero': hero, 'cards': cards}),
+                                      'hero': hero, 'cards': cards, 'cutoutState': initial_state,
+                                      'assetId': asset_id}),
                     text=True, cwd=root, timeout=120, check=True)
+            if theme_id != 'midnight-luxury':
+                replacement = {'csrf': csrf, 'theme_id': theme_id,
+                               'theme_slot_action': 'save', 'revision': '0'}
+                replacement.update(slot_fields('hero_background', 'package', 'package_asset',
+                                               'assets/hero-background.png'))
+                replacement.update(slot_fields('hero_cutout_primary', 'design', 'design_asset',
+                                               asset_id, desktop_x=12))
+                code, _ = req('/admin/design/theme-slots', replacement)
+                ensure(f'{theme_id} replacement cutout persists independently from its background', code == 303)
+                code, _ = req('/admin/design/theme-slots', {
+                    'csrf': csrf, 'theme_id': theme_id, 'theme_slot_action': 'publish',
+                    'revision': '1', 'confirm_publication': '1'})
+                ensure(f'{theme_id} explicit replacement publication succeeds', code == 303)
+                code, replaced_home = req('/')
+                ensure(f'{theme_id} publishes the replacement without exposing its demo cutout',
+                       code == 200 and 'src="/theme-asset/hero_background"' in replaced_home
+                       and f'/theme-public-asset/hero_cutout_primary/{asset_id}' in replaced_home
+                       and 'demo-creator-cutout' not in replaced_home)
+                if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                    subprocess.run(
+                        ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                        input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': [],
+                                          'mode': 'theme-composition', 'theme': theme_id,
+                                          'layout': layout, 'family': family, 'navigation': navigation,
+                                          'hero': hero, 'cards': cards, 'cutoutState': 'replacement',
+                                          'assetId': asset_id}),
+                        text=True, cwd=root, timeout=120, check=True)
+                code, _ = req('/admin/design/theme-slots', {
+                    'csrf': csrf, 'theme_id': theme_id, 'theme_slot_action': 'unpublish',
+                    'published_revision': '1', 'confirm_publication': '1'})
+                ensure(f'{theme_id} replacement can be safely unpublished', code == 303)
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'enable'})
         ensure('Synthetic cutout theme is reselected before publication-revocation checks', code == 303)
@@ -508,6 +598,15 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Unpublishing removes the creator cutout while retaining signed environment artwork',
                code == 200 and 'src="/theme-asset/hero_background"' in public_theme
                and f'/theme-public-asset/hero_cutout_primary/{asset_id}' not in public_theme)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': [],
+                                  'mode': 'theme-composition', 'theme': 'midnight-luxury',
+                                  'layout': 'editorial-split', 'family': 'midnight',
+                                  'navigation': 'invitation', 'hero': 'editorial', 'cards': 'gilded',
+                                  'cutoutState': 'removed', 'assetId': asset_id}),
+                text=True, cwd=root, timeout=120, check=True)
         code, _, _ = artwork_request(f'/theme-public-asset/hero_cutout_primary/{asset_id}')
         ensure('Unpublished creator cutout immediately loses public delivery authorization', code == 404)
         code, home_form = req('/admin/page?id=' + home_id)

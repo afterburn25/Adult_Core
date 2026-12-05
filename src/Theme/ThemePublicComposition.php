@@ -125,4 +125,11 @@ final class ThemePublicComposition
     {
         return array_keys(self::THEMES);
     }
+
+    /** @return null|array{theme_id:string,theme:array<string,string>} */
+    public static function credentialIdentity(string $themeId): ?array
+    {
+        if (!isset(self::THEMES[$themeId])) return null;
+        return ['theme_id' => $themeId, 'theme' => self::THEMES[$themeId]];
+    }
 }
