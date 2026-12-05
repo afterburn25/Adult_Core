@@ -52,6 +52,7 @@
 
     function restore(saved) {
         var clone = saved.cloneNode(true);
+        copyLiveState(saved, clone);
         groups.replaceChildren.apply(groups, Array.from(clone.childNodes));
         refreshAll();
         lastSnapshot = snapshot();

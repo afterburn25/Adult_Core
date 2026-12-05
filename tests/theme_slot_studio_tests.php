@@ -126,6 +126,9 @@ $check(str_contains($controller,'ThemePackageBlueprint::assetCatalog($blueprint,
 $check(str_contains($design,'/admin/design/theme-slots'),'Design Studio exposes the professional-theme slot workspace');
 $check(str_contains($script,"cloneNode(true)")&&str_contains($script,'replaceChildren')&&!str_contains($script,'innerHTML'),
     'undo and redo retain inert DOM state without HTML string injection');
+$check(str_contains($script,'copyLiveState(saved, clone);')
+    &&strpos($script,'copyLiveState(saved, clone);')<strpos($script,'groups.replaceChildren.apply'),
+    'undo and redo restore live input and select values before replacing the canonical form controls');
 $check(str_contains($script,"undo.length > 30")&&str_contains($script,"data-slot-undo")&&str_contains($script,"data-slot-redo"),
     'client undo/redo is bounded and wired to explicit controls');
 $check(str_contains($script,"hide-creator-cutouts")&&str_contains($script,"aria-pressed"),
