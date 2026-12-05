@@ -8,7 +8,7 @@ use JsonException;
 use RuntimeException;
 
 /**
- * Strict v1 contract for signed, data-only theme blueprints.
+ * Strict v1/v2 contract for signed, data-only theme blueprints.
  *
  * This class describes inert page/slot data only. It deliberately has no
  * renderer, route, template language, URL field, free-form CSS or executable
@@ -77,7 +77,8 @@ final class ThemePackageBlueprint
             throw new RuntimeException('Invalid signed theme blueprint declaration.');
         }
         self::assertExactKeys($declaration, ['asset_mode', 'path', 'schema'], 'theme blueprint declaration');
-        if (($declaration['schema'] ?? null) !== self::DECLARATION_SCHEMA
+        if (!in_array($declaration['schema'] ?? null,
+                [self::DECLARATION_SCHEMA, ThemeBlueprintV2::DECLARATION_SCHEMA], true)
             || ($declaration['path'] ?? null) !== self::PATH
             || !in_array($declaration['asset_mode'] ?? null, ['packaged', 'contract-only-empty'], true)) {
             throw new RuntimeException('Invalid signed theme blueprint declaration.');
@@ -133,16 +134,34 @@ final class ThemePackageBlueprint
             throw new RuntimeException('Invalid signed theme blueprint.');
         }
         self::assertExactKeys($blueprint, ['pages', 'schema', 'slots'], 'theme blueprint');
-        if (($blueprint['schema'] ?? null) !== self::SCHEMA) {
+        $schema = $blueprint['schema'] ?? null;
+        if (!in_array($schema, [self::SCHEMA, ThemeBlueprintV2::SCHEMA], true)) {
             throw new RuntimeException('Unsupported signed theme blueprint schema.');
         }
         $declaration = self::declaration($manifest);
         if ($declaration === null) {
             throw new RuntimeException('Signed theme blueprint was not declared by the package.');
         }
+        $expectedDeclaration = $schema === ThemeBlueprintV2::SCHEMA
+            ? ThemeBlueprintV2::DECLARATION_SCHEMA : self::DECLARATION_SCHEMA;
+        if ($declaration['schema'] !== $expectedDeclaration) {
+            throw new RuntimeException('Signed theme blueprint declaration and document schema differ.');
+        }
         $slots = self::validateSlots($blueprint['slots'] ?? null, $declaration['asset_mode'], $files);
-        self::validatePages($blueprint['pages'] ?? null, $manifest, array_keys($slots));
+        if ($schema === ThemeBlueprintV2::SCHEMA) {
+            ThemeBlueprintV2::validatePages($blueprint['pages'] ?? null, $manifest, array_keys($slots));
+        } else {
+            self::validatePages($blueprint['pages'] ?? null, $manifest, array_keys($slots));
+        }
         return $blueprint;
+    }
+
+    /** @param array<string,mixed> $blueprint
+     * @return null|array{profile:string,sections:list<array<string,mixed>>}
+     */
+    public static function pagePresentation(array $blueprint, string $pageId): ?array
+    {
+        return ThemeBlueprintV2::pagePresentation($blueprint, $pageId);
     }
 
     /**

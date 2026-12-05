@@ -52,7 +52,7 @@ final class ThemePublicPresentation
         return array_keys($roles);
     }
 
-    /** @return null|array{theme_id:string,route_id:string,page_id:string,layout:string,composition:array<string,mixed>,assignments:list<array<string,mixed>>} */
+    /** @return null|array<string,mixed> Canonical core-renderer presentation; never package markup or CSS. */
     public function resolve(string $pageId): ?array
     {
         if (self::normalizePageId($pageId) === null) return null;
@@ -125,7 +125,7 @@ final class ThemePublicPresentation
      * @param array<string,mixed> $blueprint
      * @param null|array<string,mixed> $customization
      * @param callable(int):bool $publicDesignAsset
-     * @return null|array{theme_id:string,route_id:string,page_id:string,layout:string,composition:array<string,mixed>,assignments:list<array<string,mixed>>}
+     * @return null|array{theme_id:string,route_id:string,page_id:string,layout:string,blueprint_page:?array<string,mixed>,composition:array<string,mixed>,assignments:list<array<string,mixed>>}
      */
     public static function compose(
         string $themeId,
@@ -185,10 +185,13 @@ final class ThemePublicPresentation
                 $assignments[] = $assignment;
             }
         }
-        $composition = ThemePublicComposition::resolve($themeId, $pageId, $page['layout']);
+        $blueprintPage = ThemePackageBlueprint::pagePresentation($blueprint, $pageId);
+        if (($blueprint['schema'] ?? null) === ThemeBlueprintV2::SCHEMA && $blueprintPage === null) return null;
+        $composition = ThemePublicComposition::resolve($themeId, $pageId, $page['layout'], $blueprintPage);
         if ($composition === null) return null;
         return ['theme_id' => $themeId, 'route_id' => $routeId, 'page_id' => $pageId,
-            'layout' => $page['layout'], 'composition' => $composition, 'assignments' => $assignments];
+            'layout' => $page['layout'], 'blueprint_page' => $blueprintPage,
+            'composition' => $composition, 'assignments' => $assignments];
     }
 
     public static function normalizePageId(string $routeId): ?string

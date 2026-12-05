@@ -1,3 +1,11 @@
+## Beta.12 Theme Blueprint v2 handoff — 2026-12-05
+
+Branch `feat/beta12-theme-blueprint-v2` starts from merged main `4d02d1ac8e320b79760b1b99e8e6668d9979b529`. It adds an optional signed v2 document with strict per-page profiles and bounded ordered core components while retaining the v1 admission and renderer path. Public marketing/legal pages may use the canonical v2 projection; sign-in/member declarations remain sectionless and protected. Unknown fields/components/variants/tokens/actions/asset keys fail closed, and package PHP/JS/HTML/CSS/URLs/prices/private media are not representable.
+
+The HTTP fixture signs one v2 archive, proves a correctly signed unknown component is rejected, installs the valid package and captures desktop/tablet/mobile Chromium; the other installed fixtures remain v1 regression. Release and upgrade inventories include the new runtime class and schema guide. The six publisher packs are not converted by this milestone. Hosted exact-head Actions, review, real hosting, independent accessibility/security and beta.12 staging packaging remain required; no gate is closed.
+
+---
+
 ## Beta.12 five-step creator-image batch wizard handoff — 2026-12-05
 
 Branch `feat/beta12-theme-batch-wizard` is rebased on merged main `c5511aaaf701c103436108f80bf9d5df1492285f`. `/admin/design/theme-slots/creator-wizard` is a core-owned, session-bounded five-step workflow: batch upload, signed-role assignment, responsive adjustment, private preview and one final optimistic m40 draft save. Uploads reuse DesignImages metadata/private-storage checks plus actual-alpha validation. Only creator roles shared with `ThemePublicPresentation` are available; preview-only demo sources are stripped, and background/package assignments are copied through unchanged.

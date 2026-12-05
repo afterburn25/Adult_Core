@@ -1,3 +1,11 @@
+## Beta.12 signed Theme Blueprint v2 — development
+
+The next signed data-only format adds bounded per-page profiles and ordered fixed core components for Home, Galleries, Videos, About, Updates, Membership, Contact and legal/safety aliases. Version 1 remains valid. Package code, templates, arbitrary CSS, remote URLs, prices and private-media URLs stay outside the format; protected credential/member pages remain sectionless core shells and preview demo cutouts never become public defaults.
+
+Remaining work includes separately reviewed v2 conversions of the six publisher packages, authorized live content/offer integration, owner-approved copy and pricing, independent accessibility/security/cross-browser review, signed beta.12 archives and real Lite cPanel/Pro VPS acceptance. All ten commercial gates remain open.
+
+---
+
 ## Beta.12 five-step creator-image batch replacement — development
 
 The Professional Theme marketplace now enters a real server-driven five-step workflow that uploads multiple transparent PNG/WebP creator images, assigns only blueprint-declared public creator slots, adjusts desktop/tablet/mobile transforms and effects, previews every breakpoint, and performs one optimistic private draft save only after final confirmation. Short-lived session state contains no image bytes or authority. Demo cutouts never become candidate sources, and the wizard neither submits nor mutates background assignments, signed package bytes, activation, published snapshots or page state.

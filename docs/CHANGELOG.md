@@ -1,3 +1,12 @@
+## Unreleased — signed Theme Blueprint v2
+
+- Added an opt-in, backward-compatible `adult-core-theme-blueprint-v2` document with closed page profiles and bounded core component arrangements for the seven public marketing pages and legal/safety aliases.
+- Kept version 1 packages valid and kept sign-in/member pages sectionless; package code, markup, CSS, remote URLs, price copy and private-media URLs remain prohibited.
+- Added core-owned rendering, strict rejection coverage, signed installed HTTP/Chromium desktop/tablet/mobile evidence, v1 regression and release/upgrade inventory coverage.
+- Did not convert or claim completion of the six publisher packages. Demo cutouts remain preview-only; real hosting, independent review, packaging and all commercial gates remain open.
+
+---
+
 ## Unreleased — five-step creator-image batch replacement
 
 - Added a real installed five-step **Replace Creator Images** wizard: multi-upload, signed-slot assignment, responsive adjustment, private preview and final save.

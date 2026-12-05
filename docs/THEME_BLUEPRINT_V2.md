@@ -1,0 +1,94 @@
+# Signed Theme Blueprint v2
+
+Theme Blueprint v2 is a backward-compatible, signed, data-only page-composition contract. It lets a verified theme package arrange a bounded set of core-rendered sections without supplying templates, HTML, JavaScript, PHP, CSS declarations, copy, prices, media URLs or remote resources.
+
+This is an implementation contract, not a claim that six production v2 theme packages exist. The six bundled source themes remain valid v1 packages unless a separately signed release upgrades their manifests and blueprint bytes.
+
+## Signed declaration and document
+
+The package manifest opts in with exactly:
+
+```json
+{
+  "theme_blueprint": {
+    "schema": "theme-blueprint-v2",
+    "path": "theme.json",
+    "asset_mode": "packaged"
+  }
+}
+```
+
+`theme.json` keeps the exact top-level keys `schema`, `pages` and `slots`. Its schema is `adult-core-theme-blueprint-v2`. The existing eleven slot records and decoded-image rules are unchanged. The declaration and document schema must match; a v1 declaration cannot authenticate a v2 document or the reverse.
+
+Package signature verification, per-file SHA-256 records, installed-generation verification and active-generation rechecks are unchanged. V2 adds no alternate asset, code or provenance path.
+
+## Page contract
+
+V2 retains the ten exact page IDs from v1:
+
+- Public composition: `home`, `galleries`, `videos`, `about`, `updates`, `membership`, `contact`, `legal_safety`.
+- Protected core shells: `signin`, `member_dashboard`.
+
+`privacy`, `terms`, `support`, `legal-safety` and `report-content` remain core route aliases for the one signed `legal_safety` profile. They do not create additional publisher routes.
+
+Every v2 page has exactly `id`, `layout`, `profile`, `sections` and `slots`. Existing layout and slot-role checks remain in force. Public pages contain two to six sections, start with `hero`, and contain one `owner-content`. Legal/safety also contains `safety-links`. Protected sign-in and member-dashboard records must use profile `protected` and an empty section list; theme packages cannot compose credential or authenticated account markup.
+
+Page profiles are closed, page-specific enums:
+
+| Page | Profiles |
+| --- | --- |
+| Home | `showcase`, `editorial` |
+| Galleries | `catalog`, `masonry` |
+| Videos | `streaming`, `cinema` |
+| About | `profile`, `editorial` |
+| Updates | `journal`, `feed` |
+| Membership | `access`, `comparison` |
+| Contact | `support`, `direct` |
+| Legal/safety | `policy`, `safety` |
+| Sign-in / member dashboard | `protected` only |
+
+## Section contract
+
+Every section contains exactly:
+
+```json
+{
+  "id": "lead",
+  "component": "hero",
+  "variant": "split",
+  "asset_key": "hero_background",
+  "text_tokens": ["page_eyebrow", "page_title", "theme_name"],
+  "actions": ["join", "signin"]
+}
+```
+
+- `id` is a bounded local identifier, unique within the page.
+- `component` selects one core renderer: `hero`, `owner-content`, `highlights`, `callout` or `safety-links`. Components are page-allowlisted and cannot repeat.
+- `variant` selects only a fixed core style for that component. It is not a CSS string.
+- `asset_key` is either `null` or an existing v1 signed slot role assigned to that page. It is never a path or URL. Actual bytes still resolve through the verified logical asset catalog and exact-role public delivery boundaries.
+- `text_tokens` name server-owned or owner-published content sources. They never contain package copy. Allowed tokens are component-specific: `page_eyebrow`, `page_title`, `page_body`, `site_name`, `theme_name`, `content_heading`, `published_highlights`, and `safety_summary`.
+- `actions` select fixed core route IDs only: `join`, `signin`, `report`, `privacy`, `terms`, `support`, `galleries`, `videos`, `about`, `updates`, or `contact`. Packages cannot supply labels, query strings or destinations.
+
+Hero variants are `split`, `centered`, `cinematic`, and `collage`; owner-content variants are `panel`, `editorial`, `timeline`, and `cards`; highlight variants are `grid`, `rail`, and `strip`; callout variants are `banner`, `poster`, and `ticket`; safety-link variants are `compact` and `stacked`.
+
+## Rendering and safety behavior
+
+The server revalidates the v2 presentation vocabulary when composing the public page and again inside the layout boundary. Caller-supplied composition arrays are ignored. Markup and fixed routes come only from `Layout`; styling comes only from the shipped core stylesheet.
+
+Owner page title/body and existing structured page output remain the content authority and are escaped through the existing renderer. V2 does not fabricate membership prices, plans, galleries, videos or private media links.
+
+The existing signed image-slot rules are unchanged:
+
+- Demo creator cutouts require actual transparency, remain `demo=true` and `public_default=false`, and never enter the public asset catalog automatically.
+- Public backgrounds continue to resolve from signed `public_default` environment roles even when no creator cutout is assigned.
+- Local creator replacements require the existing explicit public-safe publication snapshot and exact-role delivery reauthorization.
+
+## V1 compatibility
+
+`theme-blueprint-v1` and `adult-core-theme-blueprint-v1` remain accepted unchanged. V1 pages continue through the existing fixed core composition and emit a v1 presentation identity. No migration or database rewrite is required because blueprint bytes remain inside the independently verified installed package generation.
+
+An update from v1 to v2 is an ordinary newly signed package generation: the manifest, `theme.json`, file hashes and signature must all agree. Rollback retains the existing signed-generation behavior.
+
+## Hosting and acceptance status
+
+V2 has focused rejection tests and a disposable signed HTTP/Chromium fixture. That evidence does not replace real Apache/cPanel or VPS acceptance, publisher signing, accessibility/cross-browser review or beta.12 release packaging. All commercial gates remain open.

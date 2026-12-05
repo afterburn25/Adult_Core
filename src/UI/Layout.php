@@ -69,7 +69,9 @@ final class Layout
             ||preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$layout)!==1
             ||\AdultCore\Theme\ThemePublicPresentation::normalizePageId($route)!==$page
             ||!is_array($value['assignments']??null)) return $empty;
-        $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout);
+        $blueprintPage=$value['blueprint_page']??null;
+        if ($blueprintPage!==null&&!is_array($blueprintPage)) return $empty;
+        $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout,$blueprintPage);
         if ($composition===null) return $empty;
         $layers='';
         foreach ($value['assignments'] as $assignment) {
@@ -106,7 +108,8 @@ final class Layout
                 .' theme-entry-'.str_replace('_','-',$route).' theme-layout-'.$layout
                 .' theme-family-'.$composition['theme']['family'].' theme-nav-'.$composition['theme']['navigation']
                 .' theme-cards-'.$composition['theme']['cards'].' theme-footer-'.$composition['theme']['footer']
-                .' theme-responsive-'.$composition['theme']['responsive'],
+                .' theme-responsive-'.$composition['theme']['responsive']
+                .($composition['profile']===null?'':' theme-profile-'.$composition['profile']),
             'stylesheet'=>'/theme-public.css?page='.$page,
             'scene'=>'<div class="theme-public-scene" aria-hidden="true">'.$layers.'</div>',
             'composition'=>$composition,
@@ -127,6 +130,14 @@ final class Layout
             'join'=>['url'=>'/join','label'=>'Explore membership'],
             'signin'=>['url'=>'/members/login','label'=>'Member sign in'],
             'report'=>['url'=>'/members/report','label'=>'Report content'],
+            'privacy'=>['url'=>'/p/privacy','label'=>'Privacy'],
+            'terms'=>['url'=>'/p/terms','label'=>'Terms'],
+            'support'=>['url'=>'/p/support','label'=>'Support'],
+            'galleries'=>['url'=>'/p/galleries','label'=>'Galleries'],
+            'videos'=>['url'=>'/p/videos','label'=>'Videos'],
+            'about'=>['url'=>'/p/about','label'=>'About'],
+            'updates'=>['url'=>'/p/updates','label'=>'Updates'],
+            'contact'=>['url'=>'/p/contact','label'=>'Contact'],
         ];
         $html='';
         foreach ($actions as $index=>$action) {
@@ -148,6 +159,11 @@ final class Layout
         ?string $structured,
         string $homepageHighlights,
     ): string {
+        if (($composition['schema']??null)==='v2'&&is_array($composition['sections']??null)) {
+            return self::professionalThemeV2(
+                $title,$body,$siteName,$composition,$structured,$homepageHighlights
+            );
+        }
         $theme=$composition['theme'];$page=$composition['page'];
         $family=(string)$theme['family'];$hero=(string)$theme['hero'];
         $kind=(string)$page['kind'];$membership=(string)$theme['membership'];
@@ -168,7 +184,7 @@ final class Layout
             ?'<section class="theme-highlight-stage" aria-label="Published highlights">'.$homepageHighlights.'</section>':'';
         return '<div class="theme-composition theme-composition-'.$family.' theme-component-'.$kind
             .' theme-hero-'.$hero.' theme-membership-'.$membership.'" data-theme-blueprint="'
-            .self::escape((string)$composition['blueprint_id']).'">'
+            .self::escape((string)$composition['blueprint_id']).'" data-theme-schema="v1">'
             .'<section class="theme-composition-hero site-container" aria-labelledby="theme-page-title">'
             .'<div class="theme-composition-heading"><p class="theme-composition-eyebrow">'
             .self::escape((string)$page['eyebrow']).'</p><h1 id="theme-page-title">'.self::escape($title).'</h1>'
@@ -177,6 +193,65 @@ final class Layout
             .self::escape((string)$page['rail_label']).'</strong><p>'.self::escape((string)$page['rail_text']).'</p>'
             .'<small>'.self::escape($siteName).'</small></aside></section>'
             .'<div class="theme-composition-body site-container">'.$content.$highlights.'</div></div>';
+    }
+
+    /** @param array<string,mixed> $composition */
+    private static function professionalThemeV2(
+        string $title,
+        string $body,
+        string $siteName,
+        array $composition,
+        ?string $structured,
+        string $homepageHighlights,
+    ): string {
+        $theme=$composition['theme'];$page=$composition['page'];$sections='';
+        $bodyMarkup=nl2br(self::escape($body),false);
+        foreach ($composition['sections'] as $section) {
+            if (!is_array($section)) continue;
+            $id=(string)$section['id'];$component=(string)$section['component'];
+            $variant=(string)$section['variant'];$asset=$section['asset_key'];
+            $tokens=$section['text_tokens'];$actions=$section['actions'];$content='';
+            if ($component==='hero') {
+                $content='<div class="theme-v2-heading">'
+                    .(in_array('page_eyebrow',$tokens,true)?'<p class="theme-composition-eyebrow">'.self::escape((string)$page['eyebrow']).'</p>':'')
+                    .(in_array('page_title',$tokens,true)?'<h1 id="theme-page-title">'.self::escape($title).'</h1>':'')
+                    .(in_array('page_body',$tokens,true)?'<div class="theme-composition-copy">'.$bodyMarkup.'</div>':'')
+                    .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div></div>'
+                    .'<aside class="theme-composition-rail"><span>'.self::escape((string)$theme['name']).'</span>'
+                    .'<strong>'.self::escape((string)$page['rail_label']).'</strong>'
+                    .'<p>'.self::escape((string)$page['rail_text']).'</p><small>'.self::escape($siteName).'</small></aside>';
+            } elseif ($component==='owner-content') {
+                $published=$structured!==null
+                    ?'<div class="theme-owner-layout" aria-label="Published page layout">'.$structured.'</div>'
+                    :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>';
+                $content='<header><span>'.self::escape((string)$page['eyebrow']).'</span><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2></header>'.$published;
+            } elseif ($component==='highlights') {
+                $content='<header><h2>'.self::escape((string)$page['content_heading']).'</h2></header>'
+                    .'<div class="theme-v2-highlights">'.$homepageHighlights.'</div>';
+            } elseif ($component==='callout') {
+                $content='<div><span>'.self::escape((string)$page['eyebrow']).'</span><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2><p>'
+                    .self::escape((string)$page['rail_text']).'</p></div><div class="theme-composition-actions">'
+                    .self::themePublicActions($actions).'</div>';
+            } elseif ($component==='safety-links') {
+                $content='<p>'.self::escape((string)$page['rail_text']).'</p><nav aria-label="Safety and legal entries">'
+                    .self::themePublicActions($actions).'</nav>';
+            }
+            $sections.='<section id="theme-section-'.self::escape($id).'" class="theme-v2-section theme-v2-component-'
+                .self::escape($component).' theme-v2-variant-'.self::escape($variant).'" data-theme-section="'
+                .self::escape($id).'" data-theme-component="'.self::escape($component).'" data-theme-variant="'
+                .self::escape($variant).'"'.($asset===null?'':' data-theme-asset-key="'.self::escape((string)$asset).'"')
+                .($component==='hero'?' aria-labelledby="theme-page-title"':'').'>'.$content.'</section>';
+        }
+        return '<div class="theme-composition theme-blueprint-v2 theme-composition-'.self::escape((string)$theme['family'])
+            .' theme-component-'.self::escape((string)$page['kind'])
+            .' theme-hero-'.self::escape((string)$theme['hero'])
+            .' theme-membership-'.self::escape((string)$theme['membership']).' theme-profile-'
+            .self::escape((string)$composition['profile']).'" data-theme-blueprint="'
+            .self::escape((string)$composition['blueprint_id']).'" data-theme-schema="v2" data-theme-profile="'
+            .self::escape((string)$composition['profile']).'"><div class="theme-v2-flow site-container">'
+            .$sections.'</div></div>';
     }
 
     /**

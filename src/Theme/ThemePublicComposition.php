@@ -99,9 +99,10 @@ final class ThemePublicComposition
     ];
 
     /**
-     * @return null|array{theme:array<string,string>,page:array<string,mixed>,blueprint_id:string}
+     * @param null|array<string,mixed> $blueprintPage
+     * @return null|array{theme:array<string,string>,page:array<string,mixed>,blueprint_id:string,schema:string,profile:?string,sections:list<array<string,mixed>>}
      */
-    public static function resolve(string $themeId, string $pageId, string $layout): ?array
+    public static function resolve(string $themeId, string $pageId, string $layout, ?array $blueprintPage = null): ?array
     {
         if (!isset(self::PAGES[$pageId])
             || preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $themeId) !== 1
@@ -113,10 +114,18 @@ final class ThemePublicComposition
             'navigation' => 'foundation', 'hero' => 'foundation', 'cards' => 'foundation',
             'membership' => 'foundation', 'footer' => 'foundation', 'responsive' => 'foundation-stack',
         ];
+        $v2 = null;
+        if ($blueprintPage !== null) {
+            $v2 = ThemeBlueprintV2::presentation($pageId, $blueprintPage);
+            if ($v2 === null) return null;
+        }
         return [
             'theme' => $theme,
             'page' => self::PAGES[$pageId],
-            'blueprint_id' => ($themeId . '-' . $pageId . '-v1'),
+            'blueprint_id' => ($themeId . '-' . $pageId . '-' . ($v2 === null ? 'v1' : 'v2')),
+            'schema' => $v2 === null ? 'v1' : 'v2',
+            'profile' => $v2['profile'] ?? null,
+            'sections' => $v2['sections'] ?? [],
         ];
     }
 

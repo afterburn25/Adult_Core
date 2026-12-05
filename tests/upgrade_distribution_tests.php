@@ -127,6 +127,7 @@ try {
         'src/Theme/ThemePackageMetadata.php',
         'src/Theme/ThemeCssPolicy.php',
         'src/Theme/ThemePackageBlueprint.php',
+        'src/Theme/ThemeBlueprintV2.php',
         'src/Theme/catalog/midnight-luxury.css',
         'src/Theme/catalog/neon-nights.css',
         'src/Theme/catalog/red-velvet.css',

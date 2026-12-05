@@ -1,3 +1,11 @@
+## Decision: Theme Blueprint v2 selects only bounded core composition data — 2026-12-05
+
+Version 2 is an explicit signed schema, not a template language. Every page chooses one allowlisted profile and a bounded ordered list of allowlisted core components, variants, text tokens, fixed actions and signed asset-role keys. Unknown fields and values fail admission. Packages cannot provide executable code, markup, CSS values, URLs, prices or private-media references, and the renderer revalidates the canonical page projection at its trust boundary.
+
+Version 1 validation and rendering remain unchanged. Credential/member page declarations stay sectionless and may select only existing fixed core chrome; public legal aliases normalize to the signed legal/safety page. Demo creator assets retain `demo=true, public_default=false` and cannot become a public default. This schema milestone does not silently upgrade the six publisher source packs or close a release gate.
+
+---
+
 ## Decision: creator-image batch work remains ephemeral until one final optimistic save — 2026-12-05
 
 The five-step replacement wizard stores only the authenticated administrator ID, stable theme ID, captured draft revision, bounded local asset IDs and canonical inert customization arrays in a short-lived private PHP session. Uploading creates ordinary retained private DesignImages assets, but assignment, responsive adjustment and preview do not write m40. Final confirmation alone calls `ThemeCustomizations::save()` against the captured revision, so concurrent edits fail rather than being overwritten.
