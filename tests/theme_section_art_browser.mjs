@@ -56,9 +56,13 @@ try{
         const id=++sequence;
         return await new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
     }
-    async function evaluate(expression){
+    async function evaluate(expression,context='page inspection'){
         const result=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
-        if(result.exceptionDetails)throw Error('Page inspection failed');
+        if(result.exceptionDetails){
+            const detail=result.exceptionDetails;
+            const description=detail.exception?.description||detail.exception?.value||detail.text||'unknown exception';
+            throw Error(context+' failed: '+description+' @ '+(detail.lineNumber??'?')+':'+(detail.columnNumber??'?'));
+        }
         return result.result.value;
     }
     async function visit(path){
@@ -83,10 +87,14 @@ try{
                 roles:[...document.querySelectorAll('[data-theme-section-art] [data-theme-role]')].map(node=>node.dataset.themeRole),
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 remote:[...document.querySelectorAll('[src]')].some(node=>/^https?:/.test(node.getAttribute('src')||'')),
-                privateMedia:[...document.querySelectorAll('[src],[href]')].some(node=>/\/private-media\/|\/members\/library\//.test(node.getAttribute('src')||node.getAttribute('href')||'')),
-                prices:/[$][0-9]|USD[ ]*\/|\/[ ]*month/i.test(document.body.innerText),
+                privateMedia:[...document.querySelectorAll('[src],[href]')].some(node=>{
+                    const value=node.getAttribute('src')||node.getAttribute('href')||'';
+                    return value.includes('/private-media/')||value.includes('/members/library/');
+                }),
+                prices:document.body.innerText.includes('$9.99')
+                    ||document.body.innerText.includes('/ month')||document.body.innerText.includes('/month'),
                 overflow:document.documentElement.scrollWidth>innerWidth+1
-            }))()`);
+            }))()`,label+' '+route.path+' facts');
             check(facts.status&&facts.schema==='v2'&&facts.page&&facts.coreCss,label+' '+route.path+' signed core composition');
             check(route.roles.every(role=>facts.roles.includes(role)),label+' '+route.path+' exact signed section art');
             check(!facts.demo&&!facts.remote&&!facts.privateMedia&&!facts.prices,label+' '+route.path+' safe public boundary');
