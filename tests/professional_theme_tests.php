@@ -310,6 +310,46 @@ $check(($catalog['hero_background']['path'] ?? null) === 'assets/hero_background
     && ($catalog['section_backgrounds-1']['path'] ?? null) === 'assets/section_backgrounds.png'
     && ($catalog['hero_cutout_primary']['type'] ?? null) === 'creator_cutout',
     'validated blueprints resolve only stable fixed logical artwork keys');
+$artworkBlueprint = $packagedBlueprint;
+$artworkSlot = $artworkBlueprint['slots'][4];
+$artworkSlot['id'] = $artworkSlot['role'] = 'decorative_overlays';
+$artworkSlot['assets'] = ['assets/decorative-overlay.png'];
+$artworkBlueprint['slots'][] = $artworkSlot;
+$artworkBlueprint['pages'][0]['slots'][] = 'decorative_overlays';
+$artworkFiles = $packagedFiles;
+$artworkFiles['assets/decorative-overlay.png'] = $alphaPng;
+$artworkBytes = json_encode($artworkBlueprint, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$artworkFiles['theme.json'] = $artworkBytes;
+$artworkDecoded = ThemePackageBlueprint::decode($artworkBytes, $packagedManifest, $artworkFiles);
+$artworkCatalog = ThemePackageBlueprint::assetCatalog($artworkDecoded);
+$check(($artworkCatalog['decorative_overlays-1']['category'] ?? null) === 'decorative-overlay'
+    && ($artworkCatalog['decorative_overlays-1']['path'] ?? null) === 'assets/decorative-overlay.png',
+    'v2 admits a closed separated decorative-artwork layer backed by signed local bytes');
+$badArtwork = $artworkBlueprint;
+$badArtwork['slots'][count($badArtwork['slots']) - 1]['role'] = 'publisher_html_overlay';
+$badArtwork['slots'][count($badArtwork['slots']) - 1]['id'] = 'publisher_html_overlay';
+$badArtworkBytes = json_encode($badArtwork, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$refuse(static fn() => ThemePackageBlueprint::decode($badArtworkBytes, $packagedManifest,
+    ['theme.json' => $badArtworkBytes] + $artworkFiles),
+    'v2 rejects publisher-invented artwork categories');
+$remoteArtwork = $artworkBlueprint;
+$remoteArtwork['slots'][count($remoteArtwork['slots']) - 1]['assets'] = ['https://remote.invalid/overlay.png'];
+$remoteArtworkBytes = json_encode($remoteArtwork, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$refuse(static fn() => ThemePackageBlueprint::decode($remoteArtworkBytes, $packagedManifest,
+    ['theme.json' => $remoteArtworkBytes] + $artworkFiles),
+    'separated artwork cannot reference a remote URL or unsigned bytes');
+$v1Artwork = $artworkBlueprint;
+$v1Artwork['schema'] = ThemePackageBlueprint::SCHEMA;
+foreach ($v1Artwork['pages'] as &$v1ArtworkPage) {
+    unset($v1ArtworkPage['profile'], $v1ArtworkPage['sections']);
+}
+unset($v1ArtworkPage);
+$v1ArtworkManifest = $packagedManifest;
+$v1ArtworkManifest['theme_blueprint']['schema'] = ThemePackageBlueprint::DECLARATION_SCHEMA;
+$v1ArtworkBytes = json_encode($v1Artwork, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$refuse(static fn() => ThemePackageBlueprint::decode($v1ArtworkBytes, $v1ArtworkManifest,
+    ['theme.json' => $v1ArtworkBytes] + $artworkFiles),
+    'v1 retains its exact eleven-slot contract');
 $unsignedFiles = $packagedFiles;
 unset($unsignedFiles['assets/hero_background.png']);
 $refuse(static fn() => ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $unsignedFiles),

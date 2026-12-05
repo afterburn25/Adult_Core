@@ -8,6 +8,7 @@ use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageVerifier;
 use AdultCore\Package\PackageCatalog;
 use AdultCore\Theme\ThemeAssets;
+use AdultCore\Theme\ThemeVerifiedGeneration;
 
 $passed = 0;
 $failed = [];
@@ -996,6 +997,13 @@ try {
         &&$verifier->verifyInstalled($root.'/storage/packages/themes/midnight-luxury')['id']==='midnight-luxury'
         &&$store->isPreviewableTheme('midnight-luxury','lite',$caps));
     $sourceThemeAssets=new ThemeAssets($root);
+    $verifiedPreview=ThemeVerifiedGeneration::preview($root,'midnight-luxury','lite',$caps);
+    verifyPackageTest('Renderer capability is issued only from a freshly verified installed generation',
+        $verifiedPreview!==null
+        &&$verifiedPreview->themeId()==='midnight-luxury'
+        &&hash_equals($verifiedPreview->generationId(),hash('sha256',
+            (string)file_get_contents($root.'/storage/packages/themes/midnight-luxury/package.json')."\0"
+            .(string)file_get_contents($root.'/storage/packages/themes/midnight-luxury/package.sig'))));
     $sourceBackgroundPreview=$sourceThemeAssets->previewAsset('midnight-luxury','hero_background','lite',$caps);
     $sourceDemoPreview=$sourceThemeAssets->previewAsset('midnight-luxury','demo-hero_cutout_primary','lite',$caps);
     verifyPackageTest('Packaged source theme previews environment and fixed demo keys separately',
@@ -1003,6 +1011,8 @@ try {
         &&is_array($sourceDemoPreview)&&$sourceDemoPreview['bytes']===$sourceDemoCutout
         &&$sourceThemeAssets->previewAsset('midnight-luxury','hero_cutout_primary','lite',$caps)===null);
     $store->changeStatus('theme','midnight-luxury',true,'lite',$caps);
+    verifyPackageTest('Active renderer capability re-verifies selected enabled generation',
+        ThemeVerifiedGeneration::active($root,'lite',$caps)?->generationId()===$verifiedPreview->generationId());
     $sourceActiveBackground=$sourceThemeAssets->asset('hero_background','lite',$caps);
     verifyPackageTest('Active source theme serves environment but never its demo creator cutout',
         is_array($sourceActiveBackground)&&$sourceActiveBackground['bytes']===$sourceBackground
@@ -1034,6 +1044,12 @@ try {
         }
     }
     unset($slot);
+    $optionalArtwork=$assetBlueprint['slots'][4];
+    $optionalArtwork['id']=$optionalArtwork['role']='section_transitions';
+    $optionalArtwork['assets']=['assets/section-transition.png'];
+    $assetBlueprint['slots'][]=$optionalArtwork;
+    $assetBlueprint['pages'][0]['slots'][]='section_transitions';
+    $assetContents['assets/section-transition.png']=$alphaPng;
     $assetContents['theme.json']=json_encode($assetBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
     $assetZip=$fixtureDir.'/signed-art-theme.zip';
     packageFixture($assetZip,$assetManifest,$assetContents,$privateKey);
@@ -1042,6 +1058,7 @@ try {
     $previewArtwork=$assetThemes->previewAsset('signed-art-theme','hero_cutout_primary','lite',$caps);
     verifyPackageTest('Disabled signed theme exposes only a fixed logical preview artwork key',
         is_array($previewArtwork)&&$previewArtwork['bytes']===$alphaPng&&$previewArtwork['mime']==='image/png'
+        &&($assetThemes->previewAsset('signed-art-theme','section_transitions-1','lite',$caps)['bytes']??null)===$alphaPng
         &&$assetThemes->previewAsset('signed-art-theme','../package.json','lite',$caps)===null
         &&$assetThemes->previewAsset('signed-art-theme','assets_hero_cutout_primary_png','lite',$caps)===null);
     $store->changeStatus('theme','signed-art-theme',true,'lite',$caps);

@@ -79,6 +79,7 @@ use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\MemberNotificationSchema;
 use AdultCore\Theme\ThemeCustomizationSchema;
+use AdultCore\Theme\ThemeCustomizationMutex;
 use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\Entitlements;
@@ -1375,6 +1376,27 @@ try {
     ThemeCustomizationSchema::migrate($pdo);
     ThemeCustomizationSchema::migrate($pdo);
     ThemeCustomizationSchema::verifyForward($pdo);
+    $themeMutex=ThemeCustomizationMutex::acquire($pdo,'shared-theme');
+    try {
+        try {
+            ThemeCustomizationMutex::acquire($pdo,'shared-theme');
+            throw new RuntimeException('Same-session re-entrant theme mutex was accepted.');
+        } catch (RuntimeException $error) {
+            if (!str_contains($error->getMessage(),'already in progress')) throw $error;
+        }
+        $themeContender=Connection::open($root);
+        try {
+            ThemeCustomizationMutex::acquire($themeContender,'shared-theme');
+            throw new RuntimeException('Second-session theme mutex contention was accepted.');
+        } catch (RuntimeException $error) {
+            if (!str_contains($error->getMessage(),'already in progress')) throw $error;
+        }
+    } finally {
+        $themeMutex->release();
+    }
+    $themeProbe=ThemeCustomizationMutex::acquire($themeContender,'shared-theme');
+    $themeProbe->release();
+    $themeContender=null;
     ContentScheduleSchema::migrate($pdo);
     ContentScheduleSchema::migrate($pdo);
     ContentScheduleSchema::verifyForward($pdo);

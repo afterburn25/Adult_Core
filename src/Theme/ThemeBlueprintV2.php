@@ -100,7 +100,7 @@ final class ThemeBlueprintV2
             self::validateLayout($id, $layout, $manifest);
             $pageSlots = self::pageSlots($page['slots'] ?? null, $slotIds);
             foreach ($pageSlots as $slot) $usedSlots[$slot] = true;
-            self::validateComposition($id, $page['profile'] ?? null, $page['sections'] ?? null, $pageSlots);
+            self::validateComposition($id, $page['profile'] ?? null, $page['sections'] ?? null, $pageSlots, $slotIds);
             $seen[$id] = true;
         }
         $pageIds = array_keys($seen);
@@ -120,29 +120,40 @@ final class ThemeBlueprintV2
      * fails closed instead of becoming markup, CSS or a route.
      *
      * @param mixed $value
-     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>}
+     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>,declared_slots:list<string>}
      */
     public static function presentation(string $pageId, mixed $value): ?array
     {
         if (!is_array($value) || array_is_list($value)) return null;
         $keys = array_keys($value);
         sort($keys, SORT_STRING);
-        if ($keys !== ['profile', 'sections', 'slots']) return null;
+        if ($keys === ['profile', 'sections', 'slots']) {
+            $declaredSlots = array_keys(ThemePackageBlueprint::REQUIRED_SLOTS);
+        } elseif ($keys === ['declared_slots', 'profile', 'sections', 'slots']) {
+            $declaredSlots = self::declaredSlots($value['declared_slots'] ?? null);
+            if ($declaredSlots === null) return null;
+        } else return null;
         try {
             $pageSlots = self::pageSlots(
                 $value['slots'] ?? null,
-                array_keys(ThemePackageBlueprint::REQUIRED_SLOTS),
+                $declaredSlots,
             );
-            self::validateComposition($pageId, $value['profile'] ?? null, $value['sections'] ?? null, $pageSlots);
+            self::validateComposition(
+                $pageId,
+                $value['profile'] ?? null,
+                $value['sections'] ?? null,
+                $pageSlots,
+                $declaredSlots,
+            );
         } catch (RuntimeException) {
             return null;
         }
-        /** @var array{profile:string,sections:list<array<string,mixed>>,slots:list<string>} $value */
-        return $value;
+        return ['profile'=>$value['profile'],'sections'=>$value['sections'],'slots'=>$pageSlots,
+            'declared_slots'=>$declaredSlots];
     }
 
     /** @param array<string,mixed> $blueprint
-     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>}
+     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>,declared_slots:list<string>}
      */
     public static function pagePresentation(array $blueprint, string $pageId): ?array
     {
@@ -153,6 +164,10 @@ final class ThemeBlueprintV2
                     'profile' => $page['profile'] ?? null,
                     'sections' => $page['sections'] ?? null,
                     'slots' => $page['slots'] ?? null,
+                    'declared_slots' => array_values(array_filter(array_map(
+                        static fn(mixed $slot): mixed => is_array($slot) ? ($slot['role'] ?? null) : null,
+                        is_array($blueprint['slots'] ?? null) ? $blueprint['slots'] : [],
+                    ), 'is_string')),
                 ]);
             }
         }
@@ -180,7 +195,7 @@ final class ThemeBlueprintV2
     private static function pageSlots(mixed $value, array $slotIds): array
     {
         if (!is_array($value) || !array_is_list($value)
-            || count($value) > count(ThemePackageBlueprint::REQUIRED_SLOTS)
+            || count($value) > count(ThemePackageBlueprint::slotDefinitions(self::SCHEMA))
             || count(array_unique($value, SORT_REGULAR)) !== count($value)) {
             throw new RuntimeException('Invalid signed Theme Blueprint v2 page slots.');
         }
@@ -192,8 +207,14 @@ final class ThemeBlueprintV2
         return $value;
     }
 
-    /** @param mixed $sections @param null|list<string> $pageSlots */
-    private static function validateComposition(string $pageId, mixed $profile, mixed $sections, ?array $pageSlots): void
+    /** @param mixed $sections @param null|list<string> $pageSlots @param null|list<string> $declaredSlots */
+    private static function validateComposition(
+        string $pageId,
+        mixed $profile,
+        mixed $sections,
+        ?array $pageSlots,
+        ?array $declaredSlots = null,
+    ): void
     {
         if (!isset(self::PROFILES[$pageId]) || !in_array($profile, self::PROFILES[$pageId], true)
             || !is_array($sections) || !array_is_list($sections)) {
@@ -233,7 +254,7 @@ final class ThemeBlueprintV2
             if (!is_string($variant) || !in_array($variant, self::COMPONENT_VARIANTS[$component] ?? [], true)) {
                 throw new RuntimeException('Invalid Theme Blueprint v2 component variant.');
             }
-            self::validateAssetKey($section['asset_key'] ?? null, $pageSlots);
+            self::validateAssetKey($section['asset_key'] ?? null, $pageSlots, $declaredSlots);
             self::validateTokens($component, $section['text_tokens'] ?? null);
             self::validateActions($component, $section['actions'] ?? null);
             $ids[$id] = true;
@@ -245,14 +266,28 @@ final class ThemeBlueprintV2
         }
     }
 
-    /** @param null|list<string> $pageSlots */
-    private static function validateAssetKey(mixed $value, ?array $pageSlots): void
+    /** @param null|list<string> $pageSlots @param null|list<string> $declaredSlots */
+    private static function validateAssetKey(mixed $value, ?array $pageSlots, ?array $declaredSlots): void
     {
         if ($value === null) return;
-        if (!is_string($value) || !isset(ThemePackageBlueprint::REQUIRED_SLOTS[$value])
+        if (!is_string($value) || ThemePackageBlueprint::slotDefinition($value) === null
+            || ($declaredSlots !== null && !in_array($value, $declaredSlots, true))
             || ($pageSlots !== null && !in_array($value, $pageSlots, true))) {
             throw new RuntimeException('Theme Blueprint v2 section asset key is not an allowed signed slot role.');
         }
+    }
+
+    /** @return null|list<string> */
+    private static function declaredSlots(mixed $value): ?array
+    {
+        $definitions = ThemePackageBlueprint::slotDefinitions(self::SCHEMA);
+        if (!is_array($value) || !array_is_list($value)
+            || count($value) < count(ThemePackageBlueprint::REQUIRED_SLOTS)
+            || count($value) > count($definitions)
+            || count(array_unique($value, SORT_REGULAR)) !== count($value)) return null;
+        foreach ($value as $role) if (!is_string($role) || !isset($definitions[$role])) return null;
+        if (array_diff(array_keys(ThemePackageBlueprint::REQUIRED_SLOTS), $value) !== []) return null;
+        return $value;
     }
 
     private static function validateTokens(string $component, mixed $value): void

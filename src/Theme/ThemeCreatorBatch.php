@@ -26,7 +26,7 @@ final class ThemeCreatorBatch
         $result=[];
         foreach (($blueprint['slots']??[]) as $slot) {
             $role=is_array($slot)?($slot['role']??null):null;
-            $required=is_string($role)?(ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null):null;
+            $required=is_string($role)?ThemePackageBlueprint::slotDefinition($role):null;
             if (!is_string($role)||!is_array($required)||$required['type']!=='creator_cutout'||!isset($public[$role])) continue;
             $result[$role]=[
                 'role'=>$role,

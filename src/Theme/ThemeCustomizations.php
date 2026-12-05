@@ -42,6 +42,14 @@ final class ThemeCustomizations
     /** @param array<string,mixed>|string $value @param array<string,mixed> $blueprint */
     public function save(string $themeId,array|string $value,int $expectedRevision,array $blueprint):int
     {
+        $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
+        try {return $this->saveLocked($themeId,$value,$expectedRevision,$blueprint);}
+        finally {$mutex->release();}
+    }
+
+    /** @param array<string,mixed>|string $value @param array<string,mixed> $blueprint */
+    private function saveLocked(string $themeId,array|string $value,int $expectedRevision,array $blueprint):int
+    {
         if ($expectedRevision<0||$expectedRevision>=4294967295) throw new RuntimeException('Invalid theme customization revision.');
         $customization=ThemeCustomization::decode($value,$themeId,$blueprint);
         $this->assertDesignAssets($customization,false);
@@ -71,6 +79,14 @@ final class ThemeCustomizations
     /** @param array<string,mixed> $blueprint */
     public function publish(string $themeId,int $expectedRevision,array $blueprint):void
     {
+        $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
+        try {$this->publishLocked($themeId,$expectedRevision,$blueprint);}
+        finally {$mutex->release();}
+    }
+
+    /** @param array<string,mixed> $blueprint */
+    private function publishLocked(string $themeId,int $expectedRevision,array $blueprint):void
+    {
         if ($expectedRevision<1) throw new RuntimeException('Invalid theme customization revision.');
         $this->atomic(function () use ($themeId,$expectedRevision,$blueprint):void {
             $sql='SELECT revision,draft_json FROM ac_theme_customizations WHERE theme_id=?'.$this->forUpdate();
@@ -85,6 +101,13 @@ final class ThemeCustomizations
     }
 
     public function unpublish(string $themeId,int $publishedRevision):void
+    {
+        $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
+        try {$this->unpublishLocked($themeId,$publishedRevision);}
+        finally {$mutex->release();}
+    }
+
+    private function unpublishLocked(string $themeId,int $publishedRevision):void
     {
         ThemeCustomization::empty($themeId);
         if ($publishedRevision<1) throw new RuntimeException('Invalid published theme customization revision.');
@@ -104,11 +127,19 @@ final class ThemeCustomizations
     /** @param array<string,mixed> $blueprint */
     public function restore(string $themeId,int $expectedRevision,int $sourceRevision,array $blueprint):int
     {
+        $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
+        try {return $this->restoreLocked($themeId,$expectedRevision,$sourceRevision,$blueprint);}
+        finally {$mutex->release();}
+    }
+
+    /** @param array<string,mixed> $blueprint */
+    private function restoreLocked(string $themeId,int $expectedRevision,int $sourceRevision,array $blueprint):int
+    {
         if ($sourceRevision<1||$sourceRevision>=$expectedRevision) throw new RuntimeException('Choose an earlier saved theme customization revision.');
         $q=$this->pdo->prepare('SELECT customization_json FROM ac_theme_customization_history WHERE theme_id=? AND revision=?');$q->execute([$themeId,$sourceRevision]);
         $json=$q->fetchColumn();
         if (!is_string($json)) throw new RuntimeException('Saved theme customization revision not found.');
-        return $this->save($themeId,$json,$expectedRevision,$blueprint);
+        return $this->saveLocked($themeId,$json,$expectedRevision,$blueprint);
     }
 
     /** @param array<string,mixed> $customization */

@@ -51,6 +51,20 @@ final class ThemePackageBlueprint
         'footer_background_optional' => ['type' => 'background', 'cardinality' => 'single'],
     ];
 
+    /**
+     * Optional v2-only artwork layers. Role names are the category vocabulary:
+     * packages cannot invent layer kinds, URLs or renderer instructions.
+     *
+     * @var array<string,array{type:string,cardinality:string,category:string}>
+     */
+    public const OPTIONAL_V2_SLOTS = [
+        'decorative_overlays' => ['type' => 'background', 'cardinality' => 'list', 'category' => 'decorative-overlay'],
+        'lighting_overlays' => ['type' => 'background', 'cardinality' => 'list', 'category' => 'lighting-overlay'],
+        'texture_overlays' => ['type' => 'background', 'cardinality' => 'list', 'category' => 'texture'],
+        'theme_decorations' => ['type' => 'background', 'cardinality' => 'list', 'category' => 'decoration'],
+        'section_transitions' => ['type' => 'background', 'cardinality' => 'list', 'category' => 'section-transition'],
+    ];
+
     private const HOME_LAYOUTS = [
         'editorial-split', 'neon-stage', 'cinema-panel',
         'playful-grid', 'gallery-grid', 'asymmetric-console',
@@ -147,7 +161,7 @@ final class ThemePackageBlueprint
         if ($declaration['schema'] !== $expectedDeclaration) {
             throw new RuntimeException('Signed theme blueprint declaration and document schema differ.');
         }
-        $slots = self::validateSlots($blueprint['slots'] ?? null, $declaration['asset_mode'], $files);
+        $slots = self::validateSlots($blueprint['slots'] ?? null, $declaration['asset_mode'], $files, $schema);
         if ($schema === ThemeBlueprintV2::SCHEMA) {
             ThemeBlueprintV2::validatePages($blueprint['pages'] ?? null, $manifest, array_keys($slots));
         } else {
@@ -157,7 +171,7 @@ final class ThemePackageBlueprint
     }
 
     /** @param array<string,mixed> $blueprint
-     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>}
+     * @return null|array{profile:string,sections:list<array<string,mixed>>,slots:list<string>,declared_slots:list<string>}
      */
     public static function pagePresentation(array $blueprint, string $pageId): ?array
     {
@@ -173,17 +187,18 @@ final class ThemePackageBlueprint
      */
     public static function assetCatalog(array $blueprint, bool $preview = false): array
     {
+        $definitions = self::slotDefinitions($blueprint['schema'] ?? null);
         $catalog = [];
         foreach (($blueprint['slots'] ?? []) as $slot) {
             if (!is_array($slot) || array_is_list($slot)) continue;
             $role = $slot['role'] ?? null;
-            if (!is_string($role) || !isset(self::REQUIRED_SLOTS[$role])) continue;
-            $definition = self::REQUIRED_SLOTS[$role];
+            if (!is_string($role) || !isset($definitions[$role])) continue;
+            $definition = $definitions[$role];
             if ($definition['cardinality'] === 'single') {
                 $asset = self::assetReference($slot['asset'] ?? null);
                 if ($asset !== null && ($preview || $asset['public_default'])) {
                     $key = ($asset['demo'] ? 'demo-' : '') . $role;
-                    $catalog[$key] = ['type' => $definition['type']] + $asset;
+                    $catalog[$key] = ['type' => $definition['type'], 'category' => self::artworkCategory($role)] + $asset;
                 }
                 continue;
             }
@@ -191,7 +206,7 @@ final class ThemePackageBlueprint
                 $asset = self::assetReference($value);
                 if ($asset === null || (!$preview && !$asset['public_default'])) continue;
                 $key = ($asset['demo'] ? 'demo-' : '') . $role . '-' . ($index + 1);
-                $catalog[$key] = ['type' => $definition['type']] + $asset;
+                $catalog[$key] = ['type' => $definition['type'], 'category' => self::artworkCategory($role)] + $asset;
             }
         }
         return $catalog;
@@ -200,9 +215,12 @@ final class ThemePackageBlueprint
     /** @param mixed $value @param array<string,string> $files
      * @return array<string,array<string,mixed>>
      */
-    private static function validateSlots(mixed $value, string $assetMode, array $files): array
+    private static function validateSlots(mixed $value, string $assetMode, array $files, string $schema): array
     {
-        if (!is_array($value) || !array_is_list($value) || count($value) !== count(self::REQUIRED_SLOTS)) {
+        $definitions = self::slotDefinitions($schema);
+        $maximum = count($definitions);
+        if (!is_array($value) || !array_is_list($value)
+            || count($value) < count(self::REQUIRED_SLOTS) || count($value) > $maximum) {
             throw new RuntimeException('Signed theme blueprint must contain the exact required image slots.');
         }
         $result = [];
@@ -214,10 +232,10 @@ final class ThemePackageBlueprint
                 throw new RuntimeException('Invalid signed theme blueprint slot.');
             }
             $role = $slot['role'] ?? null;
-            if (!is_string($role) || !isset(self::REQUIRED_SLOTS[$role]) || isset($result[$role])) {
+            if (!is_string($role) || !isset($definitions[$role]) || isset($result[$role])) {
                 throw new RuntimeException('Unknown or duplicate signed theme blueprint slot role.');
             }
-            $definition = self::REQUIRED_SLOTS[$role];
+            $definition = $definitions[$role];
             $assetKey = $definition['cardinality'] === 'list' ? 'assets' : 'asset';
             self::assertExactKeys($slot, [$assetKey, 'effects', 'id', 'layer', 'responsive', 'role', 'type'], 'theme blueprint slot');
             if (($slot['id'] ?? null) !== $role || ($slot['type'] ?? null) !== $definition['type']) {
@@ -274,9 +292,7 @@ final class ThemePackageBlueprint
         }
         $keys = array_keys($result);
         $required = array_keys(self::REQUIRED_SLOTS);
-        sort($keys, SORT_STRING);
-        sort($required, SORT_STRING);
-        if ($keys !== $required) {
+        if (array_diff($required, $keys) !== []) {
             throw new RuntimeException('Signed theme blueprint image-slot vocabulary is incomplete.');
         }
         if ($assetMode === 'contract-only-empty' && $referencedAssets !== []) {
@@ -295,6 +311,35 @@ final class ThemePackageBlueprint
             }
         }
         return $result;
+    }
+
+    /** @return array<string,array{type:string,cardinality:string}> */
+    public static function slotDefinitions(mixed $schema): array
+    {
+        if ($schema === ThemeBlueprintV2::SCHEMA) {
+            /** @var array<string,array{type:string,cardinality:string}> $definitions */
+            $definitions = self::REQUIRED_SLOTS + self::OPTIONAL_V2_SLOTS;
+            return $definitions;
+        }
+        return self::REQUIRED_SLOTS;
+    }
+
+    /** @return null|array{type:string,cardinality:string} */
+    public static function slotDefinition(string $role): ?array
+    {
+        /** @var null|array{type:string,cardinality:string} $definition */
+        $definition = (self::REQUIRED_SLOTS + self::OPTIONAL_V2_SLOTS)[$role] ?? null;
+        return $definition;
+    }
+
+    public static function artworkCategory(string $role): string
+    {
+        if (isset(self::OPTIONAL_V2_SLOTS[$role])) return self::OPTIONAL_V2_SLOTS[$role]['category'];
+        return match ($role) {
+            'gallery_preview_backgrounds' => 'gallery-placeholder',
+            'membership_banner_backgrounds', 'membership_banner_background' => 'membership-banner',
+            default => str_contains($role, 'cutout') ? 'creator-cutout' : 'environment-background',
+        };
     }
 
     /** @param mixed $value @param array<string,mixed> $manifest @param list<string> $slotIds */

@@ -73,6 +73,15 @@ final class Layout
             ||!is_array($value['assignments']??null)) return $empty;
         $blueprintPage=$value['blueprint_page']??null;
         if ($blueprintPage!==null&&!is_array($blueprintPage)) return $empty;
+        if($blueprintPage!==null){
+            $authorization=$value['authorization']??null;
+            if(!$authorization instanceof \AdultCore\Theme\ThemePresentationAuthorization)return $empty;
+            $generationId=$value['generation_id']??null;
+            if(!is_string($generationId)||preg_match('/^[a-f0-9]{64}$/D',$generationId)!==1)return $empty;
+            $authorizedPage=$authorization->page($theme,$generationId,$page);
+            if($authorizedPage===null||$authorizedPage!==$blueprintPage)return $empty;
+            $blueprintPage=$authorizedPage;
+        }
         $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout,$blueprintPage);
         if ($composition===null) return $empty;
         $sectionRoles=[];
@@ -93,6 +102,9 @@ final class Layout
             foreach (\AdultCore\Theme\ThemePublicPresentation::v2GlobalCreatorRoles($page) as $role) {
                 if (isset($signedPageSlots[$role])) $v2GlobalRoles[$role]=true;
             }
+            foreach (\AdultCore\Theme\ThemePublicPresentation::v2GlobalArtworkRoles() as $role) {
+                if (isset($signedPageSlots[$role])) $v2GlobalRoles[$role]=true;
+            }
         }
         $layers='';$sectionArt=[];
         foreach ($value['assignments'] as $assignment) {
@@ -102,7 +114,8 @@ final class Layout
             if (preg_match('/^[a-z][a-z0-9_-]{1,95}$/D',$id)!==1
                 ||preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$role)!==1
                 ||!in_array($type,['background','creator_cutout'],true)||$slotIndex<0||$slotIndex>7) continue;
-            $slotSpec=\AdultCore\Theme\ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null;
+            $slotSpec=$isV2?\AdultCore\Theme\ThemePackageBlueprint::slotDefinition($role)
+                :(\AdultCore\Theme\ThemePackageBlueprint::REQUIRED_SLOTS[$role]??null);
             if (!is_array($slotSpec)||($slotSpec['type']??null)!==$type) continue;
             $source=$assignment['source']??null;
             if (!is_array($source)) continue;
@@ -117,8 +130,7 @@ final class Layout
                     :'/theme-public-asset/'.$role.'/'.$source['asset_id'];
             }
             if ($src==='') continue;
-            if ($isV2&&!isset($sectionRoles[$role])
-                &&(!isset($v2GlobalRoles[$role])||$type!=='creator_cutout')) continue;
+            if ($isV2&&!isset($sectionRoles[$role])&&!isset($v2GlobalRoles[$role])) continue;
             $effects=$assignment['effects']??[];
             $classes=['theme-public-layer','theme-public-'.$type];
             $effectEnums=['shadow'=>['none','soft','strong'],'glow'=>['none','soft','strong'],
