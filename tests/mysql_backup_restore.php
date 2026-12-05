@@ -31,6 +31,8 @@ use AdultCore\Member\MemberProfiles;
 use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Member\ViewingHistorySchema;
 use AdultCore\Member\MemberNotificationSchema;
+use AdultCore\Theme\ThemeCustomization;
+use AdultCore\Theme\ThemeCustomizationSchema;
 use AdultCore\Member\LocalMemberSafety;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Creator\CreatorSchema;
@@ -325,6 +327,7 @@ try{
     MemberCollectionsSchema::migrate($pdo);
     ViewingHistorySchema::migrate($pdo);
     MemberNotificationSchema::migrate($pdo);
+    ThemeCustomizationSchema::migrate($pdo);
     $galleryDraftId=$creators->saveDraft($memberId,null,null,
         'Recoverable gallery presentation','Retain this complete private gallery presentation through recovery.');
     $review->submit($memberId,$galleryDraftId,1);
@@ -349,6 +352,13 @@ try{
     $pdo->prepare('INSERT INTO ac_member_notification_preferences
         (user_id,new_content_enabled,last_seen_event_id,revision,updated_at)
         VALUES (?,1,?,2,UTC_TIMESTAMP())')->execute([$memberId,$notificationEventId]);
+    $themeJson=ThemeCustomization::encode(ThemeCustomization::empty('neon-nights'));
+    $pdo->prepare('INSERT INTO ac_theme_customizations
+        (theme_id,revision,draft_json,published_revision,published_json,updated_at)
+        VALUES (?,2,?,1,?,UTC_TIMESTAMP())')->execute(['neon-nights',$themeJson,$themeJson]);
+    $pdo->prepare('INSERT INTO ac_theme_customization_history
+        (theme_id,revision,customization_json,saved_at) VALUES (?,1,?,UTC_TIMESTAMP()),(?,2,?,UTC_TIMESTAMP())')
+        ->execute(['neon-nights',$themeJson,'neon-nights',$themeJson]);
     $beforeMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')
             ->fetchAll(PDO::FETCH_ASSOC),
@@ -363,6 +373,10 @@ try{
         'notification_preferences'=>$pdo->query('SELECT user_id,new_content_enabled,last_seen_event_id,revision,updated_at FROM ac_member_notification_preferences ORDER BY user_id')
             ->fetchAll(PDO::FETCH_ASSOC),
         'notification_events'=>$pdo->query('SELECT id,content_id,event_type,created_at FROM ac_member_content_events ORDER BY id')
+            ->fetchAll(PDO::FETCH_ASSOC),
+        'theme_customizations'=>$pdo->query('SELECT theme_id,revision,draft_json,published_revision,published_json,updated_at FROM ac_theme_customizations ORDER BY theme_id')
+            ->fetchAll(PDO::FETCH_ASSOC),
+        'theme_customization_history'=>$pdo->query('SELECT theme_id,revision,customization_json,saved_at FROM ac_theme_customization_history ORDER BY theme_id,revision')
             ->fetchAll(PDO::FETCH_ASSOC),
     ];
     $pdo->prepare('INSERT INTO ac_creator_content
@@ -865,7 +879,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1')")->fetchColumn()===20,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1')")->fetchColumn()===21,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $afterMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')
@@ -882,11 +896,15 @@ try{
             ->fetchAll(PDO::FETCH_ASSOC),
         'notification_events'=>$pdo->query('SELECT id,content_id,event_type,created_at FROM ac_member_content_events ORDER BY id')
             ->fetchAll(PDO::FETCH_ASSOC),
+        'theme_customizations'=>$pdo->query('SELECT theme_id,revision,draft_json,published_revision,published_json,updated_at FROM ac_theme_customizations ORDER BY theme_id')
+            ->fetchAll(PDO::FETCH_ASSOC),
+        'theme_customization_history'=>$pdo->query('SELECT theme_id,revision,customization_json,saved_at FROM ac_theme_customization_history ORDER BY theme_id,revision')
+            ->fetchAll(PDO::FETCH_ASSOC),
     ];
     verifyRecovery(MemberCollectionsSchema::installed($pdo)&&ViewingHistorySchema::installed($pdo)
-        &&MemberNotificationSchema::installed($pdo)
+        &&MemberNotificationSchema::installed($pdo)&&ThemeCustomizationSchema::installed($pdo)
         &&$afterMemberSaved===$beforeMemberSaved,
-        'Private member favorites, collections, optional viewing history and on-site notices survive encrypted recovery exactly');
+        'Private member state and theme customization drafts, history and publication snapshots survive encrypted recovery exactly');
     $restoredQueue=(new CreatorDraftReview($pdo))->queue($ownerId);
     $restoredQueueIds=array_map(static fn(array $row):int=>(int)$row['id'],$restoredQueue);sort($restoredQueueIds);
     $expectedQueueIds=[$submittedDraftId,$galleryDraftId];sort($expectedQueueIds);

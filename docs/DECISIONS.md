@@ -1,3 +1,11 @@
+## Decision: theme customization is stable-ID private state with immutable publication snapshots — 2026-12-04
+
+Package updates must not overwrite site-local composition, and design-asset replacement must not be confused with package ownership. Theme customization is therefore keyed by the signed package's stable theme ID and each assignment retains an exact `package` path or site-local `design` asset ID. `none` is an input instruction that canonicalizes to omission, so removal does not create a tombstone or delete either source.
+
+Drafts use optimistic revisions and bounded retained history. Publication copies the exact canonical draft bytes into a separate snapshot; later saves and restore-as-new-revision cannot mutate it. The domain accepts only the fixed blueprint slot vocabulary, cardinality, breakpoint transforms and effect enums and contains no executable or remote surface. Local assets must exist for a draft and have existing decorative `public_ok` confirmation for publication. This is persistence authority only, not public delivery or rendering authority, and closes no commercial gate.
+
+---
+
 ## Decision: theme blueprints are explicit signed data, never executable templates — 2026-12-04
 
 Legacy signed CSS themes remain valid only because absence of a `theme_blueprint` declaration continues to mean CSS-only behavior. A theme that opts in must bind the fixed `payload/theme.json` path and schema in its signed manifest; carrying undeclared blueprint bytes or declaring a missing file fails. The package verifier validates the same strict object during ZIP admission and installed-generation checks, so activation, preview and runtime eligibility cannot rely on a one-time upload decision.

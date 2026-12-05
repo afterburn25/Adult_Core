@@ -115,6 +115,7 @@ try {
         'src/Member/ViewingHistorySchema.php',
         'src/Member/ViewingHistory.php',
         'src/Member/MemberNotificationSchema.php',
+        'src/Theme/ThemeCustomization.php','src/Theme/ThemeCustomizationSchema.php','src/Theme/ThemeCustomizations.php',
         'src/Member/MemberNotifications.php',
         'src/Theme/ProfessionalThemeCatalog.php',
         'src/Theme/ThemePackageMetadata.php',

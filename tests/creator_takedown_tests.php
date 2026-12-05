@@ -90,7 +90,7 @@ $ok(str_contains($setup,'CreatorTakedownSchema::migrate($pdo)')
     && str_contains($health,'CreatorTakedownSchema::VERSION'),
     'setup and site health track the new migration');
 
-$ok(($contract['revision']??null)===18
+$ok(($contract['revision']??null)===19
     && ($contract['declared_migrations']??null)===[
         CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION,MediaScanSchema::VERSION,
         CreatorVideoSchema::VERSION,'m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1',
@@ -99,7 +99,7 @@ $ok(($contract['revision']??null)===18
         'm33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1',
         'm35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1',
         'm37_member_favorites_collections_v1','m38_member_viewing_history_v1',
-        'm39_member_onsite_notifications_v1'],
+        'm39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1'],
     'signed schema declaration appends m24 without rewriting m23');
 
 echo "Passed {$checks} restrictive creator takedown boundary checks.\n";

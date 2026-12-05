@@ -78,6 +78,7 @@ use AdultCore\Member\PasswordRecovery;
 use AdultCore\Member\PasswordRecoverySchema;
 use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\MemberNotificationSchema;
+use AdultCore\Theme\ThemeCustomizationSchema;
 use AdultCore\Member\MemberCollectionsSchema;
 use AdultCore\Membership\MembershipSchema;
 use AdultCore\Membership\Entitlements;
@@ -1370,6 +1371,11 @@ try {
     MemberNotificationSchema::migrate($pdo);
     MemberNotificationSchema::migrate($pdo);
     MemberNotificationSchema::verifyForward($pdo);
+    ThemeCustomizationSchema::migrate($pdo);
+    ThemeCustomizationSchema::migrate($pdo);
+    ThemeCustomizationSchema::verifyForward($pdo);
+    ThemeCustomizationSchema::rollback($pdo);
+    ThemeCustomizationSchema::verifyRollback($pdo);
     MemberNotificationSchema::rollback($pdo);
     MemberNotificationSchema::verifyRollback($pdo);
     MemberNotificationSchema::migrate($pdo);
@@ -1378,6 +1384,8 @@ try {
     ViewingHistorySchema::verifyRollback($pdo);
     ViewingHistorySchema::migrate($pdo);
     ViewingHistorySchema::verifyForward($pdo);
+    ThemeCustomizationSchema::migrate($pdo);
+    ThemeCustomizationSchema::verifyForward($pdo);
     $accounts = new MemberAccounts($pdo);
     $accounts->register('newmember@example.test', 'long-example-passphrase');
     $member = $accounts->verify('newmember@example.test', 'long-example-passphrase');
@@ -5213,7 +5221,9 @@ PHP;
     }
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
-    // Only touch the four tables this test created. The database is explicitly disposable.
+    // Only touch tables created by this test. The database is explicitly disposable.
+    $pdo->exec('DROP TABLE IF EXISTS ac_theme_customization_history');
+    $pdo->exec('DROP TABLE IF EXISTS ac_theme_customizations');
     $pdo->exec('DROP TABLE IF EXISTS ac_member_notification_preferences');
     $pdo->exec('DROP TABLE IF EXISTS ac_member_content_events');
     $pdo->exec('DROP TABLE IF EXISTS ac_member_viewing_history');

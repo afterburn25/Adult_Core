@@ -1,3 +1,11 @@
+## 1.0.0-beta.12 Professional Theme architecture — private persistence
+
+The second theme-architecture increment appends m40 and stores only private, inert customization drafts, bounded history and immutable publication snapshots keyed by stable signed theme ID. Assignments use the exact blueprint role/cardinality vocabulary, retain package-path or local-design ownership, and provide closed per-breakpoint transforms/effects. Removal is omission, never asset deletion. Setup, Site Health, signed migration rehearsal, installation rollback/reapply and full encrypted backup/restore are wired.
+
+This still supplies no artwork, editor UI, asset route, public renderer, theme activation, installed screenshots, signing or beta.12 package. Those remain separate reviewed milestones, and all ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.12 Professional Theme architecture — signed blueprint contract
 
 The first theme-architecture increment is a strict, inert package contract only. An explicitly opted-in signed theme may carry `payload/theme.json` describing the exact home, galleries, videos, about, updates, membership, contact, sign-in, member-dashboard and legal/safety pages plus the required background/cutout slots. Per-breakpoint transform, visibility, layer and effect values are bounded enums/integers; assets must be signed local package paths with cutouts limited to PNG/WebP. Admission and installed runtime checks share the validator. CSS-only themes without an opt-in retain compatibility.
