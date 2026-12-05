@@ -56,6 +56,8 @@ jobs:
         run: php tests/package_tests.php
       - name: Professional theme catalog and source-pack boundaries
         run: php tests/professional_theme_tests.php
+      - name: Signed theme asset provenance boundaries
+        run: php tests/theme_asset_provenance_tests.php
       - name: Signed public professional-theme presentation boundaries
         run: php tests/theme_public_presentation_tests.php
       - name: Signed Theme Blueprint v2 component and compatibility boundaries

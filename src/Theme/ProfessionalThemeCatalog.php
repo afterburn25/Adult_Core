@@ -9,7 +9,7 @@ final class ProfessionalThemeCatalog
 {
     public const THEMES = [
         'midnight-luxury' => [
-            'name' => 'Midnight Temptation', 'publisher' => 'adult-core-studio', 'version' => '1.2.0', 'minimum_core_version' => '0.8.6',
+            'name' => 'Midnight Temptation', 'publisher' => 'adult-core-studio', 'version' => '1.3.0', 'minimum_core_version' => '0.8.6',
             'editions' => ['lite', 'pro'], 'access' => 'premium',
             'description' => 'Luxury black, champagne gold and deep velvet red with an intimate VIP editorial presentation.',
             'desktop_layout' => 'editorial-split', 'mobile_layout' => 'stacked-editorial',
@@ -17,7 +17,7 @@ final class ProfessionalThemeCatalog
             'features' => ['VIP editorial hero', 'Champagne call to action', 'Velvet-red atmosphere'],
         ],
         'neon-nights' => [
-            'name' => 'Neon After Hours', 'publisher' => 'adult-core-studio', 'version' => '1.2.0', 'minimum_core_version' => '0.8.6',
+            'name' => 'Neon After Hours', 'publisher' => 'adult-core-studio', 'version' => '1.3.0', 'minimum_core_version' => '0.8.6',
             'editions' => ['lite', 'pro'], 'access' => 'free',
             'description' => 'Purple, magenta, neon pink and electric blue frame a high-energy after-hours club stage.',
             'desktop_layout' => 'neon-stage', 'mobile_layout' => 'stacked-stage',
@@ -25,7 +25,7 @@ final class ProfessionalThemeCatalog
             'features' => ['Centered club stage', 'Electric neon glow', 'Compact mobile actions'],
         ],
         'red-velvet' => [
-            'name' => 'Red Room', 'publisher' => 'adult-core-studio', 'version' => '1.2.0', 'minimum_core_version' => '0.8.6',
+            'name' => 'Red Room', 'publisher' => 'adult-core-studio', 'version' => '1.3.0', 'minimum_core_version' => '0.8.6',
             'editions' => ['lite', 'pro'], 'access' => 'premium',
             'description' => 'Dark crimson, burgundy and black shape a provocative cinematic lounge with dramatic rhythm.',
             'desktop_layout' => 'cinema-panel', 'mobile_layout' => 'stacked-panel',
@@ -33,7 +33,7 @@ final class ProfessionalThemeCatalog
             'features' => ['Cinematic lounge hero', 'Crimson feature rails', 'Warm editorial type'],
         ],
         'pink-obsession' => [
-            'name' => 'Private Obsession', 'publisher' => 'adult-core-studio', 'version' => '1.2.0', 'minimum_core_version' => '0.8.6',
+            'name' => 'Private Obsession', 'publisher' => 'adult-core-studio', 'version' => '1.3.0', 'minimum_core_version' => '0.8.6',
             'editions' => ['lite', 'pro'], 'access' => 'free',
             'description' => 'Soft blush, rose, cream and satin pink create a personal, intimate glamour presentation.',
             'desktop_layout' => 'playful-grid', 'mobile_layout' => 'stacked-cards',
@@ -41,7 +41,7 @@ final class ProfessionalThemeCatalog
             'features' => ['Intimate editorial grid', 'Soft rounded actions', 'Satin rose atmosphere'],
         ],
         'monochrome' => [
-            'name' => 'Beautiful Chaos', 'publisher' => 'adult-core-studio', 'version' => '1.2.0', 'minimum_core_version' => '0.8.6',
+            'name' => 'Beautiful Chaos', 'publisher' => 'adult-core-studio', 'version' => '1.3.0', 'minimum_core_version' => '0.8.6',
             'editions' => ['lite', 'pro'], 'access' => 'free',
             'description' => 'Black, red and white collide with distressed textures in a punk-grunge gallery composition.',
             'desktop_layout' => 'gallery-grid', 'mobile_layout' => 'stacked-gallery',
@@ -49,7 +49,7 @@ final class ProfessionalThemeCatalog
             'features' => ['Collage-first composition', 'Distressed visual rhythm', 'Punk red contrast'],
         ],
         'cyber-afterdark' => [
-            'name' => 'Velvet Cinema', 'publisher' => 'adult-core-studio', 'version' => '1.2.0', 'minimum_core_version' => '0.8.6',
+            'name' => 'Velvet Cinema', 'publisher' => 'adult-core-studio', 'version' => '1.3.0', 'minimum_core_version' => '0.8.6',
             'editions' => ['lite', 'pro'], 'access' => 'premium',
             'description' => 'Dark burgundy, navy, black and gold frame a premium private-screening experience.',
             'desktop_layout' => 'asymmetric-console', 'mobile_layout' => 'stacked-console',

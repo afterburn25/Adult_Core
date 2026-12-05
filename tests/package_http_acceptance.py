@@ -293,9 +293,16 @@ def exercise_packages(root, port, opener, req, ensure):
 
         def blueprint_v1(source):
             source['schema'] = 'adult-core-theme-blueprint-v1'
+            v2_only_roles = {
+                'decorative_overlays', 'lighting_overlays', 'texture_overlays',
+                'theme_decorations', 'section_transitions',
+            }
+            source['slots'] = [slot for slot in source['slots']
+                               if slot['role'] not in v2_only_roles]
             for page in source['pages']:
                 page.pop('profile', None)
                 page.pop('sections', None)
+                page['slots'] = [role for role in page['slots'] if role not in v2_only_roles]
             return source
 
         def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
@@ -1129,6 +1136,8 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Published artwork theme can be selected through guarded admin action', code == 303)
         code, public_theme = req('/')
         home_section_art, home_global_roles = section_art(public_theme)
+        expected_global_art = ['lighting_overlays', 'theme_decorations']
+        expected_home_global_art = ['hero_cutout_primary', *expected_global_art]
         expected_home_art = {
             'lead': ['hero_background'],
             'highlights': ['gallery_preview_backgrounds', 'gallery_preview_backgrounds'],
@@ -1145,8 +1154,7 @@ def exercise_packages(root, port, opener, req, ensure):
             'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
                         == ['hero', 'owner-content', 'highlights', 'callout'],
             'section_art': (home_section_art == expected_home_art
-                            and not any(role in ('hero_background', 'gallery_preview_backgrounds')
-                                        for role in home_global_roles)),
+                            and home_global_roles == expected_home_global_art),
             'component_css': 'href="/assets/theme-public-components.css"' in public_theme,
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
@@ -1222,7 +1230,7 @@ def exercise_packages(root, port, opener, req, ensure):
                    and f'theme-page-{page_id}' in inner_html
                    and 'href="/assets/theme-public-components.css"' in inner_html
                    and actual_sections == expected_sections
-                   and global_roles == []
+                   and global_roles == expected_global_art
                    and 'demo-creator-cutout' not in inner_html
                    and '/members/library/' not in inner_html and '$9.99' not in inner_html)
             if slug == 'membership':
@@ -1431,7 +1439,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                    'highlights': ['gallery_preview_backgrounds',
                                                   'gallery_preview_backgrounds']}
                                   if slug == 'galleries' else sections),
-                     'globals': [],
+                     'globals': expected_global_art,
                      **({'membershipNames': ['Night Pass', 'Founders <Circle>']}
                         if slug == 'membership' else {}),
                      **({'catalog': {'section': slug, 'title': catalog_copy[slug]['title']}}
@@ -1451,7 +1459,7 @@ def exercise_packages(root, port, opener, req, ensure):
                and pre_parser.sections == {'lead': ['about_cutout']}
                and pre_parser.section_sources == {
                    'lead': [f'/theme-public-asset/about_cutout/{asset_id}']}
-               and pre_parser.global_roles == [])
+               and pre_parser.global_roles == expected_global_art)
         subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
                         str(asset_id), '0'], cwd=root, timeout=20, check=True,
                        capture_output=True)
@@ -1464,7 +1472,7 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'data-theme-asset-key="about_cutout"' in revoked_about
                and revoked_parser.sections == {}
                and revoked_parser.section_sources == {}
-               and revoked_parser.global_roles == []
+               and revoked_parser.global_roles == expected_global_art
                and f'/theme-public-asset/about_cutout/{asset_id}' not in revoked_about)
         code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
         ensure('Installed public_ok revocation immediately refuses exact-role byte re-request', code == 404)
@@ -1588,10 +1596,11 @@ def exercise_packages(root, port, opener, req, ensure):
                                                 'gallery_preview_backgrounds']
                                                if theme_id == 'midnight-luxury'
                                                else ['gallery_preview_backgrounds']),
-                            }, 'globals': (['hero_cutout_primary']
-                                           if initial_state == 'replacement' else [])},
+                            }, 'globals': ((['hero_cutout_primary']
+                                            if initial_state == 'replacement' else [])
+                                           + expected_global_art)},
                         {'path': '/p/membership', 'page': 'membership',
-                         'sections': inner_pages['membership'][1], 'globals': [],
+                         'sections': inner_pages['membership'][1], 'globals': expected_global_art,
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
                         *[{'path': '/p/' + section, 'page': section,
                            'sections': ({**inner_pages[section][1],
@@ -1599,7 +1608,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                                        'gallery_preview_backgrounds']}
                                        if theme_id == 'midnight-luxury' and section == 'galleries'
                                        else inner_pages[section][1]),
-                           'globals': [],
+                            'globals': expected_global_art,
                            **({'catalog': {'section': section, 'title': catalog_copy[section]['title']}}
                               if section in catalog_copy else {}),
                            **({'teaser': {'section': section, 'title': teaser_copy[section][0]}}

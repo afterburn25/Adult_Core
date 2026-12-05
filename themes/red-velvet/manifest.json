@@ -3,7 +3,7 @@
     "name": "Red Room",
     "type": "theme",
     "publisher": "adult-core-studio",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "minimum_core_version": "0.8.6",
     "editions": [
         "lite",
@@ -14,6 +14,12 @@
         "image_normalization"
     ],
     "dependencies": [],
+    "asset_provenance": {
+        "schema": "adult-core-theme-asset-provenance-v1",
+        "path": "assets/provenance.json",
+        "review_status": "publisher_review_required",
+        "commercial_approval": false
+    },
     "theme_blueprint": {
         "schema": "theme-blueprint-v2",
         "path": "theme.json",

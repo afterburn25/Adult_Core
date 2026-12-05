@@ -79,8 +79,16 @@ $fixture = static function (int $version = 2) use ($root): array {
         unset($page);
     } else {
         $blueprint['schema'] = ThemePackageBlueprint::SCHEMA;
+        $blueprint['slots']=array_values(array_filter(
+            $blueprint['slots'],
+            static fn(array $slot):bool=>!isset(ThemePackageBlueprint::OPTIONAL_V2_SLOTS[$slot['role']??'']),
+        ));
         foreach ($blueprint['pages'] as &$page) {
             unset($page['profile'], $page['sections']);
+            $page['slots']=array_values(array_filter(
+                $page['slots'],
+                static fn(string $role):bool=>!isset(ThemePackageBlueprint::OPTIONAL_V2_SLOTS[$role]),
+            ));
         }
         unset($page);
     }
@@ -118,11 +126,16 @@ $check(ThemeCustomization::decode(
     ) === $customization,
     'private customization accepts the already validated closed v2 schema');
 $layeredBlueprint=$blueprint;
-$layeredSlot=$layeredBlueprint['slots'][4];
-$layeredSlot['id']=$layeredSlot['role']='lighting_overlays';
-$layeredSlot['assets']=[];
-$layeredBlueprint['slots'][]=$layeredSlot;
-$layeredBlueprint['pages'][0]['slots'][]='lighting_overlays';
+$layeredRoles=array_column($layeredBlueprint['slots'],'role');
+if(!in_array('lighting_overlays',$layeredRoles,true)){
+    $layeredSlot=$layeredBlueprint['slots'][4];
+    $layeredSlot['id']=$layeredSlot['role']='lighting_overlays';
+    $layeredSlot['assets']=[];
+    $layeredBlueprint['slots'][]=$layeredSlot;
+}
+if(!in_array('lighting_overlays',$layeredBlueprint['pages'][0]['slots'],true)){
+    $layeredBlueprint['pages'][0]['slots'][]='lighting_overlays';
+}
 $layeredBytes=json_encode($layeredBlueprint,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
 $layeredDecoded=ThemePackageBlueprint::decode($layeredBytes,$manifest,['theme.json'=>$layeredBytes]);
 $layeredCustomization=$customization;

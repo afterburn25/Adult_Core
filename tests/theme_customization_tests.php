@@ -158,18 +158,33 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $sourceManifest=json_decode((string)file_get_contents($sourceRoot.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
     $sourceManifest['minimum_core_version']='0.1.0';
     $sourceBlueprint=json_decode((string)file_get_contents($sourceRoot.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
-    $packageFiles=[
-        'assets/theme.css'=>(string)file_get_contents($sourceRoot.'/payload/assets/theme.css'),
-        'assets/hero-background.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/hero-background.png'),
-        'assets/demo-creator-cutout.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/demo-creator-cutout.png'),
-    ];
+    $sourceOptionalSlots=array_values(array_filter($sourceBlueprint['slots'],
+        static fn(array $slot):bool=>($slot['role']??null)==='lighting_overlays'));
+    if(count($sourceOptionalSlots)!==1)throw new RuntimeException('Missing exact optional-layer transition fixture.');
+    $sourceBlueprint['slots']=array_values(array_filter($sourceBlueprint['slots'],
+        static fn(array $slot):bool=>!isset(ThemePackageBlueprint::OPTIONAL_V2_SLOTS[$slot['role']??''])));
+    foreach($sourceBlueprint['pages'] as &$sourcePage){
+        $sourcePage['slots']=array_values(array_filter($sourcePage['slots'],
+            static fn(string $role):bool=>!isset(ThemePackageBlueprint::OPTIONAL_V2_SLOTS[$role])));
+    }
+    unset($sourcePage);
+    $payloadRoot=$sourceRoot.'/payload';$packageFiles=[];
+    $payloadPrefix=str_replace('\\','/',(string)realpath($payloadRoot)).'/';
+    $payloadIterator=new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($payloadRoot,FilesystemIterator::SKIP_DOTS),
+    );
+    foreach($payloadIterator as $payloadFile){
+        if(!$payloadFile->isFile()||$payloadFile->isLink())throw new RuntimeException('Unsafe theme transition payload.');
+        $payloadReal=str_replace('\\','/',(string)$payloadFile->getRealPath());
+        $packageFiles[substr($payloadReal,strlen($payloadPrefix))]=(string)file_get_contents($payloadFile->getPathname());
+    }
+    unset($packageFiles['theme.json']);
     $baseZip=$packageRoot.'/theme-1.2.0.zip';
     themeTransitionPackage($baseZip,$sourceManifest,$sourceBlueprint,$packageFiles,$privateKey,'1.2.0');
     $store=new PackageStore($packageRoot,null,$pdo);$caps=['fileinfo','image_normalization','storage_writable'];
     $store->install($baseZip,'lite',$caps);
     $optionalBlueprint=$sourceBlueprint;
-    $optionalSlot=$optionalBlueprint['slots'][4];$optionalSlot['id']=$optionalSlot['role']='lighting_overlays';
-    $optionalSlot['assets']=[];$optionalBlueprint['slots'][]=$optionalSlot;
+    $optionalBlueprint['slots'][]=$sourceOptionalSlots[0];
     $optionalBlueprint['pages'][0]['slots'][]='lighting_overlays';
     $optionalZip=$packageRoot.'/theme-1.3.0.zip';
     themeTransitionPackage($optionalZip,$sourceManifest,$optionalBlueprint,$packageFiles,$privateKey,'1.3.0');

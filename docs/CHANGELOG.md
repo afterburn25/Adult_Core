@@ -1475,3 +1475,13 @@ Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memor
 - Recheck preview path/digest binding and decoded still-image safety during archive admission and every installed-generation verification.
 - Added authenticated same-origin no-store GET/HEAD delivery and responsive accessible marketplace presentation with safe legacy fallback.
 - Added installed HTTP/Chromium and private-backup path coverage without adding bitmap assets or modifying publisher source packs.
+
+---
+## Unreleased — separated Professional Theme artwork and provenance
+
+- Advanced all six unsigned publisher-source themes to `1.3.0` with separate people-free section, gallery and membership WebP environments plus transparent theme-decoration and lighting layers.
+- Kept the original non-explicit demo creator cutout separate, removable and preview-only; background and overlay roles remain usable with no cutout assigned.
+- Added signed `adult-core-theme-asset-provenance-v1` records covering every packaged image exactly once with source/output SHA-256, retained generation brief, bounded transformation and explicit rights-review state.
+- Reconcile every decoded blueprint reference with provenance classification so creator/demo/people-free semantics cannot change through cross-slot path aliases; preview-only cutouts cannot become public-default art.
+- Recheck provenance during ZIP admission and every installed-generation verification, and include all runtime/docs/assets in full and upgrade distribution inventories.
+- Marked every current pack `publisher_review_required` with `commercial_approval=false`. No license approval, signed downloadable theme ZIP, installed screenshot set, beta.12 package, real-host acceptance or gate closure is claimed.

@@ -61,11 +61,11 @@ The six source packs retain their original stable IDs for installed-state and cu
 | `monochrome` | Beautiful Chaos | Free | Gallery grid | Stacked gallery | Lite / Pro, core 0.8.6+ |
 | `cyber-afterdark` | Velvet Cinema | Premium | Asymmetric console | Stacked console | Lite / Pro, core 0.8.6+ |
 
-The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Source packs contain CSS, JSON and the two inert PNGs listed below; they contain no external fonts, trackers, templates, PHP or JavaScript. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
+The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Version `1.3.0` source packs contain CSS, JSON, the two original inert PNGs and five independent WebP environments/overlays; they contain no external fonts, trackers, templates, PHP or JavaScript. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
 
 ## Exact artwork inventory
 
-Every image is below the per-file 4 MiB boundary and each source payload remains below 8 MiB. Backgrounds decode as 1672x941 opaque PNG; demo cutouts decode as 1024x1536 PNG with actual alpha. The hashes bind the byte-for-byte staged source:
+Every image is below the per-file 4 MiB boundary and each source payload remains below 8 MiB. Original hero environments decode as 1672x941 opaque PNG; demo cutouts decode as 1024x1536 PNG with actual alpha. Each pack additionally contains 1672x941 people-free section, gallery and membership WebPs plus transparent decoration and lighting WebPs. [`THEME_ASSET_PROVENANCE.md`](THEME_ASSET_PROVENANCE.md) defines the signed exact-byte inventory and rights-review boundary; the table retains the original PNG hashes:
 
 | Stable ID | `hero-background.png` SHA-256 | `demo-creator-cutout.png` SHA-256 |
 |---|---|---|
@@ -85,12 +85,12 @@ php scripts/build-signed-package.php \
   themes/midnight-luxury/manifest.json \
   themes/midnight-luxury/payload \
   /secure/offline/adult-core-studio-private.pem \
-  /secure/output/midnight-luxury-1.2.0.zip
+  /secure/output/midnight-luxury-1.3.0.zip
 ```
 
 Never put that private key in this repository, a release ZIP, GitHub Actions, or the installed site. The site owner installs only the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.
 
-No pre-signed theme packages or publisher public key are committed in this development increment. Consequently, a catalog preview is not proof that a separately delivered ZIP was signed, purchased or installed. The Free/Premium badge is descriptive catalog metadata only. Adult Core does not implement a theme checkout, payment grant or download service here; premium distribution and entitlement remain owner/provider dependencies.
+No pre-signed theme packages or publisher public key are committed in this development increment. Every current source manifest also states `publisher_review_required` and `commercial_approval=false`; a signature would authenticate that declaration, not supply a license. Consequently, a catalog preview is not proof that a separately delivered ZIP was rights-approved, signed, purchased or installed. The Free/Premium badge is descriptive catalog metadata only. Adult Core does not implement a theme checkout, payment grant or download service here; premium distribution and entitlement remain owner/provider dependencies.
 
 ## Activation, update and rollback
 
