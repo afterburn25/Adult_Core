@@ -151,18 +151,27 @@ try{
                     entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
                 const componentTextFacts=[
                     ...[...document.querySelectorAll('.theme-v2-component-hero .theme-composition-rail strong')]
-                        .map(node=>({node,token:'--pt-ink'})),
+                        .map(node=>({node,role:'hero rail title',token:'--pt-ink'})),
                     ...[...document.querySelectorAll('.theme-v2-component-callout .theme-v2-section-content>div:first-child>p, .theme-v2-component-callout .theme-v2-section-content>div:first-child>small')]
-                        .map(node=>({node,token:'--pt-muted'}))
-                ].map(({node,token})=>{
-                    const section=node.closest('.theme-v2-section'),actual=color(getComputedStyle(node).color);
-                    const expected=color(getComputedStyle(section).getPropertyValue(token));
+                        .map(node=>({node,role:'callout copy',token:'--pt-muted'})),
+                    ...[...document.querySelectorAll('.public-site.professional-theme .site-join')]
+                        .map(node=>({node,role:'header CTA',token:'--pt-header-cta-ink',backgroundToken:'--pt-accent'})),
+                    ...[...document.querySelectorAll('.public-site.professional-theme .site-footer .footer-inner>span')]
+                        .map(node=>({node,role:'footer metadata',token:'--pt-footer-meta'}))
+                ].map(({node,role,token,backgroundToken})=>{
+                    const style=getComputedStyle(node),actual=color(style.color);
+                    const expected=color(style.getPropertyValue(token));
+                    const actualBackground=backgroundToken?color(style.backgroundColor):null;
+                    const expectedBackground=backgroundToken?color(style.getPropertyValue(backgroundToken)):null;
                     const background=surface(node);
-                    return {tag:node.tagName.toLowerCase(),token,actual:actual.rgb,expected:expected.rgb,
+                    return {tag:node.tagName.toLowerCase(),role,token,actual:actual.rgb,expected:expected.rgb,
+                        backgroundToken,actualBackground:actualBackground?.rgb,expectedBackground:expectedBackground?.rgb,
                         ratio:ratio(actual.rgb,background)};
                 });
                 const componentTextBound=componentTextFacts.length>=1&&componentTextFacts.every(entry=>
-                    entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1));
+                    entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)
+                    &&(!entry.backgroundToken||entry.actualBackground.every((value,index)=>
+                        Math.abs(value-entry.expectedBackground[index])<=1)));
                 const heroSection=document.querySelector('.theme-v2-component-hero');
                 const heroContent=heroSection?.querySelector(':scope > .theme-v2-section-content');
                 const heroChildren=[...(heroContent?.children||[])];
