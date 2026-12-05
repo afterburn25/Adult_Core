@@ -291,10 +291,11 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
                                           'action': 'disable'})
         ensure('Artwork fixture can be disabled without changing its signed generation', code == 303)
+        tamper_state = registry.read_bytes()
         theme_path.write_bytes(b'tampered')
         code, _ = req('/admin/theme-preview.css?id=http-theme')
         ensure('Real HTTP theme preview fails closed after payload tampering',
-               code == 404 and registry.read_bytes() == preview_state)
+               code == 404 and registry.read_bytes() == tamper_state)
         theme_path.write_bytes(theme_css)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, base)
         ensure('Signed package installs via real multipart POST', code == 303 and (installed / 'payload/readme.txt').read_bytes() == b'original fixture')
