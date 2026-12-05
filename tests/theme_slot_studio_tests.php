@@ -105,6 +105,7 @@ $check(str_contains($onboarding,'ThemePublicPresentation::creatorRoles()')
     &&str_contains($presentation,'public static function creatorRoles()'),
     'creator onboarding reuses the merged bounded public-renderer role contract');
 $check(str_contains($controller,'data-demo-preview')
+    &&str_contains($controller,'theme-demo-preview-notice')
     &&str_contains($controller,'Preview-only demo; no creator image is assigned to the private draft.')
     &&str_contains($script,"card.getAttribute('data-demo-preview')")
     &&str_contains($script,"card.getAttribute('data-default-preview') || ''"),

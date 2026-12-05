@@ -675,6 +675,15 @@ final class ThemeSlotStudioController
         }
         $pageLabels=['home'=>'Home','galleries'=>'Galleries','videos'=>'Videos','about'=>'About','updates'=>'Updates',
             'membership'=>'Membership','contact'=>'Contact / support','legal_safety'=>'Legal / safety'];
+        $hasDemoCutout=false;
+        foreach ($slots as $slot) {
+            if (($slot['type']??null)!=='creator_cutout') continue;
+            foreach (($slot['package_assets']??[]) as $item) {
+                if (($item['demo']??false)===true) {$hasDemoCutout=true;break 2;}
+            }
+        }
+        $demoNotice=$previewMode==='with'&&$hasDemoCutout
+            ?'<p class="theme-demo-preview-notice"><strong>Preview-only demo;</strong> no creator image is assigned to these demo layers, and demo artwork is never published automatically.</p>':'';
         $html=$onboarding?$this->onboarding($themeId,$blueprint,$customization):'';
         $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'">'
             .'<header class="panel theme-studio-topbar"><div><span class="eyebrow">SIGNED THEME / PRIVATE DRAFT</span><h2>'.self::e($name).'</h2><small>'.self::e($pageLabels[$pageId]).' canvas · revision '.(int)$state['revision'].'</small></div>'
@@ -692,7 +701,7 @@ final class ThemeSlotStudioController
             .'<section data-studio-panel-content="layers"><h3>Page layers</h3><p>Core components are read-only here. Select a declared image child to edit its canonical theme slot.</p><ol class="theme-page-layer-tree" data-layer-panel>'.$this->componentLayers($blueprint,$pageId).'</ol></section>'
             .'<section data-studio-panel-content="images" hidden><h3>Image slots</h3><p>Background artwork and replaceable creator images stay independent.</p><div data-slot-inventory></div></section></aside>'
             .'<section class="panel theme-slot-main">'
-            .'<div class="theme-slot-heading"><div><span class="eyebrow">LIVE PRIVATE PAGE CANVAS</span><h3>'.self::e($pageLabels[$pageId]).'</h3><p>The real core-owned page composition is read-only except for declared background and creator image slots. Click an image in the page, drag its handles, or use the inspector. Changes remain private until saved.</p></div></div>'
+            .'<div class="theme-slot-heading"><div><span class="eyebrow">LIVE PRIVATE PAGE CANVAS</span><h3>'.self::e($pageLabels[$pageId]).'</h3><p>The real core-owned page composition is read-only except for declared background and creator image slots. Click an image in the page, drag its handles, or use the inspector. Changes remain private until saved.</p>'.$demoNotice.'</div></div>'
             .'<div class="theme-page-canvas-viewport" data-theme-page-canvas-viewport><div class="theme-page-canvas-scale" data-theme-page-canvas-scale><iframe title="Private '.self::e($pageLabels[$pageId]).' theme canvas" src="/admin/design/theme-slots/canvas?'.self::e($canvasQuery).'" data-theme-page-canvas width="1280" height="760" sandbox="allow-same-origin allow-scripts"></iframe></div></div>'
             .'<p class="theme-page-canvas-note">Page copy and core components are previewed read-only. Use the linked Pages, Layout, Navigation, Membership or Public teaser tools to change their own private drafts.</p>'
             .'<form id="theme-slot-form" method="post" action="/admin/design/theme-slots" class="install-form">'

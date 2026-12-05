@@ -718,6 +718,7 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Installed authenticated preview materializes signed demo cutouts without assignment',
                code == 200 and 'data-initial-cutouts="with"' in demo_studio
                and 'data-demo-preview="/admin/design/theme-slots/package-asset/demo-' in demo_studio
+               and 'class="theme-demo-preview-notice"' in demo_studio
                and 'Preview-only demo; no creator image is assigned to the private draft.' in demo_studio)
         ensure('Every signed list default is materialized as a distinct stable editor control',
                'name="slots[gallery_preview_backgrounds][0][source_kind]"' in studio
