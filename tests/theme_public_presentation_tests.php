@@ -138,6 +138,41 @@ $check($studio!==null&&($studio['admin_canvas']??false)===true&&count($studioCut
     &&$studioCutouts['hero_cutout_primary']['source']===['kind'=>'design','asset_id'=>41]
     &&$studioCutouts['hero_cutout_secondary']['source']['logical_key']==='demo-hero_cutout_secondary',
     'private studio projection reuses canonical v2 while retaining authenticated design and demo preview layers');
+$removedBackground=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'hero_background'=>[['source'=>['kind'=>'none']]],
+]];
+$removedBackgroundStudio=ThemePublicPresentation::composeStudio(
+    $themeId,$blueprint,'home',$removedBackground,static fn(int $id):bool=>false
+);
+$removedBackgroundLayers=array_values(array_filter($removedBackgroundStudio['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='hero_background'));
+$check(count($removedBackgroundLayers)===1
+    &&$removedBackgroundLayers[0]['source']===['kind'=>'package','logical_key'=>'hero_background']
+    &&$removedBackgroundLayers[0]['slot_index']===0,
+    'fresh or explicitly removed background override retains the signed theme-default canvas scene');
+$multiDefaultBlueprint=$blueprint;
+foreach ($multiDefaultBlueprint['slots'] as &$multiDefaultSlot) {
+    if (($multiDefaultSlot['role']??null)==='gallery_preview_backgrounds') {
+        $multiDefaultSlot['assets'][]=['path'=>'assets/hero-background.png','demo'=>false,'public_default'=>true];
+    }
+}
+unset($multiDefaultSlot);
+$multiDefault=ThemePublicPresentation::composeStudio(
+    $themeId,$multiDefaultBlueprint,'home',null,static fn(int $id):bool=>false
+);
+$multiDefaultLayers=array_values(array_filter($multiDefault['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
+$check(array_column($multiDefaultLayers,'slot_index')===[0,1]
+    &&array_column(array_column($multiDefaultLayers,'source'),'logical_key')
+        ===['gallery_preview_backgrounds-1','gallery_preview_backgrounds-2'],
+    'multiple signed public-default list assets retain deterministic canonical slot identities');
+$multiDefaultHtml=Layout::site('Welcome','Private page copy',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$multiDefault],true,'home',null,null,
+    '/admin/design/theme-slots?theme=midnight-luxury&page=home','PRIVATE THEME CANVAS',true);
+$check(substr_count($multiDefaultHtml,'data-theme-role="gallery_preview_backgrounds"')===2
+    &&str_contains($multiDefaultHtml,'data-canvas-slot-index="0"')
+    &&str_contains($multiDefaultHtml,'data-canvas-slot-index="1"'),
+    'core canvas markup preserves distinct identities for every signed default list layer');
 $studioHtml=Layout::site('Welcome','Private page copy',[],'Fixture Site',true,
     ['theme_public_presentation'=>$studio],true,'home',null,null,'/admin/design/theme-slots?theme=midnight-luxury&page=home',
     'PRIVATE THEME CANVAS — PAGE CONTENT IS READ-ONLY',true);

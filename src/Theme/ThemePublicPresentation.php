@@ -288,10 +288,11 @@ final class ThemePublicPresentation
                 }
             }
             if ($resolved === [] && !in_array($role, $v2GlobalRoles, true)) {
+                $defaultIndex=0;
                 foreach (self::defaultPackageKeys($role, $catalog, $privatePreview, $includeDemoCutouts) as $key) {
                     $resolved[] = self::assignment($role, $slot, null,
-                        ['kind' => 'package', 'logical_key' => $key], 0);
-                    if (($slot['type'] ?? null) === 'background') break;
+                        ['kind' => 'package', 'logical_key' => $key], $defaultIndex++);
+                    if (($slot['cardinality'] ?? null) === 'single') break;
                 }
             }
             if ($resolved === [] && $privatePreview && in_array($role, $v2GlobalRoles, true)) {

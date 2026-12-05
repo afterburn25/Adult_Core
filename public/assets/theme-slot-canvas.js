@@ -7,6 +7,8 @@
     var current = new Map();
     var selected = '';
     var handles = [];
+    var fallbacks = new WeakMap();
+    var cutoutsVisible = true;
 
     function key(role, index) { return role + ':' + index; }
     function clamp(value, minimum, maximum) { return Math.max(minimum, Math.min(maximum, Math.round(value))); }
@@ -19,6 +21,25 @@
     function transform(layer, slot) {
         var responsive = slot.responsive && slot.responsive[device];
         if (!responsive) return;
+        var fallback = fallbacks.get(layer);
+        if (!slot.assigned) {
+            if (fallback) {
+                layer.className = fallback.className;
+                if (fallback.style === null) layer.removeAttribute('style');
+                else layer.setAttribute('style', fallback.style);
+                layer.src = fallback.src;
+                layer.hidden = fallback.hidden;
+            }
+            var previewOnly = slot.previewOnly === true && slot.kind === 'creator_cutout' && !!slot.source;
+            if (previewOnly) {
+                layer.src = slot.source;layer.hidden = !slot.cutouts;
+                layer.classList.add('is-canvas-preview-only');
+                layer.alt = label(slot.role) + ' preview-only demo';
+                layer.setAttribute('aria-label', label(slot.role) + ' preview-only demo; assign an image before editing');
+            } else if (slot.kind === 'creator_cutout') layer.hidden = true;
+            layer.tabIndex = -1;layer.setAttribute('aria-disabled', 'true');layer.removeAttribute('role');
+            return;
+        }
         var cutoutVisible = slot.kind !== 'creator_cutout' || slot.cutouts;
         layer.hidden = !slot.source || !responsive.visible || !cutoutVisible;
         if (slot.source) layer.src = slot.source;
@@ -42,6 +63,9 @@
             layer.classList.add('theme-effect-' + effect + '-' + value);
         });
         layer.classList.toggle('is-canvas-selected', slot.id === selected);
+        layer.classList.remove('is-canvas-preview-only');
+        layer.tabIndex = 0;layer.setAttribute('role', 'button');layer.removeAttribute('aria-disabled');
+        layer.setAttribute('aria-label', 'Edit ' + label(slot.role) + ' image layer');
     }
 
     function clearHandles() {
@@ -52,7 +76,7 @@
     function placeHandles() {
         clearHandles();
         var slot = Array.from(current.values()).find(function (item) { return item.id === selected; });
-        if (!slot || slot.kind !== 'creator_cutout') return;
+        if (!slot || !slot.assigned || slot.kind !== 'creator_cutout') return;
         var layer = layers(slot.role, slot.index).find(function (item) { return !item.hidden; });
         if (!layer) return;
         var stage = layer.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
@@ -72,8 +96,15 @@
     }
 
     function apply() {
+        var visited = new Set();
         current.forEach(function (slot) {
-            layers(slot.role, slot.index).forEach(function (layer) { transform(layer, slot); });
+            layers(slot.role, slot.index).forEach(function (layer) { visited.add(layer);transform(layer, slot); });
+        });
+        document.querySelectorAll('[data-theme-role][data-canvas-slot-index]').forEach(function (layer) {
+            if (visited.has(layer)) return;
+            var creator = layer.classList.contains('theme-public-creator_cutout');
+            transform(layer, { assigned: false, previewOnly: creator, kind: creator ? 'creator_cutout' : 'background',
+                source: creator ? layer.src : '', cutouts: cutoutsVisible });
         });
         window.requestAnimationFrame(placeHandles);
     }
@@ -84,11 +115,15 @@
     document.querySelectorAll('[data-theme-role]').forEach(function (layer) {
         var role = layer.getAttribute('data-theme-role');
         var index = Number(layer.getAttribute('data-canvas-slot-index'));
+        fallbacks.set(layer, { src: layer.src, hidden: layer.hidden, className: layer.className,
+            style: layer.getAttribute('style') });
         layer.removeAttribute('aria-hidden');layer.alt = label(role) + ' editable theme layer';
         layer.tabIndex = 0;layer.setAttribute('role', 'button');
         layer.setAttribute('aria-label', 'Edit ' + label(role) + ' image layer');
         function select(event) {
             if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+            var slot = current.get(key(role, index));
+            if (!slot || !slot.assigned) return;
             if (event.type === 'keydown') event.preventDefault();
             window.parent.postMessage({ type: 'adult-core-theme-canvas-select', role: role, index: index }, window.location.origin);
         }
@@ -106,11 +141,13 @@
             || !['desktop', 'tablet', 'mobile'].includes(event.data.device)
             || !Array.isArray(event.data.slots)) return;
         device = event.data.device;selected = typeof event.data.selected === 'string' ? event.data.selected : '';
+        cutoutsVisible = event.data.cutouts === true;
         current.clear();
         event.data.slots.forEach(function (slot) {
             if (!slot || typeof slot !== 'object' || !/^[a-z][a-z0-9_]{1,63}$/.test(String(slot.role || ''))
                 || !Number.isInteger(slot.index) || slot.index < 0 || slot.index > 7
-                || !['background', 'creator_cutout'].includes(slot.kind)) return;
+                || !['background', 'creator_cutout'].includes(slot.kind)
+                || typeof slot.assigned !== 'boolean' || typeof slot.previewOnly !== 'boolean') return;
             slot.cutouts = event.data.cutouts === true;
             current.set(key(slot.role, slot.index), slot);
         });
@@ -121,7 +158,7 @@
         var handle = event.target instanceof Element ? event.target.closest('[data-theme-canvas-handle]') : null;
         if (!handle || event.button !== 0) return;
         var slot = Array.from(current.values()).find(function (item) { return item.id === selected; });
-        if (!slot || slot.kind !== 'creator_cutout' || !slot.responsive || !slot.responsive[device]) return;
+        if (!slot || !slot.assigned || slot.kind !== 'creator_cutout' || !slot.responsive || !slot.responsive[device]) return;
         var layer = layers(slot.role, slot.index).find(function (item) { return !item.hidden; });
         var stage = layer && layer.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
         if (!layer || !stage) return;

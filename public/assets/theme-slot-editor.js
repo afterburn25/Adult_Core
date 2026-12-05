@@ -71,7 +71,10 @@
     }
 
     function canvasSlotState(card) {
+        var sourceKind = card.querySelector('[data-source-kind]').value;
         var source = selectedPreview(card);
+        var assigned = sourceKind !== 'none';
+        var previewOnly = !assigned && card.getAttribute('data-slot-type') === 'creator_cutout' && source !== '';
         var responsive = {};
         ['desktop', 'tablet', 'mobile'].forEach(function (breakpoint) {
             function value(field) {
@@ -89,7 +92,8 @@
         }
         return {
             id: card.id, role: card.getAttribute('data-slot-role'), index: Number(card.getAttribute('data-slot-index')),
-            kind: card.getAttribute('data-slot-type'), source: source, responsive: responsive,
+            kind: card.getAttribute('data-slot-type'), source: assigned || previewOnly ? source : '',
+            assigned: assigned, previewOnly: previewOnly, responsive: responsive,
             effects: { opacity: Number(effect('opacity')), brightness: Number(effect('brightness')),
                 contrast: Number(effect('contrast')), shadow: effect('shadow'), glow: effect('glow'),
                 outline: effect('outline'), soft_fade: effect('soft_fade') }
@@ -161,11 +165,13 @@
     function syncInspector() {
         var card = selectedCard();
         var enabled = !!card;
-        inspectorControls.disabled = !enabled;
-        inspectorEffects.disabled = !enabled || card.getAttribute('data-slot-type') !== 'creator_cutout';
+        var assigned = enabled && card.querySelector('[data-source-kind]').value !== 'none';
+        inspectorControls.disabled = !assigned;
+        inspectorEffects.disabled = !assigned || card.getAttribute('data-slot-type') !== 'creator_cutout';
         root.querySelectorAll('[data-inspector-action]').forEach(function (button) {
             var action = button.getAttribute('data-inspector-action');
-            button.disabled = !enabled || (action === 'duplicate' && card && !card.querySelector('h4').textContent.includes('#'));
+            button.disabled = !enabled || (action !== 'replace' && !assigned)
+                || (action === 'duplicate' && card && !card.querySelector('h4').textContent.includes('#'));
             if (action === 'replace' && card) button.textContent = card.getAttribute('data-slot-type') === 'creator_cutout'
                 ? 'Replace image' : 'Choose artwork';
         });
@@ -175,7 +181,9 @@
         }
         inspectorTitle.textContent = card.querySelector('h4').textContent;
         inspectorHelp.textContent = card.getAttribute('data-slot-type') === 'creator_cutout'
-            ? 'Creator Cutout: a replaceable transparent image layered above the signed environment. Device settings are independent.'
+            ? (assigned
+                ? 'Creator Cutout: a replaceable transparent image layered above the signed environment. Device settings are independent.'
+                : 'Preview-only demo: assign signed package artwork or upload a replacement before positioning or styling this layer.')
             : 'Theme Background: signed environment artwork. It stays intact when creator images are removed or replaced.';
         inspectorFields.forEach(function (field) {
             var source = canonicalField(card, field.getAttribute('data-inspector-field'));
@@ -229,7 +237,8 @@
     }
 
     function addDragControls(card, preview) {
-        if (card.getAttribute('data-slot-type') !== 'creator_cutout') return;
+        if (card.getAttribute('data-slot-type') !== 'creator_cutout'
+            || card.querySelector('[data-source-kind]').value === 'none') return;
         var move = document.createElement('button');
         move.type = 'button';
         move.className = 'theme-slot-drag-handle';
@@ -256,11 +265,14 @@
         } else {
             var image = document.createElement('img');
             image.src = source;
-            image.alt = 'Private slot preview';
+            var previewOnly = card.querySelector('[data-source-kind]').value === 'none';
+            image.alt = previewOnly ? 'Preview-only demo creator image' : 'Private slot preview';
+            preview.classList.toggle('is-preview-only', previewOnly);
             if (card.getAttribute('data-slot-type') === 'creator_cutout') image.setAttribute('data-slot-preview-image', '');
             preview.appendChild(image);
             addDragControls(card, preview);
         }
+        if (!source) preview.classList.remove('is-preview-only');
         card.classList.toggle('is-unassigned', card.querySelector('[data-source-kind]').value === 'none');
         applyCreatorPreview(card);
         sendCanvasState();
@@ -562,6 +574,7 @@
         var handle = event.target instanceof Element ? event.target.closest('[data-slot-move],[data-slot-resize]') : null;
         if (!handle || event.button !== 0) return;
         var card = handle.closest('[data-slot-assignment]');
+        if (card.querySelector('[data-source-kind]').value === 'none') return;
         var stage = card.querySelector('[data-slot-drag-stage]');
         var xField = transformField(card, 'x');
         var yField = transformField(card, 'y');

@@ -13,6 +13,8 @@ The canvas is a same-origin authenticated, no-store document. It never uses `src
 
 **Preview page** hides the sidebars and expands this private page canvas. It is not the anonymous live website: page copy is read-only, links inside the canvas are inert, private theme changes remain unsaved until **Save draft**, and publication still requires the separate confirmation below the workspace. Version-one signed blueprints use the fixed neutral core composition and closed page-role map.
 
+Signed theme-default backgrounds remain visible when no background override is assigned. Demo creator cutouts are visibly marked preview-only and cannot be selected, dragged, resized or styled until the owner explicitly assigns signed package artwork or uploads a replacement; saving never turns a demo placement into a hidden draft override.
+
 ---
 
 ## Professional theme image slots — beta.12 private editor

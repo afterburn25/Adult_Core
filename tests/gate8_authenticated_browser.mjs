@@ -335,6 +335,34 @@ try {
             const height=width===390?844:(width===820?1180:1100);
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&onboarding=creator-images');
+            await until(async()=>await evaluate(`(()=>{
+                const frame=document.querySelector('[data-theme-page-canvas]');
+                return !!frame?.contentDocument?.querySelector('[data-theme-blueprint][data-theme-schema="v2"]');
+            })()`),width+'px private page canvas did not finish its same-origin core render');
+            const previewOnly=await evaluate(`(()=>{
+                const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+                const card=cards.find(item=>item.querySelector('[data-source-kind]')?.value==='none');
+                if(!card)return null;const role=card.getAttribute('data-slot-role'),index=card.getAttribute('data-slot-index');
+                const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                const layer=doc?.querySelector('[data-theme-role="'+role+'"][data-canvas-slot-index="'+index+'"]');
+                const other=[...document.querySelectorAll('[data-slot-assignment]')].find(item=>item!==card);
+                document.querySelector('[data-select-card="'+other?.id+'"]')?.click();
+                const before=document.querySelector('[data-slot-assignment].is-selected')?.id||'';layer?.click();
+                const after=document.querySelector('[data-slot-assignment].is-selected')?.id||'';
+                document.querySelector('[data-select-card="'+card.id+'"]')?.click();
+                return {role,index,before,after:document.querySelector('[data-slot-assignment].is-selected')?.id||'',
+                    source:card.querySelector('[data-source-kind]').value,cardHandles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length,
+                    visible:!!layer&&!layer.hidden,marked:layer?.classList.contains('is-canvas-preview-only')||false,
+                    disabled:layer?.getAttribute('aria-disabled')==='true',childAfter:after,
+                    inspectorDisabled:document.querySelector('[data-inspector-controls]')?.disabled===true
+                        &&document.querySelector('[data-inspector-effects]')?.disabled===true,
+                    actionsDisabled:[...document.querySelectorAll('[data-inspector-action]:not([data-inspector-action="replace"])')]
+                        .every(button=>button.disabled)};
+            })()`);
+            check(previewOnly!==null&&previewOnly.source==='none'&&previewOnly.cardHandles===0
+                &&previewOnly.visible&&previewOnly.marked&&previewOnly.disabled
+                &&previewOnly.childAfter===previewOnly.before&&previewOnly.inspectorDisabled&&previewOnly.actionsDisabled,
+                width+'px demo creator art is visibly preview-only and cannot create phantom edits '+JSON.stringify(previewOnly));
             check(await evaluate(`(()=>{
                 const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
                 const source=card?.querySelector('[data-source-kind]');
@@ -344,11 +372,8 @@ try {
                 source.value='package';source.dispatchEvent(new Event('change',{bubbles:true}));
                 return !!card.querySelector('[data-slot-move]')&&!!card.querySelector('[data-slot-resize]');
             })()`),width+'px signed cutout selection exposes unsaved pointer controls');
-            await until(async()=>await evaluate(`(()=>{
-                const frame=document.querySelector('[data-theme-page-canvas]');
-                return !!frame?.contentDocument?.querySelector('[data-theme-blueprint][data-theme-schema="v2"]')
-                    &&!!frame.contentDocument.querySelector('[data-theme-role="hero_cutout_primary"]');
-            })()`),width+'px private page canvas did not finish its same-origin core render');
+            await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"]')!==null`),
+                width+'px assigned creator layer did not enter the private canvas');
             const facts=await evaluate(`(()=>( {
                 topbar:!!document.querySelector('.theme-studio-topbar'),
                 structure:!!document.querySelector('.theme-studio-left'),
@@ -409,6 +434,24 @@ try {
                 width+'px installed slot studio has labelled editing, pointer placement and replacement controls');
             check(facts.noOverflow,width+'px installed slot studio has no document overflow');
             if(width===1440){
+                const fallback=await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_background"]');
+                    const source=card?.querySelector('[data-source-kind]');const frame=document.querySelector('[data-theme-page-canvas]');
+                    const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index="0"]');
+                    const artwork=card?.querySelector('[data-package-asset]');
+                    if(!source||!layer||!artwork||artwork.options.length<2)return null;
+                    if(source.value==='none'){
+                        if(!artwork.value)artwork.selectedIndex=1;source.value='package';
+                        source.dispatchEvent(new Event('change',{bubbles:true}));
+                    }
+                    const before={src:layer.src,hidden:layer.hidden};
+                    source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
+                    const after={src:layer.src,hidden:layer.hidden,disabled:layer.getAttribute('aria-disabled')};
+                    document.querySelector('[data-slot-undo]').click();return {before,after};
+                })()`);
+                check(fallback!==null&&!fallback.before.hidden&&!fallback.after.hidden&&fallback.after.src!==''
+                    &&fallback.after.src===fallback.before.src&&fallback.after.disabled==='true',
+                    'Removing a background override retains the signed server fallback scene '+JSON.stringify(fallback));
                 check(await evaluate(`(()=>{
                     const frame=document.querySelector('[data-theme-page-canvas]');
                     const layer=frame?.contentDocument?.querySelector('[data-theme-role="hero_cutout_primary"][data-canvas-slot-index="0"]');
@@ -611,9 +654,15 @@ try {
                     return {assigned:assigned.length,cards:cards.length,original:assigned[0]?canonical(assigned[0]):null,
                         background:canonical(document.querySelector('[data-slot-role="hero_background"]')),
                         cutout:document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value,
+                        demos:[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')]
+                            .filter(card=>card.querySelector('[data-source-kind]').value==='none')
+                            .map(card=>({role:card.getAttribute('data-slot-role'),handles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length})),
                         ok:assigned.length===1&&equal(canonical(assigned[0]),${JSON.stringify(duplicateProof.original)})
                             &&equal(canonical(document.querySelector('[data-slot-role="hero_background"]')),${JSON.stringify(duplicateProof.heroBackground)})
-                            &&document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value==='none'};
+                            &&document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value==='none'
+                            &&[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')]
+                                .filter(card=>card.querySelector('[data-source-kind]').value==='none')
+                                .every(card=>card.querySelectorAll('[data-slot-move],[data-slot-resize]').length===0)};
                 })()`);
                 check(persisted.ok,
                     'Installed save and reload persists only the canonical original and removes only the deleted assignment '+JSON.stringify(persisted));

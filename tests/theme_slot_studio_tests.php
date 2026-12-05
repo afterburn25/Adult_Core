@@ -167,6 +167,13 @@ $check(!str_contains($canvasScript,'innerHTML')&&!str_contains($canvasScript,'ev
     &&str_contains($canvasScript,"['background', 'creator_cutout']")
     &&str_contains($canvasScript,"window.parent.postMessage({ type: 'adult-core-theme-canvas-geometry'"),
     'canvas enhancement uses closed devices and layer kinds without executable string injection');
+$check(str_contains($script,"var assigned = sourceKind !== 'none'")
+    &&str_contains($script,"action !== 'replace' && !assigned")
+    &&str_contains($script,"card.querySelector('[data-source-kind]').value === 'none') return")
+    &&str_contains($canvasScript,'if (!slot.assigned)')
+    &&str_contains($canvasScript,"layer.classList.add('is-canvas-preview-only')")
+    &&str_contains($canvasScript,'if (!slot || !slot.assigned || slot.kind !== \'creator_cutout\')'),
+    'theme-default backgrounds survive bridge state while demo cutouts remain visibly preview-only and non-editable');
 $check(substr_count($script,"[data-slot-assignment][data-slot-type=\"creator_cutout\"]")===2
     &&!str_contains($script,"groups.querySelector('[data-slot-type=\"creator_cutout\"]')"),
     'initial selection targets a creator assignment card rather than its containing slot group');
