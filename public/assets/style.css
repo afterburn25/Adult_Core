@@ -2946,6 +2946,16 @@ body.visual-workspace-active{overflow:hidden}
 .navigation-builder-preview{margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:#0d1321}
 .navigation-builder-preview.is-transparent{background:linear-gradient(135deg,#17213a99,#3b245a66)}
 .navigation-builder-preview.is-sticky{box-shadow:inset 0 3px 0 #9d8cff}
+.navigation-settings-group{min-width:0;margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:12px}
+.navigation-settings-group>legend{padding:0 7px;font-weight:780}
+.navigation-settings-grid,.navigation-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.navigation-action-card{display:grid;min-width:0;gap:12px;padding:14px;border:1px solid rgba(196,200,233,.14);border-radius:10px;background:rgba(8,13,24,.3)}
+.navigation-setting-control{display:grid;min-width:0;gap:7px;align-content:start}
+.navigation-setting-control>span,.navigation-setting-check>span{font-weight:700;line-height:1.4}
+.navigation-setting-control input,.navigation-setting-control select{width:100%;min-width:0}
+.navigation-setting-check{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;min-width:0;padding-block:4px}
+.navigation-setting-check input{margin-top:.2em}
+.navigation-action-card .form-help{margin:0;line-height:1.55}
 .nav-preview-links,.nav-preview-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-block:10px}
 .nav-preview-links span,.nav-preview-actions span,.nav-preview-actions strong{padding:8px 10px;border:1px solid #4d5976;border-radius:7px}
 .nav-preview-links [data-external-preview]{border-style:dashed}
@@ -2956,6 +2966,8 @@ body.visual-workspace-active{overflow:hidden}
   .public-site.nav-mobile-scroll .site-nav{display:flex;overflow-x:auto;white-space:nowrap;flex-wrap:nowrap}
   .public-site.nav-mobile-actions-stacked .header-actions{display:grid;width:100%;grid-template-columns:1fr}
   .public-site.nav-mobile-actions-stacked .header-actions a{text-align:center}
+  .navigation-settings-grid,.navigation-action-grid{grid-template-columns:1fr}
+  .navigation-settings-group{padding:14px}
   .navigation-history li{align-items:flex-start;flex-direction:column}
 }
 

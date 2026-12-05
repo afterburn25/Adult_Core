@@ -46,13 +46,19 @@ $check(str_contains($memberHtml,'href="/members">My private account</a>')&&!str_
     'revalidated member context selects only the fixed member route while guest actions stay hidden');
 $check(str_contains($html,'href="https://support.example.test/help" rel="external nofollow noopener noreferrer"')
     &&str_contains($html,'Support &lt;script&gt;')&&!str_contains($html,'Support <script>'),'external URL and label render escaped with fixed relationship policy');
+$layoutSource=(string)file_get_contents($root.'/src/UI/Layout.php');
+$check(str_contains($layoutSource,'$professional[\'classes\'].$navigationClasses')
+    &&str_contains($layoutSource,"' theme-public-header'"),
+    'navigation presentation classes coexist with the core-owned six-theme composition header identity');
 $hidden=$settings;$hidden['signin']['visible']=false;$hidden['membership']['visible']=false;
 $hiddenHtml=Layout::site('Home','Safe body',[],'Test Site',true,['navigation_settings'=>$hidden]);
 $check(!str_contains($hiddenHtml,'class="header-login"')&&!str_contains($hiddenHtml,'class="site-join"'),
     'header action visibility is bounded without changing credential routes or authorization');
 $controller=(string)file_get_contents($root.'/src/Http/DesignController.php');
 $check(str_contains($controller,'navigation_restore')&&str_contains($controller,'navigationPreviewHtml')
-    &&str_contains($controller,'GlobalNavigationSchema::installed'),'admin workspace reuses draft/history/preview/publish authority');
+    &&str_contains($controller,'GlobalNavigationSchema::installed')
+    &&str_contains($controller,'navigation-settings-grid')&&str_contains($controller,'navigation-action-card'),
+    'admin workspace reuses draft/history/preview/publish authority with explicit responsive control groups');
 $check(str_contains($controller,'Always routes to <code>/members/login</code>')
     &&str_contains($controller,'Billing and entitlement decisions remain server-owned')
     &&str_contains($controller,'Always routes to <code>/members</code>'),'admin copy preserves server-owned member boundaries');
@@ -65,8 +71,9 @@ $check(str_contains($js,"document.createElement")&&str_contains($js,"textContent
 $css=(string)file_get_contents($root.'/public/assets/style.css');
 $check(str_contains($css,'.public-site.nav-position-overlay:not(.nav-sticky) .site-header')
     &&str_contains($css,'.public-site.nav-mobile-wrap .site-nav{display:flex')
-    &&str_contains($css,'.public-site.nav-mobile-scroll .site-nav{display:flex'),
-    'closed header position and both mobile navigation presets render core CSS instead of package styles');
+    &&str_contains($css,'.public-site.nav-mobile-scroll .site-nav{display:flex')
+    &&str_contains($css,'.navigation-settings-grid,.navigation-action-grid{grid-template-columns:1fr}'),
+    'closed header/mobile presets and narrow builder groups render core CSS instead of package styles');
 $check(GlobalNavigationSchema::VERSION==='m42_global_navigation_builder_v1','m42 has stable append-only migration identity');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
 $check(($contract['revision']??null)===21&&end($contract['declared_migrations'])===GlobalNavigationSchema::VERSION,'signed database contract appends m42');
