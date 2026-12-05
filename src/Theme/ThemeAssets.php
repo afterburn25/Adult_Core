@@ -82,6 +82,25 @@ final class ThemeAssets
         return $package === null ? null : $this->readAsset($package, $key, true);
     }
 
+    /** @param list<string> $capabilities
+     * @return null|array{bytes:string,mime:string,width:int,height:int,sha256:string}
+     */
+    public function catalogPreviewAsset(string $id, string $variant, string $edition, array $capabilities): ?array
+    {
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $id) !== 1
+            || !in_array($variant, ['desktop', 'tablet', 'mobile', 'backgrounds_only'], true)) return null;
+        try {
+            $package = (new PackageStore($this->root))->previewableThemeGeneration($id, $edition, $capabilities);
+            if ($package === null) return null;
+            $reference = ThemePackageMetadata::previewReference($package['manifest'], $variant);
+            $bytes = $reference === null ? null : ($package['files'][$reference['path']] ?? null);
+            if (!is_string($bytes) || !hash_equals($reference['sha256'], hash('sha256', $bytes))) return null;
+            return ['bytes' => $bytes] + ThemeImagePolicy::inspect($bytes, 'background', $reference['path']);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function readCss(string $id): ?string
     {
         $cssPath = $this->root . '/storage/packages/themes/' . $id . '/payload/assets/theme.css';

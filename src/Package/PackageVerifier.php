@@ -93,6 +93,7 @@ final class PackageVerifier
             }
             ThemeCssPolicy::validate($files['assets/theme.css']);
             ThemePackageBlueprint::validatePackage($manifest, $files);
+            ThemePackageMetadata::validatePackage($manifest, $files);
         }
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
@@ -270,6 +271,7 @@ final class PackageVerifier
             }
             ThemeCssPolicy::validate($css);
             $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
+            ThemePackageMetadata::validatePackage($manifest, $files);
         }
         return ['manifest' => $manifest, 'blueprint' => $blueprint, 'files' => $files,
             'generation_id' => hash('sha256', $raw . "\0" . $sig)];

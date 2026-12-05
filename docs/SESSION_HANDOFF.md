@@ -1,3 +1,11 @@
+## Signed installed theme preview-image handoff — 2026-12-05
+
+Branch `feat/beta12-theme-preview-assets` starts from exact main `6d4d4d09b5d56eb4326ba6e0899b16a99af4c004`. It adds optional `theme_catalog.previews` references for four fixed viewports, binds each redundant digest to the signed file descriptor, rechecks decoded immutable bytes through `previewableThemeGeneration()`, and exposes only manager-authenticated private no-store GET/HEAD routes. The marketplace chooses desktop/tablet/mobile responsively and exposes a backgrounds-only inspection link. Legacy packages keep core miniatures.
+
+No bitmap or six-theme source-pack file is changed. Source packs remain unsigned publisher inputs; preview metadata cannot purchase, activate or publish anything and cannot reference private media or a URL. Run the Professional Theme, package, installed HTTP/Chromium, backup and release/upgrade distribution suites. Hosted exact-head qualification, independent review, authorized publisher signing, staging packaging and real hosting remain required; no gate is closed.
+
+---
+
 ## Explicit public catalog handoff — 2026-12-05
 
 `PublicCatalogSchema`, `PublicCatalogs`, the manager controller, route-bound exact-byte preview controller and core renderer add independently published Gallery/Video catalogs. Public state is closed to public copy/category/indicator/core action and approved image ID+digest; it never reads private content/media/member/commerce tables. Search/category/page are bounded, order is stable and no total is exposed. Video actions only enter the existing protected member shells. Run `php tests/public_catalog_tests.php`, disposable `php tests/mysql_public_catalogs.php`, installed package HTTP acceptance and the three-width section-art Chromium suite. This does not close real-host, provider, artwork, accessibility, security, packaging or commercial gates.

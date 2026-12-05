@@ -28,8 +28,10 @@ final class ThemePreviewController
             return;
         }
         $assetRoute = preg_match('#^/admin/theme-preview-asset/([a-z][a-z0-9_-]{1,95})$#D', $path, $assetMatch) === 1;
-        if (($assetRoute && !in_array($method, ['GET', 'HEAD'], true)) || (!$assetRoute && $method !== 'GET')) {
-            header('Allow: ' . ($assetRoute ? 'GET, HEAD' : 'GET'));
+        $catalogAssetRoute = preg_match('#^/admin/theme-preview-image/(desktop|tablet|mobile|backgrounds-only)$#D', $path, $catalogAssetMatch) === 1;
+        $binaryRoute = $assetRoute || $catalogAssetRoute;
+        if (($binaryRoute && !in_array($method, ['GET', 'HEAD'], true)) || (!$binaryRoute && $method !== 'GET')) {
+            header('Allow: ' . ($binaryRoute ? 'GET, HEAD' : 'GET'));
             $this->error(405, 'Theme preview is read-only.');
             return;
         }
@@ -68,6 +70,16 @@ final class ThemePreviewController
             }
             $capabilities = (new HostInspector($this->root))->inspect($_SERVER['DOCUMENT_ROOT'] ?? null)['capabilities'];
             $assets = new ThemeAssets($this->root);
+            if ($catalogAssetRoute) {
+                $variant = str_replace('-', '_', $catalogAssetMatch[1]);
+                $asset = $assets->catalogPreviewAsset($id, $variant, $edition, $capabilities);
+                if ($asset === null) {
+                    $this->error(404, 'The signed theme preview image is unavailable or failed integrity verification.');
+                    return;
+                }
+                ThemeAssetController::serve($asset, $method, true);
+                return;
+            }
             if ($assetRoute) {
                 $asset = $assets->previewAsset($id, $assetMatch[1], $edition, $capabilities);
                 if ($asset === null) {

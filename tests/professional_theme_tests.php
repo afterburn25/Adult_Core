@@ -174,6 +174,7 @@ $verifiedMarket = $market;
 $verifiedMarket[0]['customizable'] = true;
 $verifiedMarket[0]['creator_slot_count'] = 4;
 $verifiedMarket[0]['edition'] = 'lite';
+$verifiedMarket[0]['preview_images'] = true;
 $verifiedHtml = $render->invoke(null, $verifiedMarket);
 $check(str_contains($verifiedHtml, 'Verified installed generation')
     && str_contains($verifiedHtml, 'Preview with creator cutouts')
@@ -181,6 +182,12 @@ $check(str_contains($verifiedHtml, 'Verified installed generation')
     && str_contains($verifiedHtml, 'Replace Creator Images')
     && str_contains($verifiedHtml, '/admin/design/theme-slots/creator-wizard?theme='),
     'verified marketplace state exposes bounded preview and five-step creator-image actions');
+$check(str_contains($verifiedHtml, '/admin/theme-preview-image/desktop?id=midnight-luxury')
+    && str_contains($verifiedHtml, '/admin/theme-preview-image/tablet?id=midnight-luxury')
+    && str_contains($verifiedHtml, '/admin/theme-preview-image/mobile?id=midnight-luxury')
+    && str_contains($verifiedHtml, '/admin/theme-preview-image/backgrounds-only?id=midnight-luxury')
+    && str_contains($verifiedHtml, 'Responsive installed preview of Midnight Luxury'),
+    'verified marketplace renders only fixed authenticated responsive preview routes');
 $check(str_contains($html, 'Saved Design Studio text, layouts, navigation, palettes and private assets remain'),
     'marketplace explains saved customization preservation');
 
@@ -194,6 +201,27 @@ $valid = [
     ],
 ];
 $check(ThemePackageMetadata::fromManifest($valid)['access'] === 'free', 'valid signed metadata accepted');
+$previewManifest = $valid;
+$previewManifest['theme_catalog']['previews'] = [];
+foreach (['desktop','tablet','mobile','backgrounds_only'] as $variant) {
+    $previewManifest['theme_catalog']['previews'][$variant] = [
+        'path' => 'assets/previews/' . str_replace('_', '-', $variant) . '.png',
+        'sha256' => hash('sha256', $variant),
+    ];
+}
+$previewMetadata = ThemePackageMetadata::fromManifest($previewManifest);
+$check(count($previewMetadata['previews'] ?? []) === 4
+    && ThemePackageMetadata::previewReference($previewManifest, 'desktop')['path'] === 'assets/previews/desktop.png',
+    'signed catalog metadata accepts four fixed local preview variants');
+$invalidPreview = $previewManifest;
+$invalidPreview['theme_catalog']['previews']['desktop']['path'] = 'https://example.test/preview.png';
+$refuse(static fn() => ThemePackageMetadata::fromManifest($invalidPreview), 'remote marketplace preview refused');
+$invalidPreview = $previewManifest;
+$invalidPreview['theme_catalog']['previews']['tablet'] = $invalidPreview['theme_catalog']['previews']['desktop'];
+$refuse(static fn() => ThemePackageMetadata::fromManifest($invalidPreview), 'duplicate marketplace preview path refused');
+$invalidPreview = $previewManifest;
+unset($invalidPreview['theme_catalog']['previews']['mobile']);
+$refuse(static fn() => ThemePackageMetadata::fromManifest($invalidPreview), 'incomplete marketplace preview set refused');
 $reordered = $valid;
 $reordered['theme_catalog'] = [
     'features' => ['First bounded feature', 'Second bounded feature'],
