@@ -1,20 +1,39 @@
 {
-  "id": "neon-nights",
-  "name": "Neon After Hours",
-  "type": "theme",
-  "publisher": "adult-core-studio",
-  "version": "1.1.0",
-  "minimum_core_version": "0.8.6",
-  "editions": ["lite", "pro"],
-  "required_capabilities": ["fileinfo", "image_normalization"],
-  "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
-  "theme_catalog": {
-    "description": "Purple, magenta, neon pink and electric blue frame a high-energy after-hours club stage.",
-    "access": "free",
-    "desktop_layout": "neon-stage",
-    "mobile_layout": "stacked-stage",
-    "palette": ["#090516", "#27104A", "#FF24B8", "#35C9FF"],
-    "features": ["Centered club stage", "Electric neon glow", "Compact mobile actions"]
-  }
+    "id": "neon-nights",
+    "name": "Neon After Hours",
+    "type": "theme",
+    "publisher": "adult-core-studio",
+    "version": "1.2.0",
+    "minimum_core_version": "0.8.6",
+    "editions": [
+        "lite",
+        "pro"
+    ],
+    "required_capabilities": [
+        "fileinfo",
+        "image_normalization"
+    ],
+    "dependencies": [],
+    "theme_blueprint": {
+        "schema": "theme-blueprint-v2",
+        "path": "theme.json",
+        "asset_mode": "packaged"
+    },
+    "theme_catalog": {
+        "description": "Purple, magenta, neon pink and electric blue frame a high-energy after-hours club stage.",
+        "access": "free",
+        "desktop_layout": "neon-stage",
+        "mobile_layout": "stacked-stage",
+        "palette": [
+            "#090516",
+            "#27104A",
+            "#FF24B8",
+            "#35C9FF"
+        ],
+        "features": [
+            "Centered club stage",
+            "Electric neon glow",
+            "Compact mobile actions"
+        ]
+    }
 }

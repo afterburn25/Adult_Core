@@ -1,3 +1,9 @@
+## Current beta.12 six Theme Blueprint v2 publisher-source boundary — 2026-12-05
+
+The six stable Professional Theme source directories declare version `1.2.0` v2 compositions while retaining the exact existing people-free background and transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
+
+---
+
 ## Current beta.12 five-step creator-image batch wizard boundary — 2026-12-05
 
 The installed `/admin/design/theme-slots/creator-wizard` flow may upload at most eight transparent PNG/WebP images through DesignImages, assign only freshly verified blueprint creator roles consumed by `ThemePublicPresentation`, adjust bounded desktop/tablet/mobile values, preview, and save one optimistic private draft only at final confirmation. Keep its session state short-lived, admin-bound and inert; recheck signed generation and local bytes on every request. Preview demos must be stripped, backgrounds and package bytes must pass through unchanged, and no wizard action may activate, publish, delete bytes or change pages. Steps 1–4 must not write m40. Preserve installed MySQL/MariaDB/HTTP/Chromium/package/upgrade evidence. All ten gates remain open.

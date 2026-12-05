@@ -225,7 +225,7 @@ try {
                 &&facts.cards&&facts.hero&&facts.blueprint===input.theme+'-home-v'+input.blueprintVersion
                 &&facts.schema==='v'+input.blueprintVersion
                 &&(input.blueprintVersion===2
-                    ? facts.profile==='showcase'&&facts.v2sections.join(',')==='hero,owner-content,highlights'
+                    ? facts.profile===input.profile&&facts.v2sections.join(',')===input.sections.join(',')
                     : facts.profile===null&&facts.v2sections.length===0),
                 width+'px '+input.theme+' core-owned component identity');
             const expectedCutouts=input.cutoutState==='replacement'?1:0;

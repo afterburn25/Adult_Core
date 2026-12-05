@@ -1,8 +1,10 @@
 ## Beta.12 Theme Blueprint v2 handoff — 2026-12-05
 
+Branch `feat/beta12-signed-theme-packages` layers on the v2 contract and converts the six publisher source directories to version `1.2.0`. Every public page now carries a theme-specific profile and ordered fixed core components while the exact background/cutout PNG hashes remain unchanged. Sign-in and member-dashboard declarations remain protected and sectionless. The directories are not signed artifacts: an authorized offline publisher key must produce and distribute the installable ZIPs before they can be described as downloadable signed packages.
+
 Branch `feat/beta12-theme-blueprint-v2` starts from merged main `4d02d1ac8e320b79760b1b99e8e6668d9979b529`. It adds an optional signed v2 document with strict per-page profiles and bounded ordered core components while retaining the v1 admission and renderer path. Public marketing/legal pages may use the canonical v2 projection; sign-in/member declarations remain sectionless and protected. Unknown fields/components/variants/tokens/actions/asset keys fail closed, and package PHP/JS/HTML/CSS/URLs/prices/private media are not representable.
 
-The HTTP fixture signs one v2 archive, proves a correctly signed unknown component is rejected, installs the valid package and captures desktop/tablet/mobile Chromium; the other installed fixtures remain v1 regression. Release and upgrade inventories include the new runtime class and schema guide. The six publisher packs are not converted by this milestone. Hosted exact-head Actions, review, real hosting, independent accessibility/security and beta.12 staging packaging remain required; no gate is closed.
+The HTTP fixture signs v2 archives, proves a correctly signed unknown component is rejected, installs the valid package and captures desktop/tablet/mobile Chromium; separate installed fixtures retain v1 regression. Release and upgrade inventories include the new runtime class and schema guide. Hosted exact-head Actions, review, authorized publisher signing, real hosting, independent accessibility/security and beta.12 staging packaging remain required; no gate is closed.
 
 ---
 

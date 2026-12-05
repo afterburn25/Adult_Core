@@ -1,20 +1,39 @@
 {
-  "id": "midnight-luxury",
-  "name": "Midnight Temptation",
-  "type": "theme",
-  "publisher": "adult-core-studio",
-  "version": "1.1.0",
-  "minimum_core_version": "0.8.6",
-  "editions": ["lite", "pro"],
-  "required_capabilities": ["fileinfo", "image_normalization"],
-  "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
-  "theme_catalog": {
-    "description": "Luxury black, champagne gold and deep velvet red with an intimate VIP editorial presentation.",
-    "access": "premium",
-    "desktop_layout": "editorial-split",
-    "mobile_layout": "stacked-editorial",
-    "palette": ["#070609", "#42121D", "#D8B56A", "#F7EEDC"],
-    "features": ["VIP editorial hero", "Champagne call to action", "Velvet-red atmosphere"]
-  }
+    "id": "midnight-luxury",
+    "name": "Midnight Temptation",
+    "type": "theme",
+    "publisher": "adult-core-studio",
+    "version": "1.2.0",
+    "minimum_core_version": "0.8.6",
+    "editions": [
+        "lite",
+        "pro"
+    ],
+    "required_capabilities": [
+        "fileinfo",
+        "image_normalization"
+    ],
+    "dependencies": [],
+    "theme_blueprint": {
+        "schema": "theme-blueprint-v2",
+        "path": "theme.json",
+        "asset_mode": "packaged"
+    },
+    "theme_catalog": {
+        "description": "Luxury black, champagne gold and deep velvet red with an intimate VIP editorial presentation.",
+        "access": "premium",
+        "desktop_layout": "editorial-split",
+        "mobile_layout": "stacked-editorial",
+        "palette": [
+            "#070609",
+            "#42121D",
+            "#D8B56A",
+            "#F7EEDC"
+        ],
+        "features": [
+            "VIP editorial hero",
+            "Champagne call to action",
+            "Velvet-red atmosphere"
+        ]
+    }
 }

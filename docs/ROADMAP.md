@@ -1,8 +1,8 @@
 ## Beta.12 signed Theme Blueprint v2 — development
 
-The next signed data-only format adds bounded per-page profiles and ordered fixed core components for Home, Galleries, Videos, About, Updates, Membership, Contact and legal/safety aliases. Version 1 remains valid. Package code, templates, arbitrary CSS, remote URLs, prices and private-media URLs stay outside the format; protected credential/member pages remain sectionless core shells and preview demo cutouts never become public defaults.
+The signed data-only format adds bounded per-page profiles and ordered fixed core components for Home, Galleries, Videos, About, Updates, Membership, Contact and legal/safety aliases. All six repository publisher source packs now use distinct version `1.2.0` v2 compositions while Version 1 remains valid. Package code, templates, arbitrary CSS, remote URLs, prices and private-media URLs stay outside the format; protected credential/member pages remain sectionless core shells and preview demo cutouts never become public defaults.
 
-Remaining work includes separately reviewed v2 conversions of the six publisher packages, authorized live content/offer integration, owner-approved copy and pricing, independent accessibility/security/cross-browser review, signed beta.12 archives and real Lite cPanel/Pro VPS acceptance. All ten commercial gates remain open.
+Remaining work includes authorized offline publisher signing and distribution of the six source packs, installed update/rollback qualification, live content/offer integration, owner-approved copy and pricing, independent accessibility/security/cross-browser review, signed beta.12 archives and real Lite cPanel/Pro VPS acceptance. All ten commercial gates remain open.
 
 ---
 
