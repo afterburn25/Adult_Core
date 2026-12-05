@@ -8,6 +8,7 @@
   "editions": ["lite", "pro"],
   "required_capabilities": [],
   "dependencies": [],
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
   "theme_catalog": {
     "description": "Minimal black-and-white gallery system with crisp rules, restrained type and wide whitespace.",
     "access": "free",

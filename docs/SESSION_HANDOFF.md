@@ -1,3 +1,11 @@
+## Beta.12 Professional Theme blueprint-contract handoff — 2026-12-04
+
+Branch `feat/beta12-theme-blueprint-contract` starts from exact merged main `a5bd97133bf9170d9521b53295ec6be83a21d586`. It adds `ThemePackageBlueprint`, explicit manifest opt-in and archive/installed-generation revalidation for a strict data-only `payload/theme.json`. The contract fixes ten page IDs and eleven typed image-slot roles, including distinct plural background collections and singular banner slots, with bounded responsive transforms, z-order and effect enums. Unknown keys, executable/template fields, routes, remote URLs, traversal, missing signed references and type/role confusion fail closed. Legacy CSS-only theme packages remain unchanged when they do not opt in.
+
+The six Professional Theme source manifests opt into a restricted `contract-only-empty` mode. Their null/empty assets are schema scaffolding only and must not be described as working visual themes. No m40 persistence, public asset serving, artwork, editor, signing key, package, deployment or release was added. Focused blueprint/catalog checks pass locally; the full pre-edit suite stops before assertions because this Windows process cannot create the required symlink fixture. The default PHP has no enabled OpenSSL/ZIP, and enabling its bundled DLLs reaches the existing Windows Phar-path refusal, so the signed-package/distribution suites require the accepted Linux PHP 8.3 toolchain before integration. All ten commercial gates remain open.
+
+---
+
 ## Beta.12 private on-site notification handoff — 2026-12-04
 
 Branch `feat/beta12-member-notifications` follows merged m37/m38 and preserved-upgrade acceptance at exact main `668b3782b04ee98466165644522ec46636c0a130`. It appends `m39_member_onsite_notifications_v1`, adds a default-off optimistic member preference, records publication/restoration events in the existing moderation transaction and exposes only currently entitled titles through `/members/notifications`. Enabling starts after existing events. Mark-all-read advances through all current events, including inaccessible ones, to prevent a later entitlement change from reviving old activity. The feature is strictly on-site and adds no email, push, provider or public-feed path.

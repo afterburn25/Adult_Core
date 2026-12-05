@@ -6,6 +6,7 @@ namespace AdultCore\Package;
 
 use AdultCore\Module\ModuleCompatibility;
 use AdultCore\Theme\ThemePackageMetadata;
+use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemeCssPolicy;
 use JsonException;
 use PharData;
@@ -91,6 +92,7 @@ final class PackageVerifier
                 throw new RuntimeException('Theme package lacks its signed CSS entrypoint.');
             }
             ThemeCssPolicy::validate($files['assets/theme.css']);
+            ThemePackageBlueprint::validatePackage($manifest, $files);
         }
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
     }
@@ -160,6 +162,10 @@ final class PackageVerifier
         AdminInfoExtension::declared($data);
         ProGuestPackage::declared($data);
         ThemePackageMetadata::fromManifest($data);
+        $blueprint = ThemePackageBlueprint::declaration($data);
+        if ($blueprint !== null && !isset($paths[ThemePackageBlueprint::PATH])) {
+            throw new RuntimeException('Declared signed theme blueprint is absent from the file manifest.');
+        }
         // No user-uploaded key can implicitly become trusted; administrators provision
         // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
         $keyFile = $this->trustedPublisherDir . '/' . $data['publisher'] . '.pem';
@@ -222,6 +228,18 @@ final class PackageVerifier
                 throw new RuntimeException('Installed theme CSS is unreadable.');
             }
             ThemeCssPolicy::validate($css);
+            $files = [];
+            foreach ($manifest['files'] as $file) {
+                $files[$file['path']] = '';
+            }
+            if (array_key_exists(ThemePackageBlueprint::PATH, $files)) {
+                $blueprint = file_get_contents($directory . '/payload/' . ThemePackageBlueprint::PATH);
+                if (!is_string($blueprint)) {
+                    throw new RuntimeException('Installed theme blueprint is unreadable.');
+                }
+                $files[ThemePackageBlueprint::PATH] = $blueprint;
+            }
+            ThemePackageBlueprint::validatePackage($manifest, $files);
         }
         return $manifest;
     }

@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Theme\ProfessionalThemeCatalog;
 use AdultCore\Theme\ThemePackageMetadata;
+use AdultCore\Theme\ThemePackageBlueprint;
 use AdultCore\Theme\ThemeCssPolicy;
 use AdultCore\Http\AdminController;
 
@@ -32,6 +33,11 @@ $digests = [];
 foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $manifest = json_decode((string)file_get_contents($root . '/themes/' . $id . '/manifest.json'), true, 16, JSON_THROW_ON_ERROR);
     $metadata = ThemePackageMetadata::fromManifest($manifest);
+    $blueprintBytes = file_get_contents($root . '/themes/' . $id . '/payload/theme.json');
+    $blueprint = is_string($blueprintBytes) ? ThemePackageBlueprint::decode($blueprintBytes, $manifest, [
+        'theme.json' => $blueprintBytes,
+        'assets/theme.css' => (string)file_get_contents($root . '/themes/' . $id . '/payload/assets/theme.css'),
+    ]) : null;
     $css = ProfessionalThemeCatalog::previewCss($root, $id);
     $sourcePackCss = file_get_contents($root . '/themes/' . $id . '/payload/assets/theme.css');
     $check(is_array($metadata)
@@ -41,7 +47,12 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && $manifest['editions'] === $catalog['editions']
         && $metadata == array_intersect_key($catalog, array_flip([
             'description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features',
-        ])), $id . ' source manifest matches catalog');
+        ]))
+        && ($manifest['theme_blueprint']['asset_mode'] ?? null) === 'contract-only-empty'
+        && is_array($blueprint)
+        && array_column($blueprint['pages'], 'id') === array_keys(ThemePackageBlueprint::REQUIRED_PAGES)
+        && array_column($blueprint['slots'], 'role') === array_keys(ThemePackageBlueprint::REQUIRED_SLOTS),
+        $id . ' source manifest and data-only blueprint match the strict catalog contract');
     $check(is_string($css) && is_string($sourcePackCss) && hash_equals($sourcePackCss, $css)
         && strlen($css) > 500
         && !preg_match('/(?:@import|url\s*\(|javascript:|expression\s*\()/i', $css),
@@ -49,6 +60,9 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $digests[] = hash('sha256', (string)$css);
 }
 $check(count(array_unique($digests)) === 6, 'all six CSS directions are genuinely distinct');
+$check(count(ThemePackageBlueprint::REQUIRED_PAGES) === 10
+    && count(ThemePackageBlueprint::REQUIRED_SLOTS) === 11,
+    'blueprint contract pins the complete page and union image-slot vocabularies');
 $check(ProfessionalThemeCatalog::previewCss($root, '../midnight-luxury') === null,
     'catalog preview refuses path traversal');
 
@@ -110,5 +124,74 @@ $refuse(static fn() => ThemeCssPolicy::validate('div{width:expression(alert(1))}
     'theme CSS refuses legacy executable expressions');
 ThemeCssPolicy::validate('.site-frame{background:#050a0c;color:#f7f1e7}');
 $check(true, 'bounded local CSS declarations accepted');
+
+$sourceManifest = json_decode((string)file_get_contents($root . '/themes/midnight-luxury/manifest.json'), true, 16, JSON_THROW_ON_ERROR);
+$sourceBlueprint = json_decode((string)file_get_contents($root . '/themes/midnight-luxury/payload/theme.json'), true, 32, JSON_THROW_ON_ERROR);
+$sourceFiles = ['theme.json' => '', 'assets/theme.css' => '.theme{color:white}'];
+$decodeMutation = static function (array $value, array $manifest = []) use ($sourceManifest, $sourceFiles): void {
+    $bytes = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    ThemePackageBlueprint::decode($bytes, $manifest === [] ? $sourceManifest : $manifest,
+        ['theme.json' => $bytes] + $sourceFiles);
+};
+$invalidBlueprint = $sourceBlueprint;
+$invalidBlueprint['template_html'] = '<script>alert(1)</script>';
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint refuses executable or unknown top-level fields');
+$invalidBlueprint = $sourceBlueprint;
+array_pop($invalidBlueprint['pages']);
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint refuses a missing required legal and safety page');
+$invalidBlueprint = $sourceBlueprint;
+$invalidBlueprint['pages'][0]['layout'] = 'uploaded-template';
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint refuses unknown layout enums');
+$invalidBlueprint = $sourceBlueprint;
+$invalidBlueprint['slots'][1]['type'] = 'background';
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint refuses role and slot-type confusion');
+$invalidBlueprint = $sourceBlueprint;
+$invalidBlueprint['slots'][0]['asset'] = 'https://tracker.test/hero.jpg';
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint refuses remote asset URLs');
+$invalidBlueprint = $sourceBlueprint;
+$invalidBlueprint['slots'][1]['responsive']['mobile']['scale'] = 301;
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint bounds per-breakpoint transforms');
+$invalidBlueprint = $sourceBlueprint;
+$invalidBlueprint['slots'][1]['role'] = 'hero_background';
+$refuse(static fn() => $decodeMutation($invalidBlueprint), 'blueprint refuses duplicate or unstable slot roles');
+$foreignManifest = $sourceManifest;
+$foreignManifest['id'] = 'third-party-theme';
+$foreignManifest['publisher'] = 'third-party';
+$refuse(static fn() => ThemePackageBlueprint::declaration($foreignManifest),
+    'asset-empty contract-only exception is restricted to the six release-bound source packs');
+$nullDeclaration = $sourceManifest;
+$nullDeclaration['theme_blueprint'] = null;
+$refuse(static fn() => ThemePackageBlueprint::declaration($nullDeclaration),
+    'explicit null cannot impersonate an absent legacy blueprint declaration');
+$packagedManifest = $sourceManifest;
+$packagedManifest['id'] = 'packaged-theme';
+$packagedManifest['publisher'] = 'example-author';
+$packagedManifest['theme_blueprint']['asset_mode'] = 'packaged';
+$packagedBlueprint = $sourceBlueprint;
+$packagedFiles = ['theme.json' => '', 'assets/theme.css' => '.theme{color:white}'];
+foreach ($packagedBlueprint['slots'] as &$slot) {
+    if (in_array($slot['role'], ['section_backgrounds', 'gallery_preview_backgrounds', 'membership_banner_backgrounds'], true)) {
+        $slot['assets'] = ['assets/' . $slot['role'] . '.webp'];
+        $packagedFiles[$slot['assets'][0]] = 'fixture';
+    } elseif (in_array($slot['role'], ['hero_background', 'gallery_banner_background', 'membership_banner_background'], true)) {
+        $slot['asset'] = 'assets/' . $slot['role'] . '.jpg';
+        $packagedFiles[$slot['asset']] = 'fixture';
+    }
+}
+unset($slot);
+$packagedBytes = json_encode($packagedBlueprint, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$packagedFiles['theme.json'] = $packagedBytes;
+$check(ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $packagedFiles)['schema']
+    === ThemePackageBlueprint::SCHEMA, 'packaged mode accepts only complete signed local background references');
+$unsignedFiles = $packagedFiles;
+unset($unsignedFiles['assets/hero_background.jpg']);
+$refuse(static fn() => ThemePackageBlueprint::decode($packagedBytes, $packagedManifest, $unsignedFiles),
+    'packaged mode refuses an asset absent from the signed file inventory');
+$badCutout = $packagedBlueprint;
+$badCutout['slots'][1]['asset'] = 'assets/not-transparent.jpg';
+$badCutoutBytes = json_encode($badCutout, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$refuse(static fn() => ThemePackageBlueprint::decode($badCutoutBytes, $packagedManifest,
+    ['theme.json' => $badCutoutBytes, 'assets/not-transparent.jpg' => 'fixture'] + $packagedFiles),
+    'creator cutout slots refuse non-PNG/WebP asset types');
 
 echo "Passed {$checks} professional theme catalog checks.\n";

@@ -1,3 +1,9 @@
+## Gate 8 signed theme blueprint contract implemented; functional theme acceptance absent — 2026-12-04
+
+Explicitly opted-in publisher-signed themes can now bind a strict inert `payload/theme.json` contract, and both package admission and installed-generation checks refuse altered, undeclared, executable-shaped, remote or structurally invalid blueprint data. The six repository source packs contain asset-empty contract scaffolds only. No theme artwork, public image delivery, page renderer, editor persistence/UI, installed browser screenshots, signed package, real Lite/Pro host or independent accessibility/security acceptance exists from this increment. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Beta.10 content operations catalog implemented; acceptance absent — 2026-12-04
 
 Authorized staff now have a bounded GET-only content library for private title search and lifecycle/review/media/source organization, with generic media, latest-scan, performer, safety, creator-presentation and video-processing state. The projection excludes storage/input/output keys, provider references, evidence documents, paths, credentials, manifests and bytes; every decision remains in the existing guarded moderation services. Categories/tags, collections, scheduling and bulk metadata mutation remain unimplemented. Disposable MySQL/MariaDB and Chromium acceptance is not real Lite cPanel/Pro VPS, provider, accessibility/security or independent acceptance. Gate 5, Gate 6, Gate 8 and all ten commercial gates remain OPEN.

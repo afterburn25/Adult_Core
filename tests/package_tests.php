@@ -86,6 +86,7 @@ openssl_pkey_export($key, $privateKey);
 $publicKey = openssl_pkey_get_details($key)['key'];
 $keyPath = $root . '/config/trusted-publishers/example-author.pem';
 file_put_contents($keyPath, $publicKey);
+file_put_contents($root . '/config/trusted-publishers/adult-core-studio.pem', $publicKey);
 $fixtureDir = $root . '/fixtures';
 mkdir($fixtureDir, 0700);
 $verifier = new PackageVerifier($root . '/config/trusted-publishers');
@@ -977,6 +978,50 @@ try {
     verifyPackageTest('Signed theme metadata survives verification into installed catalog',
         count($listedTheme)===1&&($listedTheme[0]['theme_catalog']['desktop_layout']??null)==='editorial-split'
         &&($listedTheme[0]['theme_catalog']['access']??null)==='premium');
+    $blueprintManifest=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/manifest.json'),true,16,JSON_THROW_ON_ERROR);
+    $blueprintManifest['minimum_core_version']='0.1.0';
+    $blueprintZip=$fixtureDir.'/midnight-luxury-blueprint.zip';
+    $blueprintBytes=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/theme.json');
+    packageFixture($blueprintZip,$blueprintManifest,[
+        'assets/theme.css'=>(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/theme.css'),
+        'theme.json'=>$blueprintBytes,
+    ],$privateKey);
+    $store->install($blueprintZip,'lite',$caps);
+    verifyPackageTest('Explicit signed theme blueprint passes archive and installed-generation verification',
+        $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v1'
+        &&$verifier->verifyInstalled($root.'/storage/packages/themes/midnight-luxury')['id']==='midnight-luxury'
+        &&$store->isPreviewableTheme('midnight-luxury','lite',$caps));
+    $tamperedInstalledBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
+    $tamperedInstalledBlueprint['slots'][1]['responsive']['mobile']['scale']=301;
+    file_put_contents($root.'/storage/packages/themes/midnight-luxury/payload/theme.json',
+        json_encode($tamperedInstalledBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
+    verifyPackageTest('Runtime package recheck refuses a changed signed blueprint generation',
+        !$store->isPreviewableTheme('midnight-luxury','lite',$caps));
+    $undeclaredBlueprintManifest=manifestFixture('undeclared-blueprint-theme','theme');
+    $undeclaredBlueprintZip=$fixtureDir.'/undeclared-blueprint-theme.zip';
+    packageFixture($undeclaredBlueprintZip,$undeclaredBlueprintManifest,[
+        'assets/theme.css'=>'.theme{color:white}','theme.json'=>$blueprintBytes,
+    ],$privateKey);
+    expectRefusal('Theme blueprint bytes without an explicit signed opt-in are rejected',
+        fn()=> $verifier->inspect($undeclaredBlueprintZip));
+    $missingBlueprintManifest=$themeManifest;
+    $missingBlueprintManifest['id']='missing-blueprint-theme';
+    $missingBlueprintManifest['theme_blueprint']=[
+        'schema'=>'theme-blueprint-v1','path'=>'theme.json','asset_mode'=>'packaged',
+    ];
+    $missingBlueprintZip=$fixtureDir.'/missing-blueprint-theme.zip';
+    packageFixture($missingBlueprintZip,$missingBlueprintManifest,['assets/theme.css'=>'.theme{color:white}'],$privateKey);
+    expectRefusal('Signed blueprint declaration without theme.json is rejected before install',
+        fn()=> $verifier->inspect($missingBlueprintZip));
+    $invalidBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
+    $invalidBlueprint['slots'][1]['responsive']['mobile']['scale']=301;
+    $invalidBlueprintZip=$fixtureDir.'/invalid-signed-blueprint.zip';
+    packageFixture($invalidBlueprintZip,$blueprintManifest,[
+        'assets/theme.css'=>'.theme{color:white}',
+        'theme.json'=>json_encode($invalidBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+    ],$privateKey);
+    expectRefusal('Authentically signed but structurally invalid blueprint is rejected by package admission',
+        fn()=> $verifier->inspect($invalidBlueprintZip));
     $reorderedThemeManifest=$themeManifest;
     $reorderedThemeManifest['id']='reordered-theme-metadata';
     $reorderedThemeManifest['theme_catalog']=[
