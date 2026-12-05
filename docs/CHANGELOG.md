@@ -1,3 +1,12 @@
+## Unreleased — complete installed Professional Theme screenshot matrix
+
+- Expanded the disposable installed Chromium artifact to capture Galleries, Videos, About, Updates, Membership and Contact for every Professional Theme at desktop, intermediate, tablet and mobile widths.
+- Retained About and Contact publication only through the six-theme matrix, then restored both pages to private draft with the existing teardown flow.
+- Kept exact signed section-art/global-layer assertions active during capture and retained separate demo, removed-cutout, replacement, sign-in and authenticated-dashboard screenshots.
+- About screenshots cover the explicitly published replacement where present and the valid no-cutout fallback for the remaining themes. This remains synthetic hosted evidence, not real cPanel/VPS acceptance or a commercial-gate closure.
+
+---
+
 ## Unreleased — separated Professional Theme artwork topology
 
 - Added five closed optional Theme Blueprint v2 artwork roles for decorative, lighting, texture, decoration and section-transition layers while retaining the original eleven required roles and exact v1 behavior.

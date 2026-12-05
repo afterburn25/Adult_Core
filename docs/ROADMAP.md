@@ -56,6 +56,8 @@ Required remaining acceptance: exact-head hosted Linux suites; disposable MySQL 
 
 All six stable Professional Theme IDs now select core-owned, bounded composition catalogs across Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety routes. Each has a distinct navigation, hero, content-card, membership, footer, typography and responsive treatment while retaining the signed environment when no creator cutout is published. The protected sign-in/member renderer accepts only an allowlisted core identity after active-generation verification. Package data cannot introduce credential markup/artwork, templates, CSS, prices or private-media URLs, and demo cutouts remain preview-only.
 
+The installed browser artifact now targets a complete per-theme page matrix for Galleries, Videos, About, Updates, Membership and Contact at desktop, intermediate, tablet and mobile widths, without disabling the exact signed-layer and public-data assertions. Hosted exact-head qualification and artifact inventory are still required before this evidence is accepted.
+
 Remaining theme work includes live gallery/video/update/offer integrations using authorized records, owner-approved commercial copy and pricing, independent accessibility/security/cross-browser review, signed distribution packages, beta.12 install/upgrade archives and real Lite/Pro host acceptance. The existing beta.1 staging release is unchanged and all ten commercial gates remain open.
 
 ---

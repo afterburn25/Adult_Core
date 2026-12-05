@@ -509,7 +509,8 @@ try{
                     label+' '+route.path+' responsive accessible public catalog geometry '+JSON.stringify(facts.catalogGeometry));
             }else check(facts.catalogCount===0,label+' '+route.path+' catalog data stays route-scoped');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
-            if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/membership','/p/privacy'].includes(route.path)){
+            if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/videos','/p/about','/p/updates',
+                '/p/membership','/p/contact','/p/privacy'].includes(route.path)){
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
