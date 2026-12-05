@@ -625,6 +625,9 @@ try {
                     &&isolation.without.cutout&&!isolation.without.background&&isolation.without.pressed==='true'
                     &&!isolation.restored.cutout&&!isolation.restored.background,
                     'Preview without cutouts hides only replaceable creator art '+JSON.stringify(isolation));
+                await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument
+                    ?.querySelector('[data-theme-canvas-handle="move"]')!==null`),
+                    'Restored selected creator layer did not recreate its move handle');
                 const canvasDrag=await evaluate(`(()=>{
                     const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
                     const handle=doc?.querySelector('[data-theme-canvas-handle="move"]');
