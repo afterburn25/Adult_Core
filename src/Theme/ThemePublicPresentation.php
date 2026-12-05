@@ -273,34 +273,26 @@ final class ThemePublicPresentation
             $publishedAssignments = is_array($customization['slots'][$role] ?? null)
                 ? $customization['slots'][$role] : [];
             $resolved = [];
-            foreach ($publishedAssignments as $slotIndex => $assignment) {
-                if (!is_array($assignment)) continue;
-                $source = $assignment['source'] ?? null;
-                if (!is_array($source)) continue;
-                if (($source['kind'] ?? null) === 'design' && is_int($source['asset_id'] ?? null)
-                    && $designAsset($source['asset_id'])) {
-                    $resolved[] = self::assignment($role, $slot, $assignment,
-                        ['kind' => 'design', 'asset_id' => $source['asset_id']], (int)$slotIndex);
-                } elseif (($source['kind'] ?? null) === 'package' && is_string($source['asset'] ?? null)) {
-                    $key = self::packageKey($role, $source['asset'], $catalog, $privatePreview, $includeDemoCutouts);
-                    if ($key !== null) $resolved[] = self::assignment($role, $slot, $assignment,
-                        ['kind' => 'package', 'logical_key' => $key], (int)$slotIndex);
+            $defaultKeys=(!$isV2||!in_array($role,$v2GlobalRoles,true)||$privatePreview)
+                ?self::defaultPackageKeys($role,$catalog,$privatePreview,$includeDemoCutouts):[];
+            $positions=max(count($defaultKeys),count($publishedAssignments));
+            for ($slotIndex=0;$slotIndex<$positions;++$slotIndex) {
+                $assignment=is_array($publishedAssignments[$slotIndex]??null)?$publishedAssignments[$slotIndex]:null;
+                $source=is_array($assignment['source']??null)?$assignment['source']:[];$item=null;
+                if (($source['kind']??null)==='design'&&is_int($source['asset_id']??null)
+                    &&$designAsset($source['asset_id'])) {
+                    $item=self::assignment($role,$slot,$assignment,
+                        ['kind'=>'design','asset_id'=>$source['asset_id']],$slotIndex);
+                } elseif (($source['kind']??null)==='package'&&is_string($source['asset']??null)) {
+                    $key=self::packageKey($role,$source['asset'],$catalog,$privatePreview,$includeDemoCutouts,
+                        $defaultKeys[$slotIndex]??null);
+                    if ($key!==null) $item=self::assignment($role,$slot,$assignment,
+                        ['kind'=>'package','logical_key'=>$key],$slotIndex);
                 }
-            }
-            if ($resolved === [] && !in_array($role, $v2GlobalRoles, true)) {
-                $defaultIndex=0;
-                foreach (self::defaultPackageKeys($role, $catalog, $privatePreview, $includeDemoCutouts) as $key) {
-                    $resolved[] = self::assignment($role, $slot, null,
-                        ['kind' => 'package', 'logical_key' => $key], $defaultIndex++);
-                    if (($slot['cardinality'] ?? null) === 'single') break;
-                }
-            }
-            if ($resolved === [] && $privatePreview && in_array($role, $v2GlobalRoles, true)) {
-                foreach (self::defaultPackageKeys($role, $catalog, true, $includeDemoCutouts) as $key) {
-                    $resolved[] = self::assignment($role, $slot, null,
-                        ['kind' => 'package', 'logical_key' => $key], 0);
-                    break;
-                }
+                if ($item===null&&isset($defaultKeys[$slotIndex])) $item=self::assignment(
+                    $role,$slot,null,['kind'=>'package','logical_key'=>$defaultKeys[$slotIndex]],$slotIndex
+                );
+                if ($item!==null) $resolved[]=$item;
             }
             foreach ($resolved as $assignment) {
                 $assignment['id'] = $role . '-' . count($assignments);
@@ -372,8 +364,14 @@ final class ThemePublicPresentation
         array $catalog,
         bool $privatePreview=false,
         bool $includeDemoCutouts=false,
+        ?string $preferredKey=null,
     ): ?string
     {
+        if ($preferredKey!==null&&isset($catalog[$preferredKey])
+            &&($catalog[$preferredKey]['path']??null)===$path
+            &&in_array($preferredKey,self::defaultPackageKeys($role,$catalog,$privatePreview,$includeDemoCutouts),true)) {
+            return $preferredKey;
+        }
         foreach (self::defaultPackageKeys($role, $catalog, $privatePreview, $includeDemoCutouts) as $key) {
             if (($catalog[$key]['path'] ?? null) === $path) return $key;
         }

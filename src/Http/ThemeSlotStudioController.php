@@ -706,9 +706,14 @@ final class ThemeSlotStudioController
             foreach ($slots as $role=>$slot) {
                 if ($slot['type']!==$type) continue;
                 $assignments=$customization['slots'][$role]??[];
-                foreach ($assignments as $index=>$assignment) $html.=$this->assignment($role,$slot,(int)$index,$assignment,$assets,false,$themeId,$previewMode==='with');
-                if (count($assignments)<($slot['cardinality']==='single'?1:8)) {
-                    $html.=$this->assignment($role,$slot,count($assignments),['source'=>['kind'=>'none']]+$this->defaultAssignment($slot),$assets,true,$themeId,$previewMode==='with');
+                $minimum=$this->defaultControlCount($slot);
+                $controls=max(count($assignments),$minimum);
+                for ($index=0;$index<$controls;++$index) {
+                    $assignment=$assignments[$index]??(['source'=>['kind'=>'none']]+$this->defaultAssignment($slot));
+                    $html.=$this->assignment($role,$slot,$index,$assignment,$assets,!isset($assignments[$index]),$themeId,$previewMode==='with');
+                }
+                if ($controls<($slot['cardinality']==='single'?1:8)) {
+                    $html.=$this->assignment($role,$slot,$controls,['source'=>['kind'=>'none']]+$this->defaultAssignment($slot),$assets,true,$themeId,$previewMode==='with');
                 }
                 if ($slot['cardinality']==='list') $html.='<button type="button" class="button-secondary slot-add-assignment" data-add-slot="'.self::e($role).'">Add another '.self::e(self::label($role)).'</button>';
             }
@@ -823,12 +828,19 @@ final class ThemeSlotStudioController
                 $demoPreview='/admin/design/theme-slots/package-asset/'.rawurlencode($item['key']).'?theme='.rawurlencode($themeId);break;
             }
         }
-        $renderPreview=$preview!==''?$preview:$demoPreview;
+        $defaultPreview='';
+        if ($kind==='none'&&$slot['type']==='background') {
+            $defaults=array_values(array_filter($slot['package_assets'],
+                static fn(array $item):bool=>($item['public_default']??false)===true&&($item['demo']??false)===false));
+            if (isset($defaults[$index])) $defaultPreview='/admin/design/theme-slots/package-asset/'
+                .rawurlencode((string)$defaults[$index]['key']).'?theme='.rawurlencode($themeId);
+        }
+        $renderPreview=$preview!==''?$preview:($demoPreview!==''?$demoPreview:$defaultPreview);
         $dragPreview=$slot['type']==='creator_cutout';
-        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" tabindex="0" aria-label="Edit '.self::e(self::label($role)).'"'.($demoPreview!==''?' data-demo-preview="'.self::e($demoPreview).'"':'').'>'
+        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" tabindex="0" aria-label="Edit '.self::e(self::label($role)).'"'.($demoPreview!==''?' data-demo-preview="'.self::e($demoPreview).'"':'').($defaultPreview!==''?' data-default-preview="'.self::e($defaultPreview).'"':'').'>'
             .'<header><div><span class="theme-slot-kind">'.($slot['type']==='creator_cutout'?'Creator cutout':'Background').'</span><h4>'.self::e(self::label($role)).($slot['cardinality']==='list'?' #'.($index+1):'').'</h4></div>'
             .'<button type="button" class="button-secondary" data-remove-assignment>Remove assignment</button></header>'
-            .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($renderPreview===''?'<span>No override assigned</span>':'<img src="'.self::e($renderPreview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'.($demoPreview!==''?'<small>Preview-only demo; no creator image is assigned to the private draft.</small>':'')
+            .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($renderPreview===''?'<span>No override assigned</span>':'<img src="'.self::e($renderPreview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'.($demoPreview!==''?'<small>Preview-only demo; no creator image is assigned to the private draft.</small>':($defaultPreview!==''?'<small>Signed theme default at this stable list position; choose a source to override only this layer.</small>':''))
             .($dragPreview?'<label class="theme-slot-preview-device">Drag preview device<select data-preview-breakpoint><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>':'').'</div>'
             .'<div><label for="'.$id.'-source">Image source</label><select id="'.$id.'-source" name="'.$base.'[source_kind]" data-source-kind>';
         foreach (['none'=>'None / theme default','package'=>'Signed package artwork','design'=>'Uploaded design image'] as $value=>$caption) $html.='<option value="'.$value.'"'.($kind===$value?' selected':'').'>'.$caption.'</option>';
@@ -941,6 +953,12 @@ final class ThemeSlotStudioController
                     'soft_fade'=>self::postedEnum($item,'soft_fade',['none','soft','strong']),
                 ]];
             }
+            if ($definition['cardinality']==='list') {
+                $minimum=$this->defaultControlCount($definition);
+                while (count($slot)>$minimum&&($slot[array_key_last($slot)]['source']['kind']??null)==='none') {
+                    array_pop($slot);
+                }
+            }
             if ($slot!==[]) $slots[$role]=$slot;
         }
         $customization=ThemeCustomization::decode(['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>$slots],$themeId,$blueprint);
@@ -991,7 +1009,8 @@ final class ThemeSlotStudioController
             foreach ($catalog as $key=>$entry) {
                 if ($key===$role||$key==='demo-'.$role||str_starts_with($key,$role.'-')
                     ||str_starts_with($key,'demo-'.$role.'-')) {
-                    $package[]=['key'=>$key,'path'=>$entry['path']];
+                    $package[]=['key'=>$key,'path'=>$entry['path'],'demo'=>(bool)$entry['demo'],
+                        'public_default'=>(bool)$entry['public_default']];
                 }
             }
             $result[$role]=['type'=>$required['type'],'cardinality'=>$required['cardinality'],
@@ -1006,6 +1025,14 @@ final class ThemeSlotStudioController
         $responsive=[];
         foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) $responsive[$breakpoint]=$slot['responsive'][$breakpoint]+['layer'=>$slot['layer']['z_index']];
         return ['responsive'=>$responsive,'effects'=>$slot['effects']+['brightness'=>100,'contrast'=>100,'soft_fade'=>'none']];
+    }
+
+    /** @param array<string,mixed> $slot */
+    private function defaultControlCount(array $slot):int
+    {
+        if (($slot['cardinality']??null)==='single') return 1;
+        return count(array_filter($slot['package_assets']??[],
+            static fn(array $item):bool=>($item['public_default']??false)===true&&($item['demo']??false)===false));
     }
 
     private function packageAsset(string $key,string $method):void

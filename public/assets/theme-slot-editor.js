@@ -135,7 +135,8 @@
         var kind = card.querySelector('[data-source-kind]').value;
         var selector = kind === 'package' ? '[data-package-asset]' : '[data-design-asset]';
         var source = card.querySelector(selector);
-        if (kind === 'none') return card.getAttribute('data-demo-preview') || '';
+        if (kind === 'none') return card.getAttribute('data-demo-preview')
+            || card.getAttribute('data-default-preview') || '';
         if (!source) return '';
         var option = source.options[source.selectedIndex];
         return option ? option.getAttribute('data-preview-src') || '' : '';
@@ -265,8 +266,10 @@
         } else {
             var image = document.createElement('img');
             image.src = source;
-            var previewOnly = card.querySelector('[data-source-kind]').value === 'none';
-            image.alt = previewOnly ? 'Preview-only demo creator image' : 'Private slot preview';
+            var unassigned = card.querySelector('[data-source-kind]').value === 'none';
+            var previewOnly = unassigned && card.hasAttribute('data-demo-preview');
+            image.alt = previewOnly ? 'Preview-only demo creator image'
+                : (unassigned ? 'Signed theme default preview' : 'Private slot preview');
             preview.classList.toggle('is-preview-only', previewOnly);
             if (card.getAttribute('data-slot-type') === 'creator_cutout') image.setAttribute('data-slot-preview-image', '');
             preview.appendChild(image);
@@ -372,6 +375,8 @@
         if (!template) return null;
         var copy = template.cloneNode(true);
         copy.classList.add('is-new');
+        copy.removeAttribute('data-default-preview');
+        copy.removeAttribute('data-demo-preview');
         copy.querySelector('[data-source-kind]').value = 'none';
         renumberCard(copy, role, cards.length);
         var add = groups.querySelector('[data-add-slot="' + CSS.escape(role) + '"]');

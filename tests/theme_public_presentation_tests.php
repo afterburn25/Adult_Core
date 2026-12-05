@@ -166,6 +166,32 @@ $check(array_column($multiDefaultLayers,'slot_index')===[0,1]
     &&array_column(array_column($multiDefaultLayers,'source'),'logical_key')
         ===['gallery_preview_backgrounds-1','gallery_preview_backgrounds-2'],
     'multiple signed public-default list assets retain deterministic canonical slot identities');
+$multiOverride=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
+    'gallery_preview_backgrounds'=>[
+    $design,
+    ['source'=>['kind'=>'none']],
+    ],
+]];
+$multiOverridePresentation=ThemePublicPresentation::composeStudio(
+    $themeId,$multiDefaultBlueprint,'home',$multiOverride,static fn(int $id):bool=>$id===41
+);
+$multiOverrideLayers=array_values(array_filter($multiOverridePresentation['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
+$check(array_column($multiOverrideLayers,'slot_index')===[0,1]
+    &&$multiOverrideLayers[0]['source']===['kind'=>'design','asset_id'=>41]
+    &&$multiOverrideLayers[1]['source']===['kind'=>'package','logical_key'=>'gallery_preview_backgrounds-2'],
+    'index-zero list override leaves the later signed default at its stable identity');
+$multiRemoved=$multiOverride;
+$multiRemoved['slots']['gallery_preview_backgrounds'][0]=['source'=>['kind'=>'none']];
+$multiRemovedPresentation=ThemePublicPresentation::composeStudio(
+    $themeId,$multiDefaultBlueprint,'home',$multiRemoved,static fn(int $id):bool=>false
+);
+$multiRemovedLayers=array_values(array_filter($multiRemovedPresentation['assignments'],
+    static fn(array $assignment):bool=>$assignment['role']==='gallery_preview_backgrounds'));
+$check(array_column($multiRemovedLayers,'slot_index')===[0,1]
+    &&array_column(array_column($multiRemovedLayers,'source'),'logical_key')
+        ===['gallery_preview_backgrounds-1','gallery_preview_backgrounds-2'],
+    'removing index-zero override restores only its signed default without dropping index one');
 $multiDefaultHtml=Layout::site('Welcome','Private page copy',[],'Fixture Site',true,
     ['theme_public_presentation'=>$multiDefault],true,'home',null,null,
     '/admin/design/theme-slots?theme=midnight-luxury&page=home','PRIVATE THEME CANVAS',true);

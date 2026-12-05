@@ -289,7 +289,7 @@ try {
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1
             }))()`);
             check(facts.workspace&&facts.demo&&!facts.hidden&&facts.notice&&facts.publishWarning,
-                width+'px '+input.theme+' renders demo cutouts only inside authenticated preview');
+                width+'px '+input.theme+' renders demo cutouts only inside authenticated preview '+JSON.stringify(facts));
             check(facts.noOverflow,width+'px '+input.theme+' demo preview has no document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
@@ -390,6 +390,9 @@ try {
                 cards:document.querySelectorAll('[data-slot-assignment]').length,
                 cutouts:document.querySelectorAll('[data-slot-type="creator_cutout"]').length,
                 backgrounds:document.querySelectorAll('[data-slot-type="background"]').length,
+                galleryDefaults:[...document.querySelectorAll('[data-slot-role="gallery_preview_backgrounds"]')].map(card=>({
+                    index:card.getAttribute('data-slot-index'),source:card.querySelector('[data-source-kind]')?.value||'',
+                    fallback:card.getAttribute('data-default-preview')||'',id:card.id})),
                 layers:document.querySelectorAll('[data-layer-panel] li').length,
                 coreNodes:document.querySelectorAll('[data-core-component-node]').length,
                 editableTargets:document.querySelectorAll('[data-layer-role]').length,
@@ -414,6 +417,11 @@ try {
             }))()`);
             check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
                 width+'px installed slot studio separates backgrounds, cutouts and layers');
+            check(facts.galleryDefaults.length>=2&&facts.galleryDefaults[0].index==='0'
+                &&facts.galleryDefaults[0].source==='design'&&facts.galleryDefaults[1].index==='1'
+                &&facts.galleryDefaults[1].source==='none'
+                &&facts.galleryDefaults[1].fallback.includes('gallery_preview_backgrounds-2'),
+                width+'px signed list defaults retain distinct override/fallback controls '+JSON.stringify(facts.galleryDefaults));
             check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
                 width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
             check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
@@ -434,6 +442,13 @@ try {
                 width+'px installed slot studio has labelled editing, pointer placement and replacement controls');
             check(facts.noOverflow,width+'px installed slot studio has no document overflow');
             if(width===1440){
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="gallery_preview_backgrounds"][data-slot-index="1"]');
+                    const button=card&&document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]');
+                    if(!card||!button)return false;button.click();
+                    return card.classList.contains('is-selected')
+                        &&document.querySelectorAll('[data-slot-assignment].is-selected').length===1;
+                })()`),'Second signed list default is independently selectable from the layer inventory');
                 const fallback=await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');const frame=document.querySelector('[data-theme-page-canvas]');

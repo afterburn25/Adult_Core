@@ -15,6 +15,7 @@ $script=(string)file_get_contents($root.'/public/assets/theme-slot-editor.js');
 $canvasScript=(string)file_get_contents($root.'/public/assets/theme-slot-canvas.js');
 $wizardScript=(string)file_get_contents($root.'/public/assets/theme-creator-wizard.js');
 $batch=(string)file_get_contents($root.'/src/Theme/ThemeCreatorBatch.php');
+$customization=(string)file_get_contents($root.'/src/Theme/ThemeCustomization.php');
 $style=(string)file_get_contents($root.'/public/assets/style.css');
 $build=(string)file_get_contents($root.'/scripts/build-release.php');
 $releaseTest=(string)file_get_contents($root.'/tests/release_distribution_tests.php');
@@ -105,8 +106,15 @@ $check(str_contains($onboarding,'ThemePublicPresentation::creatorRoles()')
     'creator onboarding reuses the merged bounded public-renderer role contract');
 $check(str_contains($controller,'data-demo-preview')
     &&str_contains($controller,'Preview-only demo; no creator image is assigned to the private draft.')
-    &&str_contains($script,"card.getAttribute('data-demo-preview') || ''"),
+    &&str_contains($script,"card.getAttribute('data-demo-preview')")
+    &&str_contains($script,"card.getAttribute('data-default-preview') || ''"),
     'with-cutouts preview renders signed demo assets transiently without assigning the private draft');
+$check(str_contains($controller,'defaultControlCount($slot)')
+    &&str_contains($controller,'Signed theme default at this stable list position')
+    &&str_contains($controller,"while (count(\$slot)>\$minimum")
+    &&str_contains($customization,"A bounded none")
+    &&str_contains($presentation,'$positions=max(count($defaultKeys),count($publishedAssignments))'),
+    'signed list defaults retain stable materialized controls and per-index fallback semantics');
 $check(str_contains($controller,"foreach (ThemeCustomization::BREAKPOINTS as \$breakpoint)")
     &&str_contains($controller,"['start','center','end']")
     &&str_contains($controller,"['0','1']"),'all responsive transforms, alignment and visibility are server-owned fields');
