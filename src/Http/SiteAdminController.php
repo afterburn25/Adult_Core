@@ -56,6 +56,7 @@ use AdultCore\Design\VisualLayoutHistory;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\GlobalVisualLayoutHistory;
 use AdultCore\Design\VisualNavigation;
+use AdultCore\Design\GlobalNavigationSchema;
 use AdultCore\Design\VisualPageTemplates;
 use AdultCore\Design\GlobalTextStyles;
 use AdultCore\Design\GlobalColors;
@@ -264,6 +265,7 @@ final class SiteAdminController
             MemberNotificationSchema::migrate($pdo);
             ThemeCustomizationSchema::migrate($pdo);
             ContentScheduleSchema::migrate($pdo);
+            GlobalNavigationSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -323,6 +325,7 @@ final class SiteAdminController
             'Private on-site member notifications'=>MemberNotificationSchema::VERSION,
             'Private theme customization drafts and publication snapshots'=>ThemeCustomizationSchema::VERSION,
             'Private scheduled publication calendar'=>ContentScheduleSchema::VERSION,
+            'Global navigation builder'=>GlobalNavigationSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

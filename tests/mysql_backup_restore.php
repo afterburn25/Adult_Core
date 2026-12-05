@@ -330,6 +330,16 @@ try{
     MemberNotificationSchema::migrate($pdo);
     ThemeCustomizationSchema::migrate($pdo);
     ContentScheduleSchema::migrate($pdo);
+    \AdultCore\Design\GlobalNavigationSchema::migrate($pdo);
+    $recoveryNavigationSettings=\AdultCore\Design\VisualNavigation::defaultSettings();
+    $recoveryNavigationSettings['sticky']=true;
+    $visualNav->save(json_encode([['type'=>'external','url'=>'https://support.example.test/recovery','label'=>'Recovered support']],JSON_THROW_ON_ERROR),3,$recoveryNavigationSettings);
+    $visualNav->publish(4);
+    $visualNav->save('[]',4,\AdultCore\Design\VisualNavigation::defaultSettings());
+    $beforeNavigation=$visualNav->load();
+    $beforeNavigationMenu=$visualNav->publishedMenu();
+    $beforeNavigationPublished=$visualNav->published();
+    $beforeNavigationHistory=$visualNav->history();
     $galleryDraftId=$creators->saveDraft($memberId,null,null,
         'Recoverable gallery presentation','Retain this complete private gallery presentation through recovery.');
     $review->submit($memberId,$galleryDraftId,1);
@@ -862,10 +872,13 @@ try{
         'Global text styles preserve separate draft and public snapshots after recovery');
     $restoredNavigation=new \AdultCore\Design\VisualNavigation($pdo);
     verifyRecovery(\AdultCore\Design\VisualNavigation::installed($pdo)
+        &&\AdultCore\Design\GlobalNavigationSchema::installed($pdo)
         &&$restoredNavigation->load()===$beforeNavigation
         &&$restoredNavigation->publishedMenu()===$beforeNavigationMenu
-        &&$beforeNavigationMenu===[],
-        'Custom navigation draft and published menu survive encrypted recovery with hidden links filtered');
+        &&$restoredNavigation->published()===$beforeNavigationPublished
+        &&$restoredNavigation->history()===$beforeNavigationHistory
+        &&($beforeNavigationMenu[0]['external_url']??null)==='https://support.example.test/recovery',
+        'Global navigation draft, history, settings and immutable published menu survive encrypted recovery');
     $restoredGlobalLayouts=new \AdultCore\Design\GlobalVisualLayouts($pdo);
     verifyRecovery(\AdultCore\Design\GlobalVisualLayouts::installed($pdo)
         &&$restoredGlobalLayouts->load('header')===$beforeGlobalDraft
@@ -887,7 +900,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1')")->fetchColumn()===22,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1')")->fetchColumn()===23,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $afterMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')

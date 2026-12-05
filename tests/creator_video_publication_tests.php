@@ -27,7 +27,7 @@ $check(str_contains($moderation,'?callable $videoEligible=null')
 $check(str_contains($controller,'$videoModeration->publicationEligible($mediaId)')
     &&str_contains($controller,'Every gallery video requires current scan, binding and human approval.'),
     'Owner publication action supplies only the protected server-side video policy callback');
-$check(($contract['revision']??null)===20
+$check(($contract['revision']??null)===21
     &&($contract['declared_migrations'][7]??null)==='m30_creator_video_delivery_registration_v1',
     'Controlled video publication uses the existing append-only schema contract');
 

@@ -487,3 +487,8 @@ The default-off buyer-scoped purchase/refund/chargeback ledger and registered pr
 ## Gate 5 — creator evidence-retention holds (development evidence)
 
 Additive m31 records one active owner/admin hold per creator-owned content record and retains release history plus transition audits. The protected moderation UI exposes the explicit hold boundary, while a read-only inventory counts holds, reports, blocking takedowns, media, performers and raw video inputs. It can never authorize erasure: external policy and jurisdictional review remain false. Disposable MySQL/MariaDB and encrypted recovery tests are internal evidence only. Approved legal policy, notice/appeal handling, provider-aware crash-safe disposition and external acceptance remain absent. Gate 5 remains OPEN; all ten gates remain OPEN.
+## Global Navigation Builder — development (2026-12-05)
+
+The existing Visual Navigation authority now supports bounded internal page labels/order/dropdowns, validated public HTTPS external links, fixed-route guest and revalidated member-account actions, and closed desktop/mobile/sticky/transparent presentation settings. m42 adds retained private history to the same record; restore creates a new draft and publication copies an immutable snapshot. Public internal links are rechecked against current CMS state. An existing member cookie must pass current account and password-generation revalidation before the core-owned `/members` action replaces guest actions; themes cannot choose authentication or entitlement state. Disposable database/HTTP/Chromium and package inventories are implementation evidence only; real hosting, manual accessibility, independent security and all commercial gates remain open.
+
+---
