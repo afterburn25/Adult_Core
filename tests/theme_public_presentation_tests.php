@@ -73,8 +73,11 @@ $check(str_contains($html,'theme-effect-shadow-soft')&&str_contains($html,'theme
     &&str_contains($coreCss,'.theme-effect-shadow-soft{')
     &&str_contains($coreCss,'.theme-effect-glow-strong{')
     &&str_contains($coreCss,'.theme-effect-outline-accent{')
-    &&str_contains($coreCss,'.theme-effect-soft-fade-soft{'),
-    'bounded visual effect enums map only to fixed server-owned CSS presets');
+    &&str_contains($coreCss,'.theme-effect-soft-fade-soft{')
+    &&str_contains($coreCss,'box-shadow:var(--theme-shadow),var(--theme-glow)')
+    &&str_contains($coreCss,'.theme-effect-shadow-soft{--theme-shadow:')
+    &&str_contains($coreCss,'.theme-effect-glow-strong{--theme-glow:'),
+    'simultaneous bounded shadow and glow enums compose through fixed server-owned CSS presets');
 $check(str_contains($html,'>18+</span>')&&str_contains($html,'>Privacy</a>')
     &&str_contains($html,'>Terms</a>')&&str_contains($html,'>Support</a>')
     &&str_contains($html,'>Report content</a>'),'public theme footer carries required safety and legal navigation');
