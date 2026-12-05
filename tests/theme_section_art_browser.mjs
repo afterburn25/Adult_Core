@@ -93,11 +93,12 @@ try{
                     label+' '+route.path+' section '+index+' artwork did not decode');
             }
             const facts=await evaluate(`(() => {
+                const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+                const context=canvas.getContext('2d',{willReadFrequently:true});
                 const color=value=>{
-                    const probe=document.createElement('span');probe.style.color=value;
-                    document.body.append(probe);const computed=getComputedStyle(probe).color;probe.remove();
-                    const values=(computed.match(/[0-9.]+/g)||[]).map(Number);
-                    return {rgb:values.slice(0,3),alpha:values[3]??1};
+                    context.clearRect(0,0,1,1);context.fillStyle='#000';context.fillStyle=value.trim();
+                    context.fillRect(0,0,1,1);const pixel=context.getImageData(0,0,1,1).data;
+                    return {rgb:[pixel[0],pixel[1],pixel[2]],alpha:pixel[3]/255};
                 };
                 const luminance=rgb=>{
                     const channel=rgb.map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});
@@ -105,6 +106,13 @@ try{
                 };
                 const ratio=(first,second)=>{const a=luminance(first),b=luminance(second);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
                 const composite=(top,bottom)=>top.rgb.map((value,index)=>value*top.alpha+bottom[index]*(1-top.alpha));
+                const surface=node=>{
+                    const chain=[];for(let current=node;current;current=current.parentElement)chain.unshift(current);
+                    return chain.reduce((bottom,current)=>{
+                        const top=color(getComputedStyle(current).backgroundColor);
+                        return composite(top,bottom);
+                    },[255,255,255]);
+                };
                 const art=[...document.querySelectorAll('[data-theme-section-art]')];
                 const sectionMap=Object.fromEntries(art.map(wrapper=>[wrapper.dataset.themeSectionArt,
                     [...wrapper.querySelectorAll('[data-theme-role]')].map(node=>node.dataset.themeRole)]));
@@ -117,6 +125,22 @@ try{
                             [[0,0,0],[255,255,255]].every(base=>textColors.every(text=>
                                 ratio(text.rgb,composite(overlay,base))>=4.5)));
                 });
+                const highlightFacts=[...document.querySelectorAll(
+                    '.theme-v2-component-highlights .theme-v2-highlights > .site-highlights > div')].map(card=>{
+                    const section=card.closest('.theme-v2-section'),sectionStyle=getComputedStyle(section);
+                    const cardSurface=surface(card);
+                    const entries=[['.highlight-number','--pt-accent'],['strong','--pt-ink'],['p','--pt-muted']]
+                        .map(([selector,token])=>{
+                            const node=card.querySelector(selector);
+                            const actual=color(getComputedStyle(node).color);
+                            const expected=color(sectionStyle.getPropertyValue(token));
+                            return {selector,actual:actual.rgb,expected:expected.rgb,
+                                ratio:ratio(actual.rgb,cardSurface)};
+                        });
+                    return {surface:cardSurface,entries};
+                });
+                const highlightContrast=highlightFacts.every(card=>card.entries.every(entry=>
+                    entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
                 return {
                 status:document.body.classList.contains('professional-theme'),
                 schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
@@ -127,6 +151,8 @@ try{
                 loading:Object.fromEntries(art.map(wrapper=>[wrapper.dataset.themeSectionArt,
                     [...wrapper.querySelectorAll('img')].map(image=>({loading:image.getAttribute('loading'),decoding:image.getAttribute('decoding'),priority:image.getAttribute('fetchpriority')}))])),
                 contrast,
+                highlightFacts,
+                highlightContrast,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 remote:[...document.querySelectorAll('[src]')].some(node=>/^https?:/.test(node.getAttribute('src')||'')),
                 privateMedia:[...document.querySelectorAll('[src],[href]')].some(node=>{
@@ -146,6 +172,10 @@ try{
                     ?image.loading==='eager'&&image.priority==='high'
                     :image.loading==='lazy'&&image.priority===null))),label+' '+route.path+' bounded image loading policy');
             check(facts.contrast,label+' '+route.path+' theme-aware section contrast over dark and light art');
+            const expectsHighlights=Object.hasOwn(route.sections,'highlights');
+            check((!expectsHighlights&&facts.highlightFacts.length===0)
+                ||(expectsHighlights&&facts.highlightFacts.length===3&&facts.highlightContrast),
+                label+' '+route.path+' rendered highlight descendants use contrast-safe computed colors and surfaces');
             check(!facts.demo&&!facts.remote&&!facts.privateMedia&&!facts.prices,label+' '+route.path+' safe public boundary');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/membership','/p/privacy'].includes(route.path)){
