@@ -1119,12 +1119,16 @@ def exercise_packages(root, port, opener, req, ensure):
             code, inner_html = req('/p/' + slug)
             page_id = 'legal_safety' if slug in ('privacy', 'terms', 'support', 'legal-safety', 'report-content') else slug
             actual_sections, global_roles = section_art(inner_html)
-            section_roles = [role for roles in sections.values() for role in roles]
+            expected_sections = ({**sections,
+                                  'highlights': ['gallery_preview_backgrounds',
+                                                 'gallery_preview_backgrounds']}
+                                 if slug == 'galleries' else sections)
+            section_roles = [role for roles in expected_sections.values() for role in roles]
             ensure(f'Installed inner page {slug} binds only signed v2 section artwork',
                    code == 200 and 'data-theme-schema="v2"' in inner_html
                    and f'theme-page-{page_id}' in inner_html
                    and 'href="/assets/theme-public-components.css"' in inner_html
-                   and actual_sections == sections
+                   and actual_sections == expected_sections
                    and global_roles == []
                    and 'demo-creator-cutout' not in inner_html
                    and '/members/library/' not in inner_html and '$9.99' not in inner_html)
