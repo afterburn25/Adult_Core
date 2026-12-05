@@ -149,6 +149,28 @@ try{
                 });
                 const highlightContrast=highlightFacts.every(card=>card.entries.every(entry=>
                     entry.ratio>=4.5&&entry.actual.every((value,index)=>Math.abs(value-entry.expected[index])<=1)));
+                const heroSection=document.querySelector('.theme-v2-component-hero');
+                const heroContent=heroSection?.querySelector(':scope > .theme-v2-section-content');
+                const heroChildren=[...(heroContent?.children||[])];
+                const heroSectionStyle=heroSection&&getComputedStyle(heroSection);
+                const heroSectionRect=heroSection?.getBoundingClientRect();
+                const heroContentRect=heroContent?.getBoundingClientRect();
+                const heroRects=heroChildren.map(child=>child.getBoundingClientRect());
+                const heroHeading=heroContent?.querySelector('h1');
+                const heroInnerWidth=heroSection
+                    ?heroSection.clientWidth-parseFloat(heroSectionStyle.paddingLeft)-parseFloat(heroSectionStyle.paddingRight):0;
+                const heroGeometry=heroSection===null?null:{
+                    columns:heroContent?getComputedStyle(heroContent).gridTemplateColumns.split(' ').filter(Boolean).length:0,
+                    contentUsesInnerWidth:Math.abs(heroContentRect.width-heroInnerWidth)<=2,
+                    childrenBounded:heroRects.every(rect=>rect.left>=heroContentRect.left-1&&rect.right<=heroContentRect.right+1
+                        &&rect.width>0&&rect.height>0),
+                    childrenSeparate:heroRects.every((first,index)=>heroRects.slice(index+1).every(second=>
+                        first.right<=second.left+1||second.right<=first.left+1
+                        ||first.bottom<=second.top+1||second.bottom<=first.top+1)),
+                    headingFits:!!heroHeading&&heroHeading.scrollWidth<=heroHeading.clientWidth+1
+                        &&heroHeading.getBoundingClientRect().right<=heroContentRect.right+1,
+                    bounded:heroContentRect.left>=heroSectionRect.left-1&&heroContentRect.right<=heroSectionRect.right+1
+                };
                 const ownerSection=document.querySelector('.theme-v2-component-owner-content');
                 const ownerContent=ownerSection?.querySelector(':scope > .theme-v2-section-content');
                 const ownerHeader=ownerContent?.querySelector(':scope > header');
@@ -198,6 +220,7 @@ try{
                 status:document.body.classList.contains('professional-theme'),
                 legacyClass:document.body.classList.contains(${JSON.stringify(input.legacyBodyClass)}),
                 schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
+                clubStage:document.querySelector('.theme-composition')?.classList.contains('theme-hero-club-stage')===true,
                 page:document.body.classList.contains(${JSON.stringify('theme-page-')}+${JSON.stringify(route.page)}),
                 coreCss:[...document.styleSheets].some(sheet=>new URL(sheet.href).pathname==='/assets/theme-public-components.css'),
                 sectionMap,
@@ -207,6 +230,7 @@ try{
                 contrast,
                 highlightFacts,
                 highlightContrast,
+                heroGeometry,
                 ownerGeometry,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 remote:[...document.querySelectorAll('[src]')].some(node=>/^https?:/.test(node.getAttribute('src')||'')),
@@ -236,6 +260,11 @@ try{
             check((!expectsHighlights&&facts.highlightFacts.length===0)
                 ||(expectsHighlights&&facts.highlightFacts.length===3&&facts.highlightContrast),
                 label+' '+route.path+' rendered highlight descendants use contrast-safe computed colors and surfaces');
+            const expectedHeroColumns=width<=1000?1:2;
+            check(facts.heroGeometry?.columns===(facts.clubStage?1:expectedHeroColumns)
+                &&facts.heroGeometry.contentUsesInnerWidth&&facts.heroGeometry.childrenBounded
+                &&facts.heroGeometry.childrenSeparate&&facts.heroGeometry.headingFits&&facts.heroGeometry.bounded,
+                label+' '+route.path+' hero wrapper preserves profile columns without clipped content');
             check(facts.ownerGeometry?.columns===(width>1000?2:1)
                 &&facts.ownerGeometry.contentUsesInnerWidth&&facts.ownerGeometry.bodyUsesAvailableWidth
                 &&facts.ownerGeometry.ordered&&facts.ownerGeometry.bounded,
