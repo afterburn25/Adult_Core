@@ -103,7 +103,9 @@ try {
     $registryBefore=(string)file_get_contents($packages.'/registry.json');
     $journalBefore=(string)file_get_contents($packages.'/.package-update-pending');
     $currentBefore=globalThemeTree($current);$previousBefore=globalThemeTree($previous);
-    $check(!file_exists($packages.'/'.$retired),'recovery fixture begins before the first rename');
+    $retiredPath=$packages.'/'.$retired;
+    $check(!file_exists($retiredPath)&&!is_link($retiredPath),
+        'recovery fixture begins with no retired path or dangling link before the first rename');
     $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
     refuseGlobal(static fn()=>$store->recoverInterruptedUpdate('lite',$caps),
         'second-session interrupted theme recovery must contend before rename and registry commit');
@@ -112,7 +114,7 @@ try {
         &&hash_equals($journalBefore,(string)file_get_contents($packages.'/.package-update-pending'))
         &&$currentBefore===globalThemeTree($current)
         &&$previousBefore===globalThemeTree($previous)
-        &&!file_exists($packages.'/'.$retired),
+        &&!file_exists($retiredPath)&&!is_link($retiredPath),
         'refused recovery preserves exact registry and journal bytes plus both complete generation trees and topology');
     $recovered=$store->recoverInterruptedUpdate('lite',$caps);
     $check(($recovered['version']??null)==='1.2.0'
