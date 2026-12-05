@@ -76,10 +76,13 @@ final class Layout
         if ($composition===null) return $empty;
         $sectionRoles=[];
         if (($composition['schema']??null)==='v2') {
-            foreach (($composition['sections']??[]) as $section) {
+            foreach (($composition['sections']??[]) as $index=>$section) {
                 $role=is_array($section)?($section['asset_key']??null):null;
                 $id=is_array($section)?($section['id']??null):null;
-                if (is_string($role)&&is_string($id)) $sectionRoles[$role][]=$id;
+                $component=is_array($section)?($section['component']??null):null;
+                if (is_string($role)&&is_string($id)) {
+                    $sectionRoles[$role][]=['id'=>$id,'eager'=>$index===0&&$component==='hero'];
+                }
             }
         }
         $layers='';$sectionArt=[];
@@ -111,11 +114,16 @@ final class Layout
                 $classes[]='theme-effect-'.str_replace('_','-',$effect).'-'.$name;
             }
             $image='<img class="'.implode(' ',$classes).'" data-theme-layer="'.self::escape($id).'"'
-                .' data-theme-role="'.self::escape($role).'" src="'.self::escape($src).'" alt="" aria-hidden="true">';
+                .' data-theme-role="'.self::escape($role).'" src="'.self::escape($src).'"';
             if (isset($sectionRoles[$role])) {
-                foreach ($sectionRoles[$role] as $sectionId) $sectionArt[$sectionId]=($sectionArt[$sectionId]??'').$image;
+                foreach ($sectionRoles[$role] as $placement) {
+                    $sectionId=$placement['id'];
+                    $loading=$placement['eager']?' loading="eager" fetchpriority="high"':' loading="lazy"';
+                    $sectionArt[$sectionId]=($sectionArt[$sectionId]??'').$image.$loading
+                        .' decoding="async" alt="" aria-hidden="true">';
+                }
             } else {
-                $layers.=$image;
+                $layers.=$image.' alt="" aria-hidden="true">';
             }
         }
         if ($layers===''&&$sectionArt===[]) return $empty;

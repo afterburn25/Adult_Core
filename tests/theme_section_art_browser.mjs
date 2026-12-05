@@ -11,10 +11,14 @@ if(process.env.AC_TEST_DB_CONFIRM!=='YES_THIS_IS_A_DISPOSABLE_DATABASE'
     ||!Array.isArray(input.routes)||input.routes.length<1||input.routes.length>16)
     throw Error('Disposable loopback fixture only');
 for(const route of input.routes){
-    if(typeof route.path!=='string'||!/^\/p\/[a-z0-9][a-z0-9-]{0,79}$/.test(route.path)
+    if(typeof route.path!=='string'||!(route.path==='/'||/^\/p\/[a-z0-9][a-z0-9-]{0,79}$/.test(route.path))
         ||typeof route.page!=='string'||!/^[a-z][a-z_]{1,31}$/.test(route.page)
-        ||!Array.isArray(route.roles)||route.roles.length>12
-        ||route.roles.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role)))
+        ||route.path==='/'&&route.page!=='home'||route.path!=='/'&&route.page==='home'
+        ||!route.sections||Array.isArray(route.sections)||typeof route.sections!=='object'
+        ||Object.keys(route.sections).length>6
+        ||Object.entries(route.sections).some(([section,roles])=>
+            !/^[a-z][a-z0-9-]{1,31}$/.test(section)||!Array.isArray(roles)||roles.length>8
+            ||roles.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))))
         throw Error('Invalid installed route fixture');
 }
 
@@ -77,14 +81,50 @@ try{
         await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:(width===820?1180:1100),deviceScaleFactor:1,mobile:false});
         for(const route of input.routes){
             await visit(route.path);
-            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-public-layer")].every(image=>image.complete&&image.naturalWidth>0)'),
-                label+' '+route.path+' artwork did not decode');
-            const facts=await evaluate(`(() => ({
+            const artCount=await evaluate('document.querySelectorAll("[data-theme-section-art]").length',
+                label+' '+route.path+' section count');
+            for(let index=0;index<artCount;index++){
+                await evaluate(`document.querySelectorAll('[data-theme-section-art]')[${index}].scrollIntoView({block:'center'})`,
+                    label+' '+route.path+' section '+index+' scroll');
+                await until(async()=>await evaluate(`[...document.querySelectorAll('[data-theme-section-art]')[${index}].querySelectorAll('img')]
+                    .every(image=>image.complete&&image.naturalWidth>0)`,label+' '+route.path+' section '+index+' decode'),
+                    label+' '+route.path+' section '+index+' artwork did not decode');
+            }
+            const facts=await evaluate(`(() => {
+                const color=value=>{
+                    const probe=document.createElement('span');probe.style.color=value;
+                    document.body.append(probe);const computed=getComputedStyle(probe).color;probe.remove();
+                    const values=(computed.match(/[0-9.]+/g)||[]).map(Number);
+                    return {rgb:values.slice(0,3),alpha:values[3]??1};
+                };
+                const luminance=rgb=>{
+                    const channel=rgb.map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});
+                    return .2126*channel[0]+.7152*channel[1]+.0722*channel[2];
+                };
+                const ratio=(first,second)=>{const a=luminance(first),b=luminance(second);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+                const composite=(top,bottom)=>top.rgb.map((value,index)=>value*top.alpha+bottom[index]*(1-top.alpha));
+                const art=[...document.querySelectorAll('[data-theme-section-art]')];
+                const sectionMap=Object.fromEntries(art.map(wrapper=>[wrapper.dataset.themeSectionArt,
+                    [...wrapper.querySelectorAll('[data-theme-role]')].map(node=>node.dataset.themeRole)]));
+                const contrast=art.every(wrapper=>{
+                    const style=getComputedStyle(wrapper.closest('.theme-v2-section'));
+                    const textColors=['--pt-ink','--pt-muted','--pt-accent']
+                        .map(name=>color(style.getPropertyValue(name)));
+                    return ['--theme-section-scrim-start','--theme-section-scrim-soft','--theme-section-scrim-end']
+                        .map(name=>color(style.getPropertyValue(name))).every(overlay=>
+                            [[0,0,0],[255,255,255]].every(base=>textColors.every(text=>
+                                ratio(text.rgb,composite(overlay,base))>=4.5)));
+                });
+                return {
                 status:document.body.classList.contains('professional-theme'),
                 schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
                 page:document.body.classList.contains(${JSON.stringify('theme-page-')}+${JSON.stringify(route.page)}),
                 coreCss:[...document.styleSheets].some(sheet=>new URL(sheet.href).pathname==='/assets/theme-public-components.css'),
-                roles:[...document.querySelectorAll('[data-theme-section-art] [data-theme-role]')].map(node=>node.dataset.themeRole),
+                sectionMap,
+                globalRoles:[...document.querySelectorAll('.theme-public-scene [data-theme-role]')].map(node=>node.dataset.themeRole),
+                loading:Object.fromEntries(art.map(wrapper=>[wrapper.dataset.themeSectionArt,
+                    [...wrapper.querySelectorAll('img')].map(image=>({loading:image.getAttribute('loading'),decoding:image.getAttribute('decoding'),priority:image.getAttribute('fetchpriority')}))])),
+                contrast,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 remote:[...document.querySelectorAll('[src]')].some(node=>/^https?:/.test(node.getAttribute('src')||'')),
                 privateMedia:[...document.querySelectorAll('[src],[href]')].some(node=>{
@@ -94,9 +134,16 @@ try{
                 prices:document.body.innerText.includes('$9.99')
                     ||document.body.innerText.includes('/ month')||document.body.innerText.includes('/month'),
                 overflow:document.documentElement.scrollWidth>innerWidth+1
-            }))()`,label+' '+route.path+' facts');
+            };})()`,label+' '+route.path+' facts');
             check(facts.status&&facts.schema==='v2'&&facts.page&&facts.coreCss,label+' '+route.path+' signed core composition');
-            check(route.roles.every(role=>facts.roles.includes(role)),label+' '+route.path+' exact signed section art');
+            check(JSON.stringify(facts.sectionMap)===JSON.stringify(route.sections),label+' '+route.path+' exact signed section-art map');
+            const sectionRoles=Object.values(route.sections).flat();
+            check(!facts.globalRoles.some(role=>sectionRoles.includes(role)),label+' '+route.path+' no section role leaked into global scene');
+            check(Object.entries(facts.loading).every(([section,images])=>images.every(image=>
+                image.decoding==='async'&&(section==='lead'
+                    ?image.loading==='eager'&&image.priority==='high'
+                    :image.loading==='lazy'&&image.priority===null))),label+' '+route.path+' bounded image loading policy');
+            check(facts.contrast,label+' '+route.path+' theme-aware section contrast over dark and light art');
             check(!facts.demo&&!facts.remote&&!facts.privateMedia&&!facts.prices,label+' '+route.path+' safe public boundary');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/membership','/p/privacy'].includes(route.path)){

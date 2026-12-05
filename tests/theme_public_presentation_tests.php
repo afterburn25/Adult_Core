@@ -129,7 +129,9 @@ $check(str_contains($html,'href="/assets/theme-public-components.css"')
     &&str_contains($html,'data-theme-section-art="lead"')
     &&str_contains($html,'data-theme-role="hero_background"')
     &&str_contains($html,'data-theme-role="gallery_preview_backgrounds"')
-    &&str_contains($html,'data-theme-section-art="highlights"'),
+    &&str_contains($html,'data-theme-section-art="highlights"')
+    &&preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_background"[^>]*loading="eager"/s',$html)===1
+    &&preg_match('/data-theme-section-art="highlights"[^>]*>.*?data-theme-role="gallery_preview_backgrounds"[^>]*loading="lazy"/s',$html)===1,
     'v2 binds public-safe artwork to its exact signed sections through core-owned components');
 $sectionCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
     'gallery_preview_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>52],
@@ -150,6 +152,7 @@ $check(!str_contains($sectionRevokedHtml,'/theme-public-asset/gallery_preview_ba
     &&str_contains($sectionRevokedHtml,'src="/theme-asset/gallery_preview_backgrounds-1"'),
     'public_ok revocation removes local section artwork and retains signed environment fallback');
 $coreCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/style.css');
+$componentCss=(string)file_get_contents(dirname(__DIR__).'/public/assets/theme-public-components.css');
 $check(str_contains($html,'theme-effect-shadow-soft')&&str_contains($html,'theme-effect-glow-strong')
     &&str_contains($html,'theme-effect-outline-accent')&&str_contains($html,'theme-effect-soft-fade-soft')
     &&str_contains($coreCss,'.theme-effect-shadow-soft{')
@@ -171,6 +174,13 @@ $check(str_contains($coreCss,'.theme-package-midnight-luxury{')
     &&str_contains($coreCss,'.theme-nav-torn-strip ')&&str_contains($coreCss,'.theme-nav-marquee ')
     &&str_contains($coreCss,'@media(max-width:1000px)')&&str_contains($coreCss,'@media(max-width:760px)'),
     'core stylesheet implements six distinct navigation, typography, card, footer and responsive directions');
+$check(substr_count($componentCss,'--theme-section-scrim-start:')===7
+    &&str_contains($componentCss,'.theme-package-pink-obsession .theme-blueprint-v2')
+    &&str_contains($componentCss,'rgb(255 248 247 / 94%)')
+    &&str_contains($componentCss,'--pt-muted: #67404e')
+    &&str_contains($componentCss,'--pt-accent: #8b2f50')
+    &&str_contains($componentCss,'background: linear-gradient(90deg, var(--theme-section-scrim-start)'),
+    'core section-art overlay has a safe default plus six fixed theme-aware contrast surfaces');
 $forged=$presentation;
 $forged['composition']['theme']=['family'=>'evil','navigation'=>'evil','hero'=>'evil','cards'=>'evil',
     'membership'=>'evil','footer'=>'evil','responsive'=>'evil','name'=>'Injected'];

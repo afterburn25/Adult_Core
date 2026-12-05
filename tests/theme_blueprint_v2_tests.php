@@ -155,6 +155,7 @@ $check(str_contains($html,'data-theme-schema="v2"')
     && str_contains($html,'data-theme-component="owner-content"')
     && str_contains($html,'data-theme-component="highlights"')
     && str_contains($html,'data-theme-section-art="lead"')
+    && preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_background"[^>]*loading="eager"[^>]*fetchpriority="high"[^>]*decoding="async"/s',$html)===1
     && str_contains($html,'href="/assets/theme-public-components.css"')
     && str_contains($html,'href="/members/login"')
     && !str_contains($html,'$9.99') && !str_contains($html,'/members/library/'),
@@ -166,8 +167,14 @@ $sectionScoped['assignments'][] = [
 ];
 $sectionHtml = Layout::site('Owner title','Owner body',[],'Fixture Site',true,
     ['theme_public_presentation'=>$sectionScoped]);
+$leadArt=[];$highlightArt=[];
+preg_match('/<div class="theme-v2-section-art" data-theme-section-art="lead"[^>]*>(.*?)<\/div>/s',$sectionHtml,$leadArt);
+preg_match('/<div class="theme-v2-section-art" data-theme-section-art="highlights"[^>]*>(.*?)<\/div>/s',$sectionHtml,$highlightArt);
 $check(str_contains($sectionHtml,'data-theme-section-art="highlights"')
-    && preg_match('/data-theme-section-art="highlights"[^>]*>.*data-theme-role="gallery_preview_backgrounds"/s',$sectionHtml)===1,
+    &&isset($leadArt[1],$highlightArt[1])
+    &&str_contains($leadArt[1],'data-theme-role="hero_background"')
+    &&!str_contains($leadArt[1],'data-theme-role="gallery_preview_backgrounds"')
+    &&preg_match('/data-theme-role="gallery_preview_backgrounds"[^>]*loading="lazy"[^>]*decoding="async"/s',$highlightArt[1])===1,
     'v2 artwork is emitted inside the exact section that selected its signed role');
 $forgedAsset=$homePresentation;
 $forgedAsset['assignments'][]=[

@@ -1,4 +1,47 @@
 /* Core-owned placement for signed Theme Blueprint v2 section artwork. */
+.theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(8 9 14 / 93%);
+    --theme-section-scrim-soft: rgb(15 16 23 / 86%);
+    --theme-section-scrim-end: rgb(8 9 14 / 92%);
+}
+.theme-package-midnight-luxury .theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(9 8 9 / 92%);
+    --theme-section-scrim-soft: rgb(9 8 9 / 84%);
+    --theme-section-scrim-end: rgb(36 8 18 / 90%);
+}
+.theme-package-red-velvet .theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(19 2 4 / 92%);
+    --theme-section-scrim-soft: rgb(28 3 7 / 84%);
+    --theme-section-scrim-end: rgb(10 1 2 / 91%);
+}
+.theme-package-red-velvet .theme-v2-section { --pt-accent: #ff929a; }
+.theme-package-neon-nights .theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(9 5 26 / 92%);
+    --theme-section-scrim-soft: rgb(20 8 42 / 84%);
+    --theme-section-scrim-end: rgb(8 3 19 / 91%);
+}
+.theme-package-neon-nights .theme-v2-section { --pt-accent: #ff91e5; }
+.theme-package-pink-obsession .theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(255 248 247 / 94%);
+    --theme-section-scrim-soft: rgb(250 233 235 / 88%);
+    --theme-section-scrim-end: rgb(243 214 220 / 92%);
+}
+.theme-package-pink-obsession .theme-v2-section {
+    --pt-muted: #67404e;
+    --pt-accent: #8b2f50;
+}
+.theme-package-monochrome .theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(9 9 9 / 94%);
+    --theme-section-scrim-soft: rgb(18 18 18 / 86%);
+    --theme-section-scrim-end: rgb(5 5 5 / 92%);
+}
+.theme-package-monochrome .theme-v2-section { --pt-accent: #ff8a91; }
+.theme-package-cyber-afterdark .theme-blueprint-v2 {
+    --theme-section-scrim-start: rgb(7 10 19 / 93%);
+    --theme-section-scrim-soft: rgb(24 9 22 / 85%);
+    --theme-section-scrim-end: rgb(7 8 18 / 92%);
+}
+
 .theme-blueprint-v2 .theme-v2-section {
     isolation: isolate;
     overflow: hidden;
@@ -14,7 +57,8 @@
 }
 
 .theme-blueprint-v2 .theme-v2-section-art::after {
-    background: linear-gradient(90deg, rgb(4 5 10 / 72%), rgb(4 5 10 / 24%) 62%, rgb(4 5 10 / 58%));
+    background: linear-gradient(90deg, var(--theme-section-scrim-start),
+        var(--theme-section-scrim-soft) 62%, var(--theme-section-scrim-end));
     content: "";
     inset: 0;
     position: absolute;
@@ -49,7 +93,8 @@
 
 @media (max-width: 600px) {
     .theme-blueprint-v2 .theme-v2-section-art::after {
-        background: linear-gradient(180deg, rgb(4 5 10 / 50%), rgb(4 5 10 / 82%));
+        background: linear-gradient(180deg, var(--theme-section-scrim-soft),
+            var(--theme-section-scrim-start) 66%);
     }
     .theme-blueprint-v2 .theme-v2-section-art .theme-public-background { height: 110%; width: 128%; }
     .theme-blueprint-v2 .theme-v2-section-art .theme-public-creator_cutout { width: min(92%, 30rem); }

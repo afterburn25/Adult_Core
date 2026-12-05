@@ -23,7 +23,8 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
     'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
-    'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due'], true)) {
+    'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due',
+    'set-design-public-ok'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
@@ -36,6 +37,18 @@ if (!is_string($name) || !is_string($user) || !is_string($pass)
     throw new RuntimeException('Missing or unsafe disposable test database configuration.');
 }
 $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+if ($action === 'set-design-public-ok') {
+    $id=$argv[2]??null;$value=$argv[3]??null;
+    if (!is_string($id)||preg_match('/^[1-9][0-9]{0,17}$/D',$id)!==1
+        ||!is_string($value)||!in_array($value,['0','1'],true)) {
+        throw new RuntimeException('Disposable design publication fixture is invalid.');
+    }
+    $q=$pdo->prepare('UPDATE ac_design_assets SET public_ok=? WHERE id=?');
+    $q->execute([(int)$value,(int)$id]);
+    $verify=$pdo->prepare('SELECT public_ok FROM ac_design_assets WHERE id=?');$verify->execute([(int)$id]);
+    if ((string)$verify->fetchColumn()!==$value) throw new RuntimeException('Disposable design asset unavailable.');
+    echo 'Disposable design publication state updated.';exit;
+}
 if($action==='make-content-schedule-due'){
     $q=$pdo->prepare("UPDATE ac_content_schedules s JOIN ac_content c ON c.id=s.content_id
         SET s.scheduled_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE)

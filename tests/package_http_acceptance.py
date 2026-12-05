@@ -18,6 +18,52 @@ import urllib.parse
 import urllib.request
 import zipfile
 import zlib
+from html.parser import HTMLParser
+
+
+class SectionArtParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.sections = {}
+        self.global_roles = []
+        self._section = None
+        self._section_depth = 0
+        self._global_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        classes = values.get('class', '').split()
+        if tag == 'div' and 'theme-public-scene' in classes:
+            self._global_depth = 1
+        elif self._global_depth and tag == 'div':
+            self._global_depth += 1
+        if tag == 'div' and 'data-theme-section-art' in values:
+            self._section = values['data-theme-section-art']
+            self._section_depth = 1
+            self.sections[self._section] = []
+        elif self._section_depth and tag == 'div':
+            self._section_depth += 1
+        if tag == 'img' and 'data-theme-role' in values:
+            if self._section is not None:
+                self.sections[self._section].append(values['data-theme-role'])
+            elif self._global_depth:
+                self.global_roles.append(values['data-theme-role'])
+
+    def handle_endtag(self, tag):
+        if tag != 'div':
+            return
+        if self._section_depth:
+            self._section_depth -= 1
+            if self._section_depth == 0:
+                self._section = None
+        if self._global_depth:
+            self._global_depth -= 1
+
+
+def section_art(html):
+    parser = SectionArtParser()
+    parser.feed(html)
+    return parser.sections, parser.global_roles
 
 
 def fixture_png(width, height, first, second, transparent_cutout=False):
@@ -592,6 +638,8 @@ def exercise_packages(root, port, opener, req, ensure):
                                           'action': 'enable'})
         ensure('Published artwork theme can be selected through guarded admin action', code == 303)
         code, public_theme = req('/')
+        home_section_art, home_global_roles = section_art(public_theme)
+        expected_home_art = {'lead': ['hero_background'], 'highlights': ['gallery_preview_backgrounds']}
         public_facts = {
             'status': code,
             'professional': 'professional-theme' in public_theme,
@@ -603,9 +651,9 @@ def exercise_packages(root, port, opener, req, ensure):
             'profile': 'data-theme-profile="editorial"' in public_theme,
             'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
                         == ['hero', 'owner-content', 'highlights', 'callout'],
-            'section_art': ('data-theme-section-art="lead"' in public_theme
-                            and 'data-theme-section-art="highlights"' in public_theme
-                            and 'data-theme-role="gallery_preview_backgrounds"' in public_theme),
+            'section_art': (home_section_art == expected_home_art
+                            and not any(role in ('hero_background', 'gallery_preview_backgrounds')
+                                        for role in home_global_roles)),
             'component_css': 'href="/assets/theme-public-components.css"' in public_theme,
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
@@ -649,20 +697,20 @@ def exercise_packages(root, port, opener, req, ensure):
                 text=True, cwd=root, timeout=120, check=True)
 
         inner_pages = {
-            'galleries': ('Galleries', ['gallery_banner_background', 'gallery_preview_backgrounds']),
-            'videos': ('Videos', ['section_backgrounds']),
-            'about': ('About', ['about_cutout']),
-            'updates': ('Updates', ['section_backgrounds']),
-            'membership': ('Membership', ['membership_banner_background', 'membership_banner_backgrounds']),
-            'contact': ('Contact', ['section_backgrounds', 'footer_background_optional']),
-            'privacy': ('Privacy', ['footer_background_optional']),
-            'terms': ('Terms', ['footer_background_optional']),
-            'support': ('Support', ['footer_background_optional']),
-            'legal-safety': ('Legal and safety', ['footer_background_optional']),
-            'report-content': ('Report content', ['footer_background_optional']),
+            'galleries': ('Galleries', {'lead': ['gallery_banner_background'], 'highlights': ['gallery_preview_backgrounds']}),
+            'videos': ('Videos', {'lead': ['section_backgrounds'], 'highlights': ['section_backgrounds']}),
+            'about': ('About', {'lead': ['about_cutout']}),
+            'updates': ('Updates', {'lead': ['section_backgrounds'], 'highlights': ['section_backgrounds']}),
+            'membership': ('Membership', {'lead': ['membership_banner_background'], 'access': ['membership_banner_backgrounds']}),
+            'contact': ('Contact', {'lead': ['section_backgrounds'], 'access': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'privacy': ('Privacy', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'terms': ('Terms', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'support': ('Support', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'legal-safety': ('Legal and safety', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'report-content': ('Report content', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
         }
         inner_page_ids = {}
-        for position, (slug, (title, roles)) in enumerate(inner_pages.items(), 1):
+        for position, (slug, (title, sections)) in enumerate(inner_pages.items(), 1):
             code, _ = req('/admin/page', {
                 'csrf': csrf, 'slug': slug, 'title': title,
                 'body': f'Installed signed {title.lower()} page acceptance.',
@@ -670,11 +718,14 @@ def exercise_packages(root, port, opener, req, ensure):
             ensure(f'Installed inner page {slug} publishes through the guarded editor', code == 303)
             code, inner_html = req('/p/' + slug)
             page_id = 'legal_safety' if slug in ('privacy', 'terms', 'support', 'legal-safety', 'report-content') else slug
+            actual_sections, global_roles = section_art(inner_html)
+            section_roles = [role for roles in sections.values() for role in roles]
             ensure(f'Installed inner page {slug} binds only signed v2 section artwork',
                    code == 200 and 'data-theme-schema="v2"' in inner_html
                    and f'theme-page-{page_id}' in inner_html
                    and 'href="/assets/theme-public-components.css"' in inner_html
-                   and all(f'data-theme-role="{role}"' in inner_html for role in roles)
+                   and actual_sections == sections
+                   and not any(role in section_roles for role in global_roles)
                    and 'demo-creator-cutout' not in inner_html
                    and '/members/library/' not in inner_html and '$9.99' not in inner_html)
         code, inner_list = req('/admin/pages')
@@ -691,11 +742,27 @@ def exercise_packages(root, port, opener, req, ensure):
                 ['node', str(root / 'tests/theme_section_art_browser.mjs')],
                 input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'routes': [
                     {'path': '/p/' + slug,
-                     'page': ('legal_safety' if slug == 'privacy' else slug), 'roles': roles}
-                    for slug, (_, roles) in inner_pages.items()
+                     'page': ('legal_safety' if slug == 'privacy' else slug), 'sections': sections}
+                    for slug, (_, sections) in inner_pages.items()
                     if slug in ('galleries', 'videos', 'about', 'updates', 'membership', 'contact', 'privacy')
                 ]}),
                 text=True, cwd=root, timeout=180, check=True)
+
+        subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
+                        str(asset_id), '0'], cwd=root, timeout=20, check=True,
+                       capture_output=True)
+        code, revoked_about = req('/p/about')
+        ensure('Installed public_ok revocation removes local section art on a fresh page request',
+               code == 200 and f'/theme-public-asset/about_cutout/{asset_id}' not in revoked_about
+               and 'src="/theme-asset/section_backgrounds"' in revoked_about)
+        code, _, _ = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Installed public_ok revocation immediately refuses exact-role byte re-request', code == 404)
+        subprocess.run(['php', 'tests/mysql_http_fixture.php', 'set-design-public-ok',
+                        str(asset_id), '1'], cwd=root, timeout=20, check=True,
+                       capture_output=True)
+        code, _, restored_about = artwork_request(f'/theme-public-asset/about_cutout/{asset_id}')
+        ensure('Disposable revocation proof restores only the pre-existing public-safe fixture state',
+               code == 200 and restored_about == replacement_png)
 
         for slug, page_id in inner_page_ids.items():
             code, form = req('/admin/page?id=' + page_id)
@@ -756,6 +823,15 @@ def exercise_packages(root, port, opener, req, ensure):
                         if initial_state == 'replacement' else ('/theme-public-asset/' not in themed_home))
                    and 'demo-creator-cutout' not in themed_home
                    and '$9.99' not in themed_home)
+            if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                subprocess.run(
+                    ['node', str(root / 'tests/theme_section_art_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'routes': [{
+                        'path': '/', 'page': 'home', 'sections': {
+                            'lead': ['hero_background'],
+                            'highlights': ['gallery_preview_backgrounds'],
+                        }}]}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, member_login = req('/members/login')
             ensure(f'{theme_id} safely wraps the installed credential shell with core identity only',
                    code == 200 and 'member-theme' in member_login
