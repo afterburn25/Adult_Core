@@ -167,6 +167,17 @@ $homePresentation = ThemePublicPresentation::compose(
     'midnight-luxury', $decoded, 'home', null, static fn(int $id): bool => false
 );
 if ($homePresentation === null) throw new RuntimeException('Missing v2 home presentation fixture.');
+$forgedOptional=$homePresentation;
+$forgedOptional['blueprint_page']['slots'][]='lighting_overlays';
+$forgedOptional['assignments'][]=[
+    'id'=>'lighting_overlays-0','role'=>'lighting_overlays','type'=>'background','slot_index'=>0,
+    'source'=>['kind'=>'design','asset_id'=>8],'effects'=>[],
+];
+$forgedOptionalHtml=Layout::site('Owner title','Owner body',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$forgedOptional]);
+$check(!str_contains($forgedOptionalHtml,'data-theme-schema="v2"')
+    &&!str_contains($forgedOptionalHtml,'/theme-public-asset/lighting_overlays/8'),
+    'layout rejects a forged optional role absent from the complete verified blueprint declaration');
 $homePresentation['assignments'][] = [
     'id'=>'hero_background-0','role'=>'hero_background','type'=>'background',
     'source'=>['kind'=>'package','logical_key'=>'hero_background'],'effects'=>[],

@@ -7,7 +7,11 @@ namespace AdultCore\Package;
 use AdultCore\Module\ModuleCompatibility;
 use AdultCore\Licensing\CajunWebClient;
 use AdultCore\Licensing\ModuleLicenseManager;
+use AdultCore\Database\Connection;
+use AdultCore\Theme\ThemeCustomizationCompatibility;
+use AdultCore\Theme\ThemePackageBlueprint;
 use JsonException;
+use PDO;
 use RuntimeException;
 use Throwable;
 
@@ -19,7 +23,11 @@ final class PackageStore
     private readonly ModuleCompatibility $compatibility;
     private readonly ModuleLicenseManager $moduleLicenses;
 
-    public function __construct(private readonly string $root, private readonly ?CajunWebClient $licenseClient = null)
+    public function __construct(
+        private readonly string $root,
+        private readonly ?CajunWebClient $licenseClient = null,
+        private readonly ?PDO $themeCustomizationPdo = null,
+    )
     {
         $this->directory = $root . '/storage/packages';
         $this->verifier = new PackageVerifier($root . '/config/trusted-publishers');
@@ -110,7 +118,8 @@ final class PackageStore
             || !is_readable($incomingZip) || (filesize($incomingZip) ?: 0) > PackageVerifier::MAX_ARCHIVE_BYTES) {
             throw new RuntimeException('The proposed update ZIP is invalid.');
         }
-        $candidate = $this->verifier->inspect($incomingZip)['manifest'];
+        $candidatePackage = $this->verifier->inspect($incomingZip);
+        $candidate = $candidatePackage['manifest'];
         $type = $candidate['type'];
         $id = $candidate['id'];
         $category = self::category($type);
@@ -137,6 +146,10 @@ final class PackageStore
         $this->assertCompatible($candidate, $edition, $capabilities,
             $this->runtimeActiveModules($registry, $edition, $capabilities));
         $this->assertDependentVersions($registry,$candidate);
+        if ($type === 'theme') {
+            $blueprint = ThemePackageBlueprint::validatePackage($candidate, $candidatePackage['files']);
+            $this->assertThemeCustomizationCompatible($id, $blueprint);
+        }
         return [
             'id' => $id, 'type' => $type, 'publisher' => $candidate['publisher'],
             'current_version' => $current['version'],
@@ -255,6 +268,12 @@ final class PackageStore
             }
             $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
             $this->assertDependentVersions($registry,$old);
+            if ($type === 'theme') {
+                $this->assertThemeCustomizationCompatible(
+                    $id,
+                    $this->verifier->verifyInstalledTheme($previous)['blueprint'],
+                );
+            }
             $pending=$this->directory.'/.package-update-pending';
             $retired=$this->directory.'/.retired-'.bin2hex(random_bytes(12));
             $this->writeUpdateJournal('rollback',$type,$id,$current,$previous,
@@ -268,6 +287,16 @@ final class PackageStore
             if(!unlink($pending))throw new RuntimeException('Package recovery marker retained.');
             self::removeDirectory($retired);
         });
+    }
+
+    /** @param array<string,mixed> $targetBlueprint */
+    private function assertThemeCustomizationCompatible(string $themeId, array $targetBlueprint): void
+    {
+        ThemeCustomizationCompatibility::assertRetained(
+            $this->themeCustomizationPdo ?? Connection::open($this->root),
+            $themeId,
+            $targetBlueprint,
+        );
     }
 
     private function writeUpdateJournal(string $operation,string $type,string $id,string $fromPath,
@@ -350,6 +379,13 @@ final class PackageStore
                 }
                 if(($old['license_sku']??null)!==($new['license_sku']??null)){
                     throw new RuntimeException('Recovery changes paid product identity.');
+                }
+                if ($type === 'theme') {
+                    $targetPath = $phase === 'after_second_rename' ? $current : $source;
+                    $this->assertThemeCustomizationCompatible(
+                        $id,
+                        $this->verifier->verifyInstalledTheme($targetPath)['blueprint'],
+                    );
                 }
                 $this->assertCompatible($new,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
                 $this->assertDependentVersions($registry,$new);

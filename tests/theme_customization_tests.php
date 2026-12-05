@@ -7,7 +7,10 @@ require dirname(__DIR__).'/src/Support/Autoload.php';
 use AdultCore\Theme\ThemeCustomization;
 use AdultCore\Theme\ThemeCustomizationSchema;
 use AdultCore\Theme\ThemeCustomizations;
+use AdultCore\Theme\ThemeCustomizationCompatibility;
+use AdultCore\Theme\ThemeBlueprintV2;
 use AdultCore\Theme\ThemePackageBlueprint;
+use AdultCore\Package\PackageStore;
 $checks=0;
 $check=static function(bool $condition,string $message)use(&$checks):void {
     ++$checks;if (!$condition) throw new RuntimeException('FAIL: '.$message);
@@ -91,6 +94,9 @@ $reject(static fn()=>ThemeCustomization::decode($bad,'neon-nights',$blueprint),'
 if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $pdo=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $pdo->exec('CREATE TABLE ac_design_assets (id INTEGER PRIMARY KEY, public_ok INTEGER NOT NULL)');
+    $pdo->exec('CREATE TABLE ac_schema_migrations (version TEXT PRIMARY KEY,applied_at TEXT NOT NULL)');
+    $pdo->prepare('INSERT INTO ac_schema_migrations(version,applied_at) VALUES (?,CURRENT_TIMESTAMP)')
+        ->execute([ThemeCustomizationSchema::VERSION]);
     $pdo->exec('CREATE TABLE ac_theme_customizations (
         theme_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,draft_json TEXT NOT NULL,
         published_revision INTEGER NULL,published_json TEXT NULL,updated_at TEXT NOT NULL)');
@@ -120,6 +126,62 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $reject(static fn()=>$repository->publish('pink-obsession',1,$blueprint),'non-public design asset cannot be published');
     $check($repository->load('neon-nights',$blueprint)['revision']===3,'theme IDs isolate update-safe ownership');
     $check(count($repository->history('neon-nights'))===3,'successful draft revisions retain private history');
+    $layeredBlueprint=$blueprint;$layeredBlueprint['schema']=ThemeBlueprintV2::SCHEMA;
+    $layeredSlot=$layeredBlueprint['slots'][4];$layeredSlot['id']=$layeredSlot['role']='lighting_overlays';
+    $layeredSlot['assets']=[];$layeredBlueprint['slots'][]=$layeredSlot;
+    $layeredCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>'layered-theme','slots'=>[
+        'lighting_overlays'=>[$assignment(['kind'=>'design','asset_id'=>7])],
+    ]];
+    $repository->save('layered-theme',$layeredCustomization,0,$layeredBlueprint);
+    $repository->publish('layered-theme',1,$layeredBlueprint);
+    ThemeCustomizationCompatibility::assertRetained($pdo,'layered-theme',$layeredBlueprint);
+    $reject(static fn()=>ThemeCustomizationCompatibility::assertRetained($pdo,'layered-theme',$blueprint),
+        'target blueprint cannot strand retained optional-role draft, publication or history bytes');
+    $packageRoot=sys_get_temp_dir().'/ac-theme-transition-'.bin2hex(random_bytes(8));
+    mkdir($packageRoot,0700);mkdir($packageRoot.'/storage',0700);mkdir($packageRoot.'/config',0700);
+    mkdir($packageRoot.'/config/trusted-publishers',0700);file_put_contents($packageRoot.'/VERSION',"1.0.0-beta.11\n");
+    $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);
+    if ($key===false||!openssl_pkey_export($key,$privateKey)) throw new RuntimeException('Theme transition key unavailable.');
+    $keyDetails=openssl_pkey_get_details($key);
+    if (!is_array($keyDetails)||!is_string($keyDetails['key']??null)) throw new RuntimeException('Theme transition public key unavailable.');
+    file_put_contents($packageRoot.'/config/trusted-publishers/adult-core-studio.pem',$keyDetails['key']);
+    $sourceRoot=dirname(__DIR__).'/themes/midnight-luxury';
+    $sourceManifest=json_decode((string)file_get_contents($sourceRoot.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
+    $sourceManifest['minimum_core_version']='0.1.0';
+    $sourceBlueprint=json_decode((string)file_get_contents($sourceRoot.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
+    $packageFiles=[
+        'assets/theme.css'=>(string)file_get_contents($sourceRoot.'/payload/assets/theme.css'),
+        'assets/hero-background.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/hero-background.png'),
+        'assets/demo-creator-cutout.png'=>(string)file_get_contents($sourceRoot.'/payload/assets/demo-creator-cutout.png'),
+    ];
+    $baseZip=$packageRoot.'/theme-1.2.0.zip';
+    themeTransitionPackage($baseZip,$sourceManifest,$sourceBlueprint,$packageFiles,$privateKey,'1.2.0');
+    $store=new PackageStore($packageRoot,null,$pdo);$caps=['fileinfo','image_normalization','storage_writable'];
+    $store->install($baseZip,'lite',$caps);
+    $optionalBlueprint=$sourceBlueprint;
+    $optionalSlot=$optionalBlueprint['slots'][4];$optionalSlot['id']=$optionalSlot['role']='lighting_overlays';
+    $optionalSlot['assets']=[];$optionalBlueprint['slots'][]=$optionalSlot;
+    $optionalBlueprint['pages'][0]['slots'][]='lighting_overlays';
+    $optionalZip=$packageRoot.'/theme-1.3.0.zip';
+    themeTransitionPackage($optionalZip,$sourceManifest,$optionalBlueprint,$packageFiles,$privateKey,'1.3.0');
+    $store->applyUpdate($optionalZip,'lite',$caps);
+    $transitionCustomization=$layeredCustomization;$transitionCustomization['theme_id']='midnight-luxury';
+    $repository->save('midnight-luxury',$transitionCustomization,0,$optionalBlueprint);
+    $repository->publish('midnight-luxury',1,$optionalBlueprint);
+    $reject(static fn()=>$store->rollbackUpdate('theme','midnight-luxury','lite',$caps,'1.3.0','1.2.0'),
+        'rollback refuses a target generation that would strand assigned and published optional layers');
+    $store->retirePrevious('theme','midnight-luxury','1.3.0','1.2.0');
+    $missingZip=$packageRoot.'/theme-1.4.0-missing.zip';
+    themeTransitionPackage($missingZip,$sourceManifest,$sourceBlueprint,$packageFiles,$privateKey,'1.4.0');
+    $reject(static fn()=>$store->applyUpdate($missingZip,'lite',$caps),
+        'update refuses a target generation that would strand retained optional-layer history');
+    $compatibleZip=$packageRoot.'/theme-1.4.0.zip';
+    themeTransitionPackage($compatibleZip,$sourceManifest,$optionalBlueprint,$packageFiles,$privateKey,'1.4.0');
+    $store->applyUpdate($compatibleZip,'lite',$caps);
+    $store->rollbackUpdate('theme','midnight-luxury','lite',$caps,'1.4.0','1.3.0');
+    $check($repository->load('midnight-luxury',$optionalBlueprint)['published']!==null,
+        'compatible update and rollback preserve assigned, published and historical optional layers');
+    wipeThemeTransition($packageRoot);
 } else {
     fwrite(STDOUT,"SKIP: pdo_sqlite unavailable; portable repository exercised by MySQL/MariaDB job.\n");
 }
@@ -148,3 +210,21 @@ $check(str_contains($build,"'src/Theme/ThemeCustomization.php','src/Theme/ThemeC
     'release inventory contains persistence runtime and operator documentation');
 
 fwrite(STDOUT,"Theme customization tests passed ({$checks} checks).\n");
+
+/** @param array<string,mixed> $manifest @param array<string,mixed> $blueprint @param array<string,string> $files */
+function themeTransitionPackage(string $path,array $manifest,array $blueprint,array $files,string $privateKey,string $version):void
+{
+    @unlink($path);$manifest['version']=$version;$files['theme.json']=json_encode($blueprint,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+    $manifest['files']=[];foreach($files as $name=>$bytes)$manifest['files'][]=['path'=>$name,'sha256'=>hash('sha256',$bytes)];
+    $raw=json_encode($manifest,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT);
+    if(!openssl_sign($raw,$signature,$privateKey,OPENSSL_ALGO_SHA256))throw new RuntimeException('Theme transition signature failed.');
+    $zip=new PharData($path,0,null,Phar::ZIP);$zip['package.json']=$raw;$zip['package.sig']=base64_encode($signature);
+    foreach($files as $name=>$bytes)$zip['payload/'.$name]=$bytes;unset($zip);
+}
+
+function wipeThemeTransition(string $directory):void
+{
+    if(!is_dir($directory))return;foreach(new FilesystemIterator($directory) as $entry){
+        if($entry->isDir()&&!$entry->isLink())wipeThemeTransition($entry->getPathname());else unlink($entry->getPathname());
+    }rmdir($directory);
+}

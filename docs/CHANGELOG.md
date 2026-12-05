@@ -4,6 +4,7 @@
 - Kept every layer data-only, page-declared, signed-package-local and subject to the existing decoded image, byte, dimension, aggregate-pixel, signature, exact-file and installed-generation checks.
 - Exposed optional layers independently in public composition and the Design Studio; gallery placeholders and membership banners keep their existing dedicated roles and creator cutouts remain separately typed.
 - Added package admission/install, customization/render and release/upgrade inventory coverage. Repository source-pack bitmap files are unchanged; signed packages, real hosting and all commercial gates remain open.
+- Made update, rollback and crash-recovery transitions refuse a target blueprint that cannot decode any retained m40 draft, published snapshot or history revision; layout-side v2 projection now binds optional roles to the complete verified blueprint role roster.
 
 ---
 
