@@ -460,10 +460,36 @@ try {
                 })()`),'Preview-without-cutouts toggle updates visible and accessibility state');
             }
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                await evaluate(`(()=>{window.scrollTo(0,0);return true})()`);
+                await delay(120);
+                const framing=await evaluate(`(()=>{
+                    const workspace=document.querySelector('[data-theme-slot-editor]');
+                    const onboarding=document.querySelector('.theme-creator-onboarding');
+                    const topbar=document.querySelector('.theme-studio-topbar');
+                    const left=document.querySelector('.theme-studio-left');
+                    const canvas=document.querySelector('.theme-slot-main');
+                    const properties=document.querySelector('.theme-studio-properties');
+                    if(!workspace||!onboarding||!topbar||!left||!canvas||!properties)return null;
+                    const wr=workspace.getBoundingClientRect(),or=onboarding.getBoundingClientRect();
+                    const tr=topbar.getBoundingClientRect(),lr=left.getBoundingClientRect();
+                    const cr=canvas.getBoundingClientRect(),pr=properties.getBoundingClientRect();
+                    return {gap:wr.top-or.bottom,topbarOffset:tr.top-wr.top,
+                        rowSpread:Math.max(lr.top,cr.top,pr.top)-Math.min(lr.top,cr.top,pr.top),
+                        rowGap:Math.min(lr.top,cr.top,pr.top)-tr.bottom};
+                })()`);
+                check(framing!==null&&framing.gap>=0&&framing.gap<=48&&Math.abs(framing.topbarOffset)<=2,
+                    width+'px workspace follows onboarding without a capture-layout gap '+JSON.stringify(framing));
+                if(width===1440)check(framing.rowSpread<=2&&framing.rowGap>=0&&framing.rowGap<=20,
+                    'Desktop structure canvas and properties align beneath the top bar '+JSON.stringify(framing));
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
                     'adult-core-beta12-theme-slot-studio-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
+                await evaluate(`(()=>{document.querySelector('[data-theme-slot-editor]').scrollIntoView({block:'start'});return true})()`);
+                await delay(120);
+                const workspaceScreenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-theme-slot-workspace-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(workspaceScreenshot.data,'base64'));
             }
         }
         console.log('Beta.12 installed private theme-slot studio: '+checks+' checks.');
