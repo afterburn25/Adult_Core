@@ -1,3 +1,9 @@
+## Gate 8 bounded public Professional Theme shell implemented; full acceptance absent — 2026-12-05
+
+Seven anonymous marketing pages now consume signed page/layout identity, public-default environment art and only explicitly published exact-role local cutouts. Core-generated responsive placement, fixed effect presets, safety footer links and disposable installed desktop/mobile browser evidence are implemented. Sign-in/member shells remain outside publisher rendering. Full six-theme page-component fidelity, signed package distribution, accessibility/cross-browser review, independent security, beta.12 packaging and real Lite/Pro host evidence remain absent. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## Gate 8 Professional Theme source artwork implemented; functional theme acceptance absent — 2026-12-04
 
 The six stable-ID repository source packs now contain verified people-free environment artwork and separate transparent demo creator cutouts. Signed object metadata keeps demo cutouts preview-only and excludes them from public active-theme resolution; admission and installed-generation checks still enforce hashes, decoded MIME/dimensions and transparency. No page renderer, editor UI, installed screenshots, signed theme package, staging release, real Lite/Pro host or independent accessibility/security acceptance exists from this increment. Gate 8 and all ten commercial gates remain OPEN.

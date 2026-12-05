@@ -12,6 +12,17 @@ Branch `feat/beta10-scheduled-publishing` appends m41 schedule custody and adds 
 
 ---
 
+## Beta.12 public Professional Theme shell handoff — 2026-12-05
+
+- Branch `feat/beta12-theme-public-shell` starts from merged main `3dea5471323bc3a459fb04dac66f7487bff77dcf` (through PR #289, including m41 scheduling).
+- `ThemePublicPresentation` resolves only the active, selected, freshly verified signed generation plus the immutable m40 snapshot for seven exact anonymous page IDs.
+- Package backgrounds use public logical keys. Published local creator images use `/theme-public-asset/<exact-role>/<id>` and are reauthorized against the active generation, exact snapshot role and current `public_ok` flag for every GET/HEAD.
+- `/theme-public.css?page=<fixed-id>` contains normalized numeric placement/filter rules only; shadow/glow/outline/soft-fade map to fixed core classes. Demo package cutouts cannot resolve through the public catalog.
+- Sign-in and authenticated member shells remain outside publisher-controlled rendering. The public footer adds core-owned 18+, privacy, terms, support and report-content links.
+- Focused tests and disposable installed HTTP/Chromium desktop/mobile screenshot paths are included. Remaining work includes full distinct component/page fidelity, Actions/review/merge, signed packages, staging release packaging, accessibility and real Lite/Pro hosting. No gate is closed.
+
+---
+
 ## Beta.12 Professional Theme source-artwork handoff — 2026-12-04
 
 Branch `feat/beta12-theme-source-artwork` starts from exact merged main `eb3d68133021b50ec08c97142ad24390fd5fc7be`. It preserves the six stable package IDs, updates their approved display names/version `1.1.0`, and copies twelve verified staged PNGs byte-for-byte into unsigned publisher source packs. Each blueprint reuses one people-free environment across background roles and marks its transparent non-explicit creator cutout `demo=true, public_default=false`. Public active-theme catalogs exclude demo references; manager preview resolves only fixed `demo-<role>` keys. Removing every cutout reference leaves the public background catalog unchanged.

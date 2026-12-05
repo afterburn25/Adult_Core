@@ -204,6 +204,25 @@ if (str_starts_with($path, '/theme-asset/')) {
     exit;
 }
 
+// Published local creator cutouts are delivered only when the exact signed
+// slot role, active theme and immutable publication snapshot still authorize
+// the public-safe design asset. No caller path or package filename is used.
+if (str_starts_with($path, '/theme-public-asset/')) {
+    (new \AdultCore\Http\ThemePublicAssetController($root))->handle(
+        $path, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET')
+    );
+    exit;
+}
+
+// Placement values are normalized bounded data from the signed blueprint or
+// immutable publication snapshot. Publisher CSS never enters credential UI.
+if ($path === '/theme-public.css') {
+    (new \AdultCore\Http\ThemePublicStyleController($root))->handle(
+        (string)($_SERVER['REQUEST_METHOD'] ?? 'GET')
+    );
+    exit;
+}
+
 // Active themes expose only signed CSS and signed logical artwork assets;
 // every other package file stays private.
 if ($path === '/theme.css') {

@@ -49,13 +49,27 @@ final class ThemeAssets
      */
     public function asset(string $key, string $edition, array $capabilities): ?array
     {
+        $package = $this->activeGeneration($edition, $capabilities);
+        return $package === null ? null : $this->readAsset($package, $key, false);
+    }
+
+    /**
+     * Return only the currently selected, enabled and freshly verified signed
+     * theme generation. Consumers still resolve artwork through the bounded
+     * blueprint catalog; this method never grants a caller-supplied path.
+     *
+     * @param list<string> $capabilities
+     * @return null|array{id:string,manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     */
+    public function activeGeneration(string $edition, array $capabilities): ?array
+    {
         $registryPath = $this->root . '/storage/packages/registry.json';
         if (!is_file($registryPath) || is_link($registryPath)) return null;
         $registry = json_decode((string)file_get_contents($registryPath), true, 12);
         $id = is_array($registry) ? ($registry['selected_theme'] ?? null) : null;
-        if (!is_string($id)) return null;
+        if (!is_string($id) || preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $id) !== 1) return null;
         $package = (new PackageStore($this->root))->runnableThemeGeneration($id, $edition, $capabilities);
-        return $package === null ? null : $this->readAsset($package, $key, false);
+        return $package === null ? null : ['id' => $id] + $package;
     }
 
     /** @param list<string> $capabilities

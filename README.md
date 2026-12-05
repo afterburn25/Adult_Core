@@ -6,6 +6,14 @@ This is private editing-interface work only. It does not publish a draft, create
 
 ---
 
+## Bounded public Professional Theme shell — beta.12 development
+
+Selected signed themes now provide page-aware environment artwork and distinct signed layout identity on the seven anonymous marketing pages. Background art remains visible without a creator assignment; only an explicitly published, currently `public_ok` local cutout may render, through an exact-role authorization route. Demo cutouts never enter the public catalog. Responsive placement and visual effects are emitted by bounded core code, not package templates or arbitrary CSS. Sign-in and authenticated member shells remain core-owned and outside this renderer.
+
+This is a reviewable public rendering foundation, not completion of all six full component systems or a release. Installed disposable HTTP/Chromium evidence exists, but real cPanel/VPS, accessibility, independent security, packaging and real-host verification remain open. No commercial gate is closed. See [Professional Themes](docs/PROFESSIONAL_THEMES.md).
+
+---
+
 ## Professional Theme source artwork — beta.12 development
 
 The six stable Professional Theme source-pack IDs now carry their approved display names and one people-free environment PNG plus one transparent, non-explicit demo creator cutout each. Version `1.1.0` blueprints reuse the environment asset across the required background roles without duplicating bytes. Demo cutouts are explicitly signed metadata with `demo=true` and `public_default=false`: authenticated administrator preview may address their fixed `demo-<role>` logical keys, while the active public theme-asset route omits them completely.
