@@ -293,7 +293,8 @@ try{
             check(facts.heroGeometry?.columns===expectedHeroColumns&&wideProfile
                 &&facts.heroGeometry.contentUsesInnerWidth&&facts.heroGeometry.childrenBounded
                 &&facts.heroGeometry.childrenSeparate&&facts.heroGeometry.headingFits&&facts.heroGeometry.bounded,
-                label+' '+route.path+' hero wrapper preserves profile columns without clipped content');
+                label+' '+route.path+' hero wrapper preserves profile columns without clipped content '
+                    +JSON.stringify(facts.heroGeometry));
             check(facts.ownerGeometry?.columns===(width>1000?2:1)
                 &&facts.ownerGeometry.contentUsesInnerWidth&&facts.ownerGeometry.bodyUsesAvailableWidth
                 &&facts.ownerGeometry.ordered&&facts.ownerGeometry.bounded,
