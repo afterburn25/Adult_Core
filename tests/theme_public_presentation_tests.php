@@ -196,9 +196,15 @@ $forgedHome['assignments'][]=['id'=>'about_cutout-forged','role'=>'about_cutout'
     'responsive'=>$responsive,'effects'=>$effects];
 $forgedHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$forgedHome]);
+$omittedSlotHome=$presentation;
+$omittedSlotHome['blueprint_page']['slots']=array_values(array_filter(
+    $omittedSlotHome['blueprint_page']['slots'],static fn(string $role):bool=>$role!=='hero_cutout_primary'));
+$omittedSlotHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
+    ['theme_public_presentation'=>$omittedSlotHome]);
 $check(!str_contains($forgedAboutHtml,'/theme-public-asset/section_backgrounds/62')
     &&!str_contains($forgedAboutHtml,'theme-public-scene')
-    &&!str_contains($forgedHomeHtml,'/theme-public-asset/about_cutout/63'),
+    &&!str_contains($forgedHomeHtml,'/theme-public-asset/about_cutout/63')
+    &&!str_contains($omittedSlotHomeHtml,'/theme-public-asset/hero_cutout_primary/41'),
     'layout independently drops valid-looking roles outside the canonical v2 section and creator-overlay policy');
 $v1Blueprint=$blueprint;
 $v1Blueprint['schema']='adult-core-theme-blueprint-v1';

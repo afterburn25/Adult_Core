@@ -78,6 +78,9 @@ final class Layout
         $isV2=($composition['schema']??null)==='v2';
         $v2GlobalRoles=[];
         if ($isV2) {
+            $canonicalPage=\AdultCore\Theme\ThemeBlueprintV2::presentation($page,$blueprintPage);
+            if ($canonicalPage===null) return $empty;
+            $signedPageSlots=array_fill_keys($canonicalPage['slots'],true);
             foreach (($composition['sections']??[]) as $index=>$section) {
                 $role=is_array($section)?($section['asset_key']??null):null;
                 $id=is_array($section)?($section['id']??null):null;
@@ -86,8 +89,9 @@ final class Layout
                     $sectionRoles[$role][]=['id'=>$id,'eager'=>$index===0&&$component==='hero'];
                 }
             }
-            $v2GlobalRoles=array_fill_keys(
-                \AdultCore\Theme\ThemePublicPresentation::v2GlobalCreatorRoles($page),true);
+            foreach (\AdultCore\Theme\ThemePublicPresentation::v2GlobalCreatorRoles($page) as $role) {
+                if (isset($signedPageSlots[$role])) $v2GlobalRoles[$role]=true;
+            }
         }
         $layers='';$sectionArt=[];
         foreach ($value['assignments'] as $assignment) {
