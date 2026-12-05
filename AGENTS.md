@@ -684,3 +684,11 @@ Additive m31 records one active owner/admin evidence hold per creator-owned cont
 ## Current beta.12 verified theme marketplace onboarding boundary — 2026-12-05
 
 Marketplace customization actions require a matching freshly reverified publisher-signed installed generation and non-empty strict blueprint. Catalog/source metadata, registry state, blocked packages and incompatible editions never grant customization authority. The guided creator-image view is a read-only projection over the fixed roles consumed by `ThemePublicPresentation` and reuses existing private upload/draft/publication services. Demo cutouts remain authenticated preview-only, with/without preview state never persists, and no action auto-activates or auto-publishes. Do not add arbitrary theme code, paths, credentials or provider values. Downloadable signed theme packages, complete page-component systems, real hosting, screenshots and beta.12 packaging remain separate reviewed work; all ten gates remain open.
+
+---
+
+## Current signed installed theme-preview boundary — 2026-12-05
+
+Optional `theme_catalog.previews` may name only desktop, tablet, mobile and backgrounds-only local inert images. Preserve exact path/digest equality with the signed file descriptors, decoded image checks during admission and every installed-generation verification, manager authentication, fixed non-path routes, same-origin private no-store delivery and the legacy catalog fallback. Never resolve previews from the unsigned `themes/` source tree, accept URLs/private Design Studio media, infer purchase/entitlement, or bypass signed activation/publication. The six source packs remain unsigned publisher inputs and all commercial gates remain open.
+
+---

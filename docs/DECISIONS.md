@@ -875,3 +875,9 @@ Sign-in, membership and member-account destinations remain fixed core routes. Th
 Separated environment, creator and decorative artwork does not require package-selected templates or a free-form layer language. Theme Blueprint v2 therefore retains its eleven required slots and may add only five core-named list roles: decorative overlays, lighting overlays, texture overlays, theme decorations and section transitions. Existing gallery-preview and membership-banner roles remain their category authorities. V1 continues to require exactly eleven slots.
 
 Optional roles use the existing inert responsive/layer/effect records and signed local still-image policy. They must be listed by each page that consumes them and are revalidated by the layout before rendering. The package cannot provide URLs, CSS, markup, routes or executable code. This is a topology contract, not acceptance of any artwork: the six source-pack bitmap files remain unchanged and unsigned publisher directories remain non-installable until authorized signing and distribution.
+
+---
+
+## 2026-12-05 — Theme marketplace previews belong to signed installed generations
+
+Preview screenshots are optional inert package assets, not source-directory discovery and not Design Studio media. A package declares exactly desktop, tablet, mobile and backgrounds-only references as local preview paths plus SHA-256; the digest must equal the signed file descriptor and the decoded bytes. Runtime serves only fixed variants after a fresh installed signature/exact-file recheck, behind manager authentication and private no-store headers. This preserves legacy packages while preventing URLs, path selection, private-media disclosure and catalog UI from becoming an activation or purchase authority.

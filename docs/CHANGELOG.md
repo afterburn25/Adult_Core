@@ -1469,3 +1469,9 @@ Gate 7: added a disposable WebAssembly worker with no imports, WASI, guest memor
 - No live billing, entitlement, real-host, independent accessibility/security acceptance or commercial-gate closure is claimed.
 
 ---
+## Unreleased — signed installed theme preview images
+
+- Added an optional four-variant local preview schema to signed theme catalog metadata.
+- Recheck preview path/digest binding and decoded still-image safety during archive admission and every installed-generation verification.
+- Added authenticated same-origin no-store GET/HEAD delivery and responsive accessible marketplace presentation with safe legacy fallback.
+- Added installed HTTP/Chromium and private-backup path coverage without adding bitmap assets or modifying publisher source packs.

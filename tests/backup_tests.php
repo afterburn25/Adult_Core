@@ -133,6 +133,8 @@ try {
     file_put_contents($tmp.'/trailing.acfull',$bytes.'INJECTION');chmod($tmp.'/trailing.acfull',0600);
     backupReject(static fn()=>StreamArchive::read($tmp.'/trailing.acfull',$key,static fn(array $r)=>null),'Trailing unauthenticated bytes denied');
     foreach(['storage/private-media/photo.webp','storage/pro-video-work/authorized.mp4','storage/pro-video-work/thumbnail.jpg','storage/pro-video-work/completed.hls/master.m3u8','storage/pro-video-work/completed.hls/high/seg-00000.ts','storage/design-assets/figure.png','storage/packages/registry.json',
+        'storage/packages/themes/midnight-luxury/payload/assets/previews/desktop.png',
+        'storage/packages/themes/midnight-luxury/payload/assets/previews/backgrounds-only.webp',
         'config/app-key.php','config/trusted-publishers/owner.pem','config/pro-agent-secret.php',
         'storage/packages/module-licenses/paid-chat.php','storage/packages/module-licenses/paid-chat.json'] as $candidate){
         backupAssert(SiteBackup::safePath($candidate),'Allowed private path: '.$candidate);

@@ -1262,12 +1262,17 @@ try {
             filters:!!document.querySelector('#package-type')&&!!document.querySelector('#package-status'),
             cards:document.querySelectorAll('.package-card').length,
             themeCards:document.querySelectorAll('.theme-market-card').length,
-            responsiveCards:[...document.querySelectorAll('.theme-market-card')].every(card=>card.querySelector('.theme-market-desktop')&&card.querySelector('.theme-market-mobile')),
+            responsiveCards:[...document.querySelectorAll('.theme-market-card')].every(card=>(card.querySelector('.theme-market-desktop')&&card.querySelector('.theme-market-mobile'))||card.querySelector('.theme-market-preview-images picture')),
+            signedPreviewCards:document.querySelectorAll('.theme-market-preview-images').length,
+            signedPreviewImages:[...document.querySelectorAll('.theme-market-preview-images picture img')].every(img=>img.alt.startsWith('Responsive installed preview of ')&&img.complete&&img.naturalWidth>0),
+            backgroundsOnly:[...document.querySelectorAll('.theme-market-background-preview')].every(link=>link.href.includes('/admin/theme-preview-image/backgrounds-only?id=')&&link.rel.includes('noopener')),
             distinctPreviews:new Set([...document.querySelectorAll('.theme-market-previews')].map(node=>getComputedStyle(node).backgroundImage+'|'+getComputedStyle(node).backgroundColor)).size,
             noOverflow:document.documentElement.scrollWidth<=innerWidth+1
         }))()`);
         check(manager.metrics===6&&manager.search&&manager.filters&&manager.cards>0
-            &&manager.themeCards===6&&manager.responsiveCards&&manager.distinctPreviews===6&&manager.noOverflow,
+            &&manager.themeCards===6&&manager.responsiveCards
+            &&(manager.signedPreviewCards===0||(manager.signedPreviewImages&&manager.backgroundsOnly))
+            &&manager.noOverflow,
             'Installed visual package manager is complete and responsive');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
@@ -1310,6 +1315,31 @@ try {
         check(await evaluate(`document.querySelector('a[href="/admin/packages"]')!==null`),
             'Preview offers return to package manager');
         console.log('Gate 8 disposable signed-theme preview: '+checks+' checks.');
+    }else if(input.mode==='theme-marketplace-images'){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/packages');
+        await evaluate('scrollTo(0,document.documentElement.scrollHeight)');
+        await until(async()=>await evaluate('[...document.querySelectorAll(".theme-market-preview-images picture img")].every(img=>img.complete&&img.naturalWidth>0)'),
+            'Signed marketplace preview images did not decode');
+        check(await evaluate(`(()=>{const figure=document.querySelector('.theme-market-preview-images');
+            const picture=figure?.querySelector('picture');const image=picture?.querySelector('img');
+            const sources=[...picture?.querySelectorAll('source')||[]];
+            const background=figure?.querySelector('.theme-market-background-preview');
+            return !!figure&&sources.length===2&&sources[0].srcset.includes('/admin/theme-preview-image/desktop?id=')
+                &&sources[1].srcset.includes('/admin/theme-preview-image/tablet?id=')
+                &&image.alt.startsWith('Responsive installed preview of ')&&image.currentSrc.includes('/admin/theme-preview-image/desktop?id=')
+                &&background.href.includes('/admin/theme-preview-image/backgrounds-only?id=')
+                &&document.documentElement.scrollWidth<=innerWidth+1})()`),
+            'Desktop marketplace uses verified responsive and backgrounds-only images');
+        await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        await visit('/admin/packages');
+        await evaluate('scrollTo(0,document.documentElement.scrollHeight)');
+        await until(async()=>await evaluate(`document.querySelector('.theme-market-preview-images picture img')?.complete===true`),
+            'Mobile signed marketplace preview did not decode');
+        check(await evaluate(`document.querySelector('.theme-market-preview-images picture img').currentSrc.includes('/admin/theme-preview-image/mobile?id=')
+            &&document.documentElement.scrollWidth<=innerWidth+1`),
+            'Mobile marketplace selects the fixed signed mobile preview without overflow');
+        console.log('Gate 8 signed marketplace preview images: '+checks+' checks.');
     }else if(input.mode==='image-editor'){
         if(!/^[1-9][0-9]{0,15}$/.test(input.assetId))throw Error('Missing disposable image ID');
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
