@@ -218,6 +218,31 @@ final class Layout
             .'</section>';
     }
 
+    private static function publicTeaserComponent(string $section,mixed $value):string
+    {
+        if(!in_array($section,\AdultCore\Website\PublicTeasers::SECTIONS,true))return '';
+        $items=\AdultCore\Website\PublicTeasers::presentationItems($value);
+        $labels=[
+            'galleries'=>['eyebrow'=>'PUBLIC GALLERY TEASERS','heading'=>'Gallery previews','empty'=>'No gallery previews are currently published.'],
+            'videos'=>['eyebrow'=>'PUBLIC VIDEO TEASERS','heading'=>'Video previews','empty'=>'No video previews are currently published.'],
+            'updates'=>['eyebrow'=>'PUBLIC UPDATE TEASERS','heading'=>'Latest public updates','empty'=>'No updates are currently published.'],
+        ][$section];
+        $cards='';
+        foreach($items as $item){
+            $asset=$item['preview_asset_id'];
+            $image=is_int($asset)?'<img loading="lazy" decoding="async" src="/public-teaser-asset/'
+                .$section.'/'.$asset.'" alt="">':'';
+            $cards.='<article class="public-teaser-card">'.$image.'<div><h3>'.self::escape($item['title'])
+                .'</h3><p>'.self::escape($item['summary']).'</p></div></article>';
+        }
+        $body=$cards===''?'<p class="public-teaser-empty" data-public-teaser-empty>'.$labels['empty'].'</p>'
+            :'<div class="public-teaser-grid">'.$cards.'</div>';
+        return '<section class="public-teaser-snapshot public-teaser-'.$section.'" data-public-teaser-snapshot="'
+            .$section.'" aria-labelledby="public-teaser-heading-'.$section.'"><header><p>'.$labels['eyebrow'].'</p><h2 id="public-teaser-heading-'
+            .$section.'">'.$labels['heading'].'</h2><span>Copy and previews explicitly published by this site owner</span></header>'
+            .$body.'<p class="public-teaser-note">These public teasers do not confirm membership, payment or private-content access.</p></section>';
+    }
+
     /** @param array<string,mixed> $composition */
     private static function professionalThemePage(
         string $title,
@@ -228,10 +253,11 @@ final class Layout
         string $homepageHighlights,
         array $sectionArt,
         string $membershipOptions,
+        string $teaserOptions,
     ): string {
         if (($composition['schema']??null)==='v2'&&is_array($composition['sections']??null)) {
             return self::professionalThemeV2(
-                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt,$membershipOptions
+                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt,$membershipOptions,$teaserOptions
             );
         }
         $theme=$composition['theme'];$page=$composition['page'];
@@ -263,7 +289,7 @@ final class Layout
             .self::escape((string)$page['rail_label']).'</strong><p>'.self::escape((string)$page['rail_text']).'</p>'
             .'<small>'.self::escape($siteName).'</small></aside></section>'
             .'<div class="theme-composition-body site-container">'.$content
-            .($kind==='membership'?$membershipOptions:'').$highlights.'</div></div>';
+            .($kind==='membership'?$membershipOptions:'').$teaserOptions.$highlights.'</div></div>';
     }
 
     /** @param array<string,mixed> $composition */
@@ -276,6 +302,7 @@ final class Layout
         string $homepageHighlights,
         array $sectionArt,
         string $membershipOptions,
+        string $teaserOptions,
     ): string {
         $theme=$composition['theme'];$page=$composition['page'];$sections='';
         $bodyMarkup=nl2br(self::escape($body),false);
@@ -304,7 +331,7 @@ final class Layout
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
                     .self::escape((string)$page['content_heading']).'</h2></header>':'')
                     .'<div class="theme-v2-owner-content-body">'.$published
-                    .(((string)$page['kind']==='membership')?$membershipOptions:'').'</div>';
+                    .(((string)$page['kind']==='membership')?$membershipOptions:'').$teaserOptions.'</div>';
             } elseif ($component==='highlights') {
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
                     .self::escape((string)$page['content_heading']).'</h2></header>':'')
@@ -390,6 +417,8 @@ final class Layout
         $professional=self::themePublicPresentation($design['theme_public_presentation']??null);
         $membershipOptions=$currentSlug==='membership'
             ?self::publicMembershipComponent($design['public_membership_names']??[]):'';
+        $teaserOptions=$currentSlug!==null&&in_array($currentSlug,\AdultCore\Website\PublicTeasers::SECTIONS,true)
+            ?self::publicTeaserComponent($currentSlug,$design['public_teasers']??[]):'';
         $art = $professional['scene']!=='' ? '' : ($homepage && $assetId > 0
             ? '<div class="hero-image-frame"><div class="cutout-positioner"><img class="design-portrait" loading="eager" src="/design/asset/' . $assetId . '" alt="Decorative homepage image"></div></div>'
             : '<div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>'
@@ -484,11 +513,11 @@ final class Layout
             . ($editorMarkup!==null
                 ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
                 : ($professional['composition']!==null
-                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'],$membershipOptions)
+                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'],$membershipOptions,$teaserOptions)
                 : ($structured!==null
-                ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured.$membershipOptions
+                ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured.$membershipOptions.$teaserOptions
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
-                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : $membershipOptions))))
+                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : $membershipOptions.$teaserOptions))))
             . '</main><footer class="site-footer'.($professional['composition']===null?'':' theme-public-footer').'">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><nav class="site-safety-links" aria-label="Safety and legal">'
             . '<span>18+</span><a href="/p/privacy">Privacy</a><a href="/p/terms">Terms</a>'
@@ -617,6 +646,7 @@ final class Layout
             ['group'=>'START HERE','url'=>'/admin','label'=>'Overview','icon'=>'overview','description'=>'Dashboard, local work counters, and guided setup.'],
             ['group'=>'START HERE','url'=>'/admin/setup','label'=>'Database setup','icon'=>'settings','description'=>'Review and apply additive local schemas after backup.'],
             ['group'=>'WEBSITE','url'=>'/admin/pages','label'=>'Pages','icon'=>'pages','description'=>'Draft, preview, and explicitly publish website pages.'],
+            ['group'=>'WEBSITE','url'=>'/admin/public-teasers','label'=>'Public teasers','icon'=>'pages','description'=>'Draft and explicitly publish safe gallery, video, and update teaser snapshots.'],
             ['group'=>'WEBSITE','url'=>'/admin/site','label'=>'Site identity','icon'=>'settings','description'=>'Change the installed website name.'],
             ['group'=>'WEBSITE','url'=>'/admin/design','label'=>'Design studio','icon'=>'puzzle','description'=>'Edit private visual drafts before publication.'],
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/members','label'=>'Members','icon'=>'members','description'=>'Review local accounts without implying age or access approval.'],

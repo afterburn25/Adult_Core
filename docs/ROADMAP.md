@@ -1,3 +1,11 @@
+## Public teaser snapshots — implemented, externally unaccepted
+
+- Implemented: additive m44 storage, route-scoped owner/admin drafts, typed publish/unpublish, approved exact-byte preview references, plain/v1/v2 rendering and installed acceptance for Galleries, Videos and Updates.
+- Deliberately absent: private-content derivation, member media, prices, counts, benefits, checkout and access/entitlement claims.
+- Still required: exact-head hosted qualification, independent review, real Lite/Pro hosting, accessibility/security review and staging packaging. All ten gates remain open.
+
+---
+
 ## Public membership name snapshot — implemented, externally unaccepted
 
 - Implemented: additive m43 storage, manager-only private draft/order, typed publish/unpublish, active-tier recheck, core plain/v2 rendering, truthful empty state, install/upgrade inventory and disposable installed acceptance.

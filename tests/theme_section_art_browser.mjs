@@ -24,6 +24,11 @@ for(const route of input.routes){
             ||route.membershipNames.length>12||route.membershipNames.some(name=>
                 typeof name!=='string'||name.length<2||name.length>120)))
         ||(route.page==='membership')!==(route.membershipNames!==undefined)
+        ||(route.teaser!==undefined&&(!route.teaser||Array.isArray(route.teaser)
+            ||!['galleries','videos','updates'].includes(route.teaser.section)
+            ||route.teaser.section!==route.page||typeof route.teaser.title!=='string'
+            ||route.teaser.title.length<2||route.teaser.title.length>120))
+        ||(['galleries','videos','updates'].includes(route.page))!==(route.teaser!==undefined)
         ||Object.entries(route.sections).some(([section,roles])=>
             !/^[a-z][a-z0-9-]{1,31}$/.test(section)||!Array.isArray(roles)||roles.length>8
             ||roles.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))))
@@ -325,6 +330,34 @@ try{
                     minimumCardWidth:cardRects.length?Math.min(...cardRects.map(rect=>rect.width)):null,
                     maximumTitleLines:titleLines.length?Math.max(...titleLines):null
                 };
+                const teaser=document.querySelector('[data-public-teaser-snapshot]');
+                const teaserGrid=teaser?.querySelector('.public-teaser-grid');
+                const teaserCards=[...(teaserGrid?.querySelectorAll('.public-teaser-card')||[])];
+                const teaserRect=teaser?.getBoundingClientRect();
+                const teaserCardRects=teaserCards.map(card=>card.getBoundingClientRect());
+                const teaserTitleLines=teaserCards.map(card=>{
+                    const heading=card.querySelector('h3');if(!heading)return 0;
+                    const range=document.createRange();range.selectNodeContents(heading);
+                    return range.getClientRects().length;
+                });
+                const teaserGeometry=teaser===null?null:{
+                    section:teaser.dataset.publicTeaserSnapshot,
+                    insideViewport:teaserRect.left>=-1&&teaserRect.right<=innerWidth+1&&teaserRect.width>0,
+                    cardsBounded:teaserCardRects.every(rect=>rect.left>=teaserRect.left-1&&rect.right<=teaserRect.right+1
+                        &&rect.width>0&&rect.height>0),
+                    usesOwnerBody:!!ownerBodyRect&&Math.abs(teaserRect.width-ownerBodyRect.width)<=2,
+                    columns:teaserGrid?getComputedStyle(teaserGrid).gridTemplateColumns.split(' ').filter(Boolean).length:0,
+                    minimumCardWidth:teaserCardRects.length?Math.min(...teaserCardRects.map(rect=>rect.width)):null,
+                    maximumTitleLines:teaserTitleLines.length?Math.max(...teaserTitleLines):null,
+                    headingTokenBound:teaserCards.every(card=>{
+                        const heading=card.querySelector('h3');if(!heading)return false;
+                        const style=getComputedStyle(heading),actual=color(style.color).rgb;
+                        const expected=color(style.getPropertyValue('--pt-ink')).rgb;
+                        return actual.every((value,index)=>Math.abs(value-expected[index])<=1);
+                    }),
+                    textContrast:teaserCards.every(card=>[...card.querySelectorAll('h3,p')].every(node=>
+                        ratio(color(getComputedStyle(node).color).rgb,surface(node))>=4.5))
+                };
                 return {
                 status:document.body.classList.contains('professional-theme'),
                 legacyClass:document.body.classList.contains(${JSON.stringify(input.legacyBodyClass)}),
@@ -354,6 +387,10 @@ try{
                 membershipNames:membershipCards.map(card=>card.querySelector('h3')?.textContent||''),
                 membershipEmpty:membership?.querySelector('[data-public-membership-empty]')!==null,
                 membershipGeometry,
+                teaserCount:document.querySelectorAll('[data-public-teaser-snapshot]').length,
+                teaserTitle:teaserCards[0]?.querySelector('h3')?.textContent||'',
+                teaserEmpty:teaser?.querySelector('[data-public-teaser-empty]')!==null,
+                teaserGeometry,
                 overflow:document.documentElement.scrollWidth>innerWidth+1
             };})()`,label+' '+route.path+' facts');
             check(facts.status&&facts.legacyClass&&facts.schema==='v2'&&facts.page&&facts.coreCss,
@@ -416,6 +453,17 @@ try{
                         &&facts.membershipGeometry.maximumTitleLines<=2)),
                     label+' '+route.path+' responsive membership grid geometry');
             }else check(facts.membershipCount===0,label+' '+route.path+' membership data stays route-scoped');
+            if(route.teaser!==undefined){
+                const expectedColumns=width<=600?1:(width<=900?2:3);
+                check(facts.teaserCount===1&&facts.teaserTitle===route.teaser.title&&!facts.teaserEmpty
+                    &&facts.teaserGeometry?.section===route.teaser.section,
+                    label+' '+route.path+' exact core-owned public teaser snapshot');
+                check(facts.teaserGeometry?.insideViewport&&facts.teaserGeometry.cardsBounded
+                    &&facts.teaserGeometry.usesOwnerBody&&facts.teaserGeometry.columns===expectedColumns
+                    &&facts.teaserGeometry.minimumCardWidth>=190&&facts.teaserGeometry.maximumTitleLines<=3
+                    &&facts.teaserGeometry.headingTokenBound&&facts.teaserGeometry.textContrast,
+                    label+' '+route.path+' responsive public teaser grid geometry '+JSON.stringify(facts.teaserGeometry));
+            }else check(facts.teaserCount===0,label+' '+route.path+' teaser data stays route-scoped');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/membership','/p/privacy'].includes(route.path)){
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});

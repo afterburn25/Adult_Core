@@ -1,3 +1,13 @@
+## Public teaser snapshot handoff — 2026-12-05
+
+- Branch `feature/beta12-public-teaser-snapshots` starts from exact main `4eb31006adff3e70199528de54779713f2347195` and appends m44.
+- `PublicTeasers` owns three optimistic private drafts and explicitly published snapshots containing only bounded public title, summary and optional approved Design Studio asset ID.
+- `/admin/public-teasers` retains site-settings authority, CSRF, typed confirmation and separate CMS page publication. Public assets also require an active published page, current snapshot reference and exact-byte safety.
+- `PublicSite` supplies data only for Galleries, Videos and Updates; `Layout` renders escaped core markup in plain/v1/v2 pages. No theme package or private content table selects the source.
+- Hosted exact-head qualification, review, real hosting and staging packaging remain required. No release or gate is closed.
+
+---
+
 ## Public membership snapshot handoff — 2026-12-05
 
 - Branch `feat/beta12-public-membership-snapshot` is based on merged main `110e120558dfbf9d2c1138abf724ef777dbaf05b` and appends m43 after the signed Theme Blueprint v2 foundation.

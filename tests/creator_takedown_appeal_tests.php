@@ -74,7 +74,7 @@ $check(str_contains($member,'name="action" value="submit_takedown_appeal"')
 
 $check(str_contains($setup,'CreatorTakedownAppealSchema::migrate($pdo)')
     &&str_contains($health,'CreatorTakedownAppealSchema::VERSION')
-    &&($contract['revision']??null)===22
+    &&($contract['revision']??null)===23
     &&($contract['declared_migrations'][10]??null)===CreatorTakedownAppealSchema::VERSION,
     'setup, health and current signed database contract retain m33');
 

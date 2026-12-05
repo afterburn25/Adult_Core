@@ -39,7 +39,7 @@ $check(str_contains($script,'--job-id JOB_ID --actor-id OWNER_ID')
     &&str_contains($script,'No approval, entitlement, or publication occurred.')
     &&str_contains($setup,'CreatorVideoRegistrationSchema::migrate($pdo)')
     &&str_contains($health,'CreatorVideoRegistrationSchema::VERSION')
-    &&($contract['revision']??null)===22
+    &&($contract['revision']??null)===23
     &&($contract['declared_migrations'][7]??null)===CreatorVideoRegistrationSchema::VERSION,
     'Trusted CLI, setup, health and current signed contract retain the narrow m30 boundary');
 

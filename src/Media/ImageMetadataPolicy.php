@@ -30,6 +30,15 @@ final class ImageMetadataPolicy
         if (!is_string($data) || strlen($data) !== $bytes) {
             throw new RuntimeException('Private image could not be safely inspected.');
         }
+        self::assertAllowedBytes($data, $mime);
+    }
+
+    /** Inspect bytes already read from an authorized open file handle. */
+    public static function assertAllowedBytes(string $data, string $mime): void
+    {
+        if ($data === '' || strlen($data) > self::MAX_BYTES) {
+            throw new RuntimeException('Private image could not be safely inspected.');
+        }
         $accepted = match ($mime) {
             'image/png' => self::png($data),
             'image/jpeg' => self::jpeg($data),

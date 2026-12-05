@@ -128,7 +128,7 @@ $check(is_array($entry)&&($entry['id']??null)===ThemeCustomizationSchema::VERSIO
     &&($entry['sha256']??null)===hash('sha256',str_replace(["\r\n","\r"],"\n",$schema))
     &&($entry['verify_forward']??null)==='verifyForward'&&($entry['rollback']??null)==='rollback'
     &&($entry['verify_rollback']??null)==='verifyRollback','signed migration registry binds exact canonical m40 source');
-$check(($contract['revision']??null)===22&&in_array(ThemeCustomizationSchema::VERSION,$contract['declared_migrations'],true),
+$check(($contract['revision']??null)===23&&in_array(ThemeCustomizationSchema::VERSION,$contract['declared_migrations'],true),
     'database contract retains m40 after the appended schedule migration');
 $check(str_contains($setup,'ThemeCustomizationSchema::migrate($pdo)')
     &&str_contains($setup,"'Private theme customization drafts and publication snapshots'=>ThemeCustomizationSchema::VERSION")

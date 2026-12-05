@@ -1786,6 +1786,18 @@ def main():
             ensure('Authenticated member GET cannot mutate or bypass the private membership page',
                    code==404 and 'Night Pass' not in member_private_membership
                    and member_snapshot_after==member_snapshot_before)
+            for teaser_section, teaser_title in {
+                    'galleries': 'Studio public preview',
+                    'videos': 'Featured public preview',
+                    'updates': 'New public preview'}.items():
+                teaser_before=json.loads(subprocess.check_output(
+                    php_fixture+['public-teaser-state',teaser_section],cwd=root,text=True))
+                code,member_private_teaser=req('/p/'+teaser_section)
+                teaser_after=json.loads(subprocess.check_output(
+                    php_fixture+['public-teaser-state',teaser_section],cwd=root,text=True))
+                ensure(f'Authenticated member GET cannot mutate or bypass draft {teaser_section} page',
+                       code==404 and teaser_title not in member_private_teaser
+                       and teaser_after==teaser_before)
             exercise_theme_member_shells(root, port, opener, req, ensure)
             code, library = req('/members/library')
             ensure('Pending member sees neutral private library, no unverified content',
