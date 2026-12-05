@@ -67,7 +67,7 @@ jobs:
           extensions: pdo_mysql, openssl, fileinfo, zip
           coverage: none
 
-      - uses: actions/setup-node@1e60f620b9541d4c243f7c8fd35f6f175e7c8f5e
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
 
