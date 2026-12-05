@@ -284,12 +284,36 @@ try {
                         &&url.searchParams.get('theme')===${JSON.stringify(input.theme)};
                 }),
                 hidden:document.querySelector('[data-theme-slot-editor]')?.classList.contains('hide-creator-cutouts'),
-                notice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
+                notice:!!document.querySelector('[data-demo-preview-notice]:not([hidden])')
+                    &&document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
                 publishWarning:document.body.innerText.includes('never happens automatically'),
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1
             }))()`);
-            check(facts.workspace&&facts.demo&&!facts.hidden&&facts.notice&&facts.publishWarning,
-                width+'px '+input.theme+' renders demo cutouts only inside authenticated preview '+JSON.stringify(facts));
+            if(input.expectDemo===false){
+                check(facts.workspace&&!facts.demo&&!facts.notice&&!facts.hidden&&facts.publishWarning,
+                    width+'px '+input.theme+' truthfully omits unavailable demo fallback '+JSON.stringify(facts));
+            }else{
+                check(facts.workspace&&facts.demo&&!facts.hidden&&facts.notice&&facts.publishWarning,
+                    width+'px '+input.theme+' renders demo cutouts only inside authenticated preview '+JSON.stringify(facts));
+                check(await evaluate(`(()=>{
+                    const notice=document.querySelector('[data-demo-preview-notice]');
+                    const toggle=document.querySelector('[data-toggle-cutouts]');
+                    if(!notice||!toggle)return false;toggle.click();const hidden=notice.hidden;toggle.click();
+                    return hidden&&!notice.hidden;
+                })()`),width+'px without-cutouts mode suppresses and restores the transient demo notice');
+                check(await evaluate(`(()=>{
+                    const cards=[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')];
+                    if(!cards.length)return false;
+                    for(const card of cards){
+                        const source=card.querySelector('[data-source-kind]');const artwork=card.querySelector('[data-package-asset]');
+                        if(!source||!artwork||artwork.options.length<2)return false;
+                        if(!artwork.value)artwork.selectedIndex=1;source.value='package';
+                        source.dispatchEvent(new Event('change',{bubbles:true}));
+                    }
+                    return document.querySelector('[data-demo-preview-notice]')?.hidden===true
+                        &&cards.every(card=>card.querySelector('[data-source-kind]').value!=='none');
+                })()`),width+'px assigning every demo-capable layer immediately removes the transient demo notice');
+            }
             check(facts.noOverflow,width+'px '+input.theme+' demo preview has no document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
                 const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});

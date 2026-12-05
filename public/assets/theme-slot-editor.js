@@ -278,6 +278,7 @@
         if (!source) preview.classList.remove('is-preview-only');
         card.classList.toggle('is-unassigned', card.querySelector('[data-source-kind]').value === 'none');
         applyCreatorPreview(card);
+        refreshDemoNotice();
         sendCanvasState();
     }
 
@@ -342,10 +343,20 @@
         position.readOnly = single;
     }
 
+    function refreshDemoNotice() {
+        var notice = root.querySelector('[data-demo-preview-notice]');
+        if (!notice) return;
+        var transient = !root.classList.contains('hide-creator-cutouts')
+            && Array.from(groups.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]'))
+                .some(function (card) { return card.querySelector('[data-source-kind]').value === 'none'; });
+        notice.hidden = !transient;
+    }
+
     function refreshAll() {
         groups.querySelectorAll('[data-slot-assignment]').forEach(refreshCard);
         refreshLayers();
         refreshUpload();
+        refreshDemoNotice();
         selectCard(selectedCard() || groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
             || groups.querySelector('[data-slot-assignment]'));
     }
@@ -648,6 +659,7 @@
         var hidden = root.classList.toggle('hide-creator-cutouts');
         toggleButton.setAttribute('aria-pressed', hidden ? 'true' : 'false');
         toggleButton.textContent = hidden ? 'Show creator cutouts' : 'Preview without creator cutouts';
+        refreshDemoNotice();
         sendCanvasState();
         announce(hidden ? 'Creator cutouts are hidden in this private editor preview.' : 'Creator cutouts are visible in this private editor preview.');
     });

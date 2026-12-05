@@ -106,9 +106,13 @@ $check(str_contains($onboarding,'ThemePublicPresentation::creatorRoles()')
     'creator onboarding reuses the merged bounded public-renderer role contract');
 $check(str_contains($controller,'data-demo-preview')
     &&str_contains($controller,'theme-demo-preview-notice')
+    &&str_contains($controller,'$hasTransientDemo')
+    &&str_contains($controller,"['source']['kind']??'none'")
     &&str_contains($controller,'Preview-only demo; no creator image is assigned to the private draft.')
     &&str_contains($script,"card.getAttribute('data-demo-preview')")
-    &&str_contains($script,"card.getAttribute('data-default-preview') || ''"),
+    &&str_contains($script,"card.getAttribute('data-default-preview') || ''")
+    &&str_contains($script,'function refreshDemoNotice()')
+    &&str_contains($script,"querySelectorAll('[data-slot-type=\"creator_cutout\"][data-demo-preview]')"),
     'with-cutouts preview renders signed demo assets transiently without assigning the private draft');
 $check(str_contains($controller,'defaultControlCount($slot)')
     &&str_contains($controller,'Signed theme default at this stable list position')

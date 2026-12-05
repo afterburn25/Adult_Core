@@ -300,7 +300,7 @@ def exercise_packages(root, port, opener, req, ensure):
 
         def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
                             blueprint_version=2, invalid_v2_component=False,
-                            two_gallery_defaults=False):
+                            two_gallery_defaults=False, strip_demo_cutouts=False):
             source_payload = root / f'themes/{source_theme}/payload'
             blueprint = json.loads((source_payload / 'theme.json').read_text())
             if blueprint_version == 1:
@@ -312,6 +312,10 @@ def exercise_packages(root, port, opener, req, ensure):
                 # package-selected executable/unknown component vocabulary.
                 home = next(page for page in blueprint['pages'] if page['id'] == 'home')
                 home['sections'][0]['component'] = 'iframe'
+            if strip_demo_cutouts:
+                for slot in blueprint['slots']:
+                    if slot['type'] == 'creator_cutout':
+                        slot['asset'] = None
             source_manifest = json.loads((root / f'themes/{source_theme}/manifest.json').read_text())
             payloads = {
                 str(path.relative_to(source_payload)).replace('\\', '/'): path.read_bytes()
@@ -677,6 +681,29 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = upload({'csrf': csrf, 'action': 'install'}, v1_theme)
         ensure('Signed Theme Blueprint v1 remains installable after publisher-source conversion',
                code == 303 and (store / 'themes/v1-blueprint-regression').exists())
+        no_demo_theme, _, _ = build_art_theme(
+            package_id='no-demo-regression', strip_demo_cutouts=True)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, no_demo_theme)
+        code_no_demo, no_demo_studio = req(
+            '/admin/design/theme-slots?theme=no-demo-regression&preview_cutouts=with')
+        ensure('Theme without a signed demo fallback never claims transient demo artwork',
+               code == 303 and code_no_demo == 200
+               and 'data-demo-preview-notice' not in no_demo_studio
+               and 'data-demo-preview=' not in no_demo_studio)
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            no_demo_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': no_demo_cookies, 'mode': 'theme-cutout-demo',
+                                  'theme': 'no-demo-regression', 'expectDemo': False}),
+                text=True, cwd=root, timeout=120, check=True)
 
         invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
         code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
@@ -781,6 +808,7 @@ def exercise_packages(root, port, opener, req, ensure):
                and onboarding.count('Replace this image') == 4
                and 'data-initial-cutouts="without"' in onboarding
                and 'class="theme-slot-workspace hide-creator-cutouts"' in onboarding
+               and 'data-demo-preview-notice' not in onboarding
                and '<option value="about_cutout" data-cardinality="single" selected>' in onboarding
                and 'Open five-step batch replacement wizard' in onboarding
                and 'Publication remains a separate confirmed action and never happens automatically.' in onboarding
@@ -836,6 +864,9 @@ def exercise_packages(root, port, opener, req, ensure):
                                  'assets/hero-background.png'))
         draft.update(slot_fields('hero_cutout_primary', 'package', 'package_asset',
                                  'assets/demo-creator-cutout.png', desktop_x=12))
+        for role in ('hero_cutout_secondary', 'about_cutout', 'callout_cutout'):
+            draft.update(slot_fields(role, 'package', 'package_asset',
+                                     'assets/demo-creator-cutout.png'))
         code, draft_response = req('/admin/design/theme-slots', draft)
         if code != 303:
             alert = re.search(r'<p role="alert">(.*?)</p>', draft_response, re.S)
@@ -847,6 +878,11 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and 'name="revision" value="1"' in saved
                and 'name="slots[hero_cutout_primary][0][desktop_x]"' in saved
                and 'value="12"' in saved)
+        code, assigned_demo_studio = req(
+            studio_path + '&onboarding=creator-images&preview_cutouts=with')
+        ensure('Demo notice is absent when every signed demo-capable creator slot is assigned',
+               code == 200 and 'data-demo-preview-notice' not in assigned_demo_studio
+               and 'data-demo-preview=' not in assigned_demo_studio)
         code, _ = req('/admin/design/theme-slots', {
             'csrf': csrf, 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '1', 'slots[gallery_preview_backgrounds][1][source_kind]': 'none'})
