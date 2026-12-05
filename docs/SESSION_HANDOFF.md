@@ -6,6 +6,17 @@ No signing key, signed theme ZIP, source-upload/editor UI, public page renderer,
 
 ---
 
+## Beta.12 theme-slot editor handoff — 2026-12-04
+
+- Private route: `/admin/design/theme-slots`, authority `site.settings.manage`, m40 required.
+- Installed signed blueprint themes only; package previews use fixed logical keys and local previews reuse authenticated design assets.
+- Background and creator-cutout groups are separate. Source replacement preserves responsive/effect values; removal omits assignment and deletes no bytes.
+- Transparent creator replacement accepts PNG/WebP with existing metadata/private-storage checks plus decoded alpha validation. `public_ok` remains mandatory for snapshot publication.
+- Client undo/redo and preview-without-cutouts are convenience state only; canonical validation and optimistic revision checks stay server-side.
+- No public customization renderer, theme activation, artwork, signing or beta.12 release was added. All ten gates remain open.
+
+---
+
 ## Beta.12 theme-customization persistence handoff — 2026-12-04
 
 Branch `feat/beta12-theme-customization-persistence` starts from exact merged main `4ef2bcda572bdca26c904e436c4c8505800fc630`. It appends `m40_theme_customization_persistence_v1` and adds only strict private domain/repository persistence: stable theme ownership, optimistic drafts, retained history, immutable publication snapshots, exact blueprint roles/cardinality, package/design/none sources, bounded per-breakpoint transforms and closed effects. `none` canonicalizes to omission; replacement/removal never deletes source bytes. Signed contract/registry, Setup, Site Health, release inventories, disposable MySQL/MariaDB, SQLite-compatible repository coverage and full encrypted recovery are wired.
@@ -13,7 +24,6 @@ Branch `feat/beta12-theme-customization-persistence` starts from exact merged ma
 Do not infer a working theme from these rows. There is no UI, route, asset delivery, public rendering, activation, artwork, signing or release in this branch. Require exact-head Actions, independent review and merge before integration; real Lite/Pro hosting, browser acceptance, packaging and all ten gates remain open.
 
 ---
-
 ## Beta.12 Professional Theme blueprint-contract handoff — 2026-12-04
 
 Branch `feat/beta12-theme-asset-boundary` starts from exact merged main `4ef2bcda572bdca26c904e436c4c8505800fc630`. It adds strict decoded MIME, dimension and transparency enforcement for signed blueprint artwork, preserves verified installed bytes in memory after each full signature/hash/exact-file recheck, and derives a fixed logical-key catalog without accepting paths from HTTP callers. `/theme-asset/<logical-key>` serves only the selected enabled theme with GET/HEAD, bounded public caching and `nosniff`; `/admin/theme-preview-asset/<logical-key>?id=...` applies existing manager package-preview authorization and private no-store responses. Legacy CSS-only packages and the six `contract-only-empty` scaffolds have empty catalogs and remain compatible. No uploads, persistence, editor UI, artwork, signing, package build or release is included. Local PHP/Python syntax and diff checks pass; the full Windows suites remain blocked by the existing symlink privilege failure and missing GD/OpenSSL/ZIP extensions, so Linux CI/real-host acceptance is still required.

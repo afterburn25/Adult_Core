@@ -476,7 +476,7 @@ final class DesignController
             default => '',
         };
         $csrf = self::e(AdminSession::csrf(), (new \AdultCore\Licensing\LicenseManager($this->root))->config()['edition'] ?? 'unknown');
-        $html = '<p class="intro">Choose a layout, change its colors, click the headline or paragraph to edit directly, and layer your own transparent cutout image over the theme background.</p>' . $notice;
+        $html = '<p class="intro">Choose a layout, change its colors, click the headline or paragraph to edit directly, and layer your own transparent cutout image over the theme background. Installed professional themes use the separate <a href="/admin/design/theme-slots">Theme image slots</a> workspace.</p>' . $notice;
         $html .= '<div class="design-studio"><section class="panel studio-controls"><h2>Theme & palette</h2><p class="muted">Four original themes—one selection each. Switching themes keeps their distinct layout and background styling; the model cutout is optional.</p>'
             . '<form id="design-form" method="post" action="/admin/design" class="install-form">'
             . '<input type="hidden" name="csrf" value="' . $csrf . '">'

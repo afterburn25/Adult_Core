@@ -242,6 +242,169 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Signed decoded artwork theme installs disabled through real HTTP',
                code == 303 and json.loads(registry.read_bytes())['themes']['http-art-theme']['enabled'] is False)
 
+        studio_path = '/admin/design/theme-slots?theme=http-art-theme'
+        code, studio = req(studio_path)
+        studio_ok = (code == 200 and 'Replaceable creator images' in studio
+                     and 'Background and environment artwork' in studio
+                     and 'Preview without creator cutouts' in studio
+                     and 'Replace Creator Images' in studio)
+        if not studio_ok:
+            raise AssertionError('Installed signed blueprint theme-slot editor failed: '
+                                 f'status={code}, body={studio[:1200]!r}')
+        ensure('Installed signed blueprint exposes the private theme-slot editor', True)
+        try:
+            denied = anonymous.open(f'http://127.0.0.1:{port}{studio_path}', timeout=12)
+        except urllib.error.HTTPError as error:
+            denied = error
+        with denied:
+            denied_code = denied.status
+        ensure('Anonymous theme-slot editor access is refused', denied_code in (302, 303, 401, 403))
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': 'wrong', 'theme_id': 'http-art-theme', 'theme_slot_action': 'save',
+            'revision': '0', 'slots[hero_cutout_primary][0][source_kind]': 'none'})
+        ensure('Theme-slot mutation rejects invalid CSRF', code == 403)
+
+        def slot_fields(role, kind, source_name=None, source_value=None, desktop_x=0):
+            prefix = f'slots[{role}][0]'
+            fields = {prefix + '[source_kind]': kind}
+            if source_name is not None:
+                fields[prefix + '[' + source_name + ']'] = str(source_value)
+            if kind == 'none':
+                return fields
+            for breakpoint in ('desktop', 'tablet', 'mobile'):
+                fields.update({
+                    prefix + f'[{breakpoint}_x]': str(desktop_x if breakpoint == 'desktop' else 0),
+                    prefix + f'[{breakpoint}_y]': '0',
+                    prefix + f'[{breakpoint}_scale]': '100',
+                    prefix + f'[{breakpoint}_layer]': '2' if role == 'hero_cutout_primary' else '0',
+                    prefix + f'[{breakpoint}_alignment]': 'center',
+                    prefix + f'[{breakpoint}_visible]': '1',
+                })
+            fields.update({prefix + '[opacity]': '100', prefix + '[brightness]': '100',
+                           prefix + '[contrast]': '100', prefix + '[shadow]': 'soft',
+                           prefix + '[glow]': 'none', prefix + '[outline]': 'none',
+                           prefix + '[soft_fade]': 'none'})
+            return fields
+
+        draft = {'csrf': csrf, 'theme_id': 'http-art-theme',
+                 'theme_slot_action': 'save', 'revision': '0'}
+        draft.update(slot_fields('hero_background', 'package', 'package_asset',
+                                 'assets/hero-background.png'))
+        draft.update(slot_fields('hero_cutout_primary', 'package', 'package_asset',
+                                 'assets/demo-creator-cutout.png', desktop_x=12))
+        code, draft_response = req('/admin/design/theme-slots', draft)
+        if code != 303:
+            alert = re.search(r'<p role="alert">(.*?)</p>', draft_response, re.S)
+            raise AssertionError('Real theme-slot draft save failed: '
+                                 f'status={code}, alert={(alert.group(1) if alert else "missing")!r}')
+        ensure('Real theme-slot POST persists package background and cutout independently', True)
+        code, saved = req(studio_path)
+        ensure('Persisted slot draft reloads with optimistic revision and transforms',
+               code == 200 and 'name="revision" value="1"' in saved
+               and 'name="slots[hero_cutout_primary][0][desktop_x]"' in saved
+               and 'value="12"' in saved)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'save',
+            'revision': '0', **slot_fields('hero_cutout_primary', 'none')})
+        ensure('Stale optimistic theme-slot revision is rejected', code == 422)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'publish',
+            'revision': '1', 'confirm_publication': '1'})
+        ensure('Saved theme customization snapshot publishes through real HTTP', code == 303)
+        code, published = req(studio_path)
+        ensure('Published customization revision is visible without activating a renderer',
+               code == 200 and 'Published customization revision 1.' in published
+               and 'this editor does not add one' in published)
+
+        def upload_cutout(fields, image):
+            boundary = 'ACCutout' + secrets.token_hex(16)
+            parts = []
+            for name, value in fields.items():
+                parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"'
+                              f'\r\n\r\n{value}\r\n').encode())
+            parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="creator_cutout"; '
+                          'filename="creator.png"\r\nContent-Type: image/png\r\n\r\n').encode()
+                         + image + b'\r\n')
+            parts.append(f'--{boundary}--\r\n'.encode())
+            request = urllib.request.Request(
+                f'http://127.0.0.1:{port}/admin/design/theme-slots/upload', data=b''.join(parts),
+                headers={'Content-Type': f'multipart/form-data; boundary={boundary}'})
+            try:
+                response = opener.open(request, timeout=12)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                return response.status, response.headers.get('Location', ''), response.read().decode(errors='replace')
+
+        code, replacement_location, _ = upload_cutout({
+            'csrf': csrf, 'theme_id': 'http-art-theme', 'slot_role': 'hero_cutout_primary',
+            'slot_index': '0', 'public_use_confirm': '1'}, alpha_png)
+        ensure('Transparent creator PNG uploads privately for explicit slot replacement',
+               code == 303 and replacement_location.startswith('/admin/design/theme-slots?theme=http-art-theme'))
+        asset_match = re.search(r'uploaded_asset=([1-9][0-9]*)', replacement_location)
+        ensure('Cutout upload redirects with a stable local asset identity', asset_match is not None)
+        asset_id = asset_match.group(1)
+        cutout_files = {path.name: path.read_bytes() for path in (root / 'storage/design-assets').iterdir()
+                        if path.is_file()}
+        ensure('Cutout upload creates one retained private design asset', len(cutout_files) > 0)
+        code, replaced = req(replacement_location)
+        ensure('Replacement preview preserves saved transforms before draft save',
+               code == 200 and f'value="{asset_id}"' in replaced
+               and 'name="slots[hero_cutout_primary][0][desktop_x]"' in replaced
+               and 'value="12"' in replaced)
+        replacement = {'csrf': csrf, 'theme_id': 'http-art-theme',
+                       'theme_slot_action': 'save', 'revision': '1'}
+        replacement.update(slot_fields('hero_background', 'package', 'package_asset',
+                                       'assets/hero-background.png'))
+        replacement.update(slot_fields('hero_cutout_primary', 'design', 'design_asset',
+                                       asset_id, desktop_x=12))
+        code, _ = req('/admin/design/theme-slots', replacement)
+        ensure('Uploaded cutout replacement persists without flattening the background', code == 303)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'publish',
+            'revision': '2', 'confirm_publication': '1'})
+        ensure('Public-safe transparent local cutout passes real snapshot publication checks', code == 303)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'restore',
+            'revision': '2', 'source_revision': '1', 'confirm_restore': '1'})
+        ensure('Theme-slot history restore creates a new private revision', code == 303)
+        code, _ = req('/admin/design/theme-slots', {
+            'csrf': csrf, 'theme_id': 'http-art-theme', 'theme_slot_action': 'unpublish',
+            'published_revision': '2', 'confirm_publication': '1'})
+        ensure('Unpublish removes only the immutable publication assignment', code == 303)
+        removal = {'csrf': csrf, 'theme_id': 'http-art-theme',
+                   'theme_slot_action': 'save', 'revision': '3'}
+        removal.update(slot_fields('hero_background', 'package', 'package_asset',
+                                   'assets/hero-background.png'))
+        removal.update(slot_fields('hero_cutout_primary', 'none'))
+        code, _ = req('/admin/design/theme-slots', removal)
+        ensure('Creator removal saves without deleting the independent background assignment', code == 303)
+        code, removed = req(studio_path)
+        background_card = re.search(r'data-slot-role="hero_background".*?</article>', removed, re.S)
+        cutout_card = re.search(r'data-slot-role="hero_cutout_primary".*?</article>', removed, re.S)
+        ensure('Removed cutout canonicalizes away while background artwork remains assigned',
+               code == 200 and 'name="revision" value="4"' in removed
+               and background_card is not None and re.search(
+                   r'value="assets/hero-background\.png"[^>]* selected', background_card.group(0)) is not None
+               and cutout_card is not None and '<option value="none" selected>' in cutout_card.group(0))
+        ensure('Creator assignment removal does not delete uploaded bytes',
+               all((root / 'storage/design-assets' / name).read_bytes() == value
+                   for name, value in cutout_files.items()))
+        if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+            studio_cookies = [
+                {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
+                for handler in opener.handlers
+                if isinstance(handler, urllib.request.HTTPCookieProcessor)
+                for cookie in handler.cookiejar
+                if cookie.domain in ('127.0.0.1', '127.0.0.1.local')
+            ]
+            subprocess.run(
+                ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                  'cookies': studio_cookies, 'mode': 'theme-slot-studio',
+                                  'theme': 'http-art-theme'}),
+                text=True, cwd=root, timeout=120, check=True)
+
         def artwork_request(path, method='GET', browser=opener):
             request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method)
             try:

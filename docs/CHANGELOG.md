@@ -7,6 +7,15 @@
 
 ---
 
+## Unreleased — beta.12 private theme-slot editor
+
+- Added an authenticated Design Studio workspace for all fixed `ThemePackageBlueprint` image slots, visually separating environment/background artwork from replaceable creator cutouts.
+- Added safe package/local source selection, transparent creator PNG/WebP replacement uploads, desktop/tablet/mobile transforms, bounded effects, layers, optimistic draft save, history restore and snapshot publish/unpublish.
+- Added bounded client undo/redo, per-breakpoint pointer move/resize with numeric keyboard controls, preview-without-cutouts, responsive/layer UI, fixed-key private package previews, focused checks and disposable installed HTTP/Chromium acceptance.
+- No public customization renderer, artwork package, theme activation, signing, release or commercial-gate closure is included.
+
+---
+
 ## 2026-12-04 — private theme customization persistence
 
 - Added append-only m40 storage for stable-theme private drafts, thirty-revision history and byte-immutable publication snapshots with optimistic revision checks.

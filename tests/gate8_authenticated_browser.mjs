@@ -85,6 +85,11 @@ try {
         await visit('/admin/theme-preview?id='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("PRIVATE SIGNED THEME PREVIEW")'),
             'Anonymous theme preview refused');
+    }else if(input.mode==='theme-slot-studio'){
+        if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))throw Error('Invalid synthetic theme fixture');
+        await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme),'/admin/login');
+        check(await evaluate('!document.body.innerText.includes("Replace Creator Images")'),
+            'Anonymous theme-slot studio refused');
     }else if(input.mode==='addon-configuration'){
         if(!/^[a-z][a-z0-9-]{1,63}$/.test(input.addon))throw Error('Invalid synthetic add-on fixture');
         await visit('/admin/packages/configure?id='+encodeURIComponent(input.addon),'/admin/login');
@@ -113,7 +118,82 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='content-library'){
+    if(input.mode==='theme-slot-studio'){
+        for(const width of [1440,390]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});
+            await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme));
+            check(await evaluate(`(()=>{
+                const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
+                const source=card?.querySelector('[data-source-kind]');
+                const artwork=card?.querySelector('[data-package-asset]');
+                if(!source||!artwork||artwork.options.length<2)return false;
+                if(!artwork.value)artwork.selectedIndex=1;
+                source.value='package';source.dispatchEvent(new Event('change',{bubbles:true}));
+                return !!card.querySelector('[data-slot-move]')&&!!card.querySelector('[data-slot-resize]');
+            })()`),width+'px signed cutout selection exposes unsaved pointer controls');
+            const facts=await evaluate(`(()=>( {
+                groups:document.querySelectorAll('.theme-slot-group').length,
+                cards:document.querySelectorAll('[data-slot-assignment]').length,
+                cutouts:document.querySelectorAll('[data-slot-type="creator_cutout"]').length,
+                backgrounds:document.querySelectorAll('[data-slot-type="background"]').length,
+                layers:document.querySelectorAll('[data-layer-panel] li').length,
+                undo:!!document.querySelector('[data-slot-undo]'),redo:!!document.querySelector('[data-slot-redo]'),
+                toggle:!!document.querySelector('[data-toggle-cutouts]'),upload:!!document.querySelector('[data-cutout-upload]'),
+                moveHandles:document.querySelectorAll('[data-slot-move]').length,
+                resizeHandles:document.querySelectorAll('[data-slot-resize]').length,
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+                labelled:[...document.querySelectorAll('.theme-slot-card input,.theme-slot-card select')].every(field=>field.labels?.length)
+            }))()`);
+            check(facts.groups===2&&facts.cards>=11&&facts.cutouts>0&&facts.backgrounds>0&&facts.layers>0,
+                width+'px installed slot studio separates backgrounds, cutouts and layers');
+            check(facts.undo&&facts.redo&&facts.toggle&&facts.upload&&facts.labelled
+                &&facts.moveHandles>0&&facts.resizeHandles>0,
+                width+'px installed slot studio has labelled editing, pointer placement and replacement controls');
+            check(facts.noOverflow,width+'px installed slot studio has no document overflow');
+            if(width===1440){
+                const drag=await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_cutout_primary"]');
+                    const handle=card?.querySelector('[data-slot-move]');
+                    const field=card?.querySelector('[name$="[desktop_x]"]');
+                    if(!handle||!field)return null;
+                    document.documentElement.style.scrollBehavior='auto';
+                    handle.scrollIntoView({behavior:'instant',block:'center',inline:'center'});
+                    const rect=handle.getBoundingClientRect();
+                    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+                    return {x,y,before:Number(field.value),visible:handle.contains(document.elementFromPoint(x,y))};
+                })()`);
+                check(drag!==null&&drag.visible,'Signed cutout provides a visible native pointer target');
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',x:drag.x,y:drag.y,button:'left',clickCount:1});
+                await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:drag.x+30,y:drag.y+12,button:'left',buttons:1});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:drag.x+30,y:drag.y+12,button:'left',clickCount:1});
+                check(await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)!==${drag.before}`),
+                    'Native pointer drag updates the active responsive creator position');
+                check(await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_background"]');
+                    const source=card?.querySelector('[data-source-kind]');
+                    if(!source||source.value!=='package')return false;
+                    source.value='none';source.dispatchEvent(new Event('change',{bubbles:true}));
+                    const undo=document.querySelector('[data-slot-undo]');
+                    if(undo.disabled)return false;
+                    undo.click();
+                    return document.querySelector('[data-slot-role="hero_background"] [data-source-kind]').value==='package'
+                        &&!document.querySelector('[data-slot-redo]').disabled;
+                })()`),'Client undo restores the prior source without submitting the private draft');
+                check(await evaluate(`(()=>{
+                    const toggle=document.querySelector('[data-toggle-cutouts]');toggle.click();
+                    return document.querySelector('[data-theme-slot-editor]').classList.contains('hide-creator-cutouts')
+                        &&toggle.getAttribute('aria-pressed')==='true';
+                })()`),'Preview-without-cutouts toggle updates visible and accessibility state');
+            }
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-beta12-theme-slot-studio-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
+            }
+        }
+        console.log('Beta.12 installed private theme-slot studio: '+checks+' checks.');
+    }else if(input.mode==='content-library'){
         for(const width of [320,1280]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
             await visit('/admin/content');

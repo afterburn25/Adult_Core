@@ -232,6 +232,7 @@ jobs:
       - name: Private theme customization persistence boundaries
         run: |
           php tests/theme_customization_tests.php
+          php tests/theme_slot_studio_tests.php
           php tests/mysql_theme_customizations.php
         env:
           AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE

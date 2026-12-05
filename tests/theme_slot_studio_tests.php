@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/src/Support/Autoload.php';
+
+$root=dirname(__DIR__);$checks=0;
+$check=static function(bool $condition,string $message)use(&$checks):void {
+    ++$checks;if (!$condition) throw new RuntimeException('FAIL: '.$message);
+};
+$controller=(string)file_get_contents($root.'/src/Http/ThemeSlotStudioController.php');
+$admin=(string)file_get_contents($root.'/src/Http/AdminController.php');
+$design=(string)file_get_contents($root.'/src/Http/DesignController.php');
+$script=(string)file_get_contents($root.'/public/assets/theme-slot-editor.js');
+$style=(string)file_get_contents($root.'/public/assets/style.css');
+$build=(string)file_get_contents($root.'/scripts/build-release.php');
+$releaseTest=(string)file_get_contents($root.'/tests/release_distribution_tests.php');
+$upgradeTest=(string)file_get_contents($root.'/tests/upgrade_distribution_tests.php');
+
+$check(str_contains($admin,"str_starts_with(\$path, '/admin/design/theme-slots')")
+    && strpos($admin,"str_starts_with(\$path, '/admin/design/theme-slots')")<strpos($admin,"\$path === '/admin/design'"),
+    'theme-slot routes are dispatched before the generic Design Studio route');
+$check(str_contains($controller,"RolePolicy::allows(\$admin['role'],'site.settings.manage')")
+    &&str_contains($controller,"AdminSession::csrfValid(\$_POST['csrf']??null)"),
+    'private editor requires the core role and CSRF boundaries');
+$check(str_contains($controller,"header('Cache-Control: private, no-store, max-age=0')")
+    &&str_contains($controller,"header('X-Robots-Tag: noindex, nofollow')")
+    &&str_contains($controller,"frame-ancestors 'none'"),'private editor responses are non-cacheable and framed by strict CSP');
+$check(str_contains($controller,'ThemeCustomizationSchema::installed($pdo)')
+    &&str_contains($controller,'previewableThemeGeneration'),'editor requires installed m40 and a freshly verified installed blueprint');
+$check(str_contains($controller,"['background'=>'Background and environment artwork','creator_cutout'=>'Replaceable creator images']"),
+    'background and creator-cutout controls are distinct groups');
+$check(str_contains($controller,"foreach (ThemeCustomization::BREAKPOINTS as \$breakpoint)")
+    &&str_contains($controller,"['start','center','end']")
+    &&str_contains($controller,"['0','1']"),'all responsive transforms, alignment and visibility are server-owned fields');
+$check(str_contains($controller,"['shadow'=>['none','soft','strong']")
+    &&str_contains($controller,"'outline'=>['none','light','dark','accent']")
+    &&str_contains($controller,"'soft_fade'=>['none','soft','strong']"),'effects use closed enumerations');
+$check(str_contains($controller,"'opacity'=>self::postedInt")
+    &&str_contains($controller,"ThemeCustomization::decode(['schema'=>ThemeCustomization::SCHEMA"),
+    'numeric controls pass through canonical domain validation and bounds');
+$check(str_contains($controller,"if (\$kind==='none') {\$slot[]=['source'=>['kind'=>'none']];continue;}")
+    &&!str_contains($controller,'unlink('),'removal canonicalizes to no assignment and cannot delete bytes');
+$check(str_contains($controller,"['source'=>\$source,'responsive'=>\$responsive,'effects'=>[")
+    &&str_contains($controller,"\$assignment=\$customization['slots'][\$role][\$position]??\$this->defaultAssignment"),
+    'replacement changes source identity while preserving existing transforms and effects');
+$check(str_contains($controller,"in_array(\$inspected['mime'],['image/png','image/webp'],true)")
+    &&str_contains($controller,"ThemeImagePolicy::inspect(\$bytes,'creator_cutout'")
+    &&str_contains($controller,'DesignImages::inspect')&&str_contains($controller,'DesignImages($this->root,$pdo))->upload'),
+    'creator uploads retain metadata, private-storage and actual-alpha validation boundaries');
+$check(str_contains($controller,"'public_use_confirm'")
+    &&str_contains($controller,"Confirm every local image is non-explicit, rights-cleared and marked public-safe."),
+    'public-safe ownership confirmation is explicit at upload and publication');
+$check(str_contains($controller,'$repository->save(')&&str_contains($controller,'$repository->restore(')
+    &&str_contains($controller,'$repository->publish(')&&str_contains($controller,'$repository->unpublish('),
+    'optimistic save, history restore and publication controls use the m40 repository');
+$check(str_contains($controller,'ThemeAssetController::serve($asset,$method,true)')
+    &&str_contains($controller,'/admin/design/theme-slots/package-asset/'),
+    'package previews are fixed-key private responses rather than arbitrary paths');
+$check(str_contains($controller,'ThemePackageBlueprint::assetCatalog($blueprint,true)')
+    &&str_contains($controller,"\$key==='demo-'.\$role")
+    &&str_contains($controller,"str_starts_with(\$key,'demo-'.\$role.'-')"),
+    'preview-only demo cutout logical keys remain selectable in their declared slot');
+$check(str_contains($design,'/admin/design/theme-slots'),'Design Studio exposes the professional-theme slot workspace');
+$check(str_contains($script,"cloneNode(true)")&&str_contains($script,'replaceChildren')&&!str_contains($script,'innerHTML'),
+    'undo and redo retain inert DOM state without HTML string injection');
+$check(str_contains($script,"undo.length > 30")&&str_contains($script,"data-slot-undo")&&str_contains($script,"data-slot-redo"),
+    'client undo/redo is bounded and wired to explicit controls');
+$check(str_contains($script,"hide-creator-cutouts")&&str_contains($script,"aria-pressed"),
+    'preview-without-cutouts is visible and accessibility-state aware');
+$check(str_contains($script,"groups.addEventListener('pointerdown'")
+    &&str_contains($script,'data-slot-move')&&str_contains($script,'data-slot-resize')
+    &&str_contains($controller,'data-preview-breakpoint'),
+    'creator cutouts have per-breakpoint pointer positioning and resize controls');
+$check(str_contains($script,"Image source changed; transforms and effects were preserved.")
+    &&str_contains($script,"Image bytes and background slots were not deleted."),
+    'replacement/removal behavior is communicated in the editor');
+$check(str_contains($script,"CSS.escape(role)")&&str_contains($script,"cards.length >= 8"),
+    'list slot cloning is selector-safe and honors domain cardinality');
+$check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'@media(max-width:650px)')
+    &&str_contains($style,':focus-visible'),'slot editor has responsive and keyboard-visible styling');
+$check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'"),
+    'full release runtime inventory asserts controller and editor script');
+$check(str_contains($releaseTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($releaseTest,"'public/assets/theme-slot-editor.js'"),
+    'full distribution test asserts slot-editor runtime');
+$check(str_contains($upgradeTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($upgradeTest,"'public/assets/theme-slot-editor.js'"),
+    'upgrade distribution test asserts slot-editor runtime');
+
+fwrite(STDOUT,"Theme slot studio tests passed ({$checks} checks).\n");

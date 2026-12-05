@@ -1,6 +1,14 @@
 # Private theme customization persistence
 
-This beta.12 milestone adds only the installed database/domain foundation for later Design Studio and public-theme work. It adds no route, editor UI, asset response, public renderer, artwork, theme activation, signature or release package.
+This beta.12 work now includes the installed database/domain foundation and a private administrator slot editor. It still adds no public renderer, public customization asset delivery, artwork package, theme activation, signature or release package.
+
+## Private Design Studio integration
+
+`/admin/design/theme-slots` requires the existing `site.settings.manage` authority, authenticated session/MFA gate, CSRF on every mutation, and no-store/noindex/CSP response boundary. It enumerates only freshly verified installed signed blueprints. Background/environment roles and creator-cutout roles are presented separately, while an inert layer panel shows current per-device layer values.
+
+Source replacement changes only `source` and preserves the selected assignment's responsive transforms/effects. Creator previews provide pointer move/resize handles for the selected desktop, tablet or mobile breakpoint; the adjacent bounded number fields remain the keyboard-accessible and server-authoritative controls. Removal submits `none`, which the domain canonicalizes to omission; it cannot unlink uploaded or package bytes. The browser's bounded undo/redo stack and preview-without-cutouts toggle affect only unsaved private editor state. Server validation remains authoritative.
+
+The creator replacement upload accepts transparent PNG/WebP, reuses `DesignImages` byte/dimension/metadata/private-storage controls, then additionally decodes the image through `ThemeImagePolicy` to require actual alpha. Package previews are resolved from fixed logical keys, and local previews reuse the authenticated design-asset route. Publication continues to require `public_ok` for every referenced local asset and copies only a saved revision.
 
 ## Stored contract
 

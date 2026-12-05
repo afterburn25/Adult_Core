@@ -6,6 +6,12 @@ This is unsigned source and safe delivery metadata, not a public theme renderer 
 
 ---
 
+## Beta.12 private professional-theme slot editor — development
+
+The m40 theme-customization foundation now has a private installed administrator workspace for fixed signed blueprint slots. Backgrounds and creator cutouts remain separate, creator replacement reuses guarded private DesignImages uploads plus actual-alpha validation, and source changes preserve responsive transforms/effects. Optimistic save, retained history, immutable snapshot publication, client undo/redo, fixed-key package previews and responsive installed-browser coverage are wired. This milestone adds no public customization renderer, artwork packages, activation, signing or release. Linux/MySQL/MariaDB/Chromium qualification, review, merge, real Lite/Pro hosting, accessibility and independent security remain required; all ten gates stay open.
+
+---
+
 ## 1.0.0-beta.12 Professional Theme architecture — private persistence
 
 The second theme-architecture increment appends m40 and stores only private, inert customization drafts, bounded history and immutable publication snapshots keyed by stable signed theme ID. Assignments use the exact blueprint role/cardinality vocabulary, retain package-path or local-design ownership, and provide closed per-breakpoint transforms/effects. Removal is omission, never asset deletion. Setup, Site Health, signed migration rehearsal, installation rollback/reapply and full encrypted backup/restore are wired.
@@ -13,7 +19,6 @@ The second theme-architecture increment appends m40 and stores only private, ine
 This still supplies no artwork, editor UI, asset route, public renderer, theme activation, installed screenshots, signing or beta.12 package. Those remain separate reviewed milestones, and all ten commercial gates remain open.
 
 ---
-
 ## 1.0.0-beta.12 Professional Theme architecture — signed blueprint contract
 
 The second theme-architecture increment adds the safe artwork boundary beneath the strict inert blueprint. Referenced artwork must pass signed-hash verification, decoded MIME/dimension limits and slot-specific format checks during both ZIP admission and installed runtime verification; creator cutouts also require decoded transparency. A verified blueprint derives fixed logical keys (`hero_background`, `hero_cutout_primary`, and numbered plural roles such as `section_backgrounds-1`) for public active-theme GET/HEAD delivery and manager-authenticated no-store preview. Filesystem paths, arbitrary package files and undeclared/empty legacy assets are never routable. Uploads, design-studio persistence/UI, theme rendering, artwork packages, signing and release remain later milestones.

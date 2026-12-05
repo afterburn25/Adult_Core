@@ -8,7 +8,7 @@ Artwork-bearing packages pass strict decoded MIME/dimension checks, with actual 
 
 The six checked-in blueprints now use `packaged` mode and exact object references. One people-free environment PNG per theme is reused across the background roles without duplicating bytes. One separate transparent, non-explicit creator PNG is referenced by cutout roles as `demo=true, public_default=false`. Public active-theme catalogs omit those demo references; authenticated administrator preview exposes them only under fixed keys such as `demo-hero_cutout_primary`. Removing every cutout reference leaves the background catalog unchanged. The checked-in directories are still unsigned publisher source and are not installable until separately signed.
 
-The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) increment supplies m40 draft/history/publication storage against this vocabulary. This source-artwork increment adds no renderer, upload/editor UI, new persistence, automatic publication, signing key or release package.
+The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) work now supplies m40 draft/history/publication storage plus a private core-owned named-slot editor against this vocabulary. The editor uses only authenticated fixed-key package/design previews; it still supplies no public customization renderer, artwork, activation, signature or release package.
 
 The six source packs retain their original stable IDs for installed-state and customization compatibility while adopting the approved display names:
 
