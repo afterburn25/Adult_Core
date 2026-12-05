@@ -1,20 +1,20 @@
 {
   "id": "pink-obsession",
-  "name": "Pink Obsession",
+  "name": "Private Obsession",
   "type": "theme",
   "publisher": "adult-core-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_core_version": "0.8.6",
   "editions": ["lite", "pro"],
-  "required_capabilities": [],
+  "required_capabilities": ["fileinfo", "image_normalization"],
   "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
   "theme_catalog": {
-    "description": "Playful rose and magenta cards with rounded geometry and an energetic asymmetric grid.",
+    "description": "Soft blush, rose, cream and satin pink create a personal, intimate glamour presentation.",
     "access": "free",
     "desktop_layout": "playful-grid",
     "mobile_layout": "stacked-cards",
-    "palette": ["#190A17", "#5B174C", "#FF5DB1", "#FFD3EA"],
-    "features": ["Asymmetric card grid", "Rounded action language", "Bright rose contrast"]
+    "palette": ["#FFF5F1", "#EEC7C8", "#B74769", "#5C2235"],
+    "features": ["Intimate editorial grid", "Soft rounded actions", "Satin rose atmosphere"]
   }
 }

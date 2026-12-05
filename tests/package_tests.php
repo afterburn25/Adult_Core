@@ -982,8 +982,12 @@ try {
     $blueprintManifest['minimum_core_version']='0.1.0';
     $blueprintZip=$fixtureDir.'/midnight-luxury-blueprint.zip';
     $blueprintBytes=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/theme.json');
+    $sourceBackground=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/hero-background.png');
+    $sourceDemoCutout=(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/demo-creator-cutout.png');
     packageFixture($blueprintZip,$blueprintManifest,[
         'assets/theme.css'=>(string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/payload/assets/theme.css'),
+        'assets/hero-background.png'=>$sourceBackground,
+        'assets/demo-creator-cutout.png'=>$sourceDemoCutout,
         'theme.json'=>$blueprintBytes,
     ],$privateKey);
     $store->install($blueprintZip,'lite',$caps);
@@ -991,8 +995,20 @@ try {
         $verifier->inspect($blueprintZip)['manifest']['theme_blueprint']['schema']==='theme-blueprint-v1'
         &&$verifier->verifyInstalled($root.'/storage/packages/themes/midnight-luxury')['id']==='midnight-luxury'
         &&$store->isPreviewableTheme('midnight-luxury','lite',$caps));
-    verifyPackageTest('Contract-only empty blueprint exposes no logical artwork',
-        (new ThemeAssets($root))->previewAsset('midnight-luxury','hero_background','lite',$caps)===null);
+    $sourceThemeAssets=new ThemeAssets($root);
+    $sourceBackgroundPreview=$sourceThemeAssets->previewAsset('midnight-luxury','hero_background','lite',$caps);
+    $sourceDemoPreview=$sourceThemeAssets->previewAsset('midnight-luxury','demo-hero_cutout_primary','lite',$caps);
+    verifyPackageTest('Packaged source theme previews environment and fixed demo keys separately',
+        is_array($sourceBackgroundPreview)&&$sourceBackgroundPreview['bytes']===$sourceBackground
+        &&is_array($sourceDemoPreview)&&$sourceDemoPreview['bytes']===$sourceDemoCutout
+        &&$sourceThemeAssets->previewAsset('midnight-luxury','hero_cutout_primary','lite',$caps)===null);
+    $store->changeStatus('theme','midnight-luxury',true,'lite',$caps);
+    $sourceActiveBackground=$sourceThemeAssets->asset('hero_background','lite',$caps);
+    verifyPackageTest('Active source theme serves environment but never its demo creator cutout',
+        is_array($sourceActiveBackground)&&$sourceActiveBackground['bytes']===$sourceBackground
+        &&$sourceThemeAssets->asset('demo-hero_cutout_primary','lite',$caps)===null
+        &&$sourceThemeAssets->asset('hero_cutout_primary','lite',$caps)===null);
+    $store->changeStatus('theme','midnight-luxury',false,'lite',$caps);
     $assetManifest=$blueprintManifest;
     $assetManifest['id']='signed-art-theme';
     $assetManifest['publisher']='example-author';
@@ -1004,15 +1020,17 @@ try {
     if(!is_string($opaquePng)||!is_string($alphaPng))throw new RuntimeException('Image fixture decode failed.');
     $assetContents=['assets/theme.css'=>'.theme{color:white}'];
     foreach($assetBlueprint['slots'] as &$slot){
-        if(in_array($slot['role'],['section_backgrounds','gallery_preview_backgrounds','membership_banner_backgrounds'],true)){
+        if(($slot['type']??null)==='background'&&array_key_exists('assets',$slot)){
             $slot['assets']=['assets/'.$slot['role'].'.png'];
             $assetContents[$slot['assets'][0]]=$opaquePng;
-        }elseif(in_array($slot['role'],['hero_background','gallery_banner_background','membership_banner_background'],true)){
+        }elseif(($slot['type']??null)==='background'){
             $slot['asset']='assets/'.$slot['role'].'.png';
             $assetContents[$slot['asset']]=$opaquePng;
         }elseif($slot['role']==='hero_cutout_primary'){
             $slot['asset']='assets/hero_cutout_primary.png';
             $assetContents[$slot['asset']]=$alphaPng;
+        }else{
+            $slot['asset']=null;
         }
     }
     unset($slot);
@@ -1055,6 +1073,7 @@ try {
     $missingBlueprintManifest['theme_blueprint']=[
         'schema'=>'theme-blueprint-v1','path'=>'theme.json','asset_mode'=>'packaged',
     ];
+    $missingBlueprintManifest['required_capabilities']=['fileinfo','image_normalization'];
     $missingBlueprintZip=$fixtureDir.'/missing-blueprint-theme.zip';
     packageFixture($missingBlueprintZip,$missingBlueprintManifest,['assets/theme.css'=>'.theme{color:white}'],$privateKey);
     expectRefusal('Signed blueprint declaration without theme.json is rejected before install',
@@ -1064,6 +1083,8 @@ try {
     $invalidBlueprintZip=$fixtureDir.'/invalid-signed-blueprint.zip';
     packageFixture($invalidBlueprintZip,$blueprintManifest,[
         'assets/theme.css'=>'.theme{color:white}',
+        'assets/hero-background.png'=>$sourceBackground,
+        'assets/demo-creator-cutout.png'=>$sourceDemoCutout,
         'theme.json'=>json_encode($invalidBlueprint,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
     ],$privateKey);
     expectRefusal('Authentically signed but structurally invalid blueprint is rejected by package admission',

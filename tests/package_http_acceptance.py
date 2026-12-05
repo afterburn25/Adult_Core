@@ -75,17 +75,18 @@ def exercise_packages(root, port, opener, req, ensure):
             alpha = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DAAAAEAQEARwbK3gAAAABJRU5ErkJggg==')
             payloads = {'assets/theme.css': b'.site-frame{--signed-art:verified}'}
             for slot in blueprint['slots']:
-                if slot['role'] in ('section_backgrounds', 'gallery_preview_backgrounds',
-                                     'membership_banner_backgrounds'):
-                    slot['assets'] = ['assets/' + slot['role'] + '.png']
-                    payloads[slot['assets'][0]] = opaque
-                elif slot['role'] in ('hero_background', 'gallery_banner_background',
-                                       'membership_banner_background'):
-                    slot['asset'] = 'assets/' + slot['role'] + '.png'
-                    payloads[slot['asset']] = opaque
-                elif slot['role'] == 'hero_cutout_primary':
-                    slot['asset'] = 'assets/hero_cutout_primary.png'
-                    payloads[slot['asset']] = alpha
+                if slot['type'] == 'background' and 'assets' in slot:
+                    slot['assets'] = [{'path': 'assets/hero-background.png', 'demo': False,
+                                       'public_default': True}]
+                    payloads['assets/hero-background.png'] = opaque
+                elif slot['type'] == 'background':
+                    slot['asset'] = {'path': 'assets/hero-background.png', 'demo': False,
+                                     'public_default': True}
+                    payloads['assets/hero-background.png'] = opaque
+                else:
+                    slot['asset'] = {'path': 'assets/demo-creator-cutout.png', 'demo': True,
+                                     'public_default': False}
+                    payloads['assets/demo-creator-cutout.png'] = alpha
             payloads['theme.json'] = json.dumps(blueprint, separators=(',', ':')).encode()
             manifest = {
                 'id': 'http-art-theme', 'name': 'HTTP artwork theme', 'type': 'theme',
@@ -149,8 +150,8 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Installed marketplace shows six distinct professional theme directions',
                'id="professional-themes"' in page
                and page.count('class="theme-market-card ') == 6
-               and all(name in page for name in ['Midnight Luxury', 'Neon Nights', 'Red Velvet',
-                                                  'Pink Obsession', 'Monochrome', 'Cyber Afterdark'])
+               and all(name in page for name in ['Midnight Temptation', 'Neon After Hours', 'Red Room',
+                                                  'Private Obsession', 'Beautiful Chaos', 'Velvet Cinema'])
                and 'Free' in page and 'Premium' in page)
         code, catalog_preview = req('/admin/theme-catalog-preview?id=midnight-luxury')
         ensure('Authenticated bundled direction preview is visibly non-active',
@@ -158,7 +159,7 @@ def exercise_packages(root, port, opener, req, ensure):
                and '/admin/theme-catalog-preview.css?id=midnight-luxury' in catalog_preview)
         code, catalog_css = req('/admin/theme-catalog-preview.css?id=midnight-luxury')
         ensure('Bundled catalog preview serves only local data-only CSS',
-               code == 200 and 'Midnight Luxury' in catalog_css
+               code == 200 and 'Midnight Temptation' in catalog_css
                and '@import' not in catalog_css and 'url(' not in catalog_css)
         code, _ = req('/admin/theme-catalog-preview?id=unknown-theme')
         ensure('Unknown marketplace direction fails closed', code == 404)
@@ -251,20 +252,20 @@ def exercise_packages(root, port, opener, req, ensure):
                 return response.status, dict(response.headers.items()), response.read()
 
         code, headers, body = artwork_request(
-            '/admin/theme-preview-asset/hero_cutout_primary?id=http-art-theme')
+            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme')
         ensure('Authenticated preview resolves only the signed logical cutout key',
                code == 200 and body == alpha_png and headers.get('Content-Type') == 'image/png'
                and headers.get('X-Content-Type-Options') == 'nosniff'
                and headers.get('Cache-Control') == 'private, no-store, max-age=0')
         code, headers, body = artwork_request(
-            '/admin/theme-preview-asset/hero_cutout_primary?id=http-art-theme', 'HEAD')
+            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme', 'HEAD')
         ensure('Authenticated artwork HEAD returns exact metadata without bytes',
                code == 200 and body == b'' and headers.get('Content-Length') == str(len(alpha_png))
                and headers.get('X-Content-Type-Options') == 'nosniff')
         code, _, _ = artwork_request('/admin/theme-preview-asset/..%2Fpackage.json?id=http-art-theme')
         ensure('Artwork preview route refuses encoded traversal instead of accepting a package path', code == 404)
         code, _, _ = artwork_request(
-            '/admin/theme-preview-asset/hero_cutout_primary?id=http-art-theme', browser=anonymous)
+            '/admin/theme-preview-asset/demo-hero_cutout_primary?id=http-art-theme', browser=anonymous)
         ensure('Artwork preview route requires an authenticated package manager', code in (302, 303, 401, 403))
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'http-art-theme',
                                           'action': 'enable'})
@@ -283,7 +284,9 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 405 and headers.get('Allow') == 'GET, HEAD')
         code, _, _ = artwork_request('/theme-asset/assets_theme_css')
         ensure('Public artwork route cannot address arbitrary signed package files', code == 404)
-        art_path = store / 'themes/http-art-theme/payload/assets/hero_background.png'
+        code, _, _ = artwork_request('/theme-asset/demo-hero_cutout_primary')
+        ensure('Public artwork route never serves a signed demo creator cutout', code == 404)
+        art_path = store / 'themes/http-art-theme/payload/assets/hero-background.png'
         art_path.write_bytes(alpha_png)
         code, _, _ = artwork_request('/theme-asset/hero_background')
         ensure('Public artwork route fails closed after signed hash tampering', code == 404)

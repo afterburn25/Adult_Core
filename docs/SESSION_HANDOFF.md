@@ -1,3 +1,11 @@
+## Beta.12 Professional Theme source-artwork handoff — 2026-12-04
+
+Branch `feat/beta12-theme-source-artwork` starts from exact merged main `eb3d68133021b50ec08c97142ad24390fd5fc7be`. It preserves the six stable package IDs, updates their approved display names/version `1.1.0`, and copies twelve verified staged PNGs byte-for-byte into unsigned publisher source packs. Each blueprint reuses one people-free environment across background roles and marks its transparent non-explicit creator cutout `demo=true, public_default=false`. Public active-theme catalogs exclude demo references; manager preview resolves only fixed `demo-<role>` keys. Removing every cutout reference leaves the public background catalog unchanged.
+
+No signing key, signed theme ZIP, source-upload/editor UI, public page renderer, new persistence, release archive, installed screenshot or deployment is included. The source packs are not installable until separately signed through the existing offline publisher process. Local lint, static customization and exact-byte checks are available; full signed/image tests require Linux PHP with GD/fileinfo/OpenSSL/ZIP because this Windows PHP lacks those extensions and the complete suite also meets the known symlink-privilege failure. All ten gates remain open.
+
+---
+
 ## Beta.12 theme-customization persistence handoff — 2026-12-04
 
 Branch `feat/beta12-theme-customization-persistence` starts from exact merged main `4ef2bcda572bdca26c904e436c4c8505800fc630`. It appends `m40_theme_customization_persistence_v1` and adds only strict private domain/repository persistence: stable theme ownership, optimistic drafts, retained history, immutable publication snapshots, exact blueprint roles/cardinality, package/design/none sources, bounded per-breakpoint transforms and closed effects. `none` canonicalizes to omission; replacement/removal never deletes source bytes. Signed contract/registry, Setup, Site Health, release inventories, disposable MySQL/MariaDB, SQLite-compatible repository coverage and full encrypted recovery are wired.

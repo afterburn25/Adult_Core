@@ -1,3 +1,9 @@
+## Current beta.12 Professional Theme source-artwork boundary — 2026-12-04
+
+Preserve the six stable theme IDs and exact staged artwork bytes. Backgrounds are public-default signed package assets; demo creator cutouts are separate transparent PNGs and must remain `demo=true, public_default=false`, resolvable only through fixed authenticated-preview logical keys. Never allow a demo asset into the public active catalog, accept a caller path, duplicate environment bytes for repeated roles, or delete background bytes when a cutout is removed. Checked-in theme directories remain unsigned publisher source, not installable packages or release authority. This boundary grants no renderer, upload/editor UI, automatic publication, signing, staging package or commercial-gate closure.
+
+---
+
 ## Current beta.12 theme-customization persistence boundary — 2026-12-04
 
 Theme customization is private inert state keyed by the stable signed-package theme ID. Preserve exact `ThemePackageBlueprint` roles/cardinality, package-path versus site-local-design ownership, optimistic draft revisions, retained history and byte-immutable publication snapshots. `none` must canonicalize to assignment omission; removal/replacement must never delete package or design bytes. Keep transforms/effects bounded and enumerated, require an existing local design asset for drafts and existing `public_ok` confirmation before publication. m40 stays append-only after m39 with complete forward/rollback verification and full encrypted backup/restore. This boundary grants no editor UI, asset route, public renderer, theme activation, artwork, signing or release authority. All ten gates remain open.

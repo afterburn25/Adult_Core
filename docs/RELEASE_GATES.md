@@ -1,6 +1,6 @@
-## Gate 8 signed theme blueprint contract implemented; functional theme acceptance absent — 2026-12-04
+## Gate 8 Professional Theme source artwork implemented; functional theme acceptance absent — 2026-12-04
 
-Explicitly opted-in publisher-signed themes now have a narrow decoded-artwork and logical-key HTTP boundary. Admission and installed-generation checks enforce signed hashes, decoded MIME/dimensions and cutout transparency; active public GET/HEAD and manager-only preview never accept package paths. The six repository source packs remain asset-empty contract scaffolds, so these routes return no theme artwork for them. No actual theme artwork, page renderer, editor persistence/UI, installed screenshots, signed package, real Lite/Pro host or independent accessibility/security acceptance exists from this increment. Gate 8 and all ten commercial gates remain OPEN.
+The six stable-ID repository source packs now contain verified people-free environment artwork and separate transparent demo creator cutouts. Signed object metadata keeps demo cutouts preview-only and excludes them from public active-theme resolution; admission and installed-generation checks still enforce hashes, decoded MIME/dimensions and transparency. No page renderer, editor UI, installed screenshots, signed theme package, staging release, real Lite/Pro host or independent accessibility/security acceptance exists from this increment. Gate 8 and all ten commercial gates remain OPEN.
 
 ---
 

@@ -55,7 +55,7 @@ final class ThemeAssets
         $id = is_array($registry) ? ($registry['selected_theme'] ?? null) : null;
         if (!is_string($id)) return null;
         $package = (new PackageStore($this->root))->runnableThemeGeneration($id, $edition, $capabilities);
-        return $package === null ? null : $this->readAsset($package, $key);
+        return $package === null ? null : $this->readAsset($package, $key, false);
     }
 
     /** @param list<string> $capabilities
@@ -65,7 +65,7 @@ final class ThemeAssets
     {
         if (preg_match('/^[a-z][a-z0-9-]{1,63}$/D', $id) !== 1) return null;
         $package = (new PackageStore($this->root))->previewableThemeGeneration($id, $edition, $capabilities);
-        return $package === null ? null : $this->readAsset($package, $key);
+        return $package === null ? null : $this->readAsset($package, $key, true);
     }
 
     private function readCss(string $id): ?string
@@ -81,11 +81,11 @@ final class ThemeAssets
     /** @param array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>} $package
      * @return null|array{bytes:string,mime:string,width:int,height:int,sha256:string}
      */
-    private function readAsset(array $package, string $key): ?array
+    private function readAsset(array $package, string $key, bool $preview): ?array
     {
         if (preg_match('/^[a-z][a-z0-9_-]{1,95}$/D', $key) !== 1) return null;
         try {
-            $entry = ThemePackageBlueprint::assetCatalog($package['blueprint'])[$key] ?? null;
+            $entry = ThemePackageBlueprint::assetCatalog($package['blueprint'], $preview)[$key] ?? null;
             if (!is_array($entry)) return null;
             $bytes = $package['files'][$entry['path']] ?? null;
             if (!is_string($bytes)) return null;

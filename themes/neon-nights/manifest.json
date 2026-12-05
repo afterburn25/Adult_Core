@@ -1,20 +1,20 @@
 {
   "id": "neon-nights",
-  "name": "Neon Nights",
+  "name": "Neon After Hours",
   "type": "theme",
   "publisher": "adult-core-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_core_version": "0.8.6",
   "editions": ["lite", "pro"],
-  "required_capabilities": [],
+  "required_capabilities": ["fileinfo", "image_normalization"],
   "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
   "theme_catalog": {
-    "description": "Electric nightlife framing with cyan and ultraviolet glow around a centered stage.",
+    "description": "Purple, magenta, neon pink and electric blue frame a high-energy after-hours club stage.",
     "access": "free",
     "desktop_layout": "neon-stage",
     "mobile_layout": "stacked-stage",
-    "palette": ["#05040D", "#15102D", "#00E5FF", "#B95CFF"],
-    "features": ["Centered neon stage", "High-energy glow", "Compact mobile actions"]
+    "palette": ["#090516", "#27104A", "#FF24B8", "#35C9FF"],
+    "features": ["Centered club stage", "Electric neon glow", "Compact mobile actions"]
   }
 }

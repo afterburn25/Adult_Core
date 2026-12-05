@@ -150,9 +150,9 @@ final class ThemePackageBlueprint
      * validated signed blueprint. No package path is accepted from a caller.
      *
      * @param array<string,mixed> $blueprint
-     * @return array<string,array{path:string,type:string}>
+     * @return array<string,array{path:string,type:string,demo:bool,public_default:bool}>
      */
-    public static function assetCatalog(array $blueprint): array
+    public static function assetCatalog(array $blueprint, bool $preview = false): array
     {
         $catalog = [];
         foreach (($blueprint['slots'] ?? []) as $slot) {
@@ -161,15 +161,18 @@ final class ThemePackageBlueprint
             if (!is_string($role) || !isset(self::REQUIRED_SLOTS[$role])) continue;
             $definition = self::REQUIRED_SLOTS[$role];
             if ($definition['cardinality'] === 'single') {
-                if (is_string($slot['asset'] ?? null)) {
-                    $catalog[$role] = ['path' => $slot['asset'], 'type' => $definition['type']];
+                $asset = self::assetReference($slot['asset'] ?? null);
+                if ($asset !== null && ($preview || $asset['public_default'])) {
+                    $key = ($asset['demo'] ? 'demo-' : '') . $role;
+                    $catalog[$key] = ['type' => $definition['type']] + $asset;
                 }
                 continue;
             }
-            foreach (($slot['assets'] ?? []) as $index => $asset) {
-                if (is_string($asset)) {
-                    $catalog[$role . '-' . ($index + 1)] = ['path' => $asset, 'type' => $definition['type']];
-                }
+            foreach (($slot['assets'] ?? []) as $index => $value) {
+                $asset = self::assetReference($value);
+                if ($asset === null || (!$preview && !$asset['public_default'])) continue;
+                $key = ($asset['demo'] ? 'demo-' : '') . $role . '-' . ($index + 1);
+                $catalog[$key] = ['type' => $definition['type']] + $asset;
             }
         }
         return $catalog;
@@ -210,36 +213,43 @@ final class ThemePackageBlueprint
                     throw new RuntimeException('Invalid signed theme blueprint asset list.');
                 }
                 foreach ($slot['assets'] as $asset) {
-                    if (!is_string($asset)) {
+                    if (self::assetReference($asset) === null) {
                         throw new RuntimeException('Invalid signed theme blueprint asset reference.');
                     }
                     $assets[] = $asset;
                 }
             } else {
                 $asset = $slot['asset'] ?? null;
-                if ($asset !== null && !is_string($asset)) {
+                if ($asset !== null && self::assetReference($asset) === null) {
                     throw new RuntimeException('Invalid signed theme blueprint asset reference.');
                 }
-                if (is_string($asset)) {
+                if ($asset !== null) {
                     $assets[] = $asset;
                 }
             }
-            if (count(array_unique($assets)) !== count($assets)) {
+            $assetPaths = array_map(static fn(mixed $asset): string => self::assetReference($asset)['path'], $assets);
+            if (count(array_unique($assetPaths)) !== count($assetPaths)) {
                 throw new RuntimeException('Duplicate signed theme blueprint asset reference.');
             }
-            foreach ($assets as $asset) {
-                $validationKey = $definition['type'] . "\0" . $asset;
+            foreach ($assets as $assetValue) {
+                $asset = self::assetReference($assetValue);
+                if ($asset === null) throw new RuntimeException('Invalid signed theme blueprint asset reference.');
+                if ($asset['demo'] && ($definition['type'] !== 'creator_cutout' || $asset['public_default'])) {
+                    throw new RuntimeException('Demo theme artwork must be a preview-only creator cutout.');
+                }
+                $path = $asset['path'];
+                $validationKey = $definition['type'] . "\0" . $path;
                 if (!isset($validatedAssetTypes[$validationKey])) {
-                    $metadata = self::validateAsset($asset, $definition['type'], $files);
+                    $metadata = self::validateAsset($path, $definition['type'], $files);
                     $validatedAssetTypes[$validationKey] = true;
-                    if (!isset($referencedAssets[$asset])) {
+                    if (!isset($referencedAssets[$path])) {
                         $decodedPixels += $metadata['width'] * $metadata['height'];
                         if ($decodedPixels > self::MAX_TOTAL_ASSET_PIXELS) {
                             throw new RuntimeException('Signed theme blueprint artwork exceeds the decoded pixel budget.');
                         }
                     }
                 }
-                $referencedAssets[$asset] = true;
+                $referencedAssets[$path] = true;
             }
             $result[$role] = $slot;
         }
@@ -379,6 +389,23 @@ final class ThemePackageBlueprint
             throw new RuntimeException('Invalid, remote or unsigned signed theme blueprint asset reference.');
         }
         return ThemeImagePolicy::inspect($files[$asset], $type, $asset);
+    }
+
+    /** @return null|array{path:string,demo:bool,public_default:bool} */
+    public static function assetReference(mixed $value): ?array
+    {
+        if (is_string($value)) {
+            return ['path' => $value, 'demo' => false, 'public_default' => true];
+        }
+        if (!is_array($value) || array_is_list($value)) return null;
+        $keys = array_keys($value);
+        sort($keys, SORT_STRING);
+        if ($keys !== ['demo', 'path', 'public_default'] || !is_string($value['path'] ?? null)
+            || !is_bool($value['demo'] ?? null) || !is_bool($value['public_default'] ?? null)
+            || ($value['demo'] && $value['public_default'])) {
+            return null;
+        }
+        return ['path' => $value['path'], 'demo' => $value['demo'], 'public_default' => $value['public_default']];
     }
 
     /** @param array<string,mixed> $value @param list<string> $expected */

@@ -1,20 +1,20 @@
 {
   "id": "monochrome",
-  "name": "Monochrome",
+  "name": "Beautiful Chaos",
   "type": "theme",
   "publisher": "adult-core-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_core_version": "0.8.6",
   "editions": ["lite", "pro"],
-  "required_capabilities": [],
+  "required_capabilities": ["fileinfo", "image_normalization"],
   "dependencies": [],
-  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "contract-only-empty"},
+  "theme_blueprint": {"schema": "theme-blueprint-v1", "path": "theme.json", "asset_mode": "packaged"},
   "theme_catalog": {
-    "description": "Minimal black-and-white gallery system with crisp rules, restrained type and wide whitespace.",
+    "description": "Black, red and white collide with distressed textures in a punk-grunge gallery composition.",
     "access": "free",
     "desktop_layout": "gallery-grid",
     "mobile_layout": "stacked-gallery",
-    "palette": ["#070707", "#202020", "#E7E7E7", "#FFFFFF"],
-    "features": ["Gallery-first composition", "Sharp typographic scale", "Distraction-free palette"]
+    "palette": ["#070707", "#B91423", "#E7E3DE", "#FFFFFF"],
+    "features": ["Collage-first composition", "Distressed visual rhythm", "Punk red contrast"]
   }
 }

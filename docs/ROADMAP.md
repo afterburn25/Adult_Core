@@ -1,3 +1,11 @@
+## 1.0.0-beta.12 Professional Theme architecture — source artwork
+
+The six stable-ID publisher source packs now carry exact verified people-free environment PNGs and transparent non-explicit demo creator cutouts under their approved display names. Blueprint references distinguish public-default backgrounds from preview-only demo cutouts, reuse one coherent environment without duplicating bytes, and preserve background catalogs when cutout assignments are removed. Public active-theme resolution excludes demo keys; authenticated administrator preview may resolve only fixed `demo-<role>` keys after the usual installed-generation recheck.
+
+This is unsigned source and safe delivery metadata, not a public theme renderer or a release. Upload/editor UI, public page composition, installed browser screenshots, publisher signing, staging packaging, real Lite/Pro hosting and independent accessibility/security acceptance remain later milestones. All ten commercial gates remain open.
+
+---
+
 ## 1.0.0-beta.12 Professional Theme architecture — private persistence
 
 The second theme-architecture increment appends m40 and stores only private, inert customization drafts, bounded history and immutable publication snapshots keyed by stable signed theme ID. Assignments use the exact blueprint role/cardinality vocabulary, retain package-path or local-design ownership, and provide closed per-breakpoint transforms/effects. Removal is omission, never asset deletion. Setup, Site Health, signed migration rehearsal, installation rollback/reapply and full encrypted backup/restore are wired.
@@ -10,7 +18,7 @@ This still supplies no artwork, editor UI, asset route, public renderer, theme a
 
 The second theme-architecture increment adds the safe artwork boundary beneath the strict inert blueprint. Referenced artwork must pass signed-hash verification, decoded MIME/dimension limits and slot-specific format checks during both ZIP admission and installed runtime verification; creator cutouts also require decoded transparency. A verified blueprint derives fixed logical keys (`hero_background`, `hero_cutout_primary`, and numbered plural roles such as `section_backgrounds-1`) for public active-theme GET/HEAD delivery and manager-authenticated no-store preview. Filesystem paths, arbitrary package files and undeclared/empty legacy assets are never routable. Uploads, design-studio persistence/UI, theme rendering, artwork packages, signing and release remain later milestones.
 
-The six source packs currently use a release-bound asset-empty contract mode, so they are not complete visual packages. Subsequent separately reviewed milestones must add people-free artwork, independently replaceable cutouts, private persisted draft/version history, editor controls, guarded public asset delivery, full page rendering, installed browser acceptance, signing and staging packaging. No schema migration, route or commercial gate is part of this increment.
+The six source packs subsequently moved to `packaged` mode with people-free environment artwork and independently removable preview-only demo cutouts. Private persisted draft/version history and guarded logical-key delivery exist as separate reviewed boundaries. Editor controls, full page rendering, installed browser acceptance, signing and staging packaging remain open. No commercial gate is closed.
 
 ---
 
