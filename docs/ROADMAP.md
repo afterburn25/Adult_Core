@@ -1,3 +1,11 @@
+## Public membership name snapshot — implemented, externally unaccepted
+
+- Implemented: additive m43 storage, manager-only private draft/order, typed publish/unpublish, active-tier recheck, core plain/v2 rendering, truthful empty state, install/upgrade inventory and disposable installed acceptance.
+- Deliberately absent: prices, benefits, counts, checkout, processor claims, membership activation and private-media links.
+- Still required: exact-head hosted qualification, independent review, real Lite/Pro hosting, accessibility/security review and staging packaging. All ten gates remain open.
+
+---
+
 ## Beta.12 signed Theme Blueprint v2 — development
 
 The signed data-only format adds bounded per-page profiles and ordered fixed core components for Home, Galleries, Videos, About, Updates, Membership, Contact and legal/safety aliases. All six repository publisher source packs now use distinct version `1.2.0` v2 compositions while Version 1 remains valid. Package code, templates, arbitrary CSS, remote URLs, prices and private-media URLs stay outside the format; protected credential/member pages remain sectionless core shells and preview demo cutouts never become public defaults.

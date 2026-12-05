@@ -1,5 +1,9 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Core-owned public membership data
+
+On the Membership page, both plain and Theme Blueprint v2 layouts may include the explicitly manager-published tier-name snapshot. It is supplied by core after page publication and is not part of the signed theme grammar. A package cannot select, replace or enrich its data source. Only escaped copied names and order render; prices, benefits, counts, checkout claims, entitlements and private media remain excluded. See [Public membership tier-name snapshot](PUBLIC_MEMBERSHIP_SNAPSHOT.md).
+
 ## Beta.12 Theme Blueprint v2 increment
 
 The optional signed `adult-core-theme-blueprint-v2` schema adds per-page profiles and ordered, bounded arrangements of fixed core hero, owner-content, highlights, callout and safety-link components. Exact allowed profiles vary by page. Component variants, text tokens, actions and asset keys all come from closed server catalogs; unknown fields fail installation. Credential/member pages remain sectionless. Version 1 packages continue through their unchanged validation and renderer path.

@@ -79,9 +79,9 @@ $check(str_contains($css,'.public-site.nav-position-overlay:not(.nav-sticky) .si
     'closed header/mobile presets and narrow builder/publication groups render core CSS instead of package styles');
 $check(GlobalNavigationSchema::VERSION==='m42_global_navigation_builder_v1','m42 has stable append-only migration identity');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
-$check(($contract['revision']??null)===21&&end($contract['declared_migrations'])===GlobalNavigationSchema::VERSION,'signed database contract appends m42');
+$check(($contract['revision']??null)===22&&array_slice($contract['declared_migrations']??[],-2)===[GlobalNavigationSchema::VERSION,'m43_public_membership_snapshot_v1'],'signed database contract retains m42 before appended m43');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
-$entry=end($registry['migrations']);
+$entry=array_values(array_filter($registry['migrations'],static fn(array $row):bool=>($row['id']??null)===GlobalNavigationSchema::VERSION))[0]??null;
 $check(($entry['id']??null)===GlobalNavigationSchema::VERSION&&($entry['path']??null)==='src/Design/GlobalNavigationSchema.php'
     &&($entry['verify_forward']??null)==='verifyForward'&&($entry['rollback']??null)==='rollback','signed registry binds exact m42 lifecycle');
 fwrite(STDOUT,"Passed {$checks} global navigation builder checks.\n");

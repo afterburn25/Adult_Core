@@ -112,3 +112,26 @@
     .theme-blueprint-v2 .theme-v2-section-art .theme-public-background { height: 110%; width: 128%; }
     .theme-blueprint-v2 .theme-v2-section-art .theme-public-creator_cutout { width: min(92%, 30rem); }
 }
+
+/* The membership data source remains core-owned. Themes may color only the
+   already-rendered safe tier-name component through audited core tokens. */
+.professional-theme .public-membership-options {
+    background: color-mix(in srgb, var(--pt-surface) 92%, transparent);
+    border-color: color-mix(in srgb, var(--pt-accent) 42%, transparent);
+    box-shadow: 0 24px 70px rgb(0 0 0 / 22%);
+    color: var(--pt-ink);
+    margin: 1.5rem 0 0;
+    max-width: none;
+    width: 100%;
+}
+.professional-theme .public-membership-options > header p,
+.professional-theme .public-membership-option > span { color: var(--pt-accent); }
+.professional-theme .public-membership-options > header span,
+.professional-theme .public-membership-option p,
+.professional-theme .public-membership-note,
+.professional-theme .public-membership-empty { color: var(--pt-muted); }
+.professional-theme .public-membership-option,
+.professional-theme .public-membership-empty {
+    background: color-mix(in srgb, var(--pt-surface-strong) 88%, transparent);
+    border-color: color-mix(in srgb, var(--pt-accent) 30%, transparent);
+}

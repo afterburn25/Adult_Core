@@ -1,3 +1,12 @@
+## Unreleased — explicit public membership tier names
+
+- Added additive m43 storage for a private ordered tier-ID draft and explicit immutable name-only publication snapshot.
+- Added manager/CSRF/optimistic HTTP controls with exact typed publish and unpublish confirmation, active-tier fail-closed checks and separate page publication.
+- Added core-owned plain and signed Blueprint v2 Membership rendering with escaped bounded names and a truthful empty state; no prices, benefits, counts, checkout claims, private media or package-selected data source.
+- Added install/upgrade inventory, MySQL/MariaDB persistence, installed GET/HEAD/non-mutation, six-theme responsive Chromium and inactive-tier acceptance coverage. External acceptance and all gates remain open.
+
+---
+
 ## Unreleased — signed Theme Blueprint v2
 
 - Bound each verified v2 section `asset_key` to an exact core-owned section-art container, refused unselected legacy page roles in the v2 global scene, and retained only a closed set of explicitly published creator overlays while preserving the v1 global-scene DOM, package signature/hash provenance, public-default filtering and exact-role local-asset authorization.

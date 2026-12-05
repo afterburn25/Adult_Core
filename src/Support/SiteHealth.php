@@ -29,6 +29,7 @@ use AdultCore\Theme\ThemeCustomizationSchema;
 use AdultCore\Media\ContentScheduleSchema;
 use AdultCore\Design\GlobalNavigationSchema;
 use AdultCore\Membership\MembershipSchema;
+use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Moderation\ModerationSchema;
 use AdultCore\Moderation\MediaScanSchema;
 use AdultCore\Creator\CreatorSchema;
@@ -136,6 +137,7 @@ final class SiteHealth
             ThemeCustomizationSchema::VERSION,
             ContentScheduleSchema::VERSION,
             GlobalNavigationSchema::VERSION,
+            PublicMembershipSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);
