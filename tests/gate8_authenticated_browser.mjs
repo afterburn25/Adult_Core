@@ -188,7 +188,7 @@ try {
                         panelVisible:!!panel&&!panel.hidden,layerHidden:!!layer&&layer.hidden,
                         buttons:document.querySelectorAll('[data-select-core-editor="public-teasers"][data-core-editor-section="${page}"]').length,
                         forms:forms.length,exactForms:forms.every(form=>form.method.toLowerCase()==='post'
-                            &&new URL(form.action).pathname==='/admin/public-teasers'
+                            &&new URL(form.getAttribute('action')||'',location.origin).pathname==='/admin/public-teasers'
                             &&form.querySelector('[name=section]')?.value==='${page}'
                             &&form.querySelector('[name=return_context]')?.value==='theme-studio'
                             &&form.querySelector('[name=theme_id]')?.value===${JSON.stringify(input.theme)}),
