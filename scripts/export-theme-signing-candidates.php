@@ -171,13 +171,6 @@ function candidateInventory(string $directory): array
     }
     $root = candidateNormalizePath($root) . '/';
     $records = [];
-    $privateMarkers = [
-        '-----BEGIN PRIVATE KEY-----',
-        '-----BEGIN RSA PRIVATE KEY-----',
-        '-----BEGIN EC PRIVATE KEY-----',
-        '-----BEGIN ENCRYPTED PRIVATE KEY-----',
-        'OPENSSH PRIVATE KEY',
-    ];
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
     );
@@ -202,10 +195,8 @@ function candidateInventory(string $directory): array
         if (!is_string($bytes)) {
             throw new RuntimeException('Candidate output could not be read completely.');
         }
-        foreach ($privateMarkers as $marker) {
-            if (str_contains($bytes, $marker)) {
-                throw new RuntimeException('Candidate output contains private-key material.');
-            }
+        if (preg_match('/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|OPENSSH PRIVATE KEY/D', $bytes) === 1) {
+            throw new RuntimeException('Candidate output contains private-key material.');
         }
         $records[] = [
             'path' => $relative,

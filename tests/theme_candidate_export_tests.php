@@ -78,6 +78,12 @@ candidateExportCheck(candidateExportRun([
 ], $headOutput) === 0, 'current Git HEAD is readable');
 $head = trim(implode("\n", $headOutput));
 candidateExportCheck(preg_match('/^[a-f0-9]{40}$/D', $head) === 1, 'current Git HEAD is exact');
+candidateExportCheck(candidateExportRun([
+    'bash', '-c', '[[ "$1" =~ ^[0-9a-f]{40}$ ]]', 'sha-guard', $head,
+], $output) === 0, 'workflow Bash guard accepts one exact 40-hex SHA');
+candidateExportCheck(candidateExportRun([
+    'bash', '-c', '[[ "$1" =~ ^[0-9a-f]{40}$ ]]', 'sha-guard', substr($head, 0, 39),
+], $output) !== 0, 'workflow Bash guard rejects a 39-hex SHA');
 
 mkdir($temporary, 0700);
 try {
@@ -165,6 +171,8 @@ try {
         && str_contains($workflow, 'github.actor == github.repository_owner')
         && str_contains($workflow, 'github.triggering_actor == github.repository_owner')
         && str_contains($workflow, 'inputs.exact_main_commit == github.sha')
+        && str_contains($workflow, '[[ ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]')
+        && str_contains($workflow, '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|OPENSSH PRIVATE KEY')
         && str_contains($workflow, 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262')
         && str_contains($workflow, 'shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea')
         && str_contains($workflow, 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02')
@@ -175,6 +183,21 @@ try {
         && !str_contains($workflow, ' build-signed-package.php assemble ')
         && !str_contains($workflow, 'gh release'),
         'manual workflow is owner/main/exact-head/read-only/keyless and action-pinned');
+
+    $instructions = $second . '/SIGNING-INSTRUCTIONS.txt';
+    file_put_contents($instructions, (string) file_get_contents($instructions)
+        . "\n-----BEGIN DSA PRIVATE KEY-----\n");
+    $sums = $second . '/SHA256SUMS.txt';
+    $sumRaw = (string) file_get_contents($sums);
+    $sumRaw = preg_replace(
+        '/^[a-f0-9]{64}  SIGNING-INSTRUCTIONS\.txt$/m',
+        hash_file('sha256', $instructions) . '  SIGNING-INSTRUCTIONS.txt',
+        $sumRaw,
+    );
+    file_put_contents($sums, $sumRaw);
+    candidateExportCheck(candidateExportRun([
+        PHP_BINARY, $exporter, 'verify', $second, $head,
+    ], $output) !== 0, 'candidate verification rejects a generic DSA private-key boundary');
 
     $tamper = $first . '/midnight-luxury/payload/assets/theme.css';
     file_put_contents($tamper, (string) file_get_contents($tamper) . "\n/* tamper */\n");
