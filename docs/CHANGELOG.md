@@ -1,3 +1,11 @@
+## Unreleased — bounded CI Ubuntu mirror fallback
+
+- Changed the shared FFmpeg setup action to require one Ubuntu mirror to complete both bounded metadata refresh and full package acquisition instead of letting an unreachable or slow entry consume the entire global timeout.
+- Added the shared action to Rendered Site Acceptance pull-request paths so both Ubuntu 24.04 PHP and `ubuntu-latest` browser consumers qualify changes before merge.
+- Kept the runner-native distribution FFmpeg package and fail-closed executable/version checks; no downloaded substitute binary or unverified codec build is accepted.
+
+---
+
 ## Unreleased — deterministic Professional Theme package delivery
 
 - Split the maintainer package tool into unsigned candidate, external-signature and trusted assembly operations without adding any production key or signature.

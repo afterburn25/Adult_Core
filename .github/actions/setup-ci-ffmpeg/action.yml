@@ -1,5 +1,5 @@
 name: Set up bounded CI FFmpeg
-description: Install the runner-native Ubuntu FFmpeg package through a bounded primary-mirror path
+description: Install the runner-native Ubuntu FFmpeg package through bounded per-mirror fallback
 runs:
   using: composite
   steps:
@@ -8,22 +8,61 @@ runs:
       run: |
         set -euo pipefail
         if [ ! -x /usr/bin/ffmpeg ]; then
-          # Hosted images route Ubuntu sources through this ordered list. The
-          # Azure-local endpoint was observed transferring one package for
-          # more than ten minutes while still making enough progress to avoid
-          # apt's idle timeout. Prefer Ubuntu's HTTPS archive, retain Azure and
-          # security as bounded fallbacks, and keep the accepted distro codec
-          # build rather than substituting a behaviorally different binary.
+          # Hosted images route Ubuntu suites through apt-mirrors.txt. A single
+          # ordered list still lets an unreachable first mirror consume apt's
+          # entire outer timeout before a healthy fallback is usable. Qualify
+          # both metadata and the complete package download against one mirror
+          # at a time. Installation then consumes only the authenticated local
+          # apt cache. Keep the accepted distro codec build rather than
+          # substituting a different FFmpeg binary.
           if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf '%s\t%s\n' \
-              'https://archive.ubuntu.com/ubuntu/' 'priority:1' \
-              'http://azure.archive.ubuntu.com/ubuntu/' 'priority:2' \
-              'https://security.ubuntu.com/ubuntu/' 'priority:3' \
-              | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+            download_ok=0
+            for mirror in \
+              'http://azure.archive.ubuntu.com/ubuntu/' \
+              'https://archive.ubuntu.com/ubuntu/' \
+              'https://security.ubuntu.com/ubuntu/'
+            do
+              printf '%s\t%s\n' "$mirror" 'priority:1' \
+                | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+              if sudo timeout --signal=TERM --kill-after=5s 45s \
+                apt-get -o Acquire::Retries=0 \
+                  -o Acquire::http::Timeout=20 \
+                  -o Acquire::https::Timeout=20 \
+                  -o Acquire::ForceIPv4=true \
+                  -o APT::Update::Error-Mode=any update \
+                && sudo timeout --signal=TERM --kill-after=5s 150s \
+                  apt-get -o Acquire::Retries=0 \
+                    -o Acquire::http::Timeout=30 \
+                    -o Acquire::https::Timeout=30 \
+                    -o Acquire::ForceIPv4=true \
+                    install --download-only -y --no-install-recommends ffmpeg
+              then
+                download_ok=1
+                echo "Selected Ubuntu mirror with complete FFmpeg package cache: $mirror"
+                break
+              fi
+              echo "Ubuntu mirror did not complete bounded metadata and package download: $mirror" >&2
+            done
+            if [ "$download_ok" -ne 1 ]; then
+              echo 'No configured Ubuntu mirror completed FFmpeg package acquisition.' >&2
+              exit 1
+            fi
+          else
+            sudo timeout --signal=TERM --kill-after=5s 180s \
+              apt-get -o Acquire::Retries=1 \
+                -o Acquire::http::Timeout=20 \
+                -o Acquire::https::Timeout=20 \
+                -o Acquire::ForceIPv4=true \
+                -o APT::Update::Error-Mode=any update
+            sudo timeout --signal=TERM --kill-after=5s 300s \
+              apt-get -o Acquire::Retries=1 \
+                -o Acquire::http::Timeout=30 \
+                -o Acquire::https::Timeout=30 \
+                -o Acquire::ForceIPv4=true \
+                install --download-only -y --no-install-recommends ffmpeg
           fi
-          sudo timeout --signal=TERM --kill-after=5s 180s apt-get update
-          sudo timeout --signal=TERM --kill-after=5s 600s \
-            apt-get install -y --no-install-recommends ffmpeg
+          sudo timeout --signal=TERM --kill-after=5s 120s \
+            apt-get --no-download install -y --no-install-recommends ffmpeg
         fi
         test -x /usr/bin/ffmpeg
         test -x /usr/bin/ffprobe
