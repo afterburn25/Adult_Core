@@ -1,3 +1,11 @@
+## Professional Theme signing-candidate export — implemented locally, acceptance open
+
+The six exact v1.4.0 source packs can now be exported from an owner-dispatched exact clean main commit as one deterministic, checksummed candidate set. The workflow is read-only and keyless, reproduces all bytes twice, binds source commit/tree and every candidate file, and rejects signatures, keys, links and unexpected entries. This makes the reviewed offline-signing inputs retrievable without weakening `PackageStore` or publisher trust.
+
+The artifact is not confidential on the public repository and remains explicitly unsigned, non-installable, rights-unapproved and commercially unapproved. Remaining work is owner-authorized rights review, offline signature, independently authenticated publisher public-key distribution, verified assembly, real Lite/Pro installation, independent security/accessibility review and release approval. All ten gates remain open.
+
+---
+
 ## Professional Theme page specialization — implemented locally, acceptance open
 
 The six `1.4.0` publisher-source packs now choose distinct closed arrangements for every required public content page. Core renderers consume only explicit published Public Catalog, Public Teaser, tier-name and external-navigation projections or escaped CMS body copy; featured/video blocks cannot emit a private player URL, and membership cannot invent prices or entitlement. Package grammar remains data-only and demo cutouts remain default-private.

@@ -1,3 +1,9 @@
+## Current Professional Theme unsigned candidate export boundary — 2026-12-06
+
+The manual `.github/workflows/export-theme-signing-candidates.yml` may export only the exact six deterministic `adult-core-studio` v1.4.0 candidate directories from an exact clean owner-dispatched main commit. Preserve `contents: read`, the owner/triggering-owner/main/exact-SHA guard, pinned actions, fixed six-ID set, two-build byte comparison, complete checksum metadata, finite retention and the explicit public-repository warning. The artifact is unsigned, non-installable and non-confidential; it must contain no `package.sig`, key, trusted-publisher material or installable ZIP and must retain `publisher_review_required` plus `commercial_approval=false`. Never invoke `sign` or `assemble`, use a secret/OIDC/write token, create a release, or describe the Actions digest as a publisher signature. Authorized rights review, offline signing, independently authenticated public-key distribution, real-host installation and independent security/accessibility acceptance remain external; all ten commercial gates remain open.
+
+---
+
 ## Current beta.11 to beta.12 installed-upgrade acceptance boundary — 2026-12-06
 
 The manual `.github/workflows/beta12-installed-upgrade-acceptance.yml` must remain default-branch-only, owner-triggered and serialized. It may read only the exact unpublished beta.11 release `469747742` and beta.12 release `470975868`; every one of their 16 assets is pinned by numeric ID, name, size and GitHub SHA-256 digest before detached release-set verification. Never rediscover a draft by mutable name, rebuild either package, expose a signing key, or add a release mutation.

@@ -1,3 +1,11 @@
+## Professional Theme signing-candidate export handoff — 2026-12-06
+
+Branch `feat/theme-signing-candidate-exports` adds `scripts/export-theme-signing-candidates.php`, a deterministic export/verify tool over the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact 1.4.0 package and receipt hashes, all 96 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.
+
+The manual workflow requires owner plus triggering-owner on exact `main`, an exact SHA input, read-only permissions and pinned actions. It uploads one 30-day artifact and records run/artifact/source/checksum identities. Because this repository is public, the artifact is not confidential. It never signs, assembles, provisions trust, creates a release or changes the beta.13 draft. Run `php tests/theme_candidate_export_tests.php`, `php tests/theme_package_delivery_tests.php`, `php tests/release_distribution_tests.php`, PHP lint and hosted Linux CI. Rights approval, production signing, real-host installation and every commercial gate remain open.
+
+---
+
 ## Professional Theme page-specialization handoff — 2026-12-06
 
 Branch `feat/beta12-page-specialization` advances all six unsigned source packs to `1.4.0`. The closed Blueprint v2 vocabulary now includes Gallery collections, featured/video collection shells, Biography/Social, Update journal, Membership comparison and Support/contact. Layout rendering reuses only m45 Public Catalog, m44 Public Teaser, published tier-name, validated published external-navigation and escaped CMS authorities. No private-media/player URL, price, entitlement or package-controlled markup/code path was added.

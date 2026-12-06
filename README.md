@@ -1,3 +1,11 @@
+## Downloadable unsigned Professional Theme signing candidates — beta.13 development
+
+An owner-only, default-branch-only GitHub Actions workflow can now export one atomic handoff containing deterministic candidate directories for all six Professional Themes. The handoff is bound to an exact clean Git commit and tree, includes a canonical candidate-set manifest and complete checksums, is reproduced twice before upload, and fails if any signature, key, link or private-key marker appears. The workflow has read-only repository permission, uses no secret, and never calls package signing or assembly.
+
+These are **unsigned, non-installable, non-confidential** candidate inputs—not customer theme ZIPs. The repository is public, current provenance remains `publisher_review_required` with `commercial_approval=false`, and authorized rights approval, offline signing, public-key distribution and installed real-host acceptance are still required. See [Professional Themes](docs/PROFESSIONAL_THEMES.md) and [Signed packages](docs/PACKAGES.md).
+
+---
+
 ## Professional Theme page specialization — beta.12 development
 
 All six Professional Theme source packs now use version `1.4.0` and distinct closed Blueprint v2 arrangements for Galleries, Videos, About, Updates, Membership and Contact. The new core-owned components render only the already published Public Catalog, Public Teaser, tier-name and validated external-navigation projections plus escaped CMS body copy. Featured video is a public catalog shell, never a player or private-media URL; membership renders published names without prices or entitlement claims. Packages still cannot supply HTML, code, routes, copy, prices, media URLs or arbitrary CSS.

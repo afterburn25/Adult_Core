@@ -1,3 +1,11 @@
+## Decision: GitHub exports only non-authoritative theme signing candidates — 2026-12-06
+
+The existing package builder deliberately separates candidate creation, offline signing and trusted assembly. GitHub Actions may automate only the first operation for the six fixed Professional Themes. One exact clean main commit produces a deterministic set manifest and checksum inventory; a second build must match byte-for-byte. The workflow is owner-gated, read-only, secret-free and refuses signature/key material. It cannot create a release or an installable package.
+
+Actions transport digests and candidate checksums authenticate retrieval consistency, not publisher identity, artwork rights or commercial approval. The repository is public, so its candidate artifact is not a confidential channel. An authorized offline signer must independently verify the exact candidate after rights approval, and a separate assembler must use an independently authenticated publisher public key and production `PackageVerifier`. This preserves the existing trust boundary while making exact signing inputs retrievable.
+
+---
+
 ## Decision: specialized theme pages consume existing published authorities — 2026-12-06
 
 Professional Theme packages may select only closed core-owned page components and variants. Gallery/video components consume m45 Public Catalog projection; the video feature is the first deliberately public catalog card and never a player. Update journals consume m44 Public Teasers, membership comparison consumes published eligible tier names only, Social links revalidate the published external-navigation projection, and Biography/Support use escaped CMS body copy. Packages receive no fields, queries, URLs, prices, routes, HTML or executable authority.
