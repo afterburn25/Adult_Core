@@ -23,6 +23,15 @@
 
 ---
 
+## Unreleased — safe Design Studio Sign In and shared-footer previews
+
+- Added read-only Sign In and Global footer entries to the Professional Theme Studio page picker without widening the signed public page-role grammar.
+- Kept Sign In inert and core-owned with no form action, enabled credential fields, package stylesheet, package artwork, creator cutout or customization data.
+- Reused the existing private `GlobalVisualLayouts` footer draft, structured validator, exact referenced Design Studio image IDs and manager-only no-store asset route while retaining fixed core safety links.
+- Added PHP, installed HTTP and six-theme desktop/mobile Chromium assertions plus release/upgrade inventory coverage. This is implementation evidence only; no commercial gate is closed.
+
+---
+
 ## Unreleased — deterministic Professional Theme package delivery
 
 - Split the maintainer package tool into unsigned candidate, external-signature and trusted assembly operations without adding any production key or signature.

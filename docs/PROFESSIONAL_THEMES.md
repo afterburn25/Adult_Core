@@ -6,6 +6,12 @@
 
 Legacy mismatches are quarantined, not deleted: runtime and customization fail closed while explicit disable, archive, removal and interrupted recovery remain available. The publisher name is not a signing key. Operators must still provision the authentic `adult-core-studio` public key independently, and all external rights, hosting and commercial gates remain open.
 
+## Beta.12 safe shared-shell Studio previews
+
+The installed-theme Studio page picker now reaches two core-owned surfaces that deliberately remain outside the signed public page-role grammar: Sign In and the shared Global footer. Sign In is an inert no-submit credential-shell sample selected only by freshly verified stable theme identity; it never loads package CSS, package artwork, creator cutouts, customization state, credential names or secrets. The footer preview reuses the existing private `GlobalVisualLayouts` footer draft, structured-layout validation, exact referenced Design Studio image IDs and manager-only no-store asset route. Legal/safety link destinations remain fixed core routes.
+
+These are read-only authenticated canvases, not new theme slots or package templates. Their layer entries link to the existing owning editors, and neither can save or publish m40 customization state. Installed Chromium coverage captures both surfaces at desktop/mobile for all six themes. Real Lite/Pro hosting, accessibility, independent security, signed publisher packages and beta.12 staging remain open.
+
 ## Beta.12 signed installed marketplace previews
 
 An installed signed theme may add `theme_catalog.previews` with exactly `desktop`, `tablet`, `mobile` and `backgrounds_only`. Each value contains only a local `assets/previews/*.(png|jpg|jpeg|webp)` path and lowercase SHA-256. Paths must be unique and must exactly match both the digest in the signed `files` descriptor and the decoded in-memory bytes. Admission and every installed-generation recheck apply the existing still-image MIME, dimensions, container and secure-decoder policy.

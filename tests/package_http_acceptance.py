@@ -868,13 +868,52 @@ def exercise_packages(root, port, opener, req, ensure):
                and re.search(r'\.theme-public-layer\[data-theme-layer="hero_background-[0-9]+"\]\{',
                              private_canvas_css) is not None
                and '<style' not in private_canvas_css and 'url(http' not in private_canvas_css)
-        code, _ = req('/admin/design/theme-slots?theme=midnight-luxury&page=signin')
-        ensure('Private Design Studio rejects pages outside its closed public-page enum', code == 422)
-        code, _ = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=signin')
-        ensure('Private canvas endpoint independently rejects pages outside the closed enum', code == 422)
+        code, signin_studio = req('/admin/design/theme-slots?theme=midnight-luxury&page=signin')
+        ensure('Private Design Studio exposes a separate core-owned Sign In shell canvas',
+               code == 200 and '<option value="signin" selected>' in signin_studio
+               and 'CORE SHELL / INERT PREVIEW' in signin_studio
+               and 'no theme-slot mutation' in signin_studio
+               and 'sandbox="allow-same-origin"' in signin_studio
+               and 'sandbox="allow-same-origin allow-forms"' not in signin_studio
+               and 'id="theme-slot-form"' not in signin_studio)
+        code, signin_canvas = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=signin')
+        ensure('Installed Sign In canvas is inert fixed core chrome without package presentation data',
+               code == 200 and 'inert data-theme-studio-shell-preview' in signin_canvas
+               and 'Private inert preview' in signin_canvas
+               and 'Midnight Temptation</span> · Protected core access' in signin_canvas
+               and '<form' not in signin_canvas and 'name="password"' not in signin_canvas
+               and '/theme.css' not in signin_canvas and '/theme-public.css' not in signin_canvas
+               and '/theme-asset/' not in signin_canvas and 'theme-public-layer' not in signin_canvas
+               and 'demo-creator' not in signin_canvas)
+        code, footer_studio = req('/admin/design/theme-slots?theme=midnight-luxury&page=global_footer')
+        ensure('Private Design Studio exposes the existing shared-footer authority as a shell canvas',
+               code == 200 and '<option value="global_footer" selected>' in footer_studio
+               and '/admin/design?layout_region=footer#visual-layout' in footer_studio
+               and 'Shared footer layout' in footer_studio
+               and 'id="theme-slot-form"' not in footer_studio)
+        code, footer_canvas = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=global_footer')
+        ensure('Installed global-footer canvas retains the fixed safety shell without package artwork',
+               code == 200 and 'data-global-footer-draft-preview' in footer_canvas
+               and 'inert data-theme-studio-shell-preview' in footer_canvas
+               and all(label in footer_canvas for label in ['>18+</span>', '>Privacy</a>', '>Terms</a>',
+                                                        '>Support</a>', '>Report content</a>'])
+               and '/theme.css' not in footer_canvas and '/theme-public.css' not in footer_canvas
+               and '/theme-asset/' not in footer_canvas and '<form' not in footer_canvas)
+        code, _ = req('/admin/design/theme-slots?theme=midnight-luxury&page=member_dashboard')
+        ensure('Private Design Studio still rejects unimplemented pages outside its closed canvas enum', code == 422)
         code, _ = req('/admin/design/theme-slots/canvas?theme=midnight-luxury&page=home',
                       {'unexpected': 'mutation'})
         ensure('Private canvas endpoint is GET-only and cannot become a mutation surface', code == 405)
+        for shell_page in ('signin', 'global_footer'):
+            code, _ = req(f'/admin/design/theme-slots/canvas?theme=midnight-luxury&page={shell_page}',
+                          {'unexpected': 'mutation'})
+            ensure(f'{shell_page} shell canvas is independently GET-only', code == 405)
+            code, _ = req(f'/admin/design/theme-slots/canvas.css?theme=midnight-luxury&page={shell_page}')
+            ensure(f'{shell_page} shell canvas has no package presentation stylesheet endpoint', code == 422)
+            code, _ = req('/admin/design/theme-slots', {
+                'csrf': csrf, 'theme_id': 'midnight-luxury', 'canvas_page': shell_page,
+                'theme_slot_action': 'save', 'revision': '0'})
+            ensure(f'{shell_page} shell page cannot enter the m40 theme-slot mutation path', code == 422)
         code, onboarding = req('/admin/design/theme-slots?theme=midnight-luxury&onboarding=creator-images&preview_cutouts=without&replace_role=about_cutout&replace_index=0')
         ensure('Guided creator onboarding enumerates verified slots and honors background-only preview',
                code == 200 and 'GUIDED SETUP' in onboarding
@@ -903,6 +942,17 @@ def exercise_packages(root, port, opener, req, ensure):
             canvas_denied_code = canvas_denied.status
         ensure('Anonymous private page-canvas access is refused',
                canvas_denied_code in (302, 303, 401, 403))
+        for shell_page in ('signin', 'global_footer'):
+            try:
+                shell_denied = anonymous.open(
+                    f'http://127.0.0.1:{port}/admin/design/theme-slots/canvas?theme=midnight-luxury&page={shell_page}',
+                    timeout=12)
+            except urllib.error.HTTPError as error:
+                shell_denied = error
+            with shell_denied:
+                shell_denied_code = shell_denied.status
+            ensure(f'Anonymous {shell_page} shell-canvas access is refused',
+                   shell_denied_code in (302, 303, 401, 403))
         code, _ = req('/admin/design/theme-slots', {
             'csrf': 'wrong', 'theme_id': 'midnight-luxury', 'theme_slot_action': 'save',
             'revision': '0', 'slots[hero_cutout_primary][0][source_kind]': 'none'})
@@ -1587,6 +1637,12 @@ def exercise_packages(root, port, opener, req, ensure):
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                       'cookies': studio_cookies, 'mode': 'theme-cutout-demo',
                                       'theme': theme_id}),
+                    text=True, cwd=root, timeout=120, check=True)
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': studio_cookies, 'mode': 'theme-shell-preview',
+                                      'theme': theme_id, 'family': family}),
                     text=True, cwd=root, timeout=120, check=True)
             code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': theme_id,
                                               'action': 'enable'})

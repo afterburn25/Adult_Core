@@ -1,3 +1,15 @@
+## Safe shared-shell previews — beta.12
+
+The Professional Theme page picker now includes **Sign in / member access** and **Global footer** as read-only private canvases. They close a Studio navigation gap without expanding the signed theme page-role vocabulary or giving a package access to credential or site-wide safety surfaces.
+
+The Sign in canvas is an inert core-owned sample: it has no form action, enabled password control, credential name, secret, package stylesheet, theme artwork, creator cutout or customization state. Its stable theme identity is derived only after fresh installed-generation verification. The Global footer canvas renders the existing private `GlobalVisualLayouts` footer draft through the existing structured-layout validator and exact referenced Design Studio image IDs. Those images retain the manager-only `/admin/design/asset/{id}` route and `private, no-store` response policy. Fixed 18+, Privacy, Terms, Support and Report content links remain core-owned.
+
+Both canvases require `site.settings.manage`, use a same-origin iframe sandbox without scripts or forms, and send `Cache-Control: private, no-store`, `Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; form-action 'none'; frame-ancestors 'self'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Their layer panels are informational and link to the existing owning editors; they cannot save or publish theme-slot state. Public marketing pages continue through the unchanged closed `ThemePublicPresentation::PAGE_ROLES` map.
+
+Focused checks: `php tests/theme_slot_studio_tests.php`, `php tests/theme_public_presentation_tests.php`, and the installed HTTP/Chromium fixture. The browser matrix captures Sign In and Global footer Studio canvases at desktop and mobile for all six installed Professional Themes. These artifacts are CI evidence, not accessibility, independent-security or real-host acceptance; no commercial gate is closed.
+
+---
+
 ## Professional Theme three-pane image workspace — beta.12
 
 `/admin/design/theme-slots` now renders a professional installed workspace around the existing private signed-slot editor:

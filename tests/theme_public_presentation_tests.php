@@ -30,6 +30,9 @@ $directions=[
 $pageRoles=['home'=>'hero_background','galleries'=>'gallery_banner_background','videos'=>'section_backgrounds',
     'about'=>'about_cutout','updates'=>'section_backgrounds','membership'=>'membership_banner_background',
     'contact'=>'section_backgrounds','legal_safety'=>'footer_background_optional'];
+$studioThemePages=ThemePublicPresentation::studioPageIds();
+$check(!in_array('signin',$studioThemePages,true)&&!in_array('global_footer',$studioThemePages,true),
+    'core shell Studio previews do not widen the signed public theme page-role vocabulary');
 $signatures=[];
 foreach ($layouts as $themeId=>$layout) {
     $blueprint=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
@@ -396,6 +399,42 @@ $check($credential!==null&&str_contains($themedMember,'member-theme theme-packag
     &&str_contains($themedMember,'Neon After Hours</span> · Protected core access')
     &&!str_contains($themedMember,'/theme.css')&&!str_contains($themedMember,'/theme-public.css'),
     'stable active identity adds core-only branded credential chrome without package CSS or artwork');
+$studioSignin=Layout::member('Member sign in','<p>No account data.</p>',false,false,false,$credential,true);
+$check(str_contains($studioSignin,'inert data-theme-studio-shell-preview')
+    &&str_contains($studioSignin,'Private inert preview · no credentials or submissions')
+    &&str_contains($studioSignin,'theme-package-neon-nights')
+    &&!str_contains($studioSignin,'<form')&&!str_contains($studioSignin,'name="password"')
+    &&!str_contains($studioSignin,'/theme.css')&&!str_contains($studioSignin,'/theme-public.css')
+    &&!str_contains($studioSignin,'/theme-asset/')&&!str_contains($studioSignin,'theme-public-layer'),
+    'Design Studio sign-in projection is inert core chrome without forms, secrets, package CSS or artwork');
+$footerLayout=['version'=>1,'rows'=>[['columns'=>[['width'=>12,'elements'=>[
+    ['type'=>'text','text'=>'Private footer <draft>','size'=>24,'align'=>'center'],
+    ['type'=>'image','asset_id'=>42,'width'=>40,'alt'=>'Private decorative preview'],
+]]],'gap'=>12]]];
+$footerPreview=Layout::themeStudioFooterPreview('Fixture <Site>','midnight-luxury',$footerLayout,[42],7);
+$check(str_contains($footerPreview,'inert data-theme-studio-shell-preview')
+    &&str_contains($footerPreview,'data-global-footer-draft-preview')
+    &&str_contains($footerPreview,'Private footer &lt;draft&gt;')
+    &&str_contains($footerPreview,'src="/admin/design/asset/42"')
+    &&str_contains($footerPreview,'theme-package-midnight-luxury')
+    &&str_contains($footerPreview,'theme-footer-salon')
+    &&str_contains($footerPreview,'>18+</span>')&&str_contains($footerPreview,'>Privacy</a>')
+    &&str_contains($footerPreview,'>Terms</a>')&&str_contains($footerPreview,'>Support</a>')
+    &&str_contains($footerPreview,'>Report content</a>')
+    &&!str_contains($footerPreview,'/theme.css')&&!str_contains($footerPreview,'/theme-public.css')
+    &&!str_contains($footerPreview,'/theme-asset/')&&!str_contains($footerPreview,'<form'),
+    'shared-footer projection uses fixed private asset delivery, escaped structured content and core safety links');
+$footerWithoutAsset=\AdultCore\Design\VisualLayoutRenderer::renderAdminPreview($footerLayout,[]);
+$check(!str_contains($footerWithoutAsset,'/admin/design/asset/42')
+    &&str_contains($footerWithoutAsset,'Private footer &lt;draft&gt;'),
+    'private footer renderer still requires the caller-authorized exact draft asset inventory');
+try {
+    \AdultCore\Design\VisualLayoutRenderer::renderAdminPreview($footerLayout,[0]);
+    throw new RuntimeException('Invalid private preview asset ID accepted.');
+} catch (InvalidArgumentException $error) {
+    $check($error->getMessage()==='Invalid private preview asset ID.',
+        'private footer renderer rejects malformed asset authorization');
+}
 $check(ThemePublicComposition::credentialIdentity('publisher-theme')===null
     &&!str_contains(Layout::member('Sign in','Safe',false,false,false,['theme_id'=>'publisher-theme']),'member-theme'),
     'third-party package identity cannot style the credential or authenticated member shell');

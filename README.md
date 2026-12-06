@@ -14,6 +14,12 @@ Ephemeral CI now exercises the complete `1.3.0` to `1.3.1` apply, rollback, remo
 
 ---
 
+## Safe Design Studio shell previews — beta.12 development
+
+The Professional Theme Studio page picker now includes private read-only previews for the core Sign In shell and shared Global footer. Sign In is inert and contains no submit action, enabled password input, credential data, package CSS, artwork or cutouts. The footer uses the existing `GlobalVisualLayouts` draft authority and manager-only no-store Design Studio asset route; fixed 18+, privacy, terms, support and report-content links stay core-owned. The signed public theme role map is unchanged. Installed desktop/mobile screenshots are acceptance evidence only; real hosting, accessibility, independent security, signed distribution and all commercial gates remain open.
+
+---
+
 ## Professional Theme core-version compatibility — beta.12 development
 
 The signed-package compatibility authority now reports the shipped `1.0.0-beta.11` core version instead of the obsolete `0.1.0` bootstrap value. The six unmodified Professional Theme source manifests therefore satisfy their declared `0.8.6+` requirement on both Lite and Pro, while packages requiring stable `1.0.0` or newer still fail closed. Regression coverage keeps the compatibility constant equal to the packaged `VERSION` file and no longer rewrites source-manifest minimums in signed install/customization fixtures.

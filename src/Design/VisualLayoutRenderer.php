@@ -219,6 +219,31 @@ final class VisualLayoutRenderer
             if ($pageId!==null) throw new \InvalidArgumentException('Ambiguous layout scope.');
         }
         $assetPrefix=$region!==null?'/design/global-asset/'.$region.'/':($pageId===null?'/design/asset/':'/design/page-asset/'.$pageId.'/');
+        return self::renderValidated($layout,$publicAssetIds,$assetPrefix);
+    }
+
+    /**
+     * Render a private authenticated Design Studio projection. The prefix is
+     * fixed here rather than caller-supplied, so validated layout data cannot
+     * select a public, remote or package-controlled asset route.
+     *
+     * @param list<int> $privateAssetIds
+     */
+    public static function renderAdminPreview(array $document,array $privateAssetIds=[]):string
+    {
+        $assetIds=[];
+        foreach ($privateAssetIds as $id) {
+            if (!is_int($id)||$id<1||$id>9007199254740991) {
+                throw new \InvalidArgumentException('Invalid private preview asset ID.');
+            }
+            $assetIds[$id]=true;
+        }
+        return self::renderValidated(VisualLayout::validate($document),array_keys($assetIds),'/admin/design/asset/');
+    }
+
+    /** @param list<int> $assetIds */
+    private static function renderValidated(array $layout,array $assetIds,string $assetPrefix):string
+    {
         $html='<section class="structured-layout site-container" aria-label="Page content">';
         foreach ($layout['rows'] as $row) {
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
@@ -229,7 +254,7 @@ final class VisualLayoutRenderer
                 .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
                 .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'')
                 .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).self::effectClasses($row).'">';
-            if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$publicAssetIds,true)) {
+            if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$assetIds,true)) {
                 $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
                     .' vl-opacity-'.($row['background_opacity']??100).self::backgroundPositionClasses($row).'" src="'.$assetPrefix.$row['background_asset_id']
                     .'" alt="" aria-hidden="true" loading="lazy" decoding="async">';
@@ -241,7 +266,7 @@ final class VisualLayoutRenderer
             }
             foreach ($row['columns'] as $column) {
                 $html.='<div class="structured-column vl-col-'.$column['width'].self::visibilityClasses($column).'">';
-                foreach ($column['elements'] as $element) $html.=self::renderElement($element,$publicAssetIds,$assetPrefix);
+                foreach ($column['elements'] as $element) $html.=self::renderElement($element,$assetIds,$assetPrefix);
                 $html.='</div>';
             }
             $html.='</div>';

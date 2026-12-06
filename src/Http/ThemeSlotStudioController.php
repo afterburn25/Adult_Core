@@ -10,6 +10,9 @@ use AdultCore\Capability\HostInspector;
 use AdultCore\Database\Connection;
 use AdultCore\Design\DesignImages;
 use AdultCore\Design\DesignRepository;
+use AdultCore\Design\GlobalVisualLayouts;
+use AdultCore\Design\VisualLayout;
+use AdultCore\Design\VisualLayoutPublication;
 use AdultCore\Design\VisualNavigation;
 use AdultCore\Membership\PublicMembership;
 use AdultCore\Membership\PublicMembershipSchema;
@@ -23,6 +26,7 @@ use AdultCore\Theme\ThemeCreatorOnboarding;
 use AdultCore\Theme\ThemeCustomizations;
 use AdultCore\Theme\ThemeImagePolicy;
 use AdultCore\Theme\ThemePackageBlueprint;
+use AdultCore\Theme\ThemePublicComposition;
 use AdultCore\Theme\ThemePublicPresentation;
 use AdultCore\Theme\ThemeVerifiedGeneration;
 use AdultCore\UI\Layout;
@@ -38,6 +42,7 @@ final class ThemeSlotStudioController
 {
     private const WIZARD_SESSION_KEY='theme_creator_batch_wizards';
     private const WIZARD_TTL=1800;
+    private const SHELL_PAGES=['signin','global_footer'];
 
     public function __construct(private readonly string $root) {}
 
@@ -102,7 +107,7 @@ final class ThemeSlotStudioController
     private function mutate(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
         $themeId=self::themeId($_POST['theme_id']??null);
-        $pageId=self::canvasPage($_POST['canvas_page']??null);
+        $pageId=self::publicCanvasPage($_POST['canvas_page']??null);
         $action=$_POST['theme_slot_action']??null;
         if (!is_string($action)) throw new RuntimeException('Choose a theme-slot action.');
         $result=$store->mutatePreviewableThemeCustomization(
@@ -154,7 +159,7 @@ final class ThemeSlotStudioController
     private function uploadCutout(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
         $themeId=self::themeId($_POST['theme_id']??null);
-        $pageId=self::canvasPage($_POST['canvas_page']??null);
+        $pageId=self::publicCanvasPage($_POST['canvas_page']??null);
         $package=$store->previewableThemeGeneration($themeId,$edition,$capabilities);
         if ($package===null||$package['blueprint']===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
         $role=$_POST['slot_role']??null;
@@ -533,9 +538,33 @@ final class ThemeSlotStudioController
     /** @param list<string> $capabilities */
     private function canvas(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
-        $themeId=self::themeId($_GET['theme']??null);$pageId=self::canvasPage($_GET['page']??null);
+        $themeId=self::themeId($_GET['theme']??null);$pageId=self::studioCanvasPage($_GET['page']??null);
         $generation=ThemeVerifiedGeneration::preview($this->root,$themeId,$edition,$capabilities);
         if ($generation===null||$generation->blueprint()===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
+        if ($pageId==='signin') {
+            $this->shellCanvasHeaders();
+            $identity=ThemePublicComposition::credentialIdentity($themeId);
+            $sample='<p class="intro">This inert preview contains no account data and cannot submit credentials.</p>'
+                .'<section class="panel theme-studio-credential-sample" aria-label="Inert member sign-in preview">'
+                .'<label>Email <input type="email" value="" disabled autocomplete="off"></label>'
+                .'<label>Password <input type="password" value="" disabled autocomplete="off"></label>'
+                .'<button class="install-button" type="button" disabled>Sign in</button></section>';
+            echo Layout::member('Member sign in',$sample,false,false,false,$identity,true);
+            return;
+        }
+        if ($pageId==='global_footer') {
+            $this->shellCanvasHeaders();
+            $siteName=(string)($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn()?:'Adult Core');
+            $footer=GlobalVisualLayouts::installed($pdo)
+                ?(new GlobalVisualLayouts($pdo))->load('footer')
+                :['revision'=>0,'layout'=>VisualLayout::empty()];
+            $designs=new DesignRepository($pdo);$assetIds=[];
+            foreach (VisualLayoutPublication::imageIds($footer['layout']) as $assetId) {
+                if (is_array($designs->asset($assetId))) $assetIds[]=$assetId;
+            }
+            echo Layout::themeStudioFooterPreview($siteName,$themeId,$footer['layout'],$assetIds,(int)$footer['revision']);
+            return;
+        }
         $blueprint=$generation->blueprint();
         $state=(new ThemeCustomizations($pdo))->load($themeId,$blueprint);
         $customization=$this->uploadedReplacement($pdo,$themeId,$blueprint,$state['customization'])
@@ -592,7 +621,7 @@ final class ThemeSlotStudioController
     /** @param list<string> $capabilities */
     private function canvasCss(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
-        $themeId=self::themeId($_GET['theme']??null);$pageId=self::canvasPage($_GET['page']??null);
+        $themeId=self::themeId($_GET['theme']??null);$pageId=self::publicCanvasPage($_GET['page']??null);
         $generation=ThemeVerifiedGeneration::preview($this->root,$themeId,$edition,$capabilities);
         if ($generation===null||$generation->blueprint()===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
         $state=(new ThemeCustomizations($pdo))->load($themeId,$generation->blueprint());
@@ -610,7 +639,7 @@ final class ThemeSlotStudioController
     /** @param list<string> $capabilities */
     private function page(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
     {
-        $pageId=self::canvasPage($_GET['page']??null);
+        $pageId=self::studioCanvasPage($_GET['page']??null);
         $themes=[];
         foreach ($store->listPackages($edition,$capabilities) as $item) {
             if (($item['type']??null)!=='theme') continue;
@@ -633,6 +662,10 @@ final class ThemeSlotStudioController
         }
         $html.='</nav>';
         if ($selected===null) {$this->render(200,'Theme image slots',$html);return;}
+        if (in_array($pageId,self::SHELL_PAGES,true)) {
+            $html.=$this->shellEditor($selected['id'],$selected['name'],$pageId);
+            $this->render(200,'Theme shell preview',$html);return;
+        }
         $repository=new ThemeCustomizations($pdo);
         $state=$repository->load($selected['id'],$selected['blueprint']);
         $customization=$state['customization'];
@@ -697,8 +730,7 @@ final class ThemeSlotStudioController
             $canvasQuery.='&uploaded_asset='.rawurlencode($uploaded).'&replace_role='.rawurlencode($replaceRole)
                 .'&replace_index='.rawurlencode($replaceIndex);
         }
-        $pageLabels=['home'=>'Home','galleries'=>'Galleries','videos'=>'Videos','about'=>'About','updates'=>'Updates',
-            'membership'=>'Membership','contact'=>'Contact / support','legal_safety'=>'Legal / safety'];
+        $pageLabels=self::studioPageLabels();
         $hasDemoInventory=false;$hasTransientDemo=false;
         foreach ($slots as $role=>$slot) {
             if (($slot['type']??null)!=='creator_cutout') continue;
@@ -799,6 +831,55 @@ final class ThemeSlotStudioController
             .'<input type="hidden" name="theme_id" value="'.self::e($themeId).'"><input type="hidden" name="canvas_page" value="'.self::e($pageId).'"><input type="hidden" name="theme_slot_action" value="unpublish">'
             .'<input type="hidden" name="published_revision" value="'.(int)$state['published']['revision'].'"><label><input type="checkbox" name="confirm_publication" value="1" required> Remove the published snapshot without deleting the private draft or image bytes.</label><button class="button-secondary" type="submit">Remove published snapshot</button></form>';
         return $html.'</section><script defer src="/assets/theme-slot-editor.js"></script>';
+    }
+
+    private function shellEditor(string $themeId,string $name,string $pageId):string
+    {
+        $labels=self::studioPageLabels();$label=$labels[$pageId];
+        $footer=$pageId==='global_footer';
+        $layers=$footer
+            ?$this->componentLayer('Shared footer layout','Existing private global-layout draft','/admin/design?layout_region=footer#visual-layout',[])
+                .$this->componentLayer('18+ and safety links','Fixed core shell','/admin/pages',[])
+                .$this->componentLayer('Site identity','Core site settings','/admin/site',[])
+            :$this->componentLayer('Site identity','Fixed core credential shell','/admin/site',[])
+                .$this->componentLayer('Credential panel','Protected core access','/admin/members',[])
+                .$this->componentLayer('Account entry label','Published navigation setting','/admin/design?navigation=1',[])
+                .$this->componentLayer('Protected access footer','Fixed core shell','/admin/site',[]);
+        $ownerLink=$footer?'/admin/design?layout_region=footer#visual-layout':'/admin/site';
+        $description=$footer
+            ?'This canvas renders the existing private Shared Footer draft through the validated layout renderer, followed by the fixed 18+, privacy, terms, support and report-content links.'
+            :'This canvas renders only Adult Core’s fixed credential shell and a stable core theme identity. It contains no package artwork, package CSS, creator cutouts, account data, secrets or active form.';
+        $query='theme='.rawurlencode($themeId).'&page='.rawurlencode($pageId);
+        return '<div class="theme-slot-workspace theme-shell-preview-workspace" data-theme-shell-preview data-canvas-device="desktop">'
+            .'<header class="panel theme-studio-topbar"><div><span class="eyebrow">CORE SHELL / INERT PREVIEW</span><h2>'.self::e($name).'</h2><small>'.self::e($label).' canvas · no theme-slot mutation</small></div>'
+            .$this->studioPagePicker($themeId,$pageId,$labels)
+            .'<div class="theme-studio-device-switcher" role="group" aria-label="Canvas preview device"><button type="button" class="button-secondary is-current" data-studio-device="desktop" aria-pressed="true">Desktop</button><button type="button" class="button-secondary" data-studio-device="tablet" aria-pressed="false">Tablet</button><button type="button" class="button-secondary" data-studio-device="mobile" aria-pressed="false">Mobile</button></div>'
+            .'<div class="theme-slot-toolbar"><button type="button" class="button-secondary" data-studio-preview aria-pressed="false">Preview page</button><a class="button-secondary" href="'.self::e($ownerLink).'">Open owning editor</a><a class="button-secondary" href="/admin/design">Exit editor</a></div></header>'
+            .'<aside class="panel theme-studio-left" aria-label="Design Studio structure"><nav class="theme-studio-tabs" aria-label="Design Studio panels"><a href="/admin/pages">Pages</a><a href="/admin/design#visual-layout">Sections</a><span class="is-current">Layers</span><span>Images</span><a href="/admin/packages">Themes</a><a href="/admin/design#visual-layout">Templates</a></nav>'
+            .'<section><h3>Shell layers</h3><p>These layers remain owned by their existing core authorities.</p><ol class="theme-page-layer-tree">'.$layers.'</ol></section></aside>'
+            .'<section class="panel theme-slot-main"><div class="theme-slot-heading"><div><span class="eyebrow">LIVE PRIVATE SHELL CANVAS</span><h3>'.self::e($label).'</h3><p>'.self::e($description).'</p></div></div>'
+            .'<div class="theme-page-canvas-viewport" data-theme-page-canvas-viewport><div class="theme-page-canvas-scale" data-theme-page-canvas-scale><iframe title="Private '.self::e($label).' shell canvas" src="/admin/design/theme-slots/canvas?'.self::e($query).'" data-theme-page-canvas width="1280" height="760" sandbox="allow-same-origin"></iframe></div></div>'
+            .'<p class="theme-page-canvas-note">This is an authenticated, no-store, inert preview. It cannot submit credentials, publish a footer, save theme slots or activate a theme.</p><p role="status" aria-live="polite" data-shell-preview-status>Desktop shell preview loaded.</p></section>'
+            .'<aside class="panel theme-studio-properties" aria-label="Shell properties"><p class="eyebrow">CORE-OWNED SURFACE</p><h2>'.self::e($label).'</h2><p>'.self::e($description).'</p><a class="install-button" href="'.self::e($ownerLink).'">Open owning editor</a></aside></div>'
+            .'<script defer src="/assets/theme-shell-preview.js"></script>';
+    }
+
+    /** @param array<string,string> $labels */
+    private function studioPagePicker(string $themeId,string $pageId,array $labels):string
+    {
+        $options='';
+        foreach ($labels as $id=>$label) {
+            $options.='<option value="'.self::e($id).'"'.($id===$pageId?' selected':'').'>'.self::e($label).'</option>';
+        }
+        return '<form method="get" action="/admin/design/theme-slots" class="theme-studio-page-picker"><input type="hidden" name="theme" value="'.self::e($themeId).'"><label for="theme-studio-page">Current page</label><select id="theme-studio-page" name="page" data-studio-page-picker>'.$options.'</select><button type="submit" class="button-secondary">Load page</button></form>';
+    }
+
+    private function shellCanvasHeaders():void
+    {
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: no-referrer');
     }
 
     /** @param array<string,mixed> $blueprint */
@@ -1114,11 +1195,27 @@ final class ThemeSlotStudioController
     {return '<label for="'.$id.'">'.$label.'<input id="'.$id.'" data-inspector-field="'.$field.'" type="number" min="'.$min.'" max="'.$max.'" step="1" value="'.$value.'"></label>';}
     private static function themeId(mixed $value):string
     {if (!is_string($value)||preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$value)!==1) throw new RuntimeException('Choose a valid installed theme.');return $value;}
-    private static function canvasPage(mixed $value):string
+    /** @return array<string,string> */
+    private static function studioPageLabels():array
+    {
+        return ['home'=>'Home','galleries'=>'Galleries','videos'=>'Videos','about'=>'About','updates'=>'Updates',
+            'membership'=>'Membership','contact'=>'Contact / support','legal_safety'=>'Legal / safety',
+            'signin'=>'Sign in / member access','global_footer'=>'Global footer'];
+    }
+
+    private static function publicCanvasPage(mixed $value):string
     {
         if ($value===null) return 'home';
         if (!is_string($value)||!in_array($value,ThemePublicPresentation::studioPageIds(),true)) {
             throw new RuntimeException('Choose a valid professional-theme page.');
+        }
+        return $value;
+    }
+    private static function studioCanvasPage(mixed $value):string
+    {
+        if ($value===null) return 'home';
+        if (!is_string($value)||!array_key_exists($value,self::studioPageLabels())) {
+            throw new RuntimeException('Choose a valid Design Studio canvas.');
         }
         return $value;
     }
