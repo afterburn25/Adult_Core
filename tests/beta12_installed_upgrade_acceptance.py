@@ -7,6 +7,7 @@ to a host, or changes either draft release.
 """
 
 import http.cookiejar
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -25,6 +26,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/beta12_upgrade_acceptance_fixture.php"
 TIMEOUT = 15
+THEME_SOURCE_PREFIX = "themes/midnight-luxury/"
+THEME_SOURCE_SHA256 = "fd8634862dd42aae67743d6a1d075980f5e1f9c0f765bed9220fe113aef54888"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -72,6 +75,44 @@ def extract_signed_package(archive, destination):
             os.chmod(Path(folder) / name, 0o644)
     (destination / "storage").mkdir(mode=0o700, exist_ok=True)
     os.chmod(destination / "storage", 0o700)
+
+
+def extract_signed_theme_source(archive, destination):
+    destination.mkdir(mode=0o700)
+    files = {}
+    with zipfile.ZipFile(archive) as package:
+        for item in package.infolist():
+            if not item.filename.startswith(THEME_SOURCE_PREFIX):
+                continue
+            relative_name = item.filename[len(THEME_SOURCE_PREFIX):]
+            relative = PurePosixPath(relative_name)
+            if (not relative_name or item.is_dir() or relative.is_absolute()
+                    or ".." in relative.parts or "" in relative.parts
+                    or "//" in relative_name or "\\" in relative_name
+                    or item.file_size < 1 or item.file_size > 4_194_304
+                    or relative_name in files):
+                raise AssertionError("Signed beta.12 theme source contains an unsafe entry")
+            payload = package.read(item)
+            if len(payload) != item.file_size:
+                raise AssertionError("Signed beta.12 theme source changed while reading")
+            target = destination.joinpath(*relative.parts)
+            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with target.open("xb") as output:
+                output.write(payload)
+            os.chmod(target, 0o600)
+            files[relative_name] = payload
+    required = {"manifest.json", "payload/theme.json", "payload/assets/theme.css",
+                "payload/assets/provenance.json"}
+    if len(files) != 11 or not required.issubset(files):
+        raise AssertionError("Signed beta.12 Midnight source pack is incomplete")
+    ledger = b"".join(
+        path.encode("utf-8") + b"\0" + hashlib.sha256(files[path]).hexdigest().encode("ascii") + b"\n"
+        for path in sorted(files)
+    )
+    digest = hashlib.sha256(ledger).hexdigest()
+    if digest != THEME_SOURCE_SHA256:
+        raise AssertionError("Signed beta.12 Midnight source pack identity is unexpected")
+    return digest
 
 
 def start_server(site):
@@ -252,10 +293,15 @@ def main():
             server = None
             theme_private = private / "theme-install"
             theme_private.mkdir(mode=0o700)
-            theme = php("install-theme", site, theme_private)
+            theme_source = theme_private / "verified-beta12-source"
+            source_digest = extract_signed_theme_source(
+                beta12 / "adult-core-1.0.0-beta.12.zip", theme_source
+            )
+            theme = php("install-theme", site, theme_private, theme_source)
             check("exact beta.12 Midnight source pack installs with a CI-only ephemeral publisher key",
                   theme["theme_installed"] is True
                   and theme["theme_id"] == "midnight-luxury"
+                  and theme["source_tree_sha256"] == source_digest
                   and theme["publisher_key"] == "ephemeral_ci_only"
                   and theme["commercial_approval"] is False
                   and theme["production_ready"] is False)

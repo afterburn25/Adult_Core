@@ -287,9 +287,13 @@ try {
         && str_contains($upgradeFixture,"new PackageStore(\$root, null, \$pdo)")
         && str_contains($upgradeFixture,"'publisher_key' => 'ephemeral_ci_only'")
         && !str_contains($upgradeFixture,'openssl_pkey_export')
-        && str_contains($upgradeHttp,'theme = php("install-theme", site, theme_private)')
+        && str_contains($upgradeHttp,'THEME_SOURCE_SHA256 = "fd8634862dd42aae67743d6a1d075980f5e1f9c0f765bed9220fe113aef54888"')
+        && str_contains($upgradeHttp,'def extract_signed_theme_source(archive, destination):')
+        && str_contains($upgradeHttp,'beta12 / "adult-core-1.0.0-beta.12.zip", theme_source')
+        && str_contains($upgradeHttp,'theme = php("install-theme", site, theme_private, theme_source)')
+        && str_contains($upgradeFixture,"'source_tree_sha256' => \$sourceDigest")
         && str_contains($upgradeHttp,'"ephemeral_theme_publisher": True'),
-        'Theme Studio proof signs exact installed bytes in memory and never serializes its CI-only private key');
+        'Theme Studio proof signs exact verified beta.12 full-package bytes in memory and never serializes its CI-only private key');
     $check(str_contains($upgradeHttp,'def fixture_failure(action, returncode, stderr):')
         && str_contains($upgradeHttp,'"Fatal error:" in line or "Parse error:" in line')
         && str_contains($upgradeHttp,'r"\\1\\2[redacted]"')

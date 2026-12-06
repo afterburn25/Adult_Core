@@ -113,14 +113,20 @@ if ($action === 'seed') {
 }
 
 if ($action === 'install-theme') {
-    if (count($argv) !== 4) throw new RuntimeException('Synthetic theme installation requires a private work path.');
+    if (count($argv) !== 5) throw new RuntimeException('Synthetic theme installation requires private work and source paths.');
     $private = $argv[3];
-    if (!is_dir($private) || is_link($private) || realpath($private) === '/'
+    $privateReal = realpath($private);
+    $sourceReal = realpath($argv[4]);
+    if (!is_string($privateReal) || !is_string($sourceReal)
+        || !is_dir($privateReal) || !is_dir($sourceReal)
+        || is_link($private) || is_link($argv[4]) || $privateReal === '/' || $sourceReal === $privateReal
+        || !str_starts_with(str_replace('\\', '/', $sourceReal) . '/',
+            rtrim(str_replace('\\', '/', $privateReal), '/') . '/')
         || (fileperms($private) & 0077) !== 0) {
-        throw new RuntimeException('Synthetic theme installation work path is unsafe.');
+        throw new RuntimeException('Synthetic theme installation work or source path is unsafe.');
     }
     require $root . '/src/Support/Autoload.php';
-    $source = $root . '/themes/midnight-luxury';
+    $source = $sourceReal;
     $payloadRoot = realpath($source . '/payload');
     if (!is_string($payloadRoot) || is_link($source) || is_link($source . '/payload')) {
         throw new RuntimeException('Exact installed Midnight Temptation source pack is unavailable.');
@@ -148,10 +154,21 @@ if ($action === 'install-theme') {
     $manifestRaw = file_get_contents($source . '/manifest.json');
     $manifest = is_string($manifestRaw)
         ? json_decode($manifestRaw, true, 16, JSON_THROW_ON_ERROR) : null;
-    if (!is_array($manifest) || ($manifest['id'] ?? null) !== 'midnight-luxury'
+    $sourceFiles = ['manifest.json' => $manifestRaw];
+    foreach ($files as $path => $bytes) $sourceFiles['payload/' . $path] = $bytes;
+    ksort($sourceFiles, SORT_STRING);
+    $sourceHash = hash_init('sha256');
+    foreach ($sourceFiles as $path => $bytes) {
+        hash_update($sourceHash, $path . "\0" . hash('sha256', (string)$bytes) . "\n");
+    }
+    $sourceDigest = hash_final($sourceHash);
+    if (!hash_equals('fd8634862dd42aae67743d6a1d075980f5e1f9c0f765bed9220fe113aef54888', $sourceDigest)
+        || count($sourceFiles) !== 11
+        || !is_array($manifest) || ($manifest['id'] ?? null) !== 'midnight-luxury'
         || ($manifest['publisher'] ?? null) !== 'adult-core-studio'
+        || ($manifest['version'] ?? null) !== '1.3.0'
         || ($manifest['asset_provenance']['commercial_approval'] ?? null) !== false) {
-        throw new RuntimeException('Exact installed theme source authority is unexpected.');
+        throw new RuntimeException('Exact signed beta.12 theme source authority is unexpected.');
     }
     $manifest['files'] = [];
     foreach ($files as $path => $bytes) {
@@ -221,6 +238,7 @@ if ($action === 'install-theme') {
     $json([
         'theme_installed' => true,
         'theme_id' => 'midnight-luxury',
+        'source_tree_sha256' => $sourceDigest,
         'publisher_key' => 'ephemeral_ci_only',
         'commercial_approval' => false,
         'production_ready' => false,
