@@ -1973,7 +1973,12 @@ def exercise_packages(root, port, opener, req, ensure):
                 input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                   'cookies': studio_cookies, 'mode': 'theme-slot-studio',
                                   'theme': 'midnight-luxury'}),
-                text=True, cwd=root, timeout=120, check=True)
+                # This mode captures the full Studio page, exercises persisted
+                # layer mutations and closes Chromium before returning. Hosted
+                # runners have twice completed all assertions just under 120s
+                # and then been killed during browser cleanup. Keep a finite
+                # mode-specific budget without weakening any assertion.
+                text=True, cwd=root, timeout=180, check=True)
             code, public_after_slot_studio = req('/p/videos')
             css_code_after_slot_studio, _, public_css_after_slot_studio = artwork_request(
                 '/theme-public.css?page=videos')

@@ -1,3 +1,12 @@
+## Unreleased — 1.0.0-beta.13 private staging identity
+
+- Advanced the current source identity to `1.0.0-beta.13` from the immutable signed beta.12 predecessor without rebuilding or changing any beta.12 release byte.
+- Added the merged Professional Theme v1.4 page-specialization, bounded Studio layer-control and 24-preview distribution increments from main commit `aaeca0361813dfaac056ffa7e7303c014d822dd3`.
+- Added beta.13 install and beta.12-to-beta.13 upgrade instructions, a fixed beta.13 release-reservation namespace and exact private-draft export names.
+- Preserved `publisher_review_required`, `commercial_approval=false`, the exact ten-open-gate matrix and the prohibition on production deployment, public publication and live commerce.
+
+---
+
 ## Unreleased — 1.0.0-beta.12 private staging identity
 
 - Added closed core-rendered page specialization for all six Professional Themes: collection grids, public video feature/collection shells, biography/social, update journals, published-name membership comparison and support/contact blocks.
