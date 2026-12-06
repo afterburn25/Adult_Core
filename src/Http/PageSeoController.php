@@ -97,7 +97,7 @@ final class PageSeoController
             .'<p class="intro">Configure plain public metadata for one CMS page at a time. Canonical URLs and sitemap locations are derived only from the licensed HTTPS hostname. There are no fields for URLs, markup, scripts, private media, prices, entitlements, or member records.</p>'
             .$notice.'<section class="panel"><h2>Choose page</h2><form method="get" action="/admin/marketing/seo" class="install-form">'
             .'<label for="seo-page">Website page</label><select id="seo-page" name="page">'.$options.'</select><button class="button-secondary" type="submit">Open SEO draft</button></form></section>'
-            .'<section class="panel"><h2>'.self::e($page['title']).' private draft</h2><p><strong>Page status:</strong> '.self::e($page['status']).'</p>'
+            .'<section class="panel"><h2>Private SEO draft — '.self::e($page['title']).'</h2><p><strong>Page status:</strong> '.self::e($page['status']).'</p>'
             .'<form method="post" action="/admin/marketing/seo" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save"><input type="hidden" name="page_id" value="'.$id.'"><input type="hidden" name="revision" value="'.$revision.'">'
             .'<label for="seo-title">Search title (optional, 70 bytes)<input id="seo-title" name="meta_title" maxlength="70" value="'.self::e($draft['meta_title']).'"></label>'
