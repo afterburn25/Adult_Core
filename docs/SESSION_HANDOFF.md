@@ -6,6 +6,14 @@ Run `php tests/marketing_seo_tests.php`, `php tests/mysql_page_seo.php`, the dis
 
 ---
 
+## Contextual Professional Theme background editor handoff — 2026-12-06
+
+Branch `feat/theme-background-editor` is rebased on exact green `origin/main` `5b396087b75b01bc5f1abbc4c9c171dc984f36f8`. A selected background/environment layer now opens a dedicated right-inspector Scene source workspace with its current preview, signed-default/package/uploaded states and explicit source actions. JavaScript mirrors only the already-rendered canonical m40 selects, so server-side signed Blueprint validation, Design Image custody, optimistic revisions/history and explicit publication remain unchanged. Removing the override restores the signed default and deletes no bytes; cutouts and overlays are preserved. New artwork links to the existing `/admin/design` upload rather than adding a route or schema.
+
+Focused static PHP/JS tests and installed HTTP/Chromium assertions cover the separated controls, canonical synchronization, cutout isolation and undo/redo. This Windows environment cannot complete the symlink-dependent aggregate suite or disposable MySQL installed browser lane; require hosted exact-head Linux qualification and independent review before merge. Real hosting, accessibility/security review, authorized rights/signing, staging packages and all ten gates remain open.
+
+---
+
 ## Professional Theme signing-candidate export handoff — 2026-12-06
 
 Branch `feat/theme-signing-candidate-exports` adds `scripts/export-theme-signing-candidates.php`, a deterministic export/verify tool over the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact 1.4.0 package and receipt hashes, all 96 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.

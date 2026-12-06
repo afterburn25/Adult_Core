@@ -556,6 +556,9 @@ try {
                 quickActions:document.querySelectorAll('[data-inspector-action]').length,
                 privatePreview:!!document.querySelector('[data-studio-preview]'),
                 inspectorFields:document.querySelectorAll('[data-inspector-field]').length,
+                backgroundInspector:!!document.querySelector('[data-background-inspector]'),
+                backgroundSourceControls:document.querySelectorAll('[data-inspector-source-kind],[data-inspector-package-asset],[data-inspector-design-asset],[data-background-source-action]').length,
+                creatorReplacement:!!document.querySelector('[data-creator-replacement]'),
                 selected:document.querySelectorAll('[data-slot-assignment].is-selected').length,
                 inventory:document.querySelectorAll('[data-slot-inventory] button').length,
                 groups:document.querySelectorAll('.theme-slot-group').length,
@@ -603,7 +606,8 @@ try {
             check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
                 width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
             check(facts.tabs===6&&facts.devices===3&&facts.quickActions===7&&facts.privatePreview
-                &&facts.inspectorFields===13,
+                &&facts.inspectorFields===13&&facts.backgroundInspector&&facts.backgroundSourceControls===6
+                &&facts.creatorReplacement,
                 width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
             check(facts.pages===10&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
                 width+'px layer tree distinguishes read-only core owners from editable declared image children '+JSON.stringify(facts));
@@ -627,6 +631,76 @@ try {
                     return card.classList.contains('is-selected')
                         &&document.querySelectorAll('[data-slot-assignment].is-selected').length===1;
                 })()`),'Second signed list default is independently selectable from the layer inventory');
+                const contextualBackground=await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="hero_background"]');
+                    const select=card&&document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]');
+                    const cutout=document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]');
+                    if(!card||!select||!cutout)return {ok:false,reason:'missing background or cutout control'};
+                    const cutoutBefore=cutout.value;select.click();
+                    const panel=document.querySelector('[data-background-inspector]');
+                    const creator=document.querySelector('[data-creator-replacement]');
+                    const effects=document.querySelector('[data-inspector-effects]');
+                    const packageChoice=document.querySelector('[data-inspector-package-asset]');
+                    const sourceChoice=document.querySelector('[data-inspector-source-kind]');
+                    const canonicalSource=card.querySelector('[data-source-kind]');
+                    const canonicalPackage=card.querySelector('[data-package-asset]');
+                    if(!panel||!packageChoice||packageChoice.options.length<2)return {ok:false,reason:'missing contextual package choices'};
+                    packageChoice.selectedIndex=1;packageChoice.dispatchEvent(new Event('change',{bubbles:true}));
+                    const assigned=!panel.hidden&&creator.hidden&&effects.hidden
+                        &&canonicalSource.value==='package'&&canonicalPackage.value===packageChoice.value
+                        &&sourceChoice.value==='package'&&cutout.value===cutoutBefore;
+                    document.querySelector('[data-background-source-action="none"]').click();
+                    const defaulted=canonicalSource.value==='none'&&sourceChoice.value==='none'
+                        &&document.querySelector('[data-background-source-status]').textContent.includes('no private override');
+                    document.querySelector('[data-slot-undo]').click();
+                    const undone=document.querySelector('[data-slot-role="hero_background"] [data-source-kind]').value==='package';
+                    document.querySelector('[data-slot-redo]').click();
+                    const redone=document.querySelector('[data-slot-role="hero_background"] [data-source-kind]').value==='none';
+                    document.querySelector('[data-slot-undo]').click();
+                    const restored=document.querySelector('[data-slot-role="hero_background"] [data-source-kind]').value==='package';
+                    return {ok:assigned&&defaulted&&undone&&redone&&restored,assigned,defaulted,undone,redone,restored,
+                        cutoutBefore,cutoutAfter:document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value};
+                })()`);
+                check(contextualBackground.ok&&contextualBackground.cutoutAfter===contextualBackground.cutoutBefore,
+                    'Contextual background source editor preserves cutouts and participates in undo/redo '+JSON.stringify(contextualBackground));
+                const sameKindPackageHistory=await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="gallery_preview_backgrounds"][data-slot-index="0"]');
+                    const select=card&&document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]');
+                    if(!card||!select)return {ok:false,reason:'missing signed list background'};
+                    select.click();
+                    const inspector=document.querySelector('[data-inspector-package-asset]');
+                    const canonical=card.querySelector('[data-package-asset]');
+                    const source=card.querySelector('[data-source-kind]');
+                    if(!inspector||!canonical||!source||inspector.options.length<3){
+                        return {ok:false,reason:'fixture does not expose two declared signed package images',
+                            optionCount:inspector?.options.length||0};
+                    }
+                    const first=inspector.options[1].value;const second=inspector.options[2].value;
+                    inspector.value=first;inspector.dispatchEvent(new Event('change',{bubbles:true}));
+                    const assignedA=source.value==='package'&&canonical.value===first;
+                    inspector.value=second;inspector.dispatchEvent(new Event('change',{bubbles:true}));
+                    const assignedB=source.value==='package'&&canonical.value===second;
+                    document.querySelector('[data-slot-undo]').click();
+                    const current=()=>document.querySelector('[data-slot-role="gallery_preview_backgrounds"][data-slot-index="0"]');
+                    const undone=current().querySelector('[data-source-kind]').value==='package'
+                        &&current().querySelector('[data-package-asset]').value===first
+                        &&document.querySelector('[data-inspector-package-asset]').value===first;
+                    document.querySelector('[data-slot-redo]').click();
+                    const redone=current().querySelector('[data-source-kind]').value==='package'
+                        &&current().querySelector('[data-package-asset]').value===second
+                        &&document.querySelector('[data-inspector-package-asset]').value===second;
+                    document.querySelector('[data-slot-undo]').click();
+                    const replayedA=current().querySelector('[data-source-kind]').value==='package'
+                        &&current().querySelector('[data-package-asset]').value===first;
+                    document.querySelector('[data-slot-undo]').click();
+                    const resetInitial=current().querySelector('[data-source-kind]').value==='none'
+                        &&current().querySelector('[data-package-asset]').value==='';
+                    return {ok:assignedA&&assignedB&&undone&&redone&&replayedA&&resetInitial,
+                        assignedA,assignedB,undone,redone,replayedA,resetInitial,first,second};
+                })()`);
+                check(sameKindPackageHistory.ok,
+                    'Installed package artwork A to B records the exact prior selection for undo and redo '
+                        +JSON.stringify(sameKindPackageHistory));
                 const fallbackSetup=await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');const frame=document.querySelector('[data-theme-page-canvas]');

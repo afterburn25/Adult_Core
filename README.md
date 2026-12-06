@@ -6,6 +6,14 @@ This additive m46 slice uses request-time MySQL/MariaDB only and is compatible w
 
 ---
 
+## Contextual Professional Theme background editing — beta.13 development
+
+The installed Professional Theme Studio now gives a selected background/environment layer its own contextual **Scene source** inspector. Administrators can keep the verified signed theme default, choose another declared signed package image, or select an existing Design Studio image while the creator-replacement panel remains separate. The inspector mirrors the same canonical m40 form fields used by the no-JavaScript fallback, participates in bounded undo/redo, and never deletes package or uploaded bytes. Removing an override restores the signed theme default; creator cutouts and decorative overlays remain unchanged.
+
+New people-free artwork still uploads through the existing private Design Studio image workflow and retains its metadata, rights-declaration, public-safe, optimistic-draft and explicit-publication checks. This adds no schema, upload authority, package path/URL field or publisher code. Hosted Linux/MySQL/MariaDB/Chromium qualification, independent review, real Lite/Pro hosting, accessibility/security acceptance, artwork rights approval and all ten commercial gates remain open. See [Design Studio](docs/DESIGN_STUDIO.md).
+
+---
+
 ## Downloadable unsigned Professional Theme signing candidates — beta.13 development
 
 An owner-only, default-branch-only GitHub Actions workflow can now export one atomic handoff containing deterministic candidate directories for all six Professional Themes. The handoff is bound to an exact clean Git commit and tree, includes a canonical candidate-set manifest and complete checksums, is reproduced twice before upload, and fails if any signature, key, link or private-key marker appears. The workflow has read-only repository permission, uses no secret, and never calls package signing or assembly.

@@ -4,6 +4,12 @@ Per-page public metadata may come only from the manager-authored m46 immutable s
 
 ---
 
+## Current contextual Professional Theme background editor boundary — 2026-12-06
+
+The authenticated Professional Theme Studio may mirror a selected background slot's existing canonical m40 source controls in a dedicated contextual inspector. Preserve the exact signed Blueprint role/cardinality, package-path versus site-local Design Image ownership, manager authorization, CSRF, optimistic draft/history/publication, public-safe local-image checks and package-lock/theme-mutex order. `none` means the verified signed theme default, never missing art; changing a background must preserve creator cutouts, overlays, responsive values and source bytes. Reuse `/admin/design` for uploaded imagery rather than creating a second upload authority. Keep creator replacement/effects visually separate, keep all client actions undoable but non-authoritative, and never accept paths, URLs, markup or package code. Hosted CI, real Lite/Pro hosting, independent accessibility/security review, authorized publisher signing/rights approval and all ten commercial gates remain open.
+
+---
+
 ## Current Professional Theme unsigned candidate export boundary — 2026-12-06
 
 The manual `.github/workflows/export-theme-signing-candidates.yml` may export only the exact six deterministic `adult-core-studio` v1.4.0 candidate directories from an exact clean owner-dispatched main commit. Preserve `contents: read`, the owner/triggering-owner/main/exact-SHA guard, pinned actions, fixed six-ID set, two-build byte comparison, complete checksum metadata, finite retention and the explicit public-repository warning. The artifact is unsigned, non-installable and non-confidential; it must contain no `package.sig`, key, trusted-publisher material or installable ZIP and must retain `publisher_review_required` plus `commercial_approval=false`. Never invoke `sign` or `assemble`, use a secret/OIDC/write token, create a release, or describe the Actions digest as a publisher signature. Authorized rights review, offline signing, independently authenticated public-key distribution, real-host installation and independent security/accessibility acceptance remain external; all ten commercial gates remain open.

@@ -234,6 +234,28 @@ $check(str_contains($script,"groups.addEventListener('pointerdown'")
 $check(str_contains($script,'data-inspector-field')&&str_contains($script,'canonicalField')
     &&str_contains($script,'data-studio-device')&&str_contains($script,'data-select-card'),
     'three-pane enhancement binds the selected layer inspector and responsive canvas to canonical form fields');
+$check(str_contains($controller,'data-background-inspector')
+    &&str_contains($controller,'data-inspector-source-kind')
+    &&str_contains($controller,'data-inspector-package-asset')
+    &&str_contains($controller,'data-inspector-design-asset')
+    &&str_contains($controller,'Creator cutouts and decorative overlays are unchanged.'),
+    'selected background layers expose a distinct contextual source editor without conflating cutouts or overlays');
+$check(str_contains($script,'function syncBackgroundInspector')
+    &&str_contains($script,'function useBackgroundSource')
+    &&str_contains($script,"data-background-source-action")
+    &&str_contains($script,'The signed theme default remains visible and no bytes were deleted.')
+    &&str_contains($script,'Creator cutouts and overlays were preserved.'),
+    'contextual background changes reuse canonical controls and communicate non-deletion and layer isolation');
+$backgroundSourceFunction=strpos($script,'function useBackgroundSource');
+$backgroundSourceSnapshot=$backgroundSourceFunction===false?false:strpos($script,'var before = snapshot();',$backgroundSourceFunction);
+$backgroundPackageMutation=$backgroundSourceFunction===false?false:strpos($script,'target.value = chosen;',$backgroundSourceFunction);
+$backgroundKindMutation=$backgroundSourceFunction===false?false:strpos($script,'source.value = kind;',$backgroundSourceFunction);
+$check($backgroundSourceSnapshot!==false&&$backgroundPackageMutation!==false&&$backgroundKindMutation!==false
+    &&$backgroundSourceSnapshot<$backgroundPackageMutation&&$backgroundSourceSnapshot<$backgroundKindMutation,
+    'contextual background history snapshots the complete canonical source before same-kind artwork mutation');
+$check(str_contains($controller,'/admin/design#design-image-upload')
+    &&str_contains((string)file_get_contents($root.'/src/Http/DesignController.php'),'id="design-image-upload"'),
+    'background editor links to the existing private Design Studio upload rather than creating a second upload authority');
 $check(str_contains($script,'adult-core-theme-studio-state')
     &&str_contains($script,'adult-core-theme-canvas-select')
     &&str_contains($script,'adult-core-theme-canvas-geometry')
@@ -284,6 +306,7 @@ $check(str_contains($script,"card.id = 'slot-' + role.replace(/_/g, '-') + '-' +
     'dynamic list assignments retain unique stable onboarding anchors');
 $check(str_contains($style,'.theme-slot-workspace')&&str_contains($style,'.theme-studio-topbar')
     &&str_contains($style,'.theme-studio-left')&&str_contains($style,'.theme-studio-properties')
+    &&str_contains($style,'.theme-studio-background-editor')
     &&str_contains($style,'@media(max-width:650px)')
     &&str_contains($style,':focus-visible'),'slot editor has responsive and keyboard-visible styling');
 $check(str_contains($style,'.admin-site .theme-slot-workspace>.panel:is(')

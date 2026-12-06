@@ -6,6 +6,14 @@ Remaining work is exact-head hosted CI, independent review and merge, next-relea
 
 ---
 
+## Contextual background artwork inspector — implemented locally, acceptance open
+
+The Professional Theme Studio now exposes a dedicated contextual source editor for selected background/environment slots. It mirrors the existing canonical m40 source fields, distinguishes signed default/package/local Design Image states, preserves cutouts/overlays and exact source bytes, and routes new uploads through the existing private Design Studio authority. The no-JavaScript controls, signed role/cardinality validation, optimistic history and separately confirmed publication remain authoritative; no migration or package grammar change is required.
+
+Remaining work is exact-head hosted MySQL/MariaDB/installed Chromium qualification, independent review, real Lite/cPanel and Pro/VPS testing, manual accessibility/security review, authorized artwork rights/publisher signing and staging packaging. All ten commercial gates remain open.
+
+---
+
 ## Professional Theme signing-candidate export — implemented locally, acceptance open
 
 The six exact v1.4.0 source packs can now be exported from an owner-dispatched exact clean main commit as one deterministic, checksummed candidate set. The workflow is read-only and keyless, reproduces all bytes twice, binds source commit/tree and every candidate file, and rejects signatures, keys, links and unexpected entries. This makes the reviewed offline-signing inputs retrievable without weakening `PackageStore` or publisher trust.
