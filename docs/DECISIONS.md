@@ -1,3 +1,9 @@
+## Decision: CI package mirrors fail over as separately bounded attempts — 2026-12-05
+
+An ordered apt mirror list does not provide a useful outer time bound when an unreachable first mirror consumes the whole `apt-get update` allowance before a healthy fallback completes, or when a responsive index serves package bytes too slowly. The shared FFmpeg action therefore writes and tests one known Ubuntu mirror at a time with per-attempt connection and command limits, requires a complete error-free index refresh and full FFmpeg dependency download, then installs only from the authenticated local apt cache. Both Ubuntu runner consumers qualify changes on pull requests. The workflow still requires Ubuntu's runner-native `ffmpeg` and `ffprobe`; it does not fall back to an unrelated binary or weaken codec acceptance.
+
+---
+
 ## Decision: package candidate validation never grants installation authority — 2026-12-05
 
 An unsigned candidate needs the same closed manifest, payload, CSS, blueprint, image and provenance policy as a signed package so invalid bytes are rejected before external signing. `PackageVerifier` therefore exposes one explicitly non-authoritative candidate method over in-memory exact bytes, while signature verification remains a separate allowlist-bound operation. `PackageStore` and all install, update, preview, activation and runtime generation paths continue to enter only through signed `inspect()`, `verifyManifest()` or installed verification.

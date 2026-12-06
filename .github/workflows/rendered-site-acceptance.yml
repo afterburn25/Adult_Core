@@ -24,6 +24,7 @@ on:
       - 'src/Media/AdminContentCatalog.php'
       - 'src/Http/AdminContentLibraryController.php'
       - 'tests/hls_runtime_custody_tests.php'
+      - '.github/actions/setup-ci-ffmpeg/**'
       - '.github/workflows/rendered-site-acceptance.yml'
 permissions:
   contents: read
