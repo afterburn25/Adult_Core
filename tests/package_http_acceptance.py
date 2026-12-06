@@ -1676,9 +1676,9 @@ def exercise_packages(root, port, opener, req, ensure):
         }
         creator_geometry = {
             'midnight-luxury': {
-                'desktop': {'x': 24, 'y': 52, 'scale': 94, 'alignment': 'start'},
-                'tablet': {'x': 32, 'y': 54, 'scale': 82, 'alignment': 'start'},
-                'mobile': {'x': 50, 'y': 58, 'scale': 72, 'alignment': 'center'}},
+                'desktop': {'x': 78, 'y': 54, 'scale': 78, 'alignment': 'end'},
+                'tablet': {'x': 70, 'y': 55, 'scale': 68, 'alignment': 'end'},
+                'mobile': {'x': 50, 'y': 58, 'scale': 60, 'alignment': 'center'}},
             'red-velvet': {
                 'desktop': {'x': 28, 'y': 53, 'scale': 98, 'alignment': 'start'},
                 'tablet': {'x': 34, 'y': 55, 'scale': 84, 'alignment': 'start'},
@@ -1728,7 +1728,10 @@ def exercise_packages(root, port, opener, req, ensure):
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                       'cookies': studio_cookies, 'mode': 'theme-cutout-demo',
-                                      'theme': theme_id, 'geometry': creator_geometry[theme_id]}),
+                                      'theme': theme_id,
+                                      'geometryRole': ('callout_cutout' if theme_id == 'midnight-luxury'
+                                                       else 'about_cutout'),
+                                      'geometry': creator_geometry[theme_id]}),
                     text=True, cwd=root, timeout=120, check=True)
                 subprocess.run(
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],

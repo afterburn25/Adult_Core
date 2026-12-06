@@ -97,6 +97,8 @@ try {
     }else if(input.mode==='theme-cutout-demo'){
         if(typeof input.theme!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input.theme))
             throw Error('Invalid demo theme fixture');
+        if(input.geometryRole!==undefined&&!['hero_cutout_primary','hero_cutout_secondary','about_cutout','callout_cutout'].includes(input.geometryRole))
+            throw Error('Invalid demo theme geometry role');
         if(input.expectDemo!==false&&(!input.geometry||typeof input.geometry!=='object'
             ||!['desktop','tablet','mobile'].every(device=>{
                 const value=input.geometry[device];
@@ -388,6 +390,7 @@ try {
                 +'&onboarding=creator-images&preview_cutouts=with');
             await until(async()=>await evaluate('(()=>{const images=[...document.querySelectorAll(".theme-slot-thumb img")];return images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0)})()'),
                 width+'px demo artwork did not decode');
+            const geometryRole=input.geometryRole||'about_cutout';
             const facts=await evaluate(`(()=>( {
                 workspace:!!document.querySelector('[data-theme-slot-editor][data-initial-cutouts="with"]'),
                 demo:[...document.querySelectorAll('[data-demo-preview] img')].some(image=>{
@@ -400,10 +403,10 @@ try {
                     &&document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
                 publishWarning:document.body.innerText.includes('never happens automatically'),
                 geometry:Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,{
-                    x:Number(document.querySelector('[name="slots[about_cutout][0]['+device+'_x]"]')?.value),
-                    y:Number(document.querySelector('[name="slots[about_cutout][0]['+device+'_y]"]')?.value),
-                    scale:Number(document.querySelector('[name="slots[about_cutout][0]['+device+'_scale]"]')?.value),
-                    alignment:document.querySelector('[name="slots[about_cutout][0]['+device+'_alignment]"]')?.value||''
+                    x:Number(document.querySelector('[name="slots[${geometryRole}][0]['+device+'_x]"]')?.value),
+                    y:Number(document.querySelector('[name="slots[${geometryRole}][0]['+device+'_y]"]')?.value),
+                    scale:Number(document.querySelector('[name="slots[${geometryRole}][0]['+device+'_scale]"]')?.value),
+                    alignment:document.querySelector('[name="slots[${geometryRole}][0]['+device+'_alignment]"]')?.value||''
                 }])),
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1
             }))()`);
