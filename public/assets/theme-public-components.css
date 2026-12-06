@@ -62,7 +62,7 @@
     content: "";
     inset: 0;
     position: absolute;
-    z-index: 30;
+    z-index: 10;
 }
 
 .theme-blueprint-v2 .theme-v2-section-art .theme-public-layer {

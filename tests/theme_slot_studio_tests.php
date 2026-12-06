@@ -297,6 +297,8 @@ $check(str_contains($canvasScript,'[0, 25, 33, 50, 67, 75, 100]')
     &&str_contains($canvasScript,'theme-canvas-spacing-feedback')
     &&str_contains($script,"['x:0', 'x:25', 'x:33', 'x:50'"),
     'canvas movement uses closed alignment anchors, visible spacing feedback and an Alt bypass');
+$check(str_contains($style,'.theme-studio-canvas-page .theme-public-layer[data-canvas-slot-index]{pointer-events:auto}'),
+    'authenticated canvas artwork remains directly selectable inside inert public presentation layers');
 $check(str_contains($script,"Image source changed; transforms and effects were preserved.")
     &&str_contains($script,"Image bytes and background slots were not deleted."),
     'replacement/removal behavior is communicated in the editor');
