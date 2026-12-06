@@ -11,6 +11,7 @@ use AdultCore\Database\Connection;
 use AdultCore\Theme\ThemeCustomizationCompatibility;
 use AdultCore\Theme\ThemeCustomizationMutex;
 use AdultCore\Theme\ThemePackageBlueprint;
+use AdultCore\Theme\ProfessionalThemeCatalog;
 use JsonException;
 use PDO;
 use RuntimeException;
@@ -52,6 +53,7 @@ final class PackageStore
             try {
                 $package = $this->verifier->inspect($temporaryZip);
                 $manifest = $package['manifest'];
+                self::assertCatalogPublisher($manifest);
                 $registry = $this->readRegistry();
                 $type = $manifest['type'];
                 $id = $manifest['id'];
@@ -155,6 +157,7 @@ final class PackageStore
         ?ThemeCustomizationMutex $mutex=null,
     ):array {
         $candidate = $candidatePackage['manifest'];
+        self::assertCatalogPublisher($candidate);
         $type = $candidate['type'];
         $id = $candidate['id'];
         $category = self::category($type);
@@ -168,6 +171,7 @@ final class PackageStore
             throw new RuntimeException('Disable the installed package before inspecting an update.');
         }
         $current = $this->installedManifest($type, $id);
+        self::assertCatalogPublisher($current);
         if ($candidate['publisher'] !== $current['publisher']
             || $candidate['publisher'] !== $installed['publisher']
             || ($candidate['license_sku'] ?? null) !== ($current['license_sku'] ?? null)) {
@@ -310,6 +314,8 @@ final class PackageStore
                 $previous=$this->directory.'/.previous-'.$category.'-'.$id;
                 $old=$this->verifier->verifyInstalled($previous);
                 $new=$this->installedManifest($type,$id);
+                self::assertCatalogPublisher($old);
+                self::assertCatalogPublisher($new);
                 if($old['id']!==$id||$old['type']!==$type||$old['publisher']!==$new['publisher']
                     ||$new['publisher']!==$entry['publisher']||$new['version']!==$entry['version']
                     ||($old['license_sku']??null)!==($new['license_sku']??null)
@@ -729,6 +735,7 @@ final class PackageStore
             }
             if ($enable) {
                 $manifest = $this->installedManifest($type, $id);
+                self::assertCatalogPublisher($manifest);
                 $this->assertCompatible($manifest, $edition, $capabilities, $this->runtimeActiveModules($registry, $edition, $capabilities));
                 if ($type === 'module' && isset($manifest['license_sku'])) {
                     if (is_string($moduleLicenseKey) && trim($moduleLicenseKey) !== '') {
@@ -782,6 +789,10 @@ final class PackageStore
                     $manifest = $this->installedManifest($type, $id);
                     $reasons = array_merge($this->compatibility->blockedReasons($manifest, $edition, $capabilities, $active),
                         $this->dependencyVersionReasons($manifest));
+                    $publisherBlock=ProfessionalThemeCatalog::publisherBlockReason(
+                        $type,$id,(string)$manifest['publisher'],
+                    );
+                    if($publisherBlock!==null)$reasons[]=$publisherBlock;
                     if ($type === 'module' && isset($manifest['license_sku'])
                         && $this->moduleLicenses->status($id, $manifest['license_sku']) !== 'valid') {
                         $reasons[] = 'Paid module license is not authorized.';
@@ -1043,6 +1054,7 @@ final class PackageStore
                 return $this->runtimeModuleReady($id, $registry, $edition, $capabilities);
             }
             $manifest = $this->installedManifest($type, $id);
+            self::assertCatalogPublisher($manifest);
             $state = $registry[$category][$id];
             if ($manifest['publisher'] !== $state['publisher'] || $manifest['version'] !== $state['version']) {
                 return false;
@@ -1075,6 +1087,7 @@ final class PackageStore
                 return false;
             }
             $manifest = $this->installedManifest('theme', $id);
+            self::assertCatalogPublisher($manifest);
             if ($manifest['publisher'] !== $state['publisher'] || $manifest['version'] !== $state['version']) {
                 return false;
             }
@@ -1158,6 +1171,7 @@ final class PackageStore
             ||($registry['selected_theme']??null)!==$id))) return null;
         $package=$this->verifier->verifyInstalledTheme($this->directory.'/themes/'.$id);
         $manifest=$package['manifest'];
+        self::assertCatalogPublisher($manifest);
         if (($manifest['id']??null)!==$id||$manifest['publisher']!==$state['publisher']
             ||$manifest['version']!==$state['version']) return null;
         $this->assertCompatible(
@@ -1176,6 +1190,15 @@ final class PackageStore
         $this->compatibility->assertInstallable($manifest, $edition, $capabilities, $activeModules);
         $reasons=$this->dependencyVersionReasons($manifest);
         if($reasons!==[])throw new RuntimeException(implode(' ',$reasons));
+    }
+
+    /** @param array<string,mixed> $manifest */
+    private static function assertCatalogPublisher(array $manifest):void
+    {
+        $reason=ProfessionalThemeCatalog::publisherBlockReason(
+            (string)($manifest['type']??''),(string)($manifest['id']??''),(string)($manifest['publisher']??''),
+        );
+        if($reason!==null)throw new RuntimeException($reason);
     }
 
     private function dependencyVersionReasons(array $manifest):array

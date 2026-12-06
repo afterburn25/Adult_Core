@@ -1,3 +1,11 @@
+## Reserved Professional Theme publisher identities — beta.12 development
+
+The six stable Professional Theme package IDs are now accepted only from the release-bound `adult-core-studio` publisher identity. The check applies before installation and at listing, activation, preview/runtime generation, update and rollback. It is additional to the independently provisioned publisher public-key allowlist; it does not embed or create a signing key. Third-party publishers remain supported under their own non-reserved theme IDs.
+
+An existing reserved-ID package from another trusted publisher is quarantined rather than deleted or migrated: it cannot activate, preview, customize or render, but an operator can still disable, archive or remove it and can finish an interrupted recovery into a disabled state. This is local product-identity hardening only; authorized production signing, artwork rights, real hosting and all commercial gates remain open.
+
+---
+
 ## Atomic Professional Theme customization transitions — beta.12 development
 
 Theme installation, update, rollback, recovery, removal and compatible reinstall now share one package-lock-then-theme-customization-mutex order. Private Design Studio draft, restore, publication, unpublication and final creator-wizard save operations verify the exact installed signed generation only after both locks are held, then use an explicitly guarded already-held-mutex repository API. A removed theme keeps its site-local draft, publication snapshot and history; an incompatible same-ID reinstall is refused before package publication, while a compatible reinstall preserves those rows exactly.

@@ -77,6 +77,32 @@ function wipeFixture(string $directory): void
     }
     rmdir($directory);
 }
+/** @param array{raw_manifest:string,signature:string,files:array<string,string>} $package */
+function writeInspectedFixture(string $directory,array $package):void
+{
+    if(!is_dir($directory)&&!mkdir($directory,0700,true)){
+        throw new RuntimeException('Cannot create inspected package fixture.');
+    }
+    chmod($directory,0700);
+    $payload=$directory.'/payload';
+    if(!is_dir($payload)&&!mkdir($payload,0700,true)){
+        throw new RuntimeException('Cannot create inspected package payload fixture.');
+    }
+    chmod($payload,0700);
+    foreach(['package.json'=>$package['raw_manifest'],'package.sig'=>$package['signature']] as $path=>$bytes){
+        if(file_put_contents($directory.'/'.$path,$bytes)===false)throw new RuntimeException('Cannot write inspected package fixture.');
+        chmod($directory.'/'.$path,0600);
+    }
+    foreach($package['files'] as $path=>$bytes){
+        $target=$payload.'/'.$path;
+        if(!is_dir(dirname($target))&&!mkdir(dirname($target),0700,true)){
+            throw new RuntimeException('Cannot create inspected package payload path.');
+        }
+        chmod(dirname($target),0700);
+        if(file_put_contents($target,$bytes)===false)throw new RuntimeException('Cannot write inspected package payload fixture.');
+        chmod($target,0600);
+    }
+}
 
 $root = sys_get_temp_dir() . '/ac-package-tests-' . bin2hex(random_bytes(8));
 mkdir($root, 0700);
@@ -92,6 +118,15 @@ $publicKey = openssl_pkey_get_details($key)['key'];
 $keyPath = $root . '/config/trusted-publishers/example-author.pem';
 file_put_contents($keyPath, $publicKey);
 file_put_contents($root . '/config/trusted-publishers/adult-core-studio.pem', $publicKey);
+$foreignKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+if ($foreignKey === false || !openssl_pkey_export($foreignKey, $foreignPrivateKey)) {
+    throw new RuntimeException('Could not generate second ephemeral publisher key.');
+}
+$foreignDetails=openssl_pkey_get_details($foreignKey);
+if(!is_array($foreignDetails)||!is_string($foreignDetails['key']??null)){
+    throw new RuntimeException('Could not export second ephemeral publisher key.');
+}
+file_put_contents($root . '/config/trusted-publishers/other-trusted-studio.pem', $foreignDetails['key']);
 $fixtureDir = $root . '/fixtures';
 mkdir($fixtureDir, 0700);
 $verifier = new PackageVerifier($root . '/config/trusted-publishers');
@@ -985,6 +1020,103 @@ try {
     verifyPackageTest('Signed theme metadata survives verification into installed catalog',
         count($listedTheme)===1&&($listedTheme[0]['theme_catalog']['desktop_layout']??null)==='editorial-split'
         &&($listedTheme[0]['theme_catalog']['access']??null)==='premium');
+
+    $foreignReservedManifest=manifestFixture('neon-nights','theme');
+    $foreignReservedManifest['publisher']='other-trusted-studio';
+    $foreignReservedZip=$fixtureDir.'/foreign-reserved-theme.zip';
+    packageFixture($foreignReservedZip,$foreignReservedManifest,
+        ['assets/theme.css'=>'.foreign-reserved{color:#fff}'],$foreignPrivateKey);
+    expectRefusal('Correctly signed trusted foreign publisher cannot occupy a reserved Professional Theme ID',
+        fn()=> $store->install($foreignReservedZip,'lite',$caps));
+    verifyPackageTest('Reserved publisher refusal happens before package or registry mutation',
+        !is_dir($root.'/storage/packages/themes/neon-nights')
+        &&!isset(json_decode((string)file_get_contents($root.'/storage/packages/registry.json'),true)['themes']['neon-nights']));
+
+    $foreignIndependentManifest=$foreignReservedManifest;
+    $foreignIndependentManifest['id']='independent-studio-theme';
+    $foreignIndependentManifest['name']='Independent Studio Theme';
+    $foreignIndependentZip=$fixtureDir.'/foreign-independent-theme.zip';
+    packageFixture($foreignIndependentZip,$foreignIndependentManifest,
+        ['assets/theme.css'=>'.independent-theme{color:#fff}'],$foreignPrivateKey);
+    $store->install($foreignIndependentZip,'lite',$caps);
+    $store->changeStatus('theme','independent-studio-theme',true,'lite',$caps);
+    verifyPackageTest('Unknown theme IDs remain available to independently trusted publishers',
+        $store->isRunnable('theme','independent-studio-theme','lite',$caps));
+    $store->changeStatus('theme','independent-studio-theme',false,'lite',$caps);
+    $store->removePackage('theme','independent-studio-theme','1.0.0');
+
+    // Simulate an installation created before catalog ownership was enforced.
+    // Quarantine must not delete it or prevent its explicit removal.
+    $legacyPackage=$verifier->inspect($foreignReservedZip);
+    verifyPackageTest('Generic signature verifier remains publisher-agnostic for reserved IDs',
+        ($legacyPackage['manifest']['publisher']??null)==='other-trusted-studio');
+    $legacyPath=$root.'/storage/packages/themes/neon-nights';
+    writeInspectedFixture($legacyPath,$legacyPackage);
+    $registryPath=$root.'/storage/packages/registry.json';
+    $legacyRegistry=json_decode((string)file_get_contents($registryPath),true,16,JSON_THROW_ON_ERROR);
+    $legacyRegistry['themes']['neon-nights']=[
+        'version'=>'1.0.0','publisher'=>'other-trusted-studio','enabled'=>true,
+        'installed_at'=>'2026-12-05T00:00:00Z',
+    ];
+    $legacyRegistry['selected_theme']='neon-nights';
+    file_put_contents($registryPath,json_encode($legacyRegistry,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT)."\n");
+    $legacyListed=array_values(array_filter($store->listPackages('lite',$caps),
+        static fn(array $package):bool=>$package['id']==='neon-nights'));
+    verifyPackageTest('Legacy reserved-ID publisher mismatch is listed with a specific blocker',
+        count($legacyListed)===1&&in_array(
+            'Professional Theme identifier neon-nights is reserved for publisher adult-core-studio.',
+            $legacyListed[0]['blocked'],true,
+        ));
+    verifyPackageTest('Legacy publisher mismatch is quarantined from runtime and every verified preview generation',
+        !$store->isRunnable('theme','neon-nights','lite',$caps)
+        &&!$store->isPreviewableTheme('neon-nights','lite',$caps)
+        &&$store->runnableThemeGeneration('neon-nights','lite',$caps)===null
+        &&$store->previewableThemeGeneration('neon-nights','lite',$caps)===null);
+    expectRefusal('Legacy reserved-ID publisher mismatch cannot be re-enabled',
+        fn()=> $store->changeStatus('theme','neon-nights',true,'lite',$caps));
+    $store->changeStatus('theme','neon-nights',false,'lite',$caps);
+    $foreignUpdateManifest=$foreignReservedManifest;$foreignUpdateManifest['version']='1.1.0';
+    $foreignUpdateZip=$fixtureDir.'/foreign-reserved-update.zip';
+    packageFixture($foreignUpdateZip,$foreignUpdateManifest,
+        ['assets/theme.css'=>'.foreign-reserved{color:#eee}'],$foreignPrivateKey);
+    expectRefusal('Legacy reserved-ID publisher mismatch cannot update under the foreign publisher',
+        fn()=> $store->previewUpdate($foreignUpdateZip,'lite',$caps));
+    $legacyPrevious=$root.'/storage/packages/.previous-themes-neon-nights';
+    rename($legacyPath,$legacyPrevious);
+    $legacyOldManifest=$foreignReservedManifest;$legacyOldManifest['version']='0.9.0';
+    $legacyOldZip=$fixtureDir.'/foreign-reserved-previous.zip';
+    packageFixture($legacyOldZip,$legacyOldManifest,
+        ['assets/theme.css'=>'.foreign-reserved{color:#ddd}'],$foreignPrivateKey);
+    $legacyOld=$verifier->inspect($legacyOldZip);
+    writeInspectedFixture($legacyPath,$legacyPackage);
+    wipeFixture($legacyPrevious);
+    writeInspectedFixture($legacyPrevious,$legacyOld);
+    expectRefusal('Legacy reserved-ID publisher mismatch cannot roll back under the foreign publisher',
+        fn()=> $store->rollbackUpdate('theme','neon-nights','lite',$caps,'1.0.0','0.9.0'));
+    $store->retirePrevious('theme','neon-nights','1.0.0','0.9.0');
+    $legacyUpdate=$verifier->inspect($foreignUpdateZip);
+    $legacyStaging=$root.'/storage/packages/.staging-aaaaaaaaaaaaaaaaaaaaaaaa';
+    writeInspectedFixture($legacyStaging,$legacyUpdate);
+    $legacyRecoveryJournal=[
+        'schema'=>'package-transition-v2','operation'=>'apply','type'=>'theme','id'=>'neon-nights',
+        'from'=>'1.0.0','to'=>'1.1.0','slot'=>basename($legacyStaging),
+        'from_sha256'=>hash_file('sha256',$legacyPath.'/package.json'),
+        'to_sha256'=>hash_file('sha256',$legacyStaging.'/package.json'),
+    ];
+    file_put_contents($pendingPackage,json_encode($legacyRecoveryJournal,JSON_THROW_ON_ERROR)."\n");
+    chmod($pendingPackage,0600);
+    $legacyRecovery=$store->recoverInterruptedUpdate('lite',$caps);
+    verifyPackageTest('Legacy reserved-ID publisher mismatch remains recoverable but quarantined',
+        $legacyRecovery['operation']==='apply'&&$legacyRecovery['version']==='1.1.0'
+        &&!$store->isRunnable('theme','neon-nights','lite',$caps)
+        &&!$store->isPreviewableTheme('neon-nights','lite',$caps)
+        &&$store->previewableThemeGeneration('neon-nights','lite',$caps)===null);
+    $store->retirePrevious('theme','neon-nights','1.1.0','1.0.0');
+    $store->removePackage('theme','neon-nights','1.1.0');
+    $removedRegistry=json_decode((string)file_get_contents($registryPath),true,16,JSON_THROW_ON_ERROR);
+    verifyPackageTest('Legacy reserved-ID mismatch remains disableable, recoverable, archivable and removable without migration',
+        !isset($removedRegistry['themes']['neon-nights'])&&!is_dir($legacyPath));
+
     $blueprintManifest=json_decode((string)file_get_contents(dirname(__DIR__).'/themes/midnight-luxury/manifest.json'),true,16,JSON_THROW_ON_ERROR);
     $blueprintZip=$fixtureDir.'/midnight-luxury-blueprint.zip';
     $blueprintPayload=[];

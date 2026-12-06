@@ -1,3 +1,9 @@
+## Current Professional Theme publisher-ownership boundary — 2026-12-05
+
+The six release-bound `ProfessionalThemeCatalog` IDs are reserved to the exact `adult-core-studio` publisher name at install, package listing, activation, preview/runtime generation, update and rollback. Unknown theme IDs remain available to independently trusted publishers. A legacy mismatched reserved-ID package must fail closed from runtime and customization without automatic deletion or migration; preserve explicit disable, archive, removal and interrupted-transition recovery so an operator can remediate it. Keep this product ownership rule outside generic `PackageVerifier` and installed-manifest integrity authority. The publisher-name pin does not provision or replace a trust anchor, authorize commercial artwork, create a production signature or close a release gate.
+
+---
+
 ## Current atomic Professional Theme transition boundary — 2026-12-05
 
 Every theme install/reinstall, update, rollback, recovery, removal and private m40 Studio mutation must acquire the package lock before `ThemeCustomizationMutex`, verify the exact signed generation/target blueprint only after both authorities are held, and retain them through the filesystem, registry or database commit. Already-held repository methods must require the live guard for the exact PDO connection and theme ID; never expose them as a mutex bypass. Removal retains stable-ID draft/publication/history rows, incompatible reinstall refuses before package publication, and compatible reinstall preserves exact customer rows. Keep all-six Lite/Pro lifecycle tests ephemeral-key-only. This does not reserve catalog IDs, grant premium entitlement, create production signatures or close any external gate.

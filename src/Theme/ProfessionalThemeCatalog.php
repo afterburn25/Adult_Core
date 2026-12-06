@@ -65,6 +65,20 @@ final class ProfessionalThemeCatalog
     }
 
     /**
+     * Return a blocker only when a release-bound Professional Theme ID is
+     * claimed by a different publisher. Unknown theme IDs remain available
+     * to independently trusted third-party publishers.
+     */
+    public static function publisherBlockReason(string $type,string $id,string $publisher):?string
+    {
+        if ($type!=='theme'||!isset(self::THEMES[$id])) return null;
+        $expected=self::THEMES[$id]['publisher'];
+        return hash_equals($expected,$publisher)
+            ?null
+            :'Professional Theme identifier '.$id.' is reserved for publisher '.$expected.'.';
+    }
+
+    /**
      * @param list<array<string,mixed>> $packages
      * @return list<array<string,mixed>>
      */

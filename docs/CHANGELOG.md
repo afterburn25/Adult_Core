@@ -1,3 +1,11 @@
+## Unreleased — reserved Professional Theme publisher identities
+
+- Reserved the six release-bound Professional Theme IDs to the exact `adult-core-studio` publisher identity across install, listing, activation, runtime/preview generation, update and rollback.
+- Kept independent third-party IDs supported and quarantined legacy mismatches without deleting their bytes or blocking explicit disable, archive, removal or interrupted recovery.
+- Added disposable second-publisher signature coverage without adding any production key or signature.
+
+---
+
 ## Unreleased — bounded CI Ubuntu mirror fallback
 
 - Changed the shared FFmpeg setup action to require one Ubuntu mirror to complete both bounded metadata refresh and full package acquisition instead of letting an unreachable or slow entry consume the entire global timeout.

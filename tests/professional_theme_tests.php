@@ -75,6 +75,10 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $sourcePackCss = file_get_contents($root . '/themes/' . $id . '/payload/assets/theme.css');
     $check(is_array($metadata)
         && $manifest['id'] === $id && $manifest['name'] === $catalog['name']
+        && $manifest['publisher'] === $catalog['publisher']
+        && ProfessionalThemeCatalog::publisherBlockReason(
+            (string)$manifest['type'],(string)$manifest['id'],(string)$manifest['publisher'],
+        ) === null
         && $manifest['name'] === $expectedNames[$id]
         && $manifest['version'] === $catalog['version']
         && $manifest['minimum_core_version'] === $catalog['minimum_core_version']
@@ -173,6 +177,16 @@ $market = ProfessionalThemeCatalog::marketplace([
 $states = array_column($market, 'state', 'id');
 $check($states['neon-nights'] === 'active' && $states['red-velvet'] === 'attention'
     && $states['monochrome'] === 'available', 'marketplace derives state from verified package inventory only');
+$publisherMismatch=ProfessionalThemeCatalog::marketplace([[
+    'id'=>'neon-nights','type'=>'theme','publisher'=>'other-trusted-studio',
+    'version'=>'1.3.0','enabled'=>true,'blocked'=>[],
+]],'lite');
+$publisherMismatchStates=array_column($publisherMismatch,'state','id');
+$check(($publisherMismatchStates['neon-nights']??null)==='attention'
+    &&ProfessionalThemeCatalog::publisherBlockReason('theme','neon-nights','other-trusted-studio')
+        ==='Professional Theme identifier neon-nights is reserved for publisher adult-core-studio.'
+    &&ProfessionalThemeCatalog::publisherBlockReason('theme','independent-theme','other-trusted-studio')===null,
+    'reserved Professional Theme IDs pin their catalog publisher without reserving third-party IDs');
 $check(count(array_filter($market, static fn(array $theme): bool => $theme['access'] === 'free')) === 3
     && count(array_filter($market, static fn(array $theme): bool => $theme['access'] === 'premium')) === 3,
     'free and premium presentation states are explicit and balanced');
