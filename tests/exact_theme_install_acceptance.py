@@ -388,6 +388,16 @@ def browser_cookies(opener) -> list[dict[str, str]]:
     ]
 
 
+def apply_additive_schema(opener, origin: str) -> None:
+    code, setup = request(opener, origin, '/admin/setup')
+    token = re.search(r'name="csrf" value="([a-f0-9]{64})"', setup)
+    if code != 200 or token is None or 'Apply additive migrations' not in setup:
+        raise AssertionError('Exact-theme acceptance could not inspect installation upgrades.')
+    code, _ = request(opener, origin, '/admin/setup', {'csrf': token.group(1)})
+    if code != 303:
+        raise AssertionError('Exact-theme acceptance could not apply installation upgrades.')
+
+
 def main() -> None:
     if os.environ.get('AC_TEST_DB_CONFIRM') != 'YES_THIS_IS_A_DISPOSABLE_DATABASE':
         raise SystemExit('Refusing exact theme acceptance without disposable DB confirmation.')
@@ -442,6 +452,7 @@ def main() -> None:
             })
             if code != 303:
                 raise AssertionError('Exact-theme administrator login failed.')
+            apply_additive_schema(opener, origin)
             code, package_page = request(opener, origin, '/admin/packages')
             csrf_match = re.search(r'name="csrf" value="([a-f0-9]{64})"', package_page)
             if code != 200 or csrf_match is None:
