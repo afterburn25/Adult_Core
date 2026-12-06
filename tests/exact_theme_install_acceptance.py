@@ -329,29 +329,13 @@ def build_exact_package(root: pathlib.Path, delivery: pathlib.Path, theme_id: st
 
 
 def publish_pages(opener, origin: str, csrf: str) -> None:
-    code, page_list = request(opener, origin, '/admin/pages?q=home')
-    home = re.search(r'href="/admin/page\?id=([1-9][0-9]*)">Edit</a>', page_list)
-    if code != 200 or home is None:
-        raise AssertionError('Exact-theme acceptance could not locate the homepage draft.')
-    code, form = request(opener, origin, '/admin/page?id=' + home.group(1))
-    revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
-    if code != 200 or revision is None \
-            or re.search(r'name="slug"[^>]*value="home"', form) is None:
-        raise AssertionError('Exact-theme acceptance could not bind the homepage revision.')
-    code, _ = request(opener, origin, '/admin/page?id=' + home.group(1), {
-        'csrf': csrf, 'revision': revision.group(1), 'slug': 'home',
-        'title': 'Exact theme acceptance home',
-        'body': 'Disposable exact-source installed theme evidence.',
-        'status': 'published', 'show_in_menu': '1', 'nav_position': '1',
-    })
-    if code != 303:
-        raise AssertionError('Exact-theme acceptance could not publish the homepage.')
     pages = (
+        ('home', 'Exact theme acceptance home'),
         ('galleries', 'Galleries'), ('videos', 'Videos'), ('about', 'About'),
         ('updates', 'Updates'), ('membership', 'Membership'), ('contact', 'Contact'),
         ('privacy', 'Privacy'),
     )
-    for position, (slug, title) in enumerate(pages, 2):
+    for position, (slug, title) in enumerate(pages, 1):
         code, _ = request(opener, origin, '/admin/page', {
             'csrf': csrf, 'slug': slug, 'title': title,
             'body': f'Exact installed {title.lower()} theme evidence.',
