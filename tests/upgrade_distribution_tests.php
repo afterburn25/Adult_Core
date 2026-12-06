@@ -185,7 +185,7 @@ try {
             'Versioned upgrade contract preserves beta.1 and requires beta.2 operator path');
     }
     foreach ([
-        'install/index.php', 'scripts/build-release.php', 'tests/run.php',
+        'install/index.php', 'scripts/build-release.php', 'scripts/build-signed-package.php', 'tests/run.php',
         'scripts/sign-source-release.php', 'examples/nginx/adult-core.conf',
         'docs/SIGNED_SOURCE_RELEASES.md', 'themes/default/theme.json',
     ] as $excluded) {

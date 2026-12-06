@@ -78,17 +78,25 @@ Every image is below the per-file 4 MiB boundary and each source payload remains
 
 ## Build and install a real signed theme
 
-The repository contains unsigned publisher source under `themes/<package-id>/`. A maintainer with the separately controlled `adult-core-studio` private key can create a package offline:
+The repository contains unsigned publisher source under `themes/<package-id>/`. Candidate creation is deliberately separated from authorized offline signing and trusted assembly:
 
 ```sh
-php scripts/build-signed-package.php \
+php scripts/build-signed-package.php candidate \
   themes/midnight-luxury/manifest.json \
   themes/midnight-luxury/payload \
+  /secure/candidates/midnight-luxury-1.3.0
+php scripts/build-signed-package.php sign \
+  /secure/candidates/midnight-luxury-1.3.0 \
   /secure/offline/adult-core-studio-private.pem \
+  /secure/signatures/midnight-luxury-1.3.0.sig
+php scripts/build-signed-package.php assemble \
+  /secure/candidates/midnight-luxury-1.3.0 \
+  /secure/signatures/midnight-luxury-1.3.0.sig \
+  /secure/trusted-publishers \
   /secure/output/midnight-luxury-1.3.0.zip
 ```
 
-Never put that private key in this repository, a release ZIP, GitHub Actions, or the installed site. The site owner installs only the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.
+The candidate is unsigned, non-installable private handoff material. Never put the private key in this repository, a release ZIP, GitHub Actions, or the installed site. The assembler requires the separately authenticated public key at `/secure/trusted-publishers/adult-core-studio.pem`, normalizes deterministic ZIP metadata and reopens the final archive through production `PackageVerifier::inspect()` before publication. The site owner separately installs the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.
 
 No pre-signed theme packages or publisher public key are committed in this development increment. Every current source manifest also states `publisher_review_required` and `commercial_approval=false`; a signature would authenticate that declaration, not supply a license. Consequently, a catalog preview is not proof that a separately delivered ZIP was rights-approved, signed, purchased or installed. The Free/Premium badge is descriptive catalog metadata only. Adult Core does not implement a theme checkout, payment grant or download service here; premium distribution and entitlement remain owner/provider dependencies.
 
@@ -114,8 +122,9 @@ Run:
 php tests/professional_theme_tests.php
 php tests/theme_public_presentation_tests.php
 php tests/package_tests.php
+php tests/theme_package_delivery_tests.php
 php tests/ui_tests.php
 python3 tests/mysql_http_auth.py  # disposable MySQL/MariaDB fixture only
 ```
 
-The installed browser fixture verifies all six cards, distinct desktop/mobile miniatures, a full catalog preview, exact installed signed-theme preview, anonymous public background/cutout composition, removal fallback and desktop/mobile screenshot artifacts. The milestone is still a shared public shell rather than six complete page-component systems. Real cPanel/VPS theme installation, cross-browser/accessibility review, offline publisher signing, premium distribution/entitlement, independent security review and a packaged beta.12 candidate remain separate acceptance work. No commercial gate is closed.
+The delivery suite uses only an ephemeral CI key and proves deterministic final archive metadata plus independent disabled installation of all six exact packs on Lite and Pro. The installed browser fixture verifies all six cards, distinct desktop/mobile miniatures, a full catalog preview, exact installed signed-theme preview, anonymous public background/cutout composition, removal fallback and desktop/mobile screenshot artifacts. Real cPanel/VPS theme installation, cross-browser/accessibility review, authorized offline publisher signing, commercial artwork approval, premium distribution/entitlement, independent security review and a packaged beta.12 candidate remain separate acceptance work. No commercial gate is closed.

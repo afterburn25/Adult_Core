@@ -54,6 +54,8 @@ jobs:
         run: php tests/viewing_history_tests.php
       - name: Signed module and theme package tests
         run: php tests/package_tests.php
+      - name: Deterministic all-six signed theme delivery and install tests
+        run: php tests/theme_package_delivery_tests.php
       - name: Professional theme catalog and source-pack boundaries
         run: php tests/professional_theme_tests.php
       - name: Signed theme asset provenance boundaries

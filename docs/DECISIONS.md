@@ -1,3 +1,11 @@
+## Decision: package candidate validation never grants installation authority — 2026-12-05
+
+An unsigned candidate needs the same closed manifest, payload, CSS, blueprint, image and provenance policy as a signed package so invalid bytes are rejected before external signing. `PackageVerifier` therefore exposes one explicitly non-authoritative candidate method over in-memory exact bytes, while signature verification remains a separate allowlist-bound operation. `PackageStore` and all install, update, preview, activation and runtime generation paths continue to enter only through signed `inspect()`, `verifyManifest()` or installed verification.
+
+The maintainer CLI separates candidate, sign and assemble custody. Assembly accepts a detached signature but trusts only the independently provisioned publisher directory, writes deterministic ZIP metadata, closes the archive and then requires the production verifier to inspect the completed bytes before exclusive publication. CI proves the flow with an ephemeral key only. Candidate validity, reproducibility and a valid signature do not establish artwork rights, commercial approval, real-host acceptance or release authorization.
+
+---
+
 ## Decision: theme screenshots are by-products of installed assertions — 2026-12-05
 
 The per-theme page matrix is captured inside the existing installed HTTP/Chromium acceptance pass, after each viewport has satisfied the exact signed section-art/global-layer order, responsive geometry, contrast, bounded catalog/teaser scope and leakage checks. Screenshot generation does not introduce a mock renderer or a second route configuration. A page with no published creator assignment is captured as the truthful background-preserving fallback rather than being populated with demo data for visual completeness.

@@ -157,7 +157,7 @@ try {
         $check($zip->locateName($secret)===false,'No private customer file '.$secret);
     }
     foreach (['tests/run.php','.github/workflows/php-tests.yml','AGENTS.md','composer.json','.gitignore',
-        'scripts/build-release.php','scripts/build-upgrade-release.php','scripts/sign-source-release.php',
+        'scripts/build-release.php','scripts/build-upgrade-release.php','scripts/build-signed-package.php','scripts/sign-source-release.php',
         'scripts/sign-release-set.php','scripts/verify-signed-release-set.php'] as $developerFile) {
         $check($zip->locateName($developerFile)===false,'No developer-only repository file '.$developerFile);
     }

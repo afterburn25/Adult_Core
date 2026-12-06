@@ -5,7 +5,7 @@
 ## Implemented
 
 - Admin `/admin/packages` route for signature-checked ZIP upload and activation/deactivation; accessible only after valid completed installation, manual deletion of `install/`, successful admin login and `modules.manage` permission. PHP sessions, HTTPS (outside loopback) and POST CSRF remain enforced.
-- Trusted public publisher keys at `config/trusted-publishers/<publisher>.pem`, **never** uploaded and trusted automatically. Offline package builder: `scripts/build-signed-package.php`.
+- Trusted public publisher keys at `config/trusted-publishers/<publisher>.pem`, **never** uploaded and trusted automatically. The maintainer-only `scripts/build-signed-package.php` separates unsigned candidate creation, external offline signing and deterministic trusted assembly with a final production-verifier inspection.
 - Strict archive verification: signatures, per-file hashes, allowed paths/types and size limits, private staging, atomic registry and rollback of failed install publication.
 - Compatibility guard for Lite and Pro, minimum core version, available host capabilities and active dependencies. Rechecks for eligibility through `PackageStore::isRunnable`. Themes have one selected state.
 - New docs: `docs/PACKAGES.md`, updated architecture decisions, security, tests, roadmap, session handoff and developer instructions.

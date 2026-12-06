@@ -1,3 +1,9 @@
+## Gate 8 deterministic package delivery implemented; external acceptance absent — 2026-12-05
+
+The maintainer flow now separates unsigned candidate creation, authorized external signing and trusted deterministic assembly. Final ZIPs use fixed metadata and must pass production `PackageVerifier::inspect()`; ephemeral CI independently installs all six exact source packs on Lite and Pro. No production key/signature, commercial artwork approval, public package, premium entitlement, real-host evidence, accessibility/security review or owner release authorization exists. Gate 8 and all ten gates remain OPEN.
+
+---
+
 ## Gate 8 Theme Blueprint v2 implemented; package and external acceptance absent — 2026-12-05
 
 An opt-in signed data-only v2 schema now expresses bounded per-page profiles and core-owned component arrangements for public marketing and legal/safety pages. Strict allowlists exclude package code, markup, arbitrary CSS, remote URLs, prices and private-media URLs; credential/member pages remain sectionless, v1 remains valid, and demo cutouts cannot become public defaults. A synthetic signed v2 install plus desktop/tablet/mobile Chromium and v1 regression provide disposable implementation evidence. The six publisher packages have not been converted or independently accepted, and real Lite/Pro hosting, accessibility/security review, signed distribution and staging packaging remain absent. Gate 8 and all ten gates remain OPEN.

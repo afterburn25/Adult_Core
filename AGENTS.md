@@ -1,3 +1,9 @@
+## Current Professional Theme package-delivery boundary — 2026-12-05
+
+Theme package delivery is three distinct maintainer operations: deterministic unsigned candidate creation, authorized external offline signing, and deterministic assembly using an independently authenticated publisher trust anchor. The unsigned candidate validator is non-authoritative and must remain unreachable from `PackageStore` and every install/update/activation/runtime path. Assembly must normalize lexical stored ZIP entries to the 1980 timestamp and Unix 0644, then close and reopen the final archive through `PackageVerifier::inspect()` before exclusive publication. CI may use only an ephemeral key to install all six exact source packs on Lite and Pro. Never commit, upload, create or use a production key/signature; current provenance remains `publisher_review_required` with `commercial_approval=false`, and all real signing, rights, hosting, accessibility/security and commercial gates remain open.
+
+---
+
 ## Current Professional Theme core-version compatibility boundary — 2026-12-05
 
 `ModuleCompatibility::CORE_VERSION` must equal the root `VERSION` shipped in the same source release. The six exact Professional Theme manifests require core `0.8.6`; do not lower or rewrite their signed minimum in install, customization or MySQL fixtures to hide authority drift. Preserve both Lite/Pro checks for every unmodified source manifest and future-version refusal. Compatibility grants no publisher trust, artwork rights, signature, activation, beta.12 packaging, real-host acceptance or gate closure. All ten gates remain open.

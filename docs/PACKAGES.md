@@ -60,16 +60,32 @@ openssl pkey -in /secure/signing-keys/example-author-private.pem -pubout -out ex
 
 Store the **private key only on an offline trusted development machine**. Never upload or commit the private key. Gitignore is **not** a substitute for keeping it out of the project. Administrators explicitly install the corresponding **public** key into `config/trusted-publishers/example-author.pem` via hosting file manager / SSH. The installer **never auto-trusts** an uploaded key. Only publisher IDs with a matching trusted public key can install packages.
 
-## Build and install
+## Build, sign and assemble
 
 ```sh
-# Example data-only module, run at your developer workstation:
-php scripts/build-signed-package.php \
+# 1. Build a deterministic unsigned candidate without any key:
+php scripts/build-signed-package.php candidate \
   examples/gallery-addon/manifest.json \
   examples/gallery-addon/payload \
+  /secure/candidates/gallery-sample
+
+# 2. On the authorized offline signer, sign the exact candidate manifest:
+php scripts/build-signed-package.php sign \
+  /secure/candidates/gallery-sample \
   /secure/signing-keys/example-author-private.pem \
+  /secure/signatures/gallery-sample.sig
+
+# 3. Assemble with the independently authenticated public key:
+php scripts/build-signed-package.php assemble \
+  /secure/candidates/gallery-sample \
+  /secure/signatures/gallery-sample.sig \
+  /secure/trusted-publishers \
   /tmp/gallery-sample.zip
 ```
+
+The candidate directory is private handoff material, not an installable package. Its `candidate.json` is a deterministic non-authoritative receipt over the exact generated `package.json`; neither file asserts publisher trust. The signer reads an externally provisioned private key and emits only a detached signature. Assembly does not trust a key supplied beside that signature: `<trusted-publisher-directory>/<publisher>.pem` must have been authenticated out of band. It writes lexically ordered stored ZIP entries with the fixed 1980 timestamp and Unix 0644 mode, then closes and reopens the complete archive through `PackageVerifier::inspect()` before exclusive publication. Identical candidate bytes plus the identical detached signature produce an identical ZIP.
+
+The unsigned candidate API is maintainer-only and intentionally unreachable from `PackageStore`. Installation, update, activation, preview and every installed-generation runtime check continue to require the publisher allowlist and a valid signature. The builder is excluded from customer source/install and runtime-upgrade archives. CI uses a disposable generated key only; it never receives a production publisher key or emits a commercial signature.
 
 In a *completed and cleaned-up* installation, sign in as an administrator and open `/admin/packages`. Upload the ZIP and click **Verify and install**; the package begins disabled. Verify prerequisites, then click **Enable**. The selected/active state is stored in `storage/packages/registry.json`. Uploaded files live under `storage/packages/modules/<id>` or `storage/packages/themes/<id>` and remain private.
 
@@ -96,7 +112,7 @@ php tests/run.php
 python3 tests/http_smoke.py
 ```
 
-The lifecycle test uses a generated **temporary RSA test key**, disposable ZIPs and temporary storage; no permanent signing keys are included. It covers signed ZIP verification, invalid signatures, unsigned/altered files, path traversal, edition checks, dependency activation, runtime rechecks, theme switching and key revocation. Disposable MySQL/MariaDB administrator HTTP and Chromium coverage is included; real Apache/cPanel hosting and independent acceptance still require an owner-approved host.
+The lifecycle tests use generated **temporary RSA test keys**, disposable ZIPs and temporary storage; no permanent signing keys are included. The focused delivery suite builds and authoritatively inspects deterministic packages for all six exact Professional Theme source packs, then installs each independently on both Lite and Pro. It also covers wrong trust, post-signature mutation and overwrite refusal. The broader package suite retains invalid signatures, unsigned/altered files, path traversal, edition checks, dependency activation, runtime rechecks, theme switching and key revocation. Disposable MySQL/MariaDB administrator HTTP and Chromium coverage is included; real Apache/cPanel hosting and independent acceptance still require an owner-approved host.
 
 ## Data-only replacement and rollback (development acceptance)
 
