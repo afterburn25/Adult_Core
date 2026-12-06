@@ -34,6 +34,10 @@ These run without MySQL. With an explicitly disposable MySQL database, rerun `te
 
 The owner-gated manual workflow `.github/workflows/beta11-installed-upgrade-acceptance.yml` downloads the existing private draft assets by immutable numeric ID, verifies both signed release sets before executing package code, installs beta.7 into disposable MySQL, applies its authenticated HTTP setup, consumes the exact signed beta.11 runtime-upgrade bytes, and rechecks persistence and authorization over HTTP and Chromium. See `docs/BETA11_INSTALLED_UPGRADE_ACCEPTANCE.md`. This is not cPanel/VPS acceptance or production update/rollback readiness.
 
+## Preserved beta.11 to beta.12 installed upgrade
+
+The separate owner-gated manual workflow `.github/workflows/beta12-installed-upgrade-acceptance.yml` pins all 32 unpublished beta.11/beta.12 draft assets by release ID, asset ID, size and SHA-256 digest. It verifies both signed release sets before package code runs, installs beta.11 into disposable MySQL, proves the exact beta.12 source cutover leaves database/private state unchanged, then applies beta.12 additive migrations through the real authenticated setup route and verifies the Midnight Temptation creator-image Studio over HTTP plus the upgraded dashboard in Chromium. See `docs/BETA12_INSTALLED_UPGRADE_ACCEPTANCE.md`. It remains synthetic hosted CI, not cPanel/VPS or production rollback acceptance.
+
 From the repository root using PHP 8.3+:
 
 ```sh
