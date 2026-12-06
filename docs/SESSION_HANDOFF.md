@@ -1,3 +1,9 @@
+## 1.0.0-beta.12 release-identity handoff — 2026-12-05
+
+Branch `feat/beta12-release-identity` starts from exact merged main `f29f107b445f45653d6ee52b4f0592c44f02d7e2`. It advances `VERSION`, package compatibility, source/release-set inventories, workflow artifact names and operator documentation to beta.12 while leaving every preserved beta.1 through beta.11 release and owner-gated beta.11 acceptance harness unchanged. The private workflow now reserves the entire `v1.0.0-beta.12-private-staging-` namespace before building, so a prior draft from any commit blocks a second beta.12 package. Qualify exact head on Linux with ext-zip/OpenSSL, review and merge only the accepted commit; then an owner may dispatch from exact main. The resulting draft must remain unpublished and separately feed a pinned beta.11-to-beta.12 installed-upgrade acceptance workflow. Real hosting, publisher rights/signing, accessibility/security/legal/provider acceptance and all ten gates remain open.
+
+---
+
 ## Authoritative Public Catalog Studio handoff — 2026-12-05
 
 The Professional Theme Studio now chooses the same core content authority as the installed public route: Galleries/Videos render the existing m45 Public Catalog fragment and published projection, while Updates retains the m44 Public Teaser fragment and projection. Catalog mutations remain solely on `/admin/public-catalogs` with its manager, CSRF, optimistic revision, safe-field/approved-image and exact typed publish/remove checks. Contextual return is the closed validated theme/section 303; arbitrary URLs and referrers are never accepted. The owning full editor is the no-JavaScript fallback, admin UI is not framed, and m40/package grammar/art/CSS receive no catalog authority.

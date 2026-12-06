@@ -30,7 +30,7 @@ The Professional Theme Studio page picker now includes private read-only preview
 
 ## Professional Theme core-version compatibility — beta.12 development
 
-The signed-package compatibility authority now reports the shipped `1.0.0-beta.11` core version instead of the obsolete `0.1.0` bootstrap value. The six unmodified Professional Theme source manifests therefore satisfy their declared `0.8.6+` requirement on both Lite and Pro, while packages requiring stable `1.0.0` or newer still fail closed. Regression coverage keeps the compatibility constant equal to the packaged `VERSION` file and no longer rewrites source-manifest minimums in signed install/customization fixtures.
+The signed-package compatibility authority reports the shipped `1.0.0-beta.12` core version. The six unmodified Professional Theme source manifests therefore satisfy their declared `0.8.6+` requirement on both Lite and Pro, while packages requiring stable `1.0.0` or newer still fail closed. Regression coverage keeps the compatibility constant equal to the packaged `VERSION` file and no longer rewrites source-manifest minimums in signed install/customization fixtures.
 
 This repairs local package eligibility only. The six source directories remain unsigned and commercially unapproved; authorized offline signing, licensed artwork, beta.12 packages, real hosting and all commercial gates remain open.
 
@@ -152,9 +152,9 @@ Members may explicitly enable a default-off recent-view history at `/members/his
 
 ---
 
-## Adult Core 1.0.0-beta.11 private staging candidate
+## Adult Core 1.0.0-beta.12 private staging candidate
 
-This exact source consolidates the qualified beta.8 Design Studio layers, beta.9 Professional Theme catalog, beta.10 read-only content operations and beta.11 disabled membership-plan draft wizard. It is a private staging candidate, not a public stable release. It closes none of the ten commercial gates and authorizes no production deployment, live payment, customer communication, provider operation or adult-content publication. Use the [beta.11 release notes](docs/RELEASE_NOTES_1.0.0-BETA.11.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.11.md), and [beta.7-to-beta.11 staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.11.md).
+This exact source advances the preserved beta.11 staging candidate with the qualified beta.12 Professional Theme architecture, separated artwork, full public page systems, Design Studio cutout workflow, marketplace/onboarding, navigation, public content projections and installed browser matrix. It is a private staging candidate, not a public stable release. It closes none of the ten commercial gates and authorizes no production deployment, live payment, customer communication, provider operation or adult-content publication. Use the [beta.12 release notes](docs/RELEASE_NOTES_1.0.0-BETA.12.md), [staging installation guide](docs/STAGING_INSTALL_1.0.0-BETA.12.md), and [beta.11-to-beta.12 staging upgrade guide](docs/STAGING_UPGRADE_1.0.0-BETA.12.md).
 
 The merged increments passed exact-head Linux, MySQL 8, MariaDB 10.11, installed HTTP, authenticated Chromium, responsive-rendering and S3 protocol checks. Those are hosted CI and disposable installed-application results—not owner cPanel/VPS, external-provider, legal, accessibility or independent-security acceptance. Earlier signed staging packages remain immutable and preserved.
 
@@ -609,7 +609,7 @@ This does **not** add automatic background removal, public adult-content uploads
 **Verified 0.8.6-design-dev CI:** [run 44826489627](https://github.com/afterburn25/Adult_Core/actions/runs/44826489627) passed PHP 8.3 lint/unit/security tests, disposable MySQL installation and authenticated browser checks (including real PNG upload and private/public decorative-image gating) for source commit [`c427cf9`](https://github.com/afterburn25/Adult_Core/commit/c427cf957a132749555cf5f777419b024cf240b6). Apache/cPanel production deployment, real adult verification, payments and streaming are NOT certified.
 
 
-**Current staging candidate version: `1.0.0-beta.11` (not a public stable or production release).** The candidate is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
+**Current staging candidate version: `1.0.0-beta.12` (not a public stable or production release).** The candidate is intentionally installable so the owner can collect commercial acceptance evidence; all ten commercial gates remain open. See [release gates](docs/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md).
 
 [GitHub: afterburn25/Adult_Core](https://github.com/afterburn25/Adult_Core)
 

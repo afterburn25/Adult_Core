@@ -72,7 +72,7 @@ try {
     catch (RuntimeException $e) {$check($e->getMessage()!=='stale write accepted','stale revision fails closed');}
     $packageRoot=sys_get_temp_dir().'/ac-mysql-theme-recovery-'.bin2hex(random_bytes(8));
     mkdir($packageRoot,0700);mkdir($packageRoot.'/storage',0700);mkdir($packageRoot.'/config',0700);
-    mkdir($packageRoot.'/config/trusted-publishers',0700);file_put_contents($packageRoot.'/VERSION',"1.0.0-beta.11\n");
+    mkdir($packageRoot.'/config/trusted-publishers',0700);file_put_contents($packageRoot.'/VERSION',"1.0.0-beta.12\n");
     $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);
     if($key===false||!openssl_pkey_export($key,$privateKey))throw new RuntimeException('MySQL theme recovery key unavailable.');
     $keyDetails=openssl_pkey_get_details($key);

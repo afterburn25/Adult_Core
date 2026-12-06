@@ -54,7 +54,7 @@ example.zip
 
 For themes, change `type` to `theme`. The offline builder fills in the `files` array and checks file paths. Modules are accepted only when the installed edition, current capabilities, minimum core version, and **active** dependencies satisfy the manifest. Themes use the same compatibility contract; only one can be selected. Pro modules always refuse installation or activation on Lite.
 
-The compatibility authority must match the root `VERSION` shipped in the same source release. The current private staging source is `1.0.0-beta.11`; PHP version ordering allows the six Professional Theme manifests requiring `0.8.6`, but continues to reject packages requiring stable `1.0.0` or later. Changing a fixture's signed minimum is not an acceptable substitute for updating and testing the shipped authority.
+The compatibility authority must match the root `VERSION` shipped in the same source release. The current private staging source is `1.0.0-beta.12`; PHP version ordering allows the six Professional Theme manifests requiring `0.8.6`, but continues to reject packages requiring stable `1.0.0` or later. Changing a fixture's signed minimum is not an acceptable substitute for updating and testing the shipped authority.
 
 ## Create a publisher key (maintainers, offline)
 

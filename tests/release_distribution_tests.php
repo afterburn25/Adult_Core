@@ -143,8 +143,8 @@ try {
         'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/MEMBER_FAVORITES_COLLECTIONS.md','docs/MEMBER_VIEWING_HISTORY.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md','docs/RELEASE_NOTES_1.0_RC.md',
-        'docs/RELEASE_NOTES_1.0.0-BETA.11.md','docs/STAGING_INSTALL_1.0.0-BETA.11.md',
-        'docs/STAGING_UPGRADE_1.0.0-BETA.11.md',
+        'docs/RELEASE_NOTES_1.0.0-BETA.12.md','docs/STAGING_INSTALL_1.0.0-BETA.12.md',
+        'docs/STAGING_UPGRADE_1.0.0-BETA.12.md',
         'SOURCE_COMMIT','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);
@@ -226,6 +226,10 @@ try {
     $check(str_contains($stagingWorkflow,'if gh release view "$tag" --json tagName')
         && !str_contains($stagingWorkflow,'select(.tag_name == "$tag") | .id'),
         'Draft collision guard uses the draft-aware release command');
+    $check(str_contains($stagingWorkflow,'release_prefix="v1.0.0-beta.12-private-staging-"')
+        && str_contains($stagingWorkflow,'gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100"')
+        && str_contains($stagingWorkflow,'grep -F -- "$release_prefix" "$releases"'),
+        'Version reservation refuses a second beta.12 draft even from another commit');
     $check(str_contains($stagingWorkflow,"release_id=\"\$(jq -r '.id // empty' \"\$release_json\")\"")
         && str_contains($stagingWorkflow,"printf 'release_id=%s\\n' \"\$release_id\" >> \"\$GITHUB_OUTPUT\""),
         'Creation response preserves the exact numeric draft release ID');
