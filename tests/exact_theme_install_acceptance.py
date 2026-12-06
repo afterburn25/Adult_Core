@@ -328,14 +328,47 @@ def build_exact_package(root: pathlib.Path, delivery: pathlib.Path, theme_id: st
     }
 
 
-def publish_pages(opener, origin: str, csrf: str) -> None:
+def fixture_page_id(root: pathlib.Path, slug: str) -> str:
+    if ID.fullmatch(slug) is None:
+        raise ValueError('Unsafe disposable page slug.')
+    script = (
+        '$h=getenv("AC_TEST_DB_HOST")?:"127.0.0.1";'
+        '$p=(int)(getenv("AC_TEST_DB_PORT")?:3306);'
+        '$n=getenv("AC_TEST_DB_NAME");$u=getenv("AC_TEST_DB_USER");'
+        '$w=getenv("AC_TEST_DB_PASSWORD");'
+        '$d=new PDO("mysql:host={$h};port={$p};dbname={$n};charset=utf8mb4",$u,$w);'
+        '$q=$d->prepare("SELECT id FROM ac_pages WHERE slug=? LIMIT 1");'
+        '$q->execute([$argv[1]]);$id=$q->fetchColumn();'
+        'if(!is_string($id)||preg_match("/^[1-9][0-9]*$/D",$id)!==1)'
+        '{fwrite(STDERR,"Missing disposable page.\\n");exit(2);}echo $id;'
+    )
+    result = subprocess.check_output(['php', '-r', script, slug], cwd=root, text=True,
+                                     timeout=20).strip()
+    if re.fullmatch(r'[1-9][0-9]*', result) is None:
+        raise RuntimeError('Disposable page ID lookup returned invalid output.')
+    return result
+
+
+def publish_pages(opener, origin: str, csrf: str, root: pathlib.Path) -> None:
+    home_id = fixture_page_id(root, 'home')
+    code, form = request(opener, origin, '/admin/page?id=' + home_id)
+    revision = re.search(r'name="revision" value="([1-9][0-9]*)"', form)
+    if code != 200 or revision is None:
+        raise AssertionError('Exact-theme acceptance could not bind the homepage revision.')
+    code, _ = request(opener, origin, '/admin/page?id=' + home_id, {
+        'csrf': csrf, 'revision': revision.group(1), 'slug': 'home',
+        'title': 'Exact theme acceptance home',
+        'body': 'Disposable exact-source installed theme evidence.',
+        'status': 'published', 'show_in_menu': '1', 'nav_position': '1',
+    })
+    if code != 303:
+        raise AssertionError('Exact-theme acceptance could not publish home.')
     pages = (
-        ('home', 'Exact theme acceptance home'),
         ('galleries', 'Galleries'), ('videos', 'Videos'), ('about', 'About'),
         ('updates', 'Updates'), ('membership', 'Membership'), ('contact', 'Contact'),
         ('privacy', 'Privacy'),
     )
-    for position, (slug, title) in enumerate(pages, 1):
+    for position, (slug, title) in enumerate(pages, 2):
         code, _ = request(opener, origin, '/admin/page', {
             'csrf': csrf, 'slug': slug, 'title': title,
             'body': f'Exact installed {title.lower()} theme evidence.',
@@ -414,7 +447,7 @@ def main() -> None:
             if code != 200 or csrf_match is None:
                 raise AssertionError('Exact-theme package manager session failed.')
             csrf = csrf_match.group(1)
-            publish_pages(opener, origin, csrf)
+            publish_pages(opener, origin, csrf, root)
 
             delivery = pathlib.Path(temporary) / 'private-delivery'
             delivery.mkdir(mode=0o700)
