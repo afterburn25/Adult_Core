@@ -7,6 +7,7 @@
     var current = new Map();
     var selected = '';
     var handles = [];
+    var guides = [];
     var fallbacks = new WeakMap();
     var cutoutsVisible = true;
 
@@ -73,10 +74,23 @@
         handles = [];
     }
 
+    function clearGuides() { guides.forEach(function (guide) { guide.remove(); });guides = []; }
+    function showGuides(stage, snapped, next) {
+        clearGuides();
+        snapped.forEach(function (entry) {
+            var guide = document.createElement('span');guide.className = 'theme-canvas-alignment-guide is-' + entry.axis;
+            guide.setAttribute('aria-hidden', 'true');guide.style[entry.axis === 'x' ? 'left' : 'top'] = entry.value + '%';
+            stage.appendChild(guide);guides.push(guide);
+        });
+        var badge = document.createElement('span');badge.className = 'theme-canvas-spacing-feedback';
+        badge.setAttribute('aria-hidden', 'true');badge.textContent = 'X ' + next.x + '% · Y ' + next.y + '%';
+        stage.appendChild(badge);guides.push(badge);
+    }
+
     function placeHandles() {
         clearHandles();
         var slot = Array.from(current.values()).find(function (item) { return item.id === selected; });
-        if (!slot || !slot.assigned || slot.kind !== 'creator_cutout') return;
+        if (!slot || !slot.assigned || slot.locked || slot.kind !== 'creator_cutout') return;
         var layer = layers(slot.role, slot.index).find(function (item) { return !item.hidden; });
         if (!layer) return;
         var stage = layer.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
@@ -147,7 +161,8 @@
             if (!slot || typeof slot !== 'object' || !/^[a-z][a-z0-9_]{1,63}$/.test(String(slot.role || ''))
                 || !Number.isInteger(slot.index) || slot.index < 0 || slot.index > 7
                 || !['background', 'creator_cutout'].includes(slot.kind)
-                || typeof slot.assigned !== 'boolean' || typeof slot.previewOnly !== 'boolean') return;
+                || typeof slot.assigned !== 'boolean' || typeof slot.previewOnly !== 'boolean'
+                || typeof slot.locked !== 'boolean') return;
             slot.cutouts = event.data.cutouts === true;
             current.set(key(slot.role, slot.index), slot);
         });
@@ -158,7 +173,7 @@
         var handle = event.target instanceof Element ? event.target.closest('[data-theme-canvas-handle]') : null;
         if (!handle || event.button !== 0) return;
         var slot = Array.from(current.values()).find(function (item) { return item.id === selected; });
-        if (!slot || !slot.assigned || slot.kind !== 'creator_cutout' || !slot.responsive || !slot.responsive[device]) return;
+        if (!slot || !slot.assigned || slot.locked || slot.kind !== 'creator_cutout' || !slot.responsive || !slot.responsive[device]) return;
         var layer = layers(slot.role, slot.index).find(function (item) { return !item.hidden; });
         var stage = layer && layer.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
         if (!layer || !stage) return;
@@ -174,6 +189,16 @@
             else {
                 next.x = clamp(Number(base.x) + ((pointer.clientX - startX) / bounds.width) * 100, -100, 200);
                 next.y = clamp(Number(base.y) + ((pointer.clientY - startY) / bounds.height) * 100, -100, 200);
+                var snapped = [];
+                if (!pointer.altKey) [0, 25, 33, 50, 67, 75, 100].forEach(function (anchor) {
+                    if (Math.abs(next.x - anchor) <= 3 && !snapped.some(function (entry) { return entry.axis === 'x'; })) {
+                        next.x = anchor;snapped.push({ axis: 'x', value: anchor });
+                    }
+                    if (Math.abs(next.y - anchor) <= 3 && !snapped.some(function (entry) { return entry.axis === 'y'; })) {
+                        next.y = anchor;snapped.push({ axis: 'y', value: anchor });
+                    }
+                });
+                next.snapped = snapped;showGuides(stage, snapped, next);
             }
             slot.responsive[device] = next;apply();
         }
@@ -182,8 +207,10 @@
             move(pointer);document.removeEventListener('pointermove', move);document.removeEventListener('pointerup', finish);
             document.removeEventListener('pointercancel', finish);
             var next = slot.responsive[device];
+            clearGuides();
             window.parent.postMessage({ type: 'adult-core-theme-canvas-geometry', role: slot.role, index: slot.index,
-                device: device, mode: mode, x: next.x, y: next.y, scale: next.scale }, window.location.origin);
+                device: device, mode: mode, x: next.x, y: next.y, scale: next.scale,
+                snapped: Array.isArray(next.snapped) ? next.snapped.map(function (entry) { return entry.axis + ':' + entry.value; }) : [] }, window.location.origin);
         }
         document.addEventListener('pointermove', move);document.addEventListener('pointerup', finish);
         document.addEventListener('pointercancel', finish);

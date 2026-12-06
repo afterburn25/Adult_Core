@@ -19,6 +19,7 @@ final class ThemeCustomization
     private const GLOWS=['none','soft','strong'];
     private const OUTLINES=['none','light','dark','accent'];
     private const SOFT_FADES=['none','soft','strong'];
+    private const MAX_EDITOR_LABEL_BYTES=80;
 
     /** @return array{schema:string,theme_id:string,slots:array<string,list<array<string,mixed>>>} */
     public static function empty(string $themeId):array
@@ -108,7 +109,10 @@ final class ThemeCustomization
             self::assertExactKeys($source,['kind'],'empty theme customization source');
             return null;
         }
-        self::assertExactKeys($value,['effects','responsive','source'],'theme customization assignment');
+        $keys=array_keys($value);sort($keys,SORT_STRING);
+        if ($keys!==['effects','responsive','source']&&$keys!==['editor','effects','responsive','source']) {
+            throw new RuntimeException('Invalid theme customization assignment fields.');
+        }
         if ($source['kind']==='package') {
             self::assertExactKeys($source,['asset','kind'],'package theme customization source');
             $asset=$source['asset']??null;
@@ -156,11 +160,24 @@ final class ThemeCustomization
             ||!in_array($effects['soft_fade']??null,self::SOFT_FADES,true)) {
             throw new RuntimeException('Invalid theme customization effect values.');
         }
-        return ['source'=>$source,'responsive'=>$normalizedResponsive,'effects'=>[
+        $result=['source'=>$source,'responsive'=>$normalizedResponsive,'effects'=>[
             'opacity'=>$effects['opacity'],'brightness'=>$effects['brightness'],'contrast'=>$effects['contrast'],
             'shadow'=>$effects['shadow'],'glow'=>$effects['glow'],'outline'=>$effects['outline'],
             'soft_fade'=>$effects['soft_fade'],
         ]];
+        if (array_key_exists('editor',$value)) {
+            $editor=$value['editor'];
+            if (!is_array($editor)||array_is_list($editor)) throw new RuntimeException('Invalid theme customization editor metadata.');
+            self::assertExactKeys($editor,['label','locked'],'theme customization editor metadata');
+            $label=$editor['label']??null;$locked=$editor['locked']??null;
+            if (!is_string($label)||strlen($label)>self::MAX_EDITOR_LABEL_BYTES||str_contains($label,"\0")
+                ||preg_match('/[\x00-\x1F\x7F]/D',$label)===1||!is_bool($locked)) {
+                throw new RuntimeException('Invalid theme customization editor metadata values.');
+            }
+            $label=trim($label);
+            if ($label!==''||$locked) $result['editor']=['label'=>$label,'locked'=>$locked];
+        }
+        return $result;
     }
 
     /** @param array<string,mixed> $blueprint

@@ -44,15 +44,22 @@ try {
     $customization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>'neon-nights','slots'=>[
         'hero_cutout_primary'=>[globalAssignment($asset,$responsive)],
     ]];
+    $customization['slots']['hero_cutout_primary'][0]['editor']=['label'=>'Lead creator','locked'=>true];
     $repo=new ThemeCustomizations($pdo);
     $contendingRepo=new ThemeCustomizations($contender);
     $check($repo->save('neon-nights',$customization,0,$blueprint)===1,'first private draft saves');
+    $check(($repo->load('neon-nights',$blueprint)['customization']['slots']['hero_cutout_primary'][0]['editor']??null)
+        ===['label'=>'Lead creator','locked'=>true],
+        'private display label and editing lock persist through the MySQL/MariaDB draft JSON authority');
     $held=ThemeCustomizationMutex::acquire($pdo,'neon-nights');
     refuseGlobal(static fn()=>$contendingRepo->publish('neon-nights',1,$blueprint),
         'second-session publish must contend on shared database/theme mutex');
     $held->release();
     $repo->publish('neon-nights',1,$blueprint);
     $snapshot=$repo->load('neon-nights',$blueprint)['published'];
+    $check(($snapshot['customization']['slots']['hero_cutout_primary'][0]['editor']??null)
+        ===['label'=>'Lead creator','locked'=>true],
+        'editor metadata remains inert but byte-stable in the immutable publication snapshot');
     $held=ThemeCustomizationMutex::acquire($pdo,'neon-nights');
     refuseGlobal(static fn()=>$contendingRepo->unpublish('neon-nights',1),
         'second-session unpublish must contend on shared database/theme mutex');

@@ -246,10 +246,10 @@ $check(!str_contains($canvasScript,'innerHTML')&&!str_contains($canvasScript,'ev
     'canvas enhancement uses closed devices and layer kinds without executable string injection');
 $check(str_contains($script,"var assigned = sourceKind !== 'none'")
     &&str_contains($script,"action !== 'replace' && !assigned")
-    &&str_contains($script,"card.querySelector('[data-source-kind]').value === 'none') return")
+    &&str_contains($script,"card.querySelector('[data-source-kind]').value === 'none' || isLocked(card)")
     &&str_contains($canvasScript,'if (!slot.assigned)')
     &&str_contains($canvasScript,"layer.classList.add('is-canvas-preview-only')")
-    &&str_contains($canvasScript,'if (!slot || !slot.assigned || slot.kind !== \'creator_cutout\')'),
+    &&str_contains($canvasScript,"if (!slot || !slot.assigned || slot.locked || slot.kind !== 'creator_cutout')"),
     'theme-default backgrounds survive bridge state while demo cutouts remain visibly preview-only and non-editable');
 $check(substr_count($script,"[data-slot-assignment][data-slot-type=\"creator_cutout\"]")===2
     &&!str_contains($script,"groups.querySelector('[data-slot-type=\"creator_cutout\"]')"),
@@ -258,6 +258,21 @@ $check(str_contains($script,'function appendAssignment(role)')
     &&!str_contains($script,'add.click();')
     &&str_contains($script,"record(before, 'Duplicated as a new private list assignment."),
     'eligible list duplication is recorded as one atomic undo/redo action');
+$check(str_contains($controller,'data-inspector-label')&&str_contains($controller,'data-editor-locked')
+    &&str_contains($script,"card.getAttribute('data-slot-cardinality') !== 'list'")
+    &&str_contains($script,"action === 'lock'")&&str_contains($script,'isLocked(card)'),
+    'private labels, editing locks and signed-cardinality duplicate eligibility are wired to canonical controls');
+$check(str_contains($script,"layerPanel.addEventListener('dragstart'")
+    &&str_contains($script,"layerPanel.addEventListener('drop'")
+    &&str_contains($script,"other device layer orders were preserved")
+    &&str_contains($script,"shown' : 'hidden'"),
+    'layer panel drag reorder mutates only the active responsive layer and reports per-device visibility');
+$check(str_contains($canvasScript,'[0, 25, 33, 50, 67, 75, 100]')
+    &&str_contains($canvasScript,'!pointer.altKey')
+    &&str_contains($canvasScript,'theme-canvas-alignment-guide')
+    &&str_contains($canvasScript,'theme-canvas-spacing-feedback')
+    &&str_contains($script,"['x:0', 'x:25', 'x:33', 'x:50'"),
+    'canvas movement uses closed alignment anchors, visible spacing feedback and an Alt bypass');
 $check(str_contains($script,"Image source changed; transforms and effects were preserved.")
     &&str_contains($script,"Image bytes and background slots were not deleted."),
     'replacement/removal behavior is communicated in the editor');

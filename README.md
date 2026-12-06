@@ -26,6 +26,8 @@ Ephemeral CI now exercises the complete `1.3.0` to `1.3.1` apply, rollback, remo
 
 The Professional Theme Studio page picker now includes private read-only previews for the core Sign In shell and shared Global footer. Sign In is inert and contains no submit action, enabled password input, credential data, package CSS, artwork or cutouts. The footer uses the existing `GlobalVisualLayouts` draft authority and manager-only no-store Design Studio asset route; fixed 18+, privacy, terms, support and report-content links stay core-owned. The signed public theme role map is unchanged. Installed desktop/mobile screenshots are acceptance evidence only; real hosting, accessibility, independent security, signed distribution and all commercial gates remain open.
 
+The signed-slot Layers panel now supports real drag reorder of the active breakpoint's bounded layer value, explicit desktop/tablet/mobile visibility status, private display names and editing locks. Eligible list-role duplication is derived from signed Blueprint cardinality rather than display text. Canvas movement supplies fixed percentage snapping, visible alignment guides and spacing feedback, with Alt as a temporary bypass. These controls persist through the existing `ThemeCustomization` draft/history authority and participate in undo/redo; labels and locks are inert editor metadata, and locks are an accident-prevention control rather than authorization. No database migration, arbitrary HTML/CSS/code, rotation, crop masks or freeform effect language was added.
+
 ---
 
 ## Professional Theme core-version compatibility — beta.12 development
