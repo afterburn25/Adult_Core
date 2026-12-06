@@ -34,7 +34,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: adult-core-private-staging-1.0.0-beta.12-${{ github.event.pull_request.number || github.sha }}
+  # One fixed namespace serializes PR contract checks and owner dispatches.
+  # In particular, two successive main commits cannot both pass the beta.12
+  # release-identity check before either creates its draft.
+  group: adult-core-private-staging-1.0.0-beta.12
   cancel-in-progress: false
 
 jobs:
@@ -87,6 +90,26 @@ jobs:
           php-version: '8.3'
           extensions: openssl, zip
           coverage: none
+      - name: Refuse reused beta.12 release identity before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = '${{ inputs.exact_main_commit }}'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(cat VERSION)" = '1.0.0-beta.12'
+          release_prefix="v1.0.0-beta.12-private-staging-"
+          tag="${release_prefix}${GITHUB_SHA:0:12}"
+          releases="$RUNNER_TEMP/adult-core-beta12-release-tags-before-signing.txt"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$releases"
+          if grep -F -- "$release_prefix" "$releases" >/dev/null; then
+            echo 'A beta.12 release reservation already exists; refusing to materialize the signing key or build archives.' >&2
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo 'The commit-qualified staging tag ref already exists; refusing to materialize the signing key or build archives.' >&2
+            exit 1
+          fi
       - name: Require exact clean main and staging key
         env:
           ADULT_CORE_STAGING_PRIVATE_KEY: ${{ secrets.ADULT_CORE_STAGING_PRIVATE_KEY_PEM }}

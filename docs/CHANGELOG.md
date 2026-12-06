@@ -2,7 +2,7 @@
 
 - Advanced the exact current source, package compatibility authority, deterministic WEB-INSTALL/UPDATE names and signed documentation inventory to `1.0.0-beta.12` without modifying any preserved beta.1 through beta.11 artifact.
 - Added beta.12 release, installation and beta.11-to-beta.12 upgrade instructions that retain the ten-open-gate, unpublished-private-draft and no-production-authorization boundaries.
-- Made the owner-only workflow refuse a second beta.12 release reservation from any other commit before building or signing, in addition to its exact-tag nonreplacement guard.
+- Made one fixed beta.12 concurrency namespace serialize all owner dispatches and refuse a second beta.12 release reservation from any other commit before the signing key or archive build is reached; the workflow rechecks immediately before draft creation.
 
 ---
 
