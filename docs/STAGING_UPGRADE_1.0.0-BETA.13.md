@@ -1,0 +1,12 @@
+# Adult Core 1.0.0-beta.13 staging upgrade from beta.12
+
+Beta.12 is the preserved signed staging predecessor for this candidate. The signed runtime-only ZIP is derived from the exact beta.13 universal package and excludes the browser installer, customer configuration/storage, mutable packages, tests, workflows, general build/signing tools, documentation, top-level publisher theme source packs and private data. It includes only the established authenticated runtime allowlist. The beta.13 schema remains at m45; use the signed migration registry and existing maintenance/recovery protocol rather than copying source over a live site.
+
+Use only an isolated beta.12 clone with authenticated beta.12 and beta.13 release sets plus a separately verified encrypted backup. Stop serving and stop independent filesystem, database and Pro worker writers with host controls. Follow the documented lease, maintenance, staging, source-transition, migration-journal and recovery procedures; require VERSION-last activation; and verify exact installed source plus preserved configuration, storage and packages before reopening staging.
+
+After activation, verify existing administrators, members, content, moderation state, consent evidence, entitlements, private media, draft/published designs, signed package generations and backup archives are unchanged. Apply and verify migrations through m45, then exercise the six-theme marketplace, public theme pages, cutout replacement wizard, navigation, public membership name, public teasers and Gallery/Video catalogs. Confirm unsigned repository theme source is not treated as installed publisher-signed packages. Confirm Lite still requires no background daemon and Pro services restart only under the documented supervisor configuration.
+
+This staging package is not itself beta.12-to-beta.13 installed-upgrade acceptance. After the private draft exists, pin both releases' immutable numeric asset identities in a separate owner-gated installed-upgrade workflow, authenticate both release sets before executing package code, and retain disposable MySQL/MariaDB/HTTP/Chromium evidence. Real cPanel/VPS upgrade and rollback drills remain required.
+
+On any uncertain source, database, license, package, entitlement, media, worker or recovery state, keep the site closed and preserve evidence. This artifact is not a production updater and closes no commercial gate.
+

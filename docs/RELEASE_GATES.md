@@ -24,7 +24,7 @@ All six stable theme IDs now select distinct core-owned navigation, hero, card, 
 
 ## Gate 8 bounded public Professional Theme shell implemented; full acceptance absent — 2026-12-05
 
-Seven anonymous marketing pages plus legal/safety output consume signed page/layout identity, public-default environment art and only explicitly published exact-role local cutouts. Core-generated responsive placement, fixed effect presets, safety footer links and disposable installed browser evidence are implemented. Sign-in/member shells remain outside publisher rendering. Six distinct core component systems now exist, while dynamic content integrations, signed package distribution, accessibility/cross-browser review, independent security, beta.12 packaging and real Lite/Pro host evidence remain absent. Gate 8 and all ten commercial gates remain OPEN.
+Seven anonymous marketing pages plus legal/safety output consume signed page/layout identity, public-default environment art and only explicitly published exact-role local cutouts. Core-generated responsive placement, fixed effect presets, safety footer links and disposable installed browser evidence are implemented. Sign-in/member shells remain outside publisher rendering. Six distinct core component systems now exist, while dynamic content integrations, signed theme-package distribution, accessibility/cross-browser review, independent security, beta.13 staging packaging and real Lite/Pro host evidence remain absent. Gate 8 and all ten commercial gates remain OPEN.
 
 ---
 

@@ -9,7 +9,7 @@ use RuntimeException;
 
 final class ModuleCompatibility
 {
-    public const CORE_VERSION = '1.0.0-beta.12';
+    public const CORE_VERSION = '1.0.0-beta.13';
 
 
     /**
