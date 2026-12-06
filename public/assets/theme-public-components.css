@@ -135,3 +135,121 @@
     background: color-mix(in srgb, var(--pt-surface-strong) 88%, transparent);
     border-color: color-mix(in srgb, var(--pt-accent) 30%, transparent);
 }
+
+/* Closed page-specialization vocabulary. These components only wrap escaped
+   owner-published page text, public catalog/teaser snapshots, public tier
+   names, validated external navigation links and fixed core actions. */
+.theme-v2-component-gallery-collections .public-catalog,
+.theme-v2-component-video-feature .public-catalog,
+.theme-v2-component-video-collections .public-catalog,
+.theme-v2-component-update-journal .public-teaser-snapshot,
+.theme-v2-component-membership-comparison .public-membership-options {
+    margin: 0;
+    max-width: none;
+    width: 100%;
+}
+.theme-v2-component-video-feature .public-catalog-grid { grid-template-columns: minmax(0, 1fr); }
+.theme-v2-component-video-feature .public-catalog-card {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.25fr) minmax(240px, .75fr);
+    min-height: 290px;
+}
+.theme-v2-component-video-feature .public-catalog-card > img { height: 100%; }
+.theme-v2-component-biography > .theme-v2-section-content,
+.theme-v2-component-support-contact > .theme-v2-section-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(220px, .65fr);
+    gap: clamp(24px, 5vw, 68px);
+}
+.theme-biography-body,
+.theme-support-copy { min-width: 0; }
+.theme-biography-body > small,
+.theme-support-copy > small { color: var(--pt-accent); }
+.theme-social-links {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.theme-social-links a {
+    align-items: center;
+    background: color-mix(in srgb, var(--pt-surface-strong) 88%, transparent);
+    border: 1px solid var(--pt-edge);
+    border-radius: var(--pt-radius);
+    color: var(--pt-ink);
+    display: flex;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 12px 16px;
+    text-decoration: none;
+}
+.theme-social-empty { color: var(--pt-muted); }
+
+/* Six source-pack arrangements remain fixed enums, never publisher CSS. */
+.theme-v2-variant-luxury-rail .public-catalog-grid,
+.theme-v2-variant-gilded-row .public-catalog-grid { grid-template-columns: repeat(3, minmax(220px, 1fr)); }
+.theme-v2-variant-crimson-masonry .public-catalog-card:nth-child(even) { transform: translateY(18px); }
+.theme-v2-variant-neon-grid .public-catalog-card,
+.theme-v2-variant-glow-grid .public-catalog-card,
+.theme-v2-variant-neon-stage .public-catalog-card {
+    box-shadow: 0 0 34px color-mix(in srgb, var(--pt-accent) 22%, transparent);
+}
+.theme-v2-variant-polaroid-grid .public-catalog-card,
+.theme-v2-variant-polaroid-profile { transform: rotate(-.45deg); }
+.theme-v2-variant-polaroid-grid .public-catalog-card:nth-child(even) { transform: rotate(.55deg); }
+.theme-v2-variant-zine-wall .public-catalog-card,
+.theme-v2-variant-torn-grid .public-catalog-card,
+.theme-v2-variant-zine-feature .public-catalog-card { border-width: 2px; box-shadow: 8px 8px 0 var(--pt-accent); }
+.theme-v2-variant-cinema-reel .public-catalog-card,
+.theme-v2-variant-reel-grid .public-catalog-card,
+.theme-v2-variant-private-screening .public-catalog-card { border-block: 5px dotted color-mix(in srgb, var(--pt-accent) 48%, transparent); }
+.theme-v2-variant-red-screen .public-catalog-card,
+.theme-v2-variant-cinema-grid .public-catalog-card { border-inline-start: 5px solid var(--pt-accent); }
+.theme-v2-variant-diary-screen .public-catalog-card,
+.theme-v2-variant-soft-grid .public-catalog-card { border-radius: calc(var(--pt-radius) * 1.35); }
+.theme-v2-variant-editorial-portrait,
+.theme-v2-variant-editorial-journal,
+.theme-v2-variant-gilded-plans,
+.theme-v2-variant-concierge { border-block-width: 1px; border-radius: 0; }
+.theme-v2-variant-lounge-profile,
+.theme-v2-variant-crimson-feed,
+.theme-v2-variant-spotlight-plans,
+.theme-v2-variant-lounge-support { border-inline-start: 6px solid var(--pt-accent); }
+.theme-v2-variant-club-profile,
+.theme-v2-variant-neon-feed,
+.theme-v2-variant-neon-plans,
+.theme-v2-variant-neon-support { box-shadow: 0 0 48px color-mix(in srgb, var(--pt-accent) 19%, transparent); }
+.theme-v2-variant-polaroid-profile,
+.theme-v2-variant-diary-pages,
+.theme-v2-variant-ribbon-plans,
+.theme-v2-variant-personal-note { border-top: 7px solid var(--pt-accent-2); }
+.theme-v2-variant-zine-profile,
+.theme-v2-variant-zine-feed,
+.theme-v2-variant-poster-plans,
+.theme-v2-variant-zine-contact { clip-path: polygon(0 1%,100% 0,99% 98%,1% 100%); border-width: 2px; }
+.theme-v2-variant-cinema-profile,
+.theme-v2-variant-screening-log,
+.theme-v2-variant-ticket-plans,
+.theme-v2-variant-box-office { border-inline: 8px dotted color-mix(in srgb, var(--pt-accent) 45%, transparent); }
+.theme-v2-variant-minimal-links .theme-social-links a { border-width: 1px 0; border-radius: 0; }
+.theme-v2-variant-lounge-links .theme-social-links a { border-inline-start: 4px solid var(--pt-accent); }
+.theme-v2-variant-neon-links .theme-social-links a { box-shadow: inset 0 0 24px color-mix(in srgb, var(--pt-accent) 13%, transparent); }
+.theme-v2-variant-script-links .theme-social-links a { font-family: var(--pt-display); font-style: italic; }
+.theme-v2-variant-sticker-links .theme-social-links a { font-weight: 900; text-transform: uppercase; transform: rotate(-.35deg); }
+.theme-v2-variant-credits-links .theme-social-links a { letter-spacing: .08em; text-transform: uppercase; }
+
+@media (max-width: 900px) {
+    .theme-v2-component-video-feature .public-catalog-card,
+    .theme-v2-component-biography > .theme-v2-section-content,
+    .theme-v2-component-support-contact > .theme-v2-section-content { grid-template-columns: 1fr; }
+    .theme-v2-variant-luxury-rail .public-catalog-grid,
+    .theme-v2-variant-gilded-row .public-catalog-grid { grid-template-columns: repeat(2, minmax(190px, 1fr)); }
+}
+@media (max-width: 600px) {
+    .theme-v2-variant-luxury-rail .public-catalog-grid,
+    .theme-v2-variant-gilded-row .public-catalog-grid { grid-template-columns: 1fr; }
+    .theme-v2-variant-crimson-masonry .public-catalog-card:nth-child(even),
+    .theme-v2-variant-polaroid-grid .public-catalog-card,
+    .theme-v2-variant-polaroid-grid .public-catalog-card:nth-child(even),
+    .theme-v2-variant-polaroid-profile,
+    .theme-v2-variant-sticker-links .theme-social-links a { transform: none; }
+}

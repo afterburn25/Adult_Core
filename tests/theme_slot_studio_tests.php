@@ -96,7 +96,9 @@ $check(str_contains($controller,'in_array($pageId,PublicCatalogs::SECTIONS,true)
 $check(str_contains($controller,"data-core-editor-node=\"'.self::e(\$editorKind).'\"")
     &&str_contains($controller,"data-select-core-editor=\"'.self::e(\$editorKind).'\"")
     &&str_contains($controller,"data-core-editor-panel=\"'.self::e((string)\$coreEditorKind).'\"")
-    &&str_contains($controller,"\$component==='owner-content'")
+    &&str_contains($controller,"['owner-content','gallery-collections','video-collections']")
+    &&str_contains($controller,"['owner-content','update-journal']")
+    &&str_contains($controller,'in_array($component,$contextualComponents,true)')
     &&str_contains($controller,"in_array(\$editorKind,['public-teasers','public-catalogs'],true)"),
     'closed allowlisted core component nodes select only the matching catalog or teaser inspector');
 $check(str_contains($controller,'Open full Public teaser editor')===false

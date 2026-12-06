@@ -50,10 +50,10 @@ $themed=Layout::site('Membership','Owner-published body',[],'Fixture Site',false
     'public_membership_names'=>['Founders <Circle>','Night Pass'],
 ],false,'membership');
 $check(str_contains($themed,'data-theme-schema="v2"')
-    &&str_contains($themed,'theme-v2-component-owner-content')
+    &&str_contains($themed,'theme-v2-component-membership-comparison')
     &&substr_count($themed,'data-public-membership-options')===1
     &&str_contains($themed,'Founders &lt;Circle&gt;'),
-    'Blueprint v2 owner-content receives the same core-owned data component');
+    'Blueprint v2 comparison receives the same core-owned data component');
 $v1=$blueprint;$v1['schema']='adult-core-theme-blueprint-v1';
 foreach($v1['pages'] as &$v1Page){unset($v1Page['profile'],$v1Page['sections']);}unset($v1Page);
 $v1Presentation=ThemePublicPresentation::compose(themeGenerationFixture('midnight-luxury',$v1),'membership',null,static fn(int $id):bool=>false);

@@ -86,7 +86,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && $metadata == array_intersect_key($catalog, array_flip([
             'description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features',
         ]))
-        && $manifest['version'] === '1.3.0'
+        && $manifest['version'] === '1.4.0'
         && $manifest['required_capabilities'] === ['fileinfo', 'image_normalization']
         && ($manifest['theme_blueprint']['schema'] ?? null) === ThemeBlueprintV2::DECLARATION_SCHEMA
         && ($manifest['theme_blueprint']['asset_mode'] ?? null) === 'packaged'
@@ -170,7 +170,7 @@ $check($progress['total'] === 4 && $progress['replaced'] === 1 && $progress['dem
     'creator onboarding distinguishes preview-only demo art, empty slots and uploaded replacements');
 
 $market = ProfessionalThemeCatalog::marketplace([
-    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.3.0', 'enabled' => true, 'blocked' => []],
+    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.4.0', 'enabled' => true, 'blocked' => []],
     ['id' => 'red-velvet', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.0.0', 'enabled' => false, 'blocked' => ['Edition mismatch']],
     ['id' => 'unrelated', 'type' => 'module', 'enabled' => true, 'blocked' => []],
 ], 'lite');
@@ -179,7 +179,7 @@ $check($states['neon-nights'] === 'active' && $states['red-velvet'] === 'attenti
     && $states['monochrome'] === 'available', 'marketplace derives state from verified package inventory only');
 $publisherMismatch=ProfessionalThemeCatalog::marketplace([[
     'id'=>'neon-nights','type'=>'theme','publisher'=>'other-trusted-studio',
-    'version'=>'1.3.0','enabled'=>true,'blocked'=>[],
+    'version'=>'1.4.0','enabled'=>true,'blocked'=>[],
 ]],'lite');
 $publisherMismatchStates=array_column($publisherMismatch,'state','id');
 $check(($publisherMismatchStates['neon-nights']??null)==='attention'

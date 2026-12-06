@@ -68,7 +68,7 @@ Public membership presentation is an explicit manager-published m43 snapshot of 
 
 ## Current beta.12 six Theme Blueprint v2 publisher-source boundary — 2026-12-05
 
-The six stable Professional Theme source directories declare version `1.3.0` v2 compositions with independent people-free environment/overlay assets and the original transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
+The six stable Professional Theme source directories declare version `1.4.0` v2 compositions with independent people-free environment/overlay assets and the original transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
 
 ---
 
@@ -745,6 +745,6 @@ Optional `theme_catalog.previews` may name only desktop, tablet, mobile and back
 
 ## Current beta.12 separated artwork provenance boundary — 2026-12-05
 
-Version `1.3.0` source packs must keep hero/section/gallery/membership environments, transparent theme decoration, transparent lighting and demo creator cutouts as independent signed files. Preserve exact image coverage in `assets/provenance.json`, output/source SHA-256, bounded generation metadata, transformation allowlist, and the people-free/cutout/demo invariants during both archive admission and every installed-generation recheck. Provenance is authenticated publisher self-declaration only: keep current packs `publisher_review_required` with `commercial_approval=false` until external rights review, authorized offline signing, installed screenshots and real-host acceptance complete. Never treat generated prompts, repository inclusion or a valid provenance record as a license, public-release authority or commercial gate closure.
+Version `1.4.0` source packs must keep hero/section/gallery/membership environments, transparent theme decoration, transparent lighting and demo creator cutouts as independent signed files. Preserve exact image coverage in `assets/provenance.json`, output/source SHA-256, bounded generation metadata, transformation allowlist, and the people-free/cutout/demo invariants during both archive admission and every installed-generation recheck. Provenance is authenticated publisher self-declaration only: keep current packs `publisher_review_required` with `commercial_approval=false` until external rights review, authorized offline signing, installed screenshots and real-host acceptance complete. Never treat generated prompts, repository inclusion or a valid provenance record as a license, public-release authority or commercial gate closure.
 
 ---

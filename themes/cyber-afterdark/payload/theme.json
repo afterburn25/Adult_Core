@@ -100,26 +100,32 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "cards",
-                    "asset_key": null,
-                    "text_tokens": [
-                        "content_heading",
-                        "page_body"
-                    ],
-                    "actions": []
-                },
-                {
-                    "id": "highlights",
-                    "component": "highlights",
-                    "variant": "rail",
+                    "id": "collections",
+                    "component": "gallery-collections",
+                    "variant": "cinema-reel",
                     "asset_key": "gallery_preview_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "published_highlights"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": [
+                        "galleries",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "access",
+                    "component": "callout",
+                    "variant": "ticket",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "safety_summary"
+                    ],
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
                 }
             ],
             "slots": [
@@ -153,26 +159,32 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "cards",
-                    "asset_key": null,
-                    "text_tokens": [
-                        "content_heading",
-                        "page_body"
-                    ],
-                    "actions": []
-                },
-                {
-                    "id": "highlights",
-                    "component": "highlights",
-                    "variant": "rail",
+                    "id": "featured",
+                    "component": "video-feature",
+                    "variant": "private-screening",
                     "asset_key": "section_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "published_highlights"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": [
+                        "videos",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "collections",
+                    "component": "video-collections",
+                    "variant": "reel-grid",
+                    "asset_key": "section_backgrounds",
+                    "text_tokens": [
+                        "content_heading",
+                        "published_catalog"
+                    ],
+                    "actions": [
+                        "videos",
+                        "signin"
+                    ]
                 }
             ],
             "slots": [
@@ -206,15 +218,32 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "editorial",
+                    "id": "biography",
+                    "component": "biography",
+                    "variant": "cinema-profile",
                     "asset_key": null,
                     "text_tokens": [
                         "content_heading",
-                        "page_body"
+                        "page_body",
+                        "site_name"
                     ],
-                    "actions": []
+                    "actions": [
+                        "join"
+                    ]
+                },
+                {
+                    "id": "connect",
+                    "component": "social-links",
+                    "variant": "credits-links",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "published_social_links"
+                    ],
+                    "actions": [
+                        "updates",
+                        "contact"
+                    ]
                 }
             ],
             "slots": [
@@ -248,26 +277,33 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "timeline",
-                    "asset_key": null,
-                    "text_tokens": [
-                        "content_heading",
-                        "page_body"
-                    ],
-                    "actions": []
-                },
-                {
-                    "id": "highlights",
-                    "component": "highlights",
-                    "variant": "rail",
+                    "id": "journal",
+                    "component": "update-journal",
+                    "variant": "screening-log",
                     "asset_key": "section_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "published_highlights"
+                        "published_updates"
                     ],
-                    "actions": []
+                    "actions": [
+                        "updates",
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "access",
+                    "component": "callout",
+                    "variant": "ticket",
+                    "asset_key": "callout_cutout",
+                    "text_tokens": [
+                        "content_heading",
+                        "safety_summary",
+                        "site_name"
+                    ],
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
                 }
             ],
             "slots": [
@@ -301,21 +337,24 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "cards",
-                    "asset_key": null,
+                    "id": "comparison",
+                    "component": "membership-comparison",
+                    "variant": "ticket-plans",
+                    "asset_key": "membership_banner_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "page_body"
+                        "published_membership"
                     ],
-                    "actions": []
+                    "actions": [
+                        "join",
+                        "signin"
+                    ]
                 },
                 {
                     "id": "access",
                     "component": "callout",
                     "variant": "ticket",
-                    "asset_key": "membership_banner_backgrounds",
+                    "asset_key": null,
                     "text_tokens": [
                         "content_heading",
                         "safety_summary",
@@ -358,30 +397,34 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "panel",
+                    "id": "support",
+                    "component": "support-contact",
+                    "variant": "box-office",
                     "asset_key": null,
                     "text_tokens": [
                         "content_heading",
-                        "page_body"
-                    ],
-                    "actions": []
-                },
-                {
-                    "id": "access",
-                    "component": "callout",
-                    "variant": "ticket",
-                    "asset_key": "footer_background_optional",
-                    "text_tokens": [
-                        "content_heading",
+                        "page_body",
                         "safety_summary",
                         "site_name"
                     ],
                     "actions": [
                         "report",
                         "support",
-                        "contact"
+                        "signin"
+                    ]
+                },
+                {
+                    "id": "connect",
+                    "component": "social-links",
+                    "variant": "credits-links",
+                    "asset_key": null,
+                    "text_tokens": [
+                        "content_heading",
+                        "published_social_links"
+                    ],
+                    "actions": [
+                        "about",
+                        "updates"
                     ]
                 },
                 {
@@ -393,9 +436,9 @@
                         "safety_summary"
                     ],
                     "actions": [
+                        "report",
                         "privacy",
-                        "terms",
-                        "support"
+                        "terms"
                     ]
                 }
             ],

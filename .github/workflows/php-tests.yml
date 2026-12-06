@@ -64,6 +64,8 @@ jobs:
         run: php tests/theme_public_presentation_tests.php
       - name: Signed Theme Blueprint v2 component and compatibility boundaries
         run: php tests/theme_blueprint_v2_tests.php
+      - name: Professional theme page specialization boundaries
+        run: php tests/theme_page_specialization_tests.php
       - name: Visual add-on configuration workspace tests
         run: php tests/package_configuration_ui_tests.php
       - name: Synthetic Pro WebAssembly worker isolation tests

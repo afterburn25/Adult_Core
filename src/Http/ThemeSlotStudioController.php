@@ -940,11 +940,19 @@ final class ThemeSlotStudioController
                 if (is_string($role)&&ThemePackageBlueprint::slotDefinition($role)!==null) {$roles[]=$role;$used[$role]=true;}
                 $link=match($component){
                     'owner-content'=>$this->componentEditorLink($pageId),
+                    'gallery-collections','video-collections'=>'/admin/public-catalogs',
+                    'video-feature'=>'/admin/public-catalogs?section=videos',
+                    'update-journal'=>'/admin/public-teasers',
+                    'membership-comparison'=>'/admin/tiers',
+                    'social-links'=>'/admin/design?navigation=1',
                     'highlights'=>in_array($pageId,PublicCatalogs::SECTIONS,true)?'/admin/public-catalogs'
                         :($pageId==='updates'?'/admin/public-teasers':'/admin/design#visual-layout'),
                     default=>$pageLink,
                 };
-                $contextual=$contextualEditor!==null&&$component==='owner-content'
+                $contextualComponents=$contextualEditor==='public-catalogs'
+                    ?['owner-content','gallery-collections','video-collections']
+                    :['owner-content','update-journal'];
+                $contextual=$contextualEditor!==null&&in_array($component,$contextualComponents,true)
                     &&$link===$this->coreEditorLink($contextualEditor);
                 $html.=$this->componentLayer(self::label($component).' · '.self::label($id),
                     $contextual?'Core-owned public component':'Read-only signed v2 component',$link,$roles,

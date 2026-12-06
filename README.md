@@ -1,3 +1,11 @@
+## Professional Theme page specialization — beta.12 development
+
+All six Professional Theme source packs now use version `1.4.0` and distinct closed Blueprint v2 arrangements for Galleries, Videos, About, Updates, Membership and Contact. The new core-owned components render only the already published Public Catalog, Public Teaser, tier-name and validated external-navigation projections plus escaped CMS body copy. Featured video is a public catalog shell, never a player or private-media URL; membership renders published names without prices or entitlement claims. Packages still cannot supply HTML, code, routes, copy, prices, media URLs or arbitrary CSS.
+
+The source packs remain unsigned, `publisher_review_required`, `commercial_approval=false`, and demo cutouts remain `public_default=false`. This increment does not authorize artwork, create production signatures, package beta.12, prove real hosting or close a commercial gate.
+
+---
+
 ## Contextual Public Teaser editing in Design Studio — beta.12 development
 
 The Professional Theme Studio now mirrors each installed public content authority: Galleries and Videos expose the existing core-owned m45 Public Catalog forms, while Updates exposes the existing m44 Public Teaser forms. Every save, publish and remove still posts to its unchanged owning controller. Private draft saves leave the public route and Studio canvas byte-identical; explicit typed publication or removal updates the returned canvas. Return navigation is limited to the validated theme/section Studio route, each full editor remains the no-JavaScript fallback, and theme packages receive no copy fields, persistence, CSS or markup authority. See [Explicit public catalogs](docs/PUBLIC_CATALOG_SNAPSHOTS.md), [Explicit public teaser snapshots](docs/PUBLIC_TEASER_SNAPSHOTS.md) and [Design Studio](docs/DESIGN_STUDIO.md).
@@ -18,7 +26,7 @@ An existing reserved-ID package from another trusted publisher is quarantined ra
 
 Theme installation, update, rollback, recovery, removal and compatible reinstall now share one package-lock-then-theme-customization-mutex order. Private Design Studio draft, restore, publication, unpublication and final creator-wizard save operations verify the exact installed signed generation only after both locks are held, then use an explicitly guarded already-held-mutex repository API. A removed theme keeps its site-local draft, publication snapshot and history; an incompatible same-ID reinstall is refused before package publication, while a compatible reinstall preserves those rows exactly.
 
-Ephemeral CI now exercises the complete `1.3.0` to `1.3.1` apply, rollback, removal and reinstall lifecycle for all six exact source packs on Lite and Pro. This does not create a production signature, approve artwork, grant premium entitlement, certify real hosting or close any commercial gate.
+Ephemeral CI now exercises the complete `1.4.0` to `1.4.1` apply, rollback, removal and reinstall lifecycle for all six exact source packs on Lite and Pro. This does not create a production signature, approve artwork, grant premium entitlement, certify real hosting or close any commercial gate.
 
 ---
 
@@ -70,7 +78,7 @@ This Lite-safe slice uses request-time MySQL/MariaDB only. Installed CI is not r
 
 ## Signed Theme Blueprint v2 — beta.12 development
 
-Professional Theme packages may now opt into a backward-compatible, signed data-only `adult-core-theme-blueprint-v2` document. It adds closed per-page profiles and bounded arrangements of core-owned hero, owner-content, highlights, callout and safety-link components for Home, Galleries, Videos, About, Updates, Membership, Contact and public legal/safety aliases. V2 may also declare fixed optional lists for decorative, lighting, texture, decoration and section-transition artwork; gallery placeholders and membership banners retain their existing dedicated roles. These remain independently layered signed local images rather than flattened scenes. Packages still cannot provide PHP, JavaScript, HTML, arbitrary CSS, remote URLs, private media URLs or prices; protected sign-in/member pages remain sectionless core shells. Version 1 packages remain valid and unchanged. See `docs/THEME_ARTWORK_TOPOLOGY.md`.
+Professional Theme packages may now opt into a backward-compatible, signed data-only `adult-core-theme-blueprint-v2` document. It adds closed per-page profiles and bounded arrangements of shared core sections plus page-specific Gallery, Video, Biography/Social, Update, Membership and Support components for public pages and legal/safety aliases. V2 may also declare fixed optional lists for decorative, lighting, texture, decoration and section-transition artwork; gallery placeholders and membership banners retain their existing dedicated roles. These remain independently layered signed local images rather than flattened scenes. Packages still cannot provide PHP, JavaScript, HTML, arbitrary CSS, remote URLs, private media URLs or prices; protected sign-in/member pages remain sectionless core shells. Version 1 packages remain valid and unchanged. See `docs/THEME_ARTWORK_TOPOLOGY.md`.
 
 The installed acceptance fixture signs and installs Theme Blueprint v2 packages, rejects a correctly signed package containing an unknown component, renders v2 at desktop/tablet/mobile widths, and retains installed v1 regression coverage. The six repository publisher source packs now declare distinct v2 page compositions while preserving their exact separated artwork bytes. They remain unsigned publisher inputs until an authorized offline signer creates the independently distributed ZIPs; this is not real-host acceptance or a release. Demo creator cutouts remain preview-only and all ten commercial gates remain open. See [Theme Blueprint v2](docs/THEME_BLUEPRINT_V2.md).
 
@@ -721,6 +729,6 @@ This is an installed administrator workflow over the accepted bounded public-pre
 
 ## Separated Professional Theme artwork — beta.12 development
 
-All six unsigned publisher-source themes now advance to version `1.3.0` with separate people-free section, gallery and membership WebP environments plus transparent decoration and lighting layers. The original transparent demo creator cutout remains independently removable and replaceable. Signed-package admission and every installed-generation recheck validate exact image coverage and SHA-256 bindings through [`docs/THEME_ASSET_PROVENANCE.md`](docs/THEME_ASSET_PROVENANCE.md).
+All six unsigned publisher-source themes now use version `1.4.0` with separate people-free section, gallery and membership WebP environments plus transparent decoration and lighting layers. The original transparent demo creator cutout remains independently removable and replaceable. Signed-package admission and every installed-generation recheck validate exact image coverage and SHA-256 bindings through [`docs/THEME_ASSET_PROVENANCE.md`](docs/THEME_ASSET_PROVENANCE.md).
 
 Every included asset is deliberately marked `publisher_review_required`; provenance authenticates the publisher statement but is not a license grant or independent rights review. No publisher-signed theme ZIP, beta.12 installer/upgrade package, installed screenshot set or real cPanel/VPS acceptance exists from this source increment. All commercial gates remain open.
