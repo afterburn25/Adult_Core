@@ -603,6 +603,21 @@ def exercise_packages(root, port, opener, req, ensure):
                 fields[f'asset_id[{index}]'] = asset if index == 0 else ''
             return fields
 
+        def catalog_fields_from_items(section, revision, items):
+            fields = {'csrf': csrf, 'action': 'save', 'section': section,
+                      'revision': str(revision)}
+            for index in range(48):
+                item = items[index] if index < len(items) else {}
+                asset_id = item.get('preview_asset_id')
+                fields[f'key[{index}]'] = str(item.get('key', ''))
+                fields[f'title[{index}]'] = str(item.get('title', ''))
+                fields[f'category[{index}]'] = str(item.get('category', ''))
+                fields[f'description[{index}]'] = str(item.get('description', ''))
+                fields[f'locked[{index}]'] = 'locked' if item.get('locked') is True else 'public'
+                fields[f'entry_action[{index}]'] = str(item.get('entry_action', 'none'))
+                fields[f'asset_id[{index}]'] = str(asset_id) if isinstance(asset_id, int) else ''
+            return fields
+
         code, catalog_admin = req('/admin/public-catalogs?section=galleries')
         ensure('Installed public catalog editor is private and exposes both explicit sections',
                code == 200 and 'Public catalogs' in catalog_admin
@@ -2099,6 +2114,37 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'data-public-catalog-empty' in catalog_public_unpublished
                and 'Featured Gallery Public Preview' not in catalog_canvas_unpublished
                and 'Featured Gallery Public Preview' not in catalog_public_unpublished)
+        original_catalog_published = json.loads(catalog_before['published_json'])
+        original_catalog_draft = json.loads(catalog_before['draft_json'])
+        restore_published_fields = catalog_fields_from_items(
+            'galleries', unpublished_contextual_catalog['revision'], original_catalog_published)
+        code, _, _ = post_with_location('/admin/public-catalogs', restore_published_fields)
+        restore_published_draft = public_catalog_state('galleries')
+        ensure('Contextual catalog proof restores the retained public entries through the typed draft authority',
+               code == 303
+               and restore_published_draft['draft_json'] == catalog_before['published_json']
+               and restore_published_draft['published_json'] is None)
+        code, _, _ = post_with_location('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'publish', 'section': 'galleries',
+            'revision': str(restore_published_draft['revision']),
+            'confirmation': 'PUBLISH PUBLIC CATALOG'})
+        restored_catalog_publication = public_catalog_state('galleries')
+        ensure('Contextual catalog proof republishes the exact retained public snapshot',
+               code == 303
+               and restored_catalog_publication['published_json'] == catalog_before['published_json'])
+        restore_draft_fields = catalog_fields_from_items(
+            'galleries', restored_catalog_publication['revision'], original_catalog_draft)
+        code, _, _ = post_with_location('/admin/public-catalogs', restore_draft_fields)
+        restored_catalog = public_catalog_state('galleries')
+        code, catalog_canvas_restored = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=galleries')
+        public_code, catalog_public_restored = req('/p/galleries')
+        ensure('Contextual catalog proof restores exact draft/public JSON and installed rendered surfaces',
+               code == 200 and public_code == 200
+               and restored_catalog['draft_json'] == catalog_before['draft_json']
+               and restored_catalog['published_json'] == catalog_before['published_json']
+               and catalog_canvas_restored == catalog_canvas_before
+               and catalog_public_restored == catalog_public_before)
         code, galleries_form = req('/admin/page?id=' + galleries_page_id)
         galleries_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', galleries_form)
         ensure('Contextual catalog proof reloads Galleries after public acceptance',

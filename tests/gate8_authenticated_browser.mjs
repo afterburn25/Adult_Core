@@ -195,7 +195,7 @@ try {
                             &&form.querySelector('[name=return_context]')?.value==='theme-studio'
                             &&form.querySelector('[name=theme_id]')?.value===${JSON.stringify(input.theme)}),
                         fallback:panel?.querySelector('a[href="${endpoint}?section=${page}"]')?.getAttribute('href')||'',
-                        framed:[...document.querySelectorAll('iframe')].some(item=>(item.getAttribute('src')||'').startsWith(endpoint)),
+                        framed:[...document.querySelectorAll('iframe')].some(item=>(item.getAttribute('src')||'').startsWith(${JSON.stringify(endpoint)})),
                         snapshot:!!doc?.querySelector(${JSON.stringify(page==='updates'?'[data-public-teaser-snapshot="updates"]':'[data-public-catalog="'+page+'"]')}),
                         package:doc?.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)})||false,
                         family:doc?.body.classList.contains(${JSON.stringify('theme-family-'+input.family)})||false,

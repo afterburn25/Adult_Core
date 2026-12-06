@@ -938,7 +938,8 @@ final class ThemeSlotStudioController
                 if (is_string($role)&&ThemePackageBlueprint::slotDefinition($role)!==null) {$roles[]=$role;$used[$role]=true;}
                 $link=match($component){
                     'owner-content'=>$this->componentEditorLink($pageId),
-                    'highlights'=>$this->componentEditorLink($pageId),
+                    'highlights'=>in_array($pageId,PublicCatalogs::SECTIONS,true)?'/admin/public-catalogs'
+                        :($pageId==='updates'?'/admin/public-teasers':'/admin/design#visual-layout'),
                     default=>$pageLink,
                 };
                 $contextual=$contextualEditor!==null&&$component==='owner-content'
