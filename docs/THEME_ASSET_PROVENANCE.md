@@ -6,7 +6,7 @@ The record binds every packaged PNG, JPEG and WebP image exactly once to:
 
 - its package-relative path and SHA-256 digest;
 - its source artifact identifier and source SHA-256 digest;
-- a repository-baseline or OpenAI image-generation source type;
+- a repository-baseline, deterministic repository-composite or OpenAI image-generation source type;
 - generation date, built-in generation mode and retained prompt when generated;
 - an allowlisted conversion recipe;
 - people-free, creator-cutout and demo flags; and
@@ -39,6 +39,10 @@ Each version 1.4.0 source pack contains separate exact-byte assets for:
 - membership environment;
 - transparent theme decoration;
 - transparent lighting/glow overlay; and
-- transparent demo creator cutout.
+- transparent demo creator cutout;
+- desktop, tablet and mobile private demo preview composites; and
+- a people-free backgrounds-only preview.
 
 The new opaque environments use `ffmpeg-libwebp-q84`. Transparent decorations and lighting use `ffmpeg-libwebp-q82-alpha`. The original generated PNGs remain outside the repository as source artifacts; only the bounded WebP derivatives are included in the publisher source packs. This keeps each complete payload under the 8 MiB signed-package upload limit while preserving independent responsive layers.
+
+Preview records use `repository_composite` plus `ffmpeg-theme-preview-v1`. Their `source_sha256` binds the documented v1 recipe identity, dimensions, layout parameters and exact retained input hashes; the output SHA-256 separately binds the delivered bytes. Creator-bearing variants must be `demo=true`, `people_free=false`, and remain reachable only through manager-authenticated no-store routes. `backgrounds-only.webp` must be `demo=false` and `people_free=true`. None of these records changes the package-wide approval state.

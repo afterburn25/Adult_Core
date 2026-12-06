@@ -4,6 +4,12 @@ Professional Theme packages may select only closed core-owned page components an
 
 Legacy `owner-content` remains accepted for backward compatibility. The six current `1.4.0` source packs use distinct specialized arrangements. Their artwork/provenance and default-private demo-cutout boundaries are unchanged, so the version advancement is not commercial approval or release authority.
 
+## Decision: preview bitmaps are signed evidence, never theme authority — 2026-12-06
+
+The six Professional Theme source packs may bind four fixed raster review variants in `theme_catalog.previews`. Creator-bearing desktop/tablet/mobile images are private demo composites; the backgrounds-only image is people-free. All are derived only from retained package art, classified as `repository_composite`, SHA-256-bound in manifest/provenance and decoded under the same still-image policy as other theme imagery. They remain presentation evidence: only fixed authenticated no-store routes can serve them, and they cannot install, activate, purchase, publish, grant entitlement or supply markup/CSS.
+
+The source packs advance to v1.4.0 because their exact payload inventory changes. Production publisher signing and commercial approval remain deliberately external; repository tests use ephemeral keys only.
+
 ---
 
 ## Decision: Design Studio mirrors the route's canonical public authority — 2026-12-05

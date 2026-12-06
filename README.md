@@ -4,6 +4,12 @@ All six Professional Theme source packs now use version `1.4.0` and distinct clo
 
 The source packs remain unsigned, `publisher_review_required`, `commercial_approval=false`, and demo cutouts remain `public_default=false`. This increment does not authorize artwork, create production signatures, package beta.12, prove real hosting or close a commercial gate.
 
+## Professional Theme package preview sets — beta.12 development
+
+All six unsigned publisher source packs now carry four exact local WebP review bitmaps: desktop, tablet, mobile and a people-free backgrounds-only composition. The first three use only the existing non-explicit demo cutout and approved repository environment art; every image is SHA-256-bound in signed catalog metadata and provenance, decoded during package admission and freshly rechecked before authenticated private no-store delivery. The package manager exposes direct fixed-variant review links without adding install, activation, purchase or publication authority.
+
+The packs use `1.4.0`, remain `publisher_review_required` with `commercial_approval=false`, and are exercised only with disposable test keys. Authorized publisher signing, independent artwork approval, real-host review and all commercial gates remain open.
+
 ---
 
 ## Contextual Public Teaser editing in Design Studio — beta.12 development
@@ -50,7 +56,7 @@ This repairs local package eligibility only. The six source directories remain u
 
 An optional signed Professional Theme generation may declare exactly four local catalog previews: desktop, tablet, mobile and backgrounds-only. Every reference repeats the exact signed file digest, is decoded under the inert theme-image policy during admission and each installed-generation recheck, and is delivered only to an authenticated package manager with private no-store headers. The marketplace uses responsive `<picture>` selection and an accessible backgrounds-only inspection link; packages cannot provide a URL, HTML, script, arbitrary path, purchase state or activation action.
 
-The six checked-in theme directories remain unsigned publisher source inputs and intentionally do not gain preview bytes in this increment. Authorized publisher signing, final licensed art, staging archives, real Lite/Pro hosting, accessibility/security acceptance and every commercial gate remain open.
+The six checked-in theme directories now carry exact preview bytes under `assets/previews/`; they remain unsigned, commercially unapproved publisher source inputs. Authorized publisher signing, final rights approval, staging archives, real Lite/Pro hosting, accessibility/security acceptance and every commercial gate remain open.
 
 ---
 
@@ -729,6 +735,6 @@ This is an installed administrator workflow over the accepted bounded public-pre
 
 ## Separated Professional Theme artwork — beta.12 development
 
-All six unsigned publisher-source themes now use version `1.4.0` with separate people-free section, gallery and membership WebP environments plus transparent decoration and lighting layers. The original transparent demo creator cutout remains independently removable and replaceable. Signed-package admission and every installed-generation recheck validate exact image coverage and SHA-256 bindings through [`docs/THEME_ASSET_PROVENANCE.md`](docs/THEME_ASSET_PROVENANCE.md).
+All six unsigned publisher-source themes introduced their separated people-free section, gallery and membership WebP environments plus transparent decoration and lighting layers in version `1.3.0`; version `1.4.0` adds the four exact review bitmaps without flattening those runtime layers. The original transparent demo creator cutout remains independently removable and replaceable. Signed-package admission and every installed-generation recheck validate exact image coverage and SHA-256 bindings through [`docs/THEME_ASSET_PROVENANCE.md`](docs/THEME_ASSET_PROVENANCE.md).
 
 Every included asset is deliberately marked `publisher_review_required`; provenance authenticates the publisher statement but is not a license grant or independent rights review. No publisher-signed theme ZIP, beta.12 installer/upgrade package, installed screenshot set or real cPanel/VPS acceptance exists from this source increment. All commercial gates remain open.

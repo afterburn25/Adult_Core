@@ -50,6 +50,7 @@ $expectedArtwork = [
 ];
 $digests = [];
 $compositionDigests = [];
+$previewDigests = [];
 $payloadFiles = static function (string $directory): array {
     $files = [];
     $prefix = str_replace('\\', '/', (string) realpath($directory)) . '/';
@@ -83,7 +84,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && $manifest['version'] === $catalog['version']
         && $manifest['minimum_core_version'] === $catalog['minimum_core_version']
         && $manifest['editions'] === $catalog['editions']
-        && $metadata == array_intersect_key($catalog, array_flip([
+        && array_diff_key($metadata,['previews'=>true]) == array_intersect_key($catalog, array_flip([
             'description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features',
         ]))
         && $manifest['version'] === '1.4.0'
@@ -96,8 +97,25 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && array_column($blueprint['slots'], 'role') === [
             ...array_keys(ThemePackageBlueprint::REQUIRED_SLOTS), 'theme_decorations', 'lighting_overlays',
         ]
-        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 7,
+        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 11,
         $id . ' source manifest and data-only blueprint match the strict catalog contract');
+    $previewDimensions=[
+        'desktop'=>[640,400], 'tablet'=>[420,524],
+        'mobile'=>[300,650], 'backgrounds_only'=>[640,400],
+    ];
+    $previewReferences=$metadata['previews']??null;
+    $previewSetValid=is_array($previewReferences)&&array_keys($previewReferences)===array_keys($previewDimensions);
+    foreach($previewDimensions as $variant=>$dimensions){
+        $reference=is_array($previewReferences)?($previewReferences[$variant]??null):null;
+        $bytes=is_array($reference)?($files[$reference['path']??'']??null):null;
+        if(!is_string($bytes)){$previewSetValid=false;continue;}
+        $image=ThemeImagePolicy::inspect($bytes,'background',(string)$reference['path']);
+        $previewSetValid=$previewSetValid&&$image['width']===$dimensions[0]
+            &&$image['height']===$dimensions[1]
+            &&hash_equals($image['sha256'],(string)$reference['sha256']);
+        $previewDigests[]=$image['sha256'];
+    }
+    $check($previewSetValid,$id.' binds exact decoded desktop, tablet, mobile and backgrounds-only previews');
     $publicAssets = ThemePackageBlueprint::assetCatalog($blueprint);
     $previewAssets = ThemePackageBlueprint::assetCatalog($blueprint, true);
     $check(hash_equals($expectedArtwork[$id][0], hash('sha256', $background))
@@ -149,6 +167,8 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
 $check(count(array_unique($digests)) === 6, 'all six CSS directions are genuinely distinct');
 $check(count(array_unique($compositionDigests)) === 6,
     'all six signed v2 page-composition identities are genuinely distinct');
+$check(count($previewDigests)===24&&count(array_unique($previewDigests))===24,
+    'all six source packs carry four distinct exact preview bitmaps');
 $check(count(ThemePackageBlueprint::REQUIRED_PAGES) === 10
     && count(ThemePackageBlueprint::REQUIRED_SLOTS) === 11,
     'blueprint contract pins the complete page and union image-slot vocabularies');
@@ -214,6 +234,7 @@ $check(str_contains($verifiedHtml, '/admin/theme-preview-image/desktop?id=midnig
     && str_contains($verifiedHtml, '/admin/theme-preview-image/tablet?id=midnight-luxury')
     && str_contains($verifiedHtml, '/admin/theme-preview-image/mobile?id=midnight-luxury')
     && str_contains($verifiedHtml, '/admin/theme-preview-image/backgrounds-only?id=midnight-luxury')
+    && substr_count($verifiedHtml, 'class="theme-market-preview-links"') === 1
     && str_contains($verifiedHtml, 'Responsive installed preview of Midnight Temptation'),
     'verified marketplace renders only fixed authenticated responsive preview routes');
 $check(str_contains($html, 'Saved Design Studio text, layouts, navigation, palettes and private assets remain'),

@@ -7,6 +7,7 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageVerifier;
 use AdultCore\Theme\ProfessionalThemeCatalog;
+use AdultCore\Theme\ThemeAssets;
 
 if (!class_exists(ZipArchive::class) || !extension_loaded('openssl') || !extension_loaded('gd')
     || !in_array('sqlite',PDO::getAvailableDrivers(),true)) {
@@ -134,6 +135,24 @@ try {
             && ($candidateManifest['asset_provenance']['review_status'] ?? null) === 'publisher_review_required'
             && ($candidateManifest['asset_provenance']['commercial_approval'] ?? null) === false,
             $themeId . ' candidate preserves compatibility and provenance authority');
+        $previewReferences=$candidateManifest['theme_catalog']['previews']??null;
+        $candidateDescriptors=is_array($candidateManifest['files']??null)
+            ?array_column($candidateManifest['files'],'sha256','path'):[];
+        deliveryCheck(is_array($previewReferences)
+            &&array_keys($previewReferences)===['desktop','tablet','mobile','backgrounds_only']
+            &&count(array_unique(array_column($previewReferences,'path')))===4
+            &&count(array_filter($previewReferences,static fn(array $reference):bool=>
+                is_string($reference['path']??null)
+                &&str_starts_with($reference['path'],'assets/previews/')
+                &&preg_match('/^[a-f0-9]{64}$/D',(string)($reference['sha256']??''))===1
+            ))===4,
+            $themeId.' candidate binds all four fixed signed preview variants');
+        deliveryCheck(count($candidateDescriptors)===14
+            &&count(array_filter($previewReferences,static fn(array $reference):bool=>
+                isset($candidateDescriptors[$reference['path']??''])
+                &&hash_equals($candidateDescriptors[$reference['path']],$reference['sha256'])
+            ))===4,
+            $themeId.' deterministic candidate inventory binds every preview to its payload descriptor');
         deliveryCheck(deliveryRun([
             PHP_BINARY, $builder, 'sign', $candidateA, $privateKeyPath, $signature,
         ], $output) === 0, $themeId . ' candidate is signed only with ephemeral key: ' . implode("\n", $output));
@@ -230,6 +249,21 @@ try {
             deliveryCheck($installed === $candidateManifest
                 && ($registry['themes'][$themeId]['enabled'] ?? null) === false,
                 $themeId . ' installs independently disabled on ' . $edition);
+            $themeAssets=new ThemeAssets($installRoot);
+            $expectedDimensions=[
+                'desktop'=>[640,400], 'tablet'=>[420,524],
+                'mobile'=>[300,650], 'backgrounds_only'=>[640,400],
+            ];
+            foreach($expectedDimensions as $variant=>$dimensions){
+                $previewAsset=$themeAssets->catalogPreviewAsset(
+                    $themeId,$variant,$edition,['fileinfo','image_normalization'],
+                );
+                deliveryCheck(is_array($previewAsset)
+                    &&$previewAsset['width']===$dimensions[0]
+                    &&$previewAsset['height']===$dimensions[1]
+                    &&hash_equals($previewReferences[$variant]['sha256'],$previewAsset['sha256']),
+                    $themeId.' installed '.$variant.' preview is freshly signature/hash/image verified on '.$edition);
+            }
             $preview=$store->previewUpdate($updateZip,$edition,['fileinfo','image_normalization']);
             $applied=$store->applyUpdate($updateZip,$edition,['fileinfo','image_normalization']);
             deliveryCheck($preview['current_version']==='1.4.0'&&$preview['proposed_version']==='1.4.1'

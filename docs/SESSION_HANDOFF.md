@@ -4,6 +4,12 @@ Branch `feat/beta12-page-specialization` advances all six unsigned source packs 
 
 Run `php tests/theme_page_specialization_tests.php` plus the Blueprint, public presentation, catalog, teaser, membership and Studio suites, then the hosted installed HTTP/Chromium matrix. Source artwork and provenance bytes are unchanged; production signing, rights approval, real hosting, accessibility/security review, beta.12 packaging and every gate remain open.
 
+## Professional Theme v1.4.0 preview-package handoff — 2026-12-06
+
+Branch `feat/beta12-theme-package-previews` adds four exact WebP review bitmaps to every source pack: desktop 640×400, tablet 420×524, mobile 300×650 and backgrounds-only 640×400. The creator-bearing variants derive only from each retained non-explicit demo cutout and environment; backgrounds-only derives from people-free environment/overlay art. All 24 files are bound by manifest SHA-256, deterministic candidate descriptors and signed provenance. Source declarations remain `publisher_review_required` and `commercial_approval=false`.
+
+The package manager keeps the responsive `<picture>` and adds direct review links for each fixed authenticated private no-store route. `PackageStore` remains the only install/update authority; tests use an ephemeral RSA key and exercise v1.4.0 → v1.4.1 → rollback → remove → reinstall on Lite and Pro. No production signature, public package, real-host evidence, artwork approval or gate closure is created.
+
 ---
 
 ## 1.0.0-beta.12 installed-upgrade acceptance handoff — 2026-12-06

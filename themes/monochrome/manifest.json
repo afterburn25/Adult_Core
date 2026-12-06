@@ -40,6 +40,12 @@
             "Collage-first composition",
             "Distressed visual rhythm",
             "Punk red contrast"
-        ]
+        ],
+        "previews": {
+            "desktop": {"path": "assets/previews/desktop.webp", "sha256": "2bcae7919b05f6596f0857cde4382060ae033a92c521e35d6f1a4756c8292b7c"},
+            "tablet": {"path": "assets/previews/tablet.webp", "sha256": "537aabdd2e51d721e7be3a8138a08025e3ec3ec61b262b117796d01a3557757e"},
+            "mobile": {"path": "assets/previews/mobile.webp", "sha256": "220d3e5360d99108fd70d8a423eab64fbc7e237c61fa960b5cbe833a00a6e334"},
+            "backgrounds_only": {"path": "assets/previews/backgrounds-only.webp", "sha256": "54f8028e230cfb2f77d4cd1ccef99c34c9326ce5097c382b58f31abad26e93de"}
+        }
     }
 }
