@@ -545,7 +545,7 @@ try {
             check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
                 &&facts.inspectorFields===13,
                 width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
-            check(facts.pages===8&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
+            check(facts.pages===10&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
                 width+'px layer tree distinguishes read-only core owners from editable declared image children '+JSON.stringify(facts));
             check(facts.frame.exists&&!facts.frame.srcdoc&&facts.frame.sandbox==='allow-same-origin allow-scripts'
                 &&facts.frame.width===1280&&facts.frame.privateBody&&facts.frame.schema==='midnight-luxury-home-v2'
