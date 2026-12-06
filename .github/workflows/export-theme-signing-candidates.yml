@@ -73,7 +73,7 @@ jobs:
             echo 'Candidate handoff unexpectedly contains key or signature material.' >&2
             exit 1
           fi
-          if grep -R -a -E -- '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|OPENSSH PRIVATE KEY' "$first"; then
+          if grep -R -a -E -- '-----BEGIN .*PRIVATE KEY-----|OPENSSH PRIVATE KEY' "$first"; then
             echo 'Candidate handoff unexpectedly contains private-key material.' >&2
             exit 1
           fi

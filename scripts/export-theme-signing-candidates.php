@@ -195,7 +195,7 @@ function candidateInventory(string $directory): array
         if (!is_string($bytes)) {
             throw new RuntimeException('Candidate output could not be read completely.');
         }
-        if (preg_match('/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|OPENSSH PRIVATE KEY/D', $bytes) === 1) {
+        if (preg_match('/-----BEGIN [^\r\n]*PRIVATE KEY-----|OPENSSH PRIVATE KEY/D', $bytes) === 1) {
             throw new RuntimeException('Candidate output contains private-key material.');
         }
         $records[] = [
