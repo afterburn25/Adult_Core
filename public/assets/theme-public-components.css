@@ -199,7 +199,7 @@
     box-shadow: 0 0 34px color-mix(in srgb, var(--pt-accent) 22%, transparent);
 }
 .theme-v2-variant-polaroid-grid .public-catalog-card,
-.theme-v2-variant-polaroid-profile { transform: rotate(-.45deg); }
+.theme-v2-variant-polaroid-profile .theme-biography-body { transform: rotate(-.45deg); }
 .theme-v2-variant-polaroid-grid .public-catalog-card:nth-child(even) { transform: rotate(.55deg); }
 .theme-v2-variant-zine-wall .public-catalog-card,
 .theme-v2-variant-torn-grid .public-catalog-card,
@@ -255,6 +255,6 @@
     .theme-v2-variant-crimson-masonry .public-catalog-card:nth-child(even),
     .theme-v2-variant-polaroid-grid .public-catalog-card,
     .theme-v2-variant-polaroid-grid .public-catalog-card:nth-child(even),
-    .theme-v2-variant-polaroid-profile,
+    .theme-v2-variant-polaroid-profile .theme-biography-body,
     .theme-v2-variant-sticker-links .theme-social-links a { transform: none; }
 }
