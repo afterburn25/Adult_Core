@@ -19,6 +19,7 @@
     var inspectorControls = root.querySelector('[data-inspector-controls]');
     var inspectorEffects = root.querySelector('[data-inspector-effects]');
     var inspectorFields = Array.from(root.querySelectorAll('[data-inspector-field]'));
+    var inspectorLabel = root.querySelector('[data-inspector-label]');
     var layerInspector = root.querySelector('[data-layer-inspector]');
     var coreEditorPanel = root.querySelector('[data-core-editor-panel]');
     var deviceButtons = Array.from(root.querySelectorAll('[data-studio-device]'));
@@ -95,7 +96,7 @@
         return {
             id: card.id, role: card.getAttribute('data-slot-role'), index: Number(card.getAttribute('data-slot-index')),
             kind: card.getAttribute('data-slot-type'), source: assigned || previewOnly ? source : '',
-            assigned: assigned, previewOnly: previewOnly, responsive: responsive,
+            assigned: assigned, previewOnly: previewOnly, locked: isLocked(card), responsive: responsive,
             effects: { opacity: Number(effect('opacity')), brightness: Number(effect('brightness')),
                 contrast: Number(effect('contrast')), shadow: effect('shadow'), glow: effect('glow'),
                 outline: effect('outline'), soft_fade: effect('soft_fade') }
@@ -146,7 +147,7 @@
 
     function previewBreakpoint(card) {
         var select = card.querySelector('[data-preview-breakpoint]');
-        return select ? select.value : 'desktop';
+        return select ? select.value : studioBreakpoint;
     }
 
     function transformField(card, field) {
@@ -165,18 +166,42 @@
         return selectedId ? groups.querySelector('#' + CSS.escape(selectedId)) : null;
     }
 
+    function editorLabelField(card) { return card.querySelector('[data-editor-label]'); }
+    function editorLockField(card) { return card.querySelector('[data-editor-locked]'); }
+    function isLocked(card) { var field = editorLockField(card);return !!field && field.value === '1'; }
+    function displayLabel(card) {
+        var field = editorLabelField(card);var value = field ? field.value.trim() : '';
+        return value || card.getAttribute('data-default-label') || 'Theme layer';
+    }
+    function refreshEditorPresentation(card) {
+        var label = displayLabel(card);var locked = isLocked(card);var heading = card.querySelector('h4');
+        if (heading) heading.textContent = label;
+        card.classList.toggle('is-editor-locked', locked);
+        card.setAttribute('aria-label', 'Edit ' + label + (locked ? ' (locked)' : ''));
+        card.querySelectorAll('[data-remove-assignment],[data-use-source]').forEach(function (button) { button.disabled = locked; });
+        card.querySelectorAll('input,select').forEach(function (field) {
+            if (!field.matches('[data-editor-locked]')) field.setAttribute('aria-disabled', locked ? 'true' : 'false');
+        });
+    }
+
     function syncInspector() {
         var card = selectedCard();
         var enabled = !!card;
         var assigned = enabled && card.querySelector('[data-source-kind]').value !== 'none';
-        inspectorControls.disabled = !assigned;
-        inspectorEffects.disabled = !assigned || card.getAttribute('data-slot-type') !== 'creator_cutout';
+        var locked = enabled && isLocked(card);
+        inspectorControls.disabled = !assigned || locked;
+        inspectorEffects.disabled = !assigned || locked || card.getAttribute('data-slot-type') !== 'creator_cutout';
+        if (inspectorLabel) { inspectorLabel.disabled = !assigned || locked;inspectorLabel.value = enabled ? (editorLabelField(card).value || '') : ''; }
         root.querySelectorAll('[data-inspector-action]').forEach(function (button) {
             var action = button.getAttribute('data-inspector-action');
-            button.disabled = !enabled || (action !== 'replace' && !assigned)
-                || (action === 'duplicate' && card && !card.querySelector('h4').textContent.includes('#'));
+            button.disabled = !enabled || (action !== 'replace' && !assigned) || (locked && action !== 'lock')
+                || (action === 'duplicate' && card && card.getAttribute('data-slot-cardinality') !== 'list');
             if (action === 'replace' && card) button.textContent = card.getAttribute('data-slot-type') === 'creator_cutout'
                 ? 'Replace image' : 'Choose artwork';
+            if (action === 'lock') {
+                button.textContent = locked ? 'Unlock editing' : 'Lock editing';
+                button.setAttribute('aria-pressed', locked ? 'true' : 'false');
+            }
         });
         if (!card) {
             inspectorTitle.textContent = 'Choose a layer';
@@ -279,7 +304,7 @@
 
     function addDragControls(card, preview) {
         if (card.getAttribute('data-slot-type') !== 'creator_cutout'
-            || card.querySelector('[data-source-kind]').value === 'none') return;
+            || card.querySelector('[data-source-kind]').value === 'none' || isLocked(card)) return;
         var move = document.createElement('button');
         move.type = 'button';
         move.className = 'theme-slot-drag-handle';
@@ -326,13 +351,16 @@
         layerPanel.querySelectorAll('[data-generated-slot-layer]').forEach(function (item) { item.remove(); });
         if (inventory) inventory.replaceChildren();
         groups.querySelectorAll('[data-slot-assignment]').forEach(function (card) {
+            refreshEditorPresentation(card);
             var kind = card.querySelector('[data-source-kind]').value;
             var item = document.createElement('li');
             var label = card.querySelector('h4').textContent;
             var layers = [];
             ['desktop', 'tablet', 'mobile'].forEach(function (breakpoint) {
                 var field = card.querySelector('[name$="[' + breakpoint + '_layer]"]');
-                layers.push(breakpoint.charAt(0).toUpperCase() + ': ' + (field ? field.value : '?'));
+                var visibility = card.querySelector('[name$="[' + breakpoint + '_visible]"]');
+                layers.push(breakpoint.charAt(0).toUpperCase() + ': ' + (visibility && visibility.value === '1' ? 'shown' : 'hidden')
+                    + ' @ ' + (field ? field.value : '?'));
             });
             var button = document.createElement('button');
             button.type = 'button';
@@ -344,6 +372,10 @@
                 + ' · ' + (kind === 'none' ? 'not assigned' : kind) + ' · ' + layers.join(' · ');
             button.append(strong, detail);
             item.setAttribute('data-generated-slot-layer', '');
+            item.setAttribute('data-layer-card', card.id);
+            item.setAttribute('data-layer-order', (canonicalField(card, 'layer') || { value: '0' }).value);
+            item.draggable = kind !== 'none' && !isLocked(card);
+            if (isLocked(card)) item.setAttribute('data-layer-locked', '');
             item.appendChild(button);
             layerPanel.querySelectorAll('[data-layer-role="' + CSS.escape(card.getAttribute('data-slot-role')) + '"]').forEach(function (target) {
                 target.appendChild(item.cloneNode(true));
@@ -360,6 +392,11 @@
                 slot.append(slotLabel, slotDetail);
                 inventory.appendChild(slot);
             }
+        });
+        layerPanel.querySelectorAll('[data-layer-role]').forEach(function (list) {
+            Array.from(list.querySelectorAll(':scope > [data-generated-slot-layer]'))
+                .sort(function (left, right) { return Number(right.getAttribute('data-layer-order')) - Number(left.getAttribute('data-layer-order')); })
+                .forEach(function (item) { list.appendChild(item); });
         });
         if (!selectedCard()) {
             var preferred = groups.querySelector('[data-slot-assignment][data-slot-type="creator_cutout"]')
@@ -412,8 +449,8 @@
             field.id = old.replace(/-\d+(-|$)/, '-' + index + '$1');
             card.querySelectorAll('label[for="' + old + '"]').forEach(function (label) { label.htmlFor = field.id; });
         });
-        var heading = card.querySelector('h4');
-        if (heading && / #\d+$/.test(heading.textContent)) heading.textContent = heading.textContent.replace(/ #\d+$/, ' #' + (index + 1));
+        card.setAttribute('data-default-label', role.replace(/_/g, ' ').replace(/\b\w/g, function (letter) { return letter.toUpperCase(); }) + ' #' + (index + 1));
+        refreshEditorPresentation(card);
     }
 
     function appendAssignment(role) {
@@ -537,7 +574,11 @@
                 return;
             }
             var before = snapshot();
-            if (action === 'delete') {
+            if (action === 'lock') {
+                var lock = editorLockField(card);lock.value = lock.value === '1' ? '0' : '1';
+            } else if (isLocked(card)) {
+                announce('Unlock this layer before changing it.');return;
+            } else if (action === 'delete') {
                 card.querySelector('[data-source-kind]').value = 'none';
             } else if (action === 'visibility') {
                 var visibility = canonicalField(card, 'visible');
@@ -549,6 +590,9 @@
                 var copy = appendAssignment(card.getAttribute('data-slot-role'));
                 if (!copy) return;
                 copyLiveState(card, copy);
+                editorLabelField(copy).value = '';
+                editorLockField(copy).value = '0';
+                refreshEditorPresentation(copy);
                 refreshCard(copy);
                 refreshLayers();
                 selectCard(copy, true);
@@ -560,7 +604,48 @@
             selectCard(card);
             record(before, action === 'delete'
                 ? 'Assignment removed. Image bytes and independent backgrounds were not deleted.'
-                : 'Selected layer ' + action + ' updated for ' + studioBreakpoint + '.');
+                : (action === 'lock' ? (isLocked(card) ? 'Layer editing locked.' : 'Layer editing unlocked.')
+                    : 'Selected layer ' + action + ' updated for ' + studioBreakpoint + '.'));
+        });
+    });
+
+    if (inspectorLabel) inspectorLabel.addEventListener('change', function () {
+        var card = selectedCard();if (!card || isLocked(card)) return;
+        var before = snapshot();editorLabelField(card).value = inspectorLabel.value;refreshEditorPresentation(card);
+        refreshLayers();selectCard(card);record(before, 'Private layer display name updated.');
+    });
+
+    var draggedLayerCard = '';
+    layerPanel.addEventListener('dragstart', function (event) {
+        var item = event.target instanceof Element ? event.target.closest('[data-layer-card]') : null;
+        if (!item || !item.draggable) { event.preventDefault();return; }
+        draggedLayerCard = item.getAttribute('data-layer-card') || '';
+        item.classList.add('is-layer-dragging');
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move';event.dataTransfer.setData('text/plain', draggedLayerCard); }
+    });
+    layerPanel.addEventListener('dragover', function (event) {
+        var item = event.target instanceof Element ? event.target.closest('[data-layer-card]') : null;
+        if (!item || !draggedLayerCard || item.getAttribute('data-layer-card') === draggedLayerCard) return;
+        event.preventDefault();if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        layerPanel.querySelectorAll('.is-layer-drop-target').forEach(function (candidate) { candidate.classList.remove('is-layer-drop-target'); });
+        item.classList.add('is-layer-drop-target');
+    });
+    layerPanel.addEventListener('drop', function (event) {
+        var item = event.target instanceof Element ? event.target.closest('[data-layer-card]') : null;
+        var source = draggedLayerCard ? groups.querySelector('#' + CSS.escape(draggedLayerCard)) : null;
+        var target = item ? groups.querySelector('#' + CSS.escape(item.getAttribute('data-layer-card') || '')) : null;
+        if (!source || !target || source === target || isLocked(source)) return;
+        event.preventDefault();var before = snapshot();var sourceLayer = canonicalField(source, 'layer');var targetLayer = canonicalField(target, 'layer');
+        if (!sourceLayer || !targetLayer) return;
+        if (isLocked(target)) { announce('Unlock the destination layer before reordering.');return; }
+        var sourceOrder = sourceLayer.value;sourceLayer.value = targetLayer.value;targetLayer.value = sourceOrder;
+        draggedLayerCard = '';refreshCard(source);refreshCard(target);refreshLayers();selectCard(source);
+        record(before, 'Layers reordered for ' + studioBreakpoint + '; other device layer orders were preserved.');
+    });
+    layerPanel.addEventListener('dragend', function () {
+        draggedLayerCard = '';
+        layerPanel.querySelectorAll('.is-layer-dragging,.is-layer-drop-target').forEach(function (item) {
+            item.classList.remove('is-layer-dragging', 'is-layer-drop-target');
         });
     });
 
@@ -570,6 +655,7 @@
         var card = target.closest('[data-slot-assignment]');
         var use = target.closest('[data-use-source]');
         if (card && use) {
+            if (isLocked(card)) { announce('Unlock this layer before changing it.');return; }
             var before = snapshot();
             var kind = use.getAttribute('data-use-source');
             var select = card.querySelector(kind === 'package' ? '[data-package-asset]' : '[data-design-asset]');
@@ -585,6 +671,7 @@
             return;
         }
         if (card && target.closest('[data-remove-assignment]')) {
+            if (isLocked(card)) { announce('Unlock this layer before removing its assignment.');return; }
             var removal = snapshot();
             card.querySelector('[data-source-kind]').value = 'none';
             refreshCard(card);
@@ -613,14 +700,21 @@
             announce('Creator drag preview switched to ' + target.value + '.');
             return;
         }
+        if (card && isLocked(card) && !target.matches('[data-editor-locked]')) {
+            restore(lastSnapshot);announce('Unlock this layer before changing it.');return;
+        }
         var before = lastSnapshot;
         if (card) refreshCard(card);
         refreshLayers();
         record(before);
     });
 
-    groups.addEventListener('input', function () {
+    groups.addEventListener('input', function (event) {
         window.clearTimeout(timer);
+        var card = event.target instanceof Element ? event.target.closest('[data-slot-assignment]') : null;
+        if (card && isLocked(card) && !event.target.matches('[data-editor-locked]')) {
+            restore(lastSnapshot);announce('Unlock this layer before changing it.');return;
+        }
         timer = window.setTimeout(function () {
             var before = lastSnapshot;
             refreshLayers();
@@ -635,7 +729,7 @@
         var handle = event.target instanceof Element ? event.target.closest('[data-slot-move],[data-slot-resize]') : null;
         if (!handle || event.button !== 0) return;
         var card = handle.closest('[data-slot-assignment]');
-        if (card.querySelector('[data-source-kind]').value === 'none') return;
+        if (card.querySelector('[data-source-kind]').value === 'none' || isLocked(card)) return;
         var stage = card.querySelector('[data-slot-drag-stage]');
         var xField = transformField(card, 'x');
         var yField = transformField(card, 'y');
@@ -740,6 +834,7 @@
             }
             if (message.type !== 'adult-core-theme-canvas-geometry'
                 || !['desktop', 'tablet', 'mobile'].includes(message.device)) return;
+            if (isLocked(card)) { announce('Unlock this layer before changing it on the canvas.');sendCanvasState();return; }
             var before = snapshot();
             var preview = card.querySelector('[data-preview-breakpoint]');
             if (preview) preview.value = message.device;
@@ -754,9 +849,13 @@
             });
             if (!changed) return;
             refreshCard(card);refreshLayers();selectCard(card, false);
+            var snapped = Array.isArray(message.snapped) ? message.snapped.filter(function (value) {
+                return ['x:0', 'x:25', 'x:33', 'x:50', 'x:67', 'x:75', 'x:100',
+                    'y:0', 'y:25', 'y:33', 'y:50', 'y:67', 'y:75', 'y:100'].includes(value);
+            }) : [];
             record(before, message.mode === 'resize'
                 ? 'Creator image scale changed on the page canvas.'
-                : 'Creator image position changed on the page canvas.');
+                : 'Creator image position changed on the page canvas.' + (snapped.length ? ' Snapped to ' + snapped.join(' and ') + '.' : ''));
         });
     }
 

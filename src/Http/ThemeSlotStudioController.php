@@ -436,6 +436,7 @@ final class ThemeSlotStudioController
                 'outline'=>self::postedEnum($values,'outline',['none','light','dark','accent']),
                 'soft_fade'=>self::postedEnum($values,'soft_fade',['none','soft','strong']),
             ]];
+            if (isset($item['assignment']['editor'])) $candidate['slots'][$role][$index]['editor']=$item['assignment']['editor'];
         }
         return ThemeCustomization::decode($candidate,$themeId,$blueprint);
     }
@@ -454,7 +455,7 @@ final class ThemeSlotStudioController
                 .$this->number($prefix.'y]',$id.'-'.$breakpoint.'-y','Vertical Y',(int)$transform['y'],-100,200)
                 .$this->number($prefix.'scale]',$id.'-'.$breakpoint.'-scale','Scale %',(int)$transform['scale'],10,300)
                 .$this->number($prefix.'layer]',$id.'-'.$breakpoint.'-layer','Layer',(int)$transform['layer'],-100,100)
-                .'<label>Alignment<select name="'.$prefix.'alignment]">';
+                .'<label>Focal alignment<select name="'.$prefix.'alignment]">';
             foreach (['start','center','end'] as $alignment) $html.='<option value="'.$alignment.'"'.($transform['alignment']===$alignment?' selected':'').'>'.ucfirst($alignment).'</option>';
             $html.='</select></label><label>Visibility<select name="'.$prefix.'visible]"><option value="1"'.($transform['visible']?' selected':'').'>Visible</option><option value="0"'.(!$transform['visible']?' selected':'').'>Hidden</option></select></label></fieldset>';
         }
@@ -836,13 +837,14 @@ final class ThemeSlotStudioController
             .'<button class="install-button theme-studio-fallback-save" type="submit">Save private theme draft</button></form></section>'
             .'<aside class="panel theme-studio-properties" aria-label="Selected layer properties">'
             .'<div data-layer-inspector'.($openCoreEditor?' hidden':'').'><p class="eyebrow">SELECTED LAYER</p><h2 data-inspector-title>Choose a layer</h2><p data-inspector-help>Select a layer in the canvas or Layers panel. Creator Cutout means an image layered over the signed environment; replacing it never changes the background.</p>'
-            .'<div class="theme-studio-quick-actions" data-inspector-actions><button type="button" class="button-secondary" data-inspector-action="replace">Replace image</button><button type="button" class="button-secondary" data-inspector-action="duplicate">Duplicate</button><button type="button" class="button-secondary" data-inspector-action="visibility">Hide</button><button type="button" class="button-secondary" data-inspector-action="delete">Delete</button><button type="button" class="button-secondary" data-inspector-action="forward">Bring forward</button><button type="button" class="button-secondary" data-inspector-action="backward">Send backward</button></div>'
+            .'<label for="studio-inspector-label">Layer display name<input id="studio-inspector-label" type="text" maxlength="80" data-inspector-label aria-describedby="studio-inspector-label-help"></label><small id="studio-inspector-label-help">A private Studio label only; it never changes signed slot identity or public text.</small>'
+            .'<div class="theme-studio-quick-actions" data-inspector-actions><button type="button" class="button-secondary" data-inspector-action="replace">Replace image</button><button type="button" class="button-secondary" data-inspector-action="duplicate">Duplicate</button><button type="button" class="button-secondary" data-inspector-action="visibility">Hide</button><button type="button" class="button-secondary" data-inspector-action="delete">Delete</button><button type="button" class="button-secondary" data-inspector-action="forward">Bring forward</button><button type="button" class="button-secondary" data-inspector-action="backward">Send backward</button><button type="button" class="button-secondary" data-inspector-action="lock" aria-pressed="false">Lock editing</button></div>'
             .'<fieldset class="theme-studio-inspector-grid" data-inspector-controls disabled><legend>Device placement</legend>'
             .$this->inspectorNumber('x','studio-inspector-x','Horizontal X',0,-100,200)
             .$this->inspectorNumber('y','studio-inspector-y','Vertical Y',0,-100,200)
             .$this->inspectorNumber('scale','studio-inspector-scale','Scale %',100,10,300)
             .$this->inspectorNumber('layer','studio-inspector-layer','Layer order',0,-100,100)
-            .'<label>Alignment<select id="studio-inspector-alignment" data-inspector-field="alignment"><option value="start">Start</option><option value="center">Center</option><option value="end">End</option></select></label><label>Visibility<select id="studio-inspector-visible" data-inspector-field="visible"><option value="1">Visible</option><option value="0">Hidden</option></select></label></fieldset>'
+            .'<label>Focal alignment<select id="studio-inspector-alignment" data-inspector-field="alignment"><option value="start">Start</option><option value="center">Center</option><option value="end">End</option></select></label><label>Visibility<select id="studio-inspector-visible" data-inspector-field="visible"><option value="1">Visible</option><option value="0">Hidden</option></select></label></fieldset>'
             .'<fieldset class="theme-studio-inspector-grid" data-inspector-effects disabled><legend>Creator image style</legend>'
             .$this->inspectorNumber('opacity','studio-inspector-opacity','Opacity %',100,0,100)
             .$this->inspectorNumber('brightness','studio-inspector-brightness','Brightness %',100,0,200)
@@ -1008,6 +1010,9 @@ final class ThemeSlotStudioController
     private function assignment(string $role,array $slot,int $index,array $assignment,array $assets,bool $new,string $themeId,bool $showDemo):string
     {
         $source=$assignment['source']??['kind'=>'none'];$kind=(string)($source['kind']??'none');
+        $editor=is_array($assignment['editor']??null)?$assignment['editor']:[];
+        $editorLabel=is_string($editor['label']??null)?(string)$editor['label']:'';
+        $editorLocked=($editor['locked']??false)===true;
         $values=$kind==='none'?$this->defaultAssignment($slot):$assignment;
         $base='slots['.$role.']['.$index.']';$id='slot-'.str_replace('_','-',$role).'-'.$index;
         $preview='';
@@ -1031,8 +1036,10 @@ final class ThemeSlotStudioController
         }
         $renderPreview=$preview!==''?$preview:($demoPreview!==''?$demoPreview:$defaultPreview);
         $dragPreview=$slot['type']==='creator_cutout';
-        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" tabindex="0" aria-label="Edit '.self::e(self::label($role)).'"'.($demoFallback!==''?' data-demo-preview="'.self::e($demoFallback).'"':'').($defaultPreview!==''?' data-default-preview="'.self::e($defaultPreview).'"':'').'>'
-            .'<header><div><span class="theme-slot-kind">'.($slot['type']==='creator_cutout'?'Creator cutout':'Background').'</span><h4>'.self::e(self::label($role)).($slot['cardinality']==='list'?' #'.($index+1):'').'</h4></div>'
+        $defaultLabel=self::label($role).($slot['cardinality']==='list'?' #'.($index+1):'');
+        $displayLabel=$editorLabel!==''?$editorLabel:$defaultLabel;
+        $html='<article id="slot-'.self::e(str_replace('_','-',$role)).'-'.$index.'" class="theme-slot-card'.($new?' is-new':'').($editorLocked?' is-editor-locked':'').'" data-slot-assignment data-slot-role="'.self::e($role).'" data-slot-index="'.$index.'" data-slot-type="'.self::e($slot['type']).'" data-slot-cardinality="'.self::e($slot['cardinality']).'" data-default-label="'.self::e($defaultLabel).'" tabindex="0" aria-label="Edit '.self::e($displayLabel).'"'.($demoFallback!==''?' data-demo-preview="'.self::e($demoFallback).'"':'').($defaultPreview!==''?' data-default-preview="'.self::e($defaultPreview).'"':'').'>'
+            .'<header><div><span class="theme-slot-kind">'.($slot['type']==='creator_cutout'?'Creator cutout':'Background').'</span><h4>'.self::e($displayLabel).'</h4></div>'
             .'<button type="button" class="button-secondary" data-remove-assignment>Remove assignment</button></header>'
             .'<div class="theme-slot-source"><div class="theme-slot-preview-column"><div class="theme-slot-thumb" data-assignment-preview'.($dragPreview?' data-slot-drag-stage':'').'>'.($renderPreview===''?'<span>No override assigned</span>':'<img src="'.self::e($renderPreview).'" alt="Private slot preview"'.($dragPreview?' data-slot-preview-image':'').'>').'</div>'.($demoPreview!==''?'<small>Preview-only demo; no creator image is assigned to the private draft.</small>':($defaultPreview!==''?'<small>Signed theme default at this stable list position; choose a source to override only this layer.</small>':''))
             .($dragPreview?'<label class="theme-slot-preview-device">Drag preview device<select data-preview-breakpoint><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>':'').'</div>'
@@ -1058,7 +1065,7 @@ final class ThemeSlotStudioController
                 .$this->number($prefix.'y]',$id.'-'.$breakpoint.'-y','Vertical Y',(int)$transform['y'],-100,200)
                 .$this->number($prefix.'scale]',$id.'-'.$breakpoint.'-scale','Scale %',(int)$transform['scale'],10,300)
                 .$this->number($prefix.'layer]',$id.'-'.$breakpoint.'-layer','Layer',(int)$transform['layer'],-100,100)
-                .'<label>Alignment<select name="'.$prefix.'alignment]">';
+                .'<label>Focal alignment<select name="'.$prefix.'alignment]">';
             foreach (['start','center','end'] as $alignment) $html.='<option value="'.$alignment.'"'.($transform['alignment']===$alignment?' selected':'').'>'.ucfirst($alignment).'</option>';
             $html.='</select></label><label>Visibility<select name="'.$prefix.'visible]"><option value="1"'.($transform['visible']?' selected':'').'>Visible</option><option value="0"'.(!$transform['visible']?' selected':'').'>Hidden</option></select></label></fieldset>';
         }
@@ -1071,7 +1078,11 @@ final class ThemeSlotStudioController
             foreach ($options as $option) $html.='<option value="'.$option.'"'.($effects[$field]===$option?' selected':'').'>'.ucfirst($option).'</option>';
             $html.='</select></label>';
         }
-        return $html.'</div></details></article>';
+        $html.='</div></details><details><summary>Studio layer settings</summary><div class="theme-effects-grid">'
+            .'<label for="'.$id.'-editor-label">Display name<input id="'.$id.'-editor-label" name="'.$base.'[editor_label]" type="text" maxlength="80" value="'.self::e($editorLabel).'" data-editor-label></label>'
+            .'<label for="'.$id.'-editor-locked">Editing lock<select id="'.$id.'-editor-locked" name="'.$base.'[editor_locked]" data-editor-locked><option value="0"'.(!$editorLocked?' selected':'').'>Unlocked</option><option value="1"'.($editorLocked?' selected':'').'>Locked</option></select></label>'
+            .'</div></details>';
+        return $html.'</article>';
     }
 
     /** @param array<string,array<string,mixed>> $slots */
@@ -1142,13 +1153,18 @@ final class ThemeSlotStudioController
                         'visible'=>self::postedEnum($item,$breakpoint.'_visible',['0','1'])==='1',
                     ];
                 }
-                $slot[]=['source'=>$source,'responsive'=>$responsive,'effects'=>[
+                $label=array_key_exists('editor_label',$item)?self::postedLabel($item,'editor_label'):'';
+                $locked=array_key_exists('editor_locked',$item)
+                    ?self::postedEnum($item,'editor_locked',['0','1'])==='1':false;
+                $assignment=['source'=>$source,'responsive'=>$responsive,'effects'=>[
                     'opacity'=>self::postedInt($item,'opacity'),'brightness'=>self::postedInt($item,'brightness'),
                     'contrast'=>self::postedInt($item,'contrast'),'shadow'=>self::postedEnum($item,'shadow',['none','soft','strong']),
                     'glow'=>self::postedEnum($item,'glow',['none','soft','strong']),
                     'outline'=>self::postedEnum($item,'outline',['none','light','dark','accent']),
                     'soft_fade'=>self::postedEnum($item,'soft_fade',['none','soft','strong']),
                 ]];
+                if ($label!==''||$locked) $assignment['editor']=['label'=>$label,'locked'=>$locked];
+                $slot[]=$assignment;
             }
             if ($definition['cardinality']==='list') {
                 $minimum=$this->defaultControlCount($definition);
@@ -1291,6 +1307,15 @@ final class ThemeSlotStudioController
     /** @param array<string,mixed> $item @param list<string> $allowed */
     private static function postedEnum(array $item,string $key,array $allowed):string
     {$value=$item[$key]??null;if (!is_string($value)||!in_array($value,$allowed,true)) throw new RuntimeException('Invalid theme-slot option.');return $value;}
+    /** @param array<string,mixed> $item */
+    private static function postedLabel(array $item,string $key):string
+    {
+        $value=$item[$key]??null;
+        if (!is_string($value)||strlen($value)>80||str_contains($value,"\0")||preg_match('/[\x00-\x1F\x7F]/D',$value)===1) {
+            throw new RuntimeException('Invalid theme-slot display name.');
+        }
+        return trim($value);
+    }
     private static function label(string $value):string
     {return ucwords(str_replace('_',' ',$value));}
 
