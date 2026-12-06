@@ -10,6 +10,10 @@ use AdultCore\Package\PackageCatalog;
 use AdultCore\Theme\ThemeAssets;
 use AdultCore\Theme\ThemeVerifiedGeneration;
 
+if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) {
+    throw new RuntimeException('Package tests require pdo_sqlite for retained theme customization gates.');
+}
+
 $passed = 0;
 $failed = [];
 function verifyPackageTest(string $name, bool $value): void
@@ -91,7 +95,9 @@ file_put_contents($root . '/config/trusted-publishers/adult-core-studio.pem', $p
 $fixtureDir = $root . '/fixtures';
 mkdir($fixtureDir, 0700);
 $verifier = new PackageVerifier($root . '/config/trusted-publishers');
-$store = new PackageStore($root);
+$packagePdo=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$packagePdo->exec('CREATE TABLE ac_schema_migrations (version TEXT PRIMARY KEY,applied_at TEXT NOT NULL)');
+$store = new PackageStore($root,null,$packagePdo);
 $caps = ['fileinfo', 'storage_writable', 'image_normalization'];
 try {
     $catalogFixtures = [

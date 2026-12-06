@@ -79,8 +79,9 @@ $check(str_contains($admin,'/admin/design/theme-slots/creator-wizard?theme=')
     &&str_contains($controller,"'/admin/design/theme-slots/creator-wizard'")
     &&str_contains($controller,'FIVE-STEP PRIVATE WORKFLOW')
     &&str_contains($controller,'Draft revision ')
-    &&str_contains($controller,"\$repository->save(\$themeId,\$candidate,(int)\$state['revision'],\$blueprint)"),
-    'marketplace enters the five-step optimistic wizard and only final confirmation saves the private draft');
+    &&str_contains($controller,'mutatePreviewableThemeCustomization(')
+    &&str_contains($controller,'saveWithMutex('),
+    'marketplace enters the five-step optimistic wizard and only final confirmation saves under exact package and theme locks');
 $check(str_contains($batch,'ThemePublicPresentation::creatorRoles()')
     &&str_contains($batch,'ThemePackageBlueprint::assetCatalog($blueprint,true)')
     &&str_contains($batch,"str_starts_with(\$key,'demo-'.\$role.'-')")
@@ -146,9 +147,9 @@ $check(str_contains($controller,"in_array(\$inspected['mime'],['image/png','imag
 $check(str_contains($controller,"'public_use_confirm'")
     &&str_contains($controller,"Confirm every local image is non-explicit, rights-cleared and marked public-safe."),
     'public-safe ownership confirmation is explicit at upload and publication');
-$check(str_contains($controller,'$repository->save(')&&str_contains($controller,'$repository->restore(')
-    &&str_contains($controller,'$repository->publish(')&&str_contains($controller,'$repository->unpublish('),
-    'optimistic save, history restore and publication controls use the m40 repository');
+$check(str_contains($controller,'$repository->saveWithMutex(')&&str_contains($controller,'$repository->restoreWithMutex(')
+    &&str_contains($controller,'$repository->publishWithMutex(')&&str_contains($controller,'$repository->unpublishWithMutex('),
+    'optimistic save, history restore and publication controls use the guarded m40 repository API');
 $check(str_contains($controller,'ThemeAssetController::serve($asset,$method,true)')
     &&str_contains($controller,'/admin/design/theme-slots/package-asset/'),
     'package previews are fixed-key private responses rather than arbitrary paths');

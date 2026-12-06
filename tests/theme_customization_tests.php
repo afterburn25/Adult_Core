@@ -127,7 +127,11 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
         'shared transition mutex refuses a concurrent unpublish');
     $reject(static fn()=>$repository->restore('neon-nights',3,1,$blueprint),
         'shared transition mutex refuses a concurrent history restore');
+    $reject(static fn()=>$repository->saveWithMutex($heldMutation,'pink-obsession',$decoded,0,$blueprint),
+        'already-held repository API refuses a mutex owned for another theme');
     $heldMutation->release();
+    $reject(static fn()=>$repository->saveWithMutex($heldMutation,'neon-nights',$decoded,3,$blueprint),
+        'already-held repository API refuses a released mutex');
     $repository->unpublish('neon-nights',1);
     $check($repository->load('neon-nights',$blueprint)['published']===null,'unpublish removes only publication assignment');
     $private=$input;$private['theme_id']='pink-obsession';$private['slots']['hero_cutout_primary'][0]['source']['asset_id']=8;
@@ -187,7 +191,19 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $optionalBlueprint['pages'][0]['slots'][]='lighting_overlays';
     $optionalZip=$packageRoot.'/theme-1.3.0.zip';
     themeTransitionPackage($optionalZip,$sourceManifest,$optionalBlueprint,$packageFiles,$privateKey,'1.3.0');
+    $staleGeneration=$store->previewableThemeGeneration('midnight-luxury','lite',$caps);
+    $check(($staleGeneration['manifest']['version']??null)==='1.2.0',
+        'race fixture begins with a freshly verified old theme generation');
     $store->applyUpdate($optionalZip,'lite',$caps);
+    $lockedVersion=$store->mutatePreviewableThemeCustomization(
+        'midnight-luxury','lite',$caps,
+        static function(array $package,PDO $lockedPdo,ThemeCustomizationMutex $mutex):string{
+            $mutex->assertHeld($lockedPdo,'midnight-luxury');
+            return (string)$package['manifest']['version'];
+        },
+    );
+    $check($lockedVersion==='1.3.0',
+        'Studio mutation authority re-verifies the new exact generation only after both locks');
     $transitionCustomization=$layeredCustomization;$transitionCustomization['theme_id']='midnight-luxury';
     $repository->save('midnight-luxury',$transitionCustomization,0,$optionalBlueprint);
     $repository->publish('midnight-luxury',1,$optionalBlueprint);
@@ -205,6 +221,9 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
         'one database session cannot re-enter a MySQL-style named theme mutex');
     $reject(static fn()=>$repository->save('midnight-luxury',$transitionCustomization,1,$optionalBlueprint),
         'concurrent transition mutex refuses a Design Studio save');
+    $reject(static fn()=>$store->mutatePreviewableThemeCustomization(
+        'midnight-luxury','lite',$caps,static fn():never=>throw new RuntimeException('Callback must not run.'),
+    ),'held theme mutex refuses the coordinated Studio mutation before its callback');
     $reject(static fn()=>$store->applyUpdate($compatibleZip,'lite',$caps),
         'concurrent Design Studio mutex refuses an update before compatibility or rename');
     $held->release();
@@ -229,6 +248,35 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $check(($recovered['version']??null)==='1.3.0','recovery completes only after the shared mutex is released');
     $check($repository->load('midnight-luxury',$optionalBlueprint)['published']!==null,
         'compatible update and rollback preserve assigned, published and historical optional layers');
+    $beforeRows=$pdo->query("SELECT * FROM ac_theme_customizations WHERE theme_id='midnight-luxury'")->fetchAll(PDO::FETCH_ASSOC);
+    $beforeHistory=$pdo->query("SELECT * FROM ac_theme_customization_history WHERE theme_id='midnight-luxury' ORDER BY revision")->fetchAll(PDO::FETCH_ASSOC);
+    $registryBeforeRemoval=(string)file_get_contents($packages.'/registry.json');
+    $held=ThemeCustomizationMutex::acquire($pdo,'midnight-luxury');
+    $reject(static fn()=>$store->removePackage('theme','midnight-luxury','1.3.0'),
+        'concurrent Studio mutex refuses removal before journal or archive mutation');
+    $held->release();
+    $check($registryBeforeRemoval===(string)file_get_contents($packages.'/registry.json')
+        &&is_dir($packages.'/themes/midnight-luxury')&&!file_exists($packages.'/.package-update-pending'),
+        'refused removal leaves exact registry, current generation and journal topology unchanged');
+    $store->removePackage('theme','midnight-luxury','1.3.0');
+    $check($beforeRows===$pdo->query("SELECT * FROM ac_theme_customizations WHERE theme_id='midnight-luxury'")->fetchAll(PDO::FETCH_ASSOC)
+        &&$beforeHistory===$pdo->query("SELECT * FROM ac_theme_customization_history WHERE theme_id='midnight-luxury' ORDER BY revision")->fetchAll(PDO::FETCH_ASSOC),
+        'theme removal preserves exact draft, publication and history rows');
+    $removedRegistry=(string)file_get_contents($packages.'/registry.json');
+    $reject(static fn()=>$store->install($missingZip,'lite',$caps),
+        'reinstall refuses an incompatible blueprint before package or registry publication');
+    $check(!is_dir($packages.'/themes/midnight-luxury')
+        &&$removedRegistry===(string)file_get_contents($packages.'/registry.json')
+        &&(glob($packages.'/.staging-*')?:[])===[],
+        'incompatible reinstall leaves no package staging, installed directory or registry mutation');
+    $store->install($optionalZip,'lite',$caps);
+    $afterRows=$pdo->query("SELECT * FROM ac_theme_customizations WHERE theme_id='midnight-luxury'")->fetchAll(PDO::FETCH_ASSOC);
+    $afterHistory=$pdo->query("SELECT * FROM ac_theme_customization_history WHERE theme_id='midnight-luxury' ORDER BY revision")->fetchAll(PDO::FETCH_ASSOC);
+    $installedTheme=array_values(array_filter($store->listPackages('lite',$caps),
+        static fn(array $package):bool=>($package['type']??null)==='theme'&&($package['id']??null)==='midnight-luxury'));
+    $check($afterRows===$beforeRows&&$afterHistory===$beforeHistory
+        &&count($installedTheme)===1&&$installedTheme[0]['enabled']===false,
+        'compatible reinstall is disabled and preserves exact retained customization rows');
     wipeThemeTransition($packageRoot);
 } else {
     fwrite(STDOUT,"SKIP: pdo_sqlite unavailable; portable repository exercised by MySQL/MariaDB job.\n");

@@ -6,6 +6,15 @@
 
 ---
 
+## Unreleased — atomic Professional Theme customization transitions
+
+- Serialized signed theme package transitions and private customization writes in one package-lock then theme-mutex order, eliminating stale-generation Studio saves.
+- Added guarded already-held-mutex repository methods that verify the exact PDO connection, theme ID and live mutex ownership before any draft/publication/history mutation.
+- Made install/reinstall validate the signed target blueprint and every retained draft, publication and history document before package publication; compatible removal/reinstall preserves exact rows.
+- Extended ephemeral-key coverage through update, rollback, recovery, removal and reinstall for all six exact themes on Lite and Pro without changing source payload, compatibility or provenance declarations.
+
+---
+
 ## Unreleased — deterministic Professional Theme package delivery
 
 - Split the maintainer package tool into unsigned candidate, external-signature and trusted assembly operations without adding any production key or signature.

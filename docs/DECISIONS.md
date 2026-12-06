@@ -4,6 +4,14 @@ An ordered apt mirror list does not provide a useful outer time bound when an un
 
 ---
 
+## Decision: package lock precedes the theme customization mutex — 2026-12-05
+
+The signed package generation and site-local m40 documents form one compatibility boundary. Every transition therefore acquires the package lock first and the database/theme mutex second, verifies the exact signed generation only after both are held, validates all retained customization bytes against the target blueprint, and retains both locks through the filesystem, registry or database commit. Private Studio writes enter through a `PackageStore` callback so a blueprint verified before an update cannot later authorize a stale save.
+
+Repository methods that operate under an already-held mutex require an unforgeable live `ThemeCustomizationMutex` object for the exact PDO connection and theme ID. They are an internal coordination surface, not a lock bypass. Removal deliberately retains customer customization rows; reinstall must prove compatibility before publishing a same-ID generation. This decision does not reserve catalog IDs to one publisher and does not add theme entitlement, signing or distribution authority.
+
+---
+
 ## Decision: package candidate validation never grants installation authority — 2026-12-05
 
 An unsigned candidate needs the same closed manifest, payload, CSS, blueprint, image and provenance policy as a signed package so invalid bytes are rejected before external signing. `PackageVerifier` therefore exposes one explicitly non-authoritative candidate method over in-memory exact bytes, while signature verification remains a separate allowlist-bound operation. `PackageStore` and all install, update, preview, activation and runtime generation paths continue to enter only through signed `inspect()`, `verifyManifest()` or installed verification.

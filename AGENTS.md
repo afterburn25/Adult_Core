@@ -1,3 +1,9 @@
+## Current atomic Professional Theme transition boundary — 2026-12-05
+
+Every theme install/reinstall, update, rollback, recovery, removal and private m40 Studio mutation must acquire the package lock before `ThemeCustomizationMutex`, verify the exact signed generation/target blueprint only after both authorities are held, and retain them through the filesystem, registry or database commit. Already-held repository methods must require the live guard for the exact PDO connection and theme ID; never expose them as a mutex bypass. Removal retains stable-ID draft/publication/history rows, incompatible reinstall refuses before package publication, and compatible reinstall preserves exact customer rows. Keep all-six Lite/Pro lifecycle tests ephemeral-key-only. This does not reserve catalog IDs, grant premium entitlement, create production signatures or close any external gate.
+
+---
+
 ## Current Professional Theme package-delivery boundary — 2026-12-05
 
 Theme package delivery is three distinct maintainer operations: deterministic unsigned candidate creation, authorized external offline signing, and deterministic assembly using an independently authenticated publisher trust anchor. The unsigned candidate validator is non-authoritative and must remain unreachable from `PackageStore` and every install/update/activation/runtime path. Assembly must normalize lexical stored ZIP entries to the 1980 timestamp and Unix 0644, then close and reopen the final archive through `PackageVerifier::inspect()` before exclusive publication. CI may use only an ephemeral key to install all six exact source packs on Lite and Pro. Never commit, upload, create or use a production key/signature; current provenance remains `publisher_review_required` with `commercial_approval=false`, and all real signing, rights, hosting, accessibility/security and commercial gates remain open.

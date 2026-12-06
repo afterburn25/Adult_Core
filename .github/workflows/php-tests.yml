@@ -33,7 +33,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, phar, zip, gd
+          extensions: pdo_mysql, pdo_sqlite, openssl, fileinfo, phar, zip, gd
           coverage: none
       - uses: ./.github/actions/setup-ci-ffmpeg
       - name: Lint all PHP files
@@ -469,7 +469,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, phar, zip, gd
+          extensions: pdo_mysql, pdo_sqlite, openssl, fileinfo, phar, zip, gd
           coverage: none
       - name: MariaDB private-media and billing replay (disposable)
         env:
