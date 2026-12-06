@@ -290,6 +290,12 @@ try {
         && str_contains($upgradeHttp,'theme = php("install-theme", site, theme_private)')
         && str_contains($upgradeHttp,'"ephemeral_theme_publisher": True'),
         'Theme Studio proof signs exact installed bytes in memory and never serializes its CI-only private key');
+    $check(str_contains($upgradeHttp,'def fixture_failure(action, returncode, stderr):')
+        && str_contains($upgradeHttp,'"Fatal error:" in line or "Parse error:" in line')
+        && str_contains($upgradeHttp,'r"\\1\\2[redacted]"')
+        && str_contains($upgradeHttp,'check=False, capture_output=True')
+        && str_contains($upgradeHttp,'raise RuntimeError(fixture_failure(action, result.returncode, result.stderr))'),
+        'Installed-upgrade fixture emits only one bounded, assignment-redacted PHP failure headline');
     $check(str_contains($upgradeHttp,'before["persistence_sha256"] == after_source["persistence_sha256"]')
         && str_contains($upgradeHttp,'request(owner, origin, "/admin/setup", {"csrf": csrf(setup)})')
         && str_contains($upgradeHttp,'/admin/design/theme-slots?theme=midnight-luxury')

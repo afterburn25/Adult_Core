@@ -32,11 +32,28 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def fixture_failure(action, returncode, stderr):
+    lines = [line.strip() for line in stderr.replace("\r", "\n").splitlines() if line.strip()]
+    headline = next(
+        (line for line in lines if "Fatal error:" in line or "Parse error:" in line),
+        "fixture returned no bounded PHP diagnostic",
+    )
+    headline = re.sub(r"\s+in\s+.+(?::\d+| on line \d+)$", "", headline)
+    headline = re.sub(
+        r"(?i)\b(password|license_key|secret|token)\b(\s*[:=]\s*)\S+",
+        r"\1\2[redacted]",
+        headline,
+    )
+    return f"PHP fixture action {action} failed ({returncode}): {headline[:600]}"
+
+
 def php(action, site, *args):
     result = subprocess.run(
         ["php", str(FIXTURE), action, str(site), *map(str, args)],
-        cwd=ROOT, check=True, capture_output=True, text=True, timeout=240,
+        cwd=ROOT, check=False, capture_output=True, text=True, timeout=240,
     )
+    if result.returncode != 0:
+        raise RuntimeError(fixture_failure(action, result.returncode, result.stderr))
     return json.loads(result.stdout)
 
 
