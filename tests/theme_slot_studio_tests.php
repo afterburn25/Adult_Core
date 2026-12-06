@@ -81,37 +81,42 @@ $check(str_contains($shellScript,"['desktop', 'tablet', 'mobile'].includes(reque
     &&!str_contains($shellScript,'innerHTML')&&!str_contains($shellScript,'postMessage'),
     'shell enhancement is limited to closed responsive presentation controls');
 $check(str_contains($controller,'data-component-slot-list')&&str_contains($controller,'Read-only signed v2 component')
-    &&str_contains($controller,"'/admin/public-teasers'")&&str_contains($controller,"'/admin/tiers'")
+    &&str_contains($controller,"'/admin/public-teasers'")&&str_contains($controller,"'/admin/public-catalogs'")
+    &&str_contains($controller,"'/admin/tiers'")
     &&str_contains($controller,"'/admin/design?navigation=1'"),
     'layer tree distinguishes read-only core components, editable declared slots and owning editor links');
-$check(str_contains($controller,'in_array($pageId,PublicTeasers::SECTIONS,true)&&PublicTeaserSchema::installed($pdo)')
+$check(str_contains($controller,'in_array($pageId,PublicCatalogs::SECTIONS,true)&&PublicCatalogSchema::installed($pdo)')
+    &&str_contains($controller,"\$pageId==='updates'&&PublicTeaserSchema::installed(\$pdo)")
     &&str_contains($controller,"->state((int)\$admin['id'],\$pageId)")
     &&str_contains($controller,'->editorFragment(')
     &&str_contains($controller,"['kind'=>'theme-studio','theme_id'=>\$selected['id']]")
+    &&str_contains($controller,"in_array(\$catalogResult,['draft','published','unpublished'],true)")
     &&str_contains($controller,"in_array(\$teaserResult,['draft','published','unpublished'],true)"),
-    'only an authenticated Galleries Videos or Updates actor receives the existing core-owned teaser state and fragment');
-$check(str_contains($controller,'data-core-editor-node="public-teasers"')
-    &&str_contains($controller,'data-select-core-editor="public-teasers"')
-    &&str_contains($controller,'data-core-editor-panel="public-teasers"')
+    'authenticated Studio selects PublicCatalog authority for Galleries Videos and PublicTeasers for Updates');
+$check(str_contains($controller,"data-core-editor-node=\"'.self::e(\$editorKind).'\"")
+    &&str_contains($controller,"data-select-core-editor=\"'.self::e(\$editorKind).'\"")
+    &&str_contains($controller,"data-core-editor-panel=\"'.self::e((string)\$coreEditorKind).'\"")
     &&str_contains($controller,"\$component==='owner-content'")
-    &&str_contains($controller,"\$link==='/admin/public-teasers'")
-    &&str_contains($controller,"in_array(\$editorSection,PublicTeasers::SECTIONS,true)"),
-    'closed allowlisted core component nodes select the contextual teaser inspector without granting package components authority');
+    &&str_contains($controller,"in_array(\$editorKind,['public-teasers','public-catalogs'],true)"),
+    'closed allowlisted core component nodes select only the matching catalog or teaser inspector');
 $check(str_contains($controller,'Open full Public teaser editor')===false
     &&!str_contains($controller,'iframe src="/admin/public-teasers')
+    &&!str_contains($controller,'iframe src="/admin/public-catalogs')
     &&str_contains($controller,'<aside class="panel theme-studio-properties"'),
     'Studio never frames the owning admin route or relaxes the inspector into package-controlled markup');
 $check(str_contains($script,'function showCoreEditor(button, focus)')
-    &&str_contains($script,"button.getAttribute('data-select-core-editor') !== 'public-teasers'")
+    &&str_contains($script,"['public-teasers', 'public-catalogs'].includes(kind)")
+    &&str_contains($script,"kind !== root.getAttribute('data-core-editor-kind')")
+    &&str_contains($script,"kind !== coreEditorPanel.getAttribute('data-core-editor-panel')")
     &&str_contains($script,"section !== root.getAttribute('data-core-editor-section')")
     &&str_contains($script,"section !== coreEditorPanel.getAttribute('data-core-editor-section')")
     &&str_contains($script,'function showLayerInspector()')
-    &&str_contains($script,"root.getAttribute('data-initial-core-editor') === 'public-teasers'"),
+    &&str_contains($script,"['public-teasers', 'public-catalogs'].includes(initialCoreEditor)"),
     'client inspector switching requires an exact core kind and section match and restores the returned selection');
 $check(!str_contains($script,"querySelector('[data-core-editor-panel=\"public-teasers\"] form')")
     &&!str_contains($script,'fetch(')
     &&str_contains($script,'Theme-slot values are unchanged.'),
-    'core teaser forms remain server-owned submissions and inspector selection does not mutate the theme-slot draft');
+    'core catalog and teaser forms remain server-owned submissions and inspector selection does not mutate the theme-slot draft');
 $check(str_contains($controller,'>Pages</a>')&&str_contains($controller,'>Sections</a>')
     &&str_contains($controller,'>Layers</button>')&&str_contains($controller,'>Images</button>')
     &&str_contains($controller,'>Themes</a>')&&str_contains($controller,'>Templates</a>'),

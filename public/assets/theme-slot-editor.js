@@ -20,7 +20,7 @@
     var inspectorEffects = root.querySelector('[data-inspector-effects]');
     var inspectorFields = Array.from(root.querySelectorAll('[data-inspector-field]'));
     var layerInspector = root.querySelector('[data-layer-inspector]');
-    var coreEditorPanel = root.querySelector('[data-core-editor-panel="public-teasers"]');
+    var coreEditorPanel = root.querySelector('[data-core-editor-panel]');
     var deviceButtons = Array.from(root.querySelectorAll('[data-studio-device]'));
     var canvasFrame = root.querySelector('[data-theme-page-canvas]');
     var canvasViewport = root.querySelector('[data-theme-page-canvas-viewport]');
@@ -235,9 +235,13 @@
     }
 
     function showCoreEditor(button, focus) {
-        if (!button || !coreEditorPanel || button.getAttribute('data-select-core-editor') !== 'public-teasers') return;
+        if (!button || !coreEditorPanel) return;
+        var kind = button.getAttribute('data-select-core-editor');
         var section = button.getAttribute('data-core-editor-section');
-        if (section !== root.getAttribute('data-core-editor-section')
+        if (!['public-teasers', 'public-catalogs'].includes(kind)
+            || kind !== root.getAttribute('data-core-editor-kind')
+            || kind !== coreEditorPanel.getAttribute('data-core-editor-panel')
+            || section !== root.getAttribute('data-core-editor-section')
             || section !== coreEditorPanel.getAttribute('data-core-editor-section')) return;
         if (layerInspector) layerInspector.hidden = true;
         coreEditorPanel.hidden = false;
@@ -248,12 +252,14 @@
             candidate.classList.remove('is-current');
         });
         root.querySelectorAll('[data-select-core-editor]').forEach(function (candidate) {
-            var current = candidate.getAttribute('data-core-editor-section') === section;
+            var current = candidate.getAttribute('data-select-core-editor') === kind
+                && candidate.getAttribute('data-core-editor-section') === section;
             candidate.classList.toggle('is-current', current);
             candidate.setAttribute('aria-pressed', current ? 'true' : 'false');
         });
         if (focus) coreEditorPanel.querySelector('select, input:not([type="hidden"]), button, a')?.focus({ preventScroll: true });
-        announce('Editing the separate private ' + section + ' teaser draft. Theme-slot values are unchanged.');
+        announce('Editing the separate private ' + section + (kind === 'public-catalogs' ? ' catalog' : ' teaser')
+            + ' draft. Theme-slot values are unchanged.');
     }
 
     function applyCreatorPreview(card) {
@@ -759,8 +765,9 @@
     root.classList.add('is-studio-enhanced');
     root.setAttribute('data-canvas-device', studioBreakpoint);
     refreshAll();
-    if (root.getAttribute('data-initial-core-editor') === 'public-teasers') {
-        showCoreEditor(root.querySelector('[data-select-core-editor="public-teasers"]'), false);
+    var initialCoreEditor = root.getAttribute('data-initial-core-editor');
+    if (['public-teasers', 'public-catalogs'].includes(initialCoreEditor)) {
+        showCoreEditor(root.querySelector('[data-select-core-editor="' + initialCoreEditor + '"]'), false);
     }
     fitCanvas();
     sendCanvasState();

@@ -1,3 +1,7 @@
+## Decision: Design Studio mirrors the route's canonical public authority — 2026-12-05
+
+Galleries and Videos use the existing m45 Public Catalog repository/controller and published projection in both the public route and authenticated Studio canvas. Updates continues to use m44 Public Teasers. Studio renders the owning forms rather than copying fields into m40 or signed theme grammar; all mutations retain their existing authorization, CSRF, revision and typed-confirmation checks. Contextual return is derived only from a validated theme ID and allowlisted section. This avoids a misleading canvas where teaser publication appeared to control routes actually owned by Public Catalogs.
+
 ## Decision: contextual teaser editing reuses the owning publication authority — 2026-12-05
 
 Galleries, Videos and Updates benefit from editing their public-safe copy while viewing the installed theme, but the Studio must not become a second content authority. The controller therefore renders one reusable core-owned Public Teaser fragment in the right inspector. Every form still posts to `/admin/public-teasers`; `PublicTeasers` alone loads/saves/publishes m44 state with manager, CSRF, optimistic revision, fixed vocabulary, approved-image and typed-confirmation checks.

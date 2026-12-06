@@ -1,3 +1,11 @@
+## Authoritative Public Catalog Studio handoff — 2026-12-05
+
+The Professional Theme Studio now chooses the same core content authority as the installed public route: Galleries/Videos render the existing m45 Public Catalog fragment and published projection, while Updates retains the m44 Public Teaser fragment and projection. Catalog mutations remain solely on `/admin/public-catalogs` with its manager, CSRF, optimistic revision, safe-field/approved-image and exact typed publish/remove checks. Contextual return is the closed validated theme/section 303; arbitrary URLs and referrers are never accepted. The owning full editor is the no-JavaScript fallback, admin UI is not framed, and m40/package grammar/art/CSS receive no catalog authority.
+
+Focused PHP checks cover the reusable compact fragment, exact return route and core inspector switching. Installed HTTP proves catalog draft byte-isolation, stale/invalid-return refusal, publish/remove propagation to both Studio canvas and public page, and truthful empty output. The Chromium matrix selects Public Catalogs for Galleries/Videos and Public Teasers for Updates at 1440/390 across all six themes. Run `php tests/public_catalog_tests.php`, `php tests/public_teaser_tests.php`, `php tests/theme_slot_studio_tests.php`, `php tests/theme_public_presentation_tests.php`, syntax checks and the disposable MySQL/MariaDB installed suite. Hosted exact-head qualification, independent review, real hosting, accessibility/security and beta.12 packaging remain open; no gate is closed.
+
+---
+
 ## Atomic Professional Theme transition handoff — 2026-12-05
 
 `PackageStore` now coordinates every theme install, update preview/apply, rollback, recovery and removal under package-lock then `ThemeCustomizationMutex`. Installation validates the signed target blueprint and all retained m40 documents before creating the install staging tree. Normal and recovered removal retain customer customization rows, and only a compatible same-ID reinstall may republish a package. `ThemeSlotStudioController` uses `mutatePreviewableThemeCustomization()` for every m40 write and final creator-wizard save; it receives the exact signed generation verified after both locks. `ThemeCustomizations::*WithMutex()` accepts only a live guard for the same PDO connection and theme ID.

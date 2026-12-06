@@ -1985,6 +1985,131 @@ def exercise_packages(root, port, opener, req, ensure):
                 'status': 'draft', 'show_in_menu': '0', 'nav_position': '50'})
             ensure('Slot-studio mutation proof restores Videos to a private draft', code == 303)
 
+        galleries_page_id = inner_page_ids['galleries']
+        code, galleries_form = req('/admin/page?id=' + galleries_page_id)
+        galleries_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', galleries_form)
+        ensure('Contextual catalog proof reloads the exact persisted Galleries page',
+               code == 200 and galleries_revision is not None)
+        code, _ = req('/admin/page?id=' + galleries_page_id, {
+            'csrf': csrf, 'revision': galleries_revision.group(1),
+            'slug': 'galleries', 'title': 'Galleries',
+            'body': 'Installed contextual public catalog acceptance fixture.',
+            'status': 'published', 'show_in_menu': '0', 'nav_position': '40'})
+        ensure('Contextual catalog proof publishes the owning core route first', code == 303)
+        catalog_studio_path = ('/admin/design/theme-slots?theme=midnight-luxury'
+                               '&page=galleries&core_editor=public-catalogs')
+        code, contextual_catalog_studio = req(catalog_studio_path)
+        ensure('Installed Studio exposes the core-owned Galleries catalog inspector without framing admin UI',
+               code == 200 and 'data-core-editor-panel="public-catalogs"' in contextual_catalog_studio
+               and 'data-core-editor-section="galleries"' in contextual_catalog_studio
+               and 'data-select-core-editor="public-catalogs"' in contextual_catalog_studio
+               and 'name="return_context" value="theme-studio"' in contextual_catalog_studio
+               and 'name="theme_id" value="midnight-luxury"' in contextual_catalog_studio
+               and '<iframe src="/admin/public-catalogs' not in contextual_catalog_studio
+               and 'data-core-editor-panel="public-teasers"' not in contextual_catalog_studio)
+        code, catalog_canvas_before = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=galleries')
+        public_code, catalog_public_before = req('/p/galleries')
+        catalog_before = public_catalog_state('galleries')
+        ensure('Contextual catalog proof captures the current explicit authoritative snapshot',
+               code == 200 and public_code == 200
+               and 'Gallery Public Preview' in catalog_canvas_before
+               and 'Gallery Public Preview' in catalog_public_before
+               and catalog_before['published_revision'] is not None
+               and 'data-public-catalog="galleries"' in catalog_canvas_before)
+
+        contextual_catalog_fields = catalog_fields('galleries', catalog_before['revision'])
+        contextual_catalog_fields.update({
+            'return_context': 'theme-studio', 'theme_id': 'midnight-luxury',
+            'title[0]': 'Featured Gallery Public Preview',
+            'description[0]': 'A new deliberately public gallery description selected by the site owner.'})
+        bad_catalog_return = dict(contextual_catalog_fields)
+        bad_catalog_return['return_context'] = 'https://attacker.example/return'
+        code, _, _ = post_with_location('/admin/public-catalogs', bad_catalog_return)
+        ensure('Contextual catalog refuses arbitrary return targets without mutation',
+               code == 422 and public_catalog_state('galleries') == catalog_before)
+        code, location, _ = post_with_location('/admin/public-catalogs', contextual_catalog_fields)
+        saved_contextual_catalog = public_catalog_state('galleries')
+        ensure('Contextual Studio catalog save returns by exact same-origin 303 and changes only its private draft',
+               code == 303
+               and location == ('/admin/design/theme-slots?theme=midnight-luxury&page=galleries'
+                                 '&core_editor=public-catalogs&catalog_result=draft'
+                                 '#theme-studio-core-editor')
+               and saved_contextual_catalog['revision'] == catalog_before['revision'] + 1
+               and saved_contextual_catalog['published_revision'] == catalog_before['published_revision']
+               and saved_contextual_catalog['published_json'] == catalog_before['published_json'])
+        code, catalog_canvas_draft = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=galleries')
+        public_code, catalog_public_draft = req('/p/galleries')
+        ensure('Private contextual catalog save leaves installed canvas and public route byte-identical',
+               code == 200 and public_code == 200
+               and catalog_canvas_draft == catalog_canvas_before
+               and catalog_public_draft == catalog_public_before)
+        code, _, _ = post_with_location('/admin/public-catalogs', contextual_catalog_fields)
+        ensure('Contextual Studio catalog stale revision is refused without draft or publication changes',
+               code == 422 and public_catalog_state('galleries') == saved_contextual_catalog)
+
+        code, location, _ = post_with_location('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'publish', 'section': 'galleries',
+            'revision': str(saved_contextual_catalog['revision']),
+            'confirmation': 'PUBLISH PUBLIC CATALOG', 'return_context': 'theme-studio',
+            'theme_id': 'midnight-luxury'})
+        published_contextual_catalog = public_catalog_state('galleries')
+        ensure('Explicit contextual catalog publication returns exactly to Studio and advances the snapshot',
+               code == 303
+               and location == ('/admin/design/theme-slots?theme=midnight-luxury&page=galleries'
+                                 '&core_editor=public-catalogs&catalog_result=published'
+                                 '#theme-studio-core-editor')
+               and published_contextual_catalog['published_revision'] == published_contextual_catalog['revision']
+               and published_contextual_catalog['published_json'] == saved_contextual_catalog['draft_json'])
+        code, catalog_canvas_published = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=galleries')
+        public_code, catalog_public_published = req('/p/galleries')
+        ensure('Explicit catalog publication propagates to installed Studio canvas and public route',
+               code == 200 and public_code == 200
+               and catalog_canvas_published != catalog_canvas_before
+               and catalog_public_published != catalog_public_before
+               and 'Featured Gallery Public Preview' in catalog_canvas_published
+               and 'Featured Gallery Public Preview' in catalog_public_published)
+        code, returned_catalog_studio = req(location)
+        ensure('Post-publication Studio return reselects catalog inspector and reports the outcome',
+               code == 200 and 'data-initial-core-editor="public-catalogs"' in returned_catalog_studio
+               and 'Public catalog snapshot published.' in returned_catalog_studio)
+
+        code, location, _ = post_with_location('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'unpublish', 'section': 'galleries',
+            'published_revision': str(published_contextual_catalog['published_revision']),
+            'confirmation': 'UNPUBLISH PUBLIC CATALOG', 'return_context': 'theme-studio',
+            'theme_id': 'midnight-luxury'})
+        unpublished_contextual_catalog = public_catalog_state('galleries')
+        ensure('Explicit contextual catalog unpublish retains draft and removes only public snapshot',
+               code == 303
+               and location == ('/admin/design/theme-slots?theme=midnight-luxury&page=galleries'
+                                 '&core_editor=public-catalogs&catalog_result=unpublished'
+                                 '#theme-studio-core-editor')
+               and unpublished_contextual_catalog['draft_json'] == saved_contextual_catalog['draft_json']
+               and unpublished_contextual_catalog['published_revision'] is None
+               and unpublished_contextual_catalog['published_json'] is None)
+        code, catalog_canvas_unpublished = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=galleries')
+        public_code, catalog_public_unpublished = req('/p/galleries')
+        ensure('Explicit catalog unpublish propagates truthful empty catalog to canvas and public route',
+               code == 200 and public_code == 200
+               and 'data-public-catalog-empty' in catalog_canvas_unpublished
+               and 'data-public-catalog-empty' in catalog_public_unpublished
+               and 'Featured Gallery Public Preview' not in catalog_canvas_unpublished
+               and 'Featured Gallery Public Preview' not in catalog_public_unpublished)
+        code, galleries_form = req('/admin/page?id=' + galleries_page_id)
+        galleries_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', galleries_form)
+        ensure('Contextual catalog proof reloads Galleries after public acceptance',
+               code == 200 and galleries_revision is not None)
+        code, _ = req('/admin/page?id=' + galleries_page_id, {
+            'csrf': csrf, 'revision': galleries_revision.group(1),
+            'slug': 'galleries', 'title': 'Galleries',
+            'body': 'Installed contextual public catalog acceptance fixture.',
+            'status': 'draft', 'show_in_menu': '0', 'nav_position': '40'})
+        ensure('Contextual catalog proof restores Galleries to private draft', code == 303)
+
         updates_page_id = inner_page_ids['updates']
         code, updates_form = req('/admin/page?id=' + updates_page_id)
         updates_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', updates_form)

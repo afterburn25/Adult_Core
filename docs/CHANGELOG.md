@@ -1,3 +1,9 @@
+## Unreleased — authoritative Public Catalog Studio inspector
+
+- Reused the existing m45 Public Catalog forms inside Professional Theme Studio for Galleries and Videos while retaining Public Teasers only for Updates.
+- Made the private Studio canvas consume the same published catalog projection as the public route, with exact draft isolation and typed publish/remove propagation.
+- Added closed same-origin Studio returns, full-editor fallbacks, all-six desktop/mobile browser coverage and installed HTTP lifecycle assertions without widening m40 or signed package authority.
+
 ## Unreleased — contextual Public Teaser Studio inspector
 
 - Reused the existing Public Teaser form and m44 service inside the Professional Theme Studio for Galleries, Videos and Updates; no teaser state was added to theme customization or signed package grammar.
