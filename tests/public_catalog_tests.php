@@ -110,11 +110,11 @@ $check(str_contains($site,'PublicCatalogSchema::installed')&&str_contains($site,
 $check(!str_contains($blueprintSource,'public_catalog')&&!str_contains($blueprintSource,'preview_asset_sha256'),
     'signed theme grammar cannot select catalog data');
 
-$adminRenderer=new ReflectionMethod(PublicCatalogController::class,'html');
-$fragment=$adminRenderer->invoke(new PublicCatalogController($root),[
+$adminRenderer=new PublicCatalogController($root);
+$fragment=$adminRenderer->editorFragment([
     'section'=>'galleries','revision'=>3,'draft'=>$items,'published_revision'=>2,'published'=>$items,
     'assets'=>[['id'=>17,'mime'=>'image/png','byte_size'=>69]],
-]);
+],true,['kind'=>'theme-studio','theme_id'=>'midnight-luxury'],'published');
 $dom=new DOMDocument();$prior=libxml_use_internal_errors(true);
 $loaded=$dom->loadHTML('<!doctype html><html><body>'.$fragment.'</body></html>',LIBXML_HTML_NOIMPLIED|LIBXML_HTML_NODEFDTD);
 libxml_clear_errors();libxml_use_internal_errors($prior);$xpath=new DOMXPath($dom);$labelled=true;
@@ -124,8 +124,17 @@ if($controls===false)$labelled=false;else foreach($controls as $control){
     if(!(($id!==''&&$xpath->query('//label[@for="'.$id.'"]')->length>0)||$xpath->query('ancestor::label',$control)->length>0)){$labelled=false;break;}
 }
 $check($loaded&&$labelled&&$xpath->query('//input[@name="revision" and @value="3"]')->length===2
-    &&$xpath->query('//input[@name="published_revision" and @value="2"]')->length===1,
-    'catalog editor labels controls and binds private/public revisions');
+    &&$xpath->query('//input[@name="published_revision" and @value="2"]')->length===1
+    &&$xpath->query('//form[@method="post" and @action="/admin/public-catalogs"]')->length===3
+    &&$xpath->query('//input[@name="return_context" and @value="theme-studio"]')->length===3
+    &&$xpath->query('//input[@name="theme_id" and @value="midnight-luxury"]')->length===3
+    &&str_contains($fragment,'Public catalog snapshot published.')
+    &&str_contains($fragment,'/admin/public-catalogs?section=galleries'),
+    'compact catalog editor labels controls and binds revisions plus the closed Studio return context');
+$returnLocation=new ReflectionMethod(PublicCatalogController::class,'returnLocation');
+$check($returnLocation->invoke(null,['kind'=>'theme-studio','theme_id'=>'red-velvet'],'videos','published')
+        ==='/admin/design/theme-slots?theme=red-velvet&page=videos&core_editor=public-catalogs&catalog_result=published#theme-studio-core-editor',
+    'catalog Studio return is an exact same-origin route derived only from validated identifiers');
 
 $check(PublicCatalogSchema::VERSION==='m45_public_catalog_snapshots_v1','m45 migration identity is append-only');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
