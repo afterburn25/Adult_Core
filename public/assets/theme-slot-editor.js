@@ -20,6 +20,13 @@
     var inspectorEffects = root.querySelector('[data-inspector-effects]');
     var inspectorFields = Array.from(root.querySelectorAll('[data-inspector-field]'));
     var inspectorLabel = root.querySelector('[data-inspector-label]');
+    var backgroundInspector = root.querySelector('[data-background-inspector]');
+    var backgroundPreview = root.querySelector('[data-background-inspector-preview]');
+    var backgroundStatus = root.querySelector('[data-background-source-status]');
+    var backgroundSourceKind = root.querySelector('[data-inspector-source-kind]');
+    var backgroundPackageAsset = root.querySelector('[data-inspector-package-asset]');
+    var backgroundDesignAsset = root.querySelector('[data-inspector-design-asset]');
+    var creatorReplacement = root.querySelector('[data-creator-replacement]');
     var layerInspector = root.querySelector('[data-layer-inspector]');
     var coreEditorPanel = root.querySelector('[data-core-editor-panel]');
     var deviceButtons = Array.from(root.querySelectorAll('[data-studio-device]'));
@@ -184,6 +191,56 @@
         });
     }
 
+    function mirrorOptions(source, target) {
+        var value = source ? source.value : '';
+        target.replaceChildren();
+        if (!source) return;
+        Array.from(source.options).forEach(function (option) {
+            var copy = document.createElement('option');
+            copy.value = option.value;copy.textContent = option.textContent;
+            copy.disabled = option.disabled;copy.selected = option.value === value;
+            target.appendChild(copy);
+        });
+        target.value = value;
+    }
+
+    function syncBackgroundInspector(card, locked) {
+        var background = !!card && card.getAttribute('data-slot-type') === 'background';
+        if (backgroundInspector) backgroundInspector.hidden = !background;
+        if (creatorReplacement) creatorReplacement.hidden = background;
+        if (inspectorEffects) inspectorEffects.hidden = background;
+        if (!background || !backgroundInspector) return;
+        var sourceKind = card.querySelector('[data-source-kind]');
+        var packageAsset = card.querySelector('[data-package-asset]');
+        var designAsset = card.querySelector('[data-design-asset]');
+        mirrorOptions(packageAsset, backgroundPackageAsset);
+        mirrorOptions(designAsset, backgroundDesignAsset);
+        backgroundSourceKind.value = sourceKind.value;
+        backgroundSourceKind.disabled = locked;
+        backgroundPackageAsset.disabled = locked || backgroundPackageAsset.options.length < 2;
+        backgroundDesignAsset.disabled = locked || backgroundDesignAsset.options.length < 2;
+        var source = selectedPreview(card);
+        backgroundPreview.replaceChildren();
+        if (source) {
+            var image = document.createElement('img');image.src = source;image.alt = 'Selected background artwork preview';
+            backgroundPreview.appendChild(image);
+        } else {
+            var empty = document.createElement('span');empty.textContent = 'No background artwork is available';
+            backgroundPreview.appendChild(empty);
+        }
+        backgroundStatus.textContent = sourceKind.value === 'none'
+            ? 'Signed theme default — no private override is assigned.'
+            : (sourceKind.value === 'package'
+                ? 'Private draft override using verified signed package artwork.'
+                : 'Private draft override using a Design Studio image. Public use still requires the existing approval and publication checks.');
+        backgroundInspector.querySelectorAll('[data-background-source-action]').forEach(function (button) {
+            var kind = button.getAttribute('data-background-source-action');
+            button.disabled = locked || (kind === 'package' && backgroundPackageAsset.options.length < 2)
+                || (kind === 'design' && backgroundDesignAsset.options.length < 2);
+            button.setAttribute('aria-pressed', sourceKind.value === kind ? 'true' : 'false');
+        });
+    }
+
     function syncInspector() {
         var card = selectedCard();
         var enabled = !!card;
@@ -205,6 +262,9 @@
         });
         if (!card) {
             inspectorTitle.textContent = 'Choose a layer';
+            syncBackgroundInspector(null, false);
+            if (creatorReplacement) creatorReplacement.hidden = false;
+            if (inspectorEffects) inspectorEffects.hidden = false;
             return;
         }
         inspectorTitle.textContent = card.querySelector('h4').textContent;
@@ -213,6 +273,7 @@
                 ? 'Creator Cutout: a replaceable transparent image layered above the signed environment. Device settings are independent.'
                 : 'Preview-only demo: assign signed package artwork or upload a replacement before positioning or styling this layer.')
             : 'Theme Background: signed environment artwork. It stays intact when creator images are removed or replaced.';
+        syncBackgroundInspector(card, locked);
         inspectorFields.forEach(function (field) {
             var source = canonicalField(card, field.getAttribute('data-inspector-field'));
             if (source) field.value = source.value;
@@ -553,6 +614,48 @@
         field.addEventListener('change', update);
     });
 
+    function useBackgroundSource(kind, value) {
+        var card = selectedCard();
+        if (!card || card.getAttribute('data-slot-type') !== 'background' || isLocked(card)) return false;
+        var source = card.querySelector('[data-source-kind]');
+        var target = kind === 'package' ? card.querySelector('[data-package-asset]')
+            : (kind === 'design' ? card.querySelector('[data-design-asset]') : null);
+        if (target) {
+            var chosen = value || target.value;
+            if (!chosen && target.options.length > 1) chosen = target.options[1].value;
+            if (!chosen || !Array.from(target.options).some(function (option) { return option.value === chosen; })) {
+                announce(kind === 'package' ? 'Choose declared signed artwork first.' : 'Upload and choose a Design Studio image first.');
+                return false;
+            }
+            target.value = chosen;
+        }
+        var before = snapshot();source.value = kind;
+        refreshCard(card);refreshLayers();selectCard(card, false);
+        record(before, kind === 'none'
+            ? 'Background override removed. The signed theme default remains visible and no bytes were deleted.'
+            : 'Background artwork source changed. Creator cutouts and overlays were preserved.');
+        return true;
+    }
+
+    if (backgroundSourceKind) backgroundSourceKind.addEventListener('change', function () {
+        useBackgroundSource(backgroundSourceKind.value,
+            backgroundSourceKind.value === 'package' ? backgroundPackageAsset.value
+                : (backgroundSourceKind.value === 'design' ? backgroundDesignAsset.value : ''));
+    });
+    if (backgroundPackageAsset) backgroundPackageAsset.addEventListener('change', function () {
+        if (backgroundPackageAsset.value) useBackgroundSource('package', backgroundPackageAsset.value);
+    });
+    if (backgroundDesignAsset) backgroundDesignAsset.addEventListener('change', function () {
+        if (backgroundDesignAsset.value) useBackgroundSource('design', backgroundDesignAsset.value);
+    });
+    root.querySelectorAll('[data-background-source-action]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var kind = button.getAttribute('data-background-source-action');
+            useBackgroundSource(kind, kind === 'package' ? backgroundPackageAsset.value
+                : (kind === 'design' ? backgroundDesignAsset.value : ''));
+        });
+    });
+
     root.querySelectorAll('[data-inspector-action]').forEach(function (button) {
         button.addEventListener('click', function () {
             var card = selectedCard();
@@ -560,9 +663,8 @@
             var action = button.getAttribute('data-inspector-action');
             if (action === 'replace') {
                 if (card.getAttribute('data-slot-type') === 'background') {
-                    var source = card.querySelector('[data-source-kind]');
-                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    if (source) source.focus();
+                    if (backgroundInspector) backgroundInspector.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    if (backgroundSourceKind) backgroundSourceKind.focus();
                     announce('Choose signed package artwork or an uploaded design image for this background slot.');
                     return;
                 }

@@ -542,7 +542,7 @@ final class DesignController
                 .self::e((string)$card['body']).'</textarea>';
         }
         $html .= '</fieldset><button class="install-button" type="submit">Save design changes</button></form>'
-            . '<hr><h2>Upload photos & cutouts</h2><p class="muted">Transparent PNG and WebP work best. JPG is also supported. Maximum 5 MB / 4096 px. Images with EXIF, GPS, text notes or unsupported metadata are rejected; export a metadata-free image first. No automatic background removal yet.</p>'
+            . '<hr id="design-image-upload"><h2>Upload photos & cutouts</h2><p class="muted">Transparent PNG and WebP work best. JPG is also supported. Maximum 5 MB / 4096 px. Images with EXIF, GPS, text notes or unsupported metadata are rejected; export a metadata-free image first. No automatic background removal yet.</p>'
             . '<form method="post" action="/admin/design/upload" enctype="multipart/form-data" class="install-form">'
             . '<input type="hidden" name="csrf" value="' . $csrf . '">'
             . '<label for="design-upload">Picture</label><input id="design-upload" name="design_image" type="file" accept="image/png,image/webp,image/jpeg" required>'

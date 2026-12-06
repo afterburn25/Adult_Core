@@ -6,6 +6,14 @@ Canonical and sitemap origins come only from the locally validated license domai
 
 ---
 
+## Decision: contextual background editing mirrors canonical m40 source controls — 2026-12-06
+
+Background artwork needs a clear editing workflow without creating a second theme customization or upload authority. The Studio therefore mirrors the selected background card's already-rendered canonical source kind, declared signed package choices and site-local Design Image choices in the right inspector. Client actions update those same fields and bounded undo/redo state; `ThemeCustomization`, the signed Blueprint, Design Image custody, optimistic repository revision and explicit publication remain authoritative.
+
+`none` deliberately means the freshly verified signed theme default, so removing an override cannot erase the environment. New artwork continues through `/admin/design`; the contextual inspector accepts no upload bytes, paths, URLs, HTML or package code. Creator replacement and creator-only effects remain visually separate. This avoids schema and package-grammar drift while preserving cutouts, overlays and source bytes.
+
+---
+
 ## Decision: GitHub exports only non-authoritative theme signing candidates — 2026-12-06
 
 The existing package builder deliberately separates candidate creation, offline signing and trusted assembly. GitHub Actions may automate only the first operation for the six fixed Professional Themes. One exact clean main commit produces a deterministic set manifest and checksum inventory; a second build must match byte-for-byte. The workflow is owner-gated, read-only, secret-free and refuses signature/key material. It cannot create a release or an installable package.

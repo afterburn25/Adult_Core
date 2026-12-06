@@ -1,3 +1,13 @@
+## Contextual background artwork inspector — beta.13
+
+Selecting a declared background/environment layer in the Professional Theme canvas now opens a dedicated **Scene source** inspector. It shows the effective preview and lets an administrator choose the verified signed theme default, another declared signed package image, or an existing Design Studio image. These controls mirror the hidden canonical m40 form fields; the server still validates the exact signed role, source and local bytes on save. Source changes participate in the existing bounded undo/redo history.
+
+Choosing **Use theme default** removes only the private override. The verified people-free environment remains visible, while creator cutouts and decorative overlays are untouched. No package or Design Image byte is deleted. New backgrounds upload through the existing `/admin/design` private image form and must still satisfy metadata, rights declaration and public-safe checks before an explicitly published customization may use them.
+
+The contextual inspector adds no schema, package grammar, URL/path field or code execution. Without JavaScript, **All canonical image-slot controls** retain the complete equivalent workflow. Installed CI remains synthetic; real hosting, manual accessibility/security review, authorized artwork rights/signing and all commercial gates remain open.
+
+---
+
 ## Specialized Professional Theme page layers — beta.12
 
 Blueprint v2 page-specialization components appear as read-only signed layer nodes. Galleries and Video collection nodes open the existing Public Catalog fragment; Updates opens Public Teasers; Membership links to tier publication; Social links link to the navigation builder. Biography and Support/contact continue to use the existing page editor. The page canvas remains a read-only rendering of explicit published snapshots. Private draft saves do not change it; exact typed publication/removal may update the returned canvas.

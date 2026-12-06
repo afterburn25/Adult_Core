@@ -872,6 +872,13 @@ def exercise_packages(root, port, opener, req, ensure):
             raise AssertionError('Installed signed blueprint theme-slot editor failed: '
                                  f'status={code}, body={studio[:1200]!r}')
         ensure('Installed signed blueprint exposes the private theme-slot editor', True)
+        ensure('Installed theme-slot editor exposes a separate contextual background-art source workspace',
+               'data-background-inspector' in studio
+               and 'data-inspector-source-kind' in studio
+               and 'data-inspector-package-asset' in studio
+               and 'data-inspector-design-asset' in studio
+               and 'Creator cutouts and decorative overlays are unchanged.' in studio
+               and '/admin/design#design-image-upload' in studio)
         code, demo_studio = req(
             studio_path + '&onboarding=creator-images&preview_cutouts=with')
         ensure('Installed authenticated preview materializes signed demo cutouts without assignment',

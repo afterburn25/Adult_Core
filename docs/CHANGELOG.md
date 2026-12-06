@@ -9,6 +9,9 @@
 
 ## Unreleased — 1.0.0-beta.13 private staging identity
 
+- Added a dedicated contextual Scene source inspector for Professional Theme background/environment layers, with signed-default, signed-package and existing Design Studio image choices.
+- Mirrored the existing canonical m40 controls so background source changes remain bounded, undoable private edits and preserve creator cutouts, overlays, responsive settings and all source bytes.
+- Reused the existing Design Studio upload authority and added installed HTTP/Chromium assertions without adding schema, arbitrary paths/URLs, package code or publication shortcuts.
 - Added an owner/main/exact-commit, read-only GitHub Actions export for one atomic six-theme unsigned signing-candidate set without using keys, signatures, releases or write permission.
 - Added deterministic source commit/tree and per-file candidate binding, two-build reproduction, complete checksums, private-key/signature/link refusal and explicit `signed=false`, `installable=false`, `commercial_approval=false` authority.
 - Kept the public-repository artifact non-confidential and retained external rights approval, offline publisher signing, trusted public-key distribution, real-host and independent-review requirements.
