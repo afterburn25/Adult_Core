@@ -42,7 +42,7 @@ $check(str_contains($entitlements,'PerformerConsentScope::contentCovered')
     'human review, publication, restoration and every delivery recheck exact consent scope');
 $check(str_contains($setup,'PerformerConsentScopeSchema::migrate($pdo)')
     &&str_contains($health,'PerformerConsentScopeSchema::VERSION')
-    &&($contract['revision']??null)===24
+    &&($contract['revision']??null)===25
     &&($contract['declared_migrations'][11]??null)===PerformerConsentScopeSchema::VERSION,
     'setup, health and current signed contract retain m34');
 

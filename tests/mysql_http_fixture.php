@@ -41,7 +41,8 @@ $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
 if ($action === 'public-catalog-state') {
     $section=$argv[2]??'';
     if(!in_array($section,\AdultCore\Website\PublicCatalogs::SECTIONS,true)
-        ||!\AdultCore\Website\PublicCatalogSchema::installed($pdo)){
+        ||!\AdultCore\Website\PublicCatalogSchema::installed($pdo)
+        ||!\AdultCore\Website\PageSeoSchema::installed($pdo)){
         throw new RuntimeException('Disposable public catalog state is unavailable.');
     }
     $q=$pdo->prepare('SELECT revision,draft_json,published_revision,published_json,updated_at,published_at FROM ac_public_catalogs WHERE section_key=?');
@@ -550,6 +551,7 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_page_seo');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_catalogs');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_teasers');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_membership');

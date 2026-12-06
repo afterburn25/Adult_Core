@@ -61,6 +61,7 @@ try {
         'src/Membership/PublicMembership.php','src/Membership/PublicMembershipSchema.php','docs/PUBLIC_MEMBERSHIP_SNAPSHOT.md',
         'src/Website/PublicTeasers.php','src/Website/PublicTeaserSchema.php','src/Http/PublicTeaserController.php','src/Http/PublicTeaserAssetController.php','docs/PUBLIC_TEASER_SNAPSHOTS.md',
         'src/Website/PublicCatalogs.php','src/Website/PublicCatalogSchema.php','src/Http/PublicCatalogController.php','src/Http/PublicCatalogAssetController.php','docs/PUBLIC_CATALOG_SNAPSHOTS.md',
+        'src/Website/PageSeo.php','src/Website/PageSeoSchema.php','src/Http/PageSeoController.php','src/Http/PublicDiscoveryController.php','docs/MARKETING_SEO.md',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
         'public/assets/page-editor.js','public/assets/visual-layout-editor.js','public/assets/visual-navigation.js','docs/VISUAL_LAYOUT_BUILDER.md',
         'src/Design/VisualNavigation.php','src/Design/GlobalNavigationSchema.php','docs/GLOBAL_NAVIGATION_BUILDER.md',

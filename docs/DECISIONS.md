@@ -1,3 +1,11 @@
+## Decision: public discovery is an explicit page snapshot — 2026-12-06
+
+CMS publication and SEO publication are separate authorities. A page can remain publicly available with compatible title/canonical defaults while its private SEO draft changes; only an exact typed publish copies the bounded fields into the public snapshot. Removing that snapshot restores defaults without deleting the page or private draft. A published `indexable=false` snapshot controls both robots metadata and sitemap inclusion, while a corrupt optional snapshot fails closed to noindex without making public content unavailable.
+
+Canonical and sitemap origins come only from the locally validated license domain over HTTPS. The editor accepts no URL, markup, code, media, price, member or entitlement fields. Sitemap projection starts from CMS-published pages and never queries private/member inventory; robots declarations remain advisory and do not replace route authorization. The m46 design is request-time only for Lite shared hosting and does not close real-host or commercial gates.
+
+---
+
 ## Decision: GitHub exports only non-authoritative theme signing candidates — 2026-12-06
 
 The existing package builder deliberately separates candidate creation, offline signing and trusted assembly. GitHub Actions may automate only the first operation for the six fixed Professional Themes. One exact clean main commit produces a deterministic set manifest and checksum inventory; a second build must match byte-for-byte. The workflow is owner-gated, read-only, secret-free and refuses signature/key material. It cannot create a release or an installable package.

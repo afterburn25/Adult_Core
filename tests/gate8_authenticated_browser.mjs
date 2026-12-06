@@ -1679,6 +1679,7 @@ try {
             ['/admin/tiers?view=wizard','Create membership plan',false],
             ['/admin/tiers?view=promotion','Create promotion draft',false],
             ['/admin/design?navigation=1',null,false],
+            ['/admin/marketing/seo','Search & social metadata',false],
         ]){
             await visit(path);
             const label=width+'px '+path;
@@ -1718,7 +1719,7 @@ try {
             })()`);
             check(facts.width===width&&facts.landmark===1&&facts.skip==='#main-content',label+' responsive landmark');
             check(facts.mainFits,label+' main fits viewport');
-            if(member||path==='/admin'||path==='/admin/design?navigation=1')check(facts.noOverflow,label+' no horizontal document overflow');
+            if(member||path==='/admin'||path==='/admin/design?navigation=1'||path==='/admin/marketing/seo')check(facts.noOverflow,label+' no horizontal document overflow');
             if(heading)check(facts.heading===heading,label+' expected heading');
             check(facts.fieldsLabelled,label+' labelled form controls');
             if(path==='/members'){
@@ -1785,6 +1786,19 @@ try {
                     writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-global-navigation-builder-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
                 }
             }
+            if(path==='/admin/marketing/seo'){
+                check(facts.text.includes('MARKETING / PUBLIC DISCOVERY')
+                    &&facts.text.includes('Private SEO draft')
+                    &&facts.text.includes('PUBLISH PAGE SEO')
+                    &&facts.text.includes('licensed HTTPS hostname')
+                    &&facts.fieldsLabelled,
+                    label+' installed private SEO draft and explicit publication controls');
+                if((width===390||width===1280)&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-page-seo-'+(width===390?'mobile':'desktop')+'.png'),Buffer.from(screenshot.data,'base64'));
+                }
+            }
             await evaluate('document.querySelector(".skip-link").focus()');
             check(await evaluate('document.activeElement===document.querySelector(".skip-link")'),label+' skip link focus');
             await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
@@ -1793,7 +1807,7 @@ try {
             checks++;
         }
     }
-    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across 22 route/viewport combinations.');
+    console.log('Gate 8 disposable authenticated Chromium: '+checks+' checks across responsive route/viewport combinations.');
     }
 }finally{
     if(ws)ws.close();

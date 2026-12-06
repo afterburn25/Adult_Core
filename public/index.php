@@ -114,6 +114,13 @@ if ($licenseStatus !== 'valid' && !in_array($path, ['/admin/login', '/admin/logo
 
 // Preview artwork is public only while both its CMS page and the explicit
 // owner-published teaser snapshot still reference the approved design asset.
+if (in_array($path,['/sitemap.xml','/robots.txt'],true)) {
+    (new \AdultCore\Http\PublicDiscoveryController($root))->handle(
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+    );
+    exit;
+}
+
 if (str_starts_with($path,'/public-teaser-asset/')) {
     (new \AdultCore\Http\PublicTeaserAssetController($root))->handle(
         $path,(string)($_SERVER['REQUEST_METHOD']??'GET')

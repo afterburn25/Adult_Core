@@ -139,10 +139,10 @@ $check($returnLocation->invoke(null,['kind'=>'theme-studio','theme_id'=>'red-vel
 
 $check(PublicCatalogSchema::VERSION==='m45_public_catalog_snapshots_v1','m45 migration identity is append-only');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
-$check(($contract['revision']??null)===24&&end($contract['declared_migrations'])===PublicCatalogSchema::VERSION,
-    'signed database contract appends m45');
+$check(($contract['revision']??null)===25&&array_slice($contract['declared_migrations']??[],-2)===[PublicCatalogSchema::VERSION,'m46_public_page_seo_v1'],
+    'signed database contract retains m45 before m46');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
-$entry=end($registry['migrations']);
+$entry=array_values(array_filter($registry['migrations'],static fn(array $row):bool=>($row['id']??null)===PublicCatalogSchema::VERSION))[0]??null;
 $check(($entry['id']??null)===PublicCatalogSchema::VERSION&&($entry['path']??null)==='src/Website/PublicCatalogSchema.php'
     &&hash_equals((string)($entry['sha256']??''),hash('sha256',str_replace("\r\n","\n",(string)file_get_contents($root.'/'.$entry['path'])))),
     'signed migration registry binds exact m45 lifecycle source');
