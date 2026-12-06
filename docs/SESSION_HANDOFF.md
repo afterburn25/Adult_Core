@@ -1,3 +1,20 @@
+## Exact Professional Theme installed-evidence handoff — 2026-12-06
+
+The parallel `exact_theme_installed_evidence` Actions job uses a disposable
+MySQL database, local PHP server, hosted Chromium and one job-local ephemeral
+RSA key. It assembles the unchanged candidate only in private temporary storage,
+installs through `/admin/packages`, activates through HTTP and records exact
+source/candidate/ZIP/installed-generation identities. The artifact is restricted
+to one deterministic JSON manifest plus its referenced PNGs.
+
+Run `python3 tests/exact_theme_evidence_tests.py`, Python compile and Node syntax
+checks locally; hosted Linux CI is authoritative for the complete installed
+run. Inspect the evidence JSON and screenshots before merge. Production signing,
+rights approval, real cPanel/VPS acceptance, staging packaging and all ten gates
+remain open.
+
+---
+
 ## Professional Theme visual-correction handoff — 2026-12-06
 
 Branch `feat/theme-visual-fidelity` advances all six unsigned source packs to `1.6.0`. Each theme now has a separate people-free active hero environment and distinct concept-aligned CSS for navigation, hero geometry, typography, cards, membership presentation, buttons, footer and responsive behavior. The v2 renderer places creator roles in the actual lead-section artwork stack above the environment scrim and below core-owned content; authenticated Studio artwork remains directly selectable. Backgrounds, cutouts and foreground UI stay independent, and packages gain no markup, script, URL, content, price, entitlement or publication authority.

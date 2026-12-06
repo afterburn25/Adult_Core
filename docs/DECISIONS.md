@@ -1,3 +1,20 @@
+## Decision: installed exact-theme evidence uses only ephemeral CI trust — 2026-12-06
+
+Installed browser proof requires a package accepted by the same signature and
+generation paths as the application. CI may therefore generate one private RSA
+key inside a private temporary directory, trust only its public half in the
+disposable installation and assemble the exact unchanged signing candidate.
+The package, detached signature, key and trust fixture are never artifacts.
+
+The evidence manifest binds source, candidate, archive and installed generation
+identities, then binds each browser capture to route, viewport and creator-image
+state. It also carries explicit false authority claims for production signing,
+rights approval, real hosting and commercial completion. This provides
+reproducible installed-path evidence without misrepresenting the unsigned source
+packs as publisher-signed or distributable.
+
+---
+
 ## Decision: public discovery is an explicit page snapshot — 2026-12-06
 
 CMS publication and SEO publication are separate authorities. A page can remain publicly available with compatible title/canonical defaults while its private SEO draft changes; only an exact typed publish copies the bounded fields into the public snapshot. Removing that snapshot restores defaults without deleting the page or private draft. A published `indexable=false` snapshot controls both robots metadata and sitemap inclusion, while a corrupt optional snapshot fails closed to noindex without making public content unavailable.

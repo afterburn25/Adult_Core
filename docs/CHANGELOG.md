@@ -1,3 +1,11 @@
+## Unreleased — exact installed Professional Theme evidence
+
+- Added a parallel installed-HTTP/Chromium acceptance job for all six unchanged Professional Theme source packs, using only a disposable CI database and one job-local ephemeral signing key.
+- Added one deterministic evidence manifest binding source, candidate, exact ZIP, installed signed generation, route, viewport, creator-cutout state and screenshot digests; the artifact excludes package ZIPs, keys and signatures.
+- Kept production signing, publisher rights, cPanel/VPS hosting and commercial completion explicitly false with all ten gates open.
+
+---
+
 ## Unreleased — explicit per-page search and social discovery
 
 - Added additive m46 private per-page SEO drafts with optimistic revisions and exact typed publication/removal.

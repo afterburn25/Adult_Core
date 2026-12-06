@@ -462,6 +462,64 @@ jobs:
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
 
+  exact_theme_installed_evidence:
+    name: Exact six-theme installed HTTP and Chromium evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootsecret
+          MYSQL_DATABASE: adultcore_ci
+          MYSQL_USER: adultcore
+          MYSQL_PASSWORD: adultcorepass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootsecret"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, pdo_sqlite, openssl, fileinfo, phar, zip, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact-theme evidence harness contract
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tests/exact_theme_install_acceptance.py tests/exact_theme_evidence_tests.py
+          node --check tests/exact_theme_install_browser.mjs
+          python3 tests/exact_theme_evidence_tests.py
+      - name: Install and capture the exact six source packs
+        run: |
+          set -euo pipefail
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROMIUM_BIN"
+          python3 tests/exact_theme_install_acceptance.py
+        env:
+          AC_THEME_EVIDENCE_DIR: ${{ runner.temp }}/adult-core-exact-theme-evidence
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
+      - name: Upload exact-theme installed evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adult-core-exact-theme-installed-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/adult-core-exact-theme-evidence
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
+
   mariadb_compat:
     name: MariaDB 10.11 shared-host SQL compatibility (disposable)
     runs-on: ubuntu-24.04

@@ -1,3 +1,15 @@
+## Exact Professional Theme installed evidence boundary — 2026-12-06
+
+The `exact_theme_installed_evidence` CI job may assemble the six unchanged
+source packs with one ephemeral test key solely for disposable HTTP/browser
+acceptance. Its artifact contains only the deterministic JSON evidence manifest
+and referenced PNGs. Never upload the assembled ZIP, detached signature,
+private key or trust fixture; never describe that job as publisher signing,
+rights approval, real-host acceptance, customer packaging or commercial gate
+closure. See `docs/EXACT_THEME_INSTALLED_EVIDENCE.md`.
+
+---
+
 ## Current per-page search/social discovery boundary — 2026-12-06
 
 Per-page public metadata may come only from the manager-authored m46 immutable snapshot after the CMS page independently resolves as published. Preserve active owner/admin rechecks, site-settings permission, CSRF, optimistic draft revisions and exact typed publish/remove confirmation. Canonical, OpenGraph, Twitter and sitemap locations must derive only from the validated licensed HTTPS hostname; never use Host/forwarded headers or accept a URL field. Keep the schema closed to bounded plain metadata plus `indexable`, and keep media, member, price, checkout and entitlement authorities outside it. Corrupt optional SEO state must leave the published page available but fail closed to `noindex,nofollow`; sitemap must contain only CMS-published indexable pages and robots rules remain advisory rather than authorization. Keep Lite request-time-only and include m46 in setup, health, signed migration, backup/restore, install/upgrade and clean-package acceptance. Real crawler results, real Lite/Pro hosting, independent review, staging packaging and all ten commercial gates remain open.
