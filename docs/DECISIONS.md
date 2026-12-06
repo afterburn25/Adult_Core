@@ -1,3 +1,11 @@
+## Decision: contextual teaser editing reuses the owning publication authority — 2026-12-05
+
+Galleries, Videos and Updates benefit from editing their public-safe copy while viewing the installed theme, but the Studio must not become a second content authority. The controller therefore renders one reusable core-owned Public Teaser fragment in the right inspector. Every form still posts to `/admin/public-teasers`; `PublicTeasers` alone loads/saves/publishes m44 state with manager, CSRF, optimistic revision, fixed vocabulary, approved-image and typed-confirmation checks.
+
+Return navigation is a closed enum plus a strict stable theme ID and already validated section, producing one exact same-origin Studio path. It never accepts a caller URL or referrer. A private save cannot alter the canvas because the canvas consumes only `published()`. Package blueprints, CSS, artwork and m40 remain outside this component, and the full owning editor is the server-rendered no-JavaScript fallback.
+
+---
+
 ## Decision: release-bound Professional Theme IDs pin their publisher name — 2026-12-05
 
 The six stable IDs select core-owned names, component systems and credential chrome, so a signature from an unrelated trusted publisher is insufficient authority to claim them. `ProfessionalThemeCatalog` owns one exact publisher-name policy and `PackageStore` applies it before install and at every package-use transition. The cryptographic verifier remains generic: publisher trust still comes from the separately provisioned public-key allowlist, and unknown theme IDs remain open to independently trusted publishers.

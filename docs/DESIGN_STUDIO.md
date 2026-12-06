@@ -1,3 +1,13 @@
+## Contextual Public Teaser inspector — beta.12
+
+On Galleries, Videos and Updates, the core-owned `owner-content`/`highlights` node can open the existing Public Teaser editor fragment in the right inspector. The page canvas remains a read-only rendering of the explicit published m44 snapshot. **Save private teaser draft** updates only that separate draft and therefore does not change the canvas or public page. **Publish saved teasers** and **Remove public teasers** retain their exact typed confirmations and may update the returned canvas because they change the explicit public snapshot.
+
+This is not a second editor or persistence model. Every form remains a POST to `/admin/public-teasers` with the owning controller's manager permission, CSRF, optimistic draft/publication revisions, fixed safe vocabulary and approved-image checks. The only return contract is `return_context=theme-studio` plus a validated stable theme ID and the already allowlisted section, producing one exact same-origin 303. Caller URLs and referrers are not accepted. The layer node links to the full Public Teaser editor when JavaScript is unavailable.
+
+The inspector is core markup and core CSS outside the signed package canvas. No admin route is iframed; CSP and `X-Frame-Options` are unchanged. Package blueprints, m40 theme customization, package art and package CSS gain no teaser field or mutation authority. Installed HTTP proves draft isolation and publish/remove propagation; Chromium exercises all six themes at desktop/mobile. Real hosting, accessibility, independent security and beta.12 packaging remain open, and no gate is closed.
+
+---
+
 ## Safe shared-shell previews — beta.12
 
 The Professional Theme page picker now includes **Sign in / member access** and **Global footer** as read-only private canvases. They close a Studio navigation gap without expanding the signed theme page-role vocabulary or giving a package access to credential or site-wide safety surfaces.

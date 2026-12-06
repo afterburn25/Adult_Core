@@ -19,6 +19,8 @@
     var inspectorControls = root.querySelector('[data-inspector-controls]');
     var inspectorEffects = root.querySelector('[data-inspector-effects]');
     var inspectorFields = Array.from(root.querySelectorAll('[data-inspector-field]'));
+    var layerInspector = root.querySelector('[data-layer-inspector]');
+    var coreEditorPanel = root.querySelector('[data-core-editor-panel="public-teasers"]');
     var deviceButtons = Array.from(root.querySelectorAll('[data-studio-device]'));
     var canvasFrame = root.querySelector('[data-theme-page-canvas]');
     var canvasViewport = root.querySelector('[data-theme-page-canvas-viewport]');
@@ -206,6 +208,7 @@
 
     function selectCard(card, focus) {
         if (!card) return;
+        showLayerInspector();
         selectedId = card.id;
         groups.querySelectorAll('[data-slot-assignment]').forEach(function (candidate) {
             candidate.classList.toggle('is-selected', candidate === card);
@@ -220,6 +223,37 @@
         syncInspector();
         sendCanvasState();
         if (focus) card.focus({ preventScroll: true });
+    }
+
+    function showLayerInspector() {
+        if (layerInspector) layerInspector.hidden = false;
+        if (coreEditorPanel) coreEditorPanel.hidden = true;
+        root.querySelectorAll('[data-select-core-editor]').forEach(function (button) {
+            button.classList.remove('is-current');
+            button.setAttribute('aria-pressed', 'false');
+        });
+    }
+
+    function showCoreEditor(button, focus) {
+        if (!button || !coreEditorPanel || button.getAttribute('data-select-core-editor') !== 'public-teasers') return;
+        var section = button.getAttribute('data-core-editor-section');
+        if (section !== root.getAttribute('data-core-editor-section')
+            || section !== coreEditorPanel.getAttribute('data-core-editor-section')) return;
+        if (layerInspector) layerInspector.hidden = true;
+        coreEditorPanel.hidden = false;
+        groups.querySelectorAll('[data-slot-assignment]').forEach(function (card) {
+            card.classList.remove('is-selected');card.setAttribute('aria-current', 'false');
+        });
+        root.querySelectorAll('[data-select-card]').forEach(function (candidate) {
+            candidate.classList.remove('is-current');
+        });
+        root.querySelectorAll('[data-select-core-editor]').forEach(function (candidate) {
+            var current = candidate.getAttribute('data-core-editor-section') === section;
+            candidate.classList.toggle('is-current', current);
+            candidate.setAttribute('aria-pressed', current ? 'true' : 'false');
+        });
+        if (focus) coreEditorPanel.querySelector('select, input:not([type="hidden"]), button, a')?.focus({ preventScroll: true });
+        announce('Editing the separate private ' + section + ' teaser draft. Theme-slot values are unchanged.');
     }
 
     function applyCreatorPreview(card) {
@@ -400,6 +434,11 @@
     root.addEventListener('click', function (event) {
         var target = event.target;
         if (!(target instanceof Element)) return;
+        var coreSelector = target.closest('[data-select-core-editor]');
+        if (coreSelector) {
+            showCoreEditor(coreSelector, true);
+            return;
+        }
         var selector = target.closest('[data-select-card]');
         if (selector) {
             var selected = groups.querySelector('#' + CSS.escape(selector.getAttribute('data-select-card')));
@@ -720,6 +759,9 @@
     root.classList.add('is-studio-enhanced');
     root.setAttribute('data-canvas-device', studioBreakpoint);
     refreshAll();
+    if (root.getAttribute('data-initial-core-editor') === 'public-teasers') {
+        showCoreEditor(root.querySelector('[data-select-core-editor="public-teasers"]'), false);
+    }
     fitCanvas();
     sendCanvasState();
     buttons();

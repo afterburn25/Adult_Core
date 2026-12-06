@@ -84,6 +84,34 @@ $check(str_contains($controller,'data-component-slot-list')&&str_contains($contr
     &&str_contains($controller,"'/admin/public-teasers'")&&str_contains($controller,"'/admin/tiers'")
     &&str_contains($controller,"'/admin/design?navigation=1'"),
     'layer tree distinguishes read-only core components, editable declared slots and owning editor links');
+$check(str_contains($controller,'in_array($pageId,PublicTeasers::SECTIONS,true)&&PublicTeaserSchema::installed($pdo)')
+    &&str_contains($controller,"->state((int)\$admin['id'],\$pageId)")
+    &&str_contains($controller,'->editorFragment(')
+    &&str_contains($controller,"['kind'=>'theme-studio','theme_id'=>\$selected['id']]")
+    &&str_contains($controller,"in_array(\$teaserResult,['draft','published','unpublished'],true)"),
+    'only an authenticated Galleries Videos or Updates actor receives the existing core-owned teaser state and fragment');
+$check(str_contains($controller,'data-core-editor-node="public-teasers"')
+    &&str_contains($controller,'data-select-core-editor="public-teasers"')
+    &&str_contains($controller,'data-core-editor-panel="public-teasers"')
+    &&str_contains($controller,"\$component==='owner-content'")
+    &&str_contains($controller,"\$link==='/admin/public-teasers'")
+    &&str_contains($controller,"in_array(\$editorSection,PublicTeasers::SECTIONS,true)"),
+    'closed allowlisted core component nodes select the contextual teaser inspector without granting package components authority');
+$check(str_contains($controller,'Open full Public teaser editor')===false
+    &&!str_contains($controller,'iframe src="/admin/public-teasers')
+    &&str_contains($controller,'<aside class="panel theme-studio-properties"'),
+    'Studio never frames the owning admin route or relaxes the inspector into package-controlled markup');
+$check(str_contains($script,'function showCoreEditor(button, focus)')
+    &&str_contains($script,"button.getAttribute('data-select-core-editor') !== 'public-teasers'")
+    &&str_contains($script,"section !== root.getAttribute('data-core-editor-section')")
+    &&str_contains($script,"section !== coreEditorPanel.getAttribute('data-core-editor-section')")
+    &&str_contains($script,'function showLayerInspector()')
+    &&str_contains($script,"root.getAttribute('data-initial-core-editor') === 'public-teasers'"),
+    'client inspector switching requires an exact core kind and section match and restores the returned selection');
+$check(!str_contains($script,"querySelector('[data-core-editor-panel=\"public-teasers\"] form')")
+    &&!str_contains($script,'fetch(')
+    &&str_contains($script,'Theme-slot values are unchanged.'),
+    'core teaser forms remain server-owned submissions and inspector selection does not mutate the theme-slot draft');
 $check(str_contains($controller,'>Pages</a>')&&str_contains($controller,'>Sections</a>')
     &&str_contains($controller,'>Layers</button>')&&str_contains($controller,'>Images</button>')
     &&str_contains($controller,'>Themes</a>')&&str_contains($controller,'>Templates</a>'),

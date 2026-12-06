@@ -107,8 +107,8 @@ $check(str_contains($controller,'PublicTeasers::PUBLISH_CONFIRMATION')
     &&str_contains($controller,'AdminSession::csrfValid')&&str_contains($controller,"RolePolicy::allows(\$admin['role'],'site.settings.manage')")
     &&str_contains($controller,'name="revision"')&&str_contains($controller,'published_revision'),
     'admin workflow retains authorization, CSRF, typed confirmation and optimistic concurrency');
-$adminRenderer=new ReflectionMethod(PublicTeaserController::class,'html');
-$adminFragment=$adminRenderer->invoke(new PublicTeaserController($root),[
+$teaserController=new PublicTeaserController($root);
+$adminFragment=$teaserController->editorFragment([
     'section'=>'galleries','revision'=>3,'draft'=>$items,'published_revision'=>2,
     'published'=>$items,'assets'=>[['id'=>17,'mime'=>'image/png','byte_size'=>69]],
 ]);
@@ -128,6 +128,53 @@ $check($loaded&&$labelled&&$controls!==false&&$controls->length===26
     &&$xpath->query('//input[@name="revision" and @value="3"]')->length===2
     &&$xpath->query('//input[@name="published_revision" and @value="2"]')->length===1,
     'rendered teaser editor labels every visible control and binds private/public revisions');
+$compactFragment=$teaserController->editorFragment([
+    'section'=>'videos','revision'=>7,'draft'=>$items,'published_revision'=>5,
+    'published'=>$items,'assets'=>[['id'=>17,'mime'=>'image/png','byte_size'=>69]],
+],true,['kind'=>'theme-studio','theme_id'=>'midnight-luxury'],'draft');
+$compactDom=new DOMDocument();$prior=libxml_use_internal_errors(true);
+$compactLoaded=$compactDom->loadHTML('<!doctype html><html><body>'.$compactFragment.'</body></html>',LIBXML_HTML_NOIMPLIED|LIBXML_HTML_NODEFDTD);
+libxml_clear_errors();libxml_use_internal_errors($prior);$compactXpath=new DOMXPath($compactDom);
+$compactForms=$compactXpath->query('//form');
+$check($compactLoaded&&$compactForms!==false&&$compactForms->length===3
+    &&$compactXpath->query('//form[@method="post" and @action="/admin/public-teasers"]')->length===3
+    &&$compactXpath->query('//form/input[@name="section" and @value="videos"]')->length===3
+    &&$compactXpath->query('//form/input[@name="return_context" and @value="theme-studio"]')->length===3
+    &&$compactXpath->query('//form/input[@name="theme_id" and @value="midnight-luxury"]')->length===3
+    &&$compactXpath->query('//iframe')->length===0
+    &&str_contains($compactFragment,'Private teaser draft saved. The public website and Studio canvas were not changed.')
+    &&str_contains($compactFragment,'/admin/public-teasers?section=videos'),
+    'compact Studio fragment keeps all mutations on the owning editor with exact closed return fields and no iframe');
+$returnParser=new ReflectionMethod(PublicTeaserController::class,'returnContext');
+$returnLocation=new ReflectionMethod(PublicTeaserController::class,'returnLocation');
+$context=$returnParser->invoke(null,['return_context'=>'theme-studio','theme_id'=>'red-velvet']);
+$check($context===['kind'=>'theme-studio','theme_id'=>'red-velvet']
+    &&$returnLocation->invoke(null,$context,'updates','published')
+        ==='/admin/design/theme-slots?theme=red-velvet&page=updates&core_editor=public-teasers&teaser_result=published#theme-studio-core-editor',
+    'closed Studio context produces the exact same-origin section-bound 303 target');
+foreach([
+    ['return_context'=>'theme-studio','theme_id'=>'../admin'],
+    ['return_context'=>'https://attacker.example','theme_id'=>'midnight-luxury'],
+    ['return_context'=>'theme-studio','theme_id'=>'Midnight Luxury'],
+    ['theme_id'=>'midnight-luxury'],
+] as $invalidContext){
+    try{$returnParser->invoke(null,$invalidContext);throw new RuntimeException('accepted');}
+    catch(ReflectionException $e){throw $e;}
+    catch(RuntimeException $e){$check($e->getMessage()!=='accepted','arbitrary or incomplete teaser return target fails closed');}
+}
+$check(!str_contains($controller,'return_url')&&!str_contains($controller,'HTTP_REFERER')
+    &&str_contains($controller,"'Choose a supported public teaser return target.'"),
+    'teaser mutations never accept caller URLs or referrer-derived redirects');
+ob_start();$teaserController->handle('GET',['id'=>77,'email'=>'moderator@example.test','role'=>'moderator']);
+$deniedFragment=(string)ob_get_clean();$deniedStatus=http_response_code();http_response_code(200);
+$check($deniedStatus===403&&str_contains($deniedFragment,'Access denied')
+    &&str_contains($deniedFragment,'site settings permission')&&!str_contains($deniedFragment,'Public teaser 1'),
+    'restricted moderator is refused before database or teaser state access');
+ob_start();$teaserController->handle('PUT',['id'=>1,'email'=>'owner@example.test','role'=>'admin']);
+$methodFragment=(string)ob_get_clean();$methodStatus=http_response_code();http_response_code(200);
+$check($methodStatus===405&&str_contains($methodFragment,'Method not allowed')
+    &&str_contains($methodFragment,'Unsupported request.')&&!str_contains($methodFragment,'Public teaser 1'),
+    'unsupported method is refused before database or teaser state access');
 $check(str_contains($site,'PublicTeaserSchema::installed')&&str_contains($site,"['public_teasers']=[]")
     &&str_contains($site,'PublicTeasers::SECTIONS'),
     'public controller defaults to empty and loads snapshots only after route resolution');

@@ -116,6 +116,14 @@ try {
         await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("Replace Creator Images")'),
             'Anonymous theme-slot studio refused');
+    }else if(input.mode==='theme-teaser-editor'){
+        for(const field of ['theme','family']){
+            if(typeof input[field]!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input[field]))
+                throw Error('Invalid theme teaser-editor fixture');
+        }
+        await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page=galleries','/admin/login');
+        check(await evaluate('!document.querySelector(`[data-core-editor-panel="public-teasers"]`)'),
+            'Anonymous contextual public teaser inspector refused');
     }else if(input.mode==='theme-shell-preview'){
         for(const field of ['theme','family']){
             if(typeof input[field]!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input[field]))
@@ -158,7 +166,57 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='theme-shell-preview'){
+    if(input.mode==='theme-teaser-editor'){
+        for(const width of [1440,390]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1050,deviceScaleFactor:1,mobile:false});
+            for(const page of ['galleries','videos','updates']){
+                await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page='+page);
+                await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument?.readyState==='complete'`),
+                    width+'px '+page+' contextual teaser canvas did not load');
+                check(await evaluate(`(()=>{
+                    const button=document.querySelector('[data-select-core-editor="public-teasers"][data-core-editor-section="${page}"]');
+                    if(!button)return false;button.click();return true;
+                })()`),width+'px '+page+' exposes a closed contextual teaser selector');
+                const facts=await evaluate(`(()=>{
+                    const root=document.querySelector('[data-theme-slot-editor]');
+                    const panel=document.querySelector('[data-core-editor-panel="public-teasers"]');
+                    const layer=document.querySelector('[data-layer-inspector]');
+                    const forms=[...(panel?.querySelectorAll('form')||[])];
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    return {rootSection:root?.getAttribute('data-core-editor-section')||'',
+                        panelSection:panel?.getAttribute('data-core-editor-section')||'',
+                        panelVisible:!!panel&&!panel.hidden,layerHidden:!!layer&&layer.hidden,
+                        buttons:document.querySelectorAll('[data-select-core-editor="public-teasers"][data-core-editor-section="${page}"]').length,
+                        forms:forms.length,exactForms:forms.every(form=>form.method.toLowerCase()==='post'
+                            &&new URL(form.action).pathname==='/admin/public-teasers'
+                            &&form.querySelector('[name=section]')?.value==='${page}'
+                            &&form.querySelector('[name=return_context]')?.value==='theme-studio'
+                            &&form.querySelector('[name=theme_id]')?.value===${JSON.stringify(input.theme)}),
+                        fallback:panel?.querySelector('a[href="/admin/public-teasers?section=${page}"]')?.getAttribute('href')||'',
+                        framed:[...document.querySelectorAll('iframe')].some(item=>(item.getAttribute('src')||'').startsWith('/admin/public-teasers')),
+                        snapshot:!!doc?.querySelector('[data-public-teaser-snapshot="${page}"]'),
+                        package:doc?.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)})||false,
+                        family:doc?.body.classList.contains(${JSON.stringify('theme-family-'+input.family)})||false,
+                        noOuterOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+                        noInnerOverflow:doc?doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1:false};
+                })()`);
+                check(facts.rootSection===page&&facts.panelSection===page&&facts.panelVisible&&facts.layerHidden
+                    &&facts.buttons>0&&facts.forms>=2&&facts.exactForms
+                    &&facts.fallback==='/admin/public-teasers?section='+page&&!facts.framed
+                    &&facts.snapshot&&facts.package&&facts.family
+                    &&facts.noOuterOverflow&&facts.noInnerOverflow,
+                    width+'px '+input.theme+' '+page+' contextual teaser inspector preserves owning-editor and canvas boundaries '+JSON.stringify(facts));
+                if(page==='galleries'&&process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                        'adult-core-beta12-'+input.theme+'-public-teaser-studio-'+(width===390?'mobile':'desktop')+'.png'),
+                        Buffer.from(screenshot.data,'base64'));
+                }
+            }
+        }
+        console.log('Beta.12 installed '+input.theme+' contextual teaser editor: '+checks+' checks.');
+    }else if(input.mode==='theme-shell-preview'){
         for(const width of [1440,390]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1050,deviceScaleFactor:1,mobile:false});
             for(const page of ['signin','global_footer']){

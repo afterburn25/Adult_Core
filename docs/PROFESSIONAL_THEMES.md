@@ -1,5 +1,11 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.12 contextual Public Teaser Studio inspector
+
+Galleries, Videos and Updates expose their core-owned Public Teaser component as a selectable Studio layer. The right inspector reuses the existing owning editor fragment; it does not add theme state, package fields or a new content route. Saves, explicit publication and removal continue through `/admin/public-teasers` with manager/CSRF/revision/typed-confirmation checks. Private draft saves leave the published canvas unchanged. The return path is constructed only from the validated installed theme ID and allowlisted section, and the full owning editor remains available without JavaScript.
+
+Package CSS and artwork render only inside the existing private canvas and cannot style or control the inspector. Admin UI is never iframed. Installed desktop/mobile tests cover all six themes, but real hosting, accessibility, independent security, signed publisher delivery and beta.12 staging remain open.
+
 ## Beta.12 reserved publisher identity
 
 `midnight-luxury`, `neon-nights`, `red-velvet`, `pink-obsession`, `monochrome` and `cyber-afterdark` are release-bound to publisher `adult-core-studio`. They select fixed core-owned brand names, page compositions and credential chrome, so another trusted publisher cannot claim one of those IDs even with an otherwise valid data-only signature. The pin is enforced before install and during listing, activation, preview/runtime generation, update and rollback. Unknown IDs remain available to separately trusted third-party themes.

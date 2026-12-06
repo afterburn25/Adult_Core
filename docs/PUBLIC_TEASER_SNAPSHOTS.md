@@ -4,6 +4,8 @@ Adult Core keeps public Galleries, Videos, and Updates teasers separate from pri
 
 An owner or administrator with site-settings permission opens **Admin → Public teasers**, chooses a route, saves a private ordered draft, and types `PUBLISH PUBLIC TEASERS` to create that route's immutable public snapshot. Publishing a teaser does not publish its CMS page. `UNPUBLISH PUBLIC TEASERS` removes only the public snapshot and retains the private draft.
 
+The Professional Theme Studio exposes the same owning forms contextually when its selected page is Galleries, Videos or Updates. Selecting the core component swaps only the core-owned right inspector; the canvas remains the published snapshot. Forms still submit to `/admin/public-teasers` and retain the same manager, CSRF, optimistic revision, fixed-copy and typed-confirmation checks. A private save returns to the exact validated theme/section Studio route without changing the public route or canvas. No arbitrary return URL is accepted, and the full editor remains available as the no-JavaScript fallback.
+
 Each snapshot item contains only:
 
 - a title chosen from the fixed core safe vocabulary;
