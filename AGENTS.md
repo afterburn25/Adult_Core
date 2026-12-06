@@ -10,6 +10,12 @@ Every theme install/reinstall, update, rollback, recovery, removal and private m
 
 ---
 
+## Current Design Studio shared-shell preview boundary — 2026-12-05
+
+`signin` and `global_footer` may appear in the authenticated Professional Theme Studio page picker only as read-only core shell previews. Keep them out of `ThemePublicPresentation::PAGE_ROLES`. Sign In must remain inert with no form/submission, enabled credential control, field name, secret, package CSS, package artwork, creator cutout or m40 customization. Shared footer must reuse the existing private `GlobalVisualLayouts` footer draft, validated structured renderer, exact referenced Design Studio IDs and manager-only private/no-store asset route; fixed 18+, Privacy, Terms, Support and Report content links remain core-owned. Keep both canvases same-origin, no-store, sandboxed without scripts/forms and unable to save or publish. Installed desktop/mobile screenshots are CI evidence only; all real-host, accessibility, security, distribution and commercial gates remain open.
+
+---
+
 ## Current Professional Theme package-delivery boundary — 2026-12-05
 
 Theme package delivery is three distinct maintainer operations: deterministic unsigned candidate creation, authorized external offline signing, and deterministic assembly using an independently authenticated publisher trust anchor. The unsigned candidate validator is non-authoritative and must remain unreachable from `PackageStore` and every install/update/activation/runtime path. Assembly must normalize lexical stored ZIP entries to the 1980 timestamp and Unix 0644, then close and reopen the final archive through `PackageVerifier::inspect()` before exclusive publication. CI may use only an ephemeral key to install all six exact source packs on Lite and Pro. Never commit, upload, create or use a production key/signature; current provenance remains `publisher_review_required` with `commercial_approval=false`, and all real signing, rights, hosting, accessibility/security and commercial gates remain open.

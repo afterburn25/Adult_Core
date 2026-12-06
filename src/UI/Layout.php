@@ -593,16 +593,17 @@ final class Layout
             .($themeStudioCanvas?'<script defer src="/assets/theme-slot-canvas.js"></script>':'').'</body></html>';
     }
 
-    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false,mixed $themeIdentity=null):string
+    public static function member(string $title,string $content,bool $localPlayer=false,bool $privateDownloads=false,bool $spacious=false,mixed $themeIdentity=null,bool $studioPreview=false):string
     {
         $theme=self::memberThemeIdentity($themeIdentity);
         $themeClasses=$theme===null?'':' member-theme theme-package-'.$theme['theme_id']
             .' theme-family-'.$theme['theme']['family'].' theme-responsive-'.$theme['theme']['responsive'];
         $themeMark=$theme===null?'':'<p class="member-theme-mark"><span>'.self::escape($theme['theme']['name'])
             .'</span> · Protected core access</p>';
-        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':'').$themeClasses)
-            . '<div class="auth-frame"><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
+        return self::head($title, 'member-site'.($spacious?' member-dashboard-page':'').$themeClasses.($studioPreview?' theme-studio-shell-preview':''))
+            . '<div class="auth-frame"'.($studioPreview?' inert data-theme-studio-shell-preview':'').'><header class="auth-header">' . self::brand() . '<a href="/" class="auth-back">← Back to website</a></header>'
             . '<main id="main-content" tabindex="-1" class="auth-main'.($spacious?' member-dashboard-main':'').'"><div class="auth-panel'.($spacious?' member-dashboard-panel':'').'">'
+            . ($studioPreview?'<p class="theme-studio-shell-banner" role="status">Private inert preview · no credentials or submissions</p>':'')
             . $themeMark.'<div class="auth-ornament" aria-hidden="true">✦</div><p class="eyebrow">MEMBER EXPERIENCE</p>'
             . '<h1>' . self::escape($title) . '</h1>' . $content
             . '</div><p class="auth-aside">A private space, handled with care.</p></main>'
@@ -614,6 +615,42 @@ final class Layout
             . ($privateDownloads?'<script defer src="/assets/private-mp4-download.js"></script>'
                 .'<script defer src="/assets/private-mp4-controls.js"></script>':'')
             . '</body></html>';
+    }
+
+    /**
+     * Authenticated Design Studio projection of the existing shared-footer
+     * draft. The renderer accepts structured layout data and a fixed private
+     * asset route only; no caller markup, package CSS or package artwork is
+     * accepted. The entire document is inert inside the sandboxed canvas.
+     *
+     * @param list<int> $assetIds
+     */
+    public static function themeStudioFooterPreview(
+        string $siteName,
+        string $themeId,
+        array $footerLayout,
+        array $assetIds,
+        int $revision
+    ):string {
+        $identity=\AdultCore\Theme\ThemePublicComposition::credentialIdentity($themeId);
+        $themeClasses='';
+        if ($identity!==null) {
+            $theme=$identity['theme'];
+            $themeClasses=' professional-theme theme-package-'.$identity['theme_id']
+                .' theme-family-'.$theme['family'].' theme-footer-'.$theme['footer']
+                .' theme-responsive-'.$theme['responsive'];
+        }
+        $footer=\AdultCore\Design\VisualLayoutRenderer::renderAdminPreview($footerLayout,$assetIds);
+        return self::head('Global footer preview','theme-studio-footer-preview theme-studio-shell-preview'.$themeClasses,$siteName)
+            .'<div class="site-frame" inert data-theme-studio-shell-preview>'
+            .'<main id="main-content" tabindex="-1" class="site-main"><section class="site-container panel theme-studio-footer-stage">'
+            .'<p class="theme-studio-shell-banner" role="status">Private inert shared-footer draft preview · revision '.max(0,$revision).'</p>'
+            .'<h1>Global footer</h1><p>The fixed safety links remain below every optional shared decorative layout.</p></section></main>'
+            .'<footer class="site-footer theme-public-footer"><div class="global-visual-footer" data-global-footer-draft-preview>'.$footer.'</div>'
+            .'<div class="site-container footer-inner"><span>© '.date('Y').' '.self::escape($siteName).'</span>'
+            .'<nav class="site-safety-links" aria-label="Safety and legal"><span>18+</span><a href="/p/privacy">Privacy</a>'
+            .'<a href="/p/terms">Terms</a><a href="/p/support">Support</a><a href="/members/report">Report content</a></nav>'
+            .'<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div></body></html>';
     }
 
     /**

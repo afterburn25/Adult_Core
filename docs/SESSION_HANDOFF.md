@@ -6,6 +6,14 @@ Focused regressions cover wrong-theme and released-guard misuse, stale preverifi
 
 ---
 
+## Design Studio shared-shell preview handoff — 2026-12-05
+
+The installed theme-slot Studio page picker now includes `signin` and `global_footer` as authenticated read-only canvases. The Sign In preview is fixed core markup with inert disabled controls and no form, credential names, secrets, package CSS, package art, cutouts or customization state. The Global footer preview loads the existing private `GlobalVisualLayouts::load('footer')` draft and exposes only its exact referenced Design Studio IDs through the existing manager-only private/no-store asset route. Both canvases are same-origin, no-store and sandboxed without scripts/forms; their layer entries link to the existing owning editors and cannot mutate m40.
+
+Run `php tests/theme_slot_studio_tests.php`, `php tests/theme_public_presentation_tests.php`, the release/upgrade inventory tests, and disposable installed HTTP/Chromium acceptance. With browser artifacts enabled, the installed fixture captures both canvases at 1440 and 390 pixels for all six themes. Hosted qualification, real hosting, accessibility/security review, signed distribution and all commercial gates remain open.
+
+---
+
 ## Deterministic Professional Theme package-delivery handoff — 2026-12-05
 
 `scripts/build-signed-package.php` now keeps candidate creation, signing and trusted assembly separate. Candidate validation shares the exact package policy but is explicitly non-authoritative and unused by `PackageStore`; assembly requires a detached signature plus an independently provisioned publisher key, writes fixed lexical/stored/1980/0644 ZIP metadata and reopens the completed archive through `PackageVerifier::inspect()` before exclusive publication. Customer source/install and runtime-upgrade archives exclude this maintainer tool.

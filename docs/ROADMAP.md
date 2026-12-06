@@ -6,6 +6,12 @@ Remaining work is hosted exact-head qualification and independent review, follow
 
 ---
 
+## Design Studio shared-shell parity — implemented locally, acceptance open
+
+The installed Professional Theme Studio now previews the core Sign In shell and existing shared Global footer draft from its page picker. Sign In is inert and isolated from package CSS/artwork/cutouts, credentials and submission; the footer reuses `GlobalVisualLayouts`, structured validation, exact referenced asset IDs and manager-only no-store delivery. The signed public page-role map is unchanged. Remaining work includes hosted exact-head qualification, independent accessibility/security review, real Lite/Pro hosting, beta.12 packaging and release authorization. All ten gates remain open.
+
+---
+
 ## Professional Theme package delivery — implementation complete, external signing blocked
 
 The repository now has separated deterministic candidate, external-signature and trusted assembly operations. Assembly normalizes ZIP metadata and requires final production-verifier inspection; ephemeral CI builds and independently installs every exact Professional Theme on Lite and Pro without rewriting its compatibility or provenance declaration. The unsigned validator is not installation authority and is absent from `PackageStore`.

@@ -116,6 +116,14 @@ try {
         await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme),'/admin/login');
         check(await evaluate('!document.body.innerText.includes("Replace Creator Images")'),
             'Anonymous theme-slot studio refused');
+    }else if(input.mode==='theme-shell-preview'){
+        for(const field of ['theme','family']){
+            if(typeof input[field]!=='string'||!/^[a-z][a-z0-9-]{1,63}$/.test(input[field]))
+                throw Error('Invalid theme shell-preview fixture');
+        }
+        await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page=signin','/admin/login');
+        check(await evaluate('!document.body.innerText.includes("CORE SHELL / INERT PREVIEW")'),
+            'Anonymous theme shell preview refused');
     }else if(input.mode==='theme-creator-wizard'){
         if(typeof input.wizardPath!=='string'||!/^\/admin\/design\/theme-slots\/creator-wizard\?theme=[a-z][a-z0-9-]{1,63}&wizard=[a-f0-9]{32}&step=4$/.test(input.wizardPath))
             throw Error('Invalid creator wizard fixture');
@@ -150,7 +158,45 @@ try {
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Fixture session cookie accepted');
     }
-    if(input.mode==='theme-public-shell'){
+    if(input.mode==='theme-shell-preview'){
+        for(const width of [1440,390]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1050,deviceScaleFactor:1,mobile:false});
+            for(const page of ['signin','global_footer']){
+                await visit('/admin/design/theme-slots?theme='+encodeURIComponent(input.theme)+'&page='+page);
+                await until(async()=>await evaluate(`document.querySelector('[data-theme-page-canvas]')?.contentDocument?.readyState==='complete'`),
+                    width+'px '+page+' shell canvas did not load');
+                const facts=await evaluate(`(()=>{
+                    const frame=document.querySelector('[data-theme-page-canvas]');const doc=frame?.contentDocument;
+                    return {workspace:!!document.querySelector('[data-theme-shell-preview]'),selected:document.querySelector('[data-studio-page-picker]')?.value||'',
+                        sandbox:frame?.getAttribute('sandbox')||'',inert:!!doc?.querySelector('[inert][data-theme-studio-shell-preview]'),
+                        package:doc?.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)})||false,
+                        family:doc?.body.classList.contains(${JSON.stringify('theme-family-'+input.family)})||false,
+                        forms:doc?.querySelectorAll('form').length||0,passwords:doc?.querySelectorAll('input[type=password]:not([disabled])').length||0,
+                        packageCss:[...doc.styleSheets].some(sheet=>sheet.href&&['/theme.css','/theme-public.css'].includes(new URL(sheet.href).pathname)),
+                        artwork:!!doc?.querySelector('.theme-public-scene,.theme-public-layer,[src^="/theme-asset/"]'),
+                        footer:!!doc?.querySelector('[data-global-footer-draft-preview]'),
+                        safety:[...(doc?.querySelectorAll('.site-safety-links span,.site-safety-links a')||[])]
+                            .map(node=>node.textContent.trim()),
+                        noOuterOverflow:document.documentElement.scrollWidth<=innerWidth+1,
+                        noInnerOverflow:doc?doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1:false};
+                })()`);
+                check(facts.workspace&&facts.selected===page&&facts.sandbox==='allow-same-origin'&&facts.inert
+                    &&facts.package&&facts.family&&facts.forms===0&&facts.passwords===0&&!facts.packageCss&&!facts.artwork
+                    &&facts.noOuterOverflow&&facts.noInnerOverflow
+                    &&(page==='signin'?!facts.footer:facts.footer
+                        &&facts.safety.join('|')==='18+|Privacy|Terms|Support|Report content'),
+                    width+'px '+input.theme+' '+page+' shell preview preserves core isolation '+JSON.stringify(facts));
+                if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                    const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                        'adult-core-beta12-'+input.theme+'-'+page+'-studio-'+(width===390?'mobile':'desktop')+'.png'),
+                        Buffer.from(screenshot.data,'base64'));
+                }
+            }
+        }
+        console.log('Beta.12 installed '+input.theme+' shell preview: '+checks+' checks.');
+    }else if(input.mode==='theme-public-shell'){
         for(const width of [1440,390]){
             await send('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:1100,deviceScaleFactor:1,mobile:false});
             await visit('/');
@@ -499,7 +545,7 @@ try {
             check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
                 &&facts.inspectorFields===13,
                 width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
-            check(facts.pages===8&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
+            check(facts.pages===10&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
                 width+'px layer tree distinguishes read-only core owners from editable declared image children '+JSON.stringify(facts));
             check(facts.frame.exists&&!facts.frame.srcdoc&&facts.frame.sandbox==='allow-same-origin allow-scripts'
                 &&facts.frame.width===1280&&facts.frame.privateBody&&facts.frame.schema==='midnight-luxury-home-v2'

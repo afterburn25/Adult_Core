@@ -20,6 +20,14 @@ Repository methods that operate under an already-held mutex require an unforgeab
 
 ---
 
+## Decision: credential and shared-footer Studio parity uses core shell previews — 2026-12-05
+
+Sign In and the shared Global footer are not signed theme pages. The Studio therefore must not add them to `ThemePublicPresentation::PAGE_ROLES` or let packages provide their markup, stylesheet, artwork, cutouts, actions or labels. Sign In uses fixed inert core markup after fresh generation verification and never accepts a credential or submission. The Global footer delegates to the existing `GlobalVisualLayouts` private draft authority and renders only its validated document plus exact referenced Design Studio image IDs through the existing manager-only no-store route.
+
+Both canvases are authenticated read-only navigation aids. Their page/layer entries link to the existing owning editors; they do not duplicate save/publication authority or mutate m40. This preserves credential isolation and one publication authority per shared surface while allowing installed desktop/mobile acceptance to cover the complete public-shell navigation model.
+
+---
+
 ## Decision: package candidate validation never grants installation authority — 2026-12-05
 
 An unsigned candidate needs the same closed manifest, payload, CSS, blueprint, image and provenance policy as a signed package so invalid bytes are rejected before external signing. `PackageVerifier` therefore exposes one explicitly non-authoritative candidate method over in-memory exact bytes, while signature verification remains a separate allowlist-bound operation. `PackageStore` and all install, update, preview, activation and runtime generation paths continue to enter only through signed `inspect()`, `verifyManifest()` or installed verification.

@@ -13,6 +13,7 @@ $admin=(string)file_get_contents($root.'/src/Http/AdminController.php');
 $design=(string)file_get_contents($root.'/src/Http/DesignController.php');
 $script=(string)file_get_contents($root.'/public/assets/theme-slot-editor.js');
 $canvasScript=(string)file_get_contents($root.'/public/assets/theme-slot-canvas.js');
+$shellScript=(string)file_get_contents($root.'/public/assets/theme-shell-preview.js');
 $wizardScript=(string)file_get_contents($root.'/public/assets/theme-creator-wizard.js');
 $batch=(string)file_get_contents($root.'/src/Theme/ThemeCreatorBatch.php');
 $customization=(string)file_get_contents($root.'/src/Theme/ThemeCustomization.php');
@@ -53,8 +54,32 @@ $check(str_contains($controller,"'/admin/design/theme-slots/canvas'")
     &&!str_contains($controller,'srcdoc'),
     'same-origin authenticated canvas reuses canonical composition without srcdoc or package markup');
 $check(str_contains($controller,"'home'=>'Home'")&&str_contains($controller,"'legal_safety'=>'Legal / safety'")
-    &&str_contains($controller,'self::canvasPage(')&&str_contains($controller,'ThemePublicPresentation::studioPageIds()'),
-    'current-page selector is constrained to the eight closed professional-theme pages');
+    &&str_contains($controller,"'signin'=>'Sign in / member access'")&&str_contains($controller,"'global_footer'=>'Global footer'")
+    &&str_contains($controller,'self::publicCanvasPage(')&&str_contains($controller,'self::studioCanvasPage(')
+    &&str_contains($controller,'ThemePublicPresentation::studioPageIds()'),
+    'current-page selector adds two core shell previews without widening the public theme-page vocabulary');
+$check(str_contains($controller,"if (\$pageId==='signin')")
+    &&str_contains($controller,"ThemePublicComposition::credentialIdentity(\$themeId)")
+    &&str_contains($controller,'no account data and cannot submit credentials')
+    &&str_contains($controller,'disabled autocomplete="off"')
+    &&str_contains($controller,"sandbox=\"allow-same-origin\"")
+    &&!str_contains($controller,'sandbox="allow-same-origin allow-forms"'),
+    'sign-in canvas is an inert core-owned sample with no credentials or form authority');
+$check(str_contains($controller,"if (\$pageId==='global_footer')")
+    &&str_contains($controller,"GlobalVisualLayouts(\$pdo))->load('footer')")
+    &&str_contains($controller,'VisualLayoutPublication::imageIds')
+    &&str_contains($controller,'Layout::themeStudioFooterPreview'),
+    'global footer canvas reuses the existing private shared-footer draft and exact referenced asset IDs');
+$check(str_contains($controller,'private static function publicCanvasPage')
+    &&str_contains($controller,'private static function studioCanvasPage')
+    &&str_contains($controller,"private const SHELL_PAGES=['signin','global_footer']")
+    &&str_contains($controller,'$pageId=self::publicCanvasPage($_POST')
+    &&str_contains($controller,"form-action 'none'; frame-ancestors 'self'"),
+    'shell previews cannot enter theme-slot mutations and use no-form same-origin framing');
+$check(str_contains($shellScript,"['desktop', 'tablet', 'mobile'].includes(requested)")
+    &&str_contains($shellScript,"root.classList.toggle('is-preview-mode')")
+    &&!str_contains($shellScript,'innerHTML')&&!str_contains($shellScript,'postMessage'),
+    'shell enhancement is limited to closed responsive presentation controls');
 $check(str_contains($controller,'data-component-slot-list')&&str_contains($controller,'Read-only signed v2 component')
     &&str_contains($controller,"'/admin/public-teasers'")&&str_contains($controller,"'/admin/tiers'")
     &&str_contains($controller,"'/admin/design?navigation=1'"),
@@ -215,7 +240,7 @@ $check(str_contains($style,'.admin-site .theme-slot-workspace>.panel:is(')
     &&str_contains($style,'.theme-studio-properties){margin:0}'),
     'workspace panels suppress inherited adjacent-panel margins so the grid gap remains authoritative');
 $check(str_contains($build,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($build,"'public/assets/theme-slot-editor.js'")
-    &&str_contains($build,"'public/assets/theme-slot-canvas.js'"),
+    &&str_contains($build,"'public/assets/theme-slot-canvas.js'")&&str_contains($build,"'public/assets/theme-shell-preview.js'"),
     'full release runtime inventory asserts controller and editor script');
 $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
     &&str_contains($build,"'src/Theme/ThemeCreatorBatch.php'")
@@ -226,10 +251,10 @@ $check(str_contains($build,"'src/Theme/ThemeCreatorOnboarding.php'")
     &&str_contains($upgradeTest,"'src/Theme/ThemeCreatorOnboarding.php'"),
     'full and upgrade distributions require the creator onboarding and batch wizard runtime');
 $check(str_contains($releaseTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($releaseTest,"'public/assets/theme-slot-editor.js'")
-    &&str_contains($releaseTest,"'public/assets/theme-slot-canvas.js'"),
+    &&str_contains($releaseTest,"'public/assets/theme-slot-canvas.js'")&&str_contains($releaseTest,"'public/assets/theme-shell-preview.js'"),
     'full distribution test asserts slot-editor runtime');
 $check(str_contains($upgradeTest,"'src/Http/ThemeSlotStudioController.php'")&&str_contains($upgradeTest,"'public/assets/theme-slot-editor.js'")
-    &&str_contains($upgradeTest,"'public/assets/theme-slot-canvas.js'"),
+    &&str_contains($upgradeTest,"'public/assets/theme-slot-canvas.js'")&&str_contains($upgradeTest,"'public/assets/theme-shell-preview.js'"),
     'upgrade distribution test asserts slot-editor runtime');
 
 fwrite(STDOUT,"Theme slot studio tests passed ({$checks} checks).\n");
