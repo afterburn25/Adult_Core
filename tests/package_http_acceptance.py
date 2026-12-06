@@ -1281,9 +1281,8 @@ def exercise_packages(root, port, opener, req, ensure):
         code, public_theme = req('/')
         home_section_art, home_global_roles = section_art(public_theme)
         expected_global_art = ['lighting_overlays', 'theme_decorations']
-        expected_home_global_art = ['hero_cutout_primary', *expected_global_art]
         expected_home_art = {
-            'lead': ['hero_background'],
+            'lead': ['hero_background', 'hero_cutout_primary'],
             'highlights': ['gallery_preview_backgrounds', 'gallery_preview_backgrounds'],
         }
         public_facts = {
@@ -1298,7 +1297,7 @@ def exercise_packages(root, port, opener, req, ensure):
             'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
                         == ['hero', 'owner-content', 'highlights', 'callout'],
             'section_art': (home_section_art == expected_home_art
-                            and home_global_roles == expected_home_global_art),
+                            and home_global_roles == expected_global_art),
             'component_css': 'href="/assets/theme-public-components.css"' in public_theme,
             'demo_key': 'demo-hero_cutout_primary' in public_theme,
             'demo_path': 'assets/demo-creator-cutout.png' in public_theme,
@@ -1776,14 +1775,14 @@ def exercise_packages(root, port, opener, req, ensure):
                                       'artifactPrefix': theme_id,
                                       'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                         {'path': '/', 'page': 'home', 'sections': {
-                                'lead': ['hero_background'],
+                                'lead': (['hero_background', 'hero_cutout_primary']
+                                         if initial_state == 'replacement'
+                                         else ['hero_background']),
                                 'highlights': (['gallery_preview_backgrounds',
                                                 'gallery_preview_backgrounds']
                                                if theme_id == 'midnight-luxury'
                                                else ['gallery_preview_backgrounds']),
-                            }, 'globals': ((['hero_cutout_primary']
-                                            if initial_state == 'replacement' else [])
-                                           + expected_global_art)},
+                            }, 'globals': expected_global_art},
                         {'path': '/p/membership', 'page': 'membership',
                          'sections': inner_pages['membership'][1], 'globals': expected_global_art,
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
