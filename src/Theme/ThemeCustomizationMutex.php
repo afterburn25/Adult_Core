@@ -20,6 +20,7 @@ final class ThemeCustomizationMutex
         private readonly PDO $pdo,
         private readonly int $connectionId,
         private readonly string $name,
+        private readonly string $themeId,
         private readonly bool $mysql,
     ) {}
 
@@ -53,7 +54,21 @@ final class ThemeCustomizationMutex
             self::$portable[$name] = true;
         }
         self::$owned[$connectionId][$name] = true;
-        return new self($pdo, $connectionId, $name, $mysql);
+        return new self($pdo, $connectionId, $name, $themeId, $mysql);
+    }
+
+    /**
+     * Guard an explicit repository operation that runs inside a package-owned
+     * transition. This proves the exact PDO connection and theme mutex are
+     * still held; it is not an alternate lock acquisition path.
+     */
+    public function assertHeld(PDO $pdo, string $themeId): void
+    {
+        ThemeCustomization::empty($themeId);
+        if ($this->released || $pdo !== $this->pdo || $themeId !== $this->themeId
+            || !isset(self::$owned[$this->connectionId][$this->name])) {
+            throw new RuntimeException('The required theme customization mutex is not held.');
+        }
     }
 
     public function release(): void

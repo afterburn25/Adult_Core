@@ -61,42 +61,53 @@ final class PackageStore
                 if (isset($registry[$category][$id]) || file_exists($destination) || is_link($destination)) {
                     throw new RuntimeException('A package with this identifier is already installed. Updates are not supported yet.');
                 }
-                $staged = $this->directory . '/.staging-' . bin2hex(random_bytes(12));
-                self::mkdirPrivate($staged);
+                $transitionMutex=null;
+                if ($type==='theme') {
+                    $pdo=$this->themeCustomizationPdo();
+                    $transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);
+                }
                 try {
-                    self::writePrivate($staged . '/package.json', $package['raw_manifest']);
-                    self::writePrivate($staged . '/package.sig', $package['signature']);
-                    self::mkdirPrivate($staged . '/payload');
-                    foreach ($package['files'] as $path => $contents) {
-                        $target = $staged . '/payload/' . $path;
-                        self::mkdirPrivate(dirname($target));
-                        self::writePrivate($target, $contents);
+                    if ($type==='theme') {
+                        $blueprint=ThemePackageBlueprint::validatePackage($manifest,$package['files']);
+                        $this->assertThemeCustomizationCompatible($id,$blueprint,$pdo);
                     }
-                    // Verify staged bytes against the trusted publisher before publication.
-                    $verified = $this->verifier->verifyInstalled($staged);
-                    if ($verified['id'] !== $id || $verified['type'] !== $type) {
-                        throw new RuntimeException('Staged package identity mismatch.');
-                    }
-                    self::mkdirPrivate(dirname($destination));
-                    if (!rename($staged, $destination)) {
-                        throw new RuntimeException('Could not publish the installed package.');
-                    }
+                    $staged = $this->directory . '/.staging-' . bin2hex(random_bytes(12));
+                    self::mkdirPrivate($staged);
                     try {
-                        $registry[$category][$id] = [
-                            'version' => $manifest['version'],
-                            'publisher' => $manifest['publisher'],
-                            'enabled' => false,
-                            'installed_at' => gmdate('Y-m-d\TH:i:s\Z'),
-                        ];
-                        $this->writeRegistry($registry);
-                    } catch (Throwable $e) {
-                        self::removeDirectory($destination);
-                        throw $e;
+                        self::writePrivate($staged . '/package.json', $package['raw_manifest']);
+                        self::writePrivate($staged . '/package.sig', $package['signature']);
+                        self::mkdirPrivate($staged . '/payload');
+                        foreach ($package['files'] as $path => $contents) {
+                            $target = $staged . '/payload/' . $path;
+                            self::mkdirPrivate(dirname($target));
+                            self::writePrivate($target, $contents);
+                        }
+                        // Verify staged bytes against the trusted publisher before publication.
+                        $verified = $this->verifier->verifyInstalled($staged);
+                        if ($verified['id'] !== $id || $verified['type'] !== $type) {
+                            throw new RuntimeException('Staged package identity mismatch.');
+                        }
+                        self::mkdirPrivate(dirname($destination));
+                        if (!rename($staged, $destination)) {
+                            throw new RuntimeException('Could not publish the installed package.');
+                        }
+                        try {
+                            $registry[$category][$id] = [
+                                'version' => $manifest['version'],
+                                'publisher' => $manifest['publisher'],
+                                'enabled' => false,
+                                'installed_at' => gmdate('Y-m-d\TH:i:s\Z'),
+                            ];
+                            $this->writeRegistry($registry);
+                        } catch (Throwable $e) {
+                            self::removeDirectory($destination);
+                            throw $e;
+                        }
+                    } finally {
+                        if (is_dir($staged)) self::removeDirectory($staged);
                     }
                 } finally {
-                    if (is_dir($staged)) {
-                        self::removeDirectory($staged);
-                    }
+                    if($transitionMutex!==null)$transitionMutex->release();
                 }
                 return $manifest;
             } finally {
@@ -120,6 +131,29 @@ final class PackageStore
             throw new RuntimeException('The proposed update ZIP is invalid.');
         }
         $candidatePackage = $this->verifier->inspect($incomingZip);
+        return $this->readLocked(function()use($candidatePackage,$edition,$capabilities):array{
+            $candidate=$candidatePackage['manifest'];$pdo=null;$mutex=null;
+            if($candidate['type']==='theme'){
+                $pdo=$this->themeCustomizationPdo();
+                $mutex=ThemeCustomizationMutex::acquire($pdo,$candidate['id']);
+            }
+            try{return $this->previewInspectedUpdateLocked($candidatePackage,$edition,$capabilities,$pdo,$mutex);}
+            finally{if($mutex!==null)$mutex->release();}
+        });
+    }
+
+    /**
+     * @param array{manifest:array<string,mixed>,files:array<string,string>} $candidatePackage
+     * @param list<string> $capabilities
+     * @return array{id:string,type:string,publisher:string,current_version:string,proposed_version:string}
+     */
+    private function previewInspectedUpdateLocked(
+        array $candidatePackage,
+        string $edition,
+        array $capabilities,
+        ?PDO $pdo=null,
+        ?ThemeCustomizationMutex $mutex=null,
+    ):array {
         $candidate = $candidatePackage['manifest'];
         $type = $candidate['type'];
         $id = $candidate['id'];
@@ -148,10 +182,10 @@ final class PackageStore
             $this->runtimeActiveModules($registry, $edition, $capabilities));
         $this->assertDependentVersions($registry,$candidate);
         if ($type === 'theme') {
+            if($pdo===null||$mutex===null)throw new RuntimeException('Theme update mutex was not provided.');
+            $mutex->assertHeld($pdo,$id);
             $blueprint = ThemePackageBlueprint::validatePackage($candidate, $candidatePackage['files']);
-            $pdo=$this->themeCustomizationPdo();$mutex=ThemeCustomizationMutex::acquire($pdo,$id);
-            try {$this->assertThemeCustomizationCompatible($id,$blueprint,$pdo);}
-            finally {$mutex->release();}
+            $this->assertThemeCustomizationCompatible($id,$blueprint,$pdo);
         }
         return [
             'id' => $id, 'type' => $type, 'publisher' => $candidate['publisher'],
@@ -171,7 +205,14 @@ final class PackageStore
             $zip=$this->directory.'/.upload-'.bin2hex(random_bytes(12)).'.zip';
             try{
                 if(!copy($incomingZip,$zip)||!chmod($zip,0600))throw new RuntimeException('Cannot stage update preview.');
-                $plan=$this->previewUpdate($zip,$edition,$capabilities);
+                $candidatePackage=$this->verifier->inspect($zip);$candidate=$candidatePackage['manifest'];
+                $pdo=null;$mutex=null;
+                if($candidate['type']==='theme'){
+                    $pdo=$this->themeCustomizationPdo();
+                    $mutex=ThemeCustomizationMutex::acquire($pdo,$candidate['id']);
+                }
+                try{$plan=$this->previewInspectedUpdateLocked($candidatePackage,$edition,$capabilities,$pdo,$mutex);}
+                finally{if($mutex!==null)$mutex->release();}
                 $hash=hash_file('sha256',$zip);
                 if(!is_string($hash))throw new RuntimeException('Cannot identify preview archive.');
                 return $plan+['archive_sha256'=>$hash];
@@ -192,40 +233,38 @@ final class PackageStore
                 || !copy($incomingZip,$zip)) throw new RuntimeException('Could not stage update ZIP.');
             chmod($zip,0600);
             try {
-                $plan=$this->previewUpdate($zip,$edition,$capabilities);
-                if($expected!==null && $expected!==($plan+['archive_sha256'=>hash_file('sha256',$zip)])){
-                    throw new RuntimeException('The uploaded ZIP or installed package changed since preview. Preview again.');
-                }
                 $package=$this->verifier->inspect($zip);
-                $id=$plan['id'];$type=$plan['type'];$category=self::category($type);
-                $registry=$this->readRegistry();
-                $current=$this->directory.'/'.$category.'/'.$id;
-                $rollback=$this->directory.'/.previous-'.$category.'-'.$id;
-                $stage=$this->directory.'/.staging-'.bin2hex(random_bytes(12));
-                $pending=$this->directory.'/.package-update-pending';
-                if(file_exists($rollback)||is_link($rollback)) {
-                    throw new RuntimeException('A previous version is retained; resolve its rollback before another update.');
+                $type=$package['manifest']['type'];$id=$package['manifest']['id'];
+                $pdo=null;$transitionMutex=null;
+                if($type==='theme'){
+                    $pdo=$this->themeCustomizationPdo();
+                    $transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);
                 }
-                self::mkdirPrivate($stage);
                 try {
-                    self::writePrivate($stage.'/package.json',$package['raw_manifest']);
-                    self::writePrivate($stage.'/package.sig',$package['signature']);
-                    self::mkdirPrivate($stage.'/payload');
-                    foreach($package['files'] as $path=>$bytes){
-                        self::mkdirPrivate(dirname($stage.'/payload/'.$path));
-                        self::writePrivate($stage.'/payload/'.$path,$bytes);
+                    $plan=$this->previewInspectedUpdateLocked($package,$edition,$capabilities,$pdo,$transitionMutex);
+                    if($expected!==null && $expected!==($plan+['archive_sha256'=>hash_file('sha256',$zip)])){
+                        throw new RuntimeException('The uploaded ZIP or installed package changed since preview. Preview again.');
                     }
-                    if($this->verifier->verifyInstalled($stage)!==$package['manifest']) {
-                        throw new RuntimeException('Staged update identity mismatch.');
+                    $category=self::category($type);$registry=$this->readRegistry();
+                    $current=$this->directory.'/'.$category.'/'.$id;
+                    $rollback=$this->directory.'/.previous-'.$category.'-'.$id;
+                    $stage=$this->directory.'/.staging-'.bin2hex(random_bytes(12));
+                    $pending=$this->directory.'/.package-update-pending';
+                    if(file_exists($rollback)||is_link($rollback)) {
+                        throw new RuntimeException('A previous version is retained; resolve its rollback before another update.');
                     }
-                    $transitionMutex=null;
-                    $targetBlueprint=null;
-                    if($type==='theme'){
-                        $pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);
-                        $targetBlueprint=ThemePackageBlueprint::validatePackage($package['manifest'],$package['files']);
-                    }
+                    self::mkdirPrivate($stage);
                     try {
-                        if($targetBlueprint!==null)$this->assertThemeCustomizationCompatible($id,$targetBlueprint,$pdo);
+                        self::writePrivate($stage.'/package.json',$package['raw_manifest']);
+                        self::writePrivate($stage.'/package.sig',$package['signature']);
+                        self::mkdirPrivate($stage.'/payload');
+                        foreach($package['files'] as $path=>$bytes){
+                            self::mkdirPrivate(dirname($stage.'/payload/'.$path));
+                            self::writePrivate($stage.'/payload/'.$path,$bytes);
+                        }
+                        if($this->verifier->verifyInstalled($stage)!==$package['manifest']) {
+                            throw new RuntimeException('Staged update identity mismatch.');
+                        }
                         $migration=AdminInfoExtension::migrateSettings($this->installedManifest($type,$id),
                             $package['manifest'],hash_file('sha256',$current.'/package.json'),
                             hash('sha256',$package['raw_manifest']),$registry[$category][$id]);
@@ -242,11 +281,11 @@ final class PackageStore
                         $this->writeRegistry($registry);
                         if(!unlink($pending)) throw new RuntimeException('Package recovery marker retained.');
                         return $plan+['previous_version_retained'=>true,'enabled'=>false];
-                    } finally {if($transitionMutex!==null)$transitionMutex->release();}
-                } finally {
-                    // Once a marker exists, preserve all recovery material.
-                    if(!file_exists($pending)&&!is_link($pending)&&is_dir($stage))self::removeDirectory($stage);
-                }
+                    } finally {
+                        // Once a marker exists, preserve all recovery material.
+                        if(!file_exists($pending)&&!is_link($pending)&&is_dir($stage))self::removeDirectory($stage);
+                    }
+                } finally {if($transitionMutex!==null)$transitionMutex->release();}
             } finally { @unlink($zip); }
         });
     }
@@ -264,23 +303,23 @@ final class PackageStore
             if(!is_array($entry)||$entry['enabled']||($type==='theme'&&$registry['selected_theme']===$id)){
                 throw new RuntimeException('Disable the package before rollback.');
             }
-            $current=$this->directory.'/'.$category.'/'.$id;
-            $previous=$this->directory.'/.previous-'.$category.'-'.$id;
-            $old=$this->verifier->verifyInstalled($previous);
-            $new=$this->installedManifest($type,$id);
-            if($old['id']!==$id||$old['type']!==$type||$old['publisher']!==$new['publisher']
-                ||$new['publisher']!==$entry['publisher']||$new['version']!==$entry['version']
-                ||($old['license_sku']??null)!==($new['license_sku']??null)
-                ||!version_compare($old['version'],$new['version'],'<')){
-                throw new RuntimeException('Previous signed version does not match rollback target.');
-            }
-            if(($expectedCurrent!==null&&$new['version']!==$expectedCurrent)
-                ||($expectedPrevious!==null&&$old['version']!==$expectedPrevious)){
-                throw new RuntimeException('Rollback versions changed. Reload the package manager.');
-            }
             $transitionMutex=null;
             if($type==='theme'){$pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);}
             try {
+                $current=$this->directory.'/'.$category.'/'.$id;
+                $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+                $old=$this->verifier->verifyInstalled($previous);
+                $new=$this->installedManifest($type,$id);
+                if($old['id']!==$id||$old['type']!==$type||$old['publisher']!==$new['publisher']
+                    ||$new['publisher']!==$entry['publisher']||$new['version']!==$entry['version']
+                    ||($old['license_sku']??null)!==($new['license_sku']??null)
+                    ||!version_compare($old['version'],$new['version'],'<')){
+                    throw new RuntimeException('Previous signed version does not match rollback target.');
+                }
+                if(($expectedCurrent!==null&&$new['version']!==$expectedCurrent)
+                    ||($expectedPrevious!==null&&$old['version']!==$expectedPrevious)){
+                    throw new RuntimeException('Rollback versions changed. Reload the package manager.');
+                }
                 $this->assertCompatible($old,$edition,$capabilities,$this->runtimeActiveModules($registry,$edition,$capabilities));
                 $this->assertDependentVersions($registry,$old);
                 if ($type === 'theme') {
@@ -362,6 +401,9 @@ final class PackageStore
                     throw new RuntimeException('Invalid package recovery transition.');
                 }
                 $type=$j['type'];$id=$j['id'];self::validateId($id);$category=self::category($type);
+                $transitionMutex=null;
+                if($type==='theme'){$pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);}
+                try {
                 $parent=$this->directory.'/'.$category;
                 if(is_link($parent)||!is_dir($parent))throw new RuntimeException('Unsafe package category.');
                 $current=$parent.'/'.$id;
@@ -400,9 +442,6 @@ final class PackageStore
                 if(($old['license_sku']??null)!==($new['license_sku']??null)){
                     throw new RuntimeException('Recovery changes paid product identity.');
                 }
-                $transitionMutex=null;
-                if($type==='theme'){$pdo=$this->themeCustomizationPdo();$transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);}
-                try {
                     if ($type === 'theme') {
                         $targetPath = $phase === 'after_second_rename' ? $current : $source;
                         $this->assertThemeCustomizationCompatible(
@@ -568,19 +607,27 @@ final class PackageStore
     public function removePackage(string $type,string $id,string $version): void
     {
         $this->locked(function()use($type,$id,$version):void{
-            $registry=$this->readRegistry();
-            $manifest=$this->disabledGeneration($registry,$type,$id,$version);
-            $category=self::category($type);
-            $previous=$this->directory.'/.previous-'.$category.'-'.$id;
-            if(file_exists($previous)||is_link($previous))throw new RuntimeException('Retire or restore the previous version first.');
-            $this->assertNoDependents($registry,$type,$id);
-            $path=$this->directory.'/'.$category.'/'.$id;
-            $hash=hash_file('sha256',$path.'/package.json');
-            if(!is_string($hash))throw new RuntimeException('Cannot identify removal generation.');
-            $journal=['schema'=>'package-removal-v1','type'=>$type,'id'=>$id,'version'=>$version,
-                'publisher'=>$manifest['publisher'],'sha256'=>$hash,'slot'=>'.removed-'.bin2hex(random_bytes(12))];
-            self::writePrivate($this->directory.'/.package-update-pending',json_encode($journal,JSON_THROW_ON_ERROR)."\n");
-            $this->finishRemoval($journal);
+            self::validateId($id);self::category($type);
+            $pdo=null;$transitionMutex=null;
+            if($type==='theme'){
+                $pdo=$this->themeCustomizationPdo();
+                $transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);
+            }
+            try{
+                $registry=$this->readRegistry();
+                $manifest=$this->disabledGeneration($registry,$type,$id,$version);
+                $category=self::category($type);
+                $previous=$this->directory.'/.previous-'.$category.'-'.$id;
+                if(file_exists($previous)||is_link($previous))throw new RuntimeException('Retire or restore the previous version first.');
+                $this->assertNoDependents($registry,$type,$id);
+                $path=$this->directory.'/'.$category.'/'.$id;
+                $hash=hash_file('sha256',$path.'/package.json');
+                if(!is_string($hash))throw new RuntimeException('Cannot identify removal generation.');
+                $journal=['schema'=>'package-removal-v1','type'=>$type,'id'=>$id,'version'=>$version,
+                    'publisher'=>$manifest['publisher'],'sha256'=>$hash,'slot'=>'.removed-'.bin2hex(random_bytes(12))];
+                self::writePrivate($this->directory.'/.package-update-pending',json_encode($journal,JSON_THROW_ON_ERROR)."\n");
+                $this->finishRemovalHeld($journal,$pdo,$transitionMutex);
+            }finally{if($transitionMutex!==null)$transitionMutex->release();}
         });
     }
 
@@ -625,6 +672,23 @@ final class PackageStore
             throw new RuntimeException('Invalid removal journal.');
         }
         $type=$j['type'];$id=$j['id'];self::validateId($id);$category=self::category($type);
+        $pdo=null;$transitionMutex=null;
+        if($type==='theme'){
+            $pdo=$this->themeCustomizationPdo();
+            $transitionMutex=ThemeCustomizationMutex::acquire($pdo,$id);
+        }
+        try{return $this->finishRemovalHeld($j,$pdo,$transitionMutex);}
+        finally{if($transitionMutex!==null)$transitionMutex->release();}
+    }
+
+    /** Finish a validated removal while the package lock and any required theme mutex are held. */
+    private function finishRemovalHeld(array $j,?PDO $pdo,?ThemeCustomizationMutex $mutex):array
+    {
+        $type=$j['type'];$id=$j['id'];self::validateId($id);$category=self::category($type);
+        if($type==='theme'){
+            if($pdo===null||$mutex===null)throw new RuntimeException('Theme removal mutex was not provided.');
+            $mutex->assertHeld($pdo,$id);
+        }
         $parent=$this->directory.'/'.$category;
         if(is_link($parent)||!is_dir($parent))throw new RuntimeException('Unsafe package category.');
         $path=$parent.'/'.$id;$archive=$this->directory.'/'.$j['slot'];
@@ -1040,35 +1104,67 @@ final class PackageStore
         return $this->verifiedThemeGeneration($id, $edition, $capabilities, true);
     }
 
+    /**
+     * Run one private customization mutation against the exact signed theme
+     * generation verified while both the package lock and the theme mutex are
+     * held, in that order.
+     *
+     * @param list<string> $capabilities
+     * @param callable(array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>},PDO,ThemeCustomizationMutex):mixed $operation
+     */
+    public function mutatePreviewableThemeCustomization(
+        string $id,
+        string $edition,
+        array $capabilities,
+        callable $operation,
+    ): mixed {
+        return $this->locked(function () use ($id, $edition, $capabilities, $operation): mixed {
+            self::validateId($id);
+            $pdo=$this->themeCustomizationPdo();
+            $mutex=ThemeCustomizationMutex::acquire($pdo,$id);
+            try {
+                $package=$this->verifiedThemeGenerationLocked($id,$edition,$capabilities,true);
+                if ($package===null||$package['blueprint']===[]) {
+                    throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
+                }
+                return $operation($package,$pdo,$mutex);
+            } finally {$mutex->release();}
+        });
+    }
+
     /** @param list<string> $capabilities
      * @return null|array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
      */
     private function verifiedThemeGeneration(string $id, string $edition, array $capabilities, bool $preview): ?array
     {
         try {
-            return $this->readLocked(function () use ($id, $edition, $capabilities, $preview): ?array {
-                self::validateId($id);
-                $registry = $this->readRegistry();
-                $state = $registry['themes'][$id] ?? null;
-                if (!is_array($state) || (!$preview && (!($state['enabled'] ?? false)
-                    || ($registry['selected_theme'] ?? null) !== $id))) {
-                    return null;
-                }
-                $package = $this->verifier->verifyInstalledTheme($this->directory . '/themes/' . $id);
-                $manifest = $package['manifest'];
-                if (($manifest['id'] ?? null) !== $id || $manifest['publisher'] !== $state['publisher']
-                    || $manifest['version'] !== $state['version']) {
-                    return null;
-                }
-                $this->assertCompatible(
-                    $manifest, $edition, $capabilities,
-                    $this->runtimeActiveModules($registry, $edition, $capabilities),
-                );
-                return $package;
-            });
+            return $this->readLocked(fn():?array=>$this->verifiedThemeGenerationLocked(
+                $id,$edition,$capabilities,$preview,
+            ));
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /** @param list<string> $capabilities
+     * @return null|array{manifest:array<string,mixed>,blueprint:array<string,mixed>,files:array<string,string>}
+     */
+    private function verifiedThemeGenerationLocked(string $id,string $edition,array $capabilities,bool $preview):?array
+    {
+        self::validateId($id);
+        $registry=$this->readRegistry();
+        $state=$registry['themes'][$id]??null;
+        if (!is_array($state)||(!$preview&&(!($state['enabled']??false)
+            ||($registry['selected_theme']??null)!==$id))) return null;
+        $package=$this->verifier->verifyInstalledTheme($this->directory.'/themes/'.$id);
+        $manifest=$package['manifest'];
+        if (($manifest['id']??null)!==$id||$manifest['publisher']!==$state['publisher']
+            ||$manifest['version']!==$state['version']) return null;
+        $this->assertCompatible(
+            $manifest,$edition,$capabilities,
+            $this->runtimeActiveModules($registry,$edition,$capabilities),
+        );
+        return $package;
     }
 
     /** @param array<string,mixed> $manifest

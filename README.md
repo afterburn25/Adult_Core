@@ -1,3 +1,11 @@
+## Atomic Professional Theme customization transitions — beta.12 development
+
+Theme installation, update, rollback, recovery, removal and compatible reinstall now share one package-lock-then-theme-customization-mutex order. Private Design Studio draft, restore, publication, unpublication and final creator-wizard save operations verify the exact installed signed generation only after both locks are held, then use an explicitly guarded already-held-mutex repository API. A removed theme keeps its site-local draft, publication snapshot and history; an incompatible same-ID reinstall is refused before package publication, while a compatible reinstall preserves those rows exactly.
+
+Ephemeral CI now exercises the complete `1.3.0` to `1.3.1` apply, rollback, removal and reinstall lifecycle for all six exact source packs on Lite and Pro. This does not create a production signature, approve artwork, grant premium entitlement, certify real hosting or close any commercial gate.
+
+---
+
 ## Professional Theme core-version compatibility — beta.12 development
 
 The signed-package compatibility authority now reports the shipped `1.0.0-beta.11` core version instead of the obsolete `0.1.0` bootstrap value. The six unmodified Professional Theme source manifests therefore satisfy their declared `0.8.6+` requirement on both Lite and Pro, while packages requiring stable `1.0.0` or newer still fail closed. Regression coverage keeps the compatibility constant equal to the packaged `VERSION` file and no longer rewrites source-manifest minimums in signed install/customization fixtures.

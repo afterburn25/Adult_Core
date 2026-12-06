@@ -43,8 +43,15 @@ final class ThemeCustomizations
     public function save(string $themeId,array|string $value,int $expectedRevision,array $blueprint):int
     {
         $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
-        try {return $this->saveLocked($themeId,$value,$expectedRevision,$blueprint);}
+        try {return $this->saveWithMutex($mutex,$themeId,$value,$expectedRevision,$blueprint);}
         finally {$mutex->release();}
+    }
+
+    /** @param array<string,mixed>|string $value @param array<string,mixed> $blueprint */
+    public function saveWithMutex(ThemeCustomizationMutex $mutex,string $themeId,array|string $value,int $expectedRevision,array $blueprint):int
+    {
+        $mutex->assertHeld($this->pdo,$themeId);
+        return $this->saveLocked($themeId,$value,$expectedRevision,$blueprint);
     }
 
     /** @param array<string,mixed>|string $value @param array<string,mixed> $blueprint */
@@ -80,8 +87,15 @@ final class ThemeCustomizations
     public function publish(string $themeId,int $expectedRevision,array $blueprint):void
     {
         $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
-        try {$this->publishLocked($themeId,$expectedRevision,$blueprint);}
+        try {$this->publishWithMutex($mutex,$themeId,$expectedRevision,$blueprint);}
         finally {$mutex->release();}
+    }
+
+    /** @param array<string,mixed> $blueprint */
+    public function publishWithMutex(ThemeCustomizationMutex $mutex,string $themeId,int $expectedRevision,array $blueprint):void
+    {
+        $mutex->assertHeld($this->pdo,$themeId);
+        $this->publishLocked($themeId,$expectedRevision,$blueprint);
     }
 
     /** @param array<string,mixed> $blueprint */
@@ -103,8 +117,14 @@ final class ThemeCustomizations
     public function unpublish(string $themeId,int $publishedRevision):void
     {
         $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
-        try {$this->unpublishLocked($themeId,$publishedRevision);}
+        try {$this->unpublishWithMutex($mutex,$themeId,$publishedRevision);}
         finally {$mutex->release();}
+    }
+
+    public function unpublishWithMutex(ThemeCustomizationMutex $mutex,string $themeId,int $publishedRevision):void
+    {
+        $mutex->assertHeld($this->pdo,$themeId);
+        $this->unpublishLocked($themeId,$publishedRevision);
     }
 
     private function unpublishLocked(string $themeId,int $publishedRevision):void
@@ -128,8 +148,15 @@ final class ThemeCustomizations
     public function restore(string $themeId,int $expectedRevision,int $sourceRevision,array $blueprint):int
     {
         $mutex=ThemeCustomizationMutex::acquire($this->pdo,$themeId);
-        try {return $this->restoreLocked($themeId,$expectedRevision,$sourceRevision,$blueprint);}
+        try {return $this->restoreWithMutex($mutex,$themeId,$expectedRevision,$sourceRevision,$blueprint);}
         finally {$mutex->release();}
+    }
+
+    /** @param array<string,mixed> $blueprint */
+    public function restoreWithMutex(ThemeCustomizationMutex $mutex,string $themeId,int $expectedRevision,int $sourceRevision,array $blueprint):int
+    {
+        $mutex->assertHeld($this->pdo,$themeId);
+        return $this->restoreLocked($themeId,$expectedRevision,$sourceRevision,$blueprint);
     }
 
     /** @param array<string,mixed> $blueprint */

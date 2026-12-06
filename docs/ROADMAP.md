@@ -1,3 +1,11 @@
+## Atomic Professional Theme lifecycle — implementation complete, hosted acceptance open
+
+All theme package transitions and private customization writes now use the same package-lock to theme-mutex order. Install/reinstall validates the signed target blueprint, including the empty CSS-only contract, against every retained m40 draft, publication snapshot and history record before publishing files or registry state. Compatible removal/reinstall retains those rows unchanged; stale-generation Studio writes and incompatible reinstall fail closed. Ephemeral CI covers all six exact source packs on Lite and Pro through update, rollback, removal and reinstall.
+
+Remaining work is hosted exact-head qualification and independent review, followed separately by authorized publisher signing, artwork approval, premium delivery/entitlement, accessibility/security acceptance and real Lite/Pro hosting. All ten gates remain open.
+
+---
+
 ## Professional Theme package delivery — implementation complete, external signing blocked
 
 The repository now has separated deterministic candidate, external-signature and trusted assembly operations. Assembly normalizes ZIP metadata and requires final production-verifier inspection; ephemeral CI builds and independently installs every exact Professional Theme on Lite and Pro without rewriting its compatibility or provenance declaration. The unsigned validator is not installation authority and is absent from `PackageStore`.

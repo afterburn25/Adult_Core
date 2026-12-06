@@ -8,8 +8,9 @@ use AdultCore\Package\PackageStore;
 use AdultCore\Package\PackageVerifier;
 use AdultCore\Theme\ProfessionalThemeCatalog;
 
-if (!class_exists(ZipArchive::class) || !extension_loaded('openssl') || !extension_loaded('gd')) {
-    throw new RuntimeException('Theme package delivery tests require ext-zip, OpenSSL and GD.');
+if (!class_exists(ZipArchive::class) || !extension_loaded('openssl') || !extension_loaded('gd')
+    || !in_array('sqlite',PDO::getAvailableDrivers(),true)) {
+    throw new RuntimeException('Theme package delivery tests require ext-zip, OpenSSL, GD and pdo_sqlite.');
 }
 
 $repository = dirname(__DIR__);
@@ -187,10 +188,40 @@ try {
         deliveryCheck($metadataOk && $names === $sortedNames,
             $themeId . ' ZIP order, timestamp, storage method and file mode are fixed');
 
+        $updateManifest=$sourceManifest;$updateManifest['version']='1.3.1';
+        $updateManifestPath=$temporary.'/'.$themeId.'-1.3.1-manifest.json';
+        file_put_contents($updateManifestPath,json_encode(
+            $updateManifest,JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR,
+        )."\n");
+        $updateCandidate=$temporary.'/'.$themeId.'-candidate-1.3.1';
+        $updateSignature=$temporary.'/'.$themeId.'-1.3.1.sig';
+        $updateZip=$temporary.'/'.$themeId.'-1.3.1.zip';
+        deliveryCheck(deliveryRun([
+            PHP_BINARY,$builder,'candidate',$updateManifestPath,$source.'/payload',$updateCandidate,
+        ],$output)===0,$themeId.' update candidate builds: '.implode("\n",$output));
+        deliveryCheck(deliveryRun([
+            PHP_BINARY,$builder,'sign',$updateCandidate,$privateKeyPath,$updateSignature,
+        ],$output)===0,$themeId.' update candidate uses only the ephemeral key: '.implode("\n",$output));
+        deliveryCheck(deliveryRun([
+            PHP_BINARY,$builder,'assemble',$updateCandidate,$updateSignature,$trust,$updateZip,
+        ],$output)===0,$themeId.' update package assembles: '.implode("\n",$output));
+        $verifiedUpdate=$verifier->inspect($updateZip);
+        $updateAuthority=$verifiedUpdate['manifest'];
+        deliveryCheck($updateAuthority['version']==='1.3.1'
+            &&$updateAuthority['minimum_core_version']==='0.8.6'
+            &&$updateAuthority['editions']===['lite','pro']
+            &&($updateAuthority['asset_provenance']['review_status']??null)==='publisher_review_required'
+            &&($updateAuthority['asset_provenance']['commercial_approval']??null)===false
+            &&$verifiedUpdate['files']===$verified['files'],
+            $themeId.' update changes only signed version authority and preserves exact payload/provenance');
+
         foreach (['lite', 'pro'] as $edition) {
             $installRoot = $temporary . '/install-' . $themeId . '-' . $edition;
             deliveryInstallRoot($installRoot, $publicKey);
-            $installed = (new PackageStore($installRoot))->install(
+            $pdo=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $pdo->exec('CREATE TABLE ac_schema_migrations (version TEXT PRIMARY KEY,applied_at TEXT NOT NULL)');
+            $store=new PackageStore($installRoot,null,$pdo);
+            $installed = $store->install(
                 $zipA, $edition, ['fileinfo', 'image_normalization'],
             );
             $registry = json_decode((string) file_get_contents(
@@ -199,6 +230,27 @@ try {
             deliveryCheck($installed === $candidateManifest
                 && ($registry['themes'][$themeId]['enabled'] ?? null) === false,
                 $themeId . ' installs independently disabled on ' . $edition);
+            $preview=$store->previewUpdate($updateZip,$edition,['fileinfo','image_normalization']);
+            $applied=$store->applyUpdate($updateZip,$edition,['fileinfo','image_normalization']);
+            deliveryCheck($preview['current_version']==='1.3.0'&&$preview['proposed_version']==='1.3.1'
+                &&$applied['previous_version_retained']===true
+                &&is_dir($installRoot.'/storage/packages/.previous-themes-'.$themeId),
+                $themeId.' applies 1.3.1 and retains exact 1.3.0 on '.$edition);
+            $store->rollbackUpdate('theme',$themeId,$edition,['fileinfo','image_normalization'],'1.3.1','1.3.0');
+            $rolled=$verifier->verifyInstalled($installRoot.'/storage/packages/themes/'.$themeId);
+            deliveryCheck($rolled===$candidateManifest
+                &&!file_exists($installRoot.'/storage/packages/.previous-themes-'.$themeId),
+                $themeId.' rollback restores exact 1.3.0 bytes on '.$edition);
+            $store->removePackage('theme',$themeId,'1.3.0');
+            deliveryCheck(!is_dir($installRoot.'/storage/packages/themes/'.$themeId),
+                $themeId.' removal detaches the current generation on '.$edition);
+            $reinstalled=$store->install($zipA,$edition,['fileinfo','image_normalization']);
+            $registry=json_decode((string)file_get_contents(
+                $installRoot.'/storage/packages/registry.json',
+            ),true,16,JSON_THROW_ON_ERROR);
+            deliveryCheck($reinstalled===$candidateManifest
+                &&($registry['themes'][$themeId]['enabled']??null)===false,
+                $themeId.' reinstalls exact 1.3.0 disabled on '.$edition);
         }
 
         $wrongOutput = $temporary . '/' . $themeId . '-wrong-trust.zip';

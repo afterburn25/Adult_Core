@@ -16,6 +16,7 @@ use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Package\PackageStore;
 use AdultCore\Theme\ThemeAssets;
 use AdultCore\Theme\ThemeCustomization;
+use AdultCore\Theme\ThemeCustomizationMutex;
 use AdultCore\Theme\ThemeCustomizationSchema;
 use AdultCore\Theme\ThemeCreatorBatch;
 use AdultCore\Theme\ThemeCreatorOnboarding;
@@ -73,7 +74,7 @@ final class ThemeSlotStudioController
                 return;
             }
             [$edition,$capabilities]=$this->runtime();
-            $store=new PackageStore($this->root);
+            $store=new PackageStore($this->root,null,$pdo);
             if ($path==='/admin/design/theme-slots/canvas') {
                 $this->canvas($pdo,$store,$edition,$capabilities);return;
             }
@@ -102,40 +103,50 @@ final class ThemeSlotStudioController
     {
         $themeId=self::themeId($_POST['theme_id']??null);
         $pageId=self::canvasPage($_POST['canvas_page']??null);
-        $package=$store->previewableThemeGeneration($themeId,$edition,$capabilities);
-        if ($package===null||$package['blueprint']===[]) throw new RuntimeException('Choose an installed signed theme with a verified blueprint.');
-        $repository=new ThemeCustomizations($pdo);
         $action=$_POST['theme_slot_action']??null;
         if (!is_string($action)) throw new RuntimeException('Choose a theme-slot action.');
-        if ($action==='save') {
-            $revision=self::revision($_POST['revision']??null,0);
-            $customization=$this->customizationFromPost($pdo,$themeId,$package['blueprint']);
-            $repository->save($themeId,$customization,$revision,$package['blueprint']);
-            $result='saved';
-        } elseif ($action==='restore') {
-            if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring the earlier private draft.');
-            $revision=self::revision($_POST['revision']??null,1);
-            $source=self::revision($_POST['source_revision']??null,1);
-            $pdo->beginTransaction();
-            try {
-                $repository->restore($themeId,$revision,$source,$package['blueprint']);
-                $this->assertCutoutAssignments($pdo,$repository->load($themeId,$package['blueprint'])['customization'],$package['blueprint']);
-                $pdo->commit();
-            } catch (Throwable $error) {
-                if ($pdo->inTransaction()) $pdo->rollBack();
-                throw $error;
-            }
-            $result='restored';
-        } elseif ($action==='publish') {
-            if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm theme customization publication.');
-            $revision=self::revision($_POST['revision']??null,1);
-            $this->assertCutoutAssignments($pdo,$repository->load($themeId,$package['blueprint'])['customization'],$package['blueprint']);
-            $repository->publish($themeId,$revision,$package['blueprint']);$result='published';
-        } elseif ($action==='unpublish') {
-            if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm removing the published customization.');
-            $revision=self::revision($_POST['published_revision']??null,1);
-            $repository->unpublish($themeId,$revision);$result='unpublished';
-        } else throw new RuntimeException('Unknown theme-slot action.');
+        $result=$store->mutatePreviewableThemeCustomization(
+            $themeId,$edition,$capabilities,
+            function(array $package,PDO $lockedPdo,ThemeCustomizationMutex $mutex)use($pdo,$themeId,$action):string{
+                if($lockedPdo!==$pdo)throw new RuntimeException('Theme customization database authority changed.');
+                $blueprint=$package['blueprint'];$repository=new ThemeCustomizations($lockedPdo);
+                if ($action==='save') {
+                    $revision=self::revision($_POST['revision']??null,0);
+                    $customization=$this->customizationFromPost($lockedPdo,$themeId,$blueprint);
+                    $repository->saveWithMutex($mutex,$themeId,$customization,$revision,$blueprint);
+                    return 'saved';
+                }
+                if ($action==='restore') {
+                    if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring the earlier private draft.');
+                    $revision=self::revision($_POST['revision']??null,1);
+                    $source=self::revision($_POST['source_revision']??null,1);
+                    $lockedPdo->beginTransaction();
+                    try {
+                        $repository->restoreWithMutex($mutex,$themeId,$revision,$source,$blueprint);
+                        $this->assertCutoutAssignments($lockedPdo,$repository->load($themeId,$blueprint)['customization'],$blueprint);
+                        $lockedPdo->commit();
+                    } catch (Throwable $error) {
+                        if ($lockedPdo->inTransaction()) $lockedPdo->rollBack();
+                        throw $error;
+                    }
+                    return 'restored';
+                }
+                if ($action==='publish') {
+                    if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm theme customization publication.');
+                    $revision=self::revision($_POST['revision']??null,1);
+                    $this->assertCutoutAssignments($lockedPdo,$repository->load($themeId,$blueprint)['customization'],$blueprint);
+                    $repository->publishWithMutex($mutex,$themeId,$revision,$blueprint);
+                    return 'published';
+                }
+                if ($action==='unpublish') {
+                    if (($_POST['confirm_publication']??null)!=='1') throw new RuntimeException('Confirm removing the published customization.');
+                    $revision=self::revision($_POST['published_revision']??null,1);
+                    $repository->unpublishWithMutex($mutex,$themeId,$revision);
+                    return 'unpublished';
+                }
+                throw new RuntimeException('Unknown theme-slot action.');
+            },
+        );
         header('Location: /admin/design/theme-slots?theme='.rawurlencode($themeId).'&page='.rawurlencode($pageId).'&result='.$result,true,303);
     }
 
@@ -244,10 +255,21 @@ final class ThemeSlotStudioController
             $this->wizardRedirect($themeId,$token,5);return;
         }
         if ($action==='save') {
-            if ((int)$state['highest_step']<5||($_POST['confirm_private_save']??null)!=='1') throw new RuntimeException('Confirm saving this private creator-image draft.');
-            $candidate=ThemeCreatorBatch::withoutDemoAssignments($themeId,$blueprint,$state['candidate']);
-            $this->assertCutoutAssignments($pdo,$candidate,$blueprint);
-            $repository->save($themeId,$candidate,(int)$state['revision'],$blueprint);
+            if (($_POST['confirm_private_save']??null)!=='1') throw new RuntimeException('Confirm saving this private creator-image draft.');
+            $store->mutatePreviewableThemeCustomization(
+                $themeId,$edition,$capabilities,
+                function(array $lockedPackage,PDO $lockedPdo,ThemeCustomizationMutex $mutex)use($pdo,$themeId,$token,$admin):void{
+                    if($lockedPdo!==$pdo)throw new RuntimeException('Theme customization database authority changed.');
+                    $lockedBlueprint=$lockedPackage['blueprint'];
+                    $lockedState=$this->wizardState($token,(int)$admin['id'],$themeId,$lockedBlueprint,$lockedPdo);
+                    if((int)$lockedState['highest_step']<5)throw new RuntimeException('Complete creator-image review before saving.');
+                    $candidate=ThemeCreatorBatch::withoutDemoAssignments($themeId,$lockedBlueprint,$lockedState['candidate']);
+                    $this->assertCutoutAssignments($lockedPdo,$candidate,$lockedBlueprint);
+                    (new ThemeCustomizations($lockedPdo))->saveWithMutex(
+                        $mutex,$themeId,$candidate,(int)$lockedState['revision'],$lockedBlueprint,
+                    );
+                },
+            );
             unset($_SESSION[self::WIZARD_SESSION_KEY][$token]);
             header('Location: /admin/design/theme-slots?theme='.rawurlencode($themeId).'&result=wizard-saved',true,303);return;
         }

@@ -1,3 +1,11 @@
+## Atomic Professional Theme transition handoff — 2026-12-05
+
+`PackageStore` now coordinates every theme install, update preview/apply, rollback, recovery and removal under package-lock then `ThemeCustomizationMutex`. Installation validates the signed target blueprint and all retained m40 documents before creating the install staging tree. Normal and recovered removal retain customer customization rows, and only a compatible same-ID reinstall may republish a package. `ThemeSlotStudioController` uses `mutatePreviewableThemeCustomization()` for every m40 write and final creator-wizard save; it receives the exact signed generation verified after both locks. `ThemeCustomizations::*WithMutex()` accepts only a live guard for the same PDO connection and theme ID.
+
+Focused regressions cover wrong-theme and released-guard misuse, stale preverified-generation replacement, lock contention before callbacks/renames/journals, update/rollback recovery ordering, incompatible retained draft/publication/history reinstall refusal, and exact row preservation after compatible removal/reinstall. The delivery suite uses only its ephemeral CI key for all six exact themes on Lite and Pro through `1.3.0 → 1.3.1 → rollback → remove → reinstall`, preserving payload, minimum-core, edition and provenance authority. No production key/signature, commercial approval, premium entitlement or host acceptance is added.
+
+---
+
 ## Deterministic Professional Theme package-delivery handoff — 2026-12-05
 
 `scripts/build-signed-package.php` now keeps candidate creation, signing and trusted assembly separate. Candidate validation shares the exact package policy but is explicitly non-authoritative and unused by `PackageStore`; assembly requires a detached signature plus an independently provisioned publisher key, writes fixed lexical/stored/1980/0644 ZIP metadata and reopens the completed archive through `PackageVerifier::inspect()` before exclusive publication. Customer source/install and runtime-upgrade archives exclude this maintainer tool.
