@@ -1,3 +1,11 @@
+## Decision: release-bound Professional Theme IDs pin their publisher name — 2026-12-05
+
+The six stable IDs select core-owned names, component systems and credential chrome, so a signature from an unrelated trusted publisher is insufficient authority to claim them. `ProfessionalThemeCatalog` owns one exact publisher-name policy and `PackageStore` applies it before install and at every package-use transition. The cryptographic verifier remains generic: publisher trust still comes from the separately provisioned public-key allowlist, and unknown theme IDs remain open to independently trusted publishers.
+
+An existing mismatched reserved ID is shown as blocked and cannot activate, preview, render, customize, update or roll back. Adult Core does not silently delete or rewrite customer package state. Disable, archive, removal and interrupted recovery remain available so operators can reach a stable disabled state and explicitly remediate the package.
+
+---
+
 ## Decision: CI package mirrors fail over as separately bounded attempts — 2026-12-05
 
 An ordered apt mirror list does not provide a useful outer time bound when an unreachable first mirror consumes the whole `apt-get update` allowance before a healthy fallback completes, or when a responsive index serves package bytes too slowly. The shared FFmpeg action therefore writes and tests one known Ubuntu mirror at a time with per-attempt connection and command limits, requires a complete error-free index refresh and full FFmpeg dependency download, then installs only from the authenticated local apt cache. Both Ubuntu runner consumers qualify changes on pull requests. The workflow still requires Ubuntu's runner-native `ffmpeg` and `ffprobe`; it does not fall back to an unrelated binary or weaken codec acceptance.

@@ -1,5 +1,11 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.12 reserved publisher identity
+
+`midnight-luxury`, `neon-nights`, `red-velvet`, `pink-obsession`, `monochrome` and `cyber-afterdark` are release-bound to publisher `adult-core-studio`. They select fixed core-owned brand names, page compositions and credential chrome, so another trusted publisher cannot claim one of those IDs even with an otherwise valid data-only signature. The pin is enforced before install and during listing, activation, preview/runtime generation, update and rollback. Unknown IDs remain available to separately trusted third-party themes.
+
+Legacy mismatches are quarantined, not deleted: runtime and customization fail closed while explicit disable, archive, removal and interrupted recovery remain available. The publisher name is not a signing key. Operators must still provision the authentic `adult-core-studio` public key independently, and all external rights, hosting and commercial gates remain open.
+
 ## Beta.12 signed installed marketplace previews
 
 An installed signed theme may add `theme_catalog.previews` with exactly `desktop`, `tablet`, `mobile` and `backgrounds_only`. Each value contains only a local `assets/previews/*.(png|jpg|jpeg|webp)` path and lowercase SHA-256. Paths must be unique and must exactly match both the digest in the signed `files` descriptor and the decoded in-memory bytes. Admission and every installed-generation recheck apply the existing still-image MIME, dimensions, container and secure-decoder policy.

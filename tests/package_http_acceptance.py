@@ -193,9 +193,10 @@ def exercise_packages(root, port, opener, req, ensure):
     registry = store / 'registry.json'
     anchor = root / 'config/trusted-publishers/http-fixture-publisher.pem'
     studio_anchor = root / 'config/trusted-publishers/adult-core-studio.pem'
+    foreign_studio_anchor = root / 'config/trusted-publishers/other-trusted-studio.pem'
     ensure('Package fixture starts with no matching package or trust anchor',
            not installed.exists() and not prior.exists() and not anchor.exists()
-           and not studio_anchor.exists())
+           and not studio_anchor.exists() and not foreign_studio_anchor.exists())
     anchor.parent.mkdir(mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='ac-http-package-signing-') as tmp:
         directory = pathlib.Path(tmp)
@@ -209,6 +210,15 @@ def exercise_packages(root, port, opener, req, ensure):
         anchor.chmod(0o600)
         studio_anchor.write_bytes(public)
         studio_anchor.chmod(0o600)
+        foreign_key = directory / 'foreign-private.pem'
+        subprocess.run(['openssl', 'genpkey', '-algorithm', 'RSA',
+                        '-pkeyopt', 'rsa_keygen_bits:2048', '-out', str(foreign_key)],
+                       check=True, capture_output=True, timeout=15)
+        foreign_key.chmod(0o600)
+        foreign_public = subprocess.check_output(
+            ['openssl', 'pkey', '-in', str(foreign_key), '-pubout'], timeout=10)
+        foreign_studio_anchor.write_bytes(foreign_public)
+        foreign_studio_anchor.chmod(0o600)
 
         def build(version, payload, editions=None, package_id='http-acceptance', dependencies=None, panel=False, settings=None, migration=None, guest=False, package_type='module'):
             payload_path = 'assets/theme.css' if package_type == 'theme' else 'readme.txt'
@@ -308,7 +318,8 @@ def exercise_packages(root, port, opener, req, ensure):
         def build_art_theme(package_id='midnight-luxury', source_theme='midnight-luxury',
                             blueprint_version=2, invalid_v2_component=False,
                             two_gallery_defaults=False, strip_demo_cutouts=False,
-                            preview_descriptor_mismatch=False):
+                            preview_descriptor_mismatch=False,
+                            publisher='adult-core-studio', signing_key=None):
             source_payload = root / f'themes/{source_theme}/payload'
             blueprint = json.loads((source_payload / 'theme.json').read_text())
             if blueprint_version == 1:
@@ -367,7 +378,7 @@ def exercise_packages(root, port, opener, req, ensure):
             }
             manifest = {
                 'id': package_id, 'name': source_manifest['name'], 'type': 'theme',
-                'publisher': 'adult-core-studio', 'version': source_manifest['version'],
+                'publisher': publisher, 'version': source_manifest['version'],
                 'minimum_core_version': source_manifest['minimum_core_version'], 'editions': ['lite', 'pro'],
                 'required_capabilities': ['fileinfo', 'image_normalization'], 'dependencies': [],
                 'theme_catalog': catalog,
@@ -377,7 +388,8 @@ def exercise_packages(root, port, opener, req, ensure):
                           for name, value in payloads.items()],
             }
             raw = json.dumps(manifest, separators=(',', ':')).encode()
-            signature = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(key)],
+            signature = subprocess.run(['openssl', 'dgst', '-sha256', '-sign',
+                                        str(signing_key or key)],
                                        input=raw, capture_output=True, check=True, timeout=10).stdout
             path = directory / ('art-' + secrets.token_hex(4) + '.zip')
             with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_STORED) as archive:
@@ -728,6 +740,19 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'cookies': no_demo_cookies, 'mode': 'theme-cutout-demo',
                                   'theme': 'no-demo-regression', 'expectDemo': False}),
                 text=True, cwd=root, timeout=120, check=True)
+
+        foreign_reserved_theme, _, _ = build_art_theme(
+            publisher='other-trusted-studio', signing_key=foreign_key)
+        code, _ = upload({'csrf': csrf, 'action': 'install'}, foreign_reserved_theme)
+        registry_themes = (json.loads(registry.read_bytes()).get('themes', {})
+                           if registry.exists() else {})
+        ensure('Correctly signed foreign trusted publisher cannot occupy a reserved Professional Theme ID',
+               code == 422 and not (store / 'themes/midnight-luxury').exists()
+               and 'midnight-luxury' not in registry_themes)
+        code, rejected_runtime = req('/members/login')
+        ensure('Rejected reserved-ID upload cannot select core credential chrome or public runtime',
+               code == 200 and 'theme-package-midnight-luxury' not in rejected_runtime
+               and 'Midnight Temptation</span> · Protected core access' not in rejected_runtime)
 
         invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
         code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
