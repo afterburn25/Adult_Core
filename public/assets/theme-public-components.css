@@ -158,8 +158,13 @@
 .theme-v2-component-biography > .theme-v2-section-content,
 .theme-v2-component-support-contact > .theme-v2-section-content {
     display: grid;
-    grid-template-columns: minmax(220px, .65fr) minmax(0, 1.35fr);
     gap: clamp(24px, 5vw, 68px);
+}
+.theme-v2-component-biography > .theme-v2-section-content {
+    grid-template-columns: minmax(220px, .65fr) minmax(0, 1.35fr);
+}
+.theme-v2-component-support-contact > .theme-v2-section-content {
+    grid-template-columns: minmax(0, 1.35fr) minmax(220px, .65fr);
 }
 .theme-biography-body,
 .theme-support-copy { min-width: 0; }
