@@ -14,6 +14,14 @@ Background artwork needs a clear editing workflow without creating a second them
 
 ---
 
+## Decision: theme identity includes a distinct bounded creator composition — 2026-12-06
+
+Stable slot IDs protect customer customization compatibility, but identical default geometry across all six visual directions erased a material part of their identity. Version 1.5 therefore changes only signed Blueprint v2 creator defaults: bounded breakpoint transforms, layer values and closed effect enums. It does not alter the artwork assets, role vocabulary, renderer grammar or m40 sparse override model, so existing explicit customer assignments remain authoritative and are never overwritten by package defaults.
+
+The deterministic unsigned handoff records a canonical digest over the four creator roles and refuses an atomic six-theme export with duplicate digests. This is source/retrieval evidence, not a publisher signature or commercial approval. Demo cutouts remain `public_default=false`; no production key, artwork right, real-host result or gate closure follows from geometry uniqueness.
+
+---
+
 ## Decision: GitHub exports only non-authoritative theme signing candidates — 2026-12-06
 
 The existing package builder deliberately separates candidate creation, offline signing and trusted assembly. GitHub Actions may automate only the first operation for the six fixed Professional Themes. One exact clean main commit produces a deterministic set manifest and checksum inventory; a second build must match byte-for-byte. The workflow is owner-gated, read-only, secret-free and refuses signature/key material. It cannot create a release or an installable package.
@@ -26,7 +34,7 @@ Actions transport digests and candidate checksums authenticate retrieval consist
 
 Professional Theme packages may select only closed core-owned page components and variants. Gallery/video components consume m45 Public Catalog projection; the video feature is the first deliberately public catalog card and never a player. Update journals consume m44 Public Teasers, membership comparison consumes published eligible tier names only, Social links revalidate the published external-navigation projection, and Biography/Support use escaped CMS body copy. Packages receive no fields, queries, URLs, prices, routes, HTML or executable authority.
 
-Legacy `owner-content` remains accepted for backward compatibility. The six current `1.4.0` source packs use distinct specialized arrangements. Their artwork/provenance and default-private demo-cutout boundaries are unchanged, so the version advancement is not commercial approval or release authority.
+Legacy `owner-content` remains accepted for backward compatibility. The six current `1.5.0` source packs retain those distinct specialized arrangements. Their artwork/provenance and default-private demo-cutout boundaries are unchanged, so the version advancement is not commercial approval or release authority.
 
 ## Decision: preview bitmaps are signed evidence, never theme authority — 2026-12-06
 

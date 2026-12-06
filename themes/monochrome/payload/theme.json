@@ -583,31 +583,31 @@
             },
             "responsive": {
                 "desktop": {
-                    "x": 25,
-                    "y": 50,
-                    "scale": 100,
-                    "alignment": "center",
+                    "x": 32,
+                    "y": 52,
+                    "scale": 118,
+                    "alignment": "start",
                     "visible": true
                 },
                 "tablet": {
-                    "x": 30,
-                    "y": 50,
-                    "scale": 85,
-                    "alignment": "center",
+                    "x": 38,
+                    "y": 54,
+                    "scale": 100,
+                    "alignment": "start",
                     "visible": true
                 },
                 "mobile": {
-                    "x": 50,
-                    "y": 55,
-                    "scale": 70,
+                    "x": 48,
+                    "y": 62,
+                    "scale": 86,
                     "alignment": "center",
                     "visible": true
                 }
             },
             "effects": {
-                "shadow": "soft",
+                "shadow": "strong",
                 "glow": "none",
-                "outline": "none",
+                "outline": "accent",
                 "opacity": 100
             }
         },
@@ -626,31 +626,31 @@
             },
             "responsive": {
                 "desktop": {
-                    "x": 75,
-                    "y": 50,
-                    "scale": 80,
-                    "alignment": "center",
+                    "x": 76,
+                    "y": 48,
+                    "scale": 82,
+                    "alignment": "end",
                     "visible": false
                 },
                 "tablet": {
-                    "x": 75,
+                    "x": 70,
                     "y": 50,
-                    "scale": 70,
-                    "alignment": "center",
+                    "scale": 72,
+                    "alignment": "end",
                     "visible": false
                 },
                 "mobile": {
-                    "x": 50,
-                    "y": 50,
-                    "scale": 60,
+                    "x": 52,
+                    "y": 56,
+                    "scale": 62,
                     "alignment": "center",
                     "visible": false
                 }
             },
             "effects": {
-                "shadow": "soft",
+                "shadow": "strong",
                 "glow": "none",
-                "outline": "none",
+                "outline": "light",
                 "opacity": 100
             }
         },
@@ -669,31 +669,31 @@
             },
             "responsive": {
                 "desktop": {
-                    "x": 25,
-                    "y": 50,
-                    "scale": 90,
-                    "alignment": "center",
+                    "x": 27,
+                    "y": 51,
+                    "scale": 100,
+                    "alignment": "start",
                     "visible": true
                 },
                 "tablet": {
-                    "x": 30,
-                    "y": 50,
-                    "scale": 80,
-                    "alignment": "center",
+                    "x": 34,
+                    "y": 53,
+                    "scale": 86,
+                    "alignment": "start",
                     "visible": true
                 },
                 "mobile": {
                     "x": 50,
-                    "y": 50,
-                    "scale": 70,
+                    "y": 59,
+                    "scale": 76,
                     "alignment": "center",
                     "visible": true
                 }
             },
             "effects": {
-                "shadow": "soft",
+                "shadow": "strong",
                 "glow": "none",
-                "outline": "none",
+                "outline": "accent",
                 "opacity": 100
             }
         },
@@ -933,31 +933,31 @@
             },
             "responsive": {
                 "desktop": {
-                    "x": 75,
-                    "y": 50,
-                    "scale": 75,
-                    "alignment": "center",
+                    "x": 74,
+                    "y": 52,
+                    "scale": 88,
+                    "alignment": "end",
                     "visible": true
                 },
                 "tablet": {
-                    "x": 70,
-                    "y": 50,
-                    "scale": 65,
-                    "alignment": "center",
+                    "x": 67,
+                    "y": 54,
+                    "scale": 74,
+                    "alignment": "end",
                     "visible": true
                 },
                 "mobile": {
                     "x": 50,
-                    "y": 50,
-                    "scale": 55,
+                    "y": 60,
+                    "scale": 64,
                     "alignment": "center",
                     "visible": false
                 }
             },
             "effects": {
-                "shadow": "soft",
+                "shadow": "strong",
                 "glow": "none",
-                "outline": "none",
+                "outline": "accent",
                 "opacity": 100
             }
         },

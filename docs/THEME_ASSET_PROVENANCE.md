@@ -31,7 +31,7 @@ The provenance state does not activate, publish or make a theme commercially com
 
 ## Bundled source-pack topology
 
-Each version 1.4.0 source pack contains separate exact-byte assets for:
+Each version 1.5.0 source pack contains separate exact-byte assets for:
 
 - hero environment;
 - general section environment;

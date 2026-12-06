@@ -14,9 +14,17 @@ Focused static PHP/JS tests and installed HTTP/Chromium assertions cover the sep
 
 ---
 
+## Professional Theme responsive creator-composition handoff — 2026-12-06
+
+Branch `feat/theme-specific-responsive-geometry` advances all six unsigned source packs to `1.5.0` without changing stable roles or artwork bytes. Each pack now has an intentionally reviewed desktop/tablet/mobile profile for primary, secondary, biography and callout cutouts. The dedicated source contract checks exact hero and biography anchors plus all-six full-profile uniqueness. Installed Chromium reads one uncustomized stable creator role's signed defaults from the actual Studio controls at 1440, 820 and 390 pixels, so retained m40 overrides cannot masquerade as package defaults.
+
+The keyless candidate set records a canonical `creator_composition_sha256` for each exact package and refuses duplicate signatures across the six themes. Production signatures, public keys, rights approval and release packaging remain external. Run `php tests/theme_responsive_geometry_tests.php`, the Professional Theme/source/package/delivery suites, Node/Python syntax, and hosted installed HTTP/Chromium acceptance. Real cPanel/VPS, accessibility/security review and all ten commercial gates remain open.
+
+---
+
 ## Professional Theme signing-candidate export handoff — 2026-12-06
 
-Branch `feat/theme-signing-candidate-exports` adds `scripts/export-theme-signing-candidates.php`, a deterministic export/verify tool over the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact 1.4.0 package and receipt hashes, all 96 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.
+Branch `feat/theme-signing-candidate-exports` adds `scripts/export-theme-signing-candidates.php`, a deterministic export/verify tool over the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact 1.5.0 package and receipt hashes, all 96 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.
 
 The manual workflow requires owner plus triggering-owner on exact `main`, an exact SHA input, read-only permissions and pinned actions. It uploads one 30-day artifact and records run/artifact/source/checksum identities. Because this repository is public, the artifact is not confidential. It never signs, assembles, provisions trust, creates a release or changes the beta.13 draft. Run `php tests/theme_candidate_export_tests.php`, `php tests/theme_package_delivery_tests.php`, `php tests/release_distribution_tests.php`, PHP lint and hosted Linux CI. Rights approval, production signing, real-host installation and every commercial gate remain open.
 
@@ -62,7 +70,7 @@ Focused PHP checks cover the reusable compact fragment, exact return route and c
 
 `PackageStore` now coordinates every theme install, update preview/apply, rollback, recovery and removal under package-lock then `ThemeCustomizationMutex`. Installation validates the signed target blueprint and all retained m40 documents before creating the install staging tree. Normal and recovered removal retain customer customization rows, and only a compatible same-ID reinstall may republish a package. `ThemeSlotStudioController` uses `mutatePreviewableThemeCustomization()` for every m40 write and final creator-wizard save; it receives the exact signed generation verified after both locks. `ThemeCustomizations::*WithMutex()` accepts only a live guard for the same PDO connection and theme ID.
 
-Focused regressions cover wrong-theme and released-guard misuse, stale preverified-generation replacement, lock contention before callbacks/renames/journals, update/rollback recovery ordering, incompatible retained draft/publication/history reinstall refusal, and exact row preservation after compatible removal/reinstall. The delivery suite uses only its ephemeral CI key for all six exact themes on Lite and Pro through `1.4.0 → 1.4.1 → rollback → remove → reinstall`, preserving payload, minimum-core, edition and provenance authority. No production key/signature, commercial approval, premium entitlement or host acceptance is added.
+Focused regressions cover wrong-theme and released-guard misuse, stale preverified-generation replacement, lock contention before callbacks/renames/journals, update/rollback recovery ordering, incompatible retained draft/publication/history reinstall refusal, and exact row preservation after compatible removal/reinstall. The delivery suite uses only its ephemeral CI key for all six exact themes on Lite and Pro through `1.5.0 → 1.5.1 → rollback → remove → reinstall`, preserving payload, minimum-core, edition and provenance authority. No production key/signature, commercial approval, premium entitlement or host acceptance is added.
 
 ---
 
@@ -86,7 +94,7 @@ Run `php tests/theme_slot_studio_tests.php`, `php tests/theme_public_presentatio
 
 `scripts/build-signed-package.php` now keeps candidate creation, signing and trusted assembly separate. Candidate validation shares the exact package policy but is explicitly non-authoritative and unused by `PackageStore`; assembly requires a detached signature plus an independently provisioned publisher key, writes fixed lexical/stored/1980/0644 ZIP metadata and reopens the completed archive through `PackageVerifier::inspect()` before exclusive publication. Customer source/install and runtime-upgrade archives exclude this maintainer tool.
 
-`tests/theme_package_delivery_tests.php` uses only a disposable RSA key to build both deterministic candidate metadata and repeatable ZIPs for all six exact `1.4.0` source packs, verifies final archive metadata and trust/mutation refusal, and performs 12 fresh disabled installs across Lite and Pro. No production key or signature exists. Current source provenance is still `publisher_review_required` and `commercial_approval=false`; authorized external signing, rights review, real hosting, accessibility/security acceptance, beta.12 packaging and every commercial gate remain open.
+`tests/theme_package_delivery_tests.php` uses only a disposable RSA key to build both deterministic candidate metadata and repeatable ZIPs for all six exact `1.5.0` source packs, verifies final archive metadata and trust/mutation refusal, and performs 12 fresh disabled installs across Lite and Pro. No production key or signature exists. Current source provenance is still `publisher_review_required` and `commercial_approval=false`; authorized external signing, rights review, real hosting, accessibility/security acceptance, staging packaging and every commercial gate remain open.
 
 ---
 

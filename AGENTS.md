@@ -10,9 +10,15 @@ The authenticated Professional Theme Studio may mirror a selected background slo
 
 ---
 
+## Current Professional Theme responsive creator-composition boundary — 2026-12-06
+
+The six stable `adult-core-studio` source packs use version `1.5.0` and retain the exact four creator roles while providing deliberately distinct desktop/tablet/mobile default placement, visibility, alignment and fixed effect presets. Preserve preview-only `demo=true, public_default=false`, stable role IDs, independent background bytes, bounded Blueprint v2 enums and m40 sparse override semantics. Candidate export must bind one canonical creator-composition SHA-256 per theme and refuse a six-theme set with duplicate signatures. Installed browser acceptance must read the signed responsive defaults from the real private Studio. This does not migrate or overwrite retained customer customization, create production signatures, approve artwork, authorize public demo imagery, prove real hosting/accessibility/security or close any commercial gate.
+
+---
+
 ## Current Professional Theme unsigned candidate export boundary — 2026-12-06
 
-The manual `.github/workflows/export-theme-signing-candidates.yml` may export only the exact six deterministic `adult-core-studio` v1.4.0 candidate directories from an exact clean owner-dispatched main commit. Preserve `contents: read`, the owner/triggering-owner/main/exact-SHA guard, pinned actions, fixed six-ID set, two-build byte comparison, complete checksum metadata, finite retention and the explicit public-repository warning. The artifact is unsigned, non-installable and non-confidential; it must contain no `package.sig`, key, trusted-publisher material or installable ZIP and must retain `publisher_review_required` plus `commercial_approval=false`. Never invoke `sign` or `assemble`, use a secret/OIDC/write token, create a release, or describe the Actions digest as a publisher signature. Authorized rights review, offline signing, independently authenticated public-key distribution, real-host installation and independent security/accessibility acceptance remain external; all ten commercial gates remain open.
+The manual `.github/workflows/export-theme-signing-candidates.yml` may export only the exact six deterministic `adult-core-studio` v1.5.0 candidate directories from an exact clean owner-dispatched main commit. Preserve `contents: read`, the owner/triggering-owner/main/exact-SHA guard, pinned actions, fixed six-ID set, two-build byte comparison, complete checksum metadata, finite retention and the explicit public-repository warning. The artifact is unsigned, non-installable and non-confidential; it must contain no `package.sig`, key, trusted-publisher material or installable ZIP and must retain `publisher_review_required` plus `commercial_approval=false`. Never invoke `sign` or `assemble`, use a secret/OIDC/write token, create a release, or describe the Actions digest as a publisher signature. Authorized rights review, offline signing, independently authenticated public-key distribution, real-host installation and independent security/accessibility acceptance remain external; all ten commercial gates remain open.
 
 ---
 
@@ -86,7 +92,7 @@ Public membership presentation is an explicit manager-published m43 snapshot of 
 
 ## Current beta.12 six Theme Blueprint v2 publisher-source boundary — 2026-12-05
 
-The six stable Professional Theme source directories declare version `1.4.0` v2 compositions with independent people-free environment/overlay assets and the original transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
+The six stable Professional Theme source directories declare version `1.5.0` v2 compositions with independent people-free environment/overlay assets, distinct responsive creator geometry and the original transparent demo-cutout bytes. Keep every public page inside the closed profile/component/variant/token/action vocabulary, keep sign-in/member-dashboard protected and sectionless, and keep demo cutouts `demo=true, public_default=false`. The checked-in directories are unsigned publisher source: never claim installable signed ZIPs, distribution authority, real-host acceptance or a commercial gate closure without separately authorized offline signing and complete acceptance evidence.
 
 ---
 
@@ -763,6 +769,6 @@ Optional `theme_catalog.previews` may name only desktop, tablet, mobile and back
 
 ## Current beta.12 separated artwork provenance boundary — 2026-12-05
 
-Version `1.4.0` source packs must keep hero/section/gallery/membership environments, transparent theme decoration, transparent lighting and demo creator cutouts as independent signed files. Preserve exact image coverage in `assets/provenance.json`, output/source SHA-256, bounded generation metadata, transformation allowlist, and the people-free/cutout/demo invariants during both archive admission and every installed-generation recheck. Provenance is authenticated publisher self-declaration only: keep current packs `publisher_review_required` with `commercial_approval=false` until external rights review, authorized offline signing, installed screenshots and real-host acceptance complete. Never treat generated prompts, repository inclusion or a valid provenance record as a license, public-release authority or commercial gate closure.
+Version `1.5.0` source packs must keep hero/section/gallery/membership environments, transparent theme decoration, transparent lighting and demo creator cutouts as independent signed files. Preserve exact image coverage in `assets/provenance.json`, output/source SHA-256, bounded generation metadata, transformation allowlist, and the people-free/cutout/demo invariants during both archive admission and every installed-generation recheck. Provenance is authenticated publisher self-declaration only: keep current packs `publisher_review_required` with `commercial_approval=false` until external rights review, authorized offline signing, installed screenshots and real-host acceptance complete. Never treat generated prompts, repository inclusion or a valid provenance record as a license, public-release authority or commercial gate closure.
 
 ---

@@ -1674,6 +1674,32 @@ def exercise_packages(root, port, opener, req, ensure):
             'monochrome': ('gallery-grid', 'chaos', 'torn-strip', 'collage', 'zine', 'showcase'),
             'cyber-afterdark': ('asymmetric-console', 'cinema', 'marquee', 'screening', 'reel', 'showcase'),
         }
+        creator_geometry = {
+            'midnight-luxury': {
+                'desktop': {'x': 24, 'y': 52, 'scale': 94, 'alignment': 'start'},
+                'tablet': {'x': 32, 'y': 54, 'scale': 82, 'alignment': 'start'},
+                'mobile': {'x': 50, 'y': 58, 'scale': 72, 'alignment': 'center'}},
+            'red-velvet': {
+                'desktop': {'x': 28, 'y': 53, 'scale': 98, 'alignment': 'start'},
+                'tablet': {'x': 34, 'y': 55, 'scale': 84, 'alignment': 'start'},
+                'mobile': {'x': 50, 'y': 60, 'scale': 72, 'alignment': 'center'}},
+            'neon-nights': {
+                'desktop': {'x': 75, 'y': 52, 'scale': 96, 'alignment': 'end'},
+                'tablet': {'x': 69, 'y': 54, 'scale': 82, 'alignment': 'end'},
+                'mobile': {'x': 50, 'y': 60, 'scale': 72, 'alignment': 'center'}},
+            'pink-obsession': {
+                'desktop': {'x': 25, 'y': 52, 'scale': 92, 'alignment': 'start'},
+                'tablet': {'x': 32, 'y': 54, 'scale': 80, 'alignment': 'start'},
+                'mobile': {'x': 50, 'y': 58, 'scale': 70, 'alignment': 'center'}},
+            'monochrome': {
+                'desktop': {'x': 27, 'y': 51, 'scale': 100, 'alignment': 'start'},
+                'tablet': {'x': 34, 'y': 53, 'scale': 86, 'alignment': 'start'},
+                'mobile': {'x': 50, 'y': 59, 'scale': 76, 'alignment': 'center'}},
+            'cyber-afterdark': {
+                'desktop': {'x': 24, 'y': 54, 'scale': 94, 'alignment': 'start'},
+                'tablet': {'x': 31, 'y': 56, 'scale': 82, 'alignment': 'start'},
+                'mobile': {'x': 50, 'y': 61, 'scale': 70, 'alignment': 'center'}},
+        }
         studio_cookies = [
             {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
             for handler in opener.handlers
@@ -1702,7 +1728,7 @@ def exercise_packages(root, port, opener, req, ensure):
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                       'cookies': studio_cookies, 'mode': 'theme-cutout-demo',
-                                      'theme': theme_id}),
+                                      'theme': theme_id, 'geometry': creator_geometry[theme_id]}),
                     text=True, cwd=root, timeout=120, check=True)
                 subprocess.run(
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
