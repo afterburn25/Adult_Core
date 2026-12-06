@@ -1,3 +1,11 @@
+## Decision: specialized theme pages consume existing published authorities — 2026-12-06
+
+Professional Theme packages may select only closed core-owned page components and variants. Gallery/video components consume m45 Public Catalog projection; the video feature is the first deliberately public catalog card and never a player. Update journals consume m44 Public Teasers, membership comparison consumes published eligible tier names only, Social links revalidate the published external-navigation projection, and Biography/Support use escaped CMS body copy. Packages receive no fields, queries, URLs, prices, routes, HTML or executable authority.
+
+Legacy `owner-content` remains accepted for backward compatibility. The six current `1.4.0` source packs use distinct specialized arrangements. Their artwork/provenance and default-private demo-cutout boundaries are unchanged, so the version advancement is not commercial approval or release authority.
+
+---
+
 ## Decision: Design Studio mirrors the route's canonical public authority — 2026-12-05
 
 Galleries and Videos use the existing m45 Public Catalog repository/controller and published projection in both the public route and authenticated Studio canvas. Updates continues to use m44 Public Teasers. Studio renders the owning forms rather than copying fields into m40 or signed theme grammar; all mutations retain their existing authorization, CSRF, revision and typed-confirmation checks. Contextual return is derived only from a validated theme ID and allowlisted section. This avoids a misleading canvas where teaser publication appeared to control routes actually owned by Public Catalogs.

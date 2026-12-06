@@ -290,10 +290,12 @@ try{
                     bounded:heroContentRect.left>=heroSectionRect.left-1&&heroContentRect.right<=heroSectionRect.right+1,
                     children:heroChildFacts
                 };
-                const ownerSection=document.querySelector('.theme-v2-component-owner-content');
+                const ownerSection=document.querySelector('.theme-v2-component-owner-content')
+                    ||document.querySelector('.theme-v2-component-gallery-collections,.theme-v2-component-video-feature,.theme-v2-component-biography,.theme-v2-component-update-journal,.theme-v2-component-membership-comparison,.theme-v2-component-support-contact');
                 const ownerContent=ownerSection?.querySelector(':scope > .theme-v2-section-content');
                 const ownerHeader=ownerContent?.querySelector(':scope > header');
-                const ownerBody=ownerContent?.querySelector(':scope > .theme-v2-owner-content-body');
+                const specializedOwner=!!ownerSection&&!ownerSection.classList.contains('theme-v2-component-owner-content');
+                const ownerBody=ownerContent?.querySelector(':scope > .theme-v2-owner-content-body,:scope > .public-catalog,:scope > .public-teaser-snapshot,:scope > [data-public-membership-options],:scope > .theme-biography-body,:scope > .theme-support-copy');
                 const ownerSectionRect=ownerSection?.getBoundingClientRect();
                 const ownerContentRect=ownerContent?.getBoundingClientRect();
                 const ownerHeaderRect=ownerHeader?.getBoundingClientRect();
@@ -304,12 +306,13 @@ try{
                 const ownerInnerWidth=ownerSection
                     ?ownerSection.clientWidth-parseFloat(ownerSectionStyle.paddingLeft)-parseFloat(ownerSectionStyle.paddingRight):0;
                 const ownerGeometry=ownerSection===null?null:{
+                    specialized:specializedOwner,
                     columns:ownerColumns,
                     contentUsesInnerWidth:Math.abs(ownerContentRect.width-ownerInnerWidth)<=2,
                     bodyUsesAvailableWidth:ownerBodyRect.width>=ownerContentRect.width*(innerWidth>1000?.55:.98),
-                    ordered:innerWidth>1000
+                    ordered:specializedOwner?true:(innerWidth>1000
                         ?ownerHeaderRect.right<=ownerBodyRect.left+1&&Math.abs(ownerHeaderRect.top-ownerBodyRect.top)<=2
-                        :ownerHeaderRect.bottom<=ownerBodyRect.top+1,
+                        :ownerHeaderRect.bottom<=ownerBodyRect.top+1),
                     bounded:ownerContentRect.left>=ownerSectionRect.left-1&&ownerContentRect.right<=ownerSectionRect.right+1
                         &&ownerBodyRect.left>=ownerContentRect.left-1&&ownerBodyRect.right<=ownerContentRect.right+1
                 };
@@ -467,7 +470,8 @@ try{
                 &&facts.heroGeometry.childrenSeparate&&facts.heroGeometry.headingFits&&facts.heroGeometry.bounded,
                 label+' '+route.path+' hero wrapper preserves profile columns without clipped content '
                     +JSON.stringify(facts.heroGeometry));
-            check(facts.ownerGeometry?.columns===(width>1000?2:1)
+            check((facts.ownerGeometry?.specialized?facts.ownerGeometry.columns>=1
+                    :facts.ownerGeometry?.columns===(width>1000?2:1))
                 &&facts.ownerGeometry.contentUsesInnerWidth&&facts.ownerGeometry.bodyUsesAvailableWidth
                 &&facts.ownerGeometry.ordered&&facts.ownerGeometry.bounded,
                 label+' '+route.path+' owner-content wrapper preserves usable header and body columns');

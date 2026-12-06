@@ -50,10 +50,16 @@ foreach($themes as $theme){
         $html=Layout::site(ucfirst($section),'Owner published route body',[],'Fixture Site',false,[
             'theme_public_presentation'=>$presentation,'public_teasers'=>$items,
         ],false,$section);
-        $check(str_contains($html,'data-theme-schema="v2"')
-            &&str_contains($html,'theme-v2-component-owner-content')
-            &&substr_count($html,'data-public-teaser-snapshot="'.$section.'"')===1,
-            $theme.' '.$section.' v2 composition receives one core-owned snapshot');
+        if($section==='updates'){
+            $check(str_contains($html,'data-theme-schema="v2"')
+                &&str_contains($html,'theme-v2-component-update-journal')
+                &&substr_count($html,'data-public-teaser-snapshot="updates"')===1,
+                $theme.' updates v2 composition receives one core-owned journal snapshot');
+        }else{
+            $check(str_contains($html,'data-theme-schema="v2"')
+                &&!str_contains($html,'data-public-teaser-snapshot'),
+                $theme.' '.$section.' specialized catalog does not substitute teaser data');
+        }
     }
 }
 

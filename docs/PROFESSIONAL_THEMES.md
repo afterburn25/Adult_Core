@@ -32,7 +32,7 @@ On the Membership page, both plain and Theme Blueprint v2 layouts may include th
 
 ## Beta.12 Theme Blueprint v2 increment
 
-The optional signed `adult-core-theme-blueprint-v2` schema adds per-page profiles and ordered, bounded arrangements of fixed core hero, owner-content, highlights, callout and safety-link components. Exact allowed profiles vary by page. Component variants, text tokens, actions and asset keys all come from closed server catalogs; unknown fields fail installation. V2 also supports the fixed separated artwork roles in `THEME_ARTWORK_TOPOLOGY.md`; they remain inert signed images and never add markup, CSS, URLs or renderer code. Credential/member pages remain sectionless. Version 1 packages continue through their unchanged validation and renderer path.
+The optional signed `adult-core-theme-blueprint-v2` schema adds per-page profiles and ordered, bounded arrangements of shared core sections plus page-specific Gallery, Video, Biography/Social, Update, Membership and Support components. Exact allowed profiles vary by page. Component variants, text tokens, actions and asset keys all come from closed server catalogs; unknown fields fail installation. V2 also supports the fixed separated artwork roles in `THEME_ARTWORK_TOPOLOGY.md`; they remain inert signed images and never add markup, CSS, URLs or renderer code. Credential/member pages remain sectionless. Version 1 packages continue through their unchanged validation and renderer path.
 
 The renderer consumes only the revalidated canonical projection and supplies markup, CSS, local routes and owner-published text itself. Package PHP, JavaScript, HTML, CSS strings, remote URLs, private media URLs and pricing copy are not representable. Demo creator cutouts remain preview-only. The six repository publisher packs now use v2 with distinct page profiles and fixed core-component arrangements; installed fixtures continue to prove v1 compatibility separately. These checked-in packs are unsigned publisher source until an authorized offline signer creates separately distributed ZIPs, and this increment is not a release. See [Theme Blueprint v2](THEME_BLUEPRINT_V2.md).
 
@@ -79,7 +79,7 @@ The six source packs retain their original stable IDs for installed-state and cu
 | `monochrome` | Beautiful Chaos | Free | Gallery grid | Stacked gallery | Lite / Pro, core 0.8.6+ |
 | `cyber-afterdark` | Velvet Cinema | Premium | Asymmetric console | Stacked console | Lite / Pro, core 0.8.6+ |
 
-The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Version `1.3.0` source packs contain CSS, JSON, the two original inert PNGs and five independent WebP environments/overlays; they contain no external fonts, trackers, templates, PHP or JavaScript. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
+The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Version `1.4.0` source packs contain CSS, JSON, the two original inert PNGs and five independent WebP environments/overlays; they contain no external fonts, trackers, templates, PHP or JavaScript. Their page blueprints select distinct closed core-rendered Gallery, Video, About, Updates, Membership and Contact arrangements without adding copy, routes, prices or media URLs. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
 
 ## Exact artwork inventory
 
@@ -102,16 +102,16 @@ The repository contains unsigned publisher source under `themes/<package-id>/`. 
 php scripts/build-signed-package.php candidate \
   themes/midnight-luxury/manifest.json \
   themes/midnight-luxury/payload \
-  /secure/candidates/midnight-luxury-1.3.0
+  /secure/candidates/midnight-luxury-1.4.0
 php scripts/build-signed-package.php sign \
-  /secure/candidates/midnight-luxury-1.3.0 \
+  /secure/candidates/midnight-luxury-1.4.0 \
   /secure/offline/adult-core-studio-private.pem \
-  /secure/signatures/midnight-luxury-1.3.0.sig
+  /secure/signatures/midnight-luxury-1.4.0.sig
 php scripts/build-signed-package.php assemble \
-  /secure/candidates/midnight-luxury-1.3.0 \
-  /secure/signatures/midnight-luxury-1.3.0.sig \
+  /secure/candidates/midnight-luxury-1.4.0 \
+  /secure/signatures/midnight-luxury-1.4.0.sig \
   /secure/trusted-publishers \
-  /secure/output/midnight-luxury-1.3.0.zip
+  /secure/output/midnight-luxury-1.4.0.zip
 ```
 
 The candidate is unsigned, non-installable private handoff material. Never put the private key in this repository, a release ZIP, GitHub Actions, or the installed site. The assembler requires the separately authenticated public key at `/secure/trusted-publishers/adult-core-studio.pem`, normalizes deterministic ZIP metadata and reopens the final archive through production `PackageVerifier::inspect()` before publication. The site owner separately installs the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.

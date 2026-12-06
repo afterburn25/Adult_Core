@@ -264,12 +264,17 @@ final class Layout
             .$body.'<p class="public-teaser-note">These public teasers do not confirm membership, payment or private-content access.</p></section>';
     }
 
-    private static function publicCatalogComponent(string $section,mixed $value):string
+    private static function publicCatalogComponent(string $section,mixed $value,string $mode='full'):string
     {
-        if(!in_array($section,\AdultCore\Website\PublicCatalogs::SECTIONS,true))return '';
+        if(!in_array($section,\AdultCore\Website\PublicCatalogs::SECTIONS,true)
+            ||!in_array($mode,['full','featured','collections'],true))return '';
         $catalog=\AdultCore\Website\PublicCatalogs::presentation($value);
-        $label=$section==='galleries'?'Gallery catalog':'Video catalog';$cards='';
-        foreach($catalog['items'] as $item){
+        $items=$catalog['items'];
+        if($mode==='featured')$items=array_slice($items,0,1);
+        $label=$section==='galleries'?'Gallery collections':match($mode){
+            'featured'=>'Featured video','collections'=>'Video collections',default=>'Video catalog'};
+        $cards='';
+        foreach($items as $item){
             $asset=$item['preview_asset_id'];$image=is_int($asset)
                 ?'<img loading="lazy" decoding="async" src="/public-catalog-asset/'.$section.'/'.self::escape($item['key']).'/'.$asset.'" alt="">':'';
             $indicator=$item['locked']?'<span class="public-catalog-status is-locked">Locked</span>'
@@ -294,16 +299,36 @@ final class Layout
             .($catalog['has_previous']?'<a class="btn btn-outline" rel="prev" href="/p/'.$section.$query($catalog['page']-1).'">Previous page</a>':'')
             .'<span>Page '.$catalog['page'].'</span>'
             .($catalog['has_next']?'<a class="btn btn-outline" rel="next" href="/p/'.$section.$query($catalog['page']+1).'">Next page</a>':'').'</nav>';
+        $suffix=$mode==='full'?'':('-'.$mode);
+        $data=$mode==='featured'?' data-public-video-feature'
+            :' data-public-catalog="'.$section.'"'.($mode==='collections'?' data-public-collection-shell':'');
         $body=$cards===''?'<p class="public-catalog-empty" data-public-catalog-empty>No matching public entries are currently published.</p>'
-            :'<div class="public-catalog-grid">'.$cards.'</div>'.$pagination;
-        return '<section class="public-catalog public-catalog-'.$section.'" data-public-catalog="'.$section.'" aria-labelledby="public-catalog-heading-'.$section.'">'
-            .'<header><p>EXPLICIT OWNER-PUBLISHED SNAPSHOT</p><h2 id="public-catalog-heading-'.$section.'">'.$label.'</h2>'
+            :'<div class="public-catalog-grid">'.$cards.'</div>'.($mode==='featured'?'':$pagination);
+        return '<section class="public-catalog public-catalog-'.$section.' public-catalog-mode-'.$mode.'"'.$data.' aria-labelledby="public-catalog-heading-'.$section.$suffix.'">'
+            .'<header><p>EXPLICIT OWNER-PUBLISHED SNAPSHOT</p><h2 id="public-catalog-heading-'.$section.$suffix.'">'.$label.'</h2>'
             .'<span>Only deliberately public copy and approved preview artwork appears here.</span></header>'
-            .'<form class="public-catalog-filters" method="get" action="/p/'.$section.'" role="search">'
+            .($mode==='featured'?'':'<form class="public-catalog-filters" method="get" action="/p/'.$section.'" role="search">'
             .'<label for="public-catalog-category-'.$section.'">Category</label><select id="public-catalog-category-'.$section.'" name="category">'.$options.'</select>'
             .'<label for="public-catalog-search-'.$section.'">Search this public catalog</label><input id="public-catalog-search-'.$section.'" name="q" value="'
-            .self::escape($catalog['search']).'" maxlength="80"><button class="btn btn-primary" type="submit">Filter public entries</button></form>'
+            .self::escape($catalog['search']).'" maxlength="80"><button class="btn btn-primary" type="submit">Filter public entries</button></form>')
             .$body.'<p class="public-catalog-note">Catalog indicators and links do not confirm payment, age, membership, entitlement or private-content access.</p></section>';
+    }
+
+    /** @param list<array<string,mixed>> $menu */
+    private static function publishedSocialLinks(array $menu):string
+    {
+        $links='';$count=0;
+        foreach($menu as $item){
+            if($count>=8||!is_array($item)||!is_string($item['external_url']??null))continue;
+            try{$url=\AdultCore\Design\VisualNavigation::externalUrl($item['external_url']);}
+            catch(\RuntimeException){continue;}
+            $label=is_string($item['title']??null)?trim($item['title']):'';
+            if($label==='')$label='External profile';
+            $links.='<a href="'.self::escape($url).'" rel="external nofollow noopener noreferrer">'
+                .self::escape($label).'<span aria-hidden="true">↗</span></a>';++$count;
+        }
+        return $links===''?'<p class="theme-social-empty">No external profile links are currently published.</p>'
+            :'<nav class="theme-social-links" aria-label="Published external profiles">'.$links.'</nav>';
     }
 
     /** @param array<string,mixed> $composition */
@@ -317,10 +342,11 @@ final class Layout
         array $sectionArt,
         string $membershipOptions,
         string $teaserOptions,
+        array $specialized,
     ): string {
         if (($composition['schema']??null)==='v2'&&is_array($composition['sections']??null)) {
             return self::professionalThemeV2(
-                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt,$membershipOptions,$teaserOptions
+                $title,$body,$siteName,$composition,$structured,$homepageHighlights,$sectionArt,$membershipOptions,$teaserOptions,$specialized
             );
         }
         $theme=$composition['theme'];$page=$composition['page'];
@@ -366,6 +392,7 @@ final class Layout
         array $sectionArt,
         string $membershipOptions,
         string $teaserOptions,
+        array $specialized,
     ): string {
         $theme=$composition['theme'];$page=$composition['page'];$sections='';
         $bodyMarkup=nl2br(self::escape($body),false);
@@ -410,6 +437,32 @@ final class Layout
                 $content=(in_array('safety_summary',$tokens,true)?'<p>'.self::escape((string)$page['rail_text']).'</p>':'')
                     .'<nav aria-label="Safety and legal entries">'
                     .self::themePublicActions($actions).'</nav>';
+            } elseif (in_array($component,['gallery-collections','video-feature','video-collections','update-journal','membership-comparison'],true)) {
+                $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .($specialized[$component]??'')
+                    .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
+            } elseif ($component==='biography') {
+                $published=$structured!==null
+                    ?'<div class="theme-owner-layout" aria-label="Published biography layout">'.$structured.'</div>'
+                    :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>';
+                $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .'<div class="theme-biography-body">'.$published
+                    .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'').'</div>'
+                    .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
+            } elseif ($component==='social-links') {
+                $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
+                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .($specialized['social-links']??'')
+                    .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
+            } elseif ($component==='support-contact') {
+                $content='<div class="theme-support-copy">'
+                    .(in_array('content_heading',$tokens,true)?'<h2>'.self::escape((string)$page['content_heading']).'</h2>':'')
+                    .(in_array('page_body',$tokens,true)?'<div class="theme-owner-copy">'.$bodyMarkup.'</div>':'')
+                    .(in_array('safety_summary',$tokens,true)?'<p>'.self::escape((string)$page['rail_text']).'</p>':'')
+                    .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'').'</div>'
+                    .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
             }
             $art=is_string($sectionArt[$id]??null)&&$sectionArt[$id]!==''
                 ?'<div class="theme-v2-section-art" data-theme-section-art="'.self::escape($id).'" aria-hidden="true">'
@@ -486,6 +539,18 @@ final class Layout
             ?self::publicCatalogComponent($currentSlug,$design['public_catalog']??null)
             :($currentSlug!==null&&in_array($currentSlug,\AdultCore\Website\PublicTeasers::SECTIONS,true)
                 ?self::publicTeaserComponent($currentSlug,$design['public_teasers']??[]):'');
+        $specialized=[
+            'gallery-collections'=>$currentSlug==='galleries'
+                ?self::publicCatalogComponent('galleries',$design['public_catalog']??null,'collections'):'',
+            'video-feature'=>$currentSlug==='videos'
+                ?self::publicCatalogComponent('videos',$design['public_catalog']??null,'featured'):'',
+            'video-collections'=>$currentSlug==='videos'
+                ?self::publicCatalogComponent('videos',$design['public_catalog']??null,'collections'):'',
+            'update-journal'=>$currentSlug==='updates'
+                ?self::publicTeaserComponent('updates',$design['public_teasers']??[]):'',
+            'membership-comparison'=>$currentSlug==='membership'?$membershipOptions:'',
+            'social-links'=>self::publishedSocialLinks($menu),
+        ];
         $art = $professional['scene']!=='' ? '' : ($homepage && $assetId > 0
             ? '<div class="hero-image-frame"><div class="cutout-positioner"><img class="design-portrait" loading="eager" src="/design/asset/' . $assetId . '" alt="Decorative homepage image"></div></div>'
             : '<div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>'
@@ -580,7 +645,7 @@ final class Layout
             . ($editorMarkup!==null
                 ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
                 : ($professional['composition']!==null
-                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'],$membershipOptions,$teaserOptions)
+                ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'],$membershipOptions,$teaserOptions,$specialized)
                 : ($structured!==null
                 ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured.$membershipOptions.$teaserOptions
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'

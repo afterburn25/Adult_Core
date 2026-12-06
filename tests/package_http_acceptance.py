@@ -1332,12 +1332,12 @@ def exercise_packages(root, port, opener, req, ensure):
                 text=True, cwd=root, timeout=120, check=True)
 
         inner_pages = {
-            'galleries': ('Galleries', {'lead': ['gallery_banner_background'], 'highlights': ['gallery_preview_backgrounds']}),
-            'videos': ('Videos', {'lead': ['section_backgrounds'], 'highlights': ['section_backgrounds']}),
+            'galleries': ('Galleries', {'lead': ['gallery_banner_background'], 'collections': ['gallery_preview_backgrounds']}),
+            'videos': ('Videos', {'lead': ['section_backgrounds'], 'featured': ['section_backgrounds'], 'collections': ['section_backgrounds']}),
             'about': ('About', {'lead': ['about_cutout']}),
-            'updates': ('Updates', {'lead': ['section_backgrounds'], 'highlights': ['section_backgrounds']}),
-            'membership': ('Membership', {'lead': ['membership_banner_background'], 'access': ['membership_banner_backgrounds']}),
-            'contact': ('Contact', {'lead': ['section_backgrounds'], 'access': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
+            'updates': ('Updates', {'lead': ['section_backgrounds'], 'journal': ['section_backgrounds']}),
+            'membership': ('Membership', {'lead': ['membership_banner_background'], 'comparison': ['membership_banner_backgrounds']}),
+            'contact': ('Contact', {'lead': ['section_backgrounds'], 'safety': ['footer_background_optional']}),
             'privacy': ('Privacy', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
             'terms': ('Terms', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
             'support': ('Support', {'lead': ['footer_background_optional'], 'safety': ['footer_background_optional']}),
@@ -1355,8 +1355,8 @@ def exercise_packages(root, port, opener, req, ensure):
             page_id = 'legal_safety' if slug in ('privacy', 'terms', 'support', 'legal-safety', 'report-content') else slug
             actual_sections, global_roles = section_art(inner_html)
             expected_sections = ({**sections,
-                                  'highlights': ['gallery_preview_backgrounds',
-                                                 'gallery_preview_backgrounds']}
+                                  'collections': ['gallery_preview_backgrounds',
+                                                  'gallery_preview_backgrounds']}
                                  if slug == 'galleries' else sections)
             section_roles = [role for roles in expected_sections.values() for role in roles]
             ensure(f'Installed inner page {slug} binds only signed v2 section artwork',
@@ -1570,8 +1570,8 @@ def exercise_packages(root, port, opener, req, ensure):
                     {'path': '/p/' + slug,
                      'page': ('legal_safety' if slug == 'privacy' else slug),
                      'sections': ({**sections,
-                                   'highlights': ['gallery_preview_backgrounds',
-                                                  'gallery_preview_backgrounds']}
+                                   'collections': ['gallery_preview_backgrounds',
+                                                   'gallery_preview_backgrounds']}
                                   if slug == 'galleries' else sections),
                      'globals': expected_global_art,
                      **({'membershipNames': ['Night Pass', 'Founders <Circle>']}
@@ -1752,8 +1752,8 @@ def exercise_packages(root, port, opener, req, ensure):
                            'sections': ({}
                                         if section == 'about' and theme_id != 'midnight-luxury'
                                         else ({**inner_pages[section][1],
-                                               'highlights': ['gallery_preview_backgrounds',
-                                                              'gallery_preview_backgrounds']}
+                                               'collections': ['gallery_preview_backgrounds',
+                                                               'gallery_preview_backgrounds']}
                                               if theme_id == 'midnight-luxury' and section == 'galleries'
                                               else inner_pages[section][1])),
                            'globals': expected_global_art,

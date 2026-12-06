@@ -2,7 +2,7 @@
 
 Theme Blueprint v2 is a backward-compatible, signed, data-only page-composition contract. It lets a verified theme package arrange a bounded set of core-rendered sections without supplying templates, HTML, JavaScript, PHP, CSS declarations, copy, prices, media URLs or remote resources.
 
-This is an implementation contract, not a claim that six production v2 theme packages have been signed or distributed. The six bundled publisher-source themes declare v2 at version `1.2.0`, but they become installable package authority only after an authorized offline signer creates independently delivered ZIPs whose manifest, blueprint and asset hashes agree.
+This is an implementation contract, not a claim that six production v2 theme packages have been signed or distributed. The six bundled publisher-source themes declare v2 at version `1.4.0`, but they become installable package authority only after an authorized offline signer creates independently delivered ZIPs whose manifest, blueprint and asset hashes agree.
 
 ## Signed declaration and document
 
@@ -31,7 +31,7 @@ V2 retains the ten exact page IDs from v1:
 
 `privacy`, `terms`, `support`, `legal-safety` and `report-content` remain core route aliases for the one signed `legal_safety` profile. They do not create additional publisher routes.
 
-Every v2 page has exactly `id`, `layout`, `profile`, `sections` and `slots`. Existing layout and slot-role checks remain in force. Public pages contain two to six sections, start with `hero`, and contain one `owner-content`. Legal/safety also contains `safety-links`. Protected sign-in and member-dashboard records must use profile `protected` and an empty section list; theme packages cannot compose credential or authenticated account markup.
+Every v2 page has exactly `id`, `layout`, `profile`, `sections` and `slots`. Existing layout and slot-role checks remain in force. Public pages contain two to seven sections and start with `hero`. Home and Legal/safety retain `owner-content`; Legal/safety also contains `safety-links`. Galleries, Videos, About, Updates, Membership and Contact may use legacy `owner-content` or their page-specific core content anchor. Protected sign-in and member-dashboard records must use profile `protected` and an empty section list; theme packages cannot compose credential or authenticated account markup.
 
 Page profiles are closed, page-specific enums:
 
@@ -63,19 +63,21 @@ Every section contains exactly:
 ```
 
 - `id` is a bounded local identifier, unique within the page.
-- `component` selects one core renderer: `hero`, `owner-content`, `highlights`, `callout` or `safety-links`. Components are page-allowlisted and cannot repeat.
+- `component` selects one core renderer. Shared components are `hero`, `owner-content`, `highlights`, `callout` and `safety-links`; page-specific components are `gallery-collections`, `video-feature`, `video-collections`, `biography`, `social-links`, `update-journal`, `membership-comparison` and `support-contact`. Components are page-allowlisted and cannot repeat.
 - `variant` selects only a fixed core style for that component. It is not a CSS string.
 - `asset_key` is either `null` or an existing v1 signed slot role assigned to that page. It is never a path or URL. Actual bytes still resolve through the verified logical asset catalog and exact-role public delivery boundaries.
-- `text_tokens` name server-owned or owner-published content sources. They never contain package copy. Allowed tokens are component-specific: `page_eyebrow`, `page_title`, `page_body`, `site_name`, `theme_name`, `content_heading`, `published_highlights`, and `safety_summary`.
+- `text_tokens` name server-owned or explicitly published content sources. They never contain package copy. In addition to the shared tokens, page-specific components may select only `published_catalog`, `published_social_links`, `published_updates` or `published_membership`. These names select fixed core projections, not caller values or package fields.
 - `actions` select fixed core route IDs only: `join`, `signin`, `report`, `privacy`, `terms`, `support`, `galleries`, `videos`, `about`, `updates`, or `contact`. Packages cannot supply labels, query strings or destinations.
 
 Hero variants are `split`, `centered`, `cinematic`, and `collage`; owner-content variants are `panel`, `editorial`, `timeline`, and `cards`; highlight variants are `grid`, `rail`, and `strip`; callout variants are `banner`, `poster`, and `ticket`; safety-link variants are `compact` and `stacked`.
+
+Each page-specific component also has a six-value variant enum, one arrangement for each approved source theme. These variants are fixed classes in the core stylesheet. They are not CSS strings, selectors or template names. The six current packages use different gallery, video, biography/social, journal, membership and support arrangements while retaining the same renderer and publication boundaries.
 
 ## Rendering and safety behavior
 
 The server revalidates the v2 presentation vocabulary when composing the public page and again inside the layout boundary. Caller-supplied composition arrays are ignored. Markup and fixed routes come only from `Layout`; styling comes only from the shipped core stylesheet.
 
-Owner page title/body and existing structured page output remain the content authority and are escaped through the existing renderer. V2 does not fabricate membership prices, plans, galleries, videos or private media links.
+Owner page title/body and existing structured page output remain the biography/support content authority and are escaped through the existing renderer. Gallery and video blocks use only m45 Public Catalog snapshots; the feature shell renders the first deliberately public entry without a player URL. Update journals use only m44 Public Teasers. Membership comparison renders only the published eligible tier-name order, without prices, benefits, checkout or entitlement. Social blocks reuse only published external navigation links and revalidate their HTTPS boundary. Truthful empty states are rendered when a projection is unavailable. V2 does not fabricate membership prices, plans, galleries, videos or private media links.
 
 The existing signed image-slot rules are unchanged:
 

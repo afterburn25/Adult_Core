@@ -128,7 +128,7 @@ try {
         deliveryCheck(is_array($candidateManifest)
             && $candidateManifest['id'] === $themeId
             && $candidateManifest['publisher'] === 'adult-core-studio'
-            && $candidateManifest['version'] === '1.3.0'
+            && $candidateManifest['version'] === '1.4.0'
             && $candidateManifest['minimum_core_version'] === '0.8.6'
             && $candidateManifest['editions'] === ['lite', 'pro']
             && ($candidateManifest['asset_provenance']['review_status'] ?? null) === 'publisher_review_required'
@@ -188,14 +188,14 @@ try {
         deliveryCheck($metadataOk && $names === $sortedNames,
             $themeId . ' ZIP order, timestamp, storage method and file mode are fixed');
 
-        $updateManifest=$sourceManifest;$updateManifest['version']='1.3.1';
-        $updateManifestPath=$temporary.'/'.$themeId.'-1.3.1-manifest.json';
+        $updateManifest=$sourceManifest;$updateManifest['version']='1.4.1';
+        $updateManifestPath=$temporary.'/'.$themeId.'-1.4.1-manifest.json';
         file_put_contents($updateManifestPath,json_encode(
             $updateManifest,JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR,
         )."\n");
-        $updateCandidate=$temporary.'/'.$themeId.'-candidate-1.3.1';
-        $updateSignature=$temporary.'/'.$themeId.'-1.3.1.sig';
-        $updateZip=$temporary.'/'.$themeId.'-1.3.1.zip';
+        $updateCandidate=$temporary.'/'.$themeId.'-candidate-1.4.1';
+        $updateSignature=$temporary.'/'.$themeId.'-1.4.1.sig';
+        $updateZip=$temporary.'/'.$themeId.'-1.4.1.zip';
         deliveryCheck(deliveryRun([
             PHP_BINARY,$builder,'candidate',$updateManifestPath,$source.'/payload',$updateCandidate,
         ],$output)===0,$themeId.' update candidate builds: '.implode("\n",$output));
@@ -207,7 +207,7 @@ try {
         ],$output)===0,$themeId.' update package assembles: '.implode("\n",$output));
         $verifiedUpdate=$verifier->inspect($updateZip);
         $updateAuthority=$verifiedUpdate['manifest'];
-        deliveryCheck($updateAuthority['version']==='1.3.1'
+        deliveryCheck($updateAuthority['version']==='1.4.1'
             &&$updateAuthority['minimum_core_version']==='0.8.6'
             &&$updateAuthority['editions']===['lite','pro']
             &&($updateAuthority['asset_provenance']['review_status']??null)==='publisher_review_required'
@@ -232,16 +232,16 @@ try {
                 $themeId . ' installs independently disabled on ' . $edition);
             $preview=$store->previewUpdate($updateZip,$edition,['fileinfo','image_normalization']);
             $applied=$store->applyUpdate($updateZip,$edition,['fileinfo','image_normalization']);
-            deliveryCheck($preview['current_version']==='1.3.0'&&$preview['proposed_version']==='1.3.1'
+            deliveryCheck($preview['current_version']==='1.4.0'&&$preview['proposed_version']==='1.4.1'
                 &&$applied['previous_version_retained']===true
                 &&is_dir($installRoot.'/storage/packages/.previous-themes-'.$themeId),
-                $themeId.' applies 1.3.1 and retains exact 1.3.0 on '.$edition);
-            $store->rollbackUpdate('theme',$themeId,$edition,['fileinfo','image_normalization'],'1.3.1','1.3.0');
+                $themeId.' applies 1.4.1 and retains exact 1.4.0 on '.$edition);
+            $store->rollbackUpdate('theme',$themeId,$edition,['fileinfo','image_normalization'],'1.4.1','1.4.0');
             $rolled=$verifier->verifyInstalled($installRoot.'/storage/packages/themes/'.$themeId);
             deliveryCheck($rolled===$candidateManifest
                 &&!file_exists($installRoot.'/storage/packages/.previous-themes-'.$themeId),
-                $themeId.' rollback restores exact 1.3.0 bytes on '.$edition);
-            $store->removePackage('theme',$themeId,'1.3.0');
+                $themeId.' rollback restores exact 1.4.0 bytes on '.$edition);
+            $store->removePackage('theme',$themeId,'1.4.0');
             deliveryCheck(!is_dir($installRoot.'/storage/packages/themes/'.$themeId),
                 $themeId.' removal detaches the current generation on '.$edition);
             $reinstalled=$store->install($zipA,$edition,['fileinfo','image_normalization']);
@@ -250,7 +250,7 @@ try {
             ),true,16,JSON_THROW_ON_ERROR);
             deliveryCheck($reinstalled===$candidateManifest
                 &&($registry['themes'][$themeId]['enabled']??null)===false,
-                $themeId.' reinstalls exact 1.3.0 disabled on '.$edition);
+                $themeId.' reinstalls exact 1.4.0 disabled on '.$edition);
         }
 
         $wrongOutput = $temporary . '/' . $themeId . '-wrong-trust.zip';
