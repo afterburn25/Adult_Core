@@ -530,7 +530,7 @@
             "role": "hero_background",
             "type": "background",
             "asset": {
-                "path": "assets/hero-background.png",
+                "path": "assets/backgrounds/hero-environment-v2.webp",
                 "demo": false,
                 "public_default": true
             },

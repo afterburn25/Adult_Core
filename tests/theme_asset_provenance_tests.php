@@ -138,7 +138,7 @@ foreach (['midnight-luxury', 'red-velvet', 'neon-nights', 'pink-obsession', 'mon
     }
     $sourceBlueprint = json_decode($sourceFiles['theme.json'], true, 32, JSON_THROW_ON_ERROR);
     $sourceValidated = ThemeAssetProvenance::validatePackage($sourceManifest, $sourceFiles, $sourceBlueprint);
-    $assert(count($sourceValidated) === 11, $themeId . ' must bind all seven artwork assets and four preview bitmaps.');
+    $assert(count($sourceValidated) === 12, $themeId . ' must bind all eight artwork assets and four preview bitmaps.');
     $sourceByPath=array_column($sourceValidated,null,'path');
     $assert(($sourceByPath['assets/previews/desktop.webp']['source_type']??null)==='repository_composite'
         &&($sourceByPath['assets/previews/desktop.webp']['demo']??null)===true

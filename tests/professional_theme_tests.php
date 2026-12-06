@@ -69,6 +69,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $blueprintBytes = file_get_contents($root . '/themes/' . $id . '/payload/theme.json');
     $files = $payloadFiles($root . '/themes/' . $id . '/payload');
     $background = $files['assets/hero-background.png'];
+    $activeBackground = $files['assets/backgrounds/hero-environment-v2.webp'];
     $cutout = $files['assets/demo-creator-cutout.png'];
     $blueprint = is_string($blueprintBytes)
         ? ThemePackageBlueprint::decode($blueprintBytes, $manifest, $files) : null;
@@ -97,7 +98,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && array_column($blueprint['slots'], 'role') === [
             ...array_keys(ThemePackageBlueprint::REQUIRED_SLOTS), 'theme_decorations', 'lighting_overlays',
         ]
-        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 11,
+        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 12,
         $id . ' source manifest and data-only blueprint match the strict catalog contract');
     $previewDimensions=[
         'desktop'=>[640,400], 'tablet'=>[420,524],
@@ -121,10 +122,11 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $check(hash_equals($expectedArtwork[$id][0], hash('sha256', $background))
         && hash_equals($expectedArtwork[$id][1], hash('sha256', $cutout))
         && ThemeImagePolicy::inspect($background, 'background', 'assets/hero-background.png')['mime'] === 'image/png'
+        && ThemeImagePolicy::inspect($activeBackground, 'background', 'assets/backgrounds/hero-environment-v2.webp')['mime'] === 'image/webp'
         && ThemeImagePolicy::inspect($cutout, 'creator_cutout', 'assets/demo-creator-cutout.png')['mime'] === 'image/png',
         $id . ' preserves exact staged artwork bytes and decoded image semantics');
     $check(count($publicAssets) === 9 && count($previewAssets) === 13
-        && ($publicAssets['hero_background']['path'] ?? null) === 'assets/hero-background.png'
+        && ($publicAssets['hero_background']['path'] ?? null) === 'assets/backgrounds/hero-environment-v2.webp'
         && !isset($publicAssets['hero_cutout_primary'], $publicAssets['demo-hero_cutout_primary'])
         && ($previewAssets['demo-hero_cutout_primary']['path'] ?? null) === 'assets/demo-creator-cutout.png'
         && ($previewAssets['demo-hero_cutout_primary']['demo'] ?? null) === true

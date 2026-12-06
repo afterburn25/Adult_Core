@@ -21,6 +21,22 @@
             "rights_status": "publisher_review_required"
         },
         {
+            "path": "assets/backgrounds/hero-environment-v2.webp",
+            "sha256": "57c9407b48f1e000130856e9c6e2caef70f294ab5678ede6604a9c6ca2f2d399",
+            "source_type": "openai_image_generation",
+            "source_sha256": "6657e53f29dc97470dcd6ff14e9073f12005af4afe0475e8edf5dc2f939e4dc6",
+            "source_artifact_id": "exec-bb7ca2dc-b94b-4dec-809c-85b8a9817a14.png",
+            "generated_at": "2026-12-06",
+            "generator": "openai-imagegen",
+            "mode": "built-in",
+            "prompt": "Create a people-free Neon After Hours hero environment with glossy black lounge furniture, a circular platform bed, purple-magenta neon tubes, an abstract lip-shaped light, electric-blue beams, haze, reflections, and open creator/copy zones. No people, readable text, logos, UI, or watermarks.",
+            "transformation": "ffmpeg-libwebp-q84",
+            "people_free": true,
+            "creator_cutout": false,
+            "demo": false,
+            "rights_status": "publisher_review_required"
+        },
+        {
             "path": "assets/demo-creator-cutout.png",
             "sha256": "7d1ffece3eac2d29d6503a0cf71e603152fbe84f27f858630a2bdabbf68812a5",
             "source_type": "repository_baseline",

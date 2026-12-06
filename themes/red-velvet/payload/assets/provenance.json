@@ -21,6 +21,22 @@
             "rights_status": "publisher_review_required"
         },
         {
+            "path": "assets/backgrounds/hero-environment-v2.webp",
+            "sha256": "f24f32b32b991857abee6016fc8263a5bc6f3a9e83ac81b5a03575fdf8a9a711",
+            "source_type": "openai_image_generation",
+            "source_sha256": "bfc1735d81020c672d381747d6462a9082d28ae59fb5b329434a952e14791c47",
+            "source_artifact_id": "exec-3a1f0875-abfd-4bbd-9dbf-643334fbf2f4.png",
+            "generated_at": "2026-12-06",
+            "generator": "openai-imagegen",
+            "mode": "built-in",
+            "prompt": "Create a people-free Red Room hero environment with crimson velvet curtains, tufted burgundy lounge seating, an antique mirror, ornate molding, candle sconces, red rim light, an open creator stage, and dark right-side live-copy space. No people, text, logos, UI, or watermarks.",
+            "transformation": "ffmpeg-libwebp-q84",
+            "people_free": true,
+            "creator_cutout": false,
+            "demo": false,
+            "rights_status": "publisher_review_required"
+        },
+        {
             "path": "assets/demo-creator-cutout.png",
             "sha256": "241da28b433d00dc5f1f14717bd2533d652f90c0bbc9dd397b972bd9e9629802",
             "source_type": "repository_baseline",

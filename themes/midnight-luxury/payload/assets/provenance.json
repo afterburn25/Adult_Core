@@ -21,6 +21,22 @@
             "rights_status": "publisher_review_required"
         },
         {
+            "path": "assets/backgrounds/hero-environment-v2.webp",
+            "sha256": "d9f14e33a8e39aace2543b1470ab5b9422b40b8562f57c84cce075e4d4ae4ea1",
+            "source_type": "openai_image_generation",
+            "source_sha256": "8ce62ab5cd3b0d11aff3ceaf6592f4e68c2aa135807184e5954c660f682ee49a",
+            "source_artifact_id": "exec-6efa5690-0d26-4f1b-942a-497a82a662d9.png",
+            "generated_at": "2026-12-06",
+            "generator": "openai-imagegen",
+            "mode": "built-in",
+            "prompt": "Create a people-free Midnight Temptation hero environment with a black paneled private lounge, deep burgundy velvet chaise and fabric, champagne-gold chandeliers and candlelight, an open left-center creator stage, and dark right-side live-copy space. No people, text, logos, UI, or watermarks.",
+            "transformation": "ffmpeg-libwebp-q84",
+            "people_free": true,
+            "creator_cutout": false,
+            "demo": false,
+            "rights_status": "publisher_review_required"
+        },
+        {
             "path": "assets/demo-creator-cutout.png",
             "sha256": "53f6d26b0dcd7407220398163b9d0e197e80f8c0733e4d31313502f54c18ba56",
             "source_type": "repository_baseline",
