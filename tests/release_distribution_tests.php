@@ -250,6 +250,42 @@ try {
     $check(str_contains($stagingWorkflow,"test \"\$(jq -r '.assets | length' \"\$release_json\")\" -eq 16")
         && str_contains($stagingWorkflow,"test \"\$(jq -r '[.assets[].state == \"uploaded\"] | all' \"\$release_json\")\" = true"),
         'Fetch-back proves the exact draft contains all sixteen uploaded assets');
+
+    $upgradeWorkflow=file_get_contents($root.'/.github/workflows/beta12-installed-upgrade-acceptance.yml');
+    $upgradeFetcher=file_get_contents($root.'/.github/scripts/fetch-beta11-beta12-assets.sh');
+    $upgradeFixture=file_get_contents($root.'/tests/beta12_upgrade_acceptance_fixture.php');
+    $upgradeHttp=file_get_contents($root.'/tests/beta12_installed_upgrade_acceptance.py');
+    if (!is_string($upgradeWorkflow) || !is_string($upgradeFetcher)
+        || !is_string($upgradeFixture) || !is_string($upgradeHttp)) {
+        throw new RuntimeException('Could not read the beta.12 installed-upgrade contract.');
+    }
+    $check(str_contains($upgradeWorkflow,"github.ref == 'refs/heads/main'")
+        && str_contains($upgradeWorkflow,'github.actor == github.repository_owner')
+        && str_contains($upgradeWorkflow,'github.triggering_actor == github.repository_owner')
+        && str_contains($upgradeWorkflow,'group: adult-core-beta11-beta12-installed-upgrade'),
+        'Beta.12 installed-upgrade workflow is main-only, owner-gated and serialized');
+    $check(str_contains($upgradeWorkflow,'ref: 8a8d4b3e0a231824c90fcc787c160a8a78a65fc2')
+        && str_contains($upgradeWorkflow,'ref: 53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b')
+        && str_contains($upgradeWorkflow,'for version in beta.11 beta.12'),
+        'Installed-upgrade verification is pinned to both exact release-owned verifier commits');
+    $check(str_contains($upgradeFetcher,'fetch_release beta.11 469747742')
+        && str_contains($upgradeFetcher,'fetch_release beta.12 470975868')
+        && str_contains($upgradeFetcher,"adult-core-1.0.0-beta.12-upgrade.zip\t3787430\tc78d081ca1e4858cde842442852927a8fa8129579e574b42bea311e11ca17b70")
+        && substr_count($upgradeFetcher,"839885")===16,
+        'Fetcher pins both draft identities and every beta.12 asset ID, size and digest');
+    $check(!preg_match('/gh api\s+--method\s+(POST|PATCH|PUT|DELETE)\b/', $upgradeFetcher)
+        && substr_count($upgradeFetcher,'gh api --method GET')===2,
+        'Pinned draft helper performs GET-only GitHub API operations');
+    $check(str_contains($upgradeFixture,"'baseline_release_id' => 469747742")
+        && str_contains($upgradeFixture,"'candidate_release_id' => 470975868")
+        && str_contains($upgradeFixture,"trim((string)file_get_contents(\$root . '/VERSION')) !== '1.0.0-beta.12'")
+        && str_contains($upgradeFixture,"'production_ready' => false"),
+        'Transition fixture binds beta.11 to beta.12 without elevating readiness');
+    $check(str_contains($upgradeHttp,'before["persistence_sha256"] == after_source["persistence_sha256"]')
+        && str_contains($upgradeHttp,'request(owner, origin, "/admin/setup", {"csrf": csrf(setup)})')
+        && str_contains($upgradeHttp,'/admin/design/theme-slots?theme=midnight-luxury')
+        && str_contains($upgradeHttp,'migrated["persistence_sha256"] == final_snapshot["persistence_sha256"]'),
+        'Installed HTTP acceptance separates exact source persistence from additive schema and theme Studio proof');
     echo "Passed {$checks} source ZIP packaging and secret exclusion checks.\n";
 } finally {
     @unlink($dest);

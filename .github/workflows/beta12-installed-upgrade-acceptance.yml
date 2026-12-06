@@ -1,0 +1,155 @@
+name: Preserved beta.11 to beta.12 installed upgrade acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  # GitHub requires write-level contents scope to read unpublished draft
+  # release assets. Every API operation in the pinned helper is GET-only.
+  contents: write
+
+concurrency:
+  group: adult-core-beta11-beta12-installed-upgrade
+  cancel-in-progress: false
+
+jobs:
+  installed-upgrade:
+    name: Signed artifacts, installed MySQL, HTTP and Chromium
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootsecret
+          MYSQL_DATABASE: adultcore_ci
+          MYSQL_USER: adultcore
+          MYSQL_PASSWORD: adultcorepass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootsecret"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Check out the reviewed acceptance harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check out the exact release-owned verifiers
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 8a8d4b3e0a231824c90fcc787c160a8a78a65fc2
+          path: release-verifiers/beta11
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b
+          path: release-verifiers/beta12
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up verification and installed-test runtimes
+        uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, openssl, fileinfo, zip
+          coverage: none
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Download immutable private draft assets by numeric ID
+        id: assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-beta11-beta12-assets.sh
+
+      - name: Verify both detached signed release sets before executing package code
+        shell: bash
+        env:
+          ASSET_ROOT: ${{ steps.assets.outputs.asset-root }}
+        run: |
+          set -euo pipefail
+          for version in beta.11 beta.12; do
+            dir="$ASSET_ROOT/$version"
+            base="$dir/adult-core-1.0.0-$version"
+            verifier="$GITHUB_WORKSPACE/release-verifiers/${version/beta./beta}/scripts/verify-signed-release-set.php"
+            php "$verifier" \
+              "$base.zip" "$base.zip.sha256" "$base.manifest.json" "$base.manifest.sig" \
+              "$base-upgrade.zip" "$base-upgrade.zip.sha256" \
+              "$base-upgrade.manifest.json" "$base-upgrade.manifest.sig" \
+              "$base.release-matrix.json" "$base-STAGING-PUBLIC-KEY.pem" \
+              "$base.release-set.json" "$base.release-set.sig"
+          done
+
+      - name: Lint the schema-neutral acceptance harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n .github/scripts/fetch-beta11-beta12-assets.sh
+          php -l tests/beta12_upgrade_acceptance_fixture.php
+          python3 -m py_compile tests/beta12_installed_upgrade_acceptance.py
+          node --check tests/beta12_upgrade_browser_acceptance.mjs
+
+      - name: Install beta.11 and exercise the exact signed beta.12 upgrade
+        shell: bash
+        env:
+          ASSET_ROOT: ${{ steps.assets.outputs.asset-root }}
+          EVIDENCE_DIR: ${{ runner.temp }}/adult-core-beta12-upgrade-evidence
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
+        run: |
+          set -euo pipefail
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROMIUM_BIN"
+          python3 tests/beta12_installed_upgrade_acceptance.py "$ASSET_ROOT" "$EVIDENCE_DIR"
+
+      - name: Upload truthful installed-upgrade evidence
+        id: evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: adult-core-beta11-beta12-installed-upgrade-${{ github.sha }}
+          path: ${{ runner.temp }}/adult-core-beta12-upgrade-evidence
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
+
+      - name: Record acceptance limits and identities
+        if: always()
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+        run: |
+          {
+            echo '## Preserved beta.11 → beta.12 installed-upgrade acceptance'
+            echo
+            echo "- Workflow run ID: $GITHUB_RUN_ID"
+            echo '- Baseline draft release ID: `469747742`'
+            echo '- Candidate draft release ID: `470975868`'
+            echo '- Candidate source commit: `53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b`'
+            echo "- Evidence artifact: [$ARTIFACT_ID]($ARTIFACT_URL), digest \`$ARTIFACT_DIGEST\`"
+            echo
+            echo 'This run uses a synthetic license authority, disposable MySQL, loopback HTTP and hosted Chromium.'
+            echo 'It does not verify cPanel, VPS workers, external services, production quiescence or production rollback.'
+            echo 'Both signed release matrices retain ten open commercial gates.'
+          } >> "$GITHUB_STEP_SUMMARY"

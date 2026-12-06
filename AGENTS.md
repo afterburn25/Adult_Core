@@ -1,3 +1,11 @@
+## Current beta.11 to beta.12 installed-upgrade acceptance boundary — 2026-12-06
+
+The manual `.github/workflows/beta12-installed-upgrade-acceptance.yml` must remain default-branch-only, owner-triggered and serialized. It may read only the exact unpublished beta.11 release `469747742` and beta.12 release `470975868`; every one of their 16 assets is pinned by numeric ID, name, size and GitHub SHA-256 digest before detached release-set verification. Never rediscover a draft by mutable name, rebuild either package, expose a signing key, or add a release mutation.
+
+The installed proof starts from the exact signed beta.11 full ZIP, uses disposable MySQL and synthetic licensing, applies the exact signed beta.12 runtime upgrade while the server is stopped, and first proves database/private persistence unchanged. Only afterward may the preserved administrator session apply additive schema through the real CSRF-protected `/admin/setup` route and verify the Midnight Temptation `Replace Creator Images` workspace over HTTP plus the dashboard in Chromium. Evidence remains redacted and package-free. This is not cPanel, VPS, external-provider, production rollback or commercial acceptance; all ten gates remain open.
+
+---
+
 ## Current contextual Public Catalog Studio boundary — 2026-12-05
 
 The authenticated Professional Theme Studio must mirror the installed public authority: Galleries and Videos use only the existing m45 `PublicCatalogs` editor/snapshot, while Updates uses the existing m44 `PublicTeasers` editor/snapshot. Preserve `/admin/public-catalogs` and `/admin/public-teasers` as the sole mutation routes with manager authorization, CSRF, optimistic revisions and exact typed publish/unpublish. Contextual return is only `return_context=theme-studio` plus a validated stable theme ID and allowlisted section; never accept a URL or referrer. Studio canvas output must use the same published catalog/teaser projection as the public route, so draft saves are invisible until explicit publication/removal. Keep package CSS/artwork/blueprints and m40 outside both inspectors, keep admin routes unframed, and retain each full owning editor as no-JavaScript fallback. Installed CI remains synthetic; all real-host, accessibility, security, packaging and commercial gates remain open.
