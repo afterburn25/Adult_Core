@@ -1,3 +1,11 @@
+## Professional Theme v1.4.0 preview-package handoff — 2026-12-06
+
+Branch `feat/beta12-theme-package-previews` adds four exact WebP review bitmaps to every source pack: desktop 640×400, tablet 420×524, mobile 300×650 and backgrounds-only 640×400. The creator-bearing variants derive only from each retained non-explicit demo cutout and environment; backgrounds-only derives from people-free environment/overlay art. All 24 files are bound by manifest SHA-256, deterministic candidate descriptors and signed provenance. Source declarations remain `publisher_review_required` and `commercial_approval=false`.
+
+The package manager keeps the responsive `<picture>` and adds direct review links for each fixed authenticated private no-store route. `PackageStore` remains the only install/update authority; tests use an ephemeral RSA key and exercise v1.4.0 → v1.4.1 → rollback → remove → reinstall on Lite and Pro. No production signature, public package, real-host evidence, artwork approval or gate closure is created.
+
+---
+
 ## 1.0.0-beta.12 installed-upgrade acceptance handoff — 2026-12-06
 
 Branch `test/beta12-installed-upgrade-acceptance` starts from exact merged beta.12 main `53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b`. It adds an owner-only manual workflow that reads the preserved unpublished beta.11 and beta.12 drafts by release ID and all 32 immutable asset identities, independently verifies both detached signed release sets, installs beta.11 into disposable MySQL, applies the signed beta.12 runtime upgrade, and proves the source cutover leaves the database and private installation files unchanged.

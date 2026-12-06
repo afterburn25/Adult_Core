@@ -3,7 +3,7 @@
     "name": "Private Obsession",
     "type": "theme",
     "publisher": "adult-core-studio",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "minimum_core_version": "0.8.6",
     "editions": [
         "lite",
@@ -40,6 +40,12 @@
             "Intimate editorial grid",
             "Soft rounded actions",
             "Satin rose atmosphere"
-        ]
+        ],
+        "previews": {
+            "desktop": {"path": "assets/previews/desktop.webp", "sha256": "848d3af6f65671a7de740f30a8ad8ad41bb93175d287516001b302467871aa0f"},
+            "tablet": {"path": "assets/previews/tablet.webp", "sha256": "60c4064d354274e6c315e5e5c784c1f55ee098e29b36758cb3085d42ae0f3f96"},
+            "mobile": {"path": "assets/previews/mobile.webp", "sha256": "28bc6a7ea42a11b41251a3a0381d8f658ea04f836b855589cc497413701c8fce"},
+            "backgrounds_only": {"path": "assets/previews/backgrounds-only.webp", "sha256": "ca0c7862cb2dc6cb842555f88860b55f2d4d8a073920485ab95b76b9573eb0de"}
+        }
     }
 }

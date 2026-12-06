@@ -188,9 +188,14 @@ final class ThemeAssetProvenance
             || !hash_equals($sha, hash('sha256', $files[$path]))
             || !is_string($sourceSha) || preg_match('/^[a-f0-9]{64}$/D', $sourceSha) !== 1
             || !is_string($sourceId) || preg_match('/^[A-Za-z0-9_.:-]{1,120}$/D', $sourceId) !== 1
-            || !is_string($sourceType) || !in_array($sourceType, ['repository_baseline', 'openai_image_generation'], true)
+            || !is_string($sourceType) || !in_array($sourceType, [
+                'repository_baseline', 'repository_composite', 'openai_image_generation',
+            ], true)
             || !is_string($transformation)
-            || !in_array($transformation, ['none', 'ffmpeg-libwebp-q84', 'ffmpeg-libwebp-q82-alpha'], true)) {
+            || !in_array($transformation, [
+                'none', 'ffmpeg-libwebp-q84', 'ffmpeg-libwebp-q82-alpha',
+                'ffmpeg-theme-preview-v1',
+            ], true)) {
             throw new RuntimeException('Invalid signed theme asset provenance binding.');
         }
         foreach (['people_free', 'creator_cutout', 'demo'] as $field) {
@@ -201,8 +206,13 @@ final class ThemeAssetProvenance
         if ($asset['creator_cutout'] && ($asset['people_free'] || !$asset['demo'])) {
             throw new RuntimeException('Creator cutout provenance must remain demo-only and separate from people-free art.');
         }
-        if (!$asset['creator_cutout'] && $asset['demo']) {
+        $previewComposite = $sourceType === 'repository_composite'
+            && preg_match('#^assets/previews/(?:desktop|tablet|mobile)\.webp$#D', $path) === 1;
+        if (!$asset['creator_cutout'] && $asset['demo'] && !$previewComposite) {
             throw new RuntimeException('Environment and overlay provenance cannot be marked as demo creator imagery.');
+        }
+        if ($previewComposite && ($asset['creator_cutout'] || $asset['people_free'] || !$asset['demo'])) {
+            throw new RuntimeException('Creator-bearing theme previews must remain private demo composites.');
         }
         if (($asset['rights_status'] ?? null) !== $reviewStatus) {
             throw new RuntimeException('Theme asset rights status does not match the signed package declaration.');
@@ -215,6 +225,14 @@ final class ThemeAssetProvenance
             if ($generatedAt !== null || $generator !== null || $mode !== null || $prompt !== null
                 || $transformation !== 'none' || !hash_equals($sha, $sourceSha)) {
                 throw new RuntimeException('Baseline theme asset provenance is inconsistent.');
+            }
+        } elseif ($sourceType === 'repository_composite') {
+            $backgroundOnly = $path === 'assets/previews/backgrounds-only.webp';
+            if ($generatedAt !== null || $generator !== 'ffmpeg' || $mode !== 'maintainer'
+                || $prompt !== null || $transformation !== 'ffmpeg-theme-preview-v1'
+                || (!$backgroundOnly && !$previewComposite)
+                || ($backgroundOnly && (!$asset['people_free'] || $asset['creator_cutout'] || $asset['demo']))) {
+                throw new RuntimeException('Repository-derived theme preview provenance is inconsistent.');
             }
         } else {
             if (!is_string($generatedAt) || preg_match('/^20\d{2}-\d{2}-\d{2}$/D', $generatedAt) !== 1

@@ -3,7 +3,7 @@
     "name": "Red Room",
     "type": "theme",
     "publisher": "adult-core-studio",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "minimum_core_version": "0.8.6",
     "editions": [
         "lite",
@@ -40,6 +40,12 @@
             "Cinematic lounge hero",
             "Crimson feature rails",
             "Warm editorial type"
-        ]
+        ],
+        "previews": {
+            "desktop": {"path": "assets/previews/desktop.webp", "sha256": "a6d192cb6b8a7d8f4913c6768cd5f116b1ebc5a34437b13c1f3fc7c86e690090"},
+            "tablet": {"path": "assets/previews/tablet.webp", "sha256": "cb2984dfd139892623def18a40dd3cbbe12852700eee8eedcb56111de401e950"},
+            "mobile": {"path": "assets/previews/mobile.webp", "sha256": "a32e41d14e1ec3a370eb3ed7fa4968acfd0286405069ae11daa7ad642a2275c0"},
+            "backgrounds_only": {"path": "assets/previews/backgrounds-only.webp", "sha256": "1bad404c8cfca3a9874d6954a619c000120df9f5187a9337e81ddcbdb0ab2ec3"}
+        }
     }
 }

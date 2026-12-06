@@ -1,3 +1,11 @@
+## Decision: preview bitmaps are signed evidence, never theme authority — 2026-12-06
+
+The six Professional Theme source packs may bind four fixed raster review variants in `theme_catalog.previews`. Creator-bearing desktop/tablet/mobile images are private demo composites; the backgrounds-only image is people-free. All are derived only from retained package art, classified as `repository_composite`, SHA-256-bound in manifest/provenance and decoded under the same still-image policy as other theme imagery. They remain presentation evidence: only fixed authenticated no-store routes can serve them, and they cannot install, activate, purchase, publish, grant entitlement or supply markup/CSS.
+
+The source packs advance to v1.4.0 because their exact payload inventory changes. Production publisher signing and commercial approval remain deliberately external; repository tests use ephemeral keys only.
+
+---
+
 ## Decision: Design Studio mirrors the route's canonical public authority — 2026-12-05
 
 Galleries and Videos use the existing m45 Public Catalog repository/controller and published projection in both the public route and authenticated Studio canvas. Updates continues to use m44 Public Teasers. Studio renders the owning forms rather than copying fields into m40 or signed theme grammar; all mutations retain their existing authorization, CSRF, revision and typed-confirmation checks. Contextual return is derived only from a validated theme ID and allowlisted section. This avoids a misleading canvas where teaser publication appeared to control routes actually owned by Public Catalogs.

@@ -947,7 +947,12 @@ final class AdminController
                     .'<img src="'.$base.'mobile'.$query.'" alt="Responsive installed preview of '.$name.'" loading="lazy" decoding="async"></picture>'
                     .'<a class="theme-market-background-preview" href="'.$base.'backgrounds-only'.$query.'" target="_blank" rel="noopener" aria-label="Open '.$name.' backgrounds-only preview">'
                     .'<img src="'.$base.'backgrounds-only'.$query.'" alt="" loading="lazy" decoding="async"><span>Backgrounds only</span></a>'
-                    .'<figcaption>Verified signed desktop, tablet and mobile previews</figcaption></figure>';
+                    .'<figcaption>Verified signed desktop, tablet and mobile previews</figcaption></figure>'
+                    .'<nav class="theme-market-preview-links" aria-label="Review exact signed preview bitmaps for '.$name.'">'
+                    .'<a href="'.$base.'desktop'.$query.'" target="_blank" rel="noopener">Desktop</a>'
+                    .'<a href="'.$base.'tablet'.$query.'" target="_blank" rel="noopener">Tablet</a>'
+                    .'<a href="'.$base.'mobile'.$query.'" target="_blank" rel="noopener">Mobile</a>'
+                    .'<a href="'.$base.'backgrounds-only'.$query.'" target="_blank" rel="noopener">Backgrounds only</a></nav>';
             } else {
                 $out .= '<div class="theme-market-previews" aria-label="Responsive design direction for ' . self::escape((string)$theme['name']) . '">'
                     . '<div class="theme-market-desktop"><i></i><span></span><span></span><b></b></div>'

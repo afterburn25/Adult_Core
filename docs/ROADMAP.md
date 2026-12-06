@@ -1,3 +1,11 @@
+## Professional Theme v1.4.0 preview distribution — implementation complete, external acceptance open
+
+Each of the six source packs now contains exact desktop, tablet, mobile and people-free backgrounds-only WebP review bitmaps. Signed metadata binds each path/digest, provenance distinguishes creator-bearing private demo composites from people-free background evidence, and deterministic candidate/package tests cover exact inventory plus installed private no-store resolution on Lite and Pro. The package-manager card exposes all four fixed review routes without accepting package paths or changing lifecycle authority.
+
+Remaining work is external: authorized publisher signing and authenticated public-key distribution, independent commercial rights review, real Lite/cPanel and Pro/VPS browser/accessibility/security acceptance, premium entitlement policy and release-owner approval. Gate 8 and all ten gates remain open.
+
+---
+
 ## 1.0.0-beta.12 coordinated private staging — release preparation
 
 Advance the exact accepted beta.12 integration to a new private staging identity rather than rebuilding or relabeling the preserved beta.11 package. Require one sanitized universal WEB-INSTALL ZIP, one authenticated runtime-only beta.11-to-beta.12 UPDATE ZIP, detached manifests/signatures, checksums, exact ten-open-gate evidence, signed release-set binding, owner-only unpublished draft creation, byte-for-byte fetch-back and finite-retention Actions exports. A version-wide reservation must refuse any second beta.12 package from another commit. Exact-head hosted qualification, merge, owner dispatch and a separately pinned installed-upgrade workflow remain required. Real Lite cPanel/Pro VPS acceptance, authorized theme signing/artwork rights, accessibility/security/legal/provider review and all ten commercial gates remain open.
