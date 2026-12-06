@@ -361,6 +361,7 @@ def exercise_packages(root, port, opener, req, ensure):
             alpha = fixture_png(180, 300, palette[2], palette[-1], True)
             payloads['assets/hero-background.png'] = opaque
             payloads['assets/demo-creator-cutout.png'] = alpha
+            active_background = payloads['assets/backgrounds/hero-environment-v2.webp']
             preview_payloads = {
                 'desktop': ('assets/previews/desktop.png', opaque),
                 'tablet': ('assets/previews/tablet.png', alpha),
@@ -408,7 +409,7 @@ def exercise_packages(root, port, opener, req, ensure):
                 archive.writestr('package.sig', base64.b64encode(signature))
                 for name, value in payloads.items():
                     archive.writestr('payload/' + name, value)
-            return path.read_bytes(), alpha, opaque
+            return path.read_bytes(), alpha, opaque, active_background
 
         base = build('1.0.0', b'original fixture')
         update = build('1.1.0', b'replacement fixture')
@@ -772,11 +773,12 @@ def exercise_packages(root, port, opener, req, ensure):
         code, _ = req('/admin/theme-preview?id=http-theme', {})
         ensure('Theme preview refuses state-changing request methods',
                code == 405 and registry.read_bytes() == preview_state)
-        v1_theme, _, _ = build_art_theme(package_id='v1-blueprint-regression', blueprint_version=1)
+        v1_theme, _, _, _ = build_art_theme(
+            package_id='v1-blueprint-regression', blueprint_version=1)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, v1_theme)
         ensure('Signed Theme Blueprint v1 remains installable after publisher-source conversion',
                code == 303 and (store / 'themes/v1-blueprint-regression').exists())
-        no_demo_theme, _, _ = build_art_theme(
+        no_demo_theme, _, _, _ = build_art_theme(
             package_id='no-demo-regression', strip_demo_cutouts=True)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, no_demo_theme)
         code_no_demo, no_demo_studio = req(
@@ -800,7 +802,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'theme': 'no-demo-regression', 'expectDemo': False}),
                 text=True, cwd=root, timeout=120, check=True)
 
-        foreign_reserved_theme, _, _ = build_art_theme(
+        foreign_reserved_theme, _, _, _ = build_art_theme(
             publisher='other-trusted-studio', signing_key=foreign_key)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, foreign_reserved_theme)
         registry_themes = (json.loads(registry.read_bytes()).get('themes', {})
@@ -813,19 +815,20 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200 and 'theme-package-midnight-luxury' not in rejected_runtime
                and 'Midnight Temptation</span> · Protected core access' not in rejected_runtime)
 
-        invalid_v2_theme, _, _ = build_art_theme(blueprint_version=2, invalid_v2_component=True)
+        invalid_v2_theme, _, _, _ = build_art_theme(
+            blueprint_version=2, invalid_v2_component=True)
         code, invalid_body = upload({'csrf': csrf, 'action': 'install'}, invalid_v2_theme)
         ensure('Signed v2 package with non-core component is rejected before installation',
                code == 422 and not (store / 'themes/midnight-luxury').exists()
                and 'iframe' not in invalid_body)
 
-        invalid_preview_theme, _, _ = build_art_theme(
+        invalid_preview_theme, _, _, _ = build_art_theme(
             package_id='bad-preview-digest', preview_descriptor_mismatch=True)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, invalid_preview_theme)
         ensure('Signed preview metadata cannot disagree with the signed file descriptor',
                code == 422 and not (store / 'themes/bad-preview-digest').exists())
 
-        art_theme, alpha_png, opaque_png = build_art_theme(
+        art_theme, alpha_png, opaque_png, active_background = build_art_theme(
             blueprint_version=2, two_gallery_defaults=True)
         replacement_png = fixture_png(180, 300, (236, 0, 185), (74, 181, 255), True)
         ensure('Decoded artwork HTTP fixture stays below common PHP multipart defaults',
@@ -1050,7 +1053,7 @@ def exercise_packages(root, port, opener, req, ensure):
         draft = {'csrf': csrf, 'theme_id': 'midnight-luxury',
                  'theme_slot_action': 'save', 'revision': '0'}
         draft.update(slot_fields('hero_background', 'package', 'package_asset',
-                                 'assets/hero-background.png'))
+                                 'assets/backgrounds/hero-environment-v2.webp'))
         draft.update(slot_fields('hero_cutout_primary', 'package', 'package_asset',
                                  'assets/demo-creator-cutout.png', desktop_x=12))
         for role in ('hero_cutout_secondary', 'about_cutout', 'callout_cutout'):
@@ -1171,7 +1174,7 @@ def exercise_packages(root, port, opener, req, ensure):
         replacement = {'csrf': csrf, 'theme_id': 'midnight-luxury',
                        'theme_slot_action': 'save', 'revision': '1'}
         replacement.update(slot_fields('hero_background', 'package', 'package_asset',
-                                       'assets/hero-background.png'))
+                                       'assets/backgrounds/hero-environment-v2.webp'))
         replacement.update(slot_fields('hero_cutout_primary', 'design', 'design_asset',
                                        asset_id, desktop_x=12))
         replacement.update(slot_fields('about_cutout', 'design', 'design_asset',
@@ -1709,7 +1712,7 @@ def exercise_packages(root, port, opener, req, ensure):
         ]
         for theme_id, (layout, family, navigation, hero, cards, profile) in release_directions.items():
             if theme_id != 'midnight-luxury':
-                fixture, _, _ = build_art_theme(theme_id, theme_id)
+                fixture, _, _, _ = build_art_theme(theme_id, theme_id)
                 code, _ = upload({'csrf': csrf, 'action': 'install'}, fixture)
                 ensure(f'{theme_id} signed composition fixture installs through real HTTP', code == 303)
             for canvas_page in ('home', 'videos', 'membership'):
@@ -1823,7 +1826,7 @@ def exercise_packages(root, port, opener, req, ensure):
                 replacement = {'csrf': csrf, 'theme_id': theme_id,
                                'theme_slot_action': 'save', 'revision': '0'}
                 replacement.update(slot_fields('hero_background', 'package', 'package_asset',
-                                               'assets/hero-background.png'))
+                                               'assets/backgrounds/hero-environment-v2.webp'))
                 replacement.update(slot_fields('hero_cutout_primary', 'design', 'design_asset',
                                                asset_id, desktop_x=12))
                 code, _ = req('/admin/design/theme-slots', replacement)
@@ -1933,7 +1936,7 @@ def exercise_packages(root, port, opener, req, ensure):
         removal = {'csrf': csrf, 'theme_id': 'midnight-luxury',
                    'theme_slot_action': 'save', 'revision': '3'}
         removal.update(slot_fields('hero_background', 'package', 'package_asset',
-                                   'assets/hero-background.png'))
+                                   'assets/backgrounds/hero-environment-v2.webp'))
         removal.update(slot_fields('hero_cutout_primary', 'none'))
         code, _ = req('/admin/design/theme-slots', removal)
         ensure('Creator removal saves without deleting the independent background assignment', code == 303)
@@ -1943,7 +1946,8 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Removed cutout canonicalizes away while background artwork remains assigned',
                code == 200 and 'name="revision" value="4"' in removed
                and background_card is not None and re.search(
-                   r'value="assets/hero-background\.png"[^>]* selected', background_card.group(0)) is not None
+                   r'value="assets/backgrounds/hero-environment-v2\.webp"[^>]* selected',
+                   background_card.group(0)) is not None
                and cutout_card is not None and '<option value="none" selected>' in cutout_card.group(0))
         ensure('Creator assignment removal does not delete uploaded bytes',
                all((root / 'storage/design-assets' / name).read_bytes() == value
@@ -2354,7 +2358,8 @@ def exercise_packages(root, port, opener, req, ensure):
             with response:
                 return response.status, response.headers.get('Location', ''), response.read().decode(errors='replace')
 
-        signed_background_path = store / 'themes/midnight-luxury/payload/assets/hero-background.png'
+        signed_background_path = (store / 'themes/midnight-luxury/payload/assets/backgrounds/'
+                                  'hero-environment-v2.webp')
         signed_background_before = signed_background_path.read_bytes()
         code, wizard_start = req('/admin/design/theme-slots/creator-wizard?theme=midnight-luxury')
         ensure('Installed signed theme exposes a real five-step batch replacement entry',
@@ -2469,7 +2474,8 @@ def exercise_packages(root, port, opener, req, ensure):
                code == 200
                and f'name="revision" value="{wizard_baseline_revision + 1}"' in wizard_saved
                and 'No customization snapshot is published.' in wizard_saved
-               and background_card is not None and 'assets/hero-background.png' in background_card.group(0)
+               and background_card is not None
+               and 'assets/backgrounds/hero-environment-v2.webp' in background_card.group(0)
                and f'value="{batch_ids[0]}"' in wizard_saved and 'value="44"' in wizard_saved)
         ensure('Batch replacement leaves signed background package bytes unchanged',
                signed_background_path.read_bytes() == signed_background_before)
@@ -2519,12 +2525,14 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Artwork preview route requires an authenticated package manager', code in (302, 303, 401, 403))
         code, headers, body = artwork_request('/theme-asset/hero_background')
         ensure('Public active artwork route emits verified bytes with bounded cache and nosniff',
-               code == 200 and body == opaque_png and headers.get('Content-Type') == 'image/png'
+               code == 200 and body == active_background
+               and headers.get('Content-Type') == 'image/webp'
                and headers.get('Cache-Control') == 'public, max-age=300, must-revalidate'
                and headers.get('X-Content-Type-Options') == 'nosniff')
         code, headers, body = artwork_request('/theme-asset/hero_background', 'HEAD')
         ensure('Public artwork HEAD is bodyless and retains verified length and cache policy',
-               code == 200 and body == b'' and headers.get('Content-Length') == str(len(opaque_png))
+               code == 200 and body == b''
+               and headers.get('Content-Length') == str(len(active_background))
                and headers.get('Cache-Control') == 'public, max-age=300, must-revalidate')
         code, headers, _ = artwork_request('/theme-asset/hero_background', 'POST')
         ensure('Public artwork route permits only GET and HEAD',
@@ -2533,11 +2541,12 @@ def exercise_packages(root, port, opener, req, ensure):
         ensure('Public artwork route cannot address arbitrary signed package files', code == 404)
         code, _, _ = artwork_request('/theme-asset/demo-hero_cutout_primary')
         ensure('Public artwork route never serves a signed demo creator cutout', code == 404)
-        art_path = store / 'themes/midnight-luxury/payload/assets/hero-background.png'
-        art_path.write_bytes(alpha_png)
+        art_path = (store / 'themes/midnight-luxury/payload/assets/backgrounds/'
+                    'hero-environment-v2.webp')
+        art_path.write_bytes(b'tampered')
         code, _, _ = artwork_request('/theme-asset/hero_background')
         ensure('Public artwork route fails closed after signed hash tampering', code == 404)
-        art_path.write_bytes(opaque_png)
+        art_path.write_bytes(active_background)
         code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': 'midnight-luxury',
                                           'action': 'disable'})
         ensure('Artwork fixture can be disabled without changing its signed generation', code == 303)

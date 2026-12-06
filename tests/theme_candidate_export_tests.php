@@ -103,8 +103,8 @@ try {
     $secondHashes = candidateExportHashes($second);
     candidateExportCheck($firstHashes === $secondHashes,
         'two complete candidate exports are byte-for-byte deterministic');
-    candidateExportCheck(count($firstHashes) === 99,
-        'export contains exactly 96 candidate files and three set records');
+    candidateExportCheck(count($firstHashes) === 105,
+        'export contains exactly 102 candidate files and three set records');
 
     $setRaw = file_get_contents($first . '/candidate-set.json');
     $set = is_string($setRaw)
@@ -143,8 +143,8 @@ try {
             && ($theme['publisher'] ?? null) === 'adult-core-studio'
             && ($theme['version'] ?? null) === '1.6.0'
             && preg_match('/^[a-f0-9]{64}$/D', (string) ($theme['creator_composition_sha256'] ?? '')) === 1
-            && ($theme['file_count'] ?? null) === 16
-            && count($theme['files'] ?? []) === 16
+            && ($theme['file_count'] ?? null) === 17
+            && count($theme['files'] ?? []) === 17
             && ($theme['authority'] ?? null) === [
                 'signed' => false,
                 'installable' => false,

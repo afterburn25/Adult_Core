@@ -147,7 +147,7 @@ try {
                 &&preg_match('/^[a-f0-9]{64}$/D',(string)($reference['sha256']??''))===1
             ))===4,
             $themeId.' candidate binds all four fixed signed preview variants');
-        deliveryCheck(count($candidateDescriptors)===14
+        deliveryCheck(count($candidateDescriptors)===15
             &&count(array_filter($previewReferences,static fn(array $reference):bool=>
                 isset($candidateDescriptors[$reference['path']??''])
                 &&hash_equals($candidateDescriptors[$reference['path']],$reference['sha256'])
