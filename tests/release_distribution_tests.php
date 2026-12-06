@@ -266,7 +266,8 @@ try {
         'Beta.12 installed-upgrade workflow is main-only, owner-gated and serialized');
     $check(str_contains($upgradeWorkflow,'ref: 8a8d4b3e0a231824c90fcc787c160a8a78a65fc2')
         && str_contains($upgradeWorkflow,'ref: 53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b')
-        && str_contains($upgradeWorkflow,'for version in beta.11 beta.12'),
+        && str_contains($upgradeWorkflow,'for version in beta.11 beta.12')
+        && str_contains($upgradeWorkflow,'extensions: pdo_mysql, openssl, fileinfo, zip, gd'),
         'Installed-upgrade verification is pinned to both exact release-owned verifier commits');
     $check(str_contains($upgradeFetcher,'fetch_release beta.11 469747742')
         && str_contains($upgradeFetcher,'fetch_release beta.12 470975868')
@@ -281,6 +282,14 @@ try {
         && str_contains($upgradeFixture,"trim((string)file_get_contents(\$root . '/VERSION')) !== '1.0.0-beta.12'")
         && str_contains($upgradeFixture,"'production_ready' => false"),
         'Transition fixture binds beta.11 to beta.12 without elevating readiness');
+    $check(str_contains($upgradeFixture,"if (\$action === 'install-theme')")
+        && str_contains($upgradeFixture,'openssl_pkey_new([')
+        && str_contains($upgradeFixture,"new PackageStore(\$root, null, \$pdo)")
+        && str_contains($upgradeFixture,"'publisher_key' => 'ephemeral_ci_only'")
+        && !str_contains($upgradeFixture,'openssl_pkey_export')
+        && str_contains($upgradeHttp,'theme = php("install-theme", site, theme_private)')
+        && str_contains($upgradeHttp,'"ephemeral_theme_publisher": True'),
+        'Theme Studio proof signs exact installed bytes in memory and never serializes its CI-only private key');
     $check(str_contains($upgradeHttp,'before["persistence_sha256"] == after_source["persistence_sha256"]')
         && str_contains($upgradeHttp,'request(owner, origin, "/admin/setup", {"csrf": csrf(setup)})')
         && str_contains($upgradeHttp,'/admin/design/theme-slots?theme=midnight-luxury')

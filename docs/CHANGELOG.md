@@ -5,6 +5,7 @@
 - Made one fixed beta.12 concurrency namespace serialize all owner dispatches and refuse a second beta.12 release reservation from any other commit before the signing key or archive build is reached; the workflow rechecks immediately before draft creation.
 - Added an independent owner-gated installed beta.11-to-beta.12 acceptance path pinned to every immutable private draft asset. It proves the signed source cutover leaves installed state unchanged, applies additive schema through authenticated HTTP, and verifies the replaceable creator-image Studio plus dashboard in hosted Chromium.
 - Kept the new acceptance evidence synthetic and private: no package is rebuilt, no draft is changed or published, and real cPanel/VPS, provider, security/accessibility and commercial gates remain open.
+- Made the theme-specific installed proof explicitly provision a CI-only in-memory signing key, install an ephemeral package made from the exact shipped Midnight source-pack bytes through `PackageStore`, and exclude both the private key and temporary package from uploaded evidence.
 
 ---
 

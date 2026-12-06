@@ -231,6 +231,25 @@ def main():
                 row["setting_key"] == "acceptance_beta11_persistence"
                 and row["setting_value"] == "preserve-this-value" for row in migrated["settings"]
             ))
+            stop_server(server)
+            server = None
+            theme_private = private / "theme-install"
+            theme_private.mkdir(mode=0o700)
+            theme = php("install-theme", site, theme_private)
+            check("exact beta.12 Midnight source pack installs with a CI-only ephemeral publisher key",
+                  theme["theme_installed"] is True
+                  and theme["theme_id"] == "midnight-luxury"
+                  and theme["publisher_key"] == "ephemeral_ci_only"
+                  and theme["commercial_approval"] is False
+                  and theme["production_ready"] is False)
+
+            server, origin = start_server(site)
+            owner = urllib.request.build_opener(
+                NoRedirect, urllib.request.HTTPCookieProcessor(owner_jar)
+            )
+            moderator = urllib.request.build_opener(
+                NoRedirect, urllib.request.HTTPCookieProcessor(moderator_jar)
+            )
             status, body = request(owner, origin, "/admin/design/theme-slots?theme=midnight-luxury")
             check("beta.12 replaceable creator-image studio is installed",
                   status == 200 and "Replace Creator Images" in body)
@@ -263,6 +282,8 @@ def main():
                 "source_cutover_persistence_sha256": after_source["persistence_sha256"],
                 "post_migration_persistence_sha256": migrated["persistence_sha256"],
                 "synthetic_license_issuer": True,
+                "ephemeral_theme_publisher": True,
+                "theme_commercial_approval": False,
                 "disposable_mysql": True,
                 "real_http": True,
                 "real_chromium": bool(browser),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AdultCore\Installer\InstallService;
 use AdultCore\Licensing\CajunWebClient;
+use AdultCore\Package\PackageStore;
 use AdultCore\Release\ExecutableSourceRollback;
 use AdultCore\Release\SourceArchive;
 use AdultCore\Release\SourceRollbackReadiness;
@@ -21,7 +22,7 @@ if (PHP_SAPI !== 'cli'
 
 $action = $argv[1] ?? '';
 $root = $argv[2] ?? '';
-if (!in_array($action, ['install', 'seed', 'snapshot', 'transition', 'cleanup'], true)
+if (!in_array($action, ['install', 'seed', 'install-theme', 'snapshot', 'transition', 'cleanup'], true)
     || !is_dir($root) || is_link($root)) {
     throw new RuntimeException('Invalid beta.12 upgrade acceptance action or root.');
 }
@@ -108,6 +109,122 @@ if ($action === 'seed') {
     $setting = $pdo->prepare('INSERT INTO ac_settings(setting_key,setting_value) VALUES (?,?)');
     $setting->execute(['acceptance_beta11_persistence', 'preserve-this-value']);
     $json(['seeded' => true]);
+    exit;
+}
+
+if ($action === 'install-theme') {
+    if (count($argv) !== 4) throw new RuntimeException('Synthetic theme installation requires a private work path.');
+    $private = $argv[3];
+    if (!is_dir($private) || is_link($private) || realpath($private) === '/'
+        || (fileperms($private) & 0077) !== 0) {
+        throw new RuntimeException('Synthetic theme installation work path is unsafe.');
+    }
+    require $root . '/src/Support/Autoload.php';
+    $source = $root . '/themes/midnight-luxury';
+    $payloadRoot = realpath($source . '/payload');
+    if (!is_string($payloadRoot) || is_link($source) || is_link($source . '/payload')) {
+        throw new RuntimeException('Exact installed Midnight Temptation source pack is unavailable.');
+    }
+    $files = [];
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
+        $payloadRoot,
+        FilesystemIterator::SKIP_DOTS,
+    ));
+    foreach ($iterator as $entry) {
+        if (!$entry instanceof SplFileInfo || !$entry->isFile() || $entry->isLink()) {
+            throw new RuntimeException('Theme source pack contains an unsupported entry.');
+        }
+        $path = $entry->getPathname();
+        $relative = str_replace('\\', '/', substr($path, strlen($payloadRoot) + 1));
+        if (!preg_match('#^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,239}$#D', $relative)
+            || str_contains('/' . $relative . '/', '/../')) {
+            throw new RuntimeException('Theme source pack contains an unsafe path.');
+        }
+        $bytes = file_get_contents($path);
+        if (!is_string($bytes)) throw new RuntimeException('Theme source pack entry is unreadable.');
+        $files[$relative] = $bytes;
+    }
+    ksort($files, SORT_STRING);
+    $manifestRaw = file_get_contents($source . '/manifest.json');
+    $manifest = is_string($manifestRaw)
+        ? json_decode($manifestRaw, true, 16, JSON_THROW_ON_ERROR) : null;
+    if (!is_array($manifest) || ($manifest['id'] ?? null) !== 'midnight-luxury'
+        || ($manifest['publisher'] ?? null) !== 'adult-core-studio'
+        || ($manifest['asset_provenance']['commercial_approval'] ?? null) !== false) {
+        throw new RuntimeException('Exact installed theme source authority is unexpected.');
+    }
+    $manifest['files'] = [];
+    foreach ($files as $path => $bytes) {
+        $manifest['files'][] = ['path' => $path, 'sha256' => hash('sha256', $bytes)];
+    }
+    $raw = json_encode(
+        $manifest,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+    ) . "\n";
+    $key = openssl_pkey_new([
+        'private_key_bits' => 2048,
+        'private_key_type' => OPENSSL_KEYTYPE_RSA,
+    ]);
+    if ($key === false || !openssl_sign($raw, $signature, $key, OPENSSL_ALGO_SHA256)) {
+        throw new RuntimeException('Could not create the in-memory CI-only theme signature.');
+    }
+    $details = openssl_pkey_get_details($key);
+    $public = is_array($details) ? ($details['key'] ?? null) : null;
+    if (!is_string($public)
+        || openssl_verify($raw, $signature, $public, OPENSSL_ALGO_SHA256) !== 1) {
+        throw new RuntimeException('CI-only theme signature did not verify.');
+    }
+    $trust = $root . '/config/trusted-publishers';
+    if ((file_exists($trust) && (!is_dir($trust) || is_link($trust)))
+        || (!is_dir($trust) && !mkdir($trust, 0700, true))) {
+        throw new RuntimeException('Could not create the disposable publisher trust directory.');
+    }
+    chmod($trust, 0700);
+    $publicPath = $trust . '/adult-core-studio.pem';
+    if (file_exists($publicPath) || is_link($publicPath)
+        || file_put_contents($publicPath, $public, LOCK_EX) !== strlen($public)
+        || !chmod($publicPath, 0600)) {
+        throw new RuntimeException('Could not provision the disposable publisher public key.');
+    }
+    $package = $private . '/midnight-luxury-ephemeral.zip';
+    $zip = new ZipArchive();
+    if ($zip->open($package, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+        throw new RuntimeException('Could not create the disposable theme package.');
+    }
+    $entries = [
+        'package.json' => $raw,
+        'package.sig' => base64_encode($signature) . "\n",
+    ];
+    foreach ($files as $path => $bytes) $entries['payload/' . $path] = $bytes;
+    ksort($entries, SORT_STRING);
+    $closed = false;
+    try {
+        foreach ($entries as $path => $bytes) {
+            if (!$zip->addFromString($path, $bytes)) {
+                throw new RuntimeException('Could not add a disposable theme package entry.');
+            }
+        }
+    } finally {
+        $closed = $zip->close();
+    }
+    if (!$closed) throw new RuntimeException('Could not close the disposable theme package.');
+    $installed = (new PackageStore($root, null, $pdo))->install(
+        $package,
+        'lite',
+        ['fileinfo', 'image_normalization', 'storage_writable'],
+    );
+    if (($installed['id'] ?? null) !== 'midnight-luxury'
+        || ($installed['publisher'] ?? null) !== 'adult-core-studio'
+        || ($installed['asset_provenance']['commercial_approval'] ?? null) !== false) {
+        throw new RuntimeException('Disposable installed theme identity is unexpected.');
+    }
+    $json([
+        'theme_installed' => true,
+        'theme_id' => 'midnight-luxury',
+        'publisher_key' => 'ephemeral_ci_only',
+        'commercial_approval' => false,
+        'production_ready' => false,
+    ]);
     exit;
 }
 
