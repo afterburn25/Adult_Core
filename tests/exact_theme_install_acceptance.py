@@ -339,7 +339,8 @@ def fixture_page_id(root: pathlib.Path, slug: str) -> str:
         '$d=new PDO("mysql:host={$h};port={$p};dbname={$n};charset=utf8mb4",$u,$w);'
         '$q=$d->prepare("SELECT id FROM ac_pages WHERE slug=? LIMIT 1");'
         '$q->execute([$argv[1]]);$id=$q->fetchColumn();'
-        'if(!is_string($id)||preg_match("/^[1-9][0-9]*$/D",$id)!==1)'
+        'if(!(is_int($id)&&$id>0)'
+        '&&!((is_string($id)&&preg_match("/^[1-9][0-9]*$/D",$id)===1)))'
         '{fwrite(STDERR,"Missing disposable page.\\n");exit(2);}echo $id;'
     )
     result = subprocess.check_output(['php', '-r', script, slug], cwd=root, text=True,
