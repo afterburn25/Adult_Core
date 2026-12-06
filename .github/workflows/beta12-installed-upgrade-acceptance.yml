@@ -64,7 +64,7 @@ jobs:
         uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, openssl, fileinfo, zip
+          extensions: pdo_mysql, openssl, fileinfo, zip, gd
           coverage: none
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -149,7 +149,7 @@ jobs:
             echo '- Candidate source commit: `53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b`'
             echo "- Evidence artifact: [$ARTIFACT_ID]($ARTIFACT_URL), digest \`$ARTIFACT_DIGEST\`"
             echo
-            echo 'This run uses a synthetic license authority, disposable MySQL, loopback HTTP and hosted Chromium.'
+            echo 'This run uses a synthetic license authority, CI-only ephemeral theme publisher, disposable MySQL, loopback HTTP and hosted Chromium.'
             echo 'It does not verify cPanel, VPS workers, external services, production quiescence or production rollback.'
             echo 'Both signed release matrices retain ten open commercial gates.'
           } >> "$GITHUB_STEP_SUMMARY"
