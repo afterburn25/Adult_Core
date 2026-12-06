@@ -859,17 +859,16 @@ try {
                 const layerControlProof=await evaluate(`(()=>{
                     document.querySelector('[data-studio-device="desktop"]')?.click();
                     const card=document.querySelector('[data-slot-role="section_backgrounds"]');
-                    const target=document.querySelectorAll('[data-slot-role="section_backgrounds"]')[1];
-                    if(!card||!target)return {ok:false,reason:'missing reorder cards'};
+                    const reorderCard=document.querySelector('[data-slot-role="hero_cutout_primary"]');
+                    const target=document.querySelector('[data-slot-role="hero_background"]');
+                    if(!card||!reorderCard||!target)return {ok:false,reason:'missing reorder cards'};
                     const current=()=>document.querySelector('[data-slot-role="section_backgrounds"]');
-                    document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]')?.click();
+                    const currentReorder=()=>document.querySelector('[data-slot-role="hero_cutout_primary"]');
+                    document.querySelector('[data-select-card="'+CSS.escape(reorderCard.id)+'"]')?.click();
                     const layers=()=>Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,
-                        current()?.querySelector('[name$="['+device+'_layer]"]')?.value??null]));
+                        currentReorder()?.querySelector('[name$="['+device+'_layer]"]')?.value??null]));
                     const before=layers();
-                    const targetLayer=target.querySelector('[name$="[desktop_layer]"]');
-                    if(!targetLayer)return {ok:false,reason:'missing reorder target value'};
-                    targetLayer.value=String(Number(before.desktop)===100?99:Number(before.desktop)+1);
-                    const sourceItem=document.querySelector('[data-layer-card="'+CSS.escape(card.id)+'"]');
+                    const sourceItem=document.querySelector('[data-layer-card="'+CSS.escape(reorderCard.id)+'"]');
                     const targetItem=document.querySelector('[data-layer-card="'+CSS.escape(target.id)+'"]');
                     if(!sourceItem||!targetItem)return {ok:false,reason:'missing generated layer items'};
                     const rect=targetItem.getBoundingClientRect();
@@ -881,6 +880,7 @@ try {
                     const onlyDesktop=reordered.desktop!==before.desktop&&reordered.tablet===before.tablet&&reordered.mobile===before.mobile;
                     document.querySelector('[data-slot-undo]')?.click();const undone=JSON.stringify(layers())===JSON.stringify(before);
                     document.querySelector('[data-slot-redo]')?.click();const redone=JSON.stringify(layers())===JSON.stringify(reordered);
+                    document.querySelector('[data-slot-undo]')?.click();const reorderRestored=JSON.stringify(layers())===JSON.stringify(before);
                     document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]')?.click();
                     const label=document.querySelector('[data-inspector-label]');
                     if(!label)return {ok:false,reason:'missing private label'};
@@ -910,10 +910,10 @@ try {
                             glow:finalCard.querySelector('[name$="[glow]"]').value,
                             outline:finalCard.querySelector('[name$="[outline]"]').value,
                             softFade:finalCard.querySelector('[name$="[soft_fade]"]').value}};
-                    const visibility=[...document.querySelectorAll('[data-layer-card="'+CSS.escape(card.id)+'"] span')]
+                    const visibility=[...document.querySelectorAll('[data-layer-card="'+CSS.escape(reorderCard.id)+'"] span')]
                         .some(node=>/D: (shown|hidden) @/.test(node.textContent)&&/T: (shown|hidden) @/.test(node.textContent)&&/M: (shown|hidden) @/.test(node.textContent));
-                    return {ok:onlyDesktop&&undone&&redone&&locked&&undoLocked&&redoUnlocked&&visibility,
-                        onlyDesktop,undone,redone,locked,undoLocked,redoUnlocked,visibility,expected};
+                    return {ok:onlyDesktop&&undone&&redone&&reorderRestored&&locked&&undoLocked&&redoUnlocked&&visibility,
+                        onlyDesktop,undone,redone,reorderRestored,locked,undoLocked,redoUnlocked,visibility,expected};
                 })()`);
                 check(layerControlProof.ok,
                     'Layer reorder, responsive visibility, private rename, lock and undo/redo controls remain canonical '
