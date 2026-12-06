@@ -67,7 +67,7 @@ jobs:
           php scripts/export-theme-signing-candidates.php export "$second" "$GITHUB_SHA"
           diff -r --no-dereference "$first" "$second"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
-          test "$(find "$first" -type f | wc -l)" -eq 99
+          test "$(find "$first" -type f | wc -l)" -eq 105
           test "$(find "$first" -type l | wc -l)" -eq 0
           if find "$first" -type f \( -name 'package.sig' -o -name '*.sig' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' \) | grep .; then
             echo 'Candidate handoff unexpectedly contains key or signature material.' >&2

@@ -175,6 +175,7 @@ try {
         && str_contains($workflow, 'github.triggering_actor == github.repository_owner')
         && str_contains($workflow, 'inputs.exact_main_commit == github.sha')
         && str_contains($workflow, '[[ ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]')
+        && str_contains($workflow, 'find "$first" -type f | wc -l)" -eq 105')
         && str_contains($workflow, '-----BEGIN .*PRIVATE KEY-----|OPENSSH PRIVATE KEY')
         && str_contains($workflow, 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262')
         && str_contains($workflow, 'shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea')
