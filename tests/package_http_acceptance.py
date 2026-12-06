@@ -194,6 +194,17 @@ def exercise_packages(root, port, opener, req, ensure):
     anchor = root / 'config/trusted-publishers/http-fixture-publisher.pem'
     studio_anchor = root / 'config/trusted-publishers/adult-core-studio.pem'
     foreign_studio_anchor = root / 'config/trusted-publishers/other-trusted-studio.pem'
+    def post_with_location(path, fields):
+        request = urllib.request.Request(
+            f'http://127.0.0.1:{port}{path}',
+            data=urllib.parse.urlencode(fields).encode(), method='POST')
+        try:
+            response = opener.open(request, timeout=12)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            return (response.status, response.headers.get('Location', ''),
+                    response.read().decode('utf-8', errors='replace'))
     ensure('Package fixture starts with no matching package or trust anchor',
            not installed.exists() and not prior.exists() and not anchor.exists()
            and not studio_anchor.exists() and not foreign_studio_anchor.exists())
@@ -515,6 +526,22 @@ def exercise_packages(root, port, opener, req, ensure):
             ensure(f'{section} teaser draft rejects bad CSRF without mutation',
                    code == 403 and public_teaser_state(section) == pristine)
             if section == 'galleries':
+                invalid_section = dict(fields); invalid_section['section'] = 'home'
+                code, _ = req('/admin/public-teasers', invalid_section)
+                ensure('Public teaser mutation refuses a non-editor section without mutation',
+                       code == 422 and public_teaser_state(section) == pristine)
+                bad_return = dict(fields)
+                bad_return.update({'return_context': 'https://attacker.example/next',
+                                   'theme_id': 'midnight-luxury'})
+                code, _ = req('/admin/public-teasers', bad_return)
+                ensure('Public teaser mutation refuses an arbitrary return context without mutation',
+                       code == 422 and public_teaser_state(section) == pristine)
+                bad_theme_return = dict(fields)
+                bad_theme_return.update({'return_context': 'theme-studio',
+                                         'theme_id': '../admin'})
+                code, _ = req('/admin/public-teasers', bad_theme_return)
+                ensure('Public teaser mutation refuses a path-bearing Studio theme target without mutation',
+                       code == 422 and public_teaser_state(section) == pristine)
                 overflow = dict(fields); overflow['asset_id[0]'] = '9999999999999999999'
                 code, _ = req('/admin/public-teasers', overflow)
                 ensure('Overflowing public teaser asset identity is refused before integer coercion',
@@ -657,6 +684,23 @@ def exercise_packages(root, port, opener, req, ensure):
             def redirect_request(self, request, fp, code, msg, headers, new_url):
                 return None
         anonymous = urllib.request.build_opener(NoRedirect())
+        anonymous_teaser_before = public_teaser_state('galleries')
+        anonymous_teaser_request = urllib.request.Request(
+            f'http://127.0.0.1:{port}/admin/public-teasers',
+            data=urllib.parse.urlencode({
+                'csrf': csrf, 'action': 'publish', 'section': 'galleries',
+                'revision': str(anonymous_teaser_before['revision']),
+                'confirmation': 'PUBLISH PUBLIC TEASERS'}).encode(), method='POST')
+        try:
+            anonymous_teaser_response = anonymous.open(anonymous_teaser_request, timeout=12)
+        except urllib.error.HTTPError as error:
+            anonymous_teaser_response = error
+        with anonymous_teaser_response:
+            anonymous_teaser_code = anonymous_teaser_response.status
+            anonymous_teaser_response.read()
+        ensure('Anonymous public teaser mutation is refused before state access',
+               anonymous_teaser_code in (302, 303, 401, 403)
+               and public_teaser_state('galleries') == anonymous_teaser_before)
         code, _ = upload({'csrf': csrf, 'action': 'install'}, base, anonymous)
         ensure('Anonymous signed upload refused without writing package', code in (302, 303, 401, 403) and not installed.exists())
         code, _ = upload({'csrf': 'wrong', 'action': 'install'}, base)
@@ -1644,6 +1688,12 @@ def exercise_packages(root, port, opener, req, ensure):
                                       'cookies': studio_cookies, 'mode': 'theme-shell-preview',
                                       'theme': theme_id, 'family': family}),
                     text=True, cwd=root, timeout=120, check=True)
+                subprocess.run(
+                    ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
+                    input=json.dumps({'origin': f'http://127.0.0.1:{port}',
+                                      'cookies': studio_cookies, 'mode': 'theme-teaser-editor',
+                                      'theme': theme_id, 'family': family}),
+                    text=True, cwd=root, timeout=120, check=True)
             code, _ = req('/admin/packages', {'csrf': csrf, 'type': 'theme', 'id': theme_id,
                                               'action': 'enable'})
             ensure(f'{theme_id} selects through the guarded administrator action', code == 303)
@@ -1934,6 +1984,128 @@ def exercise_packages(root, port, opener, req, ensure):
                 'body': 'Installed private-theme draft isolation fixture.',
                 'status': 'draft', 'show_in_menu': '0', 'nav_position': '50'})
             ensure('Slot-studio mutation proof restores Videos to a private draft', code == 303)
+
+        updates_page_id = inner_page_ids['updates']
+        code, updates_form = req('/admin/page?id=' + updates_page_id)
+        updates_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', updates_form)
+        ensure('Contextual teaser proof reloads the exact persisted Updates page',
+               code == 200 and updates_revision is not None)
+        code, _ = req('/admin/page?id=' + updates_page_id, {
+            'csrf': csrf, 'revision': updates_revision.group(1),
+            'slug': 'updates', 'title': 'Updates',
+            'body': 'Installed contextual public teaser acceptance fixture.',
+            'status': 'published', 'show_in_menu': '0', 'nav_position': '60'})
+        ensure('Contextual teaser proof publishes the owning core route first', code == 303)
+        teaser_studio_path = ('/admin/design/theme-slots?theme=midnight-luxury'
+                              '&page=updates&core_editor=public-teasers')
+        code, contextual_studio = req(teaser_studio_path)
+        ensure('Installed Studio exposes the core-owned Updates teaser inspector without framing admin UI',
+               code == 200 and 'data-core-editor-panel="public-teasers"' in contextual_studio
+               and 'data-core-editor-section="updates"' in contextual_studio
+               and 'data-select-core-editor="public-teasers"' in contextual_studio
+               and 'name="return_context" value="theme-studio"' in contextual_studio
+               and 'name="theme_id" value="midnight-luxury"' in contextual_studio
+               and '<iframe src="/admin/public-teasers' not in contextual_studio)
+        code, teaser_canvas_before = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=updates')
+        public_code, teaser_public_before = req('/p/updates')
+        teaser_before = public_teaser_state('updates')
+        ensure('Contextual teaser proof captures the current explicit public snapshot',
+               code == 200 and public_code == 200
+               and 'New public preview' in teaser_canvas_before
+               and 'New public preview' in teaser_public_before
+               and teaser_before['published_revision'] is not None)
+
+        contextual_fields = {
+            'csrf': csrf, 'action': 'save', 'section': 'updates',
+            'revision': str(teaser_before['revision']), 'return_context': 'theme-studio',
+            'theme_id': 'midnight-luxury'}
+        for index in range(8):
+            contextual_fields[f'title[{index}]'] = 'Featured public preview' if index == 0 else ''
+            contextual_fields[f'summary[{index}]'] = ('A public preview selected by the site owner.'
+                                                       if index == 0 else '')
+            contextual_fields[f'asset_id[{index}]'] = ''
+        code, location, _ = post_with_location('/admin/public-teasers', contextual_fields)
+        saved_contextual = public_teaser_state('updates')
+        ensure('Contextual Studio save returns by exact same-origin 303 and changes only the private teaser draft',
+               code == 303
+               and location == ('/admin/design/theme-slots?theme=midnight-luxury&page=updates'
+                                 '&core_editor=public-teasers&teaser_result=draft'
+                                 '#theme-studio-core-editor')
+               and saved_contextual['revision'] == teaser_before['revision'] + 1
+               and saved_contextual['published_revision'] == teaser_before['published_revision']
+               and saved_contextual['published_json'] == teaser_before['published_json'])
+        code, teaser_canvas_draft = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=updates')
+        public_code, teaser_public_draft = req('/p/updates')
+        ensure('Private contextual teaser save leaves installed canvas and public route byte-identical',
+               code == 200 and public_code == 200
+               and teaser_canvas_draft == teaser_canvas_before
+               and teaser_public_draft == teaser_public_before)
+        code, _, _ = post_with_location('/admin/public-teasers', contextual_fields)
+        ensure('Contextual Studio stale revision is refused without changing draft or publication',
+               code == 422 and public_teaser_state('updates') == saved_contextual)
+
+        code, location, _ = post_with_location('/admin/public-teasers', {
+            'csrf': csrf, 'action': 'publish', 'section': 'updates',
+            'revision': str(saved_contextual['revision']),
+            'confirmation': 'PUBLISH PUBLIC TEASERS', 'return_context': 'theme-studio',
+            'theme_id': 'midnight-luxury'})
+        published_contextual = public_teaser_state('updates')
+        ensure('Explicit contextual publication returns exactly to Studio and advances the public snapshot',
+               code == 303
+               and location == ('/admin/design/theme-slots?theme=midnight-luxury&page=updates'
+                                 '&core_editor=public-teasers&teaser_result=published'
+                                 '#theme-studio-core-editor')
+               and published_contextual['published_revision'] == published_contextual['revision']
+               and published_contextual['published_json'] == saved_contextual['draft_json'])
+        code, teaser_canvas_published = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=updates')
+        public_code, teaser_public_published = req('/p/updates')
+        ensure('Explicit teaser publication propagates to both installed Studio canvas and public route',
+               code == 200 and public_code == 200
+               and teaser_canvas_published != teaser_canvas_before
+               and teaser_public_published != teaser_public_before
+               and 'Featured public preview' in teaser_canvas_published
+               and 'Featured public preview' in teaser_public_published)
+        code, returned_studio = req(location)
+        ensure('Post-publication Studio return reselects the inspector and reports the explicit outcome',
+               code == 200 and 'data-initial-core-editor="public-teasers"' in returned_studio
+               and 'Public teaser snapshot published.' in returned_studio)
+
+        code, location, _ = post_with_location('/admin/public-teasers', {
+            'csrf': csrf, 'action': 'unpublish', 'section': 'updates',
+            'published_revision': str(published_contextual['published_revision']),
+            'confirmation': 'UNPUBLISH PUBLIC TEASERS', 'return_context': 'theme-studio',
+            'theme_id': 'midnight-luxury'})
+        unpublished_contextual = public_teaser_state('updates')
+        ensure('Explicit contextual unpublish retains the draft and removes only the public snapshot',
+               code == 303
+               and location == ('/admin/design/theme-slots?theme=midnight-luxury&page=updates'
+                                 '&core_editor=public-teasers&teaser_result=unpublished'
+                                 '#theme-studio-core-editor')
+               and unpublished_contextual['draft_json'] == saved_contextual['draft_json']
+               and unpublished_contextual['published_revision'] is None
+               and unpublished_contextual['published_json'] is None)
+        code, teaser_canvas_unpublished = req(
+            '/admin/design/theme-slots/canvas?theme=midnight-luxury&page=updates')
+        public_code, teaser_public_unpublished = req('/p/updates')
+        ensure('Explicit teaser unpublish propagates the truthful empty state to canvas and public route',
+               code == 200 and public_code == 200
+               and 'data-public-teaser-empty' in teaser_canvas_unpublished
+               and 'data-public-teaser-empty' in teaser_public_unpublished
+               and 'Featured public preview' not in teaser_canvas_unpublished
+               and 'Featured public preview' not in teaser_public_unpublished)
+        code, updates_form = req('/admin/page?id=' + updates_page_id)
+        updates_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', updates_form)
+        ensure('Contextual teaser proof reloads Updates after public acceptance',
+               code == 200 and updates_revision is not None)
+        code, _ = req('/admin/page?id=' + updates_page_id, {
+            'csrf': csrf, 'revision': updates_revision.group(1),
+            'slug': 'updates', 'title': 'Updates',
+            'body': 'Installed contextual public teaser acceptance fixture.',
+            'status': 'draft', 'show_in_menu': '0', 'nav_position': '60'})
+        ensure('Contextual teaser proof restores Updates to a private draft', code == 303)
 
         code, wizard_baseline = req(studio_path)
         wizard_baseline_match = re.search(r'name="revision" value="([1-9][0-9]*)"', wizard_baseline)

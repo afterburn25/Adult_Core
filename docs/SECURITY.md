@@ -1,3 +1,9 @@
+## Contextual Public Teaser inspector boundary — 2026-12-05
+
+The authenticated Studio may display the existing Public Teaser form fragment only for the closed Galleries, Videos and Updates sections. Rendering adds no authority: POST remains on `/admin/public-teasers` with manager authorization, CSRF, optimistic revisions, fixed vocabulary, approved exact-byte image binding and typed publication/removal. The contextual return accepts only one enum and strict stable theme ID, then constructs a same-origin route from the validated section; no URL or referrer is trusted. Private drafts cannot enter public/canvas rendering, which reads only the explicit snapshot. Admin routes remain unframed and package CSS, artwork, blueprints and m40 cannot control the inspector. Real-host and independent-security acceptance remain open.
+
+---
+
 ## Public Professional Theme rendering boundary — 2026-12-05
 
 The public theme scene is server-owned markup over a freshly verified selected blueprint and, optionally, an immutable published customization snapshot. Package assets must resolve through the exact signed role's non-demo public logical catalog. Local cutouts use `/theme-public-asset/<role>/<id>` and are served only while the active theme, exact published role assignment and current `public_ok` row all agree; the existing filename/MIME/size/metadata checks still apply. Dynamic CSS contains only normalized bounded numbers, while visual effect enums map to fixed core presets. Sign-in and authenticated member shells never consume this renderer or publisher CSS.

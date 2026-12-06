@@ -6,6 +6,14 @@ Focused regressions cover wrong-theme and released-guard misuse, stale preverifi
 
 ---
 
+## Contextual Public Teaser Studio handoff — 2026-12-05
+
+This increment extracts the existing Public Teaser forms into a reusable core-owned fragment and renders it in the Professional Theme Studio only for Galleries, Videos and Updates. The selected core component opens the inspector client-side; without JavaScript it links to `/admin/public-teasers?section=...`. All mutations remain on that route with its existing manager, CSRF, m44 optimistic revision, fixed-vocabulary/image and typed publish/remove authority. The only contextual return is the exact validated theme/section Studio 303; arbitrary URLs/referrers are absent.
+
+Focused PHP proves the closed contract and role refusal. Disposable installed HTTP covers anonymous/CSRF/stale/invalid-section/invalid-return refusal, exact redirects, draft byte-isolation and publish/unpublish propagation. The existing Chromium runner now visits all three sections at 1440/390 for all six themes and emits one contextual Galleries inspector screenshot per theme/viewport. Run `php tests/public_teaser_tests.php`, `php tests/theme_slot_studio_tests.php`, syntax/distribution checks, then the disposable MySQL/MariaDB installed suite. Hosted exact-head acceptance, independent review, real hosting, accessibility/security and beta.12 packaging remain open; no gate is closed.
+
+---
+
 ## Design Studio shared-shell preview handoff — 2026-12-05
 
 The installed theme-slot Studio page picker now includes `signin` and `global_footer` as authenticated read-only canvases. The Sign In preview is fixed core markup with inert disabled controls and no form, credential names, secrets, package CSS, package art, cutouts or customization state. The Global footer preview loads the existing private `GlobalVisualLayouts::load('footer')` draft and exposes only its exact referenced Design Studio IDs through the existing manager-only private/no-store asset route. Both canvases are same-origin, no-store and sandboxed without scripts/forms; their layer entries link to the existing owning editors and cannot mutate m40.

@@ -1,3 +1,12 @@
+## Unreleased — contextual Public Teaser Studio inspector
+
+- Reused the existing Public Teaser form and m44 service inside the Professional Theme Studio for Galleries, Videos and Updates; no teaser state was added to theme customization or signed package grammar.
+- Added closed same-origin Studio return navigation while retaining manager authorization, CSRF, optimistic revisions and exact typed publish/unpublish on `/admin/public-teasers`.
+- Added core-component selection, no-JavaScript owning-editor fallback, draft-isolation and explicit publication/removal propagation coverage plus all-six desktop/mobile Chromium screenshots.
+- Kept admin framing/CSP boundaries and package artwork/CSS authority unchanged. Real hosting, accessibility/security review, beta.12 packaging and all gates remain open.
+
+---
+
 ## Unreleased — reserved Professional Theme publisher identities
 
 - Reserved the six release-bound Professional Theme IDs to the exact `adult-core-studio` publisher identity across install, listing, activation, runtime/preview generation, update and rollback.

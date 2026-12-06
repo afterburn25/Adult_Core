@@ -1,3 +1,9 @@
+## Current contextual Public Teaser Studio boundary — 2026-12-05
+
+The authenticated Professional Theme Studio may render the existing core-owned Public Teaser editor fragment in its right inspector only for Galleries, Videos and Updates. Preserve `PublicTeasers` as the sole draft/publication authority and `POST /admin/public-teasers` as the sole mutation route, including manager authorization, CSRF, optimistic revisions and exact typed publish/unpublish. Studio return navigation is the closed `return_context=theme-studio` contract with a validated stable theme ID and section; never accept a URL or referrer. Draft saves must not change the public site or canvas; canvas changes only after explicit publication/removal. Keep package CSS/artwork/blueprints and m40 outside the inspector, keep admin routes unframed, and retain the full owning editor as the no-JavaScript fallback. Installed screenshots and CI are not real-host, accessibility, independent-security, packaging or gate acceptance; all ten gates remain open.
+
+---
+
 ## Current Professional Theme publisher-ownership boundary — 2026-12-05
 
 The six release-bound `ProfessionalThemeCatalog` IDs are reserved to the exact `adult-core-studio` publisher name at install, package listing, activation, preview/runtime generation, update and rollback. Unknown theme IDs remain available to independently trusted publishers. A legacy mismatched reserved-ID package must fail closed from runtime and customization without automatic deletion or migration; preserve explicit disable, archive, removal and interrupted-transition recovery so an operator can remediate it. Keep this product ownership rule outside generic `PackageVerifier` and installed-manifest integrity authority. The publisher-name pin does not provision or replace a trust anchor, authorize commercial artwork, create a production signature or close a release gate.

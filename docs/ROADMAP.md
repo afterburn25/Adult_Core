@@ -1,3 +1,9 @@
+## Contextual Public Teaser Studio editing — implemented locally, acceptance open
+
+The installed Professional Theme Studio now opens the existing Public Teaser forms contextually for Galleries, Videos and Updates. It adds no schema or persistence: m44 remains authoritative, mutations stay on the manager/CSRF/revision/typed-confirmation `/admin/public-teasers` route, and only a validated theme/section pair can return by same-origin 303. Draft saves leave canvas/public output unchanged; publish/remove propagates the explicit snapshot. All-six desktop/mobile installed evidence is wired, while hosted exact-head qualification, independent review, accessibility/security acceptance, real Lite/Pro hosting and beta.12 packaging remain required. All ten gates remain open.
+
+---
+
 ## Atomic Professional Theme lifecycle — implementation complete, hosted acceptance open
 
 All theme package transitions and private customization writes now use the same package-lock to theme-mutex order. Install/reinstall validates the signed target blueprint, including the empty CSS-only contract, against every retained m40 draft, publication snapshot and history record before publishing files or registry state. Compatible removal/reinstall retains those rows unchanged; stale-generation Studio writes and incompatible reinstall fail closed. Ephemeral CI covers all six exact source packs on Lite and Pro through update, rollback, removal and reinstall.

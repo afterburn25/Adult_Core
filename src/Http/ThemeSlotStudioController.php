@@ -95,7 +95,7 @@ final class ThemeSlotStudioController
             if ($method==='POST') {
                 $this->mutate($pdo,$store,$edition,$capabilities);return;
             }
-            $this->page($pdo,$store,$edition,$capabilities);
+            $this->page($pdo,$store,$edition,$capabilities,$admin);
         } catch (Throwable $error) {
             $message=($error instanceof RuntimeException&&!($error instanceof \PDOException))
                 ?$error->getMessage():'The private theme-slot editor is temporarily unavailable.';
@@ -637,7 +637,8 @@ final class ThemeSlotStudioController
     }
 
     /** @param list<string> $capabilities */
-    private function page(PDO $pdo,PackageStore $store,string $edition,array $capabilities):void
+    /** @param list<string> $capabilities @param array{id:int,email:string,role:string} $admin */
+    private function page(PDO $pdo,PackageStore $store,string $edition,array $capabilities,array $admin):void
     {
         $pageId=self::studioCanvasPage($_GET['page']??null);
         $themes=[];
@@ -683,7 +684,18 @@ final class ThemeSlotStudioController
         if ($notice!=='') $html.='<p role="status">'.self::e($notice).'</p>';
         $onboarding=($_GET['onboarding']??null)==='creator-images';
         $preview=($_GET['preview_cutouts']??null)==='without'?'without':'with';
-        $html.=$this->editor($pdo,$selected['id'],$selected['name'],$selected['blueprint'],$customization,$state,$onboarding,$preview,$pageId);
+        $teaserFragment='';$openCoreEditor=false;
+        if(in_array($pageId,PublicTeasers::SECTIONS,true)&&PublicTeaserSchema::installed($pdo)){
+            $teaserState=(new PublicTeasers($this->root,$pdo))->state((int)$admin['id'],$pageId);
+            $teaserResult=$_GET['teaser_result']??null;
+            if(!is_string($teaserResult)||!in_array($teaserResult,['draft','published','unpublished'],true))$teaserResult=null;
+            $teaserFragment=(new PublicTeaserController($this->root))->editorFragment(
+                $teaserState,true,['kind'=>'theme-studio','theme_id'=>$selected['id']],$teaserResult,
+            );
+            $openCoreEditor=($_GET['core_editor']??null)==='public-teasers';
+        }
+        $html.=$this->editor($pdo,$selected['id'],$selected['name'],$selected['blueprint'],$customization,$state,
+            $onboarding,$preview,$pageId,$teaserFragment,$openCoreEditor);
         $this->render(200,'Theme image slots',$html);
     }
 
@@ -712,7 +724,8 @@ final class ThemeSlotStudioController
     }
 
     /** @param array<string,mixed> $blueprint @param array<string,mixed> $customization @param array<string,mixed> $state */
-    private function editor(PDO $pdo,string $themeId,string $name,array $blueprint,array $customization,array $state,bool $onboarding,string $previewMode,string $pageId):string
+    private function editor(PDO $pdo,string $themeId,string $name,array $blueprint,array $customization,array $state,
+                            bool $onboarding,string $previewMode,string $pageId,string $teaserFragment='',bool $openCoreEditor=false):string
     {
         $slots=$this->slotMap($blueprint);$designs=new DesignRepository($pdo);$assets=$designs->assets();
         $listed=array_fill_keys(array_map(static fn(array $asset):int=>(int)$asset['id'],$assets),true);
@@ -751,7 +764,9 @@ final class ThemeSlotStudioController
         $demoNotice=$hasDemoInventory
             ?'<p class="theme-demo-preview-notice" data-demo-preview-notice'.($demoVisible?'':' hidden').'><strong>Preview-only demo;</strong> no creator image is assigned to these demo layers, and demo artwork is never published automatically.</p>':'';
         $html=$onboarding?$this->onboarding($themeId,$blueprint,$customization):'';
-        $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'">'
+        $html.='<div class="theme-slot-workspace'.($hidden?' hide-creator-cutouts':'').'" data-theme-slot-editor data-initial-cutouts="'.($hidden?'without':'with').'"'
+            .($teaserFragment!==''?' data-core-editor-section="'.self::e($pageId).'"':'')
+            .($openCoreEditor?' data-initial-core-editor="public-teasers"':'').'>'
             .'<header class="panel theme-studio-topbar"><div><span class="eyebrow">SIGNED THEME / PRIVATE DRAFT</span><h2>'.self::e($name).'</h2><small>'.self::e($pageLabels[$pageId]).' canvas · revision '.(int)$state['revision'].'</small></div>'
             .'<form method="get" action="/admin/design/theme-slots" class="theme-studio-page-picker"><input type="hidden" name="theme" value="'.self::e($themeId).'"><label for="theme-studio-page">Current page</label><select id="theme-studio-page" name="page" data-studio-page-picker>'
             .implode('',array_map(static fn(string $id,string $label):string=>'<option value="'.self::e($id).'"'.($id===$pageId?' selected':'').'>'.self::e($label).'</option>',array_keys($pageLabels),$pageLabels))
@@ -764,7 +779,7 @@ final class ThemeSlotStudioController
             .'<a class="button-secondary" href="#theme-draft-history">History</a><a class="button-secondary" href="#theme-studio-help">Help</a><a class="button-secondary" href="/admin/design">Exit editor</a>'
             .'<button class="install-button" type="submit" form="theme-slot-form">Save draft</button><a class="button-secondary" href="#theme-customization-publication">Publish…</a></div></header>'
             .'<aside class="panel theme-studio-left" aria-label="Design Studio structure"><nav class="theme-studio-tabs" aria-label="Design Studio panels"><a href="/admin/pages">Pages</a><a href="/admin/design#visual-layout">Sections</a><button type="button" class="is-current" data-studio-panel="layers" aria-pressed="true">Layers</button><button type="button" data-studio-panel="images" aria-pressed="false">Images</button><a href="/admin/packages">Themes</a><a href="/admin/design#visual-layout">Templates</a></nav>'
-            .'<section data-studio-panel-content="layers"><h3>Page layers</h3><p>Core components are read-only here. Select a declared image child to edit its canonical theme slot.</p><ol class="theme-page-layer-tree" data-layer-panel>'.$this->componentLayers($blueprint,$pageId).'</ol></section>'
+            .'<section data-studio-panel-content="layers"><h3>Page layers</h3><p>Core components keep their existing publication authority. Select an available teaser component for contextual editing, or a declared image child for its canonical theme slot.</p><ol class="theme-page-layer-tree" data-layer-panel>'.$this->componentLayers($blueprint,$pageId,$teaserFragment!=='').'</ol></section>'
             .'<section data-studio-panel-content="images" hidden><h3>Image slots</h3><p>Background artwork and replaceable creator images stay independent.</p><div data-slot-inventory></div></section></aside>'
             .'<section class="panel theme-slot-main">'
             .'<div class="theme-slot-heading"><div><span class="eyebrow">LIVE PRIVATE PAGE CANVAS</span><h3>'.self::e($pageLabels[$pageId]).'</h3><p>The real core-owned page composition is read-only except for declared background and creator image slots. Click an image in the page, drag its handles, or use the inspector. Changes remain private until saved.</p>'.$demoNotice.'</div></div>'
@@ -796,7 +811,8 @@ final class ThemeSlotStudioController
         }
         $html.='</div></details><p role="status" aria-live="polite" data-slot-status>Changes are private until saved. Publication uses only the last saved draft.</p>'
             .'<button class="install-button theme-studio-fallback-save" type="submit">Save private theme draft</button></form></section>'
-            .'<aside class="panel theme-studio-properties" aria-label="Selected layer properties"><p class="eyebrow">SELECTED LAYER</p><h2 data-inspector-title>Choose a layer</h2><p data-inspector-help>Select a layer in the canvas or Layers panel. Creator Cutout means an image layered over the signed environment; replacing it never changes the background.</p>'
+            .'<aside class="panel theme-studio-properties" aria-label="Selected layer properties">'
+            .'<div data-layer-inspector'.($openCoreEditor?' hidden':'').'><p class="eyebrow">SELECTED LAYER</p><h2 data-inspector-title>Choose a layer</h2><p data-inspector-help>Select a layer in the canvas or Layers panel. Creator Cutout means an image layered over the signed environment; replacing it never changes the background.</p>'
             .'<div class="theme-studio-quick-actions" data-inspector-actions><button type="button" class="button-secondary" data-inspector-action="replace">Replace image</button><button type="button" class="button-secondary" data-inspector-action="duplicate">Duplicate</button><button type="button" class="button-secondary" data-inspector-action="visibility">Hide</button><button type="button" class="button-secondary" data-inspector-action="delete">Delete</button><button type="button" class="button-secondary" data-inspector-action="forward">Bring forward</button><button type="button" class="button-secondary" data-inspector-action="backward">Send backward</button></div>'
             .'<fieldset class="theme-studio-inspector-grid" data-inspector-controls disabled><legend>Device placement</legend>'
             .$this->inspectorNumber('x','studio-inspector-x','Horizontal X',0,-100,200)
@@ -810,7 +826,9 @@ final class ThemeSlotStudioController
             .$this->inspectorNumber('contrast','studio-inspector-contrast','Contrast %',100,0,200)
             .'<label>Shadow<select id="studio-inspector-shadow" data-inspector-field="shadow"><option value="none">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select></label><label>Glow<select id="studio-inspector-glow" data-inspector-field="glow"><option value="none">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select></label><label>Edge outline<select id="studio-inspector-outline" data-inspector-field="outline"><option value="none">None</option><option value="light">Light</option><option value="dark">Dark</option><option value="accent">Accent</option></select></label><label>Soft fade<select id="studio-inspector-soft-fade" data-inspector-field="soft_fade"><option value="none">None</option><option value="soft">Soft</option><option value="strong">Strong</option></select></label></fieldset>'
             .'<section class="theme-studio-replace" id="theme-studio-replace"><h3>Replace Creator Images</h3><p>Upload a transparent PNG/WebP into the selected creator slot. Position and styling are preserved by default.</p>'
-            .$this->uploadForm($themeId,$slots,$csrf,$pageId).'</section><section id="theme-studio-help"><h3>Editing help</h3><p><strong>Creator Cutout:</strong> the replaceable creator image above the environment. <strong>Hero Background:</strong> signed scene artwork that remains when a cutout is removed.</p></section></aside></div>';
+            .$this->uploadForm($themeId,$slots,$csrf,$pageId).'</section><section id="theme-studio-help"><h3>Editing help</h3><p><strong>Creator Cutout:</strong> the replaceable creator image above the environment. <strong>Hero Background:</strong> signed scene artwork that remains when a cutout is removed.</p></section></div>'
+            .($teaserFragment!==''?'<section id="theme-studio-core-editor" data-core-editor-panel="public-teasers" data-core-editor-section="'.self::e($pageId).'"'.($openCoreEditor?'':' hidden').'>'.$teaserFragment.'</section>':'')
+            .'</aside></div>';
         $history=(new ThemeCustomizations($pdo))->history($themeId);
         $older=array_filter($history,static fn(array $item):bool=>(int)$item['revision']<(int)$state['revision']);
         $html.='<section class="panel" id="theme-draft-history"><h2>Private theme draft history</h2><p>Restoring creates a new private revision and never changes the published snapshot.</p>';
@@ -883,7 +901,7 @@ final class ThemeSlotStudioController
     }
 
     /** @param array<string,mixed> $blueprint */
-    private function componentLayers(array $blueprint,string $pageId):string
+    private function componentLayers(array $blueprint,string $pageId,bool $contextualTeasers=false):string
     {
         $pageLink=$pageId==='home'?'/admin/pages':'/admin/pages';
         $html=$this->componentLayer('Header and navigation','Core shell','/admin/design?navigation=1',[]);
@@ -900,7 +918,11 @@ final class ThemeSlotStudioController
                     'highlights'=>in_array($pageId,PublicTeasers::SECTIONS,true)?'/admin/public-teasers':'/admin/design#visual-layout',
                     default=>$pageLink,
                 };
-                $html.=$this->componentLayer(self::label($component).' · '.self::label($id),'Read-only signed v2 component',$link,$roles);
+                $contextual=$contextualTeasers&&$component==='owner-content'&&$link==='/admin/public-teasers'
+                    &&in_array($pageId,PublicTeasers::SECTIONS,true);
+                $html.=$this->componentLayer(self::label($component).' · '.self::label($id),
+                    $contextual?'Core-owned teaser component':'Read-only signed v2 component',$link,$roles,
+                    $contextual?'public-teasers':null,$contextual?$pageId:null);
             }
             $overlays=[];
             foreach (ThemePublicPresentation::v2GlobalCreatorRoles($pageId) as $role) {
@@ -913,21 +935,33 @@ final class ThemeSlotStudioController
             }
             if ($artwork!==[]) $html.=$this->componentLayer('Theme artwork layers','Signed backgrounds, overlays and transitions','#theme-studio-slots',$artwork);
         } else {
-            $roles=ThemePublicPresentation::studioPageRoles($pageId);
-            $html.=$this->componentLayer('Neutral page composition','Safe v1/core fallback',$this->componentEditorLink($pageId),$roles);
+            $roles=ThemePublicPresentation::studioPageRoles($pageId);$link=$this->componentEditorLink($pageId);
+            $contextual=$contextualTeasers&&$link==='/admin/public-teasers'
+                &&in_array($pageId,PublicTeasers::SECTIONS,true);
+            $html.=$this->componentLayer('Neutral page composition',$contextual?'Core-owned teaser component':'Safe v1/core fallback',
+                $link,$roles,$contextual?'public-teasers':null,$contextual?$pageId:null);
         }
         return $html.$this->componentLayer('Footer and safety links','Core shell','/admin/design?layout_region=footer#visual-layout',[]);
     }
 
     /** @param list<string> $roles */
-    private function componentLayer(string $label,string $kind,string $link,array $roles):string
+    private function componentLayer(string $label,string $kind,string $link,array $roles,
+                                    ?string $editorKind=null,?string $editorSection=null):string
     {
         $children='';
         foreach ($roles as $role) {
             if (ThemePackageBlueprint::slotDefinition($role)===null) continue;
             $children.='<li class="theme-page-layer-slot"><strong>'.self::e(self::label($role)).'</strong><ol data-component-slot-list data-layer-role="'.self::e($role).'"></ol></li>';
         }
-        return '<li class="theme-page-layer-component" data-core-component-node><div><strong>'.self::e($label).'</strong><span>'.self::e($kind).'</span><a href="'.self::e($link).'">Open owning editor</a></div>'.($children===''?'':'<ol>'.$children.'</ol>').'</li>';
+        $actions='<a href="'.self::e($link).'">Open owning editor</a>';
+        $attributes='';
+        if($editorKind==='public-teasers'&&is_string($editorSection)
+            &&in_array($editorSection,PublicTeasers::SECTIONS,true)){
+            $attributes=' data-core-editor-node="public-teasers" data-core-editor-section="'.self::e($editorSection).'"';
+            $actions='<button type="button" class="theme-core-editor-select" data-select-core-editor="public-teasers" data-core-editor-section="'.self::e($editorSection).'" aria-pressed="false">Edit in inspector</button>'
+                .'<a href="'.self::e($link).'?section='.rawurlencode($editorSection).'">Open full editor</a>';
+        }
+        return '<li class="theme-page-layer-component" data-core-component-node'.$attributes.'><div><strong>'.self::e($label).'</strong><span>'.self::e($kind).'</span>'.$actions.'</div>'.($children===''?'':'<ol>'.$children.'</ol>').'</li>';
     }
 
     private function componentEditorLink(string $pageId):string

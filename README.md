@@ -1,3 +1,11 @@
+## Contextual Public Teaser editing in Design Studio — beta.12 development
+
+Galleries, Videos and Updates now expose their existing core-owned Public Teaser forms in the Professional Theme Studio inspector. The Studio loads only the signed-in manager's existing m44 state and submits every save, publish and remove action to the unchanged `/admin/public-teasers` authority. Private draft saves leave the public route and Studio canvas byte-identical; explicit typed publication or removal updates the canvas on the returned page. Return navigation is limited to the validated theme/section Studio route, and the full Public Teaser editor remains the no-JavaScript fallback. Theme packages receive no copy fields, persistence, CSS or markup authority. See [Explicit public teaser snapshots](docs/PUBLIC_TEASER_SNAPSHOTS.md) and [Design Studio](docs/DESIGN_STUDIO.md).
+
+This is installed application implementation, not real-host, accessibility, independent-security or beta.12 release acceptance. All commercial gates remain open.
+
+---
+
 ## Reserved Professional Theme publisher identities — beta.12 development
 
 The six stable Professional Theme package IDs are now accepted only from the release-bound `adult-core-studio` publisher identity. The check applies before installation and at listing, activation, preview/runtime generation, update and rollback. It is additional to the independently provisioned publisher public-key allowlist; it does not embed or create a signing key. Third-party publishers remain supported under their own non-reserved theme IDs.
