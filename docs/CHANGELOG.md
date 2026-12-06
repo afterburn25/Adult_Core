@@ -1,7 +1,7 @@
 ## Unreleased — 1.0.0-beta.12 private staging identity
 
 - Added closed core-rendered page specialization for all six Professional Themes: collection grids, public video feature/collection shells, biography/social, update journals, published-name membership comparison and support/contact blocks.
-- Advanced the unsigned source packs to `1.4.0` with distinct allowlisted arrangements while retaining exact artwork/provenance bytes, demo-cutout `public_default=false`, existing publication authorities and no package code/URL/copy authority.
+- Advanced the unsigned source packs to `1.4.0` with distinct allowlisted arrangements while retaining exact runtime-artwork bytes, adding separately bound preview provenance, keeping demo-cutout `public_default=false`, and granting no package code/URL/copy authority.
 - Added focused all-six render/rejection coverage and updated installed responsive browser acceptance; no production signature, rights approval, real-host acceptance, beta.12 package or gate closure is claimed.
 - Added four exact signed-preview candidates to each Professional Theme v1.4.0 source pack: desktop, tablet, mobile and backgrounds-only WebP bitmaps derived solely from retained repository art and non-explicit demo cutouts.
 - Bound all 24 preview files to catalog digests, deterministic package descriptors and explicit `repository_composite` provenance while retaining `publisher_review_required` and `commercial_approval=false`.

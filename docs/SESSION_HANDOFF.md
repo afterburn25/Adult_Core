@@ -2,7 +2,7 @@
 
 Branch `feat/beta12-page-specialization` advances all six unsigned source packs to `1.4.0`. The closed Blueprint v2 vocabulary now includes Gallery collections, featured/video collection shells, Biography/Social, Update journal, Membership comparison and Support/contact. Layout rendering reuses only m45 Public Catalog, m44 Public Teaser, published tier-name, validated published external-navigation and escaped CMS authorities. No private-media/player URL, price, entitlement or package-controlled markup/code path was added.
 
-Run `php tests/theme_page_specialization_tests.php` plus the Blueprint, public presentation, catalog, teaser, membership and Studio suites, then the hosted installed HTTP/Chromium matrix. Source artwork and provenance bytes are unchanged; production signing, rights approval, real hosting, accessibility/security review, beta.12 packaging and every gate remain open.
+Run `php tests/theme_page_specialization_tests.php` plus the Blueprint, public presentation, catalog, teaser, membership and Studio suites, then the hosted installed HTTP/Chromium matrix. Runtime artwork bytes are unchanged while the four review variants add exact preview provenance; production signing, rights approval, real hosting, accessibility/security review, beta.12 packaging and every gate remain open.
 
 ## Professional Theme v1.4.0 preview-package handoff — 2026-12-06
 
