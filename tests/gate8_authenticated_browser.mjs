@@ -663,6 +663,41 @@ try {
                 })()`);
                 check(contextualBackground.ok&&contextualBackground.cutoutAfter===contextualBackground.cutoutBefore,
                     'Contextual background source editor preserves cutouts and participates in undo/redo '+JSON.stringify(contextualBackground));
+                const sameKindPackageHistory=await evaluate(`(()=>{
+                    const card=document.querySelector('[data-slot-role="gallery_preview_backgrounds"][data-slot-index="0"]');
+                    const select=card&&document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]');
+                    if(!card||!select)return {ok:false,reason:'missing signed list background'};
+                    select.click();
+                    const inspector=document.querySelector('[data-inspector-package-asset]');
+                    const canonical=card.querySelector('[data-package-asset]');
+                    const source=card.querySelector('[data-source-kind]');
+                    if(!inspector||!canonical||!source||inspector.options.length<3){
+                        return {ok:false,reason:'fixture does not expose two declared signed package images',
+                            optionCount:inspector?.options.length||0};
+                    }
+                    const first=inspector.options[1].value;const second=inspector.options[2].value;
+                    inspector.value=first;inspector.dispatchEvent(new Event('change',{bubbles:true}));
+                    const assignedA=source.value==='package'&&canonical.value===first;
+                    inspector.value=second;inspector.dispatchEvent(new Event('change',{bubbles:true}));
+                    const assignedB=source.value==='package'&&canonical.value===second;
+                    document.querySelector('[data-slot-undo]').click();
+                    const current=()=>document.querySelector('[data-slot-role="gallery_preview_backgrounds"][data-slot-index="0"]');
+                    const undone=current().querySelector('[data-source-kind]').value==='package'
+                        &&current().querySelector('[data-package-asset]').value===first
+                        &&document.querySelector('[data-inspector-package-asset]').value===first;
+                    document.querySelector('[data-slot-redo]').click();
+                    const redone=current().querySelector('[data-source-kind]').value==='package'
+                        &&current().querySelector('[data-package-asset]').value===second
+                        &&document.querySelector('[data-inspector-package-asset]').value===second;
+                    document.querySelector('[data-slot-undo]').click();
+                    const restored=current().querySelector('[data-source-kind]').value==='package'
+                        &&current().querySelector('[data-package-asset]').value===first;
+                    return {ok:assignedA&&assignedB&&undone&&redone&&restored,
+                        assignedA,assignedB,undone,redone,restored,first,second};
+                })()`);
+                check(sameKindPackageHistory.ok,
+                    'Installed package artwork A to B records the exact prior selection for undo and redo '
+                        +JSON.stringify(sameKindPackageHistory));
                 const fallbackSetup=await evaluate(`(()=>{
                     const card=document.querySelector('[data-slot-role="hero_background"]');
                     const source=card?.querySelector('[data-source-kind]');const frame=document.querySelector('[data-theme-page-canvas]');

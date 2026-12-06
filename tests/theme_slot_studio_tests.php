@@ -246,6 +246,13 @@ $check(str_contains($script,'function syncBackgroundInspector')
     &&str_contains($script,'The signed theme default remains visible and no bytes were deleted.')
     &&str_contains($script,'Creator cutouts and overlays were preserved.'),
     'contextual background changes reuse canonical controls and communicate non-deletion and layer isolation');
+$backgroundSourceFunction=strpos($script,'function useBackgroundSource');
+$backgroundSourceSnapshot=$backgroundSourceFunction===false?false:strpos($script,'var before = snapshot();',$backgroundSourceFunction);
+$backgroundPackageMutation=$backgroundSourceFunction===false?false:strpos($script,'target.value = chosen;',$backgroundSourceFunction);
+$backgroundKindMutation=$backgroundSourceFunction===false?false:strpos($script,'source.value = kind;',$backgroundSourceFunction);
+$check($backgroundSourceSnapshot!==false&&$backgroundPackageMutation!==false&&$backgroundKindMutation!==false
+    &&$backgroundSourceSnapshot<$backgroundPackageMutation&&$backgroundSourceSnapshot<$backgroundKindMutation,
+    'contextual background history snapshots the complete canonical source before same-kind artwork mutation');
 $check(str_contains($controller,'/admin/design#design-image-upload')
     &&str_contains((string)file_get_contents($root.'/src/Http/DesignController.php'),'id="design-image-upload"'),
     'background editor links to the existing private Design Studio upload rather than creating a second upload authority');

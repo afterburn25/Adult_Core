@@ -620,16 +620,18 @@
         var source = card.querySelector('[data-source-kind]');
         var target = kind === 'package' ? card.querySelector('[data-package-asset]')
             : (kind === 'design' ? card.querySelector('[data-design-asset]') : null);
+        var chosen = '';
         if (target) {
-            var chosen = value || target.value;
+            chosen = value || target.value;
             if (!chosen && target.options.length > 1) chosen = target.options[1].value;
             if (!chosen || !Array.from(target.options).some(function (option) { return option.value === chosen; })) {
                 announce(kind === 'package' ? 'Choose declared signed artwork first.' : 'Upload and choose a Design Studio image first.');
                 return false;
             }
-            target.value = chosen;
         }
-        var before = snapshot();source.value = kind;
+        var before = snapshot();
+        if (target) target.value = chosen;
+        source.value = kind;
         refreshCard(card);refreshLayers();selectCard(card, false);
         record(before, kind === 'none'
             ? 'Background override removed. The signed theme default remains visible and no bytes were deleted.'
