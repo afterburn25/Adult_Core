@@ -12,6 +12,9 @@
 - Added a dedicated contextual Scene source inspector for Professional Theme background/environment layers, with signed-default, signed-package and existing Design Studio image choices.
 - Mirrored the existing canonical m40 controls so background source changes remain bounded, undoable private edits and preserve creator cutouts, overlays, responsive settings and all source bytes.
 - Reused the existing Design Studio upload authority and added installed HTTP/Chromium assertions without adding schema, arbitrary paths/URLs, package code or publication shortcuts.
+- Advanced the six unsigned Professional Theme sources to `1.5.0` with deliberately distinct desktop/tablet/mobile creator-cutout placement and fixed effect presets while preserving stable roles, independent background bytes and default-private demo assets.
+- Added an exact per-theme responsive geometry contract, installed Studio browser assertions and canonical creator-composition digests; unsigned candidate export refuses a six-theme set if any two full creator profiles collapse to the same signature.
+- Retained sparse m40 customer overrides, package transition compatibility, unapproved provenance, offline production signing and all ten open commercial gates.
 - Added an owner/main/exact-commit, read-only GitHub Actions export for one atomic six-theme unsigned signing-candidate set without using keys, signatures, releases or write permission.
 - Added deterministic source commit/tree and per-file candidate binding, two-build reproduction, complete checksums, private-key/signature/link refusal and explicit `signed=false`, `installable=false`, `commercial_approval=false` authority.
 - Kept the public-repository artifact non-confidential and retained external rights approval, offline publisher signing, trusted public-key distribution, real-host and independent-review requirements.

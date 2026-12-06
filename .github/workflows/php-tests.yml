@@ -60,6 +60,8 @@ jobs:
         run: php tests/theme_candidate_export_tests.php
       - name: Professional theme catalog and source-pack boundaries
         run: php tests/professional_theme_tests.php
+      - name: Distinct responsive creator composition boundaries
+        run: php tests/theme_responsive_geometry_tests.php
       - name: Signed theme asset provenance boundaries
         run: php tests/theme_asset_provenance_tests.php
       - name: Signed public professional-theme presentation boundaries

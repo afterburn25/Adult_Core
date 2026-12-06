@@ -24,7 +24,7 @@ These are **unsigned, non-installable, non-confidential** candidate inputs—not
 
 ## Professional Theme page specialization — beta.12 development
 
-All six Professional Theme source packs now use version `1.4.0` and distinct closed Blueprint v2 arrangements for Galleries, Videos, About, Updates, Membership and Contact. The new core-owned components render only the already published Public Catalog, Public Teaser, tier-name and validated external-navigation projections plus escaped CMS body copy. Featured video is a public catalog shell, never a player or private-media URL; membership renders published names without prices or entitlement claims. Packages still cannot supply HTML, code, routes, copy, prices, media URLs or arbitrary CSS.
+All six Professional Theme source packs now use version `1.5.0`, distinct closed Blueprint v2 page arrangements, and deliberately different desktop/tablet/mobile creator-cutout anchors and fixed effect presets. Stable roles, people-free environments and sparse m40 customer overrides remain unchanged. The new core-owned components render only the already published Public Catalog, Public Teaser, tier-name and validated external-navigation projections plus escaped CMS body copy. Featured video is a public catalog shell, never a player or private-media URL; membership renders published names without prices or entitlement claims. Packages still cannot supply HTML, code, routes, copy, prices, media URLs or arbitrary CSS.
 
 The source packs remain unsigned, `publisher_review_required`, `commercial_approval=false`, and demo cutouts remain `public_default=false`. This increment does not authorize artwork, create production signatures, package beta.12, prove real hosting or close a commercial gate.
 
@@ -32,7 +32,7 @@ The source packs remain unsigned, `publisher_review_required`, `commercial_appro
 
 All six unsigned publisher source packs now carry four exact local WebP review bitmaps: desktop, tablet, mobile and a people-free backgrounds-only composition. The first three use only the existing non-explicit demo cutout and approved repository environment art; every image is SHA-256-bound in signed catalog metadata and provenance, decoded during package admission and freshly rechecked before authenticated private no-store delivery. The package manager exposes direct fixed-variant review links without adding install, activation, purchase or publication authority.
 
-The packs use `1.4.0`, remain `publisher_review_required` with `commercial_approval=false`, and are exercised only with disposable test keys. Authorized publisher signing, independent artwork approval, real-host review and all commercial gates remain open.
+The packs use `1.5.0`, remain `publisher_review_required` with `commercial_approval=false`, and are exercised only with disposable test keys. Authorized publisher signing, independent artwork approval, real-host review and all commercial gates remain open.
 
 ---
 
@@ -56,7 +56,7 @@ An existing reserved-ID package from another trusted publisher is quarantined ra
 
 Theme installation, update, rollback, recovery, removal and compatible reinstall now share one package-lock-then-theme-customization-mutex order. Private Design Studio draft, restore, publication, unpublication and final creator-wizard save operations verify the exact installed signed generation only after both locks are held, then use an explicitly guarded already-held-mutex repository API. A removed theme keeps its site-local draft, publication snapshot and history; an incompatible same-ID reinstall is refused before package publication, while a compatible reinstall preserves those rows exactly.
 
-Ephemeral CI now exercises the complete `1.4.0` to `1.4.1` apply, rollback, removal and reinstall lifecycle for all six exact source packs on Lite and Pro. This does not create a production signature, approve artwork, grant premium entitlement, certify real hosting or close any commercial gate.
+Ephemeral CI now exercises the complete `1.5.0` to `1.5.1` apply, rollback, removal and reinstall lifecycle for all six exact source packs on Lite and Pro. This does not create a production signature, approve artwork, grant premium entitlement, certify real hosting or close any commercial gate.
 
 ---
 

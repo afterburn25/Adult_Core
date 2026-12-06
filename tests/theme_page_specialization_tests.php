@@ -38,7 +38,7 @@ $validatePages=static function(array $blueprint,array $manifest):void{
 foreach($matrix as $themeId=>$expected){
     $blueprint=json_decode((string)file_get_contents($root.'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
     $manifest=json_decode((string)file_get_contents($root.'/themes/'.$themeId.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
-    $check(($manifest['version']??null)==='1.4.0',$themeId.' source version advances coherently');
+    $check(($manifest['version']??null)==='1.5.0',$themeId.' source version advances coherently');
     $validatePages($blueprint,$manifest);$check(true,$themeId.' exact source blueprint passes the closed grammar');
     foreach($expected as $component=>$variant){
         $pageId=$pages[$component];$page=ThemePackageBlueprint::pagePresentation($blueprint,$pageId);

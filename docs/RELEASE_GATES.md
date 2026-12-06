@@ -1,6 +1,6 @@
 ## Gate 8 source-pack preview distribution implemented; external acceptance absent — 2026-12-06
 
-All six v1.4.0 publisher source packs now bind exact desktop, tablet, mobile and backgrounds-only WebP review images through signed catalog digests, deterministic package inventory and explicit unapproved provenance. Installed package-manager delivery remains manager-only, private/no-store and freshly signature/hash/image verified; direct viewport links do not add install, activation, entitlement or publication authority. No production publisher signature/key, commercial artwork approval, real Lite/Pro hosting, accessibility/security review, premium delivery or owner release authorization exists. Gate 8 and all ten gates remain OPEN.
+All six v1.5.0 publisher source packs now bind exact desktop, tablet, mobile and backgrounds-only WebP review images plus distinct responsive creator composition defaults through signed blueprint bytes, deterministic package inventory and explicit unapproved provenance. Installed package-manager delivery remains manager-only, private/no-store and freshly signature/hash/image verified; direct viewport links do not add install, activation, entitlement or publication authority. No production publisher signature/key, commercial artwork approval, real Lite/Pro hosting, accessibility/security review, premium delivery or owner release authorization exists. Gate 8 and all ten gates remain OPEN.
 
 ---
 

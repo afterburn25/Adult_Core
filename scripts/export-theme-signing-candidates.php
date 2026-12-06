@@ -9,6 +9,10 @@ declare(strict_types=1);
  */
 
 const THEME_CANDIDATE_SET_SCHEMA = 'adult-core-theme-signing-candidate-set-v1';
+const THEME_CANDIDATE_VERSION = '1.5.0';
+const THEME_CREATOR_ROLES = [
+    'hero_cutout_primary', 'hero_cutout_secondary', 'about_cutout', 'callout_cutout',
+];
 
 /** @return never */
 function candidateSetUsage(): never
@@ -215,6 +219,39 @@ function candidateTreeHash(array $files): string
     return hash('sha256', $canonical);
 }
 
+function candidateCreatorCompositionSignature(string $directory): string
+{
+    $blueprint = candidateReadJson($directory . '/payload/theme.json');
+    $slots = $blueprint['slots'] ?? null;
+    if (($blueprint['schema'] ?? null) !== 'adult-core-theme-blueprint-v2'
+        || !is_array($slots) || !array_is_list($slots)) {
+        throw new RuntimeException('Theme candidate creator composition is unavailable.');
+    }
+    $composition = [];
+    foreach ($slots as $slot) {
+        if (!is_array($slot) || !in_array($slot['role'] ?? null, THEME_CREATOR_ROLES, true)) {
+            continue;
+        }
+        $role = $slot['role'];
+        if (isset($composition[$role]) || ($slot['type'] ?? null) !== 'creator_cutout') {
+            throw new RuntimeException('Theme candidate creator composition is ambiguous.');
+        }
+        $composition[$role] = [
+            'layer' => $slot['layer'] ?? null,
+            'responsive' => $slot['responsive'] ?? null,
+            'effects' => $slot['effects'] ?? null,
+        ];
+    }
+    $ordered = [];
+    foreach (THEME_CREATOR_ROLES as $role) {
+        if (!isset($composition[$role])) {
+            throw new RuntimeException('Theme candidate creator composition is incomplete.');
+        }
+        $ordered[$role] = $composition[$role];
+    }
+    return hash('sha256', json_encode($ordered, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+}
+
 /** @return array<string,mixed> */
 function candidateThemeRecord(string $directory, string $id, string $displayName): array
 {
@@ -225,7 +262,7 @@ function candidateThemeRecord(string $directory, string $id, string $displayName
         || ($manifest['name'] ?? null) !== $displayName
         || ($manifest['type'] ?? null) !== 'theme'
         || ($manifest['publisher'] ?? null) !== 'adult-core-studio'
-        || ($manifest['version'] ?? null) !== '1.4.0'
+        || ($manifest['version'] ?? null) !== THEME_CANDIDATE_VERSION
         || ($manifest['minimum_core_version'] ?? null) !== '0.8.6'
         || ($manifest['editions'] ?? null) !== ['lite', 'pro']
         || ($manifest['asset_provenance']['review_status'] ?? null) !== 'publisher_review_required'
@@ -233,7 +270,7 @@ function candidateThemeRecord(string $directory, string $id, string $displayName
         || ($receipt['schema'] ?? null) !== 'adult-core-package-candidate-v1'
         || ($receipt['id'] ?? null) !== $id
         || ($receipt['publisher'] ?? null) !== 'adult-core-studio'
-        || ($receipt['version'] ?? null) !== '1.4.0') {
+        || ($receipt['version'] ?? null) !== THEME_CANDIDATE_VERSION) {
         throw new RuntimeException('Theme candidate identity or fail-closed authority is invalid.');
     }
     $manifestRaw = file_get_contents($directory . '/package.json');
@@ -247,7 +284,8 @@ function candidateThemeRecord(string $directory, string $id, string $displayName
         'id' => $id,
         'display_name' => $displayName,
         'publisher' => 'adult-core-studio',
-        'version' => '1.4.0',
+        'version' => THEME_CANDIDATE_VERSION,
+        'creator_composition_sha256' => candidateCreatorCompositionSignature($directory),
         'directory' => $id,
         'package_json_sha256' => hash('sha256', $manifestRaw),
         'candidate_json_sha256' => hash_file('sha256', $directory . '/candidate.json'),
@@ -264,8 +302,18 @@ function candidateThemeRecord(string $directory, string $id, string $displayName
 }
 
 /** @param list<array<string,mixed>> $themes */
+function candidateAssertDistinctCreatorCompositions(array $themes): void
+{
+    $signatures = array_column($themes, 'creator_composition_sha256');
+    if (count($signatures) !== 6 || count(array_unique($signatures)) !== 6) {
+        throw new RuntimeException('The six theme creator compositions must be independently responsive.');
+    }
+}
+
+/** @param list<array<string,mixed>> $themes */
 function candidateSetDocument(string $commit, string $tree, array $themes): string
 {
+    candidateAssertDistinctCreatorCompositions($themes);
     return json_encode([
         'schema' => THEME_CANDIDATE_SET_SCHEMA,
         'source_commit' => $commit,
@@ -383,6 +431,7 @@ function candidateVerify(string $output, string $expectedCommit): void
         || count($set['themes']) !== 6) {
         throw new RuntimeException('Candidate-set identity or fail-closed authority is invalid.');
     }
+    candidateAssertDistinctCreatorCompositions($set['themes']);
     $expectedNames = candidateThemeNames();
     foreach ($set['themes'] as $index => $record) {
         $id = array_keys($expectedNames)[$index] ?? null;

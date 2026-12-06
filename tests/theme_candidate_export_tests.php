@@ -141,7 +141,8 @@ try {
         candidateExportCheck(is_string($id) && isset($expectedNames[$id])
             && ($theme['display_name'] ?? null) === $expectedNames[$id]
             && ($theme['publisher'] ?? null) === 'adult-core-studio'
-            && ($theme['version'] ?? null) === '1.4.0'
+            && ($theme['version'] ?? null) === '1.5.0'
+            && preg_match('/^[a-f0-9]{64}$/D', (string) ($theme['creator_composition_sha256'] ?? '')) === 1
             && ($theme['file_count'] ?? null) === 16
             && count($theme['files'] ?? []) === 16
             && ($theme['authority'] ?? null) === [
@@ -153,6 +154,8 @@ try {
     }
     candidateExportCheck($themeIds === array_keys($expectedNames),
         'all six theme candidates retain deterministic catalog order');
+    candidateExportCheck(count(array_unique(array_column($set['themes'] ?? [], 'creator_composition_sha256'))) === 6,
+        'all six candidate records bind distinct responsive creator compositions');
 
     $unsafe = [];
     foreach (array_keys($firstHashes) as $path) {
