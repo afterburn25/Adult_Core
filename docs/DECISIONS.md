@@ -6,6 +6,14 @@ The private artifact is synthetic installed evidence only. It cannot authorize p
 
 ---
 
+## Decision: package compatibility uses the shipped core release version — 2026-12-05
+
+`minimum_core_version` is compared against the current packaged Adult Core release, not the historical version at which the package subsystem was introduced. `ModuleCompatibility::CORE_VERSION` therefore matches the root `VERSION` file and participates in an explicit regression. This keeps installed package checks deterministic and prevents source-pack fixtures from masking drift by lowering their signed minimums.
+
+The current prerelease `1.0.0-beta.11` satisfies `0.8.6` but remains lower than stable `1.0.0` under PHP version comparison, so future-package refusal remains fail closed. Compatibility alone grants no publisher trust, artwork rights, signature, entitlement, activation, release or gate acceptance.
+
+---
+
 ## Decision: public catalogs are independent immutable projections — 2026-12-05
 
 Gallery and Video public catalogs use a new m45 singleton snapshot boundary instead of querying or copying private/member media. The published schema is a closed safe-field list and optional exact-byte approved preview binding. It deliberately stores no player/media token: video actions are fixed routes to the existing protected sign-in or member library controller, which remains the only content/stream/download authorization authority. Public filtering is bounded in memory over at most 48 published entries, preserves snapshot order and omits totals so private inventory cannot be inferred.

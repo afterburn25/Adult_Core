@@ -36,6 +36,8 @@ $base = ['php_83','pdo_mysql','json','openssl','fileinfo','sessions','storage_wr
 $pro = [...$base, 'pro_agent', 'persistent_process', 'ffmpeg'];
 $bad = ['php_83', 'json'];
 
+assertCheck('Package compatibility version matches the shipped core version',
+    ModuleCompatibility::CORE_VERSION === trim((string)file_get_contents($root . '/VERSION')));
 assertCheck('Lite chosen when base capabilities are available', $selector->select($base)['edition'] === 'lite');
 assertCheck('Pro chosen when verified capabilities are available', $selector->select($pro)['edition'] === 'pro');
 assertCheck('Installation blocked when basic requirements missing', $selector->select($bad)['edition'] === null);
@@ -67,9 +69,25 @@ assertCheck('Chat rejected without realtime service', $compat->blockedReasons($c
 assertCheck('Chat allowed when websocket service provisioned', $compat->blockedReasons($chat, 'pro', [...$pro, 'websocket_service']) === []);
 assertCheck('Module cannot run on unqualified core', $compat->blockedReasons($gallery, null, $bad) !== []);
 
+$themeCapabilities = ['fileinfo', 'image_normalization'];
+$themeManifests = glob($root . '/themes/*/manifest.json') ?: [];
+sort($themeManifests, SORT_STRING);
+assertCheck('Exactly six Professional Theme source manifests are compatibility checked', count($themeManifests) === 6);
+foreach ($themeManifests as $themeManifestPath) {
+    $themeManifest = ManifestLoader::load($themeManifestPath);
+    assertCheck('Exact ' . $themeManifest['id'] . ' source manifest supports Lite',
+        $compat->blockedReasons($themeManifest, 'lite', $themeCapabilities) === []);
+    assertCheck('Exact ' . $themeManifest['id'] . ' source manifest supports Pro',
+        $compat->blockedReasons($themeManifest, 'pro', $themeCapabilities) === []);
+}
+
 $requiresNewCore = $gallery;
 $requiresNewCore['minimum_core_version'] = '9.0.0';
 assertCheck('Module minimum core version enforced', $compat->blockedReasons($requiresNewCore, 'lite', $base) !== []);
+$requiresStableCore = $gallery;
+$requiresStableCore['minimum_core_version'] = '1.0.0';
+assertCheck('Prerelease core remains below stable 1.0.0',
+    $compat->blockedReasons($requiresStableCore, 'lite', $base) !== []);
 $dependent = $gallery;
 $dependent['dependencies'] = ['media-library'];
 assertCheck('Module dependencies enforced', $compat->blockedReasons($dependent, 'lite', $base) !== []);

@@ -80,7 +80,6 @@ try {
     file_put_contents($packageRoot.'/config/trusted-publishers/adult-core-studio.pem',$keyDetails['key']);
     $sourceRoot=dirname(__DIR__).'/themes/midnight-luxury';
     $manifest=json_decode((string)file_get_contents($sourceRoot.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
-    $manifest['minimum_core_version']='0.1.0';
     $payloadRoot=$sourceRoot.'/payload';$packageFiles=[];
     $payloadPrefix=str_replace('\\','/',(string)realpath($payloadRoot)).'/';
     $payloadIterator=new RecursiveIteratorIterator(

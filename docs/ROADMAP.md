@@ -1,3 +1,9 @@
+## Professional Theme compatibility contract — implementation repaired, acceptance open
+
+The package compatibility authority is aligned with the shipped `1.0.0-beta.11` version. Exact unmodified `0.8.6+` Professional Theme manifests now pass both Lite and Pro compatibility checks, and signed installation/customization fixtures no longer lower their minimum version. Hosted exact-head qualification, independent review, authorized publisher signing, commercial artwork approval, beta.12 packaging and real-host acceptance remain required. All ten gates remain open.
+
+---
+
 ## Signed installed theme preview images — implemented locally, acceptance open
 
 - Implemented: optional exact four-variant metadata, signed descriptor/digest/decoded-image rechecks, fixed authenticated GET/HEAD delivery, responsive accessible package-manager rendering and legacy miniature fallback.

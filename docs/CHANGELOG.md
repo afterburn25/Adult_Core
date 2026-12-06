@@ -7,6 +7,14 @@
 
 ---
 
+## Unreleased — repair Professional Theme core-version eligibility
+
+- Aligned `ModuleCompatibility::CORE_VERSION` with the shipped `1.0.0-beta.11` `VERSION` value so the six exact `minimum_core_version: 0.8.6` source manifests are no longer refused before installation.
+- Added exact Lite/Pro compatibility coverage for all six source manifests and stopped signed theme install, customization and installed-HTTP fixtures from rewriting their declared minimum to `0.1.0`.
+- Kept future-version refusal intact. This does not sign or commercially approve the source packs, create beta.12 archives, prove real-host installation or close a gate.
+
+---
+
 ## Unreleased — separated Professional Theme artwork topology
 
 - Added five closed optional Theme Blueprint v2 artwork roles for decorative, lighting, texture, decoration and section-transition layers while retaining the original eleven required roles and exact v1 behavior.

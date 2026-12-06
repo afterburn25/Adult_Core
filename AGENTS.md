@@ -1,3 +1,9 @@
+## Current Professional Theme core-version compatibility boundary — 2026-12-05
+
+`ModuleCompatibility::CORE_VERSION` must equal the root `VERSION` shipped in the same source release. The six exact Professional Theme manifests require core `0.8.6`; do not lower or rewrite their signed minimum in install, customization or MySQL fixtures to hide authority drift. Preserve both Lite/Pro checks for every unmodified source manifest and future-version refusal. Compatibility grants no publisher trust, artwork rights, signature, activation, beta.12 packaging, real-host acceptance or gate closure. All ten gates remain open.
+
+---
+
 ## Current beta.12 explicit public catalog snapshot boundary — 2026-12-05
 
 Galleries and Videos may render only the explicit m45 owner/admin-published catalog snapshot once that migration exists. Preserve the closed safe fields, approved exact-byte preview binding, manager role, CSRF, optimistic drafts, typed publication/removal, separate CMS publication, bounded category/search/stable pagination without totals, and route-bound delivery. Never query or copy private/member content, media IDs, storage/provider values, prices, entitlements or private counts. Video entries may route only to the existing protected sign-in/library shells and must never create a direct media/player token or second streaming authority. Keep plain/v1/v2 markup core-owned and escaped, with truthful empty failure. Real hosting, licensed art, accessibility/security review, staging packaging and all ten gates remain open.

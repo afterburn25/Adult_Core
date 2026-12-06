@@ -98,7 +98,6 @@ $fixture = static function (int $version = 2) use ($root): array {
 $manifest = json_decode((string)file_get_contents(
     $root . '/themes/midnight-luxury/manifest.json'
 ), true, 16, JSON_THROW_ON_ERROR);
-$manifest['minimum_core_version'] = '0.1.0';
 $manifest['theme_blueprint'] = [
     'schema'=>ThemeBlueprintV2::DECLARATION_SCHEMA,
     'path'=>ThemePackageBlueprint::PATH,
