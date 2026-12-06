@@ -286,6 +286,7 @@ try {
         && str_contains($upgradeFixture,'openssl_pkey_new([')
         && str_contains($upgradeFixture,"new PackageStore(\$root, null, \$pdo)")
         && str_contains($upgradeFixture,"'publisher_key' => 'ephemeral_ci_only'")
+        && str_contains($upgradeFixture,"(\$manifest['version'] ?? null) !== '1.3.0'")
         && !str_contains($upgradeFixture,'openssl_pkey_export')
         && str_contains($upgradeHttp,'THEME_SOURCE_SHA256 = "fd8634862dd42aae67743d6a1d075980f5e1f9c0f765bed9220fe113aef54888"')
         && str_contains($upgradeHttp,'def extract_signed_theme_source(archive, destination):')

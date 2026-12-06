@@ -166,7 +166,7 @@ if ($action === 'install-theme') {
         || count($sourceFiles) !== 11
         || !is_array($manifest) || ($manifest['id'] ?? null) !== 'midnight-luxury'
         || ($manifest['publisher'] ?? null) !== 'adult-core-studio'
-        || ($manifest['version'] ?? null) !== '1.4.0'
+        || ($manifest['version'] ?? null) !== '1.3.0'
         || ($manifest['asset_provenance']['commercial_approval'] ?? null) !== false) {
         throw new RuntimeException('Exact signed beta.12 theme source authority is unexpected.');
     }
