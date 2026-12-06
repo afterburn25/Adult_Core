@@ -690,10 +690,13 @@ try {
                         &&current().querySelector('[data-package-asset]').value===second
                         &&document.querySelector('[data-inspector-package-asset]').value===second;
                     document.querySelector('[data-slot-undo]').click();
-                    const restored=current().querySelector('[data-source-kind]').value==='package'
+                    const replayedA=current().querySelector('[data-source-kind]').value==='package'
                         &&current().querySelector('[data-package-asset]').value===first;
-                    return {ok:assignedA&&assignedB&&undone&&redone&&restored,
-                        assignedA,assignedB,undone,redone,restored,first,second};
+                    document.querySelector('[data-slot-undo]').click();
+                    const resetInitial=current().querySelector('[data-source-kind]').value==='none'
+                        &&current().querySelector('[data-package-asset]').value==='';
+                    return {ok:assignedA&&assignedB&&undone&&redone&&replayedA&&resetInitial,
+                        assignedA,assignedB,undone,redone,replayedA,resetInitial,first,second};
                 })()`);
                 check(sameKindPackageHistory.ok,
                     'Installed package artwork A to B records the exact prior selection for undo and redo '
