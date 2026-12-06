@@ -24,8 +24,8 @@ $check(str_contains($schema,'MemberCollectionsSchema::VERSION')&&str_contains($s
     'm38 follows merged m37 and retains complete rehearsal methods');
 $historyTableStart=strpos($schema,'ac_member_viewing_history (');
 $check(is_int($historyTableStart)&&!preg_match('/(title|storage|provider|media_key)/i',substr($schema,$historyTableStart,700)),'history schema stores no descriptive or storage metadata');
-$check(($contract['revision']??null)===24
-    &&array_slice($contract['declared_migrations']??[],-9)===[MemberCollectionsSchema::VERSION,ViewingHistorySchema::VERSION,'m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1'],
+$check(($contract['revision']??null)===25
+    &&array_slice($contract['declared_migrations']??[],-10)===[MemberCollectionsSchema::VERSION,ViewingHistorySchema::VERSION,'m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1','m46_public_page_seo_v1'],
     'signed schema contract retains m38 after m37 before appended m39');
 $entry=array_values(array_filter($registry['migrations'],static fn(array $row):bool=>($row['id']??null)===ViewingHistorySchema::VERSION))[0]??null;
 $check(($entry['id']??null)===ViewingHistorySchema::VERSION&&($entry['verify_forward']??null)==='verifyForward'&&($entry['verify_rollback']??null)==='verifyRollback','signed migration registry has complete protocol');

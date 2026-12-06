@@ -199,7 +199,7 @@ foreach([
 }
 $check(PublicTeaserSchema::VERSION==='m44_public_teaser_snapshots_v1','m44 migration identity is append-only');
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
-$check(($contract['revision']??null)===24&&array_slice($contract['declared_migrations']??[],-2)===[PublicTeaserSchema::VERSION,'m45_public_catalog_snapshots_v1'],
+$check(($contract['revision']??null)===25&&array_slice($contract['declared_migrations']??[],-3)===[PublicTeaserSchema::VERSION,'m45_public_catalog_snapshots_v1','m46_public_page_seo_v1'],
     'signed database contract retains m44 before m45');
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
 $entry=array_values(array_filter($registry['migrations'],static fn(array $row):bool=>($row['id']??null)===PublicTeaserSchema::VERSION))[0]??null;

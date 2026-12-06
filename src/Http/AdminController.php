@@ -181,6 +181,10 @@ final class AdminController
             (new PublicCatalogController($this->root))->handle($method,$admin);
             return;
         }
+        if ($path === '/admin/marketing/seo') {
+            (new PageSeoController($this->root))->handle($method,$admin);
+            return;
+        }
         if ($path === '/admin/members/manage') {
             (new MemberSafetyController($this->root))->handle($method,$admin);
             return;

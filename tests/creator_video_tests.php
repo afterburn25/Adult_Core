@@ -72,7 +72,7 @@ $ok(str_contains($moderation,'Pending private Pro video inputs')
     'no-store moderation UI separates processing authorization from publication');
 $ok(str_contains($setup,'CreatorVideoSchema::migrate($pdo)')
     &&str_contains($health,'CreatorVideoSchema::VERSION')
-    &&($contract['revision']??null)===24
+    &&($contract['revision']??null)===25
     &&($contract['declared_migrations'][3]??null)===CreatorVideoSchema::VERSION,
     'setup, health and signed append-only database contract include m26');
 

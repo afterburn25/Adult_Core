@@ -91,6 +91,15 @@ def main():
                     return (resp.status, resp.headers.get('Content-Type', ''),
                             resp.headers.get('Cache-Control', ''), resp.read())
 
+            def req_headers(path, method='GET'):
+                request=urllib.request.Request(f'http://127.0.0.1:{port}{path}',method=method)
+                try:
+                    resp=opener.open(request,timeout=HTTP_TIMEOUT)
+                except urllib.error.HTTPError as err:
+                    resp=err
+                with resp:
+                    return resp.status,dict(resp.headers.items()),resp.read().decode('utf-8',errors='replace')
+
             def req_signed_json(path, event, secret_hex, signature_override=None):
                 body=json.dumps(event,separators=(',',':')).encode('utf-8')
                 timestamp=str(int(time.time()))
@@ -138,6 +147,8 @@ def main():
 
             code, body = req('/admin')
             ensure('Anonymous admin access must redirect', code == 302)
+            code, body = req('/admin/marketing/seo')
+            ensure('Anonymous SEO administration redirects to sign in', code == 302)
             code, body = req('/admin/login')
             ensure('Real login form loads', code == 200 and 'Sign in' in body)
             code, _, login_cache, _=req_binary('/admin/login')
@@ -681,7 +692,8 @@ def main():
             })
             ensure('Moderator can stage a private-only content draft',code == 303)
             for forbidden in ('/admin/staff','/admin/tiers','/admin/upgrade','/admin/license',
-                              '/admin/pages','/admin/site','/admin/health','/admin/email','/admin/members/find','/admin/members/manage?id=1','/admin/packages','/admin/page/preview?id=1'):
+                              '/admin/pages','/admin/site','/admin/health','/admin/email','/admin/marketing/seo',
+                              '/admin/members/find','/admin/members/manage?id=1','/admin/packages','/admin/page/preview?id=1'):
                 code, _=mod_req(forbidden)
                 ensure('Moderator cannot enter privileged admin area '+forbidden,code == 403)
             package_registry = root / 'storage/packages/registry.json'
@@ -876,6 +888,109 @@ def main():
             ensure('Owner-updated site brand is escaped in public page title and header',
                    'Owner &lt;Club&gt; &amp; More' in public
                    and 'Owner <Club> & More' not in public)
+            code, seo_editor=req('/admin/marketing/seo')
+            seo_csrf=re.search(r'name="csrf" value="([a-f0-9]{64})"',seo_editor)
+            seo_page=re.search(r'<option value="(\d+)" selected>[^<]+ · home · published</option>',seo_editor)
+            ensure('Installed owner SEO editor separates private draft and explicit publication',
+                   code==200 and seo_csrf is not None and seo_page is not None
+                   and 'Search &amp; social metadata' in seo_editor
+                   and 'Private SEO draft saved' not in seo_editor
+                   and 'PUBLISH PAGE SEO' in seo_editor)
+            home_seo_id=seo_page.group(1)
+            code, refused=req('/admin/marketing/seo',{
+                'csrf':'bad','action':'save','page_id':home_seo_id,'revision':'0',
+                'meta_title':'Creator search home','meta_description':'A bounded public search description for the creator homepage.',
+                'social_title':'Creator social home','social_description':'A bounded public social description for sharing the creator homepage.',
+                'indexable':'1'})
+            ensure('Installed SEO draft mutation requires owner CSRF',code==403)
+            seo_draft={
+                'csrf':seo_csrf.group(1),'action':'save','page_id':home_seo_id,'revision':'0',
+                'meta_title':'Creator search home','meta_description':'A bounded public search description for the creator homepage.',
+                'social_title':'Creator social home','social_description':'A bounded public social description for sharing the creator homepage.',
+                'indexable':'1'}
+            code,_=req('/admin/marketing/seo',seo_draft)
+            ensure('Owner saves installed private SEO draft with PRG',code==303)
+            code,stale=req('/admin/marketing/seo',seo_draft)
+            ensure('Stale installed SEO tab cannot overwrite a newer draft',code==422 and 'changed; reload' in stale)
+            code, draft_public=req('/')
+            ensure('Private SEO draft does not change public metadata',
+                   code==200 and 'Creator search home' not in draft_public
+                   and 'A bounded public search description' not in draft_public)
+            code, seo_saved=req('/admin/marketing/seo?page='+home_seo_id)
+            seo_revision=re.search(r'name="revision" value="(\d+)"',seo_saved)
+            ensure('Saved installed SEO draft persists after fresh request',
+                   code==200 and seo_revision is not None and seo_revision.group(1)=='1'
+                   and 'value="Creator search home"' in seo_saved)
+            code,refused=req('/admin/marketing/seo',{
+                'csrf':seo_csrf.group(1),'action':'publish','page_id':home_seo_id,
+                'revision':'1','confirmation':'publish'})
+            ensure('SEO publication requires exact typed confirmation',code==422 and 'confirmation exactly' in refused)
+            code,_=req('/admin/marketing/seo',{
+                'csrf':seo_csrf.group(1),'action':'publish','page_id':home_seo_id,
+                'revision':'1','confirmation':'PUBLISH PAGE SEO'})
+            ensure('Installed SEO snapshot publishes with PRG',code==303)
+            code, public_headers, published_home=req_headers('/')
+            ensure('Published installed page emits bounded SEO, canonical and social metadata',
+                   code==200 and public_headers.get('X-Robots-Tag')=='index,follow'
+                   and '<title>Creator search home</title>' in published_home
+                   and '<meta name="description" content="A bounded public search description for the creator homepage.">' in published_home
+                   and '<link rel="canonical" href="https://127.0.0.1/">' in published_home
+                   and '<meta property="og:title" content="Creator social home">' in published_home
+                   and '<meta property="og:url" content="https://127.0.0.1/">' in published_home
+                   and '<meta name="twitter:title" content="Creator social home">' in published_home
+                   and '<meta name="twitter:description" content="A bounded public social description for sharing the creator homepage.">' in published_home)
+            code, content_type, cache, sitemap_bytes=req_binary('/sitemap.xml')
+            sitemap=sitemap_bytes.decode('utf-8',errors='replace')
+            ensure('Installed sitemap contains only licensed-domain published page locations',
+                   code==200 and content_type.startswith('application/xml') and 'max-age=300' in cache
+                   and '<loc>https://127.0.0.1/</loc>' in sitemap
+                   and '<loc>https://127.0.0.1/p/safe-page</loc>' in sitemap
+                   and '/admin' not in sitemap and '/members' not in sitemap and 'http://127.0.0.1' not in sitemap)
+            code, robots_type, robots_cache, robots_bytes=req_binary('/robots.txt')
+            robots=robots_bytes.decode('utf-8',errors='replace')
+            ensure('Installed robots policy uses licensed sitemap and covers exact protected roots',
+                   code==200 and robots_type.startswith('text/plain') and 'max-age=300' in robots_cache
+                   and 'Disallow: /admin\n' in robots and 'Disallow: /members\n' in robots
+                   and 'Disallow: /media\n' in robots and 'Sitemap: https://127.0.0.1/sitemap.xml' in robots)
+            head_code, head_headers, head_body=req_headers('/sitemap.xml','HEAD')
+            ensure('Discovery endpoints support bodyless HEAD requests',
+                   head_code==200 and head_body=='' and head_headers.get('Content-Type','').startswith('application/xml'))
+            code, seo_published=req('/admin/marketing/seo?page='+home_seo_id)
+            published_revision=re.search(r'name="revision" value="(\d+)"',seo_published)
+            ensure('Published SEO state persists independently of the private editor request',
+                   code==200 and published_revision is not None and published_revision.group(1)=='2'
+                   and 'Index and follow' in seo_published)
+            noindex_draft={
+                'csrf':seo_csrf.group(1),'action':'save','page_id':home_seo_id,'revision':'2',
+                'meta_title':'Creator search home','meta_description':'A bounded public search description for the creator homepage.',
+                'social_title':'Creator social home','social_description':'A bounded public social description for sharing the creator homepage.'}
+            code,_=req('/admin/marketing/seo',noindex_draft)
+            ensure('Owner can privately stage a noindex revision',code==303)
+            code,_=req('/admin/marketing/seo',{
+                'csrf':seo_csrf.group(1),'action':'publish','page_id':home_seo_id,
+                'revision':'3','confirmation':'PUBLISH PAGE SEO'})
+            ensure('Owner explicitly publishes noindex revision',code==303)
+            code, noindex_headers, noindex_home=req_headers('/')
+            code_sitemap, _, _, noindex_sitemap_bytes=req_binary('/sitemap.xml')
+            noindex_sitemap=noindex_sitemap_bytes.decode('utf-8',errors='replace')
+            ensure('Published noindex is enforced in response metadata and sitemap discovery',
+                   code==200 and noindex_headers.get('X-Robots-Tag')=='noindex,nofollow'
+                   and '<meta name="robots" content="noindex,nofollow">' in noindex_home
+                   and code_sitemap==200 and '<loc>https://127.0.0.1/</loc>' not in noindex_sitemap
+                   and '<loc>https://127.0.0.1/p/safe-page</loc>' in noindex_sitemap)
+            code, seo_noindex=req('/admin/marketing/seo?page='+home_seo_id)
+            ensure('Noindex publication remains visible only as bounded manager state',
+                   code==200 and 'No index, no follow' in seo_noindex)
+            code,_=req('/admin/marketing/seo',{
+                'csrf':seo_csrf.group(1),'action':'unpublish','page_id':home_seo_id,
+                'published_revision':'4','confirmation':'REMOVE PAGE SEO'})
+            ensure('Owner can explicitly remove only the SEO snapshot',code==303)
+            code, restored_headers, restored_home=req_headers('/')
+            code_sitemap, _, _, restored_sitemap_bytes=req_binary('/sitemap.xml')
+            ensure('Removing SEO snapshot restores safe CMS defaults without deleting the draft or page',
+                   code==200 and restored_headers.get('X-Robots-Tag')=='index,follow'
+                   and 'Creator search home' not in restored_home
+                   and code_sitemap==200 and '<loc>https://127.0.0.1/</loc>' in restored_sitemap_bytes.decode('utf-8',errors='replace'))
             # A published page may be intentionally unlisted, but that does
             # not grant secrecy: its direct URL still works, with escaped text.
             code, _=req('/admin/page',{
@@ -1184,6 +1299,13 @@ def main():
             code, public_home = req('/')
             ensure('Published homepage uses selected layout and escapes text',
                    code == 200 and 'theme-rose-ivory' in public_home and 'Hello &lt;studio&gt;' in public_home and 'Hello <studio>' not in public_home)
+            code, literal_headers, literal_home=req_headers('/')
+            ensure('Allowed literal CMS title characters keep canonical metadata and consistent indexing',
+                   code==200 and literal_headers.get('X-Robots-Tag')=='index,follow'
+                   and '<title>Hello &lt;studio&gt;</title>' in literal_home
+                   and '<meta name="robots" content="index,follow">' in literal_home
+                   and '<meta property="og:title" content="Hello &lt;studio&gt;">' in literal_home
+                   and '<link rel="canonical" href="https://127.0.0.1/">' in literal_home)
             ensure('Custom homepage information cards render as escaped public plain text',
                    'Owner &lt;welcome&gt;' in public_home
                    and 'A &amp; community note' in public_home

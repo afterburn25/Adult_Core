@@ -1,3 +1,11 @@
+## Per-page search/social discovery handoff — 2026-12-06
+
+Branch `feat/beta14-public-seo` adds m46 `ac_page_seo` custody, `/admin/marketing/seo`, licensed-hostname canonical/OpenGraph metadata, `/sitemap.xml` and `/robots.txt`. Drafts are manager-only, CSRF- and revision-protected; publication and removal use exact typed confirmations. Public rendering reads only the immutable snapshot, falls back to the CMS title with no fabricated description, and fails corrupt optional SEO state closed to `noindex,nofollow` without taking the page offline. Sitemap output contains only published indexable CMS pages and no member/private/media inventory.
+
+Run `php tests/marketing_seo_tests.php`, `php tests/mysql_page_seo.php`, the disposable MySQL installation/backup/HTTP suite, authenticated responsive Chromium, release/upgrade/signed-contract tests and MariaDB compatibility. Local Windows cannot authoritatively run the symlink-sensitive base suite or ext-zip release suites; hosted Linux CI remains required. No staging package, real-host evidence or gate closure is created by this branch.
+
+---
+
 ## Professional Theme signing-candidate export handoff — 2026-12-06
 
 Branch `feat/theme-signing-candidate-exports` adds `scripts/export-theme-signing-candidates.php`, a deterministic export/verify tool over the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact 1.4.0 package and receipt hashes, all 96 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.

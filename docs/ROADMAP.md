@@ -1,3 +1,11 @@
+## Per-page search and social discovery — implemented locally, acceptance open
+
+The m46 slice adds manager-only private per-page SEO drafts, explicit typed publication/removal, licensed-hostname canonical/OpenGraph metadata, fail-closed public rendering, `/sitemap.xml`, `/robots.txt`, installation/upgrade migration coverage and installed HTTP/browser acceptance. It introduces no worker, remote provider, price, media URL, entitlement or package-controlled markup authority.
+
+Remaining work is exact-head hosted CI, independent review and merge, next-release WEB-INSTALL/UPDATE packaging, then real Apache/cPanel Lite and Pro VPS browser acceptance. No commercial gate is closed.
+
+---
+
 ## Professional Theme signing-candidate export — implemented locally, acceptance open
 
 The six exact v1.4.0 source packs can now be exported from an owner-dispatched exact clean main commit as one deterministic, checksummed candidate set. The workflow is read-only and keyless, reproduces all bytes twice, binds source commit/tree and every candidate file, and rejects signatures, keys, links and unexpected entries. This makes the reviewed offline-signing inputs retrievable without weakening `PackageStore` or publisher trust.

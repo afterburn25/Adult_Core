@@ -18,6 +18,7 @@ use AdultCore\Membership\PublicMembershipSchema;
 use AdultCore\Member\MemberAccounts;
 use AdultCore\Member\MemberSession;
 use AdultCore\Member\PasswordRecovery;
+use AdultCore\Licensing\LicenseManager;
 use PDO;
 use Throwable;
 
@@ -170,6 +171,25 @@ final class PublicSite
                         $design['public_catalog']=(new PublicCatalogs($this->root,$pdo))->published($slug,$category,$search,$page);
                     }
                 }catch(Throwable){$design['public_catalog']=PublicCatalogs::presentation(null);}
+            }
+            // Search/social data is a separate explicitly published snapshot.
+            // Canonical URLs derive only from the locally validated license
+            // hostname and never from Host or forwarded request headers.
+            try{
+                $license=(new LicenseManager($this->root))->config();
+                $domain=is_array($license)?($license['domain']??null):null;
+                if(!is_string($domain))throw new \RuntimeException('Licensed hostname unavailable.');
+                $snapshot=PageSeoSchema::installed($pdo)?(new PageSeo($pdo))->publishedForPage((int)$page['id']):null;
+                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot);
+                header('X-Robots-Tag: '.$design['seo_metadata']['robots']);
+            }catch(Throwable){
+                // Optional/corrupt SEO state must not take a published page
+                // offline, but it must fail closed against search indexing.
+                try{
+                    $license=(new LicenseManager($this->root))->config();$domain=is_array($license)?($license['domain']??null):null;
+                    if(is_string($domain))$design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],null,true);
+                }catch(Throwable){}
+                header('X-Robots-Tag: noindex, nofollow');
             }
             $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug);
         } catch (Throwable) {

@@ -15,12 +15,13 @@ final class Layout
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null, ?string $themePublicStylesheet=null): string
+    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null, ?string $themePublicStylesheet=null, mixed $seoMetadata=null): string
     {
+        $seo=self::seoHead($seoMetadata,$title,$brand);
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="theme-color" content="#0b1020">'
-            . '<title>' . self::escape($title) . ' · ' . self::escape($brand) . '</title>'
+            . '<title>' . self::escape($seo['title']) . '</title>'.$seo['markup']
             . '<link rel="stylesheet" href="/assets/style.css">'
             . ($themeStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themeStylesheet) . '">')
             . ($themePublicStylesheet === null ? '' : '<link rel="stylesheet" href="/assets/theme-public-components.css">')
@@ -28,6 +29,41 @@ final class Layout
             . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
+    }
+
+    /** @return array{title:string,markup:string} */
+    private static function seoHead(mixed $value,string $title,string $brand):array
+    {
+        $fallback=['title'=>$title.' · '.$brand,'markup'=>''];
+        if($value===null)return $fallback;
+        if(!is_array($value)||array_is_list($value)){
+            return ['title'=>$fallback['title'],'markup'=>'<meta name="robots" content="noindex,nofollow">'];
+        }
+        $keys=array_keys($value);sort($keys,SORT_STRING);
+        if($keys!==['canonical','description','og_description','og_title','og_url','robots','title']){
+            return ['title'=>$fallback['title'],'markup'=>'<meta name="robots" content="noindex,nofollow">'];
+        }
+        foreach(['title','description','robots','canonical','og_title','og_description','og_url'] as $key){
+            if(!is_string($value[$key])||preg_match('//u',$value[$key])!==1||preg_match('/[\x00-\x1f\x7f]/',$value[$key])===1){
+                return ['title'=>$fallback['title'],'markup'=>'<meta name="robots" content="noindex,nofollow">'];
+            }
+        }
+        if(!in_array($value['robots'],['index,follow','noindex,nofollow'],true)
+            ||preg_match('#^https://[a-z0-9.-]+(?:/|/p/[a-z0-9][a-z0-9-]{0,79})$#D',$value['canonical'])!==1
+            ||!hash_equals($value['canonical'],$value['og_url'])||$value['title']===''||strlen($value['title'])>190
+            ||strlen($value['description'])>300||$value['og_title']===''||strlen($value['og_title'])>190
+            ||strlen($value['og_description'])>300){
+            return ['title'=>$fallback['title'],'markup'=>'<meta name="robots" content="noindex,nofollow">'];
+        }
+        $markup='<meta name="robots" content="'.self::escape($value['robots']).'">'
+            .($value['description']===''?'':'<meta name="description" content="'.self::escape($value['description']).'">')
+            .'<link rel="canonical" href="'.self::escape($value['canonical']).'">'
+            .'<meta property="og:type" content="website"><meta property="og:title" content="'.self::escape($value['og_title']).'">'
+            .($value['og_description']===''?'':'<meta property="og:description" content="'.self::escape($value['og_description']).'">')
+            .'<meta property="og:url" content="'.self::escape($value['og_url']).'">'
+            .'<meta name="twitter:card" content="summary"><meta name="twitter:title" content="'.self::escape($value['og_title']).'">'
+            .($value['og_description']===''?'':'<meta name="twitter:description" content="'.self::escape($value['og_description']).'">');
+        return ['title'=>$value['title'],'markup'=>$markup];
     }
 
     /**
@@ -633,7 +669,7 @@ final class Layout
             $layoutPageId=$design['page_visual_id'];
             $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses.($themeStudioCanvas?' theme-studio-canvas-page':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'])
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses.($themeStudioCanvas?' theme-studio-canvas-page':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'],$design['seo_metadata']??null)
             . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions">'.$headerActions.'</div></div>'.$globalMarkup['header'].'</header>'
@@ -820,6 +856,7 @@ final class Layout
             ['group'=>'WEBSITE','url'=>'/admin/public-catalogs','label'=>'Public catalogs','icon'=>'pages','description'=>'Draft and explicitly publish safe gallery and video catalog snapshots.'],
             ['group'=>'WEBSITE','url'=>'/admin/site','label'=>'Site identity','icon'=>'settings','description'=>'Change the installed website name.'],
             ['group'=>'WEBSITE','url'=>'/admin/design','label'=>'Design studio','icon'=>'puzzle','description'=>'Edit private visual drafts before publication.'],
+            ['group'=>'MARKETING','url'=>'/admin/marketing/seo','label'=>'Search & social','icon'=>'pages','description'=>'Draft and explicitly publish per-page search and social metadata.'],
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/members','label'=>'Members','icon'=>'members','description'=>'Review local accounts without implying age or access approval.'],
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/creators','label'=>'Local creators','icon'=>'members','description'=>'Manage local creator access and private drafts.'],
             ['group'=>'PEOPLE & ACCESS','url'=>'/admin/tiers','label'=>'Membership tiers','icon'=>'members','description'=>'Stage tier labels without enabling sales or entitlement.'],

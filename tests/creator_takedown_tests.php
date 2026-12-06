@@ -90,7 +90,7 @@ $ok(str_contains($setup,'CreatorTakedownSchema::migrate($pdo)')
     && str_contains($health,'CreatorTakedownSchema::VERSION'),
     'setup and site health track the new migration');
 
-$ok(($contract['revision']??null)===24
+$ok(($contract['revision']??null)===25
     && ($contract['declared_migrations']??null)===[
         CreatorMediaSchema::VERSION,CreatorTakedownSchema::VERSION,MediaScanSchema::VERSION,
         CreatorVideoSchema::VERSION,'m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1',
@@ -99,7 +99,7 @@ $ok(($contract['revision']??null)===24
         'm33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1',
         'm35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1',
         'm37_member_favorites_collections_v1','m38_member_viewing_history_v1',
-        'm39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1'],
+        'm39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1','m46_public_page_seo_v1'],
     'signed schema declaration appends m24 without rewriting m23');
 
 echo "Passed {$checks} restrictive creator takedown boundary checks.\n";

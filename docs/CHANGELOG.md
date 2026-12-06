@@ -1,3 +1,12 @@
+## Unreleased — explicit per-page search and social discovery
+
+- Added additive m46 private per-page SEO drafts with optimistic revisions and exact typed publication/removal.
+- Added bounded public search, OpenGraph and canonical metadata derived only from the validated licensed hostname; corrupt optional state fails closed to `noindex,nofollow`.
+- Added public `/sitemap.xml` and `/robots.txt` endpoints that expose only published indexable CMS locations and identify protected route families without relying on robots for authorization.
+- Added setup, site-health, backup/restore, signed migration-contract, clean package, MySQL/MariaDB, installed HTTP and responsive Chromium coverage. Real hosting, staging packaging and all commercial gates remain open.
+
+---
+
 ## Unreleased — 1.0.0-beta.13 private staging identity
 
 - Added an owner/main/exact-commit, read-only GitHub Actions export for one atomic six-theme unsigned signing-candidate set without using keys, signatures, releases or write permission.

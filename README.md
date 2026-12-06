@@ -1,3 +1,11 @@
+## Per-page search and social discovery — beta.14 development
+
+Owners and administrators can now maintain a private SEO draft for each CMS page and deliberately publish or remove an immutable public snapshot. Public pages derive canonical, OpenGraph and Twitter metadata only from bounded fields and the validated licensed HTTPS hostname, never request host headers. `/sitemap.xml` includes only published, indexable CMS pages; `/robots.txt` identifies the licensed sitemap and protected route families. Corrupt optional SEO state leaves the page available but fails closed to `noindex,nofollow`.
+
+This additive m46 slice uses request-time MySQL/MariaDB only and is compatible with Lite shared hosting and Pro VPS installations. It does not publish CMS drafts, media, offers or entitlements. Hosted exact-head CI, real Lite/Pro hosting, independent review, staging packaging and all ten commercial gates remain open. See [Search and social metadata](docs/MARKETING_SEO.md).
+
+---
+
 ## Downloadable unsigned Professional Theme signing candidates — beta.13 development
 
 An owner-only, default-branch-only GitHub Actions workflow can now export one atomic handoff containing deterministic candidate directories for all six Professional Themes. The handoff is bound to an exact clean Git commit and tree, includes a canonical candidate-set manifest and complete checksums, is reproduced twice before upload, and fails if any signature, key, link or private-key marker appears. The workflow has read-only repository permission, uses no secret, and never calls package signing or assembly.
