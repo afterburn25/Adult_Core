@@ -1985,6 +1985,21 @@ def exercise_packages(root, port, opener, req, ensure):
                 'status': 'draft', 'show_in_menu': '0', 'nav_position': '50'})
             ensure('Slot-studio mutation proof restores Videos to a private draft', code == 303)
 
+        contextual_catalog = public_catalog_state('galleries')
+        ensure('Contextual teaser proof captures the existing explicit Galleries catalog',
+               contextual_catalog['published_revision'] is not None
+               and contextual_catalog['published_json'] is not None)
+        code, _ = req('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'unpublish', 'section': 'galleries',
+            'published_revision': str(contextual_catalog['published_revision']),
+            'confirmation': 'UNPUBLISH PUBLIC CATALOG'})
+        contextual_catalog_unpublished = public_catalog_state('galleries')
+        ensure('Contextual teaser proof removes the competing catalog through its typed authority',
+               code == 303
+               and contextual_catalog_unpublished['published_revision'] is None
+               and contextual_catalog_unpublished['published_json'] is None
+               and contextual_catalog_unpublished['draft_json'] == contextual_catalog['draft_json'])
+
         galleries_page_id = inner_page_ids['galleries']
         code, galleries_form = req('/admin/page?id=' + galleries_page_id)
         galleries_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', galleries_form)
@@ -2096,6 +2111,15 @@ def exercise_packages(root, port, opener, req, ensure):
                and 'data-public-teaser-empty' in teaser_public_unpublished
                and 'Featured public preview' not in teaser_canvas_unpublished
                and 'Featured public preview' not in teaser_public_unpublished)
+        code, _ = req('/admin/public-catalogs', {
+            'csrf': csrf, 'action': 'publish', 'section': 'galleries',
+            'revision': str(contextual_catalog_unpublished['revision']),
+            'confirmation': 'PUBLISH PUBLIC CATALOG'})
+        contextual_catalog_restored = public_catalog_state('galleries')
+        ensure('Contextual teaser proof restores the retained explicit Galleries catalog',
+               code == 303
+               and contextual_catalog_restored['published_revision'] == contextual_catalog_restored['revision']
+               and contextual_catalog_restored['published_json'] == contextual_catalog['published_json'])
         code, galleries_form = req('/admin/page?id=' + galleries_page_id)
         galleries_revision = re.search(r'name="revision" value="([1-9][0-9]*)"', galleries_form)
         ensure('Contextual teaser proof reloads Galleries after public acceptance',
