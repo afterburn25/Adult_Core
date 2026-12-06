@@ -1,3 +1,9 @@
+## 1.0.0-beta.12 coordinated private staging — release preparation
+
+Advance the exact accepted beta.12 integration to a new private staging identity rather than rebuilding or relabeling the preserved beta.11 package. Require one sanitized universal WEB-INSTALL ZIP, one authenticated runtime-only beta.11-to-beta.12 UPDATE ZIP, detached manifests/signatures, checksums, exact ten-open-gate evidence, signed release-set binding, owner-only unpublished draft creation, byte-for-byte fetch-back and finite-retention Actions exports. A version-wide reservation must refuse any second beta.12 package from another commit. Exact-head hosted qualification, merge, owner dispatch and a separately pinned installed-upgrade workflow remain required. Real Lite cPanel/Pro VPS acceptance, authorized theme signing/artwork rights, accessibility/security/legal/provider review and all ten commercial gates remain open.
+
+---
+
 ## Contextual Public Teaser Studio editing — implemented locally, acceptance open
 
 The installed Professional Theme Studio now mirrors the real public authority instead of presenting m44 teasers for every content page. Galleries and Videos contextually reuse m45 Public Catalog forms and published projection; Updates reuses m44 Public Teasers. No schema or second persistence model is added: mutations stay on the existing manager/CSRF/revision/typed-confirmation controllers, and only a validated theme/section pair can return by same-origin 303. Draft saves leave canvas/public output unchanged; publish/remove propagates the explicit snapshot. All-six desktop/mobile installed evidence is wired, while hosted exact-head qualification, independent review, accessibility/security acceptance, real Lite/Pro hosting and beta.12 packaging remain required. All ten gates remain open.
@@ -28,7 +34,7 @@ Remaining work is external: authorized `adult-core-studio` key custody/signing, 
 
 ## Professional Theme compatibility contract — implementation repaired, acceptance open
 
-The package compatibility authority is aligned with the shipped `1.0.0-beta.11` version. Exact unmodified `0.8.6+` Professional Theme manifests now pass both Lite and Pro compatibility checks, and signed installation/customization fixtures no longer lower their minimum version. Hosted exact-head qualification, independent review, authorized publisher signing, commercial artwork approval, beta.12 packaging and real-host acceptance remain required. All ten gates remain open.
+The package compatibility authority is aligned with the shipped `1.0.0-beta.12` version. Exact unmodified `0.8.6+` Professional Theme manifests pass both Lite and Pro compatibility checks, and signed installation/customization fixtures no longer lower their minimum version. Hosted exact-head qualification, independent review, authorized publisher signing, commercial artwork approval and real-host acceptance remain required. All ten gates remain open.
 
 ---
 

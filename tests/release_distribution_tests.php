@@ -143,8 +143,8 @@ try {
         'config/editions/pro.json','docs/RELEASE_DISTRIBUTION.md','docs/SYSTEM_REQUIREMENTS.md',
         'docs/LITE_PRO_COMPARISON.md','docs/CONFIGURATION_REFERENCE.md',
         'docs/ADMIN_GUIDE.md','docs/MEMBER_GUIDE.md','docs/MEMBER_FAVORITES_COLLECTIONS.md','docs/MEMBER_VIEWING_HISTORY.md','docs/PRIVILEGED_PASSWORD_RECOVERY.md','docs/RELEASE_NOTES_1.0_RC.md',
-        'docs/RELEASE_NOTES_1.0.0-BETA.11.md','docs/STAGING_INSTALL_1.0.0-BETA.11.md',
-        'docs/STAGING_UPGRADE_1.0.0-BETA.11.md',
+        'docs/RELEASE_NOTES_1.0.0-BETA.12.md','docs/STAGING_INSTALL_1.0.0-BETA.12.md',
+        'docs/STAGING_UPGRADE_1.0.0-BETA.12.md',
         'SOURCE_COMMIT','VERSION',
     ] as $required) {
         $check($zip->locateName($required)!==false,'Essential source included '.$required);
@@ -226,6 +226,20 @@ try {
     $check(str_contains($stagingWorkflow,'if gh release view "$tag" --json tagName')
         && !str_contains($stagingWorkflow,'select(.tag_name == "$tag") | .id'),
         'Draft collision guard uses the draft-aware release command');
+    $check(str_contains($stagingWorkflow,'release_prefix="v1.0.0-beta.12-private-staging-"')
+        && str_contains($stagingWorkflow,'gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100"')
+        && str_contains($stagingWorkflow,'grep -F -- "$release_prefix" "$releases"'),
+        'Version reservation refuses a second beta.12 draft even from another commit');
+    $check(str_contains($stagingWorkflow,'group: adult-core-private-staging-1.0.0-beta.12')
+        && !str_contains($stagingWorkflow,'group: adult-core-private-staging-1.0.0-beta.12-${{')
+        && substr_count($stagingWorkflow,'A beta.12 release reservation already exists; refusing')===2,
+        'One fixed beta.12 concurrency namespace closes the pre-creation race and both checks refuse reuse');
+    $earlyGuard=strpos($stagingWorkflow,'name: Refuse reused beta.12 release identity before signing');
+    $keyStep=strpos($stagingWorkflow,'name: Require exact clean main and staging key');
+    $buildStep=strpos($stagingWorkflow,'name: Build and sign universal installation and exact runtime upgrade');
+    $check(is_int($earlyGuard)&&is_int($keyStep)&&is_int($buildStep)
+        &&$earlyGuard<$keyStep&&$keyStep<$buildStep,
+        'Version reuse is refused before the signing key or archive build is reached');
     $check(str_contains($stagingWorkflow,"release_id=\"\$(jq -r '.id // empty' \"\$release_json\")\"")
         && str_contains($stagingWorkflow,"printf 'release_id=%s\\n' \"\$release_id\" >> \"\$GITHUB_OUTPUT\""),
         'Creation response preserves the exact numeric draft release ID');
