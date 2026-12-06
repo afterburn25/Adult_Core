@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 
 const THEME_CANDIDATE_SET_SCHEMA = 'adult-core-theme-signing-candidate-set-v1';
-const THEME_CANDIDATE_VERSION = '1.5.0';
+const THEME_CANDIDATE_VERSION = '1.6.0';
 const THEME_CREATOR_ROLES = [
     'hero_cutout_primary', 'hero_cutout_secondary', 'about_cutout', 'callout_cutout',
 ];

@@ -2,7 +2,7 @@
 
 Theme Blueprint v2 is a backward-compatible, signed, data-only page-composition contract. It lets a verified theme package arrange a bounded set of core-rendered sections without supplying templates, HTML, JavaScript, PHP, CSS declarations, copy, prices, media URLs or remote resources.
 
-This is an implementation contract, not a claim that six production v2 theme packages have been signed or distributed. The six bundled publisher-source themes declare v2 at version `1.5.0`, including distinct responsive creator defaults, but they become installable package authority only after an authorized offline signer creates independently delivered ZIPs whose manifest, blueprint and asset hashes agree.
+This is an implementation contract, not a claim that six production v2 theme packages have been signed or distributed. The six bundled publisher-source themes declare v2 at version `1.6.0`, including distinct responsive creator defaults and corrected presentation CSS, but they become installable package authority only after an authorized offline signer creates independently delivered ZIPs whose manifest, blueprint and asset hashes agree.
 
 ## Signed declaration and document
 

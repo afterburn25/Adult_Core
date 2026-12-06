@@ -1,3 +1,11 @@
+## Professional Theme visual-correction handoff — 2026-12-06
+
+Branch `feat/theme-visual-fidelity` advances all six unsigned source packs to `1.6.0`. Each theme now has a separate people-free active hero environment and distinct concept-aligned CSS for navigation, hero geometry, typography, cards, membership presentation, buttons, footer and responsive behavior. The v2 renderer places creator roles in the actual lead-section artwork stack above the environment scrim and below core-owned content; authenticated Studio artwork remains directly selectable. Backgrounds, cutouts and foreground UI stay independent, and packages gain no markup, script, URL, content, price, entitlement or publication authority.
+
+All new environment provenance remains `publisher_review_required` with `commercial_approval=false`. The existing private demo cutouts are not final. Visual acceptance requires six owner-approved, rights-cleared, transparent, non-explicit adult-lingerie cutouts, exact installed desktop/mobile comparisons for concept, installed, removed and replacement states, and explicit owner approval. Run the Professional Theme, Blueprint, Studio, public-presentation, package-delivery, candidate-export, release-distribution and installed HTTP/Chromium suites, then qualify the exact PR head on hosted Linux. Production signing, beta staging packaging, real cPanel/VPS acceptance and all ten gates remain open.
+
+---
+
 ## Per-page search/social discovery handoff — 2026-12-06
 
 Branch `feat/beta14-public-seo` adds m46 `ac_page_seo` custody, `/admin/marketing/seo`, licensed-hostname canonical/OpenGraph metadata, `/sitemap.xml` and `/robots.txt`. Drafts are manager-only, CSRF- and revision-protected; publication and removal use exact typed confirmations. Public rendering reads only the immutable snapshot, falls back to the CMS title with no fabricated description, and fails corrupt optional SEO state closed to `noindex,nofollow` without taking the page offline. Sitemap output contains only published indexable CMS pages and no member/private/media inventory.

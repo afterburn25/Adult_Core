@@ -6,6 +6,14 @@ Canonical and sitemap origins come only from the locally validated license domai
 
 ---
 
+## Decision: visual correction preserves layer and authority boundaries — 2026-12-06
+
+Version 1.6 replaces the active hero environment and core-owned presentation CSS for each of the six Professional Theme source packs so their installed navigation, hero, cards, membership presentation, typography, buttons, footer and breakpoint behavior follow the approved directions. Environment art remains people-free and package-local. Creator imagery remains an independently assigned transparent cutout with bounded transforms, layers and effects; no website composition or creator is flattened into an environment image.
+
+Blueprint v2 creator cutouts render in the lead hero section's artwork stack, above its scrim and below core-owned content. Authenticated Studio pointer handling makes those inert artwork layers selectable without granting package markup, script, URL, copy, price or publication authority. New environment provenance remains `publisher_review_required` and `commercial_approval=false`. Six rights-cleared adult-lingerie cutouts, installed screenshot comparison, owner approval, production signing and real-host acceptance remain external requirements.
+
+---
+
 ## Decision: contextual background editing mirrors canonical m40 source controls — 2026-12-06
 
 Background artwork needs a clear editing workflow without creating a second theme customization or upload authority. The Studio therefore mirrors the selected background card's already-rendered canonical source kind, declared signed package choices and site-local Design Image choices in the right inspector. Client actions update those same fields and bounded undo/redo state; `ThemeCustomization`, the signed Blueprint, Design Image custody, optimistic repository revision and explicit publication remain authoritative.
@@ -34,7 +42,7 @@ Actions transport digests and candidate checksums authenticate retrieval consist
 
 Professional Theme packages may select only closed core-owned page components and variants. Gallery/video components consume m45 Public Catalog projection; the video feature is the first deliberately public catalog card and never a player. Update journals consume m44 Public Teasers, membership comparison consumes published eligible tier names only, Social links revalidate the published external-navigation projection, and Biography/Support use escaped CMS body copy. Packages receive no fields, queries, URLs, prices, routes, HTML or executable authority.
 
-Legacy `owner-content` remains accepted for backward compatibility. The six current `1.5.0` source packs retain those distinct specialized arrangements. Their artwork/provenance and default-private demo-cutout boundaries are unchanged, so the version advancement is not commercial approval or release authority.
+Legacy `owner-content` remains accepted for backward compatibility. The six current `1.6.0` source packs retain those distinct specialized arrangements. Their provenance and default-private demo-cutout boundaries remain explicit, so the version advancement is not commercial approval or release authority.
 
 ## Decision: preview bitmaps are signed evidence, never theme authority — 2026-12-06
 
