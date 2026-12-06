@@ -138,11 +138,30 @@ foreach (['midnight-luxury', 'red-velvet', 'neon-nights', 'pink-obsession', 'mon
     }
     $sourceBlueprint = json_decode($sourceFiles['theme.json'], true, 32, JSON_THROW_ON_ERROR);
     $sourceValidated = ThemeAssetProvenance::validatePackage($sourceManifest, $sourceFiles, $sourceBlueprint);
-    $assert(count($sourceValidated) === 7, $themeId . ' must bind all seven packaged images.');
+    $assert(count($sourceValidated) === 11, $themeId . ' must bind all seven artwork assets and four preview bitmaps.');
+    $sourceByPath=array_column($sourceValidated,null,'path');
+    $assert(($sourceByPath['assets/previews/desktop.webp']['source_type']??null)==='repository_composite'
+        &&($sourceByPath['assets/previews/desktop.webp']['demo']??null)===true
+        &&($sourceByPath['assets/previews/desktop.webp']['people_free']??null)===false
+        &&($sourceByPath['assets/previews/backgrounds-only.webp']['demo']??null)===false
+        &&($sourceByPath['assets/previews/backgrounds-only.webp']['people_free']??null)===true,
+        $themeId.' distinguishes private creator-bearing previews from people-free background evidence.');
 }
 $throws(
     fn () => ThemeAssetProvenance::validatePackage($sourceManifest, $sourceFiles),
     'Declared provenance cannot bypass blueprint cross-classification by omitting the validated blueprint.',
+);
+
+$badPreviewDocument=json_decode($sourceFiles[ThemeAssetProvenance::PATH],true,16,JSON_THROW_ON_ERROR);
+foreach($badPreviewDocument['assets'] as &$asset){
+    if(($asset['path']??null)==='assets/previews/desktop.webp'){$asset['demo']=false;break;}
+}
+unset($asset);
+$badPreviewFiles=$sourceFiles;
+$badPreviewFiles[ThemeAssetProvenance::PATH]=json_encode($badPreviewDocument,JSON_THROW_ON_ERROR);
+$throws(
+    fn()=>ThemeAssetProvenance::validatePackage($sourceManifest,$badPreviewFiles,$sourceBlueprint),
+    'Creator-bearing preview composites cannot lose their private demo classification.',
 );
 
 $aliasBlueprint = json_decode($sourceFiles['theme.json'], true, 32, JSON_THROW_ON_ERROR);

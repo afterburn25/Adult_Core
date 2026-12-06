@@ -1,3 +1,17 @@
+## Professional Theme page-specialization handoff — 2026-12-06
+
+Branch `feat/beta12-page-specialization` advances all six unsigned source packs to `1.4.0`. The closed Blueprint v2 vocabulary now includes Gallery collections, featured/video collection shells, Biography/Social, Update journal, Membership comparison and Support/contact. Layout rendering reuses only m45 Public Catalog, m44 Public Teaser, published tier-name, validated published external-navigation and escaped CMS authorities. No private-media/player URL, price, entitlement or package-controlled markup/code path was added.
+
+Run `php tests/theme_page_specialization_tests.php` plus the Blueprint, public presentation, catalog, teaser, membership and Studio suites, then the hosted installed HTTP/Chromium matrix. Runtime artwork bytes are unchanged while the four review variants add exact preview provenance; production signing, rights approval, real hosting, accessibility/security review, beta.12 packaging and every gate remain open.
+
+## Professional Theme v1.4.0 preview-package handoff — 2026-12-06
+
+Branch `feat/beta12-theme-package-previews` adds four exact WebP review bitmaps to every source pack: desktop 640×400, tablet 420×524, mobile 300×650 and backgrounds-only 640×400. The creator-bearing variants derive only from each retained non-explicit demo cutout and environment; backgrounds-only derives from people-free environment/overlay art. All 24 files are bound by manifest SHA-256, deterministic candidate descriptors and signed provenance. Source declarations remain `publisher_review_required` and `commercial_approval=false`.
+
+The package manager keeps the responsive `<picture>` and adds direct review links for each fixed authenticated private no-store route. `PackageStore` remains the only install/update authority; tests use an ephemeral RSA key and exercise v1.4.0 → v1.4.1 → rollback → remove → reinstall on Lite and Pro. No production signature, public package, real-host evidence, artwork approval or gate closure is created.
+
+---
+
 ## 1.0.0-beta.12 installed-upgrade acceptance handoff — 2026-12-06
 
 Branch `test/beta12-installed-upgrade-acceptance` starts from exact merged beta.12 main `53bd8e247f6dbb6efc241de3f95fd4a580b1fe0b`. It adds an owner-only manual workflow that reads the preserved unpublished beta.11 and beta.12 drafts by release ID and all 32 immutable asset identities, independently verifies both detached signed release sets, installs beta.11 into disposable MySQL, applies the signed beta.12 runtime upgrade, and proves the source cutover leaves the database and private installation files unchanged.
@@ -24,7 +38,7 @@ Focused PHP checks cover the reusable compact fragment, exact return route and c
 
 `PackageStore` now coordinates every theme install, update preview/apply, rollback, recovery and removal under package-lock then `ThemeCustomizationMutex`. Installation validates the signed target blueprint and all retained m40 documents before creating the install staging tree. Normal and recovered removal retain customer customization rows, and only a compatible same-ID reinstall may republish a package. `ThemeSlotStudioController` uses `mutatePreviewableThemeCustomization()` for every m40 write and final creator-wizard save; it receives the exact signed generation verified after both locks. `ThemeCustomizations::*WithMutex()` accepts only a live guard for the same PDO connection and theme ID.
 
-Focused regressions cover wrong-theme and released-guard misuse, stale preverified-generation replacement, lock contention before callbacks/renames/journals, update/rollback recovery ordering, incompatible retained draft/publication/history reinstall refusal, and exact row preservation after compatible removal/reinstall. The delivery suite uses only its ephemeral CI key for all six exact themes on Lite and Pro through `1.3.0 → 1.3.1 → rollback → remove → reinstall`, preserving payload, minimum-core, edition and provenance authority. No production key/signature, commercial approval, premium entitlement or host acceptance is added.
+Focused regressions cover wrong-theme and released-guard misuse, stale preverified-generation replacement, lock contention before callbacks/renames/journals, update/rollback recovery ordering, incompatible retained draft/publication/history reinstall refusal, and exact row preservation after compatible removal/reinstall. The delivery suite uses only its ephemeral CI key for all six exact themes on Lite and Pro through `1.4.0 → 1.4.1 → rollback → remove → reinstall`, preserving payload, minimum-core, edition and provenance authority. No production key/signature, commercial approval, premium entitlement or host acceptance is added.
 
 ---
 
@@ -48,7 +62,7 @@ Run `php tests/theme_slot_studio_tests.php`, `php tests/theme_public_presentatio
 
 `scripts/build-signed-package.php` now keeps candidate creation, signing and trusted assembly separate. Candidate validation shares the exact package policy but is explicitly non-authoritative and unused by `PackageStore`; assembly requires a detached signature plus an independently provisioned publisher key, writes fixed lexical/stored/1980/0644 ZIP metadata and reopens the completed archive through `PackageVerifier::inspect()` before exclusive publication. Customer source/install and runtime-upgrade archives exclude this maintainer tool.
 
-`tests/theme_package_delivery_tests.php` uses only a disposable RSA key to build both deterministic candidate metadata and repeatable ZIPs for all six exact `1.3.0` source packs, verifies final archive metadata and trust/mutation refusal, and performs 12 fresh disabled installs across Lite and Pro. No production key or signature exists. Current source provenance is still `publisher_review_required` and `commercial_approval=false`; authorized external signing, rights review, real hosting, accessibility/security acceptance, beta.12 packaging and every commercial gate remain open.
+`tests/theme_package_delivery_tests.php` uses only a disposable RSA key to build both deterministic candidate metadata and repeatable ZIPs for all six exact `1.4.0` source packs, verifies final archive metadata and trust/mutation refusal, and performs 12 fresh disabled installs across Lite and Pro. No production key or signature exists. Current source provenance is still `publisher_review_required` and `commercial_approval=false`; authorized external signing, rights review, real hosting, accessibility/security acceptance, beta.12 packaging and every commercial gate remain open.
 
 ---
 

@@ -1165,6 +1165,7 @@ try {
     $assetManifest['publisher']='example-author';
     $assetManifest['theme_blueprint']['asset_mode']='packaged';
     $assetManifest['required_capabilities']=['fileinfo','image_normalization'];
+    unset($assetManifest['theme_catalog']['previews']);
     unset($assetManifest['asset_provenance']);
     $assetBlueprint=json_decode($blueprintBytes,true,32,JSON_THROW_ON_ERROR);
     $opaquePng=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',true);

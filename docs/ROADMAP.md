@@ -1,3 +1,17 @@
+## Professional Theme page specialization — implemented locally, acceptance open
+
+The six `1.4.0` publisher-source packs now choose distinct closed arrangements for every required public content page. Core renderers consume only explicit published Public Catalog, Public Teaser, tier-name and external-navigation projections or escaped CMS body copy; featured/video blocks cannot emit a private player URL, and membership cannot invent prices or entitlement. Package grammar remains data-only and demo cutouts remain default-private.
+
+Remaining work is hosted exact-head qualification, independent review, installed screenshot inspection, authorized publisher signing/artwork approval, beta.12 packaging, real Lite/Pro hosting and accessibility/security acceptance. All ten commercial gates remain open.
+
+## Professional Theme v1.4.0 preview distribution — implemented locally, acceptance open
+
+Each of the six source packs now contains exact desktop, tablet, mobile and people-free backgrounds-only WebP review bitmaps. Signed metadata binds each path/digest, provenance distinguishes creator-bearing private demo composites from people-free background evidence, and deterministic candidate/package tests cover exact inventory plus installed private no-store resolution on Lite and Pro. The package-manager card exposes all four fixed review routes without accepting package paths or changing lifecycle authority.
+
+Remaining work is external: authorized publisher signing and authenticated public-key distribution, independent commercial rights review, real Lite/cPanel and Pro/VPS browser/accessibility/security acceptance, premium entitlement policy and release-owner approval. Gate 8 and all ten gates remain open.
+
+---
+
 ## 1.0.0-beta.12 coordinated private staging — release preparation
 
 Advance the exact accepted beta.12 integration to a new private staging identity rather than rebuilding or relabeling the preserved beta.11 package. Require one sanitized universal WEB-INSTALL ZIP, one authenticated runtime-only beta.11-to-beta.12 UPDATE ZIP, detached manifests/signatures, checksums, exact ten-open-gate evidence, signed release-set binding, owner-only unpublished draft creation, byte-for-byte fetch-back and finite-retention Actions exports. A version-wide reservation must refuse any second beta.12 package from another commit. Exact-head hosted qualification, merge, owner dispatch and a separately pinned installed-upgrade workflow remain required. Real Lite cPanel/Pro VPS acceptance, authorized theme signing/artwork rights, accessibility/security/legal/provider review and all ten commercial gates remain open.
@@ -1089,7 +1103,7 @@ Remaining work includes integrating rights-cleared final artwork into the six pu
 
 ## Beta.12 separated publisher-source artwork — development
 
-The six stable source packs now use the accepted optional-role topology at version `1.3.0`: distinct people-free section, gallery and membership environments; transparent theme decoration and lighting layers; and the existing separate transparent demo creator cutout. A signed `adult-core-theme-asset-provenance-v1` declaration covers every packaged image exactly once and is rechecked at archive admission and installed-generation verification. Current declarations remain `publisher_review_required` with `commercial_approval=false`.
+The six stable source packs now use the accepted optional-role topology at version `1.4.0`: distinct people-free section, gallery and membership environments; transparent theme decoration and lighting layers; and the existing separate transparent demo creator cutout. A signed `adult-core-theme-asset-provenance-v1` declaration covers every packaged image exactly once and is rechecked at archive admission and installed-generation verification. Current declarations remain `publisher_review_required` with `commercial_approval=false`.
 
 Next acceptance work is independent rights/licensing review of exact bytes and prompts, authorized offline package signing, signed install/update archives, installed desktop/tablet/mobile/backgrounds-only screenshots, exact-head GitHub qualification, accessibility/security review and real Lite cPanel/Pro VPS installation and upgrade persistence. No beta.12 release package or commercial gate is complete.
 

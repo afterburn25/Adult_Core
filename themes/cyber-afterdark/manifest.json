@@ -3,7 +3,7 @@
     "name": "Velvet Cinema",
     "type": "theme",
     "publisher": "adult-core-studio",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "minimum_core_version": "0.8.6",
     "editions": [
         "lite",
@@ -40,6 +40,12 @@
             "Private-screening hero",
             "Gold cinematic highlights",
             "Premium viewing panels"
-        ]
+        ],
+        "previews": {
+            "desktop": {"path": "assets/previews/desktop.webp", "sha256": "f3ddad278aa0df3dd8b69f6d2af774c6392ce761a06e5dc685b3098af437f121"},
+            "tablet": {"path": "assets/previews/tablet.webp", "sha256": "8ea072ebb5fd62d79d651ae30badb54120b318e43e7a9f965e5eb80213fc06d8"},
+            "mobile": {"path": "assets/previews/mobile.webp", "sha256": "73a032217ff683b29ccb70706ed3c0f4538103d4b887131590f0eb39abdc12d8"},
+            "backgrounds_only": {"path": "assets/previews/backgrounds-only.webp", "sha256": "a5efced8985cd0380ffa579a6e881b629944d60678d6c96e791d79c6431ad54e"}
+        }
     }
 }

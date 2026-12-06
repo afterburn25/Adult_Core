@@ -16,7 +16,7 @@ final class ThemeBlueprintV2
 {
     public const SCHEMA = 'adult-core-theme-blueprint-v2';
     public const DECLARATION_SCHEMA = 'theme-blueprint-v2';
-    public const MAX_SECTIONS = 6;
+    public const MAX_SECTIONS = 7;
 
     /** @var array<string,list<string>> */
     private const PROFILES = [
@@ -39,6 +39,14 @@ final class ThemeBlueprintV2
         'highlights' => ['grid', 'rail', 'strip'],
         'callout' => ['banner', 'poster', 'ticket'],
         'safety-links' => ['compact', 'stacked'],
+        'gallery-collections' => ['luxury-rail', 'crimson-masonry', 'neon-grid', 'polaroid-grid', 'zine-wall', 'cinema-reel'],
+        'video-feature' => ['invitation-screen', 'red-screen', 'neon-stage', 'diary-screen', 'zine-feature', 'private-screening'],
+        'video-collections' => ['gilded-row', 'cinema-grid', 'glow-grid', 'soft-grid', 'torn-grid', 'reel-grid'],
+        'biography' => ['editorial-portrait', 'lounge-profile', 'club-profile', 'polaroid-profile', 'zine-profile', 'cinema-profile'],
+        'social-links' => ['minimal-links', 'lounge-links', 'neon-links', 'script-links', 'sticker-links', 'credits-links'],
+        'update-journal' => ['editorial-journal', 'crimson-feed', 'neon-feed', 'diary-pages', 'zine-feed', 'screening-log'],
+        'membership-comparison' => ['gilded-plans', 'spotlight-plans', 'neon-plans', 'ribbon-plans', 'poster-plans', 'ticket-plans'],
+        'support-contact' => ['concierge', 'lounge-support', 'neon-support', 'personal-note', 'zine-contact', 'box-office'],
     ];
 
     /** @var array<string,list<string>> */
@@ -48,17 +56,25 @@ final class ThemeBlueprintV2
         'highlights' => ['content_heading', 'published_highlights'],
         'callout' => ['content_heading', 'safety_summary', 'site_name'],
         'safety-links' => ['safety_summary'],
+        'gallery-collections' => ['content_heading', 'published_catalog'],
+        'video-feature' => ['content_heading', 'published_catalog'],
+        'video-collections' => ['content_heading', 'published_catalog'],
+        'biography' => ['content_heading', 'page_body', 'site_name'],
+        'social-links' => ['content_heading', 'published_social_links'],
+        'update-journal' => ['content_heading', 'published_updates'],
+        'membership-comparison' => ['content_heading', 'published_membership'],
+        'support-contact' => ['content_heading', 'page_body', 'safety_summary', 'site_name'],
     ];
 
     /** @var array<string,list<string>> */
     private const PAGE_COMPONENTS = [
         'home' => ['hero', 'owner-content', 'highlights', 'callout'],
-        'galleries' => ['hero', 'owner-content', 'highlights'],
-        'videos' => ['hero', 'owner-content', 'highlights'],
-        'about' => ['hero', 'owner-content'],
-        'updates' => ['hero', 'owner-content', 'highlights'],
-        'membership' => ['hero', 'owner-content', 'callout'],
-        'contact' => ['hero', 'owner-content', 'callout', 'safety-links'],
+        'galleries' => ['hero', 'owner-content', 'highlights', 'gallery-collections', 'callout'],
+        'videos' => ['hero', 'owner-content', 'highlights', 'video-feature', 'video-collections', 'callout'],
+        'about' => ['hero', 'owner-content', 'biography', 'social-links', 'callout'],
+        'updates' => ['hero', 'owner-content', 'highlights', 'update-journal', 'callout'],
+        'membership' => ['hero', 'owner-content', 'membership-comparison', 'callout'],
+        'contact' => ['hero', 'owner-content', 'support-contact', 'social-links', 'callout', 'safety-links'],
         'legal_safety' => ['hero', 'owner-content', 'safety-links'],
         'signin' => [],
         'member_dashboard' => [],
@@ -71,6 +87,14 @@ final class ThemeBlueprintV2
         'highlights' => [],
         'callout' => ['join', 'signin', 'report', 'support', 'contact'],
         'safety-links' => ['report', 'privacy', 'terms', 'support'],
+        'gallery-collections' => ['galleries', 'signin', 'join'],
+        'video-feature' => ['videos', 'signin', 'join'],
+        'video-collections' => ['videos', 'signin', 'join'],
+        'biography' => ['about', 'join', 'signin'],
+        'social-links' => ['about', 'updates', 'contact', 'support'],
+        'update-journal' => ['updates', 'signin', 'join'],
+        'membership-comparison' => ['join', 'signin'],
+        'support-contact' => ['report', 'support', 'signin'],
     ];
 
     /**
@@ -260,7 +284,23 @@ final class ThemeBlueprintV2
             $ids[$id] = true;
             $components[$component] = true;
         }
-        if (!isset($components['hero'], $components['owner-content'])
+        $contentAnchors = match ($pageId) {
+            'galleries' => ['owner-content', 'gallery-collections'],
+            'videos' => ['owner-content', 'video-feature', 'video-collections'],
+            'about' => ['owner-content', 'biography'],
+            'updates' => ['owner-content', 'update-journal'],
+            'membership' => ['owner-content', 'membership-comparison'],
+            'contact' => ['owner-content', 'support-contact'],
+            default => ['owner-content'],
+        };
+        $hasContentAnchor = false;
+        foreach ($contentAnchors as $contentAnchor) {
+            if (isset($components[$contentAnchor])) {
+                $hasContentAnchor = true;
+                break;
+            }
+        }
+        if (!isset($components['hero']) || !$hasContentAnchor
             || ($pageId === 'legal_safety' && !isset($components['safety-links']))) {
             throw new RuntimeException('Theme Blueprint v2 page omits a required core component.');
         }
@@ -306,6 +346,11 @@ final class ThemeBlueprintV2
             'owner-content' => ['content_heading', 'page_body'],
             'highlights' => ['published_highlights'],
             'safety-links' => ['safety_summary'],
+            'gallery-collections', 'video-feature', 'video-collections' => ['published_catalog'],
+            'biography', 'support-contact' => ['page_body'],
+            'social-links' => ['published_social_links'],
+            'update-journal' => ['published_updates'],
+            'membership-comparison' => ['published_membership'],
             default => [],
         };
         if (array_diff($required, $value) !== []) {

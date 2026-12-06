@@ -602,7 +602,7 @@ try {
                     +JSON.stringify(facts.galleryDefaults));
             check(facts.topbar&&facts.structure&&facts.canvas&&facts.properties,
                 width+'px installed slot studio exposes three distinct editor regions '+JSON.stringify(facts));
-            check(facts.tabs===6&&facts.devices===3&&facts.quickActions===6&&facts.privatePreview
+            check(facts.tabs===6&&facts.devices===3&&facts.quickActions===7&&facts.privatePreview
                 &&facts.inspectorFields===13,
                 width+'px installed slot studio exposes structure, device and contextual controls '+JSON.stringify(facts));
             check(facts.pages===10&&facts.coreNodes>0&&facts.editableTargets>0&&facts.ownerLinks,
@@ -739,15 +739,21 @@ try {
                     const handle=doc?.querySelector('[data-theme-canvas-handle="move"]');
                     const field=document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]');
                     if(!handle||!field)return null;const rect=handle.getBoundingClientRect();
+                    const stage=handle.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
+                    if(!stage)return null;const before=Number(field.value);
                     const x=rect.left+rect.width/2,y=rect.top+rect.height/2,pointerId=47;
                     handle.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true,button:0,pointerId,clientX:x,clientY:y}));
-                    doc.dispatchEvent(new frame.contentWindow.PointerEvent('pointermove',{bubbles:true,button:0,buttons:1,pointerId,clientX:x+42,clientY:y+16}));
-                    doc.dispatchEvent(new frame.contentWindow.PointerEvent('pointerup',{bubbles:true,button:0,pointerId,clientX:x+42,clientY:y+16}));
-                    return {before:Number(field.value)};
+                    const dx=(25-before)*stage.getBoundingClientRect().width/100;
+                    doc.dispatchEvent(new frame.contentWindow.PointerEvent('pointermove',{bubbles:true,button:0,buttons:1,pointerId,clientX:x+dx,clientY:y}));
+                    const guideDuring=!!doc.querySelector('.theme-canvas-alignment-guide.is-x');
+                    const spacingDuring=!!doc.querySelector('.theme-canvas-spacing-feedback');
+                    doc.dispatchEvent(new frame.contentWindow.PointerEvent('pointerup',{bubbles:true,button:0,pointerId,clientX:x+dx,clientY:y}));
+                    return {before,guideDuring,spacingDuring};
                 })()`);
-                check(canvasDrag!==null,'Selected creator layer exposes move handles inside the real page composition');
-                await until(async()=>await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)!==${canvasDrag.before}`),
-                    'Canvas drag did not update the canonical m40 desktop transform');
+                check(canvasDrag!==null&&canvasDrag.guideDuring&&canvasDrag.spacingDuring,
+                    'Selected creator layer exposes live alignment guides and spacing feedback '+JSON.stringify(canvasDrag));
+                await until(async()=>await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)===25`),
+                    'Canvas drag did not snap the canonical m40 desktop transform to the closed 25% anchor');
                 const canvasDragAfter=await evaluate(`Number(document.querySelector('[data-slot-role="hero_cutout_primary"] [name$="[desktop_x]"]').value)`);
                 check(await evaluate(`(()=>{const undo=document.querySelector('[data-slot-undo]');if(undo.disabled)return false;undo.click();return true})()`),
                     'Canvas drag creates one undoable canonical edit');
@@ -850,6 +856,68 @@ try {
                 })()`);
                 check(duplicateProof.ok,
                     'Duplicate and Delete preserve exact canonical assignments and one atomic history entry '+JSON.stringify(duplicateProof));
+                const layerControlProof=await evaluate(`(()=>{
+                    document.querySelector('[data-studio-device="desktop"]')?.click();
+                    const card=document.querySelector('[data-slot-role="section_backgrounds"]');
+                    const reorderCard=document.querySelector('[data-slot-role="hero_cutout_primary"]');
+                    const target=document.querySelector('[data-slot-role="hero_background"]');
+                    if(!card||!reorderCard||!target)return {ok:false,reason:'missing reorder cards'};
+                    const current=()=>document.querySelector('[data-slot-role="section_backgrounds"]');
+                    const currentReorder=()=>document.querySelector('[data-slot-role="hero_cutout_primary"]');
+                    document.querySelector('[data-select-card="'+CSS.escape(reorderCard.id)+'"]')?.click();
+                    const layers=()=>Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,
+                        currentReorder()?.querySelector('[name$="['+device+'_layer]"]')?.value??null]));
+                    const before=layers();
+                    const sourceItem=document.querySelector('[data-layer-card="'+CSS.escape(reorderCard.id)+'"]');
+                    const targetItem=document.querySelector('[data-layer-card="'+CSS.escape(target.id)+'"]');
+                    if(!sourceItem||!targetItem)return {ok:false,reason:'missing generated layer items'};
+                    const rect=targetItem.getBoundingClientRect();
+                    sourceItem.dispatchEvent(new DragEvent('dragstart',{bubbles:true}));
+                    targetItem.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,clientY:rect.top+1}));
+                    targetItem.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,clientY:rect.top+1}));
+                    sourceItem.dispatchEvent(new DragEvent('dragend',{bubbles:true}));
+                    const reordered=layers();
+                    const onlyDesktop=reordered.desktop!==before.desktop&&reordered.tablet===before.tablet&&reordered.mobile===before.mobile;
+                    document.querySelector('[data-slot-undo]')?.click();const undone=JSON.stringify(layers())===JSON.stringify(before);
+                    document.querySelector('[data-slot-redo]')?.click();const redone=JSON.stringify(layers())===JSON.stringify(reordered);
+                    document.querySelector('[data-slot-undo]')?.click();const reorderRestored=JSON.stringify(layers())===JSON.stringify(before);
+                    document.querySelector('[data-select-card="'+CSS.escape(card.id)+'"]')?.click();
+                    const label=document.querySelector('[data-inspector-label]');
+                    if(!label)return {ok:false,reason:'missing private label'};
+                    label.value='Supporting scene';label.dispatchEvent(new Event('change',{bubbles:true}));
+                    const lock=document.querySelector('[data-inspector-action="lock"]');lock?.click();
+                    const locked=current()?.classList.contains('is-editor-locked')&&label.disabled
+                        &&[...document.querySelectorAll('[data-inspector-action]:not([data-inspector-action="lock"])')].every(button=>button.disabled);
+                    lock?.click();document.querySelector('[data-slot-undo]')?.click();
+                    const undoLocked=current()?.classList.contains('is-editor-locked');
+                    document.querySelector('[data-slot-redo]')?.click();const redoUnlocked=!current()?.classList.contains('is-editor-locked');
+                    document.querySelector('[data-inspector-action="lock"]')?.click();
+                    const finalCard=current();
+                    const expected={source:{kind:finalCard.querySelector('[data-source-kind]').value,
+                        packageAsset:finalCard.querySelector('[data-package-asset]')?.value??null,
+                        designAsset:finalCard.querySelector('[data-design-asset]')?.value??null},
+                        responsive:Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,{
+                            x:finalCard.querySelector('[name$="['+device+'_x]"]').value,
+                            y:finalCard.querySelector('[name$="['+device+'_y]"]').value,
+                            scale:finalCard.querySelector('[name$="['+device+'_scale]"]').value,
+                            layer:finalCard.querySelector('[name$="['+device+'_layer]"]').value,
+                            alignment:finalCard.querySelector('[name$="['+device+'_alignment]"]').value,
+                            visible:finalCard.querySelector('[name$="['+device+'_visible]"]').value}])),
+                        effects:{opacity:finalCard.querySelector('[name$="[opacity]"]').value,
+                            brightness:finalCard.querySelector('[name$="[brightness]"]').value,
+                            contrast:finalCard.querySelector('[name$="[contrast]"]').value,
+                            shadow:finalCard.querySelector('[name$="[shadow]"]').value,
+                            glow:finalCard.querySelector('[name$="[glow]"]').value,
+                            outline:finalCard.querySelector('[name$="[outline]"]').value,
+                            softFade:finalCard.querySelector('[name$="[soft_fade]"]').value}};
+                    const visibility=[...document.querySelectorAll('[data-layer-card="'+CSS.escape(reorderCard.id)+'"] span')]
+                        .some(node=>/D: (shown|hidden) @/.test(node.textContent)&&/T: (shown|hidden) @/.test(node.textContent)&&/M: (shown|hidden) @/.test(node.textContent));
+                    return {ok:onlyDesktop&&undone&&redone&&reorderRestored&&locked&&undoLocked&&redoUnlocked&&visibility,
+                        onlyDesktop,undone,redone,reorderRestored,locked,undoLocked,redoUnlocked,visibility,expected};
+                })()`);
+                check(layerControlProof.ok,
+                    'Layer reorder, responsive visibility, private rename, lock and undo/redo controls remain canonical '
+                        +JSON.stringify(layerControlProof));
                 check(await evaluate(`(()=>{
                     const preview=document.querySelector('[data-studio-preview]');preview.click();
                     const open=document.querySelector('[data-theme-slot-editor]').classList.contains('is-preview-mode')
@@ -905,8 +973,12 @@ try {
                         demos:[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')]
                             .filter(card=>card.querySelector('[data-source-kind]').value==='none')
                             .map(card=>({role:card.getAttribute('data-slot-role'),handles:card.querySelectorAll('[data-slot-move],[data-slot-resize]').length})),
-                        ok:assigned.length===1&&equal(canonical(assigned[0]),${JSON.stringify(duplicateProof.original)})
+                        editor:assigned[0]?{label:assigned[0].querySelector('[data-editor-label]')?.value??'',
+                            locked:assigned[0].querySelector('[data-editor-locked]')?.value??''}:null,
+                        ok:assigned.length===1&&equal(canonical(assigned[0]),${JSON.stringify(layerControlProof.expected)})
                             &&equal(canonical(document.querySelector('[data-slot-role="hero_background"]')),${JSON.stringify(duplicateProof.heroBackground)})
+                            &&assigned[0].querySelector('[data-editor-label]')?.value==='Supporting scene'
+                            &&assigned[0].querySelector('[data-editor-locked]')?.value==='1'
                             &&document.querySelector('[data-slot-role="hero_cutout_primary"] [data-source-kind]').value==='none'
                             &&[...document.querySelectorAll('[data-slot-type="creator_cutout"][data-demo-preview]')]
                                 .filter(card=>card.querySelector('[data-source-kind]').value==='none')

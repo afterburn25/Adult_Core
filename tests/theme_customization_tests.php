@@ -46,6 +46,22 @@ $check(array_keys($decoded['slots'])===['hero_background','hero_cutout_primary']
 $check(ThemeCustomization::designAssetIds($decoded)===[7],'design source identity remains a stable local asset ID');
 $check(ThemeCustomization::decode(ThemeCustomization::encode($decoded),'neon-nights',$blueprint)===$decoded,
     'canonical theme customization round trips deterministically');
+$withEditor=$input;
+$withEditor['slots']['hero_cutout_primary'][0]['editor']=['label'=>'  Lead portrait  ','locked'=>true];
+$editorDecoded=ThemeCustomization::decode($withEditor,'neon-nights',$blueprint);
+$check(($editorDecoded['slots']['hero_cutout_primary'][0]['editor']??null)===['label'=>'Lead portrait','locked'=>true]
+    &&ThemeCustomization::decode(ThemeCustomization::encode($editorDecoded),'neon-nights',$blueprint)===$editorDecoded,
+    'bounded private display labels and editing locks canonicalize without changing signed slot identity');
+foreach ([
+    ['label'=>str_repeat('a',81),'locked'=>false],
+    ['label'=>"unsafe\nlabel",'locked'=>false],
+    ['label'=>'Layer','locked'=>1],
+    ['label'=>'Layer','locked'=>false,'html'=>'<b>unsafe</b>'],
+] as $editor) {
+    $bad=$input;$bad['slots']['hero_cutout_primary'][0]['editor']=$editor;
+    $reject(static fn()=>ThemeCustomization::decode($bad,'neon-nights',$blueprint),
+        'editor metadata remains bounded, typed and exact-key only');
+}
 $listInput=$input;
 $listInput['slots']['section_backgrounds']=[
     ['source'=>['kind'=>'none']],

@@ -64,7 +64,8 @@ foreach($themes as $theme){
         $html=Layout::site(ucfirst($section),'Owner route body',[],'Fixture Site',false,[
             'theme_public_presentation'=>$presentation,'public_catalog_active'=>true,'public_catalog'=>$projection,
         ],false,$section);
-        $check(str_contains($html,'data-theme-schema="v2"')&&str_contains($html,'theme-v2-component-owner-content')
+        $expectedComponent=$section==='galleries'?'theme-v2-component-gallery-collections':'theme-v2-component-video-collections';
+        $check(str_contains($html,'data-theme-schema="v2"')&&str_contains($html,$expectedComponent)
             &&substr_count($html,'data-public-catalog="'.$section.'"')===1,$theme.' '.$section.' v2 receives one core catalog');
     }
 }

@@ -1,5 +1,11 @@
 ## Unreleased — 1.0.0-beta.12 private staging identity
 
+- Added closed core-rendered page specialization for all six Professional Themes: collection grids, public video feature/collection shells, biography/social, update journals, published-name membership comparison and support/contact blocks.
+- Advanced the unsigned source packs to `1.4.0` with distinct allowlisted arrangements while retaining exact runtime-artwork bytes, adding separately bound preview provenance, keeping demo-cutout `public_default=false`, and granting no package code/URL/copy authority.
+- Added focused all-six render/rejection coverage and updated installed responsive browser acceptance; no production signature, rights approval, real-host acceptance, beta.12 package or gate closure is claimed.
+- Added four exact signed-preview candidates to each Professional Theme v1.4.0 source pack: desktop, tablet, mobile and backgrounds-only WebP bitmaps derived solely from retained repository art and non-explicit demo cutouts.
+- Bound all 24 preview files to catalog digests, deterministic package descriptors and explicit `repository_composite` provenance while retaining `publisher_review_required` and `commercial_approval=false`.
+- Added direct authenticated no-store viewport review links and expanded ephemeral-key candidate/install/update/rollback verification without adding any production key or install/activation authority.
 - Advanced the exact current source, package compatibility authority, deterministic WEB-INSTALL/UPDATE names and signed documentation inventory to `1.0.0-beta.12` without modifying any preserved beta.1 through beta.11 artifact.
 - Added beta.12 release, installation and beta.11-to-beta.12 upgrade instructions that retain the ten-open-gate, unpublished-private-draft and no-production-authorization boundaries.
 - Made one fixed beta.12 concurrency namespace serialize all owner dispatches and refuse a second beta.12 release reservation from any other commit before the signing key or archive build is reached; the workflow rechecks immediately before draft creation.
@@ -65,7 +71,7 @@
 - Split the maintainer package tool into unsigned candidate, external-signature and trusted assembly operations without adding any production key or signature.
 - Reused one verifier policy for unsigned candidate rejection and signed archive/installed checks while keeping every `PackageStore` path signature- and allowlist-authoritative.
 - Normalized theme ZIP entry order, timestamp, compression and Unix mode, then required the completed archive to pass `PackageVerifier::inspect()` before exclusive publication.
-- Added ephemeral-key CI coverage for deterministic delivery and independent disabled Lite/Pro installation of all six exact `1.3.0` source packs. Source provenance remains `publisher_review_required` with `commercial_approval=false`; real publisher signing, rights review, hosting and all commercial gates remain open.
+- Added ephemeral-key CI coverage for deterministic delivery and independent disabled Lite/Pro installation of all six exact `1.4.0` source packs. Source provenance remains `publisher_review_required` with `commercial_approval=false`; real publisher signing, rights review, hosting and all commercial gates remain open.
 
 ---
 

@@ -112,6 +112,7 @@ foreach (ThemeCustomization::BREAKPOINTS as $breakpoint) {
 $effects=['opacity'=>92,'brightness'=>105,'contrast'=>110,'shadow'=>'soft','glow'=>'strong',
     'outline'=>'accent','soft_fade'=>'soft'];
 $design=['source'=>['kind'=>'design','asset_id'=>41],'responsive'=>$responsive,'effects'=>$effects];
+$design['editor']=['label'=>'Private lead layer','locked'=>true];
 $demo=['source'=>['kind'=>'package','asset'=>'assets/demo-creator-cutout.png'],'responsive'=>$responsive,'effects'=>$effects];
 $customization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
     'hero_cutout_primary'=>[$design],'hero_cutout_secondary'=>[$demo],
@@ -124,8 +125,9 @@ $cutouts=array_values(array_filter($presentation['assignments'],static fn(array 
 $check(count($cutouts)===1,'only the explicitly published creator cutout crosses the public boundary');
 $cutout=$cutouts[0];
 $check($cutout['role']==='hero_cutout_primary'&&$cutout['source']===['kind'=>'design','asset_id'=>41]
-    &&$cutout['responsive']['mobile']['x']===60&&$cutout['effects']['glow']==='strong',
-    'published bounded responsive placement and effect enums survive composition');
+    &&$cutout['responsive']['mobile']['x']===60&&$cutout['effects']['glow']==='strong'
+    &&!isset($cutout['editor'])&&!str_contains(json_encode($presentation,JSON_THROW_ON_ERROR),'Private lead layer'),
+    'published bounded responsive placement and effect enums survive composition while private editor metadata does not');
 $check(!array_filter($presentation['assignments'],static fn(array $a):bool=>($a['role']??null)==='hero_cutout_secondary'),
     'preview-only demo package cutout cannot cross the public catalog boundary');
 $check(ThemePublicPresentation::studioPageIds()===['home','galleries','videos','about','updates','membership','contact','legal_safety']
