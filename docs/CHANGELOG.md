@@ -7,6 +7,7 @@
 - Kept the new acceptance evidence synthetic and private: no package is rebuilt, no draft is changed or published, and real cPanel/VPS, provider, security/accessibility and commercial gates remain open.
 - Made the theme-specific installed proof explicitly provision a CI-only in-memory signing key, install an ephemeral package made from the exact shipped Midnight source-pack bytes through `PackageStore`, and exclude both the private key and temporary package from uploaded evidence.
 - Bounded hosted fixture failures to one path-stripped, secret-assignment-redacted PHP headline so a failed installed proof is diagnosable without exposing its arguments, environment, captured output or full trace.
+- Corrected the installed theme proof to use the digest-pinned Midnight source pack from the verified beta.12 full ZIP, since the signed runtime upgrade intentionally excludes full-package-only theme source material.
 
 ---
 
