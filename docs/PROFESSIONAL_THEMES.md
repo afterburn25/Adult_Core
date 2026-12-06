@@ -118,6 +118,12 @@ The candidate is unsigned, non-installable private handoff material. Never put t
 
 No pre-signed theme packages or publisher public key are committed in this development increment. Every current source manifest also states `publisher_review_required` and `commercial_approval=false`; a signature would authenticate that declaration, not supply a license. Consequently, a catalog preview is not proof that a separately delivered ZIP was rights-approved, signed, purchased or installed. The Free/Premium badge is descriptive catalog metadata only. Adult Core does not implement a theme checkout, payment grant or download service here; premium distribution and entitlement remain owner/provider dependencies.
 
+### Download the exact unsigned signing inputs
+
+The manual `Export unsigned Professional Theme signing candidates` workflow accepts one exact accepted `main` commit from the repository owner. It creates all six candidates twice with the existing validator, requires exact byte equality, binds the clean Git commit/tree plus every output file in `candidate-set.json` and `SHA256SUMS.txt`, rejects links and all key/signature material, and uploads the atomic set for 30 days. It has read-only repository permission and never calls `sign` or `assemble`.
+
+The repository is public; the artifact is not confidential. It is explicitly unsigned, non-installable, rights-unapproved and commercially unapproved. Downloaders must verify its checksum set before transferring a selected directory into private offline signing custody. Authorized rights review, the offline publisher signature, independently authenticated public-key distribution and verified final assembly remain required before a customer-installable theme ZIP exists.
+
 ## Activation, update and rollback
 
 - Activation re-verifies publisher trust, every signed byte, edition, core version, capabilities and dependencies. Selecting one theme disables the prior theme in the private package registry.

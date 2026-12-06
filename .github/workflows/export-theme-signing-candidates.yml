@@ -1,0 +1,113 @@
+name: Export unsigned Professional Theme signing candidates
+
+on:
+  workflow_dispatch:
+    inputs:
+      exact_main_commit:
+        description: Exact accepted main commit to export
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adult-core-professional-theme-signing-candidates
+  cancel-in-progress: false
+
+jobs:
+  export:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      inputs.exact_main_commit == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out the exact accepted main commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up the candidate validator runtime
+        uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, gd, zip
+          coverage: none
+
+      - name: Verify exact clean source identity
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = '${{ inputs.exact_main_commit }}'
+          case "$GITHUB_SHA" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *) echo 'The requested source identity is not exact lowercase 40-hex.' >&2; exit 1 ;;
+          esac
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          test "$(cat VERSION)" = '1.0.0-beta.13'
+          echo "short_sha=${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          echo "source_tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Export and independently reproduce the six candidate directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          first="$RUNNER_TEMP/adult-core-theme-signing-candidates"
+          second="$RUNNER_TEMP/adult-core-theme-signing-candidates-repeat"
+          php scripts/export-theme-signing-candidates.php export "$first" "$GITHUB_SHA"
+          php scripts/export-theme-signing-candidates.php verify "$first" "$GITHUB_SHA"
+          php scripts/export-theme-signing-candidates.php export "$second" "$GITHUB_SHA"
+          diff -r --no-dereference "$first" "$second"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          test "$(find "$first" -type f | wc -l)" -eq 99
+          test "$(find "$first" -type l | wc -l)" -eq 0
+          if find "$first" -type f \( -name 'package.sig' -o -name '*.sig' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' \) | grep .; then
+            echo 'Candidate handoff unexpectedly contains key or signature material.' >&2
+            exit 1
+          fi
+          if grep -R -a -E -- '-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----|OPENSSH PRIVATE KEY' "$first"; then
+            echo 'Candidate handoff unexpectedly contains private-key material.' >&2
+            exit 1
+          fi
+
+      - name: Export one atomic six-theme candidate set
+        id: candidates
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: adult-core-professional-theme-signing-candidates-${{ steps.identity.outputs.short_sha }}
+          path: ${{ runner.temp }}/adult-core-theme-signing-candidates
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Record candidate handoff identity
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.candidates.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.candidates.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.candidates.outputs.artifact-digest }}
+          SOURCE_TREE: ${{ steps.identity.outputs.source_tree }}
+        run: |
+          internal_sum="$(sha256sum "$RUNNER_TEMP/adult-core-theme-signing-candidates/SHA256SUMS.txt" | cut -d' ' -f1)"
+          {
+            echo '## Unsigned Professional Theme signing candidates exported'
+            echo
+            echo "Workflow run ID: \`$GITHUB_RUN_ID\`"
+            echo "Exact source commit: \`$GITHUB_SHA\`"
+            echo "Exact source tree: \`$SOURCE_TREE\`"
+            echo "Artifact: [$ARTIFACT_ID]($ARTIFACT_URL)"
+            echo "Actions transport digest: \`$ARTIFACT_DIGEST\`"
+            echo "Internal checksum-set digest: \`sha256:$internal_sum\`"
+            echo
+            echo 'This artifact contains six deterministic unsigned, non-installable signing candidates.'
+            echo 'It contains no key or signature and grants no rights approval, commercial approval, trust, installation or publication authority.'
+            echo 'The repository is public; this Actions artifact is not a confidential delivery channel.'
+          } >> "$GITHUB_STEP_SUMMARY"

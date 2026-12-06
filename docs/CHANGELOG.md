@@ -1,5 +1,8 @@
 ## Unreleased — 1.0.0-beta.13 private staging identity
 
+- Added an owner/main/exact-commit, read-only GitHub Actions export for one atomic six-theme unsigned signing-candidate set without using keys, signatures, releases or write permission.
+- Added deterministic source commit/tree and per-file candidate binding, two-build reproduction, complete checksums, private-key/signature/link refusal and explicit `signed=false`, `installable=false`, `commercial_approval=false` authority.
+- Kept the public-repository artifact non-confidential and retained external rights approval, offline publisher signing, trusted public-key distribution, real-host and independent-review requirements.
 - Advanced the current source identity to `1.0.0-beta.13` from the immutable signed beta.12 predecessor without rebuilding or changing any beta.12 release byte.
 - Added the merged Professional Theme v1.4 page-specialization, bounded Studio layer-control and 24-preview distribution increments from main commit `aaeca0361813dfaac056ffa7e7303c014d822dd3`.
 - Added beta.13 install and beta.12-to-beta.13 upgrade instructions, a fixed beta.13 release-reservation namespace and exact private-draft export names.

@@ -73,6 +73,7 @@ try {
     $directories = ['src', 'public', 'install', 'config/editions', 'modules', 'themes', 'docs', 'scripts', 'examples'];
     $developerOnlyFiles = [
         'scripts/build-release.php', 'scripts/build-upgrade-release.php', 'scripts/build-signed-package.php',
+        'scripts/export-theme-signing-candidates.php',
         'scripts/sign-source-release.php', 'scripts/sign-upgrade-release.php', 'scripts/sign-release-set.php',
         'scripts/verify-source-release.php', 'scripts/verify-upgrade-release.php', 'scripts/verify-release-set.php',
         'scripts/verify-signed-release-set.php', 'scripts/derive-commercial-candidate.php',
