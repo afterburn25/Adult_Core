@@ -86,24 +86,54 @@ final class PackageVerifier
         if (count($entries) !== count($expected) || array_diff(array_keys($entries), $expected) !== []) {
             throw new RuntimeException('Package contains unsigned or unexpected files.');
         }
-        if(AdminInfoExtension::declared($manifest))AdminInfoExtension::decode($files[AdminInfoExtension::PATH],$manifest);
-        if(ProGuestPackage::declared($manifest))ProGuestPackage::validateBytes($files[ProGuestPackage::PATH]);
-        if (($manifest['type'] ?? null) === 'theme') {
-            if (!isset($files['assets/theme.css'])) {
-                throw new RuntimeException('Theme package lacks its signed CSS entrypoint.');
-            }
-            ThemeCssPolicy::validate($files['assets/theme.css']);
-            $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
-            ThemePackageMetadata::validatePackage($manifest, $files);
-            ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint);
-        }
+        $this->validatePackageBytes($manifest, $files);
         return ['manifest' => $manifest, 'files' => $files, 'signature' => $entries['package.sig'], 'raw_manifest' => $entries['package.json']];
+    }
+
+    /**
+     * Maintainer-only, non-authoritative validation for unsigned candidate bytes.
+     *
+     * This deliberately performs no publisher-trust or signature check and MUST
+     * NOT be used by PackageStore or any install, update, activation or runtime
+     * path. It exists only so an offline candidate can be rejected before an
+     * authorized external signer is asked to sign its exact package.json bytes.
+     *
+     * @param array<string,string> $files Exact payload bytes keyed by relative path.
+     * @return array<string,mixed>
+     */
+    public function validateUnsignedCandidate(string $raw, array $files): array
+    {
+        $manifest = $this->decodeManifest($raw);
+        $this->validatePackageBytes($manifest, $files);
+        return $manifest;
     }
 
     /** @return array<string, mixed> */
     public function verifyManifest(string $raw, string $signature): array
     {
-        if (strlen($raw) > 32768 || strlen($signature) > 2048) {
+        if (strlen($signature) > 2048) {
+            throw new RuntimeException('Signature or manifest too large.');
+        }
+        $data = $this->decodeManifest($raw);
+        // No user-uploaded key can implicitly become trusted; administrators provision
+        // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
+        $keyFile = $this->trustedPublisherDir . '/' . $data['publisher'] . '.pem';
+        if (!is_file($keyFile) || is_link($keyFile) || !is_readable($keyFile)) {
+            throw new RuntimeException('Publisher is not trusted on this installation.');
+        }
+        $key = file_get_contents($keyFile);
+        $decoded = base64_decode(trim($signature), true);
+        if (!is_string($key) || strlen($key) > 8192 || $decoded === false
+            || openssl_verify($raw, $decoded, $key, OPENSSL_ALGO_SHA256) !== 1) {
+            throw new RuntimeException('Package signature verification failed.');
+        }
+        return $data;
+    }
+
+    /** @return array<string,mixed> */
+    private function decodeManifest(string $raw): array
+    {
+        if (strlen($raw) > 32768) {
             throw new RuntimeException('Signature or manifest too large.');
         }
         try {
@@ -173,19 +203,51 @@ final class PackageVerifier
         if ($provenance !== null && !isset($paths[ThemeAssetProvenance::PATH])) {
             throw new RuntimeException('Declared signed theme asset provenance is absent from the file manifest.');
         }
-        // No user-uploaded key can implicitly become trusted; administrators provision
-        // trust anchors out of band in the nonpublic config/trusted-publishers/ folder.
-        $keyFile = $this->trustedPublisherDir . '/' . $data['publisher'] . '.pem';
-        if (!is_file($keyFile) || is_link($keyFile) || !is_readable($keyFile)) {
-            throw new RuntimeException('Publisher is not trusted on this installation.');
-        }
-        $key = file_get_contents($keyFile);
-        $decoded = base64_decode(trim($signature), true);
-        if (!is_string($key) || strlen($key) > 8192 || $decoded === false
-            || openssl_verify($raw, $decoded, $key, OPENSSL_ALGO_SHA256) !== 1) {
-            throw new RuntimeException('Package signature verification failed.');
-        }
         return $data;
+    }
+
+    /**
+     * @param array<string,mixed> $manifest
+     * @param array<string,string> $files
+     * @return array<string,mixed> Validated theme blueprint, or an empty array.
+     */
+    private function validatePackageBytes(array $manifest, array $files): array
+    {
+        $expected = [];
+        $totalBytes = 0;
+        foreach ($manifest['files'] as $entry) {
+            $path = $entry['path'];
+            if (!array_key_exists($path, $files) || !is_string($files[$path])
+                || strlen($files[$path]) > self::MAX_ENTRY_BYTES
+                || !hash_equals($entry['sha256'], hash('sha256', $files[$path]))) {
+                throw new RuntimeException('Package content differs from the signed file manifest.');
+            }
+            $totalBytes += strlen($files[$path]);
+            if ($totalBytes > self::MAX_TOTAL_BYTES) {
+                throw new RuntimeException('Package exceeds uncompressed size limit.');
+            }
+            $expected[$path] = true;
+        }
+        if (count($files) !== count($expected) || array_diff(array_keys($files), array_keys($expected)) !== []) {
+            throw new RuntimeException('Package contains unsigned or unexpected files.');
+        }
+        if (AdminInfoExtension::declared($manifest)) {
+            AdminInfoExtension::decode($files[AdminInfoExtension::PATH], $manifest);
+        }
+        if (ProGuestPackage::declared($manifest)) {
+            ProGuestPackage::validateBytes($files[ProGuestPackage::PATH]);
+        }
+        if (($manifest['type'] ?? null) !== 'theme') {
+            return [];
+        }
+        if (!isset($files['assets/theme.css'])) {
+            throw new RuntimeException('Theme package lacks its signed CSS entrypoint.');
+        }
+        ThemeCssPolicy::validate($files['assets/theme.css']);
+        $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
+        ThemePackageMetadata::validatePackage($manifest, $files);
+        ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint);
+        return $blueprint;
     }
 
     public function verifyInstalled(string $directory): array
@@ -267,19 +329,11 @@ final class PackageVerifier
         if (count($seen) !== count($expected)) {
             throw new RuntimeException('Installed package files are missing.');
         }
+        // Installed executable/extension files retain their stricter stable-file
+        // readers in addition to the shared exact-byte package policy.
         if(AdminInfoExtension::declared($manifest))AdminInfoExtension::read($directory,$manifest);
         if(ProGuestPackage::declared($manifest))ProGuestPackage::read($directory,$manifest);
-        $blueprint = [];
-        if (($manifest['type'] ?? null) === 'theme') {
-            $css = $files['assets/theme.css'] ?? null;
-            if (!is_string($css)) {
-                throw new RuntimeException('Installed theme CSS is unreadable.');
-            }
-            ThemeCssPolicy::validate($css);
-            $blueprint = ThemePackageBlueprint::validatePackage($manifest, $files);
-            ThemePackageMetadata::validatePackage($manifest, $files);
-            ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint);
-        }
+        $blueprint = $this->validatePackageBytes($manifest, $files);
         return ['manifest' => $manifest, 'blueprint' => $blueprint, 'files' => $files,
             'generation_id' => hash('sha256', $raw . "\0" . $sig)];
     }

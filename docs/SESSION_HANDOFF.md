@@ -1,3 +1,11 @@
+## Deterministic Professional Theme package-delivery handoff — 2026-12-05
+
+`scripts/build-signed-package.php` now keeps candidate creation, signing and trusted assembly separate. Candidate validation shares the exact package policy but is explicitly non-authoritative and unused by `PackageStore`; assembly requires a detached signature plus an independently provisioned publisher key, writes fixed lexical/stored/1980/0644 ZIP metadata and reopens the completed archive through `PackageVerifier::inspect()` before exclusive publication. Customer source/install and runtime-upgrade archives exclude this maintainer tool.
+
+`tests/theme_package_delivery_tests.php` uses only a disposable RSA key to build both deterministic candidate metadata and repeatable ZIPs for all six exact `1.3.0` source packs, verifies final archive metadata and trust/mutation refusal, and performs 12 fresh disabled installs across Lite and Pro. No production key or signature exists. Current source provenance is still `publisher_review_required` and `commercial_approval=false`; authorized external signing, rights review, real hosting, accessibility/security acceptance, beta.12 packaging and every commercial gate remain open.
+
+---
+
 ## Signed installed theme preview-image handoff — 2026-12-05
 
 Branch `feat/beta12-theme-preview-assets` starts from exact main `6d4d4d09b5d56eb4326ba6e0899b16a99af4c004`. It adds optional `theme_catalog.previews` references for four fixed viewports, binds each redundant digest to the signed file descriptor, rechecks decoded immutable bytes through `previewableThemeGeneration()`, and exposes only manager-authenticated private no-store GET/HEAD routes. The marketplace chooses desktop/tablet/mobile responsively and exposes a backgrounds-only inspection link. Legacy packages keep core miniatures.

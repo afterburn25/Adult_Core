@@ -1,3 +1,12 @@
+## Unreleased — deterministic Professional Theme package delivery
+
+- Split the maintainer package tool into unsigned candidate, external-signature and trusted assembly operations without adding any production key or signature.
+- Reused one verifier policy for unsigned candidate rejection and signed archive/installed checks while keeping every `PackageStore` path signature- and allowlist-authoritative.
+- Normalized theme ZIP entry order, timestamp, compression and Unix mode, then required the completed archive to pass `PackageVerifier::inspect()` before exclusive publication.
+- Added ephemeral-key CI coverage for deterministic delivery and independent disabled Lite/Pro installation of all six exact `1.3.0` source packs. Source provenance remains `publisher_review_required` with `commercial_approval=false`; real publisher signing, rights review, hosting and all commercial gates remain open.
+
+---
+
 ## Unreleased — complete installed Professional Theme screenshot matrix
 
 - Expanded the disposable installed Chromium artifact to capture Galleries, Videos, About, Updates, Membership and Contact for every Professional Theme at desktop, intermediate, tablet and mobile widths.

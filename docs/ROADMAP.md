@@ -1,3 +1,11 @@
+## Professional Theme package delivery — implementation complete, external signing blocked
+
+The repository now has separated deterministic candidate, external-signature and trusted assembly operations. Assembly normalizes ZIP metadata and requires final production-verifier inspection; ephemeral CI builds and independently installs every exact Professional Theme on Lite and Pro without rewriting its compatibility or provenance declaration. The unsigned validator is not installation authority and is absent from `PackageStore`.
+
+Remaining work is external: authorized `adult-core-studio` key custody/signing, independently authenticated public-key distribution, commercial artwork approval, premium delivery/entitlement, real Lite/Pro hosting, accessibility/security review and beta.12 release authorization. All ten gates remain open.
+
+---
+
 ## Professional Theme compatibility contract — implementation repaired, acceptance open
 
 The package compatibility authority is aligned with the shipped `1.0.0-beta.11` version. Exact unmodified `0.8.6+` Professional Theme manifests now pass both Lite and Pro compatibility checks, and signed installation/customization fixtures no longer lower their minimum version. Hosted exact-head qualification, independent review, authorized publisher signing, commercial artwork approval, beta.12 packaging and real-host acceptance remain required. All ten gates remain open.

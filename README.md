@@ -152,6 +152,14 @@ Authorized staff now have a dedicated read-only `/admin/content` library for bou
 
 ---
 
+## Deterministic Professional Theme package delivery — beta.12 development
+
+The maintainer package tool now separates deterministic unsigned candidate creation, authorized external offline signing and trusted deterministic assembly. The assembler accepts only an independently provisioned publisher trust anchor, fixes ZIP order/timestamp/compression/mode and reopens the completed archive through the production package verifier before publishing it. CI uses one ephemeral key to exercise all six exact source packs as independent disabled installs on both Lite and Pro; no production key or signature is created, stored or uploaded.
+
+This is delivery implementation evidence, not commercial distribution. Every checked-in pack still declares `publisher_review_required` and `commercial_approval=false`; authorized publisher signing, rights approval, real-host installation, accessibility/security review, premium delivery and beta.12 release authorization remain open.
+
+---
+
 ## Professional Themes and Marketplace — beta.9 development
 
 The authenticated package workspace presents six distinct responsive directions under stable package IDs: Midnight Temptation, Neon After Hours, Red Room, Private Obsession, Beautiful Chaos and Velvet Cinema. Each source pack now includes verified environment and preview-only demo-cutout bytes, while real activation and rollback still require a separately delivered publisher-signed ZIP and the existing private package lifecycle. The catalog cannot install or authorize a theme, and demo cutouts cannot become a public default. See [Professional Themes](docs/PROFESSIONAL_THEMES.md).
