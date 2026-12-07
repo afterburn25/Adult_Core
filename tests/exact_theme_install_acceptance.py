@@ -443,7 +443,12 @@ def browser_receipt(root: pathlib.Path, payload: dict[str, object], timeout: int
     result = subprocess.run(
         ['node', str(root / 'tests/exact_theme_install_browser.mjs')],
         input=json.dumps(payload), cwd=root, text=True, capture_output=True,
-        timeout=timeout, check=True)
+        timeout=timeout, check=False)
+    if result.returncode != 0:
+        diagnostic = (result.stderr or result.stdout or 'no browser diagnostic').strip()
+        raise AssertionError(
+            f"{payload.get('theme', 'unknown')} {payload.get('mode', 'unknown')} "
+            f'browser acceptance failed: {diagnostic[-4000:]}')
     receipt = json.loads(result.stdout)
     if not isinstance(receipt, dict) or receipt.get('checks', 0) < 1 \
             or not isinstance(receipt.get('captures'), list):
