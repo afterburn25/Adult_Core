@@ -1,12 +1,14 @@
 ## Exact six-theme installed evidence — 2026-12-06
 
 `python3 tests/exact_theme_evidence_tests.py` validates the deterministic
-six-theme/180-capture manifest topology and artifact exclusions without a
+six-theme/216-capture manifest topology and artifact exclusions without a
 database. The parallel `exact_theme_installed_evidence` Actions job then builds
-each unchanged v1.4.0 source pack with a job-local ephemeral key, installs it
+each unchanged v1.6.0 source pack with a job-local ephemeral key, installs it
 through authenticated HTTP, verifies persistence and signed generation
 identity, activates it and captures nine public/core states plus Design Studio
-at three viewports. See `docs/EXACT_THEME_INSTALLED_EVIDENCE.md` for the exact
+at three viewports. It also uploads, publishes, removes and replaces an exact
+non-explicit transparent fixture for every installed theme at desktop and
+mobile sizes. See `docs/EXACT_THEME_INSTALLED_EVIDENCE.md` for the exact
 artifact contract and non-authority boundaries.
 
 ---

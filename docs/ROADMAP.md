@@ -7,6 +7,12 @@ manifest binds all six source/candidate/ZIP identities to route, viewport,
 cutout-state and screenshot records while excluding packages, keys and
 signatures from the artifact.
 
+The installed matrix also performs a real first transparent creator upload,
+publication, removal and byte-distinct replacement for every theme and captures
+the resulting public Home state at desktop and mobile sizes. The generated
+fixtures prove transport and separation only; rights-cleared adult-lingerie
+cutouts and owner comparison against the approved references remain open.
+
 This closes no commercial gate. Hosted exact-head success and review remain
 required, followed by external rights approval, authorized publisher signing,
 customer package assembly, real Lite/Pro hosting and independent

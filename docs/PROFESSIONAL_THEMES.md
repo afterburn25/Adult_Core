@@ -2,14 +2,16 @@
 
 ## Beta.13 exact installed presentation evidence
 
-The dedicated CI acceptance job preserves the exact six v1.4.0 source-pack
+The dedicated CI acceptance job preserves the exact six v1.6.0 source-pack
 payloads through candidate export, ephemeral signing, authenticated HTTP
 installation and installed generation verification. It captures the installed
 public presentation without creator cutouts and the authenticated Studio with
-preview-only demo cutouts at desktop, tablet and mobile sizes. The deterministic
-manifest is documented in `EXACT_THEME_INSTALLED_EVIDENCE.md`. This evidence is
-not a production signature, rights approval, customer package or real-host
-acceptance.
+preview-only demo cutouts at desktop, tablet and mobile sizes. It also captures
+real published creator-present, creator-removed and byte-distinct replacement
+states at desktop and mobile. The deterministic manifest is documented in
+`EXACT_THEME_INSTALLED_EVIDENCE.md`. This evidence is not a production
+signature, rights approval, owner visual approval, customer package or
+real-host acceptance.
 
 ## Beta.12 contextual Public Teaser Studio inspector
 

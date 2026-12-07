@@ -4,7 +4,8 @@ CI installs the six unchanged Professional Theme source packs through the
 authenticated package-upload route using a disposable job-local signing key,
 then captures all public routes and Design Studio at desktop, tablet and mobile
 sizes. The artifact manifest binds each source/candidate/ZIP/generation identity
-to each screenshot and explicitly records that production signing, rights
+to each screenshot, including real published creator-present, removed and
+replacement states at desktop/mobile, and explicitly records that production signing, rights
 approval, real hosting and commercial completion are absent. See
 [Exact installed theme evidence](docs/EXACT_THEME_INSTALLED_EVIDENCE.md).
 

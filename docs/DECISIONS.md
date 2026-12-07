@@ -13,6 +13,13 @@ rights approval, real hosting and commercial completion. This provides
 reproducible installed-path evidence without misrepresenting the unsigned source
 packs as publisher-signed or distributable.
 
+Creator lifecycle evidence uses two byte-distinct, generated transparent
+ellipses. Both travel through private Studio upload and immutable publication;
+the intervening state removes the assignment without deleting the background or
+upload bytes. Their exact digests make present and replacement distinguishable,
+but they are non-explicit acceptance fixtures rather than rights-cleared
+adult-lingerie artwork or owner visual approval.
+
 ---
 
 ## Decision: public discovery is an explicit page snapshot — 2026-12-06

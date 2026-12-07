@@ -7,6 +7,12 @@ installs through `/admin/packages`, activates through HTTP and records exact
 source/candidate/ZIP/installed-generation identities. The artifact is restricted
 to one deterministic JSON manifest plus its referenced PNGs.
 
+The run additionally uploads two byte-distinct transparent, non-explicit
+fixtures through the real Studio route for each installed theme. It publishes
+the first, removes it and publishes the replacement, with desktop/mobile public
+captures and exact asset digests. Those geometric fixtures do not satisfy the
+rights-cleared adult-lingerie cutout or owner visual-approval dependencies.
+
 Run `python3 tests/exact_theme_evidence_tests.py`, Python compile and Node syntax
 checks locally; hosted Linux CI is authoritative for the complete installed
 run. Inspect the evidence JSON and screenshots before merge. Production signing,

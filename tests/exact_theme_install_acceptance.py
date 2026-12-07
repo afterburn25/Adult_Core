@@ -17,6 +17,7 @@ import pathlib
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -24,6 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 
 
 SOURCE = pathlib.Path(__file__).resolve().parents[1]
@@ -51,6 +53,10 @@ VIEWPORTS = (
     ('tablet', 820, 1180),
     ('mobile', 390, 844),
 )
+CREATOR_LIFECYCLE_VIEWPORTS = tuple(
+    viewport for viewport in VIEWPORTS if viewport[0] in ('desktop', 'mobile')
+)
+SOURCE_VERSION = '1.6.0'
 HASH = re.compile(r'^[a-f0-9]{64}$')
 COMMIT = re.compile(r'^[a-f0-9]{40}$')
 ID = re.compile(r'^[a-z][a-z0-9-]{1,63}$')
@@ -149,7 +155,7 @@ def build_evidence_manifest(artifact_dir: pathlib.Path, identities: list[dict[st
                     'generation_id', 'zip_sha256'):
             if not isinstance(identity[key], str) or HASH.fullmatch(identity[key]) is None:
                 raise ValueError(f'Invalid exact theme evidence digest: {theme_id}/{key}')
-        if identity['publisher'] != 'adult-core-studio' or identity['version'] != '1.4.0':
+        if identity['publisher'] != 'adult-core-studio' or identity['version'] != SOURCE_VERSION:
             raise ValueError('Evidence package identity differs from the fixed source set.')
         if identity['installed_via'] != 'authenticated-admin-http-multipart':
             raise ValueError('Exact package must be installed through real administrator HTTP.')
@@ -171,6 +177,11 @@ def build_evidence_manifest(artifact_dir: pathlib.Path, identities: list[dict[st
         for viewport, width, height in VIEWPORTS:
             expected.add((theme_id, 'design_studio', viewport, width, height,
                           'authenticated-preview-only-demo-cutouts'))
+        for viewport, width, height in CREATOR_LIFECYCLE_VIEWPORTS:
+            for state in ('public-creator-cutout-present',
+                          'public-creator-cutout-removed',
+                          'public-creator-cutout-replacement'):
+                expected.add((theme_id, 'home', viewport, width, height, state))
 
     actual = set()
     files = set()
@@ -179,7 +190,7 @@ def build_evidence_manifest(artifact_dir: pathlib.Path, identities: list[dict[st
     for capture in captures:
         required = {'theme_id', 'route', 'page', 'viewport', 'width', 'height',
                     'creator_cutout_state', 'screenshot', 'screenshot_sha256',
-                    'screenshot_bytes', 'generation_id'}
+                    'screenshot_bytes', 'generation_id', 'creator_asset_sha256'}
         if set(capture) != required:
             raise ValueError('Screenshot evidence contains an unexpected field.')
         theme_id = str(capture['theme_id'])
@@ -215,6 +226,13 @@ def build_evidence_manifest(artifact_dir: pathlib.Path, identities: list[dict[st
             raise ValueError('Screenshot evidence bytes differ from the browser receipt.')
         if capture['generation_id'] != by_theme[theme_id]['generation_id']:
             raise ValueError('Screenshot is not bound to its installed signed generation.')
+        creator_digest = capture['creator_asset_sha256']
+        if capture['creator_cutout_state'] in {
+                'public-creator-cutout-present', 'public-creator-cutout-replacement'}:
+            if not isinstance(creator_digest, str) or HASH.fullmatch(creator_digest) is None:
+                raise ValueError('Assigned creator evidence lacks its exact asset digest.')
+        elif creator_digest is not None:
+            raise ValueError('Non-assigned creator evidence cannot claim a creator asset digest.')
         canonical_captures.append(dict(capture))
     if actual != expected:
         missing = sorted(expected - actual)
@@ -251,7 +269,8 @@ def build_evidence_manifest(artifact_dir: pathlib.Path, identities: list[dict[st
         },
         'themes': sorted((dict(item) for item in identities), key=lambda item: item['theme_id']),
         'captures': sorted(canonical_captures,
-                           key=lambda item: (item['theme_id'], item['page'], item['viewport'])),
+                           key=lambda item: (item['theme_id'], item['page'], item['viewport'],
+                                             item['creator_cutout_state'], item['screenshot'])),
     }
 
 
@@ -264,6 +283,16 @@ def request(opener, origin: str, path: str, data: dict[str, str] | None = None,
         response = error
     with response:
         return response.status, response.read().decode('utf-8', errors='replace')
+
+
+def request_bytes(opener, origin: str, path: str,
+                  timeout: int = 30) -> tuple[int, dict[str, str], bytes]:
+    try:
+        response = opener.open(origin + path, timeout=timeout)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        return response.status, dict(response.headers.items()), response.read()
 
 
 def upload_package(opener, origin: str, csrf: str, package: pathlib.Path) -> tuple[int, str]:
@@ -283,6 +312,145 @@ def upload_package(opener, origin: str, csrf: str, package: pathlib.Path) -> tup
         return response.status, response.read().decode('utf-8', errors='replace')
 
 
+def fixture_cutout_png(first: tuple[int, int, int],
+                       second: tuple[int, int, int]) -> bytes:
+    """Build a non-explicit, visibly transparent RGBA acceptance cutout."""
+    width, height = 180, 300
+    rows = []
+    for y in range(height):
+        row = bytearray([0])
+        for x in range(width):
+            blend = (x + y) / (width + height - 2)
+            rgb = tuple(round(first[channel] * (1 - blend) + second[channel] * blend)
+                        for channel in range(3))
+            nx = (x - (width - 1) / 2) / (width * .36)
+            ny = (y - (height - 1) / 2) / (height * .47)
+            alpha = 245 if nx * nx + ny * ny <= 1 else 0
+            row.extend((*rgb, alpha))
+        rows.append(bytes(row))
+
+    def chunk(name: bytes, data: bytes) -> bytes:
+        return (struct.pack('>I', len(data)) + name + data
+                + struct.pack('>I', zlib.crc32(name + data) & 0xffffffff))
+
+    header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header)
+            + chunk(b'IDAT', zlib.compress(b''.join(rows), 9)) + chunk(b'IEND', b''))
+
+
+def upload_creator_cutout(opener, origin: str, csrf: str, theme_id: str,
+                           image: bytes, label: str) -> str:
+    boundary = 'ACExactCutout' + os.urandom(16).hex()
+    fields = {
+        'csrf': csrf,
+        'theme_id': theme_id,
+        'slot_role': 'hero_cutout_primary',
+        'slot_index': '0',
+        'public_use_confirm': '1',
+    }
+    parts = []
+    for name, value in fields.items():
+        parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"'
+                      f'\r\n\r\n{value}\r\n').encode())
+    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="creator_cutout"; '
+                  f'filename="{label}.png"\r\nContent-Type: image/png\r\n\r\n').encode()
+                 + image + b'\r\n')
+    parts.append(f'--{boundary}--\r\n'.encode())
+    req = urllib.request.Request(
+        origin + '/admin/design/theme-slots/upload', data=b''.join(parts),
+        headers={'Content-Type': f'multipart/form-data; boundary={boundary}'})
+    try:
+        response = opener.open(req, timeout=30)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        code = response.status
+        location = response.headers.get('Location', '')
+        body = response.read().decode('utf-8', errors='replace')
+    match = re.search(r'(?:[?&])uploaded_asset=([1-9][0-9]*)(?:&|$)', location)
+    if code != 303 or match is None:
+        raise AssertionError(
+            f'{theme_id} {label} creator upload failed: {code} {location!r} {body[:200]!r}')
+    return match.group(1)
+
+
+def creator_slot_fields(source_kind: str, asset_id: str | None = None) -> dict[str, str]:
+    prefix = 'slots[hero_cutout_primary][0]'
+    fields = {prefix + '[source_kind]': source_kind}
+    if source_kind == 'none':
+        return fields
+    if source_kind != 'design' or asset_id is None or re.fullmatch(r'[1-9][0-9]*', asset_id) is None:
+        raise ValueError('Creator lifecycle assignment requires one design asset.')
+    fields[prefix + '[design_asset]'] = asset_id
+    for breakpoint in ('desktop', 'tablet', 'mobile'):
+        fields.update({
+            prefix + f'[{breakpoint}_x]': '0',
+            prefix + f'[{breakpoint}_y]': '0',
+            prefix + f'[{breakpoint}_scale]': '100',
+            prefix + f'[{breakpoint}_layer]': '2',
+            prefix + f'[{breakpoint}_alignment]': 'center',
+            prefix + f'[{breakpoint}_visible]': '1',
+        })
+    fields.update({
+        prefix + '[opacity]': '100',
+        prefix + '[brightness]': '100',
+        prefix + '[contrast]': '100',
+        prefix + '[shadow]': 'soft',
+        prefix + '[glow]': 'none',
+        prefix + '[outline]': 'none',
+        prefix + '[soft_fade]': 'none',
+    })
+    return fields
+
+
+def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
+                          revision: int, source_kind: str,
+                          asset_id: str | None = None) -> int:
+    fields = {
+        'csrf': csrf,
+        'theme_id': theme_id,
+        'theme_slot_action': 'save',
+        'revision': str(revision),
+    }
+    fields.update(creator_slot_fields(source_kind, asset_id))
+    code, body = request(opener, origin, '/admin/design/theme-slots', fields)
+    if code != 303:
+        raise AssertionError(
+            f'{theme_id} creator lifecycle draft revision {revision} failed: {code} {body[:200]!r}')
+    next_revision = revision + 1
+    code, body = request(opener, origin, '/admin/design/theme-slots', {
+        'csrf': csrf,
+        'theme_id': theme_id,
+        'theme_slot_action': 'publish',
+        'revision': str(next_revision),
+        'confirm_publication': '1',
+    })
+    if code != 303:
+        raise AssertionError(
+            f'{theme_id} creator lifecycle publish revision {next_revision} failed: '
+            f'{code} {body[:200]!r}')
+    code, studio = request(
+        opener, origin, f'/admin/design/theme-slots?theme={theme_id}&page=home')
+    selected = ('<option value="none" selected>' if source_kind == 'none'
+                else f'<option value="{asset_id}" selected>')
+    if code != 200 or f'name="revision" value="{next_revision}"' not in studio \
+            or selected not in studio:
+        raise AssertionError(f'{theme_id} creator lifecycle state did not persist after publication.')
+    return next_revision
+
+
+def browser_receipt(root: pathlib.Path, payload: dict[str, object], timeout: int = 300) -> dict[str, object]:
+    result = subprocess.run(
+        ['node', str(root / 'tests/exact_theme_install_browser.mjs')],
+        input=json.dumps(payload), cwd=root, text=True, capture_output=True,
+        timeout=timeout, check=True)
+    receipt = json.loads(result.stdout)
+    if not isinstance(receipt, dict) or receipt.get('checks', 0) < 1 \
+            or not isinstance(receipt.get('captures'), list):
+        raise AssertionError('Exact-theme browser receipt is invalid.')
+    return receipt
+
+
 def build_exact_package(root: pathlib.Path, delivery: pathlib.Path, theme_id: str,
                         private_key: pathlib.Path, trust_dir: pathlib.Path) -> tuple[pathlib.Path, dict[str, object]]:
     source = root / 'themes' / theme_id
@@ -290,7 +458,7 @@ def build_exact_package(root: pathlib.Path, delivery: pathlib.Path, theme_id: st
     output.mkdir(mode=0o700)
     candidate = output / 'candidate'
     signature = output / 'package.sig'
-    package = output / f'{theme_id}-1.4.0-ci-ephemeral.zip'
+    package = output / f'{theme_id}-{SOURCE_VERSION}-ci-ephemeral.zip'
     commands = (
         ['php', 'scripts/build-signed-package.php', 'candidate',
          str(source / 'manifest.json'), str(source / 'payload'), str(candidate)],
@@ -478,6 +646,8 @@ def main() -> None:
 
             identities = []
             captures = []
+            present_cutout = fixture_cutout_png((236, 0, 185), (74, 181, 255))
+            replacement_cutout = fixture_cutout_png((255, 204, 75), (202, 35, 81))
             for theme_id in THEMES:
                 package, identity = build_exact_package(root, delivery, theme_id, key, trust)
                 code, body = upload_package(opener, origin, csrf, package)
@@ -494,22 +664,77 @@ def main() -> None:
                 if code != 200 or f'theme-package-{theme_id}' not in home \
                         or 'demo-creator-cutout' in home:
                     raise AssertionError(f'{theme_id} exact installed public renderer mismatch.')
-                result = subprocess.run(
-                    ['node', str(root / 'tests/exact_theme_install_browser.mjs')],
-                    input=json.dumps({
-                        'origin': origin, 'theme': theme_id,
-                        'version': identity['version'], 'generationId': identity['generation_id'],
-                        'artifactDir': str(artifact_dir), 'cookies': browser_cookies(opener),
-                        'routes': [{'page': page, 'path': path} for page, path in PUBLIC_ROUTES],
-                        'viewports': [{'name': name, 'width': width, 'height': height}
-                                      for name, width, height in VIEWPORTS],
-                    }),
-                    cwd=root, text=True, capture_output=True, timeout=300, check=True)
-                receipt = json.loads(result.stdout)
-                if not isinstance(receipt, dict) or receipt.get('checks', 0) < 1 \
-                        or not isinstance(receipt.get('captures'), list):
-                    raise AssertionError(f'{theme_id} browser receipt is invalid.')
+                common_browser = {
+                    'origin': origin,
+                    'theme': theme_id,
+                    'version': identity['version'],
+                    'generationId': identity['generation_id'],
+                    'artifactDir': str(artifact_dir),
+                }
+                receipt = browser_receipt(root, {
+                    **common_browser,
+                    'mode': 'baseline',
+                    'cookies': browser_cookies(opener),
+                    'routes': [{'page': page, 'path': path} for page, path in PUBLIC_ROUTES],
+                    'viewports': [{'name': name, 'width': width, 'height': height}
+                                  for name, width, height in VIEWPORTS],
+                    'creatorAssetSha256': None,
+                })
                 captures.extend(receipt['captures'])
+
+                present_asset = upload_creator_cutout(
+                    opener, origin, csrf, theme_id, present_cutout, 'present-fixture')
+                replacement_asset = upload_creator_cutout(
+                    opener, origin, csrf, theme_id, replacement_cutout, 'replacement-fixture')
+                lifecycle = (
+                    ('public-creator-cutout-present', 'design', present_asset,
+                     present_cutout),
+                    ('public-creator-cutout-removed', 'none', None, None),
+                    ('public-creator-cutout-replacement', 'design', replacement_asset,
+                     replacement_cutout),
+                )
+                revision = 0
+                for state, source_kind, asset_id, expected_asset in lifecycle:
+                    revision = publish_creator_state(
+                        opener, origin, csrf, theme_id, revision, source_kind, asset_id)
+                    asset_digest = None
+                    if asset_id is not None and expected_asset is not None:
+                        code, headers, public_asset = request_bytes(
+                            opener, origin,
+                            f'/theme-public-asset/hero_cutout_primary/{asset_id}')
+                        if code != 200 or not headers.get('Content-Type', '').startswith('image/png') \
+                                or public_asset != expected_asset:
+                            raise AssertionError(
+                                f'{theme_id} published creator asset differs from its private upload.')
+                        asset_digest = sha256_bytes(public_asset)
+                    else:
+                        code, _, public_asset = request_bytes(
+                            opener, origin,
+                            f'/theme-public-asset/hero_cutout_primary/{present_asset}')
+                        if code != 404 or public_asset:
+                            raise AssertionError(
+                                f'{theme_id} removed creator asset remained publicly authorized.')
+                    if state == 'public-creator-cutout-replacement':
+                        code, _, old_asset = request_bytes(
+                            opener, origin,
+                            f'/theme-public-asset/hero_cutout_primary/{present_asset}')
+                        if code != 404 or old_asset:
+                            raise AssertionError(
+                                f'{theme_id} replaced creator asset retained public authorization.')
+                    receipt = browser_receipt(root, {
+                        **common_browser,
+                        'mode': 'creator-lifecycle',
+                        'cookies': [],
+                        'routes': [{'page': 'home', 'path': '/'}],
+                        'viewports': [
+                            {'name': name, 'width': width, 'height': height}
+                            for name, width, height in CREATOR_LIFECYCLE_VIEWPORTS
+                        ],
+                        'creatorCutoutState': state,
+                        'creatorAssetId': asset_id,
+                        'creatorAssetSha256': asset_digest,
+                    }, timeout=180)
+                    captures.extend(receipt['captures'])
                 identities.append(identity)
 
             manifest = build_evidence_manifest(artifact_dir, identities, captures, source_commit)

@@ -11,20 +11,36 @@ const id=/^[a-z][a-z0-9-]{1,63}$/;
 const hex=/^[a-f0-9]{64}$/;
 if(process.env.AC_TEST_DB_CONFIRM!=='YES_THIS_IS_A_DISPOSABLE_DATABASE'
     ||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(input.origin)
-    ||!id.test(input.theme)||input.version!=='1.4.0'||!hex.test(input.generationId)
+    ||!id.test(input.theme)||input.version!=='1.6.0'||!hex.test(input.generationId)
     ||typeof input.artifactDir!=='string'||!Array.isArray(input.routes)
-    ||!Array.isArray(input.viewports)||!Array.isArray(input.cookies))
+    ||!Array.isArray(input.viewports)||!Array.isArray(input.cookies)
+    ||!['baseline','creator-lifecycle'].includes(input.mode))
     throw Error('Exact theme browser fixture input refused');
 const allowedPages=new Set(['home','galleries','videos','about','updates','membership','contact','legal_safety','signin']);
 const routeContract=new Map([['home','/'],['galleries','/p/galleries'],['videos','/p/videos'],
     ['about','/p/about'],['updates','/p/updates'],['membership','/p/membership'],
     ['contact','/p/contact'],['legal_safety','/p/privacy'],['signin','/members/login']]);
-if(input.routes.length!==9||new Set(input.routes.map(route=>route.page)).size!==9
-    ||input.routes.some(route=>!allowedPages.has(route.page)||route.path!==routeContract.get(route.page)))
-    throw Error('Exact theme route matrix refused');
-if(input.viewports.length!==3||input.viewports.some(view=>!['desktop','tablet','mobile'].includes(view.name)
-    ||!Number.isInteger(view.width)||!Number.isInteger(view.height)))
-    throw Error('Exact theme viewport matrix refused');
+if(input.mode==='baseline'){
+    if(input.routes.length!==9||new Set(input.routes.map(route=>route.page)).size!==9
+        ||input.routes.some(route=>!allowedPages.has(route.page)||route.path!==routeContract.get(route.page))
+        ||input.viewports.length!==3
+        ||input.viewports.some(view=>!['desktop','tablet','mobile'].includes(view.name)
+            ||!Number.isInteger(view.width)||!Number.isInteger(view.height))
+        ||input.creatorAssetSha256!==null)
+        throw Error('Exact theme baseline matrix refused');
+}else{
+    const assigned=['public-creator-cutout-present','public-creator-cutout-replacement']
+        .includes(input.creatorCutoutState);
+    if(input.routes.length!==1||input.routes[0]?.page!=='home'||input.routes[0]?.path!=='/'
+        ||input.viewports.length!==2
+        ||input.viewports.some(view=>!['desktop','mobile'].includes(view.name)
+            ||!Number.isInteger(view.width)||!Number.isInteger(view.height))
+        ||!['public-creator-cutout-present','public-creator-cutout-removed',
+            'public-creator-cutout-replacement'].includes(input.creatorCutoutState)
+        ||(assigned?(!/^[1-9][0-9]*$/.test(input.creatorAssetId)||!hex.test(input.creatorAssetSha256))
+            :(input.creatorAssetId!==null||input.creatorAssetSha256!==null)))
+        throw Error('Exact theme creator lifecycle matrix refused');
+}
 
 mkdirSync(input.artifactDir,{recursive:true});
 const profile=mkdtempSync(join(tmpdir(),'ac-exact-theme-chrome-'));
@@ -49,7 +65,8 @@ function fileReceipt(filename,route,page,viewport,state){
     return {theme_id:input.theme,route,page,viewport:viewport.name,width:viewport.width,
         height:viewport.height,creator_cutout_state:state,screenshot:filename,
         screenshot_sha256:createHash('sha256').update(bytes).digest('hex'),
-        screenshot_bytes:statSync(path).size,generation_id:input.generationId};
+        screenshot_bytes:statSync(path).size,generation_id:input.generationId,
+        creator_asset_sha256:input.creatorAssetSha256};
 }
 try{
     const port=await until(()=>{
@@ -94,6 +111,7 @@ try{
         captures.push(fileReceipt(filename,route,page,viewport,state));
     }
     await send('Page.enable');await send('Network.enable');
+    if(input.mode==='baseline'){
     for(const viewport of input.viewports){
         await send('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,
             deviceScaleFactor:1,mobile:false});
@@ -171,6 +189,35 @@ try{
             input.theme+' '+viewport.name+' exact installed authenticated Studio '+JSON.stringify(facts));
         await capture(`adult-core-exact-${input.theme}-design-studio-${viewport.name}-demo-preview.png`,
             route,'design_studio',viewport,'authenticated-preview-only-demo-cutouts');
+    }
+    }else{
+        for(const viewport of input.viewports){
+            await send('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,
+                deviceScaleFactor:1,mobile:false});
+            await visit('/');
+            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-public-layer")].every(image=>image.complete&&image.naturalWidth>0)'),
+                input.theme+' '+viewport.name+' creator lifecycle art did not decode');
+            const facts=await evaluate(`(()=>( {
+                professional:document.body.classList.contains('professional-theme'),
+                package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
+                schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
+                blueprint:document.querySelector('.theme-composition')?.dataset.themeBlueprint,
+                backgrounds:document.querySelectorAll('.theme-public-background').length,
+                cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
+                cutout:document.querySelector('[data-theme-role="hero_cutout_primary"]')?.getAttribute('src')||null,
+                demos:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1
+            }))()`);
+            const assigned=input.creatorCutoutState!=='public-creator-cutout-removed';
+            const expectedAsset=assigned?'/theme-public-asset/hero_cutout_primary/'+input.creatorAssetId:null;
+            check(facts.professional&&facts.package&&facts.schema==='v2'
+                &&facts.blueprint===input.theme+'-home-v2'&&facts.backgrounds>0
+                &&facts.cutouts===(assigned?1:0)&&facts.cutout===expectedAsset&&!facts.demos&&facts.noOverflow,
+                input.theme+' '+viewport.name+' '+input.creatorCutoutState+' '+JSON.stringify(facts));
+            const shortState=input.creatorCutoutState.replace('public-creator-cutout-','');
+            await capture(`adult-core-exact-${input.theme}-home-${viewport.name}-creator-${shortState}.png`,
+                '/','home',viewport,input.creatorCutoutState);
+        }
     }
     process.stdout.write(JSON.stringify({checks,captures}));
 }finally{
