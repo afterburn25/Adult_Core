@@ -276,7 +276,11 @@
 .professional-theme.theme-page-home .theme-v2-section-content,
 .professional-theme.theme-page-home .public-catalog,
 .professional-theme.theme-page-home .public-teaser-snapshot { min-width: 0; max-width: 100%; }
-.professional-theme.theme-page-home .theme-v2-component-hero .theme-composition-rail { display: none; }
+.professional-theme.theme-page-home .theme-v2-component-hero .theme-composition-rail {
+    pointer-events: none;
+    user-select: none;
+    visibility: hidden;
+}
 .professional-theme.theme-page-home .theme-v2-section:not(.theme-v2-component-hero) {
     padding-block: clamp(28px, 3vw, 46px);
 }
