@@ -1,5 +1,18 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.13 exact installed presentation evidence
+
+The dedicated CI acceptance job preserves the exact six v1.6.0 source-pack
+payloads through candidate export, ephemeral signing, authenticated HTTP
+installation and installed generation verification. It captures the installed
+public presentation without creator cutouts and the authenticated Studio with
+preview-only demo cutouts at desktop, tablet and mobile sizes. It also captures
+real published creator-present, creator-removed and byte-distinct replacement
+states at desktop and mobile. The deterministic manifest is documented in
+`EXACT_THEME_INSTALLED_EVIDENCE.md`. This evidence is not a production
+signature, rights approval, owner visual approval, customer package or
+real-host acceptance.
+
 ## Beta.12 contextual Public Teaser Studio inspector
 
 Galleries, Videos and Updates expose their core-owned Public Teaser component as a selectable Studio layer. The right inspector reuses the existing owning editor fragment; it does not add theme state, package fields or a new content route. Saves, explicit publication and removal continue through `/admin/public-teasers` with manager/CSRF/revision/typed-confirmation checks. Private draft saves leave the published canvas unchanged. The return path is constructed only from the validated installed theme ID and allowlisted section, and the full owning editor remains available without JavaScript.

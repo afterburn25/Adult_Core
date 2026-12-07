@@ -1,3 +1,25 @@
+## Exact Professional Theme installed evidence — implemented locally, acceptance open
+
+A dedicated parallel CI job transports each unchanged source pack through
+candidate export, ephemeral signing, authenticated package upload, installed
+generation verification, activation and hosted Chromium. Its deterministic
+manifest binds all six source/candidate/ZIP identities to route, viewport,
+cutout-state and screenshot records while excluding packages, keys and
+signatures from the artifact.
+
+The installed matrix also performs a real first transparent creator upload,
+publication, removal and byte-distinct replacement for every theme and captures
+the resulting public Home state at desktop and mobile sizes. The generated
+fixtures prove transport and separation only; rights-cleared adult-lingerie
+cutouts and owner comparison against the approved references remain open.
+
+This closes no commercial gate. Hosted exact-head success and review remain
+required, followed by external rights approval, authorized publisher signing,
+customer package assembly, real Lite/Pro hosting and independent
+security/accessibility acceptance. All ten gates remain open.
+
+---
+
 ## Per-page search and social discovery — implemented locally, acceptance open
 
 The m46 slice adds manager-only private per-page SEO drafts, explicit typed publication/removal, licensed-hostname canonical/OpenGraph metadata, fail-closed public rendering, `/sitemap.xml`, `/robots.txt`, installation/upgrade migration coverage and installed HTTP/browser acceptance. It introduces no worker, remote provider, price, media URL, entitlement or package-controlled markup authority.

@@ -1,3 +1,16 @@
+## Exact installed Professional Theme evidence — beta.13 development
+
+CI installs the six unchanged Professional Theme source packs through the
+authenticated package-upload route using a disposable job-local signing key,
+then captures all public routes and Design Studio at desktop, tablet and mobile
+sizes. The artifact manifest binds each source/candidate/ZIP/generation identity
+to each screenshot, including real published creator-present, removed and
+replacement states at desktop/mobile, and explicitly records that production signing, rights
+approval, real hosting and commercial completion are absent. See
+[Exact installed theme evidence](docs/EXACT_THEME_INSTALLED_EVIDENCE.md).
+
+---
+
 ## Per-page search and social discovery — beta.14 development
 
 Owners and administrators can now maintain a private SEO draft for each CMS page and deliberately publish or remove an immutable public snapshot. Public pages derive canonical, OpenGraph and Twitter metadata only from bounded fields and the validated licensed HTTPS hostname, never request host headers. `/sitemap.xml` includes only published, indexable CMS pages; `/robots.txt` identifies the licensed sitemap and protected route families. Corrupt optional SEO state leaves the page available but fails closed to `noindex,nofollow`.
