@@ -217,10 +217,14 @@ try{
                 blueprint:document.querySelector('.theme-composition')?.dataset.themeBlueprint,
                 backgrounds:document.querySelectorAll('.theme-public-background').length,
                 background:(()=>{const image=document.querySelector('[data-theme-role="hero_background"]');
-                    if(!image)return null;const style=getComputedStyle(image),matrix=new DOMMatrix(style.transform);
+                    if(!image)return null;const style=getComputedStyle(image),matrix=new DOMMatrix(style.transform),
+                        parent=image.offsetParent,parentWidth=parent?.clientWidth||0,parentHeight=parent?.clientHeight||0,
+                        leftPixels=parseFloat(style.left),topPixels=parseFloat(style.top);
                     return {src:image.getAttribute('src'),left:style.left,top:style.top,zIndex:style.zIndex,
                         display:style.display,objectPosition:style.objectPosition,opacity:style.opacity,
-                        brightnessContrast:style.filter,scale:matrix.a};})(),
+                        brightnessContrast:style.filter,scale:matrix.a,parentWidth,parentHeight,
+                        xPercent:parentWidth>0?leftPixels/parentWidth*100:null,
+                        yPercent:parentHeight>0?topPixels/parentHeight*100:null};})(),
                 cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
                 cutout:document.querySelector('[data-theme-role="hero_cutout_primary"]')?.getAttribute('src')||null,
                 demos:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
@@ -234,7 +238,9 @@ try{
             check(facts.professional&&facts.package&&facts.schema==='v2'
                 &&facts.blueprint===input.theme+'-home-v2'&&facts.backgrounds>0
                 &&facts.background?.src==='/theme-asset/hero_background'
-                &&facts.background.left===geometry.x+'%'&&facts.background.top===geometry.y+'%'
+                &&facts.background.parentWidth>0&&facts.background.parentHeight>0
+                &&Math.abs(facts.background.xPercent-geometry.x)<0.2
+                &&Math.abs(facts.background.yPercent-geometry.y)<0.2
                 &&facts.background.zIndex===String(geometry.layer)
                 &&facts.background.display===(geometry.visible?'block':'none')
                 &&facts.background.objectPosition===expectedObject
