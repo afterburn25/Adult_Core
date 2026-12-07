@@ -82,10 +82,16 @@ try {
         const expected=new URL(expectedPath,input.origin).href;
         const response=await send('Page.navigate',{url:new URL(path,input.origin).href});
         if(response.errorText)throw Error('Page navigation failed');
-        await until(async()=>{
-            try{return await evaluate('location.href==='+JSON.stringify(expected)+' && document.readyState==="complete"');}
-            catch{return false;}
-        }, 'Unexpected route '+expectedPath);
+        try{
+            await until(async()=>{
+                try{return await evaluate('location.href==='+JSON.stringify(expected)+' && document.readyState==="complete"');}
+                catch{return false;}
+            },'Unexpected route '+expectedPath,300);
+        }catch(error){
+            let state={href:'unavailable',readyState:'unavailable'};
+            try{state=await evaluate('({href:location.href,readyState:document.readyState})');}catch{}
+            throw Error('Unexpected route '+expectedPath+' (actual '+state.href+'; readyState '+state.readyState+')',{cause:error});
+        }
     }
     await send('Page.enable');
     await send('Network.enable');
