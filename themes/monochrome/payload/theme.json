@@ -24,41 +24,49 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "editorial",
-                    "asset_key": null,
-                    "text_tokens": [
-                        "content_heading",
-                        "page_body"
-                    ],
-                    "actions": []
-                },
-                {
-                    "id": "highlights",
-                    "component": "highlights",
-                    "variant": "strip",
+                    "id": "galleries",
+                    "component": "gallery-collections",
+                    "variant": "zine-wall",
                     "asset_key": "gallery_preview_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "published_highlights"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": ["galleries", "signin"]
                 },
                 {
-                    "id": "access",
-                    "component": "callout",
-                    "variant": "poster",
-                    "asset_key": "callout_cutout",
+                    "id": "videos",
+                    "component": "video-collections",
+                    "variant": "torn-grid",
+                    "asset_key": "section_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "safety_summary",
+                        "published_catalog"
+                    ],
+                    "actions": ["videos", "signin"]
+                },
+                {
+                    "id": "about",
+                    "component": "biography",
+                    "variant": "zine-profile",
+                    "asset_key": "about_cutout",
+                    "text_tokens": [
+                        "content_heading",
+                        "page_body",
                         "site_name"
                     ],
                     "actions": [
-                        "join",
-                        "signin"
+                        "about",
+                        "join"
                     ]
+                },
+                {
+                    "id": "membership",
+                    "component": "membership-comparison",
+                    "variant": "poster-plans",
+                    "asset_key": "membership_banner_backgrounds",
+                    "text_tokens": ["content_heading", "published_membership"],
+                    "actions": ["join", "signin"]
                 }
             ],
             "slots": [

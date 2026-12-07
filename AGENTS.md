@@ -1,3 +1,11 @@
+## Current Professional Theme reference-fidelity boundary — 2026-12-06
+
+The six `adult-core-studio` source packs use version `1.7.0` and may compose Home only from the existing closed Blueprint v2 component vocabulary. Home gallery, video, biography, updates and membership data must come from core-owned projections after both Home and the independently owning page resolve as published. Preserve each projection's schema validation and fail-closed behavior; never query private media, moderation, checkout, price, benefit or entitlement state for theme presentation.
+
+Keep people-free environment artwork, replaceable creator cutouts and core-owned foreground UI as independent layers. The repository demo cutouts remain preview fixtures with `demo=true, public_default=false`; they are not rights-cleared adult-lingerie acceptance art. Local fixture screenshots prove only renderer geometry and responsive safety. Installed HTTP captures, concept/installed/removed/replacement comparisons, owner visual approval, publisher rights/signing, real Lite/Pro hosting, staging packages and all commercial gates remain open.
+
+---
+
 ## Exact Professional Theme installed evidence boundary — 2026-12-06
 
 The `exact_theme_installed_evidence` CI job may assemble the six unchanged

@@ -24,41 +24,48 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "cards",
-                    "asset_key": null,
+                    "id": "videos",
+                    "component": "video-collections",
+                    "variant": "glow-grid",
+                    "asset_key": "section_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "page_body"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": ["videos", "signin"]
                 },
                 {
-                    "id": "highlights",
-                    "component": "highlights",
-                    "variant": "grid",
+                    "id": "galleries",
+                    "component": "gallery-collections",
+                    "variant": "neon-grid",
                     "asset_key": "gallery_preview_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "published_highlights"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": ["galleries", "signin"]
                 },
                 {
-                    "id": "access",
-                    "component": "callout",
-                    "variant": "banner",
-                    "asset_key": "callout_cutout",
+                    "id": "membership",
+                    "component": "membership-comparison",
+                    "variant": "neon-plans",
+                    "asset_key": "membership_banner_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "safety_summary",
-                        "site_name"
+                        "published_membership"
                     ],
                     "actions": [
                         "join",
                         "signin"
                     ]
+                },
+                {
+                    "id": "about",
+                    "component": "biography",
+                    "variant": "club-profile",
+                    "asset_key": "about_cutout",
+                    "text_tokens": ["content_heading", "page_body", "site_name"],
+                    "actions": ["about", "join"]
                 }
             ],
             "slots": [

@@ -65,6 +65,19 @@ try {
         if(result.exceptionDetails)throw Error('Page inspection failed');
         return result.result.value;
     }
+    async function waitForThemeArtwork(label,attempts=300){
+        const count=await evaluate('document.querySelectorAll(".theme-public-layer").length');
+        if(count<1)throw Error(label+': no theme artwork');
+        for(let index=0;index<count;index++){
+            const src=await evaluate(`document.querySelectorAll(".theme-public-layer")[${index}]
+                .getAttribute('src')||''`);
+            await evaluate(`document.querySelectorAll(".theme-public-layer")[${index}]
+                .scrollIntoView({block:'center'})`);
+            await until(async()=>await evaluate(`(()=>{const image=document.querySelectorAll(".theme-public-layer")[${index}];
+                return image.complete&&image.naturalWidth>0})()`),label+' layer '+index+' '+src,attempts);
+        }
+        await evaluate('scrollTo(0,0)');
+    }
     async function visit(path,expectedPath=path){
         const expected=new URL(expectedPath,input.origin).href;
         const response=await send('Page.navigate',{url:new URL(path,input.origin).href});
@@ -307,8 +320,7 @@ try {
             const height=width===390?844:(width===820?1180:1100);
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/');
-            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-public-layer")].every(image=>image.complete&&image.naturalWidth>0)'),
-                width+'px installed composition artwork did not decode');
+            await waitForThemeArtwork(width+'px installed composition artwork did not decode');
             const facts=await evaluate(`(()=>( {
                 professional:document.body.classList.contains('professional-theme'),
                 package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
@@ -322,7 +334,8 @@ try {
                 profile:document.querySelector('.theme-composition')?.dataset.themeProfile||null,
                 v2sections:[...document.querySelectorAll('[data-theme-section]')].map(section=>section.dataset.themeComponent),
                 background:document.querySelector('[data-theme-role="hero_background"]')?.getAttribute('src'),
-                cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
+                heroCutouts:document.querySelectorAll('[data-theme-role="hero_cutout_primary"].theme-public-creator_cutout').length,
+                creatorCutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 components:[...document.querySelectorAll('[class*="theme-composition"],.theme-highlight-stage')].length,
                 actions:[...document.querySelectorAll('.theme-composition-actions a')].map(a=>new URL(a.href).pathname),
@@ -343,7 +356,8 @@ try {
                     : facts.profile===null&&facts.v2sections.length===0),
                 width+'px '+input.theme+' core-owned component identity');
             const expectedCutouts=input.cutoutState==='replacement'?1:0;
-            check(facts.background==='/theme-asset/hero_background'&&facts.cutouts===expectedCutouts&&!facts.demo,
+            check(facts.background==='/theme-asset/hero_background'&&facts.heroCutouts===expectedCutouts
+                &&facts.creatorCutouts>=facts.heroCutouts&&!facts.demo,
                 width+'px '+input.theme+' retains signed scene with explicit '+input.cutoutState+' cutout state');
             check(facts.components>=3&&facts.actions.includes('/join')&&facts.actions.includes('/members/login')
                 &&!facts.prices&&!facts.privateMedia,

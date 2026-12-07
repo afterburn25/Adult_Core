@@ -57,7 +57,7 @@ VIEWPORTS = (
 CREATOR_LIFECYCLE_VIEWPORTS = tuple(
     viewport for viewport in VIEWPORTS if viewport[0] in ('desktop', 'mobile')
 )
-SOURCE_VERSION = '1.6.0'
+SOURCE_VERSION = '1.7.0'
 HASH = re.compile(r'^[a-f0-9]{64}$')
 COMMIT = re.compile(r'^[a-f0-9]{40}$')
 ID = re.compile(r'^[a-z][a-z0-9-]{1,63}$')

@@ -243,8 +243,8 @@ $check(preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_
 $check(!str_contains($sceneMarkup,'data-theme-role="hero_cutout_primary"'),
     'v2 does not leave the creator cutout behind the page-wide section stack');
 $check(str_contains($html,'data-theme-role="gallery_preview_backgrounds"')
-    &&str_contains($html,'data-theme-section-art="highlights"')
-    &&preg_match('/data-theme-section-art="highlights"[^>]*>.*?data-theme-role="gallery_preview_backgrounds"[^>]*loading="lazy"/s',$html)===1,
+    &&str_contains($html,'data-theme-section-art="previews"')
+    &&preg_match('/data-theme-section-art="previews"[^>]*>.*?data-theme-role="gallery_preview_backgrounds"[^>]*loading="lazy"/s',$html)===1,
     'v2 binds lazy supporting artwork to its exact signed section');
 $sectionCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
     'gallery_preview_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>52],
@@ -254,7 +254,7 @@ $sectionPublished=ThemePublicPresentation::compose(themeGenerationFixture($theme
     static fn(int $id):bool=>$id===52);
 $sectionPublishedHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$sectionPublished]);
-$check(preg_match('#data-theme-section-art="highlights"[^>]*>.*src="/theme-public-asset/gallery_preview_backgrounds/52"#s',
+$check(preg_match('#data-theme-section-art="previews"[^>]*>.*src="/theme-public-asset/gallery_preview_backgrounds/52"#s',
         $sectionPublishedHtml)===1,
     'explicitly published public-safe local artwork binds to its signed v2 section role');
 $sectionRevoked=ThemePublicPresentation::compose(themeGenerationFixture($themeId,$blueprint),'home',$sectionCustomization,
@@ -295,7 +295,7 @@ $forgedAbout['assignments'][]=['id'=>'section_backgrounds-forged','role'=>'secti
 $forgedAboutHtml=Layout::site('About','Public text',[],'Fixture Site',false,
     ['theme_public_presentation'=>$forgedAbout],false,'about');
 $forgedHome=$presentation;
-$forgedHome['assignments'][]=['id'=>'about_cutout-forged','role'=>'about_cutout',
+$forgedHome['assignments'][]=['id'=>'gallery_banner_background-forged','role'=>'gallery_banner_background',
     'type'=>'creator_cutout','source'=>['kind'=>'design','asset_id'=>63],
     'responsive'=>$responsive,'effects'=>$effects];
 $forgedHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true,
@@ -308,7 +308,7 @@ $omittedSlotHomeHtml=Layout::site('Welcome','Public text',[],'Fixture Site',true
 $check(!str_contains($forgedAboutHtml,'/theme-public-asset/section_backgrounds/62')
     &&str_contains($forgedAboutHtml,'data-theme-role="theme_decorations"')
     &&str_contains($forgedAboutHtml,'data-theme-role="lighting_overlays"')
-    &&!str_contains($forgedHomeHtml,'/theme-public-asset/about_cutout/63')
+    &&!str_contains($forgedHomeHtml,'/theme-public-asset/gallery_banner_background/63')
     &&!str_contains($omittedSlotHomeHtml,'/theme-public-asset/hero_cutout_primary/41'),
     'layout independently drops forged roles outside canonical sections while retaining signed optional global art');
 $v1Blueprint=$blueprint;

@@ -1,5 +1,11 @@
 # Professional Themes and Marketplace — beta.9 development
 
+## Beta.14 reference-fidelity correction
+
+The six unsigned `adult-core-studio` source packs use version `1.7.0` and select distinct Home arrangements from the existing closed Blueprint v2 component set. Core may project Galleries, Videos, About, Updates and Membership into Home only after the independently owning page is published and its existing public schema validates. Theme packages supply no markup, route, URL, copy, price, benefit, checkout, media or entitlement data.
+
+Environment artwork remains people-free, creator/model cutouts remain independently replaceable and all foreground UI remains core-owned HTML/CSS. The repository cutouts are non-explicit preview fixtures with `demo=true, public_default=false`; they are not rights-cleared adult-lingerie acceptance assets. Local desktop/mobile fixture screenshots are not installed evidence. Exact installed concept/installed/removed/replacement comparisons, owner visual approval, hosted qualification, publisher rights/signing, real hosting and staging packaging remain open.
+
 ## Beta.13 exact installed presentation evidence
 
 The dedicated CI acceptance job preserves the exact six v1.6.0 source-pack

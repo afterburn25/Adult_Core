@@ -1,3 +1,11 @@
+## Professional Theme reference-fidelity correction — beta.14 development
+
+The six Professional Theme source packs now use `1.7.0` and render distinct, concept-aligned Home compositions from real core-owned HTML: hero, galleries, videos, biography, updates and membership presentation in theme-specific orders. A Home section receives data only when its independently owning public page is published, and only through the existing validated public catalog, teaser, tier-name or escaped CMS projections. Theme packages still cannot provide markup, routes, prices, benefits, checkout claims, private media or entitlements.
+
+People-free environments, independently replaceable creator cutouts and foreground UI remain separate. Current demo cutouts are non-explicit preview fixtures, not the requested rights-cleared lingerie acceptance artwork. Local desktop/mobile renderer captures are diagnostic only; exact installed comparisons, owner approval, hosted CI, real Lite/Pro hosting, authorized signing and staging packaging remain open. See [Professional Themes](docs/PROFESSIONAL_THEMES.md).
+
+---
+
 ## Exact installed Professional Theme evidence — beta.13 development
 
 CI installs the six unchanged Professional Theme source packs through the

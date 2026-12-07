@@ -258,3 +258,79 @@
     .theme-v2-variant-polaroid-profile .theme-biography-body,
     .theme-v2-variant-sticker-links .theme-social-links a { transform: none; }
 }
+
+/* The approved Professional Theme homepages compose only the existing closed
+   public components. This core-owned arrangement keeps their independently
+   published data compact without giving packages markup or query authority. */
+.professional-theme.theme-page-home .theme-v2-component-gallery-collections .public-catalog > header,
+.professional-theme.theme-page-home .theme-v2-component-video-feature .public-catalog > header,
+.professional-theme.theme-page-home .theme-v2-component-video-collections .public-catalog > header,
+.professional-theme.theme-page-home .public-catalog-filters,
+.professional-theme.theme-page-home .public-catalog-pagination,
+.professional-theme.theme-page-home .public-catalog-note,
+.professional-theme.theme-page-home .public-membership-options > header,
+.professional-theme.theme-page-home .public-membership-note,
+.professional-theme.theme-page-home .public-teaser-snapshot > header,
+.professional-theme.theme-page-home .public-teaser-note { display: none; }
+.professional-theme.theme-page-home .theme-v2-section,
+.professional-theme.theme-page-home .theme-v2-section-content,
+.professional-theme.theme-page-home .public-catalog,
+.professional-theme.theme-page-home .public-teaser-snapshot { min-width: 0; max-width: 100%; }
+.professional-theme.theme-page-home .theme-v2-component-hero .theme-composition-rail {
+    display: grid !important;
+    pointer-events: none;
+    user-select: none;
+    visibility: hidden;
+}
+.professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero > .theme-v2-section-content {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr) !important;
+}
+.professional-theme.theme-page-home .theme-v2-section:not(.theme-v2-component-hero) {
+    padding-block: clamp(28px, 3vw, 46px);
+}
+.professional-theme.theme-page-home .theme-v2-component-gallery-collections .public-catalog-grid,
+.professional-theme.theme-page-home .theme-v2-component-video-collections .public-catalog-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.professional-theme.theme-page-home .public-catalog-card { overflow: hidden; }
+.professional-theme.theme-page-home .public-catalog-card > img { aspect-ratio: 16 / 9; height: auto; object-fit: cover; width: 100%; }
+.professional-theme.theme-page-home .public-catalog-card-body > p,
+.professional-theme.theme-page-home .public-catalog-card-body > .btn { display: none; }
+.professional-theme.theme-page-home .public-membership-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline: auto;
+    max-width: 1040px;
+}
+.professional-theme.theme-page-home .public-teaser-grid { grid-template-columns: 1fr; }
+.professional-theme.theme-page-home .public-membership-option { min-height: 180px; }
+.professional-theme.theme-page-home .theme-home-biography { font: 400 1.05rem/1.65 var(--pt-body); }
+
+@media (max-width: 900px) {
+    .professional-theme.theme-page-home .theme-v2-component-gallery-collections .public-catalog-grid,
+    .professional-theme.theme-page-home .theme-v2-component-video-collections .public-catalog-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .professional-theme.theme-page-home .public-membership-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 1000px) {
+    .professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero > .theme-v2-section-content {
+        grid-template-columns: 1fr !important;
+    }
+    .professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero .theme-v2-heading {
+        grid-column: 1 !important;
+        grid-row: 1 !important;
+        max-width: 100%;
+    }
+    .professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero .theme-composition-rail {
+        grid-column: 1 !important;
+        grid-row: 2 !important;
+        max-width: 100%;
+    }
+}
+@media (max-width: 600px) {
+    .professional-theme.theme-page-home .theme-v2-component-gallery-collections .public-catalog-grid,
+    .professional-theme.theme-page-home .theme-v2-component-video-collections .public-catalog-grid,
+    .professional-theme.theme-page-home .public-membership-grid { grid-template-columns: 1fr; }
+}

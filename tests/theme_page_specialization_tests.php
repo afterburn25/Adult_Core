@@ -24,6 +24,14 @@ $matrix=[
     'cyber-afterdark'=>['gallery-collections'=>'cinema-reel','video-feature'=>'private-screening','video-collections'=>'reel-grid','biography'=>'cinema-profile','social-links'=>'credits-links','update-journal'=>'screening-log','membership-comparison'=>'ticket-plans','support-contact'=>'box-office'],
 ];
 $pages=['gallery-collections'=>'galleries','video-feature'=>'videos','video-collections'=>'videos','biography'=>'about','social-links'=>'about','update-journal'=>'updates','membership-comparison'=>'membership','support-contact'=>'contact'];
+$homeMatrix=[
+    'midnight-luxury'=>['hero','gallery-collections','membership-comparison','biography','update-journal'],
+    'red-velvet'=>['hero','gallery-collections','biography','membership-comparison','video-collections'],
+    'neon-nights'=>['hero','video-collections','gallery-collections','membership-comparison','biography'],
+    'pink-obsession'=>['hero','gallery-collections','update-journal','biography','membership-comparison'],
+    'monochrome'=>['hero','gallery-collections','video-collections','biography','membership-comparison'],
+    'cyber-afterdark'=>['hero','video-feature','video-collections','biography','membership-comparison'],
+];
 $catalog=['items'=>[
     ['key'=>'public-preview','title'=>'Public preview','category'=>'Editorial','description'=>'Deliberately public descriptive copy.','locked'=>false,'entry_action'=>'none','preview_asset_id'=>null,'preview_asset_sha256'=>null],
     ['key'=>'member-preview','title'=>'Member preview','category'=>'Studio','description'=>'A public shell with a fixed member action.','locked'=>true,'entry_action'=>'member_library','preview_asset_id'=>null,'preview_asset_sha256'=>null],
@@ -38,7 +46,7 @@ $validatePages=static function(array $blueprint,array $manifest):void{
 foreach($matrix as $themeId=>$expected){
     $blueprint=json_decode((string)file_get_contents($root.'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
     $manifest=json_decode((string)file_get_contents($root.'/themes/'.$themeId.'/manifest.json'),true,16,JSON_THROW_ON_ERROR);
-    $check(($manifest['version']??null)==='1.6.0',$themeId.' source version advances coherently');
+    $check(($manifest['version']??null)==='1.7.0',$themeId.' source version advances coherently');
     $validatePages($blueprint,$manifest);$check(true,$themeId.' exact source blueprint passes the closed grammar');
     foreach($expected as $component=>$variant){
         $pageId=$pages[$component];$page=ThemePackageBlueprint::pagePresentation($blueprint,$pageId);
@@ -64,7 +72,61 @@ foreach($matrix as $themeId=>$expected){
         if($pageId==='membership')$check(substr_count($html,'data-public-membership-options')===1&&str_contains($html,'Founders &lt;Circle&gt;'),$themeId.' membership comparison uses escaped published tier names only');
         if(in_array($pageId,['about','contact'],true))$check(str_contains($html,'href="https://creator.example/profile"')&&str_contains($html,'rel="external nofollow noopener noreferrer"'),$themeId.' '.$pageId.' reuses validated published external navigation');
     }
+    $homePresentation=ThemePublicPresentation::compose(
+        themeGenerationFixture($themeId,$blueprint),'home',null,static fn(int $id):bool=>false
+    );
+    if($homePresentation===null)throw new RuntimeException('Missing '.$themeId.' home presentation.');
+    $homeHtmlForTheme=Layout::site('A distinctive invitation','Representative public introduction.',$menu,
+        'Fixture Site',true,[
+            'theme_public_presentation'=>$homePresentation,
+            'public_home_sections'=>[
+                'galleries'=>['active'=>true,'data'=>$catalog],
+                'videos'=>['active'=>true,'data'=>$catalog],
+                'about'=>['active'=>true,'data'=>['title'=>'About','body'=>'A deliberately published public biography.']],
+                'updates'=>['active'=>true,'data'=>$teasers],
+                'membership'=>['active'=>true,'data'=>['Basic','Premium','VIP']],
+            ],
+        ],false,'home');
+    $check(array_column($homePresentation['composition']['sections'],'component')===$homeMatrix[$themeId],
+        $themeId.' home uses its distinct approved component structure');
+    $check(!str_contains($homeHtmlForTheme,'private_url')&&!str_contains($homeHtmlForTheme,'player_url')
+        &&!str_contains($homeHtmlForTheme,'$9.99')&&!str_contains($homeHtmlForTheme,'checkout'),
+        $themeId.' home structure retains the private-media and commercial-data boundary');
 }
+
+$midnightBlueprint=json_decode((string)file_get_contents(
+    $root.'/themes/midnight-luxury/payload/theme.json'
+),true,32,JSON_THROW_ON_ERROR);
+$midnightHome=ThemePublicPresentation::compose(
+    themeGenerationFixture('midnight-luxury',$midnightBlueprint),'home',null,static fn(int $id):bool=>false
+);
+if($midnightHome===null)throw new RuntimeException('Missing Midnight home presentation.');
+$homeHtml=Layout::site('After dark. By invitation.','A more personal, more intimate experience.',$menu,
+    'Midnight Temptation',true,[
+        'theme_public_presentation'=>$midnightHome,
+        'public_home_sections'=>[
+            'galleries'=>['active'=>true,'data'=>$catalog],
+            'videos'=>['active'=>false,'data'=>null],
+            'about'=>['active'=>true,'data'=>['title'=>'About me','body'=>'A private introduction chosen for public view.']],
+            'updates'=>['active'=>true,'data'=>$teasers],
+            'membership'=>['active'=>true,'data'=>['Basic','Premium','VIP']],
+        ],
+    ],false,'home');
+$check(array_column($midnightHome['composition']['sections'],'component')===[
+    'hero','gallery-collections','membership-comparison','biography','update-journal',
+],'Midnight home selects the complete approved public experience rather than a generic highlight fixture');
+$check(substr_count($homeHtml,'data-public-catalog="galleries"')===1
+    &&substr_count($homeHtml,'data-public-teaser-snapshot="updates"')===1
+    &&substr_count($homeHtml,'data-public-membership-options')===1
+    &&substr_count($homeHtml,'data-theme-home-biography')===1,
+    'Midnight home composes each independently published safe snapshot exactly once');
+$check(str_contains($homeHtml,'After dark. By invitation.')
+    &&str_contains($homeHtml,'Unlock more content')
+    &&str_contains($homeHtml,'VIP membership')&&str_contains($homeHtml,'About me')
+    &&str_contains($homeHtml,'Latest updates')
+    &&!str_contains($homeHtml,'private_url')&&!str_contains($homeHtml,'player_url')
+    &&!str_contains($homeHtml,'$9.99'),
+    'Midnight home renders concept-aligned core headings without inventing protected or commercial data');
 
 $probe=json_decode((string)file_get_contents($root.'/themes/midnight-luxury/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
 $probe['pages'][1]['sections'][1]['component']='arbitrary-template';

@@ -23,17 +23,24 @@ for(const route of input.routes){
         ||(route.membershipNames!==undefined&&(!Array.isArray(route.membershipNames)
             ||route.membershipNames.length>12||route.membershipNames.some(name=>
                 typeof name!=='string'||name.length<2||name.length>120)))
-        ||(route.page==='membership')!==(route.membershipNames!==undefined)
+        ||(route.page==='membership'&&route.membershipNames===undefined)
+        ||(route.membershipNames!==undefined&&!['home','membership'].includes(route.page))
         ||(route.teaser!==undefined&&(!route.teaser||Array.isArray(route.teaser)
             ||!['galleries','videos','updates'].includes(route.teaser.section)
-            ||route.teaser.section!==route.page||typeof route.teaser.title!=='string'
+            ||(route.page!=='home'&&route.teaser.section!==route.page)||typeof route.teaser.title!=='string'
             ||route.teaser.title.length<2||route.teaser.title.length>120))
         ||(route.catalog!==undefined&&(!route.catalog||Array.isArray(route.catalog)
             ||!['galleries','videos'].includes(route.catalog.section)
             ||route.catalog.section!==route.page||typeof route.catalog.title!=='string'
             ||route.catalog.title.length<2||route.catalog.title.length>120))
+        ||(route.catalogs!==undefined&&(!Array.isArray(route.catalogs)||route.catalogs.length<1
+            ||route.catalogs.length>4||route.catalog!==undefined||route.page!=='home'
+            ||route.catalogs.some(catalog=>!catalog||Array.isArray(catalog)
+                ||!['galleries','videos'].includes(catalog.section)
+                ||typeof catalog.title!=='string'||catalog.title.length<2||catalog.title.length>120)))
         ||(['galleries','videos'].includes(route.page))!==(route.catalog!==undefined)
-        ||(route.page==='updates')!==(route.teaser!==undefined)
+        ||(route.page==='updates'&&route.teaser===undefined)
+        ||(route.teaser!==undefined&&!['home','updates'].includes(route.page))
         ||Object.entries(route.sections).some(([section,roles])=>
             !/^[a-z][a-z0-9-]{1,31}$/.test(section)||!Array.isArray(roles)||roles.length>8
             ||roles.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))))
@@ -320,6 +327,7 @@ try{
                 const membershipGrid=membership?.querySelector('.public-membership-grid');
                 const membershipCards=[...(membershipGrid?.querySelectorAll('.public-membership-option')||[])];
                 const membershipRect=membership?.getBoundingClientRect();
+                const membershipContentRect=membership?.closest('.theme-v2-section-content')?.getBoundingClientRect();
                 const cardRects=membershipCards.map(card=>card.getBoundingClientRect());
                 const titleLines=membershipCards.map(card=>{
                     const heading=card.querySelector('h3');if(!heading)return 0;
@@ -335,6 +343,8 @@ try{
                         ||first.bottom<=second.top+1||second.bottom<=first.top+1)),
                     columns:membershipGrid?getComputedStyle(membershipGrid).gridTemplateColumns.split(' ').filter(Boolean).length:0,
                     usesOwnerBody:!!ownerBodyRect&&Math.abs(membershipRect.width-ownerBodyRect.width)<=2,
+                    usesComponentContent:!!membershipContentRect
+                        &&Math.abs(membershipRect.width-membershipContentRect.width)<=2,
                     minimumCardWidth:cardRects.length?Math.min(...cardRects.map(rect=>rect.width)):null,
                     maximumTitleLines:titleLines.length?Math.max(...titleLines):null
                 };
@@ -342,6 +352,7 @@ try{
                 const teaserGrid=teaser?.querySelector('.public-teaser-grid');
                 const teaserCards=[...(teaserGrid?.querySelectorAll('.public-teaser-card')||[])];
                 const teaserRect=teaser?.getBoundingClientRect();
+                const teaserContentRect=teaser?.closest('.theme-v2-section-content')?.getBoundingClientRect();
                 const teaserCardRects=teaserCards.map(card=>card.getBoundingClientRect());
                 const teaserTitleLines=teaserCards.map(card=>{
                     const heading=card.querySelector('h3');if(!heading)return 0;
@@ -353,7 +364,9 @@ try{
                     insideViewport:teaserRect.left>=-1&&teaserRect.right<=innerWidth+1&&teaserRect.width>0,
                     cardsBounded:teaserCardRects.every(rect=>rect.left>=teaserRect.left-1&&rect.right<=teaserRect.right+1
                         &&rect.width>0&&rect.height>0),
+                    cardCount:teaserCards.length,
                     usesOwnerBody:!!ownerBodyRect&&Math.abs(teaserRect.width-ownerBodyRect.width)<=2,
+                    usesComponentContent:!!teaserContentRect&&Math.abs(teaserRect.width-teaserContentRect.width)<=2,
                     columns:teaserGrid?getComputedStyle(teaserGrid).gridTemplateColumns.split(' ').filter(Boolean).length:0,
                     minimumCardWidth:teaserCardRects.length?Math.min(...teaserCardRects.map(rect=>rect.width)):null,
                     maximumTitleLines:teaserTitleLines.length?Math.max(...teaserTitleLines):null,
@@ -424,6 +437,12 @@ try{
                 teaserEmpty:teaser?.querySelector('[data-public-teaser-empty]')!==null,
                 teaserGeometry,
                 catalogCount:document.querySelectorAll('[data-public-catalog]').length,
+                catalogs:[...document.querySelectorAll('[data-public-catalog]')].map(catalog=>({
+                    section:catalog.dataset.publicCatalog||'',
+                    title:catalog.querySelector('.public-catalog-card h3')?.textContent||''
+                })),
+                videoFeatureCount:document.querySelectorAll('[data-public-video-feature]').length,
+                videoFeatureTitle:document.querySelector('[data-public-video-feature] .public-catalog-card h3')?.textContent||'',
                 catalogTitle:catalogCards[0]?.querySelector('h3')?.textContent||'',
                 catalogEmpty:catalog?.querySelector('[data-public-catalog-empty]')!==null,
                 catalogGeometry,
@@ -492,23 +511,32 @@ try{
                     label+' '+route.path+' exact core-owned public membership snapshot');
                 check(facts.membershipGeometry?.insideViewport&&facts.membershipGeometry.cardsBounded
                     &&facts.membershipGeometry.cardsSeparate
-                    &&facts.membershipGeometry.usesOwnerBody
+                    &&(route.page==='home'?facts.membershipGeometry.usesComponentContent
+                        :facts.membershipGeometry.usesOwnerBody)
                     &&(route.membershipNames.length===0||(facts.membershipGeometry.columns===expectedColumns
                         &&facts.membershipGeometry.minimumCardWidth>=210
                         &&facts.membershipGeometry.maximumTitleLines<=2)),
                     label+' '+route.path+' responsive membership grid geometry');
             }else check(facts.membershipCount===0,label+' '+route.path+' membership data stays route-scoped');
             if(route.teaser!==undefined){
-                const expectedColumns=width<=600?1:(width<=900?2:3);
+                const maximumColumns=width<=600?1:(width<=900?2:3);
+                const expectedColumns=route.page==='home'
+                    ?Math.min(maximumColumns,facts.teaserGeometry?.cardCount||0):maximumColumns;
                 check(facts.teaserCount===1&&facts.teaserTitle===route.teaser.title&&!facts.teaserEmpty
                     &&facts.teaserGeometry?.section===route.teaser.section,
                     label+' '+route.path+' exact core-owned public teaser snapshot');
                 check(facts.teaserGeometry?.insideViewport&&facts.teaserGeometry.cardsBounded
-                    &&facts.teaserGeometry.usesOwnerBody&&facts.teaserGeometry.columns===expectedColumns
+                    &&(route.page==='home'?facts.teaserGeometry.usesComponentContent
+                        :facts.teaserGeometry.usesOwnerBody)
+                    &&facts.teaserGeometry.columns===expectedColumns
                     &&facts.teaserGeometry.minimumCardWidth>=190&&facts.teaserGeometry.maximumTitleLines<=3
                     &&facts.teaserGeometry.headingTokenBound&&facts.teaserGeometry.textContrast,
                     label+' '+route.path+' responsive public teaser grid geometry '+JSON.stringify(facts.teaserGeometry));
             }else check(facts.teaserCount===0,label+' '+route.path+' teaser data stays route-scoped');
+            if(route.videoFeature!==undefined){
+                check(facts.videoFeatureCount===1&&facts.videoFeatureTitle===route.videoFeature.title,
+                    label+' '+route.path+' exact core-owned featured video snapshot');
+            }else check(facts.videoFeatureCount===0,label+' '+route.path+' featured video stays route-scoped');
             if(route.catalog!==undefined){
                 const expectedColumns=width<=560?1:(width<=820?2:3);
                 check(facts.catalogCount===1&&facts.catalogTitle===route.catalog.title&&!facts.catalogEmpty
@@ -519,6 +547,10 @@ try{
                     &&facts.catalogGeometry.minimumCardWidth>=190&&facts.catalogGeometry.controls
                     &&facts.catalogGeometry.textContrast,
                     label+' '+route.path+' responsive accessible public catalog geometry '+JSON.stringify(facts.catalogGeometry));
+            }else if(route.catalogs!==undefined){
+                check(facts.catalogCount===route.catalogs.length
+                    &&JSON.stringify(facts.catalogs)===JSON.stringify(route.catalogs),
+                    label+' '+route.path+' exact ordered core-owned home catalog snapshots');
             }else check(facts.catalogCount===0,label+' '+route.path+' catalog data stays route-scoped');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/videos','/p/about','/p/updates',

@@ -1283,7 +1283,10 @@ def exercise_packages(root, port, opener, req, ensure):
         expected_global_art = ['lighting_overlays', 'theme_decorations']
         expected_home_art = {
             'lead': ['hero_background', 'hero_cutout_primary'],
-            'highlights': ['gallery_preview_backgrounds', 'gallery_preview_backgrounds'],
+            'previews': ['gallery_preview_backgrounds', 'gallery_preview_backgrounds'],
+            'membership': ['membership_banner_backgrounds'],
+            'about': ['about_cutout'],
+            'updates': ['section_backgrounds'],
         }
         public_facts = {
             'status': code,
@@ -1295,7 +1298,8 @@ def exercise_packages(root, port, opener, req, ensure):
             'schema': 'data-theme-schema="v2"' in public_theme,
             'profile': 'data-theme-profile="editorial"' in public_theme,
             'sections': re.findall(r'data-theme-component="([^"]+)"', public_theme)
-                        == ['hero', 'owner-content', 'highlights', 'callout'],
+                        == ['hero', 'gallery-collections', 'membership-comparison',
+                            'biography', 'update-journal'],
             'section_art': (home_section_art == expected_home_art
                             and home_global_roles == expected_global_art),
             'component_css': 'href="/assets/theme-public-components.css"' in public_theme,
@@ -1587,6 +1591,8 @@ def exercise_packages(root, port, opener, req, ensure):
                         if slug == 'membership' else {}),
                      **({'catalog': {'section': slug, 'title': catalog_copy[slug]['title']}}
                         if slug in catalog_copy else {}),
+                      **({'videoFeature': {'title': catalog_copy['videos']['title']}}
+                         if slug == 'videos' else {}),
                      **({'teaser': {'section': slug, 'title': teaser_copy[slug][0]}}
                         if slug == 'updates' else {})}
                     for slug, (_, sections) in inner_pages.items()
@@ -1676,6 +1682,41 @@ def exercise_packages(root, port, opener, req, ensure):
             'monochrome': ('gallery-grid', 'chaos', 'torn-strip', 'collage', 'zine', 'showcase'),
             'cyber-afterdark': ('asymmetric-console', 'cinema', 'marquee', 'screening', 'reel', 'showcase'),
         }
+        home_components = {
+            'midnight-luxury': ['hero', 'gallery-collections', 'membership-comparison',
+                                'biography', 'update-journal'],
+            'red-velvet': ['hero', 'gallery-collections', 'biography',
+                           'membership-comparison', 'video-collections'],
+            'neon-nights': ['hero', 'video-collections', 'gallery-collections',
+                            'membership-comparison', 'biography'],
+            'pink-obsession': ['hero', 'gallery-collections', 'update-journal',
+                               'biography', 'membership-comparison'],
+            'monochrome': ['hero', 'gallery-collections', 'video-collections',
+                           'biography', 'membership-comparison'],
+            'cyber-afterdark': ['hero', 'video-feature', 'video-collections',
+                                'biography', 'membership-comparison'],
+        }
+        home_supporting_art = {
+            'midnight-luxury': {
+                'previews': ['gallery_preview_backgrounds', 'gallery_preview_backgrounds'],
+                'membership': ['membership_banner_backgrounds'], 'about': ['about_cutout'],
+                'updates': ['section_backgrounds']},
+            'red-velvet': {'latest': ['gallery_preview_backgrounds'],
+                           'membership': ['membership_banner_backgrounds'],
+                           'explore': ['section_backgrounds']},
+            'neon-nights': {'videos': ['section_backgrounds'],
+                            'galleries': ['gallery_preview_backgrounds'],
+                            'membership': ['membership_banner_backgrounds']},
+            'pink-obsession': {'galleries': ['gallery_preview_backgrounds'],
+                               'updates': ['section_backgrounds'],
+                               'membership': ['membership_banner_backgrounds']},
+            'monochrome': {'galleries': ['gallery_preview_backgrounds'],
+                           'videos': ['section_backgrounds'],
+                           'membership': ['membership_banner_backgrounds']},
+            'cyber-afterdark': {'featured': ['section_backgrounds'],
+                                'videos': ['gallery_preview_backgrounds'],
+                                'membership': ['membership_banner_backgrounds']},
+        }
         creator_geometry = {
             'midnight-luxury': {
                 'desktop': {'x': 78, 'y': 54, 'scale': 78, 'alignment': 'end'},
@@ -1753,6 +1794,11 @@ def exercise_packages(root, port, opener, req, ensure):
             code, themed_home = req('/')
             initial_state = 'replacement' if theme_id == 'midnight-luxury' else 'removed'
             blueprint_version = 2
+            home_art = {
+                'lead': (['hero_background', 'hero_cutout_primary']
+                         if initial_state == 'replacement' else ['hero_background']),
+                **home_supporting_art[theme_id],
+            }
             ensure(f'{theme_id} renders its installed core-owned full-page composition',
                    code == 200 and f'theme-package-{theme_id}' in themed_home
                    and f'theme-layout-{layout}' in themed_home
@@ -1769,20 +1815,30 @@ def exercise_packages(root, port, opener, req, ensure):
                    and 'demo-creator-cutout' not in themed_home
                    and '$9.99' not in themed_home)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                home_catalog_sections = {
+                    'gallery-collections': 'galleries',
+                    'video-collections': 'videos',
+                }
+                home_catalogs = [
+                    {'section': home_catalog_sections[component],
+                     'title': catalog_copy[home_catalog_sections[component]]['title']}
+                    for component in home_components[theme_id]
+                    if component in home_catalog_sections
+                ]
                 subprocess.run(
                     ['node', str(root / 'tests/theme_section_art_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                       'artifactPrefix': theme_id,
                                       'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                         {'path': '/', 'page': 'home', 'sections': {
-                                'lead': (['hero_background', 'hero_cutout_primary']
-                                         if initial_state == 'replacement'
-                                         else ['hero_background']),
-                                'highlights': (['gallery_preview_backgrounds',
-                                                'gallery_preview_backgrounds']
-                                               if theme_id == 'midnight-luxury'
-                                               else ['gallery_preview_backgrounds']),
-                            }, 'globals': expected_global_art},
+                            **home_art}, 'globals': expected_global_art,
+                         'membershipNames': ['Night Pass', 'Founders <Circle>'],
+                         'catalogs': home_catalogs,
+                         **({'videoFeature': {'title': catalog_copy['videos']['title']}}
+                            if 'video-feature' in home_components[theme_id] else {}),
+                         **({'teaser': {'section': 'updates',
+                                        'title': teaser_copy['updates'][0]}}
+                            if 'update-journal' in home_components[theme_id] else {})},
                         {'path': '/p/membership', 'page': 'membership',
                          'sections': inner_pages['membership'][1], 'globals': expected_global_art,
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
@@ -1797,6 +1853,8 @@ def exercise_packages(root, port, opener, req, ensure):
                            'globals': expected_global_art,
                            **({'catalog': {'section': section, 'title': catalog_copy[section]['title']}}
                               if section in catalog_copy else {}),
+                            **({'videoFeature': {'title': catalog_copy['videos']['title']}}
+                               if section == 'videos' else {}),
                            **({'teaser': {'section': section, 'title': teaser_copy[section][0]}}
                               if section == 'updates' else {})}
                           for section in ('galleries', 'videos', 'about', 'updates', 'contact')],
@@ -1819,7 +1877,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                       'hero': hero, 'cards': cards, 'cutoutState': initial_state,
                                       'assetId': asset_id, 'blueprintVersion': blueprint_version,
                                       'profile': profile,
-                                      'sections': ['hero', 'owner-content', 'highlights', 'callout']}),
+                                      'sections': home_components[theme_id]}),
                     text=True, cwd=root, timeout=120, check=True)
             if theme_id != 'midnight-luxury':
                 replacement = {'csrf': csrf, 'theme_id': theme_id,
@@ -1848,7 +1906,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                           'hero': hero, 'cards': cards, 'cutoutState': 'replacement',
                                           'assetId': asset_id, 'blueprintVersion': blueprint_version,
                                           'profile': profile,
-                                          'sections': ['hero', 'owner-content', 'highlights', 'callout']}),
+                                          'sections': home_components[theme_id]}),
                         text=True, cwd=root, timeout=120, check=True)
                 code, _ = req('/admin/design/theme-slots', {
                     'csrf': csrf, 'theme_id': theme_id, 'theme_slot_action': 'unpublish',
@@ -1919,7 +1977,7 @@ def exercise_packages(root, port, opener, req, ensure):
                                   'navigation': 'invitation', 'hero': 'editorial', 'cards': 'gilded',
                                   'cutoutState': 'removed', 'assetId': asset_id,
                                   'blueprintVersion': 2, 'profile': 'editorial',
-                                  'sections': ['hero', 'owner-content', 'highlights', 'callout']}),
+                                  'sections': home_components['midnight-luxury']}),
                 text=True, cwd=root, timeout=120, check=True)
         code, _, _ = artwork_request(f'/theme-public-asset/hero_cutout_primary/{asset_id}')
         ensure('Unpublished creator cutout immediately loses public delivery authorization', code == 404)
