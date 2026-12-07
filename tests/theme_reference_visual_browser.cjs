@@ -48,6 +48,12 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
         });
         if(heroRail.display!=='grid'||heroRail.visibility!=='hidden'||heroRail.width<1||heroRail.height<1)
           throw new Error(`${theme} ${name} hidden hero structure collapsed: ${JSON.stringify(heroRail)}`);
+        if(theme==='midnight-luxury'&&name==='desktop'){
+          const columns=await page.locator('.theme-v2-component-hero > .theme-v2-section-content').evaluate(node=>
+            getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).map(Number.parseFloat));
+          if(columns.length!==2||Math.abs(columns[0]/columns[1]-1.12/.88)>.02)
+            throw new Error(`Midnight editorial column ratio drifted: ${JSON.stringify(columns)}`);
+        }
         const body=await page.locator('body').innerText();
         for(const forbidden of ['$9.99','checkout','private_url','player_url']){
           if(body.includes(forbidden))throw new Error(`${theme} ${name} contains forbidden commercial/private fixture data.`);

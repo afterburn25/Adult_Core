@@ -282,6 +282,9 @@
     user-select: none;
     visibility: hidden;
 }
+.professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero > .theme-v2-section-content {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr) !important;
+}
 .professional-theme.theme-page-home .theme-v2-section:not(.theme-v2-component-hero) {
     padding-block: clamp(28px, 3vw, 46px);
 }
@@ -306,6 +309,11 @@
     .professional-theme.theme-page-home .theme-v2-component-gallery-collections .public-catalog-grid,
     .professional-theme.theme-page-home .theme-v2-component-video-collections .public-catalog-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 1000px) {
+    .professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero > .theme-v2-section-content {
+        grid-template-columns: 1fr !important;
     }
 }
 @media (max-width: 600px) {
