@@ -1493,8 +1493,11 @@ def main():
             ensure('Structural builder can open an unpublished CMS page without making it public',
                    code==200 and 'data-visual-layout-editor' in private_page
                    and f'name="layout_page" value="{saved_draft_id}"' in private_page)
-            status,_,_=anonymous('/p/secret-preview?edit=1')
-            ensure('Public edit entry cannot discover unpublished page',status==404)
+            status,headers,unpublished_edit=anonymous('/p/secret-preview?edit=1')
+            ensure('Anonymous edit entry cannot distinguish unpublished from published pages',
+                   status==302 and headers.get('Location')=='/admin/login'
+                   and 'secret-preview' not in unpublished_edit
+                   and 'data-live-page-editor' not in unpublished_edit)
             status,headers,_=anonymous('/p/safe-page?edit=1')
             ensure('Published CMS edit entry does not disclose its page ID anonymously',
                    status==302 and headers.get('Location')=='/admin/login')
