@@ -39,7 +39,11 @@ installed public background remains intact with the first creator, after safe
 removal and with a replacement. Each assigned capture records the exact fixture
 asset SHA-256; removal records no creator digest. Anonymous HTTP checks also
 prove both fresh uploads are 404 before assignment and that the previously
-published asset returns to 404 after removal and replacement.
+published asset returns to 404 after removal and replacement. Every lifecycle
+save derives the retained hero-background source, responsive geometry, layer
+and effects from that exact installed signed blueprint. The Studio reload must
+return those exact canonical fields and Chromium must observe the corresponding
+source and computed desktop/mobile geometry in every lifecycle state.
 
 ## Artifact contract
 

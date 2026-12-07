@@ -31,12 +31,21 @@ if(input.mode==='baseline'){
 }else{
     const assigned=['public-creator-cutout-present','public-creator-cutout-replacement']
         .includes(input.creatorCutoutState);
+    const background=input.heroBackground;
+    const validBackground=background&&typeof background.package_asset==='string'
+        &&background.package_asset.startsWith('assets/')&&background.responsive
+        &&background.effects&&['desktop','tablet','mobile'].every(name=>{
+            const value=background.responsive[name];
+            return value&&['x','y','scale','layer'].every(key=>Number.isInteger(value[key]))
+                &&['start','center','end'].includes(value.alignment)&&typeof value.visible==='boolean';
+        });
     if(input.routes.length!==1||input.routes[0]?.page!=='home'||input.routes[0]?.path!=='/'
         ||input.viewports.length!==2
         ||input.viewports.some(view=>!['desktop','mobile'].includes(view.name)
             ||!Number.isInteger(view.width)||!Number.isInteger(view.height))
         ||!['public-creator-cutout-present','public-creator-cutout-removed',
             'public-creator-cutout-replacement'].includes(input.creatorCutoutState)
+        ||!validBackground
         ||(assigned?(!/^[1-9][0-9]*$/.test(input.creatorAssetId)||!hex.test(input.creatorAssetSha256))
             :(input.creatorAssetId!==null||input.creatorAssetSha256!==null)))
         throw Error('Exact theme creator lifecycle matrix refused');
@@ -207,6 +216,11 @@ try{
                 schema:document.querySelector('.theme-composition')?.dataset.themeSchema,
                 blueprint:document.querySelector('.theme-composition')?.dataset.themeBlueprint,
                 backgrounds:document.querySelectorAll('.theme-public-background').length,
+                background:(()=>{const image=document.querySelector('[data-theme-role="hero_background"]');
+                    if(!image)return null;const style=getComputedStyle(image),matrix=new DOMMatrix(style.transform);
+                    return {src:image.getAttribute('src'),left:style.left,top:style.top,zIndex:style.zIndex,
+                        display:style.display,objectPosition:style.objectPosition,opacity:style.opacity,
+                        brightnessContrast:style.filter,scale:matrix.a};})(),
                 cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
                 cutout:document.querySelector('[data-theme-role="hero_cutout_primary"]')?.getAttribute('src')||null,
                 demos:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
@@ -214,8 +228,20 @@ try{
             }))()`);
             const assigned=input.creatorCutoutState!=='public-creator-cutout-removed';
             const expectedAsset=assigned?'/theme-public-asset/hero_cutout_primary/'+input.creatorAssetId:null;
+            const geometry=input.heroBackground.responsive[viewport.name];
+            const expectedObject={start:'0% 50%',center:'50% 50%',end:'100% 50%'}[geometry.alignment];
+            const effects=input.heroBackground.effects;
             check(facts.professional&&facts.package&&facts.schema==='v2'
                 &&facts.blueprint===input.theme+'-home-v2'&&facts.backgrounds>0
+                &&facts.background?.src==='/theme-asset/hero_background'
+                &&facts.background.left===geometry.x+'%'&&facts.background.top===geometry.y+'%'
+                &&facts.background.zIndex===String(geometry.layer)
+                &&facts.background.display===(geometry.visible?'block':'none')
+                &&facts.background.objectPosition===expectedObject
+                &&Math.abs(facts.background.scale-geometry.scale/100)<0.0001
+                &&facts.background.opacity===String(effects.opacity/100)
+                &&facts.background.brightnessContrast==='brightness('+(effects.brightness/100)
+                    +') contrast('+(effects.contrast/100)+')'
                 &&facts.cutouts===(assigned?1:0)&&facts.cutout===expectedAsset&&!facts.demos&&facts.noOverflow,
                 input.theme+' '+viewport.name+' '+input.creatorCutoutState+' '+JSON.stringify(facts));
             const shortState=input.creatorCutoutState.replace('public-creator-cutout-','');

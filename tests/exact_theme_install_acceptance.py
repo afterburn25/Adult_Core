@@ -304,6 +304,46 @@ def response_alert(body: str) -> str:
     return ' '.join(html.unescape(text).split())[:500]
 
 
+def selected_form_value(card: str, name: str) -> str | None:
+    escaped = re.escape(name)
+    select = re.search(r'<select[^>]*name="' + escaped + r'"[^>]*>(.*?)</select>',
+                       card, re.S)
+    if select is not None:
+        selected = re.search(r'<option value="([^"]*)"[^>]* selected>', select.group(1))
+        return html.unescape(selected.group(1)) if selected is not None else None
+    field = re.search(r'<input[^>]*name="' + escaped + r'"[^>]*value="([^"]*)"', card)
+    return html.unescape(field.group(1)) if field is not None else None
+
+
+def studio_creator_facts(code: int, body: str,
+                         background_fields: dict[str, str]) -> dict[str, object]:
+    revision = re.search(r'name="revision" value="([1-9][0-9]*)"', body)
+    published = re.search(r'Published customization revision ([1-9][0-9]*)\.', body)
+    creator_card = re.search(
+        r'<article[^>]*data-slot-role="hero_cutout_primary"[^>]*'
+        r'data-slot-index="0"[^>]*>.*?</article>', body, re.S)
+    background_card = re.search(
+        r'<article[^>]*data-slot-role="hero_background"[^>]*'
+        r'data-slot-index="0"[^>]*>.*?</article>', body, re.S)
+    creator_html = creator_card.group(0) if creator_card is not None else ''
+    background_html = background_card.group(0) if background_card is not None else ''
+    return {
+        'http_code': code,
+        'revision': int(revision.group(1)) if revision is not None else None,
+        'published_revision': int(published.group(1)) if published is not None else None,
+        'creator_role_index_present': creator_card is not None,
+        'source_kind': selected_form_value(
+            creator_html, 'slots[hero_cutout_primary][0][source_kind]'),
+        'design_asset': selected_form_value(
+            creator_html, 'slots[hero_cutout_primary][0][design_asset]'),
+        'background_role_index_present': background_card is not None,
+        'background_fields': {
+            name: selected_form_value(background_html, name)
+            for name in sorted(background_fields)
+        },
+    }
+
+
 def upload_package(opener, origin: str, csrf: str, package: pathlib.Path) -> tuple[int, str]:
     boundary = 'ACExactTheme' + os.urandom(16).hex()
     head = (f'--{boundary}\r\nContent-Disposition: form-data; name="csrf"\r\n\r\n{csrf}\r\n'
@@ -412,35 +452,79 @@ def creator_slot_fields(source_kind: str, asset_id: str | None = None) -> dict[s
     return fields
 
 
-def background_slot_fields() -> dict[str, str]:
+def background_slot_contract(root: pathlib.Path, theme_id: str) \
+        -> tuple[dict[str, str], dict[str, object]]:
+    path = root / 'storage' / 'packages' / 'themes' / theme_id / 'payload' / 'theme.json'
+    blueprint = json.loads(path.read_text(encoding='utf-8'))
+    slots = blueprint.get('slots') if isinstance(blueprint, dict) else None
+    matches = [slot for slot in slots if isinstance(slot, dict)
+               and slot.get('role') == 'hero_background'] if isinstance(slots, list) else []
+    if len(matches) != 1:
+        raise AssertionError(f'{theme_id} installed blueprint lacks one hero background.')
+    slot = matches[0]
+    asset = slot.get('asset')
+    layer = slot.get('layer')
+    responsive = slot.get('responsive')
+    effects = slot.get('effects')
+    if slot.get('type') != 'background' or not isinstance(asset, dict) \
+            or not isinstance(asset.get('path'), str) \
+            or asset.get('demo') is not False or asset.get('public_default') is not True \
+            or not isinstance(layer, dict) or isinstance(layer.get('z_index'), bool) \
+            or not isinstance(layer.get('z_index'), int) or not isinstance(responsive, dict) \
+            or not isinstance(effects, dict):
+        raise AssertionError(f'{theme_id} installed hero background contract is invalid.')
     prefix = 'slots[hero_background][0]'
     fields = {
         prefix + '[source_kind]': 'package',
-        prefix + '[package_asset]': 'assets/backgrounds/hero-environment-v2.webp',
+        prefix + '[package_asset]': asset['path'],
     }
+    geometry = {}
     for breakpoint in ('desktop', 'tablet', 'mobile'):
+        transform = responsive.get(breakpoint)
+        if not isinstance(transform, dict) or any(
+                isinstance(transform.get(key), bool) or not isinstance(transform.get(key), int)
+                for key in ('x', 'y', 'scale')) \
+                or transform.get('alignment') not in ('start', 'center', 'end') \
+                or not isinstance(transform.get('visible'), bool):
+            raise AssertionError(
+                f'{theme_id} installed hero background {breakpoint} geometry is invalid.')
+        geometry[breakpoint] = {
+            'x': transform['x'], 'y': transform['y'], 'scale': transform['scale'],
+            'layer': layer['z_index'], 'alignment': transform['alignment'],
+            'visible': transform['visible'],
+        }
         fields.update({
-            prefix + f'[{breakpoint}_x]': '0',
-            prefix + f'[{breakpoint}_y]': '0',
-            prefix + f'[{breakpoint}_scale]': '100',
-            prefix + f'[{breakpoint}_layer]': '0',
-            prefix + f'[{breakpoint}_alignment]': 'center',
-            prefix + f'[{breakpoint}_visible]': '1',
+            prefix + f'[{breakpoint}_x]': str(transform['x']),
+            prefix + f'[{breakpoint}_y]': str(transform['y']),
+            prefix + f'[{breakpoint}_scale]': str(transform['scale']),
+            prefix + f'[{breakpoint}_layer]': str(layer['z_index']),
+            prefix + f'[{breakpoint}_alignment]': transform['alignment'],
+            prefix + f'[{breakpoint}_visible]': '1' if transform['visible'] else '0',
         })
+    effect_contract = {
+        'opacity': effects.get('opacity'), 'brightness': 100, 'contrast': 100,
+        'shadow': effects.get('shadow'), 'glow': effects.get('glow'),
+        'outline': effects.get('outline'), 'soft_fade': 'none',
+    }
+    if isinstance(effect_contract['opacity'], bool) \
+            or not isinstance(effect_contract['opacity'], int) \
+            or any(not isinstance(effect_contract[key], str)
+                   for key in ('shadow', 'glow', 'outline')):
+        raise AssertionError(f'{theme_id} installed hero background effects are invalid.')
     fields.update({
-        prefix + '[opacity]': '100',
-        prefix + '[brightness]': '100',
-        prefix + '[contrast]': '100',
-        prefix + '[shadow]': 'none',
-        prefix + '[glow]': 'none',
-        prefix + '[outline]': 'none',
-        prefix + '[soft_fade]': 'none',
+        prefix + f'[{key}]': str(value)
+        for key, value in effect_contract.items()
     })
-    return fields
+    return fields, {
+        'package_asset': asset['path'],
+        'responsive': geometry,
+        'effects': effect_contract,
+    }
 
 
 def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
                           revision: int, source_kind: str,
+                          background_fields: dict[str, str],
                           asset_id: str | None = None) -> int:
     fields = {
         'csrf': csrf,
@@ -448,7 +532,7 @@ def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
         'theme_slot_action': 'save',
         'revision': str(revision),
     }
-    fields.update(background_slot_fields())
+    fields.update(background_fields)
     fields.update(creator_slot_fields(source_kind, asset_id))
     code, body = request(opener, origin, '/admin/design/theme-slots', fields)
     if code != 303:
@@ -469,11 +553,21 @@ def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
             f'{code} {response_alert(body)!r}')
     code, studio = request(
         opener, origin, f'/admin/design/theme-slots?theme={theme_id}&page=home')
-    selected = ('<option value="none" selected>' if source_kind == 'none'
-                else f'<option value="{asset_id}" selected>')
-    if code != 200 or f'name="revision" value="{next_revision}"' not in studio \
-            or selected not in studio:
-        raise AssertionError(f'{theme_id} creator lifecycle state did not persist after publication.')
+    facts = studio_creator_facts(code, studio, background_fields)
+    expected_asset = asset_id if source_kind == 'design' else None
+    if facts != {
+            'http_code': 200,
+            'revision': next_revision,
+            'published_revision': next_revision,
+            'creator_role_index_present': True,
+            'source_kind': source_kind,
+            'design_asset': expected_asset,
+            'background_role_index_present': True,
+            'background_fields': dict(sorted(background_fields.items())),
+    }:
+        raise AssertionError(
+            f'{theme_id} creator lifecycle state did not persist after publication: '
+            + json.dumps(facts, sort_keys=True, separators=(',', ':')))
     return next_revision
 
 
@@ -699,6 +793,7 @@ def main() -> None:
                     raise AssertionError(
                         f'{theme_id} exact source package HTTP install failed: {code} {body[:300]!r}')
                 verify_installed_exact(root, theme_id, root / 'themes' / theme_id / 'payload', identity)
+                background_fields, background_contract = background_slot_contract(root, theme_id)
                 code, _ = request(opener, origin, '/admin/packages', {
                     'csrf': csrf, 'type': 'theme', 'id': theme_id, 'action': 'enable',
                 })
@@ -747,7 +842,8 @@ def main() -> None:
                 revision = 0
                 for state, source_kind, asset_id, expected_asset in lifecycle:
                     revision = publish_creator_state(
-                        opener, origin, csrf, theme_id, revision, source_kind, asset_id)
+                        opener, origin, csrf, theme_id, revision, source_kind,
+                        background_fields, asset_id)
                     asset_digest = None
                     if asset_id is not None and expected_asset is not None:
                         code, headers, public_asset = request_bytes(
@@ -784,6 +880,7 @@ def main() -> None:
                         'creatorCutoutState': state,
                         'creatorAssetId': asset_id,
                         'creatorAssetSha256': asset_digest,
+                        'heroBackground': background_contract,
                     }, timeout=180)
                     captures.extend(receipt['captures'])
                 identities.append(identity)
