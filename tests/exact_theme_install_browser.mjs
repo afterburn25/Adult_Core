@@ -183,8 +183,10 @@ try{
                     &&url.searchParams.get('theme')===${JSON.stringify(input.theme)};
             }).length,
             notice:document.body.innerText.includes('Preview-only demo; no creator image is assigned'),
-            separated:document.body.innerText.includes('Background and environment artwork')
-                &&document.body.innerText.includes('Replaceable creator images'),
+            separated:document.querySelector('[data-slot-groups] [data-slot-type="background"] h3')
+                ?.textContent.trim()==='Background and environment artwork'
+                &&document.querySelector('[data-slot-groups] [data-slot-type="creator_cutout"] h3')
+                    ?.textContent.trim()==='Replaceable creator images',
             noOverflow:document.documentElement.scrollWidth<=innerWidth+1
         }))()`);
         check(facts.workspace&&facts.theme===input.theme&&facts.demos>0&&facts.notice&&facts.separated&&facts.noOverflow,
