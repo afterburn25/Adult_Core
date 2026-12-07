@@ -354,6 +354,27 @@ final class Layout
             .$body.'<p class="public-catalog-note">Catalog indicators and links do not confirm payment, age, membership, entitlement or private-content access.</p></section>';
     }
 
+    private static function publicHomeSection(mixed $value,string $section):mixed
+    {
+        if(!is_array($value)||array_is_list($value)||!isset($value[$section])
+            ||!is_array($value[$section])||array_is_list($value[$section]))return null;
+        $entry=$value[$section];$keys=array_keys($entry);sort($keys,SORT_STRING);
+        if($keys!==['active','data']||$entry['active']!==true)return null;
+        return $entry['data'];
+    }
+
+    private static function publicHomeBiography(mixed $value):string
+    {
+        if(!is_array($value)||array_is_list($value))return '';
+        $keys=array_keys($value);sort($keys,SORT_STRING);
+        if($keys!==['body','title']||!is_string($value['title'])||!is_string($value['body'])
+            ||strlen($value['title'])<1||strlen($value['title'])>190||strlen($value['body'])>50000
+            ||preg_match('//u',$value['title'])!==1||preg_match('//u',$value['body'])!==1
+            ||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value['title'].$value['body'])===1)return '';
+        return '<div class="theme-home-biography" data-theme-home-biography><p>'
+            .nl2br(self::escape($value['body']),false).'</p></div>';
+    }
+
     /** @param list<array<string,mixed>> $menu */
     private static function publishedSocialLinks(array $menu):string
     {
@@ -459,17 +480,17 @@ final class Layout
                         ?'<div class="theme-owner-layout" aria-label="Published page layout">'.$structured.'</div>'
                         :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>'):'';
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2></header>':'')
                     .'<div class="theme-v2-owner-content-body">'.$published
                     .(((string)$page['kind']==='membership')?$membershipOptions:'').$teaserOptions.'</div>';
             } elseif ($component==='highlights') {
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2></header>':'')
                     .(in_array('published_highlights',$tokens,true)
                         ?'<div class="theme-v2-highlights">'.$homepageHighlights.'</div>':'');
             } elseif ($component==='callout') {
                 $content='<div>'
-                    .(in_array('content_heading',$tokens,true)?'<h2>'.self::escape((string)$page['content_heading']).'</h2>':'')
+                    .(in_array('content_heading',$tokens,true)?'<h2>'.self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2>':'')
                     .(in_array('safety_summary',$tokens,true)?'<p>'.self::escape((string)$page['rail_text']).'</p>':'')
                     .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'')
                     .'</div><div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
@@ -479,26 +500,27 @@ final class Layout
                     .self::themePublicActions($actions).'</nav>';
             } elseif (in_array($component,['gallery-collections','video-feature','video-collections','update-journal','membership-comparison'],true)) {
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2></header>':'')
                     .($specialized[$component]??'')
                     .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
             } elseif ($component==='biography') {
-                $published=$structured!==null
+                $homeBiography=(string)$page['kind']==='home'?($specialized['biography']??''):'';
+                $published=$homeBiography!==''?$homeBiography:($structured!==null
                     ?'<div class="theme-owner-layout" aria-label="Published biography layout">'.$structured.'</div>'
-                    :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>';
+                    :'<div class="theme-owner-copy">'.$bodyMarkup.'</div>');
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2></header>':'')
                     .'<div class="theme-biography-body">'.$published
                     .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'').'</div>'
                     .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
             } elseif ($component==='social-links') {
                 $content=(in_array('content_heading',$tokens,true)?'<header><h2>'
-                    .self::escape((string)$page['content_heading']).'</h2></header>':'')
+                    .self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2></header>':'')
                     .($specialized['social-links']??'')
                     .'<div class="theme-composition-actions">'.self::themePublicActions($actions).'</div>';
             } elseif ($component==='support-contact') {
                 $content='<div class="theme-support-copy">'
-                    .(in_array('content_heading',$tokens,true)?'<h2>'.self::escape((string)$page['content_heading']).'</h2>':'')
+                    .(in_array('content_heading',$tokens,true)?'<h2>'.self::escape(self::themeSectionHeading((string)$page['kind'],$component,(string)$page['content_heading'])).'</h2>':'')
                     .(in_array('page_body',$tokens,true)?'<div class="theme-owner-copy">'.$bodyMarkup.'</div>':'')
                     .(in_array('safety_summary',$tokens,true)?'<p>'.self::escape((string)$page['rail_text']).'</p>':'')
                     .(in_array('site_name',$tokens,true)?'<small>'.self::escape($siteName).'</small>':'').'</div>'
@@ -522,6 +544,20 @@ final class Layout
             .self::escape((string)$composition['blueprint_id']).'" data-theme-schema="v2" data-theme-profile="'
             .self::escape((string)$composition['profile']).'"><div class="theme-v2-flow site-container">'
             .$sections.'</div></div>';
+    }
+
+    private static function themeSectionHeading(string $pageKind,string $component,string $fallback):string
+    {
+        if($pageKind!=='home')return $fallback;
+        return match($component){
+            'gallery-collections'=>'Unlock more content',
+            'video-feature','video-collections'=>'Latest videos',
+            'biography'=>'About me',
+            'update-journal'=>'Latest updates',
+            'membership-comparison'=>'VIP membership',
+            'callout'=>'Enter the private experience',
+            default=>$fallback,
+        };
     }
 
     /**
@@ -579,16 +615,28 @@ final class Layout
             ?self::publicCatalogComponent($currentSlug,$design['public_catalog']??null)
             :($currentSlug!==null&&in_array($currentSlug,\AdultCore\Website\PublicTeasers::SECTIONS,true)
                 ?self::publicTeaserComponent($currentSlug,$design['public_teasers']??[]):'');
+        $homeSections=$homepage&&$currentSlug==='home'?$design['public_home_sections']??null:null;
+        $homeGalleries=self::publicHomeSection($homeSections,'galleries');
+        $homeVideos=self::publicHomeSection($homeSections,'videos');
+        $homeUpdates=self::publicHomeSection($homeSections,'updates');
+        $homeMembership=self::publicHomeSection($homeSections,'membership');
+        $homeAbout=self::publicHomeSection($homeSections,'about');
         $specialized=[
             'gallery-collections'=>$currentSlug==='galleries'
-                ?self::publicCatalogComponent('galleries',$design['public_catalog']??null,'collections'):'',
+                ?self::publicCatalogComponent('galleries',$design['public_catalog']??null,'collections')
+                :($homeGalleries!==null?self::publicCatalogComponent('galleries',$homeGalleries,'collections'):''),
             'video-feature'=>$currentSlug==='videos'
-                ?self::publicCatalogComponent('videos',$design['public_catalog']??null,'featured'):'',
+                ?self::publicCatalogComponent('videos',$design['public_catalog']??null,'featured')
+                :($homeVideos!==null?self::publicCatalogComponent('videos',$homeVideos,'featured'):''),
             'video-collections'=>$currentSlug==='videos'
-                ?self::publicCatalogComponent('videos',$design['public_catalog']??null,'collections'):'',
+                ?self::publicCatalogComponent('videos',$design['public_catalog']??null,'collections')
+                :($homeVideos!==null?self::publicCatalogComponent('videos',$homeVideos,'collections'):''),
             'update-journal'=>$currentSlug==='updates'
-                ?self::publicTeaserComponent('updates',$design['public_teasers']??[]):'',
-            'membership-comparison'=>$currentSlug==='membership'?$membershipOptions:'',
+                ?self::publicTeaserComponent('updates',$design['public_teasers']??[])
+                :($homeUpdates!==null?self::publicTeaserComponent('updates',$homeUpdates):''),
+            'membership-comparison'=>$currentSlug==='membership'?$membershipOptions
+                :($homeMembership!==null?self::publicMembershipComponent($homeMembership):''),
+            'biography'=>$homeAbout!==null?self::publicHomeBiography($homeAbout):'',
             'social-links'=>self::publishedSocialLinks($menu),
         ];
         $art = $professional['scene']!=='' ? '' : ($homepage && $assetId > 0

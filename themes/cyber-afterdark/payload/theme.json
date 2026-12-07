@@ -24,41 +24,49 @@
                     ]
                 },
                 {
-                    "id": "published",
-                    "component": "owner-content",
-                    "variant": "panel",
-                    "asset_key": null,
+                    "id": "featured",
+                    "component": "video-feature",
+                    "variant": "private-screening",
+                    "asset_key": "section_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "page_body"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": ["videos", "signin"]
                 },
                 {
-                    "id": "highlights",
-                    "component": "highlights",
-                    "variant": "rail",
+                    "id": "videos",
+                    "component": "video-collections",
+                    "variant": "reel-grid",
                     "asset_key": "gallery_preview_backgrounds",
                     "text_tokens": [
                         "content_heading",
-                        "published_highlights"
+                        "published_catalog"
                     ],
-                    "actions": []
+                    "actions": ["videos", "signin"]
                 },
                 {
-                    "id": "access",
-                    "component": "callout",
-                    "variant": "ticket",
-                    "asset_key": "callout_cutout",
+                    "id": "about",
+                    "component": "biography",
+                    "variant": "cinema-profile",
+                    "asset_key": "about_cutout",
                     "text_tokens": [
                         "content_heading",
-                        "safety_summary",
+                        "page_body",
                         "site_name"
                     ],
                     "actions": [
-                        "join",
-                        "signin"
+                        "about",
+                        "join"
                     ]
+                },
+                {
+                    "id": "membership",
+                    "component": "membership-comparison",
+                    "variant": "ticket-plans",
+                    "asset_key": "membership_banner_backgrounds",
+                    "text_tokens": ["content_heading", "published_membership"],
+                    "actions": ["join", "signin"]
                 }
             ],
             "slots": [

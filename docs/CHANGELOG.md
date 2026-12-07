@@ -1,3 +1,12 @@
+## Unreleased — Professional Theme reference fidelity
+
+- Advanced all six unsigned Professional Theme source packs to `1.7.0` with distinct concept-aligned Home component orders rendered as real core-owned HTML/CSS.
+- Added fail-closed Home projections for independently published Galleries, Videos, About, Updates and Membership data without exposing prices, benefits, checkout, private media or entitlements.
+- Added all-six desktop/mobile local browser fixtures covering section order, responsive overflow, separate creator imagery and public-data leakage guards.
+- Kept demo cutouts preview-only and commercial completion false; rights-cleared lingerie artwork, installed comparison evidence, owner visual approval, hosted qualification, signing, staging packaging and real hosting remain open.
+
+---
+
 ## Unreleased — exact installed Professional Theme evidence
 
 - Added a parallel installed-HTTP/Chromium acceptance job for all six unchanged Professional Theme source packs, using only a disposable CI database and one job-local ephemeral signing key.

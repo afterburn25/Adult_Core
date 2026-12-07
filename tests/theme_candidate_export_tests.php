@@ -141,7 +141,7 @@ try {
         candidateExportCheck(is_string($id) && isset($expectedNames[$id])
             && ($theme['display_name'] ?? null) === $expectedNames[$id]
             && ($theme['publisher'] ?? null) === 'adult-core-studio'
-            && ($theme['version'] ?? null) === '1.6.0'
+            && ($theme['version'] ?? null) === '1.7.0'
             && preg_match('/^[a-f0-9]{64}$/D', (string) ($theme['creator_composition_sha256'] ?? '')) === 1
             && ($theme['file_count'] ?? null) === 17
             && count($theme['files'] ?? []) === 17

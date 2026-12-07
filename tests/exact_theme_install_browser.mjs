@@ -11,7 +11,7 @@ const id=/^[a-z][a-z0-9-]{1,63}$/;
 const hex=/^[a-f0-9]{64}$/;
 if(process.env.AC_TEST_DB_CONFIRM!=='YES_THIS_IS_A_DISPOSABLE_DATABASE'
     ||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(input.origin)
-    ||!id.test(input.theme)||input.version!=='1.6.0'||!hex.test(input.generationId)
+    ||!id.test(input.theme)||input.version!=='1.7.0'||!hex.test(input.generationId)
     ||typeof input.artifactDir!=='string'||!Array.isArray(input.routes)
     ||!Array.isArray(input.viewports)||!Array.isArray(input.cookies)
     ||!['baseline','creator-lifecycle'].includes(input.mode))
@@ -20,6 +20,15 @@ const allowedPages=new Set(['home','galleries','videos','about','updates','membe
 const routeContract=new Map([['home','/'],['galleries','/p/galleries'],['videos','/p/videos'],
     ['about','/p/about'],['updates','/p/updates'],['membership','/p/membership'],
     ['contact','/p/contact'],['legal_safety','/p/privacy'],['signin','/members/login']]);
+const expectedHomeComponents=new Map([
+    ['midnight-luxury',['hero','gallery-collections','membership-comparison','biography','update-journal']],
+    ['red-velvet',['hero','gallery-collections','biography','membership-comparison','video-collections']],
+    ['neon-nights',['hero','video-collections','gallery-collections','membership-comparison','biography']],
+    ['pink-obsession',['hero','gallery-collections','update-journal','biography','membership-comparison']],
+    ['monochrome',['hero','gallery-collections','video-collections','biography','membership-comparison']],
+    ['cyber-afterdark',['hero','video-feature','video-collections','biography','membership-comparison']],
+]);
+if(!expectedHomeComponents.has(input.theme))throw Error('Unknown exact theme source identity');
 if(input.mode==='baseline'){
     if(input.routes.length!==9||new Set(input.routes.map(route=>route.page)).size!==9
         ||input.routes.some(route=>!allowedPages.has(route.page)||route.path!==routeContract.get(route.page))
@@ -154,6 +163,8 @@ try{
                 blueprint:document.querySelector('.theme-composition')?.dataset.themeBlueprint,
                 layers:document.querySelectorAll('.theme-public-layer').length,
                 cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
+                components:[...document.querySelectorAll('[data-theme-component]')]
+                    .map(section=>section.dataset.themeComponent),
                 demos:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 privateMedia:[...document.querySelectorAll('[src],[href]')].some(node=>{
                     const value=node.getAttribute('src')||node.getAttribute('href')||'';
@@ -161,9 +172,12 @@ try{
                 }),
                 noOverflow:document.documentElement.scrollWidth<=innerWidth+1
             }))()`);
+            const expectedComponents=expectedHomeComponents.get(input.theme);
+            const homeStructure=route.page!=='home'
+                ||JSON.stringify(facts.components)===JSON.stringify(expectedComponents);
             check(facts.professional&&facts.package&&facts.page&&facts.schema==='v2'
                 &&facts.blueprint===input.theme+'-'+route.page+'-v2'&&facts.layers>0
-                &&facts.cutouts===0&&!facts.demos&&!facts.privateMedia&&facts.noOverflow,
+                &&facts.cutouts===0&&homeStructure&&!facts.demos&&!facts.privateMedia&&facts.noOverflow,
                 input.theme+' '+viewport.name+' '+route.page+' exact installed public composition '+JSON.stringify(facts));
             await capture(`adult-core-exact-${input.theme}-${route.page}-${viewport.name}-backgrounds-only.png`,
                 route.path,route.page,viewport,'public-backgrounds-without-creator-cutout');

@@ -1,3 +1,11 @@
+## Decision: Home fidelity uses independently published core projections — 2026-12-06
+
+Version `1.7.0` lets each Professional Theme arrange Home from the existing closed Blueprint v2 component vocabulary. The package selects only component and variant enums. Core owns all HTML, navigation and data loading, and a Home gallery, video, biography, updates or membership section becomes active only after both Home and the independently owning page resolve as published. Each source keeps its existing exact schema validation and fails closed independently.
+
+This improves structural fidelity without granting a package content, markup, route, URL, price, benefit, checkout, private-media or entitlement authority. People-free environments, creator cutouts and foreground UI stay separate. Repository demo cutouts remain `demo=true, public_default=false`; local browser captures are diagnostic and cannot substitute for installed evidence, rights-cleared adult-lingerie art or owner approval.
+
+---
+
 ## Decision: installed exact-theme evidence uses only ephemeral CI trust — 2026-12-06
 
 Installed browser proof requires a package accepted by the same signature and

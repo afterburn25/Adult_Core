@@ -172,6 +172,50 @@ final class PublicSite
                     }
                 }catch(Throwable){$design['public_catalog']=PublicCatalogs::presentation(null);}
             }
+            if($slug==='home'){
+                // Home may summarize only the same immutable snapshots already
+                // authorized for independently published owning pages. It never
+                // reads private media, moderation, commerce or entitlement state.
+                $design['public_home_sections']=[
+                    'galleries'=>['active'=>false,'data'=>null],
+                    'videos'=>['active'=>false,'data'=>null],
+                    'about'=>['active'=>false,'data'=>null],
+                    'updates'=>['active'=>false,'data'=>null],
+                    'membership'=>['active'=>false,'data'=>null],
+                ];
+                foreach(PublicCatalogs::SECTIONS as $section){
+                    if($repo->published($section)===null)continue;
+                    try{
+                        if(PublicCatalogSchema::installed($pdo)){
+                            $design['public_home_sections'][$section]=['active'=>true,'data'=>(new PublicCatalogs($this->root,$pdo))
+                                ->published($section,'','',1)];
+                        }
+                    }catch(Throwable){}
+                }
+                $aboutPage=$repo->published('about');
+                if(is_array($aboutPage)){
+                    $design['public_home_sections']['about']=['active'=>true,'data'=>[
+                        'title'=>(string)($aboutPage['title']??''),
+                        'body'=>(string)($aboutPage['body']??''),
+                    ]];
+                }
+                if($repo->published('updates')!==null){
+                    try{
+                        if(PublicTeaserSchema::installed($pdo)){
+                            $design['public_home_sections']['updates']=['active'=>true,
+                                'data'=>(new PublicTeasers($this->root,$pdo))->published('updates')];
+                        }
+                    }catch(Throwable){}
+                }
+                if($repo->published('membership')!==null){
+                    try{
+                        if(PublicMembershipSchema::installed($pdo)){
+                            $design['public_home_sections']['membership']=['active'=>true,
+                                'data'=>(new PublicMembership($pdo))->publishedNames()];
+                        }
+                    }catch(Throwable){}
+                }
+            }
             // Search/social data is a separate explicitly published snapshot.
             // Canonical URLs derive only from the locally validated license
             // hostname and never from Host or forwarded request headers.

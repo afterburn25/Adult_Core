@@ -1,3 +1,11 @@
+## Professional Theme reference fidelity — implemented locally, acceptance open
+
+All six source packs advance to `1.7.0` with distinct concept-aligned Home compositions built from real core-owned components. Galleries, videos, About, Updates and Membership appear only from validated public projections after their independently owning page is published; packages gain no copy, markup, price, private-media, checkout or entitlement authority. Desktop/mobile local browser fixtures cover all six orders, responsive geometry, creator-present rendering and data-leakage guards.
+
+The current creator images remain non-explicit preview fixtures rather than rights-cleared adult-lingerie cutouts. Required next acceptance is exact installed HTTP/browser evidence for concept, installed, removed and replacement states, owner visual inspection, hosted exact-head CI and independent review. Authorized rights approval, publisher signing, customer package assembly, beta staging packaging and real Lite/Pro hosting remain external. This closes no commercial gate.
+
+---
+
 ## Exact Professional Theme installed evidence — implemented locally, acceptance open
 
 A dedicated parallel CI job transports each unchanged source pack through

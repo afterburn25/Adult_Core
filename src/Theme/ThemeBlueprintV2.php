@@ -68,7 +68,11 @@ final class ThemeBlueprintV2
 
     /** @var array<string,list<string>> */
     private const PAGE_COMPONENTS = [
-        'home' => ['hero', 'owner-content', 'highlights', 'callout'],
+        'home' => [
+            'hero', 'owner-content', 'highlights', 'gallery-collections',
+            'video-feature', 'video-collections', 'biography', 'update-journal',
+            'membership-comparison', 'callout',
+        ],
         'galleries' => ['hero', 'owner-content', 'highlights', 'gallery-collections', 'callout'],
         'videos' => ['hero', 'owner-content', 'highlights', 'video-feature', 'video-collections', 'callout'],
         'about' => ['hero', 'owner-content', 'biography', 'social-links', 'callout'],
@@ -291,6 +295,11 @@ final class ThemeBlueprintV2
             'updates' => ['owner-content', 'update-journal'],
             'membership' => ['owner-content', 'membership-comparison'],
             'contact' => ['owner-content', 'support-contact'],
+            'home' => [
+                'owner-content', 'highlights', 'gallery-collections',
+                'video-feature', 'video-collections', 'biography',
+                'update-journal', 'membership-comparison',
+            ],
             default => ['owner-content'],
         };
         $hasContentAnchor = false;

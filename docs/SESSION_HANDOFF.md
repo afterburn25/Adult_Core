@@ -1,3 +1,11 @@
+## Professional Theme reference-fidelity handoff — 2026-12-06
+
+Branch `feat/theme-reference-fidelity` advances the six unsigned source packs to `1.7.0`. Home now supports distinct theme-selected arrangements of the existing closed gallery, video, biography, updates and membership components. Core supplies those components only from independently published, schema-validated public projections; corrupt or unpublished sources fail closed and no private media, price, benefit, checkout or entitlement state is consulted.
+
+Run the focused Blueprint/public-presentation/catalog/teaser/membership/package/candidate tests and the all-six desktop/mobile local visual fixture, then qualify the exact head through hosted Linux/MySQL/MariaDB/Chromium before merge. Local fixture PNGs are not installed evidence. The bundled cutouts are non-explicit preview fixtures, not final rights-cleared lingerie art; exact concept/installed/removed/replacement comparisons and owner approval remain required. Production signing, beta staging packages, real cPanel/VPS acceptance and all ten commercial gates remain open.
+
+---
+
 ## Exact Professional Theme installed-evidence handoff — 2026-12-06
 
 The parallel `exact_theme_installed_evidence` Actions job uses a disposable

@@ -45,7 +45,7 @@ $breakpoints=['desktop','tablet','mobile'];$signatures=[];
 foreach($expected as $themeId=>$contract){
     $manifest=json_decode((string)file_get_contents($root.'/themes/'.$themeId.'/manifest.json'),true,32,JSON_THROW_ON_ERROR);
     $blueprint=json_decode((string)file_get_contents($root.'/themes/'.$themeId.'/payload/theme.json'),true,32,JSON_THROW_ON_ERROR);
-    geometryCheck(($manifest['id']??null)===$themeId&&($manifest['version']??null)==='1.6.0'
+    geometryCheck(($manifest['id']??null)===$themeId&&($manifest['version']??null)==='1.7.0'
         &&($manifest['publisher']??null)==='adult-core-studio'
         &&($manifest['asset_provenance']['review_status']??null)==='publisher_review_required'
         &&($manifest['asset_provenance']['commercial_approval']??null)===false,
