@@ -1591,6 +1591,8 @@ def exercise_packages(root, port, opener, req, ensure):
                         if slug == 'membership' else {}),
                      **({'catalog': {'section': slug, 'title': catalog_copy[slug]['title']}}
                         if slug in catalog_copy else {}),
+                      **({'videoFeature': {'title': catalog_copy['videos']['title']}}
+                         if slug == 'videos' else {}),
                      **({'teaser': {'section': slug, 'title': teaser_copy[slug][0]}}
                         if slug == 'updates' else {})}
                     for slug, (_, sections) in inner_pages.items()
