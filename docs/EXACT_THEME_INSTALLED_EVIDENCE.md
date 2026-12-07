@@ -37,7 +37,9 @@ separation. The lifecycle captures use real private Design Studio uploads,
 optimistic draft saves and immutable snapshot publication. They prove the
 installed public background remains intact with the first creator, after safe
 removal and with a replacement. Each assigned capture records the exact fixture
-asset SHA-256; removal records no creator digest.
+asset SHA-256; removal records no creator digest. Anonymous HTTP checks also
+prove both fresh uploads are 404 before assignment and that the previously
+published asset returns to 404 after removal and replacement.
 
 ## Artifact contract
 

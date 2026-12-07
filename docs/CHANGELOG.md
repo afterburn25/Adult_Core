@@ -2,7 +2,7 @@
 
 - Added a parallel installed-HTTP/Chromium acceptance job for all six unchanged Professional Theme source packs, using only a disposable CI database and one job-local ephemeral signing key.
 - Added one deterministic evidence manifest binding source, candidate, exact ZIP, installed signed generation, route, viewport, creator-cutout state and screenshot digests; the artifact excludes package ZIPs, keys and signatures.
-- Added real Design Studio upload, snapshot publication, removal and byte-distinct replacement evidence for each installed theme at desktop and mobile sizes, while preserving the environment artwork.
+- Added real Design Studio upload, snapshot publication, removal and byte-distinct replacement evidence for each installed theme at desktop and mobile sizes, while preserving the environment artwork and proving fresh/unassigned and retired assets remain anonymously unavailable.
 - Kept production signing, publisher rights, cPanel/VPS hosting and commercial completion explicitly false with all ten gates open.
 
 ---

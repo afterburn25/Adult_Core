@@ -121,7 +121,9 @@ try{
                 const facts=await evaluate(`(()=>( {
                     member:document.body.classList.contains('member-theme'),
                     package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
-                    protected:document.body.innerText.includes('Protected core access'),
+                    protected:document.querySelector('.member-theme-mark')?.textContent.trim()
+                        .endsWith('· Protected core access')===true,
+                    protectedMark:document.querySelector('.member-theme-mark')?.textContent.trim()||null,
                     password:!!document.querySelector('input[type=password]'),
                     packageCss:[...document.styleSheets].some(sheet=>sheet.href&&['/theme.css','/theme-public.css'].includes(new URL(sheet.href).pathname)),
                     art:!!document.querySelector('.theme-public-scene,.theme-public-layer'),

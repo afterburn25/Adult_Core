@@ -607,6 +607,7 @@ def main() -> None:
                 cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             opener = urllib.request.build_opener(
                 NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            public_opener = urllib.request.build_opener(NoRedirect)
             for _ in range(100):
                 try:
                     code, login = request(opener, origin, '/admin/login')
@@ -691,6 +692,13 @@ def main() -> None:
                     opener, origin, csrf, theme_id, present_cutout, 'present-fixture')
                 replacement_asset = upload_creator_cutout(
                     opener, origin, csrf, theme_id, replacement_cutout, 'replacement-fixture')
+                for unassigned_asset in (present_asset, replacement_asset):
+                    code, _, public_asset = request_bytes(
+                        public_opener, origin,
+                        f'/theme-public-asset/hero_cutout_primary/{unassigned_asset}')
+                    if code != 404 or public_asset:
+                        raise AssertionError(
+                            f'{theme_id} fresh unassigned creator asset was publicly authorized.')
                 lifecycle = (
                     ('public-creator-cutout-present', 'design', present_asset,
                      present_cutout),
@@ -705,7 +713,7 @@ def main() -> None:
                     asset_digest = None
                     if asset_id is not None and expected_asset is not None:
                         code, headers, public_asset = request_bytes(
-                            opener, origin,
+                            public_opener, origin,
                             f'/theme-public-asset/hero_cutout_primary/{asset_id}')
                         if code != 200 or not headers.get('Content-Type', '').startswith('image/png') \
                                 or public_asset != expected_asset:
@@ -714,14 +722,14 @@ def main() -> None:
                         asset_digest = sha256_bytes(public_asset)
                     else:
                         code, _, public_asset = request_bytes(
-                            opener, origin,
+                            public_opener, origin,
                             f'/theme-public-asset/hero_cutout_primary/{present_asset}')
                         if code != 404 or public_asset:
                             raise AssertionError(
                                 f'{theme_id} removed creator asset remained publicly authorized.')
                     if state == 'public-creator-cutout-replacement':
                         code, _, old_asset = request_bytes(
-                            opener, origin,
+                            public_opener, origin,
                             f'/theme-public-asset/hero_cutout_primary/{present_asset}')
                         if code != 404 or old_asset:
                             raise AssertionError(
