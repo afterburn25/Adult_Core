@@ -17,6 +17,7 @@ use AdultCore\Design\ThemeStarterLayouts;
 use AdultCore\Design\BrandStylePresets;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\VisualLayoutRenderer;
 use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\VisualSectionLibrary;
 use AdultCore\Design\VisualLayoutHistory;
@@ -47,6 +48,20 @@ final class DesignController
     {
         if (!RolePolicy::allows($admin['role'], 'site.settings.manage')) {
             $this->render(403, 'Access denied', '<p>Not authorized.</p>'); return;
+        }
+        if ($path==='/admin/design/live.css') {
+            if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
+            try {
+                $pdo=Connection::open($this->root);
+                $draft=array_key_exists('layout_page',$_GET)
+                    ?(new PageVisualLayouts($pdo))->load(self::layoutPageId($_GET['layout_page']))
+                    :(new VisualLayoutDrafts($pdo))->load();
+                header('Content-Type: text/css; charset=UTF-8');
+                header('Cache-Control: private, no-store, max-age=0');
+                header('X-Content-Type-Options: nosniff');
+                echo VisualLayoutRenderer::colorsCss($draft['layout']);
+            } catch (Throwable) {http_response_code(404);}
+            return;
         }
         $imageRoute = preg_match('#^/admin/design/asset/([1-9][0-9]{0,18})$#D', $path, $matches) === 1;
         if ($imageRoute) {
@@ -97,6 +112,7 @@ final class DesignController
             $repo = new DesignRepository($pdo);
             $frontend=($_GET['frontend']??null)==='1';
             $frontendQuery=$frontend?'frontend=1&':'';
+            $live=($_GET['live']??null)==='1';
             if ($method === 'POST') {
                 if ($path === '/admin/design/upload') {
                     $public = ($_POST['public_use_confirm'] ?? null) === '1';
@@ -326,6 +342,7 @@ final class DesignController
                         $layouts->unpublish($pageId,$revision);
                         $result='layout-unpublished';
                     }
+                    if ($live) {header('Location: '.$this->liveEditorLocation($pdo,$pageId,$result),true,303);return;}
                     header('Location: /admin/design?'.$frontendQuery.'layout_page='.$pageId.'&result='.$result.'#visual-layout',true,303); return;
                 }
                 if (($_POST['design_action']??null)==='page_layout_draft') {
@@ -336,6 +353,7 @@ final class DesignController
                     if (!is_int($revision)||!is_string($json)) throw new RuntimeException('Invalid page layout draft submission.');
                     (new PageVisualLayouts($pdo))->save($pageId,$json,$revision);
                     if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
+                    if ($live) {header('Location: '.$this->liveEditorLocation($pdo,$pageId,'layout-saved'),true,303);return;}
                     header('Location: /admin/design?'.$frontendQuery.'layout_page='.$pageId.'&result=layout-saved#visual-layout',true,303); return;
                 }
                 if (($_POST['design_action'] ?? null)==='layout_draft') {
@@ -346,6 +364,7 @@ final class DesignController
                     if (!is_string($json)||!is_int($revision)) throw new RuntimeException('Invalid layout draft submission.');
                     (new VisualLayoutDrafts($pdo))->save($json,$revision);
                     if (($_POST['layout_autosave']??null)==='1') {self::autosaveResponse($revision+1); return;}
+                    if ($live) {header('Location: '.$this->liveEditorLocation($pdo,null,'layout-saved'),true,303);return;}
                     header('Location: /admin/design?'.$frontendQuery.'result=layout-saved#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['layout_publish','layout_unpublish'],true)) {
@@ -357,9 +376,11 @@ final class DesignController
                     $publication=new VisualLayoutPublication($pdo);
                     if ($_POST['design_action']==='layout_publish') {
                         $publication->publish($revision);
+                        if ($live) {header('Location: '.$this->liveEditorLocation($pdo,null,'layout-published'),true,303);return;}
                         header('Location: /admin/design?'.$frontendQuery.'result=layout-published#visual-layout',true,303); return;
                     }
                     $publication->unpublish($revision);
+                    if ($live) {header('Location: '.$this->liveEditorLocation($pdo,null,'layout-unpublished'),true,303);return;}
                     header('Location: /admin/design?'.$frontendQuery.'result=layout-unpublished#visual-layout',true,303); return;
                 }
                 $this->save($pdo,$repo);
@@ -382,8 +403,7 @@ final class DesignController
                     throw new RuntimeException('Front-end editing supports individual pages only.');
                 }
                 $pageId=array_key_exists('layout_page',$_GET)?self::layoutPageId($_GET['layout_page']):null;
-                $this->frontendEditor($pdo,$repo,$pageId);
-                return;
+                header('Location: '.$this->liveEditorLocation($pdo,$pageId,null),true,302);return;
             }
             if (($_GET['navigation']??null)==='1') {
                 $this->render(200,'Visual navigation',$this->navigationEditor($pdo));
@@ -590,6 +610,27 @@ final class DesignController
         $id=is_string($value)?filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
         if (!is_int($id)) throw new RuntimeException('Invalid page selection.');
         return $id;
+    }
+
+    private function liveEditorLocation(PDO $pdo,?int $pageId,?string $result):string
+    {
+        $path='/';
+        if ($pageId!==null) {
+            $page=(new PageVisualLayouts($pdo))->page($pageId);
+            $slug=(string)($page['slug']??'');
+            if (preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1) {
+                throw new RuntimeException('Invalid live editor page route.');
+            }
+            $path='/p/'.rawurlencode($slug);
+        }
+        $query='edit=1';
+        if ($result!==null) {
+            if (!in_array($result,['layout-saved','layout-published','layout-unpublished'],true)) {
+                throw new RuntimeException('Invalid live editor result.');
+            }
+            $query.='&result='.rawurlencode($result);
+        }
+        return $path.'?'.$query;
     }
 
     private function siteBundleEditor(PDO $pdo): string
@@ -833,44 +874,6 @@ final class DesignController
         if ($settings['membership']['visible']) $html.='<strong data-nav-guest>'.self::e($settings['membership']['label']).'</strong>';
         if ($settings['member']['visible']) $html.='<span data-nav-member-preview>'.self::e($settings['member']['label']).' (signed-in preview)</span>';
         return $html.'</div><p class="form-help">Preview links are intentionally inactive. Published internal links are rechecked against current page publication and menu visibility.</p>';
-    }
-
-    private function frontendEditor(PDO $pdo,DesignRepository $repo,?int $pageId): void
-    {
-        $pages=new PageRepository($pdo);
-        $page=$pageId===null
-            ? $pdo->query("SELECT slug,title,body,status FROM ac_pages WHERE slug='home' LIMIT 1")->fetch(PDO::FETCH_ASSOC)
-            : $pages->byId($pageId);
-        if (!is_array($page)||($pageId!==null&&$page['slug']==='home')) throw new RuntimeException('Page not found.');
-        $slug=(string)$page['slug'];
-        $siteName=(string)($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key='site_name'")->fetchColumn()?:'Adult Core');
-        $publishedNavigation=(new VisualNavigation($pdo))->published();
-        $menu=$publishedNavigation['items']??$pages->publishedMenu();
-        $design=$repo->current();
-        $design['navigation_settings']=$publishedNavigation['settings']??VisualNavigation::defaultSettings();
-        $global=new GlobalVisualLayouts($pdo);
-        foreach (GlobalVisualLayouts::REGIONS as $region) {
-            $snapshot=$global->snapshot($region);
-            if ($snapshot===null) continue;
-            $design['global_'.$region.'_layout']=$snapshot['layout'];
-            $design['global_'.$region.'_assets']=[];
-            foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
-                $asset=$repo->asset($id);
-                if ($asset!==null&&(int)$asset['public_ok']===1) $design['global_'.$region.'_assets'][]=$id;
-            }
-        }
-        $publicUrl=$pageId===null?'/':'/p/'.rawurlencode($slug);
-        $studioUrl='/admin/design'.($pageId===null?'':'?layout_page='.$pageId).'#visual-layout';
-        $editor=$this->layoutEditor($pdo,$repo,$pageId);
-        $editor=str_replace('action="/admin/design"','action="/admin/design?frontend=1"',$editor);
-        $toolbar='<div class="frontend-edit-toolbar" role="status"><strong>PRIVATE FRONT-END EDITOR</strong>'
-            .'<span>Editing '.self::e((string)$page['title']).' · '.self::e((string)$page['status']).'. Changes stay private until published.</span>'
-            .'<a class="button-secondary" href="'.self::e($studioUrl).'">Design Studio</a>'
-            .'<a class="button-secondary" href="'.self::e($publicUrl).'">View live page</a></div>';
-        header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-        header('Cache-Control: private, no-store, max-age=0');
-        header('X-Robots-Tag: noindex, nofollow');
-        echo Layout::site('Edit '.(string)$page['title'],(string)$page['body'],$menu,$siteName,$pageId===null,$design,false,$slug,$toolbar.$editor);
     }
 
     private function pageTemplates(PDO $pdo,array $draft,?int $pageId,?string $region): string

@@ -112,6 +112,32 @@ final class ThemePublicPresentation
     }
 
     /**
+     * Resolve the active theme's private customization draft for an
+     * authenticated, no-store page editor. Unlike resolve(), this may include
+     * preview-only package cutouts and private design assets, but all URLs are
+     * forced through authenticated administration routes by the core renderer.
+     *
+     * @return null|array<string,mixed>
+     */
+    public function resolveStudio(string $pageId): ?array
+    {
+        if (self::normalizePageId($pageId)===null) return null;
+        [$edition,$capabilities]=$this->runtime();
+        $generation=ThemeVerifiedGeneration::active($this->root,$edition,$capabilities);
+        if ($generation===null) return null;
+        $blueprint=$generation->blueprint();
+        $customization=null;
+        if (ThemeCustomizationSchema::installed($this->pdo)) {
+            $customization=(new ThemeCustomizations($this->pdo))
+                ->load($generation->themeId(),$blueprint)['customization'];
+        }
+        return self::composeStudio(
+            $generation,$pageId,$customization,
+            fn(int $id):bool=>$this->privateDesignAsset($id),
+        );
+    }
+
+    /**
      * Return only a fixed core identity for credential/member chrome.
      *
      * The active generation is reverified, but no package artwork, CSS,
@@ -416,6 +442,14 @@ final class ThemePublicPresentation
         $q = $this->pdo->prepare('SELECT COUNT(*) FROM ac_design_assets WHERE id=? AND public_ok=1');
         $q->execute([$id]);
         return (int)$q->fetchColumn() === 1;
+    }
+
+    private function privateDesignAsset(int $id): bool
+    {
+        if ($id<1) return false;
+        $q=$this->pdo->prepare('SELECT COUNT(*) FROM ac_design_assets WHERE id=?');
+        $q->execute([$id]);
+        return (int)$q->fetchColumn()===1;
     }
 
     /** @return array{0:string,1:list<string>} */

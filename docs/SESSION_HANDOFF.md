@@ -1,3 +1,13 @@
+## True live page editor handoff — 2026-12-07
+
+Branch `feat/true-live-page-editor` starts from merged `origin/main` at `7612f8b4f3756f2989f009356efdf1834b8e01c8`. `public/index.php` sends only an explicit `edit=1` public-page request through `AdminController::handleLiveEditor()`. That gate initializes the private administrator session, revalidates account/revocation/MFA and requires `site.settings.manage` before `PublicSite::handleEditor()` reads a private layout or theme draft. Ordinary public routes remain session-free.
+
+`PublicSite` now reuses its real page projection in editor mode, substitutes the stable private `VisualLayoutDrafts`/`PageVisualLayouts` document, uses `ThemePublicPresentation::resolveStudio()` for the verified active theme and injects `LivePageEditor` controls. `VisualLayoutRenderer::renderAdminEditor()` adds only validated numeric selection coordinates and forces images through `/admin/design/asset/`. `Layout::site()` no longer replaces the installed page with an admin builder when editor markup is present; it renders the page and then the private overlay. `/admin/design?live=1` remains the only save/publish mutation authority and retains CSRF, optimistic revision, validation, public-safe checks and separate publication.
+
+Run the focused PHP suites with `ext-fileinfo`, Python/Node syntax checks, then the disposable installed MySQL/MariaDB HTTP suite with `AC_TEST_GATE8_BROWSER=1`. The editor browser mode must directly edit the actual rendered component, save it privately, prove it is absent anonymously and emit `adult-core-live-page-editor-{desktop,mobile}.png`. Do not add the untracked `build/` evidence directory. Real hosting, manual accessibility/security, owner visual approval, staging packaging and every commercial gate remain open.
+
+---
+
 ## Professional Theme reference-fidelity handoff — 2026-12-06
 
 Branch `feat/theme-reference-fidelity` advances the six unsigned source packs to `1.7.0`. Home now supports distinct theme-selected arrangements of the existing closed gallery, video, biography, updates and membership components. Core supplies those components only from independently published, schema-validated public projections; corrupt or unpublished sources fail closed and no private media, price, benefit, checkout or entitlement state is consulted.

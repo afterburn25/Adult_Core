@@ -1632,7 +1632,7 @@ try {
     }else if(input.mode==='image-editor'){
         if(!/^[1-9][0-9]{0,15}$/.test(input.assetId))throw Error('Missing disposable image ID');
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
-        await visit('/admin/design?frontend=1');
+        await visit('/admin/design');
         const initial=await evaluate(`(()=>{
             const form=document.querySelector('[data-visual-layout-editor] form');
             return {revision:Number(form.querySelector('[name=layout_revision]').value),
@@ -1688,7 +1688,7 @@ try {
             try{return await evaluate('new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}
             catch{return false;}
         },'Image draft did not save');
-        await visit('/admin/design?frontend=1');
+        await visit('/admin/design');
         const restored=await item();
         check(restored.width===resized.width&&restored.offset_x===moved.offset_x&&restored.offset_y===12
             &&restored.asset_id===Number(input.assetId),'Image dimensions and placement survive reload');
@@ -1698,7 +1698,7 @@ try {
         console.log('Gate 8 disposable native image drag/resize: '+checks+' checks.');
     }else if(input.mode==='editor'){
         await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
-        await visit('/admin/design?frontend=1');
+        await visit('/admin/design');
         await until(async()=>await evaluate('!!document.querySelector("[data-add-columns]") && !!document.querySelector("[data-layout-json]")'),'Editor unavailable');
         const starters=await evaluate(`(()=>({cards:document.querySelectorAll('[data-starter-layout]').length,
             noOverflow:document.documentElement.scrollWidth<=innerWidth+1,
@@ -1767,7 +1767,7 @@ try {
             try{return await evaluate('new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}
             catch{return false;}
         },'Private draft did not save through HTTP');
-        await visit('/admin/design?frontend=1');
+        await visit('/admin/design');
         check(await evaluate(`(()=>{
             const form=document.querySelector('[data-visual-layout-editor] form');
             const model=JSON.parse(form.querySelector('[data-layout-json]').value);
@@ -1776,6 +1776,79 @@ try {
                 &&model.rows.at(-1).columns[0].elements[0].text===${JSON.stringify(marker)}
                 &&model.rows.at(-1).columns[0].elements[0].hidden_on?.includes('phone');
         })()`),'Reload recovers browser-edited text and incremented SQL revision');
+        await visit('/?edit=1');
+        await until(async()=>await evaluate('!!document.querySelector("[data-live-page-editor]") && !!document.querySelector("[data-live-layout-canvas]")'),
+            'True live page editor unavailable on the public URL');
+        check(await evaluate(`(()=>{
+            const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
+            if(!node)return false;
+            node.click();
+            const text=node.querySelector('.structured-text');
+            if(!text||text.getAttribute('contenteditable')!=='plaintext-only')return false;
+            text.focus();text.textContent=${JSON.stringify(marker+' — live edited')};
+            text.dispatchEvent(new Event('input',{bubbles:true}));
+            return document.querySelector('[data-live-selection-label]')?.textContent.includes('text')===true
+                &&document.querySelector('[data-live-status]')?.textContent.includes('unsaved')===true;
+        })()`),'Select and directly edit the real rendered component in place');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+                if(device==='mobile')await evaluate(`(()=>{
+                    document.body.classList.remove('live-editor-mobile-layers','live-editor-mobile-inspector');
+                    document.querySelectorAll('[data-live-mobile-panel]').forEach(button=>button.setAttribute('aria-pressed','false'));
+                })()`);
+                if(device==='mobile'){
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.right<=1&&inspector.left>=innerWidth-1;
+                    })()`),'Mobile editor keeps both drawers outside the closed viewport');
+                }
+                const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-'+device+'.png'),Buffer.from(shot.data,'base64'));
+                if(device==='mobile'){
+                    check(await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="layers"]').click();
+                        return document.body.classList.contains('live-editor-mobile-layers')
+                            &&!document.body.classList.contains('live-editor-mobile-inspector');
+                    })()`),'Mobile editor opens only the Layers drawer');
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.left>=-1&&layers.right>200&&inspector.left>=innerWidth-1;
+                    })()`),'Mobile Layers drawer settles alone inside the viewport');
+                    const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-mobile-layers.png'),Buffer.from(layersShot.data,'base64'));
+                    check(await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="inspector"]').click();
+                        return document.body.classList.contains('live-editor-mobile-inspector')
+                            &&!document.body.classList.contains('live-editor-mobile-layers');
+                    })()`),'Mobile editor opens only the Properties drawer');
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.right<=1&&inspector.left<innerWidth-200&&inspector.right<=innerWidth+1;
+                    })()`),'Mobile Properties drawer settles alone inside the viewport');
+                    const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                    writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-mobile-properties.png'),Buffer.from(propertiesShot.data,'base64'));
+                    await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="inspector"]').click();
+                    })()`);
+                }
+            }
+            await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+        }
+        await evaluate('document.querySelector(".live-editor-save").click()');
+        await until(async()=>{
+            try{return await evaluate('new URL(location.href).searchParams.get("result")==="layout-saved" && !!document.querySelector("[data-live-page-editor]")');}
+            catch{return false;}
+        },'Direct live-page edit did not save through the protected draft form');
+        check(await evaluate('document.body.innerText.includes('+JSON.stringify(marker+' — live edited')+')'),
+            'Saved direct edit reloads inside the actual page canvas');
         await visit('/');
         check(await evaluate('!document.body.innerText.includes('+JSON.stringify(marker)+') && !document.querySelector("[data-visual-layout-editor]")'),'Private draft absent from public rendering');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');

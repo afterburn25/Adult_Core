@@ -1,3 +1,11 @@
+## Authenticated live page editor boundary — 2026-12-07
+
+`edit=1` is a UI selector, never an authorization token. The front controller routes it through `AdminController::handleLiveEditor()`, which requires secure transport, private session storage, a current authorized database account, matching staff-session revocation epoch, required MFA state and `site.settings.manage`. Only then can the public page controller load a private visual-layout or theme customization draft. The response is private/no-store/noindex and private image bytes remain on `/admin/design/asset/<id>`.
+
+The ordinary public path does not start an administrator session and reads only explicit immutable publication snapshots. Live-editor save/publish forms POST to the existing administrator controller with CSRF and optimistic revision checks. Browser-supplied selection coordinates are never persisted as authority; the saved canonical JSON is decoded by `VisualLayout`, and publication independently rechecks every referenced asset's public-safe state. Unpublished pages have no public live-editor route. The editor does not grant theme packages, catalog records, teaser records, membership data or page copy a new mutation path.
+
+---
+
 ## Contextual Public Teaser inspector boundary — 2026-12-05
 
 The authenticated Studio may display the existing Public Teaser form fragment only for the closed Galleries, Videos and Updates sections. Rendering adds no authority: POST remains on `/admin/public-teasers` with manager authorization, CSRF, optimistic revisions, fixed vocabulary, approved exact-byte image binding and typed publication/removal. The contextual return accepts only one enum and strict stable theme ID, then constructs a same-origin route from the validated section; no URL or referrer is trusted. Private drafts cannot enter public/canvas rendering, which reads only the explicit snapshot. Admin routes remain unframed and package CSS, artwork, blueprints and m40 cannot control the inspector. Real-host and independent-security acceptance remain open.

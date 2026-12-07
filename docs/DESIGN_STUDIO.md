@@ -1,3 +1,20 @@
+## True live page editor — beta.14
+
+Open a published site route with the explicit `edit=1` query while signed in as an owner or administrator with `site.settings.manage`:
+
+- `/?edit=1` edits the homepage visual-layout draft.
+- `/p/<published-slug>?edit=1` edits that stable page's visual-layout draft.
+
+The public route itself remains the canvas. Adult Core renders the active signed theme and the private draft into the same core-owned page composition, then adds a fixed editing overlay. The left panel selects server-generated row, column and top-level widget coordinates; text widgets are plain-text editable on the page; the right inspector exposes only validated fields already supported by `VisualLayout`; and the top bar supplies desktop/tablet/mobile preview, undo, redo, clean preview, private save, explicit publish and exit. Add/remove/reorder/nesting and advanced section controls remain in the linked structural builder rather than creating a second layout format.
+
+The entry point is not a public preview token. `public/index.php` invokes the administrator HTTPS/session gate before `PublicSite::handleEditor()` may load `VisualLayoutDrafts`, `PageVisualLayouts`, private theme customization or `/admin/design/asset/` images. Expired/revoked/MFA-invalid sessions and roles without `site.settings.manage` fail before draft access. Editor responses are `private, no-store`, `noindex,nofollow`, same-origin CSP documents. Mutation remains a POST to `/admin/design?live=1` with the existing CSRF token, stable server page identity, optimistic draft revision and validator. Saving never publishes. Publishing is a separate confirmed action against the saved revision and retains every public-safe image check.
+
+Ordinary public requests never start an administrator session, never load the private draft and never include editor markup or JavaScript. Unpublished CMS pages have no public live-editor route and stay in the authenticated structural/page editors. Signed theme components and independently owned catalog/teaser/tier projections remain governed by their owning editors; the live visual-layout editor does not duplicate those publication authorities.
+
+Focused checks: `php tests/design_tests.php`, the disposable installed HTTP suite and the authenticated Chromium `editor` mode. Browser evidence is written as `adult-core-live-page-editor-desktop.png` and `adult-core-live-page-editor-mobile.png` when `AC_BROWSER_ARTIFACT_DIR` is set. This is implementation evidence, not real-host, manual accessibility/security, owner visual-approval or commercial-gate acceptance.
+
+---
+
 ## Contextual background artwork inspector — beta.13
 
 Selecting a declared background/environment layer in the Professional Theme canvas now opens a dedicated **Scene source** inspector. It shows the effective preview and lets an administrator choose the verified signed theme default, another declared signed package image, or an existing Design Studio image. These controls mirror the hidden canonical m40 form fields; the server still validates the exact signed role, source and local bytes on save. Source changes participate in the existing bounded undo/redo history.

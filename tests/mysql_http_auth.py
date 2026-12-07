@@ -1320,20 +1320,27 @@ def main():
                 with response:
                     return response.status,response.headers,response.read().decode('utf-8',errors='replace')
             status, headers, _=anonymous('/?edit=1')
-            ensure('Public edit entry redirects to protected workspace',
-                   status==302 and headers.get('Location')=='/admin/design?frontend=1#visual-layout')
+            ensure('Public edit entry requires the administrator authentication gate',
+                   status==302 and headers.get('Location')=='/admin/login')
             status, headers, guest_edit=anonymous('/admin/design?frontend=1')
-            ensure('Anonymous front-end editor access requires login',
+            ensure('Legacy front-end editor entry remains protected',
                    status==302 and headers.get('Location')=='/admin/login'
                    and 'data-visual-layout-editor' not in guest_edit)
-            code, themed=req('/admin/design?frontend=1')
-            ensure('Authenticated front-end workspace uses selected theme and site shell',
+            code, themed=req('/?edit=1')
+            ensure('Authenticated live editor stays on and renders the actual themed page',
                    code==200 and 'theme-rose-ivory' in themed and 'frontend-edit-main' in themed
-                   and 'data-visual-layout-editor' in themed and 'PRIVATE FRONT-END EDITOR' in themed
-                   and 'action="/admin/design?frontend=1"' in themed)
+                   and 'data-live-page-editor' in themed and 'LIVE PAGE EDITOR' in themed
+                   and 'A safe and elegant welcome' in themed
+                   and 'action="/admin/design?live=1"' in themed
+                   and 'href="/admin/design/live.css"' in themed
+                   and '/assets/live-page-editor.js' in themed)
             status,nav_headers,_=anonymous('/p/safe-page?edit=1')
-            nav_scope=re.fullmatch(r'/admin/design\?frontend=1&layout_page=(\d+)#visual-layout',nav_headers.get('Location',''))
-            ensure('Published internal navigation target resolves to server-owned page identity',status==302 and nav_scope is not None)
+            ensure('Anonymous page editor never exposes its private page identity or draft',
+                   status==302 and nav_headers.get('Location')=='/admin/login')
+            code,safe_page_editor=req('/p/safe-page?edit=1')
+            nav_scope=re.search(r'name="layout_page" value="(\d+)"',safe_page_editor)
+            ensure('Authenticated page editor binds the public route to a server-owned page identity',
+                   code==200 and nav_scope is not None and 'data-live-page-editor' in safe_page_editor)
             navigation_page_id=int(nav_scope.group(1))
             code,navigation_builder=req('/admin/design?navigation=1')
             navigation_revision=re.search(r'name="navigation_revision" value="(\d+)"',navigation_builder)
@@ -1401,8 +1408,8 @@ def main():
             code,_=req('/admin/design',{'csrf':navigation_csrf.group(1),'design_action':'navigation_restore',
                 'navigation_revision':str(navigation_revision_value+2),'source_revision':str(navigation_revision_value+1)})
             ensure('Navigation history restore creates a new private revision',code==303)
-            code, _, cache, _=req_binary('/admin/design?frontend=1')
-            ensure('Front-end workspace is private and not cacheable',code==200 and 'no-store' in cache)
+            code, _, cache, _=req_binary('/?edit=1')
+            ensure('Live page editor is private and not cacheable',code==200 and 'no-store' in cache)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 editor_cookies = [
                     {'name': cookie.name, 'value': cookie.value, 'path': cookie.path}
@@ -1415,7 +1422,7 @@ def main():
                     ['node', str(root / 'tests/gate8_authenticated_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}', 'cookies': editor_cookies, 'mode': 'editor'}),
                     text=True, cwd=root, timeout=120, check=True)
-                code,themed=req('/admin/design?frontend=1')
+                code,themed=req('/?edit=1')
                 ensure('Browser draft persisted to actual HTTP editor',
                        code==200 and 'Gate8 browser private draft' in themed)
                 status,_,browser_live=anonymous('/')
@@ -1435,9 +1442,12 @@ def main():
             ensure('Authenticated front-end draft save succeeds',code==303)
             code,stale=req('/admin/design?frontend=1',payload)
             ensure('Front-end stale draft save refused',code==422 and 'another session' in stale)
-            code,saved=req('/admin/design?frontend=1')
+            code,saved=req('/?edit=1')
             ensure('Saved private draft remains accessible to administrator',
                    code==200 and 'Synthetic draft &lt;private&gt;' in saved)
+            code,private_css=req('/admin/design/live.css')
+            ensure('Live editor receives private draft colors only through its authenticated stylesheet',
+                   code==200 and 'vl-custom-text-aabbcc' in private_css)
             status,_,live=anonymous('/')
             ensure('Anonymous public page does not show private draft or editor',
                    status==200 and 'Synthetic draft' not in live and 'data-visual-layout-editor' not in live)
@@ -1479,18 +1489,20 @@ def main():
             ensure('Original public homepage restored without draft exposure',
                    status==200 and 'Owner &lt;welcome&gt;' in live
                    and 'Synthetic draft' not in live and 'Newer private autosave' not in live)
-            code,private_page=req('/admin/design?frontend=1&layout_page='+saved_draft_id)
-            ensure('Authorized editor can open unpublished CMS page without making it public',
-                   code==200 and 'frontend-edit-main' in private_page
+            code,private_page=req('/admin/design?layout_page='+saved_draft_id)
+            ensure('Structural builder can open an unpublished CMS page without making it public',
+                   code==200 and 'data-visual-layout-editor' in private_page
                    and f'name="layout_page" value="{saved_draft_id}"' in private_page)
-            status,_,_=anonymous('/p/secret-preview?edit=1')
-            ensure('Public edit entry cannot discover unpublished page',status==404)
+            status,headers,unpublished_edit=anonymous('/p/secret-preview?edit=1')
+            ensure('Anonymous edit entry cannot distinguish unpublished from published pages',
+                   status==302 and headers.get('Location')=='/admin/login'
+                   and 'secret-preview' not in unpublished_edit
+                   and 'data-live-page-editor' not in unpublished_edit)
             status,headers,_=anonymous('/p/safe-page?edit=1')
-            location=headers.get('Location','')
-            scope_match=re.fullmatch(r'/admin/design\?frontend=1&layout_page=(\d+)#visual-layout',location)
-            ensure('Published CMS edit entry resolves stable page ID',status==302 and scope_match is not None)
-            safe_page_id=scope_match.group(1)
-            page_edit='/admin/design?frontend=1&layout_page='+safe_page_id
+            ensure('Published CMS edit entry does not disclose its page ID anonymously',
+                   status==302 and headers.get('Location')=='/admin/login')
+            safe_page_id=str(navigation_page_id)
+            page_edit='/admin/design?layout_page='+safe_page_id
             code,page_editor=req(page_edit)
             page_rev=re.search(r'name="layout_revision" value="(\d+)"',page_editor)
             ensure('CMS front-end editor contains selected page revision',code==200 and page_rev is not None)

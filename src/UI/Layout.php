@@ -15,7 +15,7 @@ final class Layout
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null, ?string $themePublicStylesheet=null, mixed $seoMetadata=null): string
+    private static function head(string $title, string $class, string $brand = 'Adult Core', ?int $layoutPageId=null, ?string $themeStylesheet=null, ?string $themePublicStylesheet=null, mixed $seoMetadata=null, ?string $editorStylesheet=null): string
     {
         $seo=self::seoHead($seoMetadata,$title,$brand);
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -27,6 +27,7 @@ final class Layout
             . ($themePublicStylesheet === null ? '' : '<link rel="stylesheet" href="/assets/theme-public-components.css">')
             . ($themePublicStylesheet === null ? '' : '<link rel="stylesheet" href="' . self::escape($themePublicStylesheet) . '">')
             . ($class === 'public-site' || str_starts_with($class, 'public-site ') ? '<link rel="stylesheet" href="/design.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId).'"><script defer src="/assets/visual-widgets.js"></script>' : '')
+            . ($editorStylesheet===null?'':'<link rel="stylesheet" href="'.self::escape($editorStylesheet).'">')
             . '</head><body class="' . $class . '">'
             . '<a class="skip-link" href="#main-content">Skip to content</a>';
     }
@@ -710,18 +711,33 @@ final class Layout
         }
         $structured=null;
         $layoutPageId=null;
-        if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
-            $ids=$design['visual_public_assets']??[];
+        $liveEditorPrivate=($design['live_editor_private']??false)===true&&$editorMarkup!==null;
+        if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])
+            && ($design['visual_layout']['rows']??[])!==[]) {
+            $ids=$liveEditorPrivate?($design['visual_private_assets']??[]):($design['visual_public_assets']??[]);
             if (!is_array($ids)) $ids=[];
-            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['visual_layout'],$ids);
+            $structured=$liveEditorPrivate
+                ?\AdultCore\Design\VisualLayoutRenderer::renderAdminEditor($design['visual_layout'],$ids)
+                :\AdultCore\Design\VisualLayoutRenderer::render($design['visual_layout'],$ids);
         } elseif (!$homepage && !$adminPreview && isset($design['page_visual_layout'],$design['page_visual_id'])
             && is_array($design['page_visual_layout']) && is_int($design['page_visual_id']) && $design['page_visual_id']>0) {
-            $ids=$design['page_visual_assets']??[];
-            if (!is_array($ids)) $ids=[];
+            // The page identity still scopes private editor CSS and mutations
+            // when its draft is empty. An empty draft must not replace the
+            // actual installed page body with a blank structured canvas.
             $layoutPageId=$design['page_visual_id'];
-            $structured=\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
+            if (($design['page_visual_layout']['rows']??[])===[]) {
+                $structured=null;
+            } else {
+                $ids=$liveEditorPrivate?($design['page_visual_private_assets']??[]):($design['page_visual_assets']??[]);
+                if (!is_array($ids)) $ids=[];
+                $structured=$liveEditorPrivate
+                    ?\AdultCore\Design\VisualLayoutRenderer::renderAdminEditor($design['page_visual_layout'],$ids)
+                    :\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
+            }
         }
-        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses.($themeStudioCanvas?' theme-studio-canvas-page':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'],$design['seo_metadata']??null)
+        $editorStylesheet=$liveEditorPrivate?'/admin/design/live.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId):null;
+        return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses
+            .($themeStudioCanvas?' theme-studio-canvas-page':'').($editorMarkup!==null?' live-page-editor-active':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'],$design['seo_metadata']??null,$editorStylesheet)
             . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
             . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
             . '<div class="header-actions">'.$headerActions.'</div></div>'.$globalMarkup['header'].'</header>'
@@ -730,19 +746,19 @@ final class Layout
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
                 . '<strong>' . self::escape($adminPreviewLabel) . '</strong> · This is not the live website.'
                 . ' Preview changes remain unpublished. <a href="' . self::escape($adminPreviewReturn) . '">Return to administration</a></div></div>' : '')
-            . ($editorMarkup!==null
-                ? '<div class="site-container frontend-edit-content">'.$editorMarkup.'</div>'
-                : ($professional['composition']!==null
+            . ($professional['composition']!==null
                 ? self::professionalThemePage($title,$body,$siteName,$professional['composition'],$structured,$secondary,$professional['section_art'],$membershipOptions,$teaserOptions,$specialized)
                 : ($structured!==null
                 ? '<h1 class="structured-page-title site-container">'.self::escape($title).'</h1>'.$structured.$membershipOptions.$teaserOptions
                 : '<section class="site-hero site-container" aria-label="Welcome">' . $content . '</section>'
-                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : $membershipOptions.$teaserOptions))))
+                    . ($homepage ? '<div class="site-container">' . $secondary . '</div>' : $membershipOptions.$teaserOptions)))
             . '</main><footer class="site-footer'.($professional['composition']===null?'':' theme-public-footer').'">'.$globalMarkup['footer'].'<div class="site-container footer-inner"><span>© ' . date('Y')
             . ' ' . self::escape($siteName) . '</span><nav class="site-safety-links" aria-label="Safety and legal">'
             . '<span>18+</span><a href="/p/privacy">Privacy</a><a href="/p/terms">Terms</a>'
             . '<a href="/p/support">Support</a><a href="/members/report">Report content</a></nav>'
             . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div>'
+            .($editorMarkup??'')
+            .($editorMarkup!==null?'<script defer src="/assets/live-page-editor.js"></script>':'')
             .($themeStudioCanvas?'<script defer src="/assets/theme-slot-canvas.js"></script>':'').'</body></html>';
     }
 
