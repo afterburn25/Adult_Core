@@ -1815,7 +1815,6 @@ def exercise_packages(root, port, opener, req, ensure):
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
                 home_catalog_sections = {
                     'gallery-collections': 'galleries',
-                    'video-feature': 'videos',
                     'video-collections': 'videos',
                 }
                 home_catalogs = [
@@ -1833,6 +1832,8 @@ def exercise_packages(root, port, opener, req, ensure):
                             **home_art}, 'globals': expected_global_art,
                          'membershipNames': ['Night Pass', 'Founders <Circle>'],
                          'catalogs': home_catalogs,
+                         **({'videoFeature': {'title': catalog_copy['videos']['title']}}
+                            if 'video-feature' in home_components[theme_id] else {}),
                          **({'teaser': {'section': 'updates',
                                         'title': teaser_copy['updates'][0]}}
                             if 'update-journal' in home_components[theme_id] else {})},
@@ -1850,6 +1851,8 @@ def exercise_packages(root, port, opener, req, ensure):
                            'globals': expected_global_art,
                            **({'catalog': {'section': section, 'title': catalog_copy[section]['title']}}
                               if section in catalog_copy else {}),
+                            **({'videoFeature': {'title': catalog_copy['videos']['title']}}
+                               if section == 'videos' else {}),
                            **({'teaser': {'section': section, 'title': teaser_copy[section][0]}}
                               if section == 'updates' else {})}
                           for section in ('galleries', 'videos', 'about', 'updates', 'contact')],

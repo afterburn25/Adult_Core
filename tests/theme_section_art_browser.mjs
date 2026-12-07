@@ -441,6 +441,8 @@ try{
                     section:catalog.dataset.publicCatalog||'',
                     title:catalog.querySelector('.public-catalog-card h3')?.textContent||''
                 })),
+                videoFeatureCount:document.querySelectorAll('[data-public-video-feature]').length,
+                videoFeatureTitle:document.querySelector('[data-public-video-feature] .public-catalog-card h3')?.textContent||'',
                 catalogTitle:catalogCards[0]?.querySelector('h3')?.textContent||'',
                 catalogEmpty:catalog?.querySelector('[data-public-catalog-empty]')!==null,
                 catalogGeometry,
@@ -531,6 +533,10 @@ try{
                     &&facts.teaserGeometry.headingTokenBound&&facts.teaserGeometry.textContrast,
                     label+' '+route.path+' responsive public teaser grid geometry '+JSON.stringify(facts.teaserGeometry));
             }else check(facts.teaserCount===0,label+' '+route.path+' teaser data stays route-scoped');
+            if(route.videoFeature!==undefined){
+                check(facts.videoFeatureCount===1&&facts.videoFeatureTitle===route.videoFeature.title,
+                    label+' '+route.path+' exact core-owned featured video snapshot');
+            }else check(facts.videoFeatureCount===0,label+' '+route.path+' featured video stays route-scoped');
             if(route.catalog!==undefined){
                 const expectedColumns=width<=560?1:(width<=820?2:3);
                 check(facts.catalogCount===1&&facts.catalogTitle===route.catalog.title&&!facts.catalogEmpty
