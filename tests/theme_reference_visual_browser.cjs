@@ -42,6 +42,12 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
         }
         const metrics=await page.evaluate(()=>({scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth}));
         if(metrics.scrollWidth>metrics.clientWidth+1)throw new Error(`${theme} ${name} horizontal overflow: ${JSON.stringify(metrics)}`);
+        const heroRail=await page.locator('.theme-v2-component-hero .theme-composition-rail').evaluate(node=>{
+          const style=getComputedStyle(node);return {display:style.display,visibility:style.visibility,
+            width:node.offsetWidth,height:node.offsetHeight};
+        });
+        if(heroRail.display!=='grid'||heroRail.visibility!=='hidden'||heroRail.width<1||heroRail.height<1)
+          throw new Error(`${theme} ${name} hidden hero structure collapsed: ${JSON.stringify(heroRail)}`);
         const body=await page.locator('body').innerText();
         for(const forbidden of ['$9.99','checkout','private_url','player_url']){
           if(body.includes(forbidden))throw new Error(`${theme} ${name} contains forbidden commercial/private fixture data.`);

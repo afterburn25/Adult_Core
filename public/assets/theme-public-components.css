@@ -277,6 +277,7 @@
 .professional-theme.theme-page-home .public-catalog,
 .professional-theme.theme-page-home .public-teaser-snapshot { min-width: 0; max-width: 100%; }
 .professional-theme.theme-page-home .theme-v2-component-hero .theme-composition-rail {
+    display: grid !important;
     pointer-events: none;
     user-select: none;
     visibility: hidden;
