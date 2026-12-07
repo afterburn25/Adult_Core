@@ -1798,7 +1798,15 @@ try {
                     document.body.classList.remove('live-editor-mobile-layers','live-editor-mobile-inspector');
                     document.querySelectorAll('[data-live-mobile-panel]').forEach(button=>button.setAttribute('aria-pressed','false'));
                 })()`);
-                const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                if(device==='mobile'){
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.right<=1&&inspector.left>=innerWidth-1;
+                    })()`),'Mobile editor keeps both drawers outside the closed viewport');
+                }
+                const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-'+device+'.png'),Buffer.from(shot.data,'base64'));
                 if(device==='mobile'){
                     check(await evaluate(`(()=>{
@@ -1806,14 +1814,26 @@ try {
                         return document.body.classList.contains('live-editor-mobile-layers')
                             &&!document.body.classList.contains('live-editor-mobile-inspector');
                     })()`),'Mobile editor opens only the Layers drawer');
-                    const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.left>=-1&&layers.right>200&&inspector.left>=innerWidth-1;
+                    })()`),'Mobile Layers drawer settles alone inside the viewport');
+                    const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                     writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-mobile-layers.png'),Buffer.from(layersShot.data,'base64'));
                     check(await evaluate(`(()=>{
                         document.querySelector('[data-live-mobile-panel="inspector"]').click();
                         return document.body.classList.contains('live-editor-mobile-inspector')
                             &&!document.body.classList.contains('live-editor-mobile-layers');
                     })()`),'Mobile editor opens only the Properties drawer');
-                    const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,fromSurface:true});
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.right<=1&&inspector.left<innerWidth-200&&inspector.right<=innerWidth+1;
+                    })()`),'Mobile Properties drawer settles alone inside the viewport');
+                    const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                     writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-mobile-properties.png'),Buffer.from(propertiesShot.data,'base64'));
                     await evaluate(`(()=>{
                         document.querySelector('[data-live-mobile-panel="inspector"]').click();
