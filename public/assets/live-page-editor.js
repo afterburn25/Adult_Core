@@ -215,8 +215,9 @@
   editor.querySelectorAll('[data-live-mobile-panel]').forEach(button => button.addEventListener('click', () => {
     const panel = button.dataset.liveMobilePanel;
     const className = `live-editor-mobile-${panel}`;
-    const active = document.body.classList.toggle(className);
-    document.body.classList.remove(`live-editor-mobile-${panel === 'layers' ? 'inspector' : 'layers'}`);
+    const active = !document.body.classList.contains(className);
+    document.body.classList.remove('live-editor-mobile-layers', 'live-editor-mobile-inspector');
+    if (active) document.body.classList.add(className);
     editor.querySelectorAll('[data-live-mobile-panel]').forEach(item => item.setAttribute(
       'aria-pressed', String(active && item === button),
     ));
