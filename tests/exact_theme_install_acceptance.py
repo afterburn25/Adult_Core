@@ -403,6 +403,33 @@ def creator_slot_fields(source_kind: str, asset_id: str | None = None) -> dict[s
     return fields
 
 
+def background_slot_fields() -> dict[str, str]:
+    prefix = 'slots[hero_background][0]'
+    fields = {
+        prefix + '[source_kind]': 'package',
+        prefix + '[package_asset]': 'assets/backgrounds/hero-environment-v2.webp',
+    }
+    for breakpoint in ('desktop', 'tablet', 'mobile'):
+        fields.update({
+            prefix + f'[{breakpoint}_x]': '0',
+            prefix + f'[{breakpoint}_y]': '0',
+            prefix + f'[{breakpoint}_scale]': '100',
+            prefix + f'[{breakpoint}_layer]': '0',
+            prefix + f'[{breakpoint}_alignment]': 'center',
+            prefix + f'[{breakpoint}_visible]': '1',
+        })
+    fields.update({
+        prefix + '[opacity]': '100',
+        prefix + '[brightness]': '100',
+        prefix + '[contrast]': '100',
+        prefix + '[shadow]': 'none',
+        prefix + '[glow]': 'none',
+        prefix + '[outline]': 'none',
+        prefix + '[soft_fade]': 'none',
+    })
+    return fields
+
+
 def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
                           revision: int, source_kind: str,
                           asset_id: str | None = None) -> int:
@@ -412,6 +439,7 @@ def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
         'theme_slot_action': 'save',
         'revision': str(revision),
     }
+    fields.update(background_slot_fields())
     fields.update(creator_slot_fields(source_kind, asset_id))
     code, body = request(opener, origin, '/admin/design/theme-slots', fields)
     if code != 303:
