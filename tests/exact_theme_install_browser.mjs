@@ -128,7 +128,7 @@ try{
                     noOverflow:document.documentElement.scrollWidth<=innerWidth+1
                 }))()`);
                 check(facts.member&&facts.package&&facts.protected&&facts.password&&!facts.packageCss&&!facts.art&&facts.noOverflow,
-                    input.theme+' '+viewport.name+' protected sign-in boundary');
+                    input.theme+' '+viewport.name+' protected sign-in boundary '+JSON.stringify(facts));
                 await capture(`adult-core-exact-${input.theme}-signin-${viewport.name}-core-protected.png`,
                     route.path,route.page,viewport,'core-protected-no-theme-art');
                 continue;
