@@ -20,8 +20,15 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
       'monochrome':['hero','gallery-collections','video-collections','biography','membership-comparison'],
       'cyber-afterdark':['hero','video-feature','video-collections','biography','membership-comparison'],
     };
+    const wideHeroRatios={
+      'midnight-luxury':1.12/.88,
+      'red-velvet':.95/1.05,
+      'pink-obsession':.85/1.15,
+      'monochrome':.72/1.28,
+      'cyber-afterdark':.88/1.12,
+    };
     for(const [theme,expected] of Object.entries(themes)){
-      for(const [name,viewport] of Object.entries({desktop:{width:1440,height:1000},tablet:{width:820,height:1180},mobile:{width:390,height:844}})){
+      for(const [name,viewport] of Object.entries({desktop:{width:1440,height:1000},intermediate:{width:1200,height:1100},tablet:{width:820,height:1180},mobile:{width:390,height:844}})){
         const page=await browser.newPage({viewport,deviceScaleFactor:1});
         await page.goto(`${url}?theme=${encodeURIComponent(theme)}`,{waitUntil:'networkidle'});
         const sections=await page.locator('[data-theme-component]').evaluateAll(nodes=>nodes.map(node=>node.dataset.themeComponent));
@@ -31,7 +38,7 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
         if(await page.locator('[data-public-membership-options]').count()!==1)throw new Error(`${theme} ${name} membership projection missing.`);
         const membershipColumns=await page.locator('.public-membership-grid').evaluate(node=>
           getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length);
-        const expectedMembershipColumns=name==='desktop'?3:(name==='tablet'?2:1);
+        const expectedMembershipColumns=['desktop','intermediate'].includes(name)?3:(name==='tablet'?2:1);
         if(membershipColumns!==expectedMembershipColumns)
           throw new Error(`${theme} ${name} membership columns drifted: ${membershipColumns}`);
         if(await page.locator('[data-theme-home-biography]').count()!==1)throw new Error(`${theme} ${name} biography projection missing.`);
@@ -53,16 +60,14 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
         });
         if(heroRail.display!=='grid'||heroRail.visibility!=='hidden'||heroRail.width<1||heroRail.height<1)
           throw new Error(`${theme} ${name} hidden hero structure collapsed: ${JSON.stringify(heroRail)}`);
-        if(theme==='midnight-luxury'&&name==='desktop'){
-          const columns=await page.locator('.theme-v2-component-hero > .theme-v2-section-content').evaluate(node=>
-            getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).map(Number.parseFloat));
-          if(columns.length!==2||Math.abs(columns[0]/columns[1]-1.12/.88)>.02)
-            throw new Error(`Midnight editorial column ratio drifted: ${JSON.stringify(columns)}`);
-        }
-        if(theme==='midnight-luxury'&&name==='tablet'){
-          const columns=await page.locator('.theme-v2-component-hero > .theme-v2-section-content').evaluate(node=>
-            getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).map(Number.parseFloat));
-          if(columns.length!==1)throw new Error(`Midnight tablet hero did not stack: ${JSON.stringify(columns)}`);
+        const heroColumns=await page.locator('.theme-v2-component-hero > .theme-v2-section-content').evaluate(node=>
+          getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).map(Number.parseFloat));
+        if(name==='tablet'||name==='mobile'||theme==='neon-nights'){
+          if(heroColumns.length!==1)throw new Error(`${theme} ${name} hero did not stack: ${JSON.stringify(heroColumns)}`);
+        }else{
+          const ratio=wideHeroRatios[theme];
+          if(heroColumns.length!==2||!ratio||Math.abs(heroColumns[0]/heroColumns[1]-ratio)>.02)
+            throw new Error(`${theme} ${name} hero ratio drifted: ${JSON.stringify(heroColumns)}`);
         }
         const body=await page.locator('body').innerText();
         for(const forbidden of ['$9.99','checkout','private_url','player_url']){
