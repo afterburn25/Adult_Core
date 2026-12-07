@@ -310,6 +310,9 @@
     .professional-theme.theme-page-home .theme-v2-component-video-collections .public-catalog-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .professional-theme.theme-page-home .public-membership-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 @media (max-width: 1000px) {
     .professional-theme.theme-package-midnight-luxury.theme-page-home .theme-v2-component-hero > .theme-v2-section-content {

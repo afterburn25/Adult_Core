@@ -29,6 +29,11 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
         if(expected.includes('gallery-collections')&&await page.locator('[data-public-catalog="galleries"]').count()!==1)throw new Error(`${theme} ${name} gallery projection missing.`);
         if(expected.some(component=>component.startsWith('video-'))&&await page.locator('[data-public-catalog="videos"],[data-public-video-feature]').count()<1)throw new Error(`${theme} ${name} video projection missing.`);
         if(await page.locator('[data-public-membership-options]').count()!==1)throw new Error(`${theme} ${name} membership projection missing.`);
+        const membershipColumns=await page.locator('.public-membership-grid').evaluate(node=>
+          getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length);
+        const expectedMembershipColumns=name==='desktop'?3:(name==='tablet'?2:1);
+        if(membershipColumns!==expectedMembershipColumns)
+          throw new Error(`${theme} ${name} membership columns drifted: ${membershipColumns}`);
         if(await page.locator('[data-theme-home-biography]').count()!==1)throw new Error(`${theme} ${name} biography projection missing.`);
         if(expected.includes('update-journal')&&await page.locator('[data-public-teaser-snapshot="updates"]').count()!==1)throw new Error(`${theme} ${name} updates projection missing.`);
         if(await page.locator('[data-theme-role="hero_cutout_primary"]').count()!==1)throw new Error(`${theme} ${name} hero cutout missing.`);
