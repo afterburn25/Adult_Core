@@ -66,16 +66,17 @@ try {
         return result.result.value;
     }
     async function waitForThemeArtwork(label,attempts=300){
-        let state=[];
-        for(let i=0;i<attempts;i++){
-            state=await evaluate(`([...document.querySelectorAll(".theme-public-layer")].map(image=>({
-                src:image.getAttribute('src')||'',complete:image.complete,naturalWidth:image.naturalWidth
-            })))`);
-            if(state.length>0&&state.every(image=>image.complete&&image.naturalWidth>0))return;
-            await delay(100);
+        const count=await evaluate('document.querySelectorAll(".theme-public-layer").length');
+        if(count<1)throw Error(label+': no theme artwork');
+        for(let index=0;index<count;index++){
+            const src=await evaluate(`document.querySelectorAll(".theme-public-layer")[${index}]
+                .getAttribute('src')||''`);
+            await evaluate(`document.querySelectorAll(".theme-public-layer")[${index}]
+                .scrollIntoView({block:'center'})`);
+            await until(async()=>await evaluate(`(()=>{const image=document.querySelectorAll(".theme-public-layer")[${index}];
+                return image.complete&&image.naturalWidth>0})()`),label+' layer '+index+' '+src,attempts);
         }
-        const failed=state.filter(image=>!image.complete||image.naturalWidth<=0);
-        throw Error(label+': '+JSON.stringify(failed));
+        await evaluate('scrollTo(0,0)');
     }
     async function visit(path,expectedPath=path){
         const expected=new URL(expectedPath,input.origin).href;
