@@ -65,6 +65,18 @@ try {
         if(result.exceptionDetails)throw Error('Page inspection failed');
         return result.result.value;
     }
+    async function waitForThemeArtwork(label,attempts=300){
+        let state=[];
+        for(let i=0;i<attempts;i++){
+            state=await evaluate(`([...document.querySelectorAll(".theme-public-layer")].map(image=>({
+                src:image.getAttribute('src')||'',complete:image.complete,naturalWidth:image.naturalWidth
+            })))`);
+            if(state.length>0&&state.every(image=>image.complete&&image.naturalWidth>0))return;
+            await delay(100);
+        }
+        const failed=state.filter(image=>!image.complete||image.naturalWidth<=0);
+        throw Error(label+': '+JSON.stringify(failed));
+    }
     async function visit(path,expectedPath=path){
         const expected=new URL(expectedPath,input.origin).href;
         const response=await send('Page.navigate',{url:new URL(path,input.origin).href});
@@ -307,8 +319,7 @@ try {
             const height=width===390?844:(width===820?1180:1100);
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/');
-            await until(async()=>await evaluate('[...document.querySelectorAll(".theme-public-layer")].every(image=>image.complete&&image.naturalWidth>0)'),
-                width+'px installed composition artwork did not decode');
+            await waitForThemeArtwork(width+'px installed composition artwork did not decode');
             const facts=await evaluate(`(()=>( {
                 professional:document.body.classList.contains('professional-theme'),
                 package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
