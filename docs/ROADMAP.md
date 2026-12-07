@@ -24,7 +24,7 @@ Remaining work is hosted exact-head qualification, independent review, exact-sou
 
 ## Professional Theme signing-candidate export — implemented locally, acceptance open
 
-The six exact v1.5.0 source packs can now be exported from an owner-dispatched exact clean main commit as one deterministic, checksummed candidate set. The workflow is read-only and keyless, reproduces all bytes twice, binds source commit/tree, creator-composition digests and every candidate file, and rejects signatures, keys, links and unexpected entries. This makes the reviewed offline-signing inputs retrievable without weakening `PackageStore` or publisher trust.
+The six exact v1.6.0 source packs can now be exported from an owner-dispatched exact clean main commit as one deterministic, checksummed candidate set. The workflow is read-only and keyless, reproduces all bytes twice, binds source commit/tree, creator-composition digests and every candidate file, and rejects signatures, keys, links and unexpected entries. This makes the reviewed offline-signing inputs retrievable without weakening `PackageStore` or publisher trust.
 
 The artifact is not confidential on the public repository and remains explicitly unsigned, non-installable, rights-unapproved and commercially unapproved. Remaining work is owner-authorized rights review, offline signature, independently authenticated publisher public-key distribution, verified assembly, real Lite/Pro installation, independent security/accessibility review and release approval. All ten gates remain open.
 
@@ -32,7 +32,7 @@ The artifact is not confidential on the public repository and remains explicitly
 
 ## Professional Theme page specialization — implemented locally, acceptance open
 
-The six `1.5.0` publisher-source packs now choose distinct closed arrangements for every required public content page. Core renderers consume only explicit published Public Catalog, Public Teaser, tier-name and external-navigation projections or escaped CMS body copy; featured/video blocks cannot emit a private player URL, and membership cannot invent prices or entitlement. Package grammar remains data-only and demo cutouts remain default-private.
+The six `1.6.0` publisher-source packs now choose distinct closed arrangements for every required public content page and provide concept-aligned presentation CSS. Core renderers consume only explicit published Public Catalog, Public Teaser, tier-name and external-navigation projections or escaped CMS body copy; featured/video blocks cannot emit a private player URL, and membership cannot invent prices or entitlement. Package grammar remains data-only and demo cutouts remain default-private.
 
 Remaining work is hosted exact-head qualification, independent review, installed screenshot inspection, authorized publisher signing/artwork approval, beta.12 packaging, real Lite/Pro hosting and accessibility/security acceptance. All ten commercial gates remain open.
 
@@ -1135,7 +1135,7 @@ Remaining work includes integrating rights-cleared final artwork into the six pu
 
 ## Beta.12 separated publisher-source artwork — development
 
-The six stable source packs now use the accepted optional-role topology at version `1.5.0`: distinct people-free section, gallery and membership environments; transparent theme decoration and lighting layers; and the existing separate transparent demo creator cutout. A signed `adult-core-theme-asset-provenance-v1` declaration covers every packaged image exactly once and is rechecked at archive admission and installed-generation verification. Current declarations remain `publisher_review_required` with `commercial_approval=false`.
+The six stable source packs now use the accepted optional-role topology at version `1.6.0`: distinct people-free hero, section, gallery and membership environments; transparent theme decoration and lighting layers; and the existing separate transparent demo creator cutout. A signed `adult-core-theme-asset-provenance-v1` declaration covers every packaged image exactly once and is rechecked at archive admission and installed-generation verification. Current declarations remain `publisher_review_required` with `commercial_approval=false`.
 
 Next acceptance work is independent rights/licensing review of exact bytes and prompts, authorized offline package signing, signed install/update archives, installed desktop/tablet/mobile/backgrounds-only screenshots, exact-head GitHub qualification, accessibility/security review and real Lite cPanel/Pro VPS installation and upgrade persistence. No beta.12 release package or commercial gate is complete.
 

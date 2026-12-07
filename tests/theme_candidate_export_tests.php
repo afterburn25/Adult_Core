@@ -103,8 +103,8 @@ try {
     $secondHashes = candidateExportHashes($second);
     candidateExportCheck($firstHashes === $secondHashes,
         'two complete candidate exports are byte-for-byte deterministic');
-    candidateExportCheck(count($firstHashes) === 99,
-        'export contains exactly 96 candidate files and three set records');
+    candidateExportCheck(count($firstHashes) === 105,
+        'export contains exactly 102 candidate files and three set records');
 
     $setRaw = file_get_contents($first . '/candidate-set.json');
     $set = is_string($setRaw)
@@ -141,10 +141,10 @@ try {
         candidateExportCheck(is_string($id) && isset($expectedNames[$id])
             && ($theme['display_name'] ?? null) === $expectedNames[$id]
             && ($theme['publisher'] ?? null) === 'adult-core-studio'
-            && ($theme['version'] ?? null) === '1.5.0'
+            && ($theme['version'] ?? null) === '1.6.0'
             && preg_match('/^[a-f0-9]{64}$/D', (string) ($theme['creator_composition_sha256'] ?? '')) === 1
-            && ($theme['file_count'] ?? null) === 16
-            && count($theme['files'] ?? []) === 16
+            && ($theme['file_count'] ?? null) === 17
+            && count($theme['files'] ?? []) === 17
             && ($theme['authority'] ?? null) === [
                 'signed' => false,
                 'installable' => false,
@@ -175,6 +175,7 @@ try {
         && str_contains($workflow, 'github.triggering_actor == github.repository_owner')
         && str_contains($workflow, 'inputs.exact_main_commit == github.sha')
         && str_contains($workflow, '[[ ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]')
+        && str_contains($workflow, 'find "$first" -type f | wc -l)" -eq 105')
         && str_contains($workflow, '-----BEGIN .*PRIVATE KEY-----|OPENSSH PRIVATE KEY')
         && str_contains($workflow, 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262')
         && str_contains($workflow, 'shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea')

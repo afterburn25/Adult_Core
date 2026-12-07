@@ -1,3 +1,11 @@
+## Professional Theme visual-correction handoff — 2026-12-06
+
+Branch `feat/theme-visual-fidelity` advances all six unsigned source packs to `1.6.0`. Each theme now has a separate people-free active hero environment and distinct concept-aligned CSS for navigation, hero geometry, typography, cards, membership presentation, buttons, footer and responsive behavior. The v2 renderer places creator roles in the actual lead-section artwork stack above the environment scrim and below core-owned content; authenticated Studio artwork remains directly selectable. Backgrounds, cutouts and foreground UI stay independent, and packages gain no markup, script, URL, content, price, entitlement or publication authority.
+
+All new environment provenance remains `publisher_review_required` with `commercial_approval=false`. The existing private demo cutouts are not final. Visual acceptance requires six owner-approved, rights-cleared, transparent, non-explicit adult-lingerie cutouts, exact installed desktop/mobile comparisons for concept, installed, removed and replacement states, and explicit owner approval. Run the Professional Theme, Blueprint, Studio, public-presentation, package-delivery, candidate-export, release-distribution and installed HTTP/Chromium suites, then qualify the exact PR head on hosted Linux. Production signing, beta staging packaging, real cPanel/VPS acceptance and all ten gates remain open.
+
+---
+
 ## Per-page search/social discovery handoff — 2026-12-06
 
 Branch `feat/beta14-public-seo` adds m46 `ac_page_seo` custody, `/admin/marketing/seo`, licensed-hostname canonical/OpenGraph metadata, `/sitemap.xml` and `/robots.txt`. Drafts are manager-only, CSRF- and revision-protected; publication and removal use exact typed confirmations. Public rendering reads only the immutable snapshot, falls back to the CMS title with no fabricated description, and fails corrupt optional SEO state closed to `noindex,nofollow` without taking the page offline. Sitemap output contains only published indexable CMS pages and no member/private/media inventory.
@@ -24,7 +32,7 @@ The keyless candidate set records a canonical `creator_composition_sha256` for e
 
 ## Professional Theme signing-candidate export handoff — 2026-12-06
 
-Branch `feat/theme-signing-candidate-exports` adds `scripts/export-theme-signing-candidates.php`, a deterministic export/verify tool over the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact 1.5.0 package and receipt hashes, all 96 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.
+`scripts/export-theme-signing-candidates.php` exports the current six `1.6.0` source packs through the existing non-authoritative `build-signed-package.php candidate` primitive. It binds exact clean Git commit/tree identity, all six fixed IDs/display names, exact package and receipt hashes, all 102 candidate files, explicit false authority flags, signing instructions and a complete lexical checksum set. Two exports must be byte-identical; tampering, extra files, links, key/signature filenames and private-key boundaries fail closed.
 
 The manual workflow requires owner plus triggering-owner on exact `main`, an exact SHA input, read-only permissions and pinned actions. It uploads one 30-day artifact and records run/artifact/source/checksum identities. Because this repository is public, the artifact is not confidential. It never signs, assembles, provisions trust, creates a release or changes the beta.13 draft. Run `php tests/theme_candidate_export_tests.php`, `php tests/theme_package_delivery_tests.php`, `php tests/release_distribution_tests.php`, PHP lint and hosted Linux CI. Rights approval, production signing, real-host installation and every commercial gate remain open.
 

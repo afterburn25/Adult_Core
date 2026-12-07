@@ -120,7 +120,7 @@ final class Layout
         }
         $composition=\AdultCore\Theme\ThemePublicComposition::resolve($theme,$page,$layout,$blueprintPage);
         if ($composition===null) return $empty;
-        $sectionRoles=[];
+        $sectionRoles=[];$heroSectionId=null;
         $isV2=($composition['schema']??null)==='v2';
         $v2GlobalRoles=[];
         if ($isV2) {
@@ -131,6 +131,7 @@ final class Layout
                 $role=is_array($section)?($section['asset_key']??null):null;
                 $id=is_array($section)?($section['id']??null):null;
                 $component=is_array($section)?($section['component']??null):null;
+                if ($component==='hero'&&is_string($id)) $heroSectionId=$id;
                 if (is_string($role)&&is_string($id)) {
                     $sectionRoles[$role][]=['id'=>$id,'eager'=>$index===0&&$component==='hero'];
                 }
@@ -179,7 +180,10 @@ final class Layout
             $image='<img class="'.implode(' ',$classes).'" data-theme-layer="'.self::escape($id).'"'
                 .' data-theme-role="'.self::escape($role).'"'.($adminCanvas?' data-canvas-slot-index="'.$slotIndex.'"':'')
                 .' src="'.self::escape($src).'"';
-            if (isset($sectionRoles[$role])) {
+            if ($isV2&&$type==='creator_cutout'&&isset($v2GlobalRoles[$role])&&$heroSectionId!==null) {
+                $sectionArt[$heroSectionId]=($sectionArt[$heroSectionId]??'').$image
+                    .' loading="eager" fetchpriority="high" decoding="async" alt="" aria-hidden="true">';
+            } elseif (isset($sectionRoles[$role])) {
                 foreach ($sectionRoles[$role] as $placement) {
                     $sectionId=$placement['id'];
                     $loading=$placement['eager']?' loading="eager" fetchpriority="high"':' loading="lazy"';

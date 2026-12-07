@@ -7,6 +7,15 @@
 
 ---
 
+## Unreleased — approved-theme visual correction
+
+- Advanced all six unsigned Professional Theme source packs to `1.6.0` with distinct concept-aligned navigation, hero, card, membership, typography, button, footer and responsive CSS over real core-rendered HTML.
+- Added separate people-free hero environments and kept creator imagery in independently replaceable cutout roles; no complete website or creator was flattened into a background.
+- Routed creator cutouts into the actual hero artwork stack and kept authenticated Studio art directly selectable while preserving signed Blueprint, authorization, publication and provenance boundaries.
+- Kept every new generated environment at `publisher_review_required` and `commercial_approval=false`; exact rights-cleared adult-lingerie cutouts, installed comparison screenshots, owner visual approval, production signing, staging packaging and all commercial gates remain open.
+
+---
+
 ## Unreleased — 1.0.0-beta.13 private staging identity
 
 - Added a dedicated contextual Scene source inspector for Professional Theme background/environment layers, with signed-default, signed-package and existing Design Studio image choices.

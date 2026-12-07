@@ -223,6 +223,8 @@ $check(str_contains($css,'left:60%;')&&str_contains($css,'scale(0.7)')
     'core CSS contains only normalized numeric declarations and no publisher URL or markup');
 $html=Layout::site('Welcome','Public text',[],'Fixture Site',true,
     ['theme_public_presentation'=>$presentation]);
+$sceneMarkup='';
+if(preg_match('/<div class="theme-public-scene"[^>]*>(.*?)<\/div>/s',$html,$sceneMatch)===1)$sceneMarkup=$sceneMatch[1];
 $check(str_contains($html,'professional-theme')&&str_contains($html,'theme-package-midnight-luxury')
     &&str_contains($html,'theme-layout-editorial-split')&&str_contains($html,'theme-family-midnight')
     &&str_contains($html,'theme-nav-invitation')&&str_contains($html,'theme-hero-editorial')
@@ -234,12 +236,16 @@ $check(str_contains($html,'src="/theme-asset/hero_background"')
     'public shell uses logical signed artwork and exact-role published design delivery only');
 $check(str_contains($html,'href="/assets/theme-public-components.css"')
     &&str_contains($html,'data-theme-section-art="lead"')
-    &&str_contains($html,'data-theme-role="hero_background"')
-    &&str_contains($html,'data-theme-role="gallery_preview_backgrounds"')
+    &&preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_background"[^>]*loading="eager"/s',$html)===1,
+    'v2 binds its public-safe hero background to the signed lead section');
+$check(preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_cutout_primary"[^>]*loading="eager"/s',$html)===1,
+    'v2 binds its separate creator cutout to the signed lead section');
+$check(!str_contains($sceneMarkup,'data-theme-role="hero_cutout_primary"'),
+    'v2 does not leave the creator cutout behind the page-wide section stack');
+$check(str_contains($html,'data-theme-role="gallery_preview_backgrounds"')
     &&str_contains($html,'data-theme-section-art="highlights"')
-    &&preg_match('/data-theme-section-art="lead"[^>]*>.*?data-theme-role="hero_background"[^>]*loading="eager"/s',$html)===1
     &&preg_match('/data-theme-section-art="highlights"[^>]*>.*?data-theme-role="gallery_preview_backgrounds"[^>]*loading="lazy"/s',$html)===1,
-    'v2 binds public-safe artwork to its exact signed sections through core-owned components');
+    'v2 binds lazy supporting artwork to its exact signed section');
 $sectionCustomization=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>$themeId,'slots'=>[
     'gallery_preview_backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>52],
         'responsive'=>$responsive,'effects'=>$effects]],

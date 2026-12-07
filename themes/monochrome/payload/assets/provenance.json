@@ -21,6 +21,22 @@
             "rights_status": "publisher_review_required"
         },
         {
+            "path": "assets/backgrounds/hero-environment-v2.webp",
+            "sha256": "52dce279700472df89254583fd4276071ce34b9f2f867c1c3b9e5431a7034e5e",
+            "source_type": "openai_image_generation",
+            "source_sha256": "4cbc4893a4f6c4faa30e0f9e51dec6f448342667ac95b8dcda515aea252020d6",
+            "source_artifact_id": "exec-7a1c7f52-74b1-4233-ab71-2ab925fef8cc.png",
+            "generated_at": "2026-12-06",
+            "generator": "openai-imagegen",
+            "mode": "built-in",
+            "prompt": "Create a people-free Beautiful Chaos hero environment with a black industrial studio, red neon tubes, distressed concrete, torn-paper collage edges, taped empty frames, abstract graffiti hearts and crowns, an open creator stage, and black live-copy panel. No people, readable text, logos, UI, or watermarks.",
+            "transformation": "ffmpeg-libwebp-q84",
+            "people_free": true,
+            "creator_cutout": false,
+            "demo": false,
+            "rights_status": "publisher_review_required"
+        },
+        {
             "path": "assets/demo-creator-cutout.png",
             "sha256": "5d4cc228425b9df69e9ae4ae0b9db530eaab0f3eae9824e6150d294525c1b52a",
             "source_type": "repository_baseline",

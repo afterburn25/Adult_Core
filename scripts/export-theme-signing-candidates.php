@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 
 const THEME_CANDIDATE_SET_SCHEMA = 'adult-core-theme-signing-candidate-set-v1';
-const THEME_CANDIDATE_VERSION = '1.5.0';
+const THEME_CANDIDATE_VERSION = '1.6.0';
 const THEME_CREATOR_ROLES = [
     'hero_cutout_primary', 'hero_cutout_secondary', 'about_cutout', 'callout_cutout',
 ];
@@ -276,8 +276,8 @@ function candidateThemeRecord(string $directory, string $id, string $displayName
     $manifestRaw = file_get_contents($directory . '/package.json');
     if (!is_string($manifestRaw)
         || ($receipt['package_json_sha256'] ?? null) !== hash('sha256', $manifestRaw)
-        || count($manifest['files'] ?? []) !== 14
-        || count($files) !== 16) {
+        || count($manifest['files'] ?? []) !== 15
+        || count($files) !== 17) {
         throw new RuntimeException('Theme candidate inventory or receipt is invalid.');
     }
     return [

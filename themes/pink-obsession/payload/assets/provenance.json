@@ -21,6 +21,22 @@
             "rights_status": "publisher_review_required"
         },
         {
+            "path": "assets/backgrounds/hero-environment-v2.webp",
+            "sha256": "c455cd6f3013a41ef3dcc631a97c91d995477d2b2ed6dad6bcc6902348736e84",
+            "source_type": "openai_image_generation",
+            "source_sha256": "8b1a552d76c7a43f4bb8a38c9b502257f6cbbf669674d34d390f069c25421b8f",
+            "source_artifact_id": "exec-215103c4-dec7-40ff-adb3-8388c45af62f.png",
+            "generated_at": "2026-12-06",
+            "generator": "openai-imagegen",
+            "mode": "built-in",
+            "prompt": "Create a people-free Private Obsession hero environment with blush and cream paneling, a tufted satin headboard, rose-pink silk bedding, warm bedside lamps, vanity bokeh, candles, roses, and open live-copy/cutout space. No people, text, logos, UI, or watermarks.",
+            "transformation": "ffmpeg-libwebp-q84",
+            "people_free": true,
+            "creator_cutout": false,
+            "demo": false,
+            "rights_status": "publisher_review_required"
+        },
+        {
             "path": "assets/demo-creator-cutout.png",
             "sha256": "18c1ed9680021f86fb54abd190cef858da3bdb4b21dcbd60e21c40e86401d96f",
             "source_type": "repository_baseline",

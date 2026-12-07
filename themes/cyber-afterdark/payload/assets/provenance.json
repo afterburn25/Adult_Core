@@ -21,6 +21,22 @@
             "rights_status": "publisher_review_required"
         },
         {
+            "path": "assets/backgrounds/hero-environment-v2.webp",
+            "sha256": "d5d7bf3b0309f0eac228f3317088941bac4fc6a80e76d451d3be0ef9bd8911db",
+            "source_type": "openai_image_generation",
+            "source_sha256": "d5a6e45e63e0bb150b8544d9a3ba3bb2264c6812229f0cb06b36f0a8c2631690",
+            "source_artifact_id": "exec-012febee-b5b0-49bb-9192-7b2fe2b30a1e.png",
+            "generated_at": "2026-12-06",
+            "generator": "openai-imagegen",
+            "mode": "built-in",
+            "prompt": "Create a people-free Velvet Cinema hero environment with a dark private screening lounge, burgundy curtains, navy wall panels, velvet seating, champagne-gold trim, warm sconces, subtle film-strip edges, a left creator stage, and clean right projection area. No people, readable text, logos, UI, or watermarks.",
+            "transformation": "ffmpeg-libwebp-q84",
+            "people_free": true,
+            "creator_cutout": false,
+            "demo": false,
+            "rights_status": "publisher_review_required"
+        },
+        {
             "path": "assets/demo-creator-cutout.png",
             "sha256": "3faec52655c0b85c22d833abce21c7045202dab81524d30f7f2bfae3f1da0ac6",
             "source_type": "repository_baseline",

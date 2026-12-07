@@ -24,7 +24,7 @@ An installed signed theme may add `theme_catalog.previews` with exactly `desktop
 
 The package manager renders those verified images through fixed authenticated routes: `/admin/theme-preview-image/desktop`, `/tablet`, `/mobile` and `/backgrounds-only`, each with a strict package ID query. GET and HEAD are supported; responses are same-origin, `nosniff` and `private, no-store`. No package path or URL is accepted. A responsive `<picture>` chooses the viewport image and a separate accessible backgrounds-only link preserves review of the environment without creator art. Missing optional metadata leaves the existing core-owned catalog miniature, so legacy CSS-only and blueprint packages remain compatible.
 
-These previews are presentation evidence only. They cannot activate, select, purchase, publish or grant entitlement to a theme. Version 1.5.0 of each repository source pack contains the exact four local WebP candidates, distinct responsive creator defaults and unapproved provenance; the directories remain unsigned publisher inputs until a separately authorized signer accepts the complete deterministic candidate. Backup includes the already allowed private signed package tree, and source install/upgrade distributions include the runtime verifier/controller/UI changes without treating source packs as signed products.
+These previews are presentation evidence only. They cannot activate, select, purchase, publish or grant entitlement to a theme. Version 1.6.0 of each repository source pack contains the exact four local WebP candidates, distinct responsive creator defaults, corrected visual presentation and unapproved provenance; the directories remain unsigned publisher inputs until a separately authorized signer accepts the complete deterministic candidate. Backup includes the already allowed private signed package tree, and source install/upgrade distributions include the runtime verifier/controller/UI changes without treating source packs as signed products.
 
 ## Core-owned public membership data
 
@@ -64,7 +64,11 @@ Each of the six source manifests now explicitly declares a `payload/theme.json` 
 
 Artwork-bearing packages pass strict decoded MIME/dimension checks, with actual transparency required for creator cutouts. The active runtime exposes only fixed logical keys from a freshly reverified installed generation at `/theme-asset/<logical-key>`; manager preview uses `/admin/theme-preview-asset/<logical-key>?id=<package-id>`. Neither route accepts a package path.
 
-The six checked-in blueprints now use `packaged` mode and exact object references. One people-free environment PNG per theme is reused across the background roles without duplicating bytes. One separate transparent, non-explicit creator PNG is referenced by cutout roles as `demo=true, public_default=false`. Public active-theme catalogs omit those demo references; authenticated administrator preview exposes them only under fixed keys such as `demo-hero_cutout_primary`. Removing every cutout reference leaves the background catalog unchanged. The checked-in directories are still unsigned publisher source and are not installable until separately signed.
+The six checked-in blueprints now use `packaged` mode and exact object references. Each theme keeps a people-free hero environment separate from its section, gallery and membership artwork. One separate transparent, non-explicit creator image is referenced by cutout roles as `demo=true, public_default=false`. Public active-theme catalogs omit those demo references; authenticated administrator preview exposes them only under fixed keys such as `demo-hero_cutout_primary`. Removing every cutout reference leaves the background catalog unchanged. The checked-in directories are still unsigned publisher source and are not installable until separately signed.
+
+### Final lingerie preview dependency
+
+Visual acceptance requires one owner-approved, rights-cleared adult lingerie cutout for each of the six themes. Each supplied asset must be a transparent PNG or WebP with actual transparent pixels, contain no explicit nudity or sexual act, and remain independent of all environment artwork. Packaged files must stay below 4,194,304 bytes, within 8,192 pixels on either side and 12,000,000 decoded pixels. The intended crop should include enough of the subject for desktop, tablet and mobile placement without painting scene elements into the cutout. Performer-adult-status and commercial-use approval must be reviewed outside the theme package; identity or consent documents must never be stored as Design Studio artwork. Until the six exact assets and approvals are supplied, lingerie-cutout visual acceptance remains open and the existing demo images are not final release artwork.
 
 The separate [private theme customization persistence](THEME_CUSTOMIZATION_PERSISTENCE.md) work supplies m40 draft/history/publication storage plus a private core-owned named-slot editor against this vocabulary. The public presentation increment consumes only the immutable published snapshot and does not expose drafts. It adds no artwork, signing authority or release package.
 
@@ -79,7 +83,7 @@ The six source packs retain their original stable IDs for installed-state and cu
 | `monochrome` | Beautiful Chaos | Free | Gallery grid | Stacked gallery | Lite / Pro, core 0.8.6+ |
 | `cyber-afterdark` | Velvet Cinema | Premium | Asymmetric console | Stacked console | Lite / Pro, core 0.8.6+ |
 
-The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Version `1.5.0` source packs contain CSS, JSON, the two original inert PNGs, five independent WebP environments/overlays and four exact WebP review variants; they contain no external fonts, trackers, templates, PHP or JavaScript. Their page blueprints select distinct closed core-rendered page arrangements and distinct responsive creator defaults without adding copy, routes, prices or media URLs. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
+The cards and full-page desktop/mobile CSS previews are release-bound discovery material. They do not install, purchase, select or activate anything. Version `1.6.0` source packs contain CSS, JSON, the two original inert PNGs, six independent WebP environments/overlays and four exact WebP review variants; they contain no external fonts, trackers, templates, PHP or JavaScript. Their page blueprints select distinct closed core-rendered page arrangements and distinct responsive creator defaults without adding copy, routes, prices or media URLs. An exact runtime CSS preview copy lives under `src/Theme/catalog/` because authenticated runtime upgrades intentionally do not replace top-level publisher source-pack directories; regression tests require both CSS copies to remain byte-identical.
 
 ## Exact artwork inventory
 
@@ -102,16 +106,16 @@ The repository contains unsigned publisher source under `themes/<package-id>/`. 
 php scripts/build-signed-package.php candidate \
   themes/midnight-luxury/manifest.json \
   themes/midnight-luxury/payload \
-  /secure/candidates/midnight-luxury-1.5.0
+  /secure/candidates/midnight-luxury-1.6.0
 php scripts/build-signed-package.php sign \
-  /secure/candidates/midnight-luxury-1.5.0 \
+  /secure/candidates/midnight-luxury-1.6.0 \
   /secure/offline/adult-core-studio-private.pem \
-  /secure/signatures/midnight-luxury-1.5.0.sig
+  /secure/signatures/midnight-luxury-1.6.0.sig
 php scripts/build-signed-package.php assemble \
-  /secure/candidates/midnight-luxury-1.5.0 \
-  /secure/signatures/midnight-luxury-1.5.0.sig \
+  /secure/candidates/midnight-luxury-1.6.0 \
+  /secure/signatures/midnight-luxury-1.6.0.sig \
   /secure/trusted-publishers \
-  /secure/output/midnight-luxury-1.5.0.zip
+  /secure/output/midnight-luxury-1.6.0.zip
 ```
 
 The candidate is unsigned, non-installable private handoff material. Never put the private key in this repository, a release ZIP, GitHub Actions, or the installed site. The assembler requires the separately authenticated public key at `/secure/trusted-publishers/adult-core-studio.pem`, normalizes deterministic ZIP metadata and reopens the final archive through production `PackageVerifier::inspect()` before publication. The site owner separately installs the corresponding public key as `config/trusted-publishers/adult-core-studio.pem`, then uploads the signed ZIP through `/admin/packages`. A freshly installed theme remains disabled. Preview its exact verified bytes, then use the existing CSRF-protected package action to activate it.

@@ -1129,7 +1129,7 @@ try {
         $blueprintPayload[substr($real,strlen($blueprintPrefix))]=(string)file_get_contents($file->getPathname());
     }
     $blueprintBytes=$blueprintPayload['theme.json'];
-    $sourceBackground=$blueprintPayload['assets/hero-background.png'];
+    $sourceBackground=$blueprintPayload['assets/backgrounds/hero-environment-v2.webp'];
     $sourceDemoCutout=$blueprintPayload['assets/demo-creator-cutout.png'];
     packageFixture($blueprintZip,$blueprintManifest,$blueprintPayload,$privateKey);
     $store->install($blueprintZip,'lite',$caps);

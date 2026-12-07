@@ -28,7 +28,7 @@ $assignment=static function(array $slot,string $kind,int|string $identity):array
         'effects'=>$slot['effects']+['brightness'=>100,'contrast'=>100,'soft_fade'=>'none']];
 };
 $base=['schema'=>ThemeCustomization::SCHEMA,'theme_id'=>'midnight-luxury','slots'=>[
-    'hero_background'=>[$assignment($slots['hero_background'],'package','assets/hero-background.png')],
+    'hero_background'=>[$assignment($slots['hero_background'],'package','assets/backgrounds/hero-environment-v2.webp')],
     'hero_cutout_primary'=>[$assignment($slots['hero_cutout_primary'],'package','assets/demo-creator-cutout.png')],
     'about_cutout'=>[$assignment($slots['about_cutout'],'design',91)],
 ]];
@@ -50,7 +50,7 @@ foreach ($positions as $position) $selection[$position['role']][$position['index
 $selection['hero_cutout_primary'][0]='design:101';
 $selection['about_cutout'][0]='design:102';
 $candidate=ThemeCreatorBatch::assign('midnight-luxury',$blueprint,$base,$selection,[101,102]);
-$check(($candidate['slots']['hero_background'][0]['source']['asset']??null)==='assets/hero-background.png'
+$check(($candidate['slots']['hero_background'][0]['source']['asset']??null)==='assets/backgrounds/hero-environment-v2.webp'
     &&($candidate['slots']['hero_cutout_primary'][0]['source']['asset_id']??null)===101
     &&($candidate['slots']['about_cutout'][0]['source']['asset_id']??null)===102,
     'batch assignment changes only selected creator sources and retains the independent background');

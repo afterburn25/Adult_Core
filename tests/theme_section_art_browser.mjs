@@ -262,7 +262,7 @@ try{
                 const heroRail=heroContent?.querySelector('.theme-composition-rail');
                 const heroColumnWidths=heroContentStyle?.gridTemplateColumns.split(' ').filter(Boolean).map(parseFloat)||[];
                 const composition=document.querySelector('.theme-composition');
-                const heroProfile=['club-stage','diary','collage','screening']
+                const heroProfile=['editorial','lounge','club-stage','diary','collage','screening']
                     .find(profile=>composition?.classList.contains('theme-hero-'+profile))||'default';
                 const heroInnerWidth=heroSection
                     ?heroSection.clientWidth-parseFloat(heroSectionStyle.paddingLeft)-parseFloat(heroSectionStyle.paddingRight):0;
@@ -448,6 +448,14 @@ try{
                     +JSON.stringify(facts.componentTextFacts));
             const expectedHeroColumns=width<=1000||facts.heroGeometry?.profile==='club-stage'?1:2;
             const wideProfile=width<=1000||facts.heroGeometry?.profile==='club-stage'
+                ||(facts.heroGeometry?.profile==='editorial'
+                    &&Math.abs(facts.heroGeometry.columnRatio-1.12/.88)<=.02
+                    &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===0
+                    &&!facts.heroGeometry.headingBeforeRail)
+                ||(facts.heroGeometry?.profile==='lounge'
+                    &&Math.abs(facts.heroGeometry.columnRatio-.95/1.05)<=.02
+                    &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===0
+                    &&!facts.heroGeometry.headingBeforeRail)
                 ||(facts.heroGeometry?.profile==='diary'
                     &&Math.abs(facts.heroGeometry.columnRatio-.85/1.15)<=.02
                     &&facts.heroGeometry.headingOrder===0&&facts.heroGeometry.railOrder===0

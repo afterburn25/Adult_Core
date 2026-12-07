@@ -69,6 +69,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $blueprintBytes = file_get_contents($root . '/themes/' . $id . '/payload/theme.json');
     $files = $payloadFiles($root . '/themes/' . $id . '/payload');
     $background = $files['assets/hero-background.png'];
+    $activeBackground = $files['assets/backgrounds/hero-environment-v2.webp'];
     $cutout = $files['assets/demo-creator-cutout.png'];
     $blueprint = is_string($blueprintBytes)
         ? ThemePackageBlueprint::decode($blueprintBytes, $manifest, $files) : null;
@@ -87,7 +88,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && array_diff_key($metadata,['previews'=>true]) == array_intersect_key($catalog, array_flip([
             'description', 'access', 'desktop_layout', 'mobile_layout', 'palette', 'features',
         ]))
-        && $manifest['version'] === '1.5.0'
+        && $manifest['version'] === '1.6.0'
         && $manifest['required_capabilities'] === ['fileinfo', 'image_normalization']
         && ($manifest['theme_blueprint']['schema'] ?? null) === ThemeBlueprintV2::DECLARATION_SCHEMA
         && ($manifest['theme_blueprint']['asset_mode'] ?? null) === 'packaged'
@@ -97,7 +98,7 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
         && array_column($blueprint['slots'], 'role') === [
             ...array_keys(ThemePackageBlueprint::REQUIRED_SLOTS), 'theme_decorations', 'lighting_overlays',
         ]
-        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 11,
+        && count(ThemeAssetProvenance::validatePackage($manifest, $files, $blueprint)) === 12,
         $id . ' source manifest and data-only blueprint match the strict catalog contract');
     $previewDimensions=[
         'desktop'=>[640,400], 'tablet'=>[420,524],
@@ -121,10 +122,11 @@ foreach (ProfessionalThemeCatalog::THEMES as $id => $catalog) {
     $check(hash_equals($expectedArtwork[$id][0], hash('sha256', $background))
         && hash_equals($expectedArtwork[$id][1], hash('sha256', $cutout))
         && ThemeImagePolicy::inspect($background, 'background', 'assets/hero-background.png')['mime'] === 'image/png'
+        && ThemeImagePolicy::inspect($activeBackground, 'background', 'assets/backgrounds/hero-environment-v2.webp')['mime'] === 'image/webp'
         && ThemeImagePolicy::inspect($cutout, 'creator_cutout', 'assets/demo-creator-cutout.png')['mime'] === 'image/png',
         $id . ' preserves exact staged artwork bytes and decoded image semantics');
     $check(count($publicAssets) === 9 && count($previewAssets) === 13
-        && ($publicAssets['hero_background']['path'] ?? null) === 'assets/hero-background.png'
+        && ($publicAssets['hero_background']['path'] ?? null) === 'assets/backgrounds/hero-environment-v2.webp'
         && !isset($publicAssets['hero_cutout_primary'], $publicAssets['demo-hero_cutout_primary'])
         && ($previewAssets['demo-hero_cutout_primary']['path'] ?? null) === 'assets/demo-creator-cutout.png'
         && ($previewAssets['demo-hero_cutout_primary']['demo'] ?? null) === true
@@ -190,7 +192,7 @@ $check($progress['total'] === 4 && $progress['replaced'] === 1 && $progress['dem
     'creator onboarding distinguishes preview-only demo art, empty slots and uploaded replacements');
 
 $market = ProfessionalThemeCatalog::marketplace([
-    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.5.0', 'enabled' => true, 'blocked' => []],
+    ['id' => 'neon-nights', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.6.0', 'enabled' => true, 'blocked' => []],
     ['id' => 'red-velvet', 'type' => 'theme', 'publisher'=>'adult-core-studio', 'version'=>'1.0.0', 'enabled' => false, 'blocked' => ['Edition mismatch']],
     ['id' => 'unrelated', 'type' => 'module', 'enabled' => true, 'blocked' => []],
 ], 'lite');
@@ -199,7 +201,7 @@ $check($states['neon-nights'] === 'active' && $states['red-velvet'] === 'attenti
     && $states['monochrome'] === 'available', 'marketplace derives state from verified package inventory only');
 $publisherMismatch=ProfessionalThemeCatalog::marketplace([[
     'id'=>'neon-nights','type'=>'theme','publisher'=>'other-trusted-studio',
-    'version'=>'1.5.0','enabled'=>true,'blocked'=>[],
+    'version'=>'1.6.0','enabled'=>true,'blocked'=>[],
 ]],'lite');
 $publisherMismatchStates=array_column($publisherMismatch,'state','id');
 $check(($publisherMismatchStates['neon-nights']??null)==='attention'
