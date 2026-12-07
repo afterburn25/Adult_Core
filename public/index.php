@@ -348,6 +348,15 @@ if (in_array($path, ['/join', '/members', '/members/library', '/members/saved', 
 
 // Only published plain-text pages are public; private video routes require per-segment authorization.
 if ($path === '/' || str_starts_with($path, '/p/')) {
+    // The explicit edit query is authenticated before PublicSite may read any
+    // private draft. The browser remains on the actual public page URL.
+    if (($_GET['edit']??null)==='1') {
+        $purchaseProvider=\AdultCore\Billing\PurchaseDeliveryPolicy::approvedProvider($root);
+        (new AdminController($root,$purchaseProvider!==null))->handleLiveEditor(
+            $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+        );
+        exit;
+    }
     (new \AdultCore\Website\PublicSite($root))->handle($path, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     exit;
 }

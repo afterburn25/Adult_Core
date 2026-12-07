@@ -141,7 +141,7 @@ def main():
             subprocess.run(['node',str(root/'tests/gate8_authenticated_browser.mjs')],
                            input=json.dumps({'origin':origin,'cookies':cookies,'mode':'editor'}),
                            text=True,cwd=root,env=env,timeout=120,check=True)
-            assert 'Gate8 browser private draft' in require('/admin/design?frontend=1')
+            assert 'Gate8 browser private draft' in require('/?edit=1')
             assert 'Gate8 browser private draft' not in require('/')
             print('PASS Pro license-selected disposable HTTP browser editor persistence; no real VPS acceptance.')
             # Real installed controller custody and session authorization.

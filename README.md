@@ -1,3 +1,11 @@
+## True live page editor — beta.14 development
+
+Authenticated owners and administrators can now open `/?edit=1` or a published `/p/<slug>?edit=1` route and edit the private visual-layout draft over the actual installed page. The browser stays on the public URL and renders the active signed Professional Theme, its current private Studio presentation, published content projections and the selected page draft together. Top-level layout text is editable in place; the layer tree selects real rendered rows, columns and widgets; the inspector updates bounded text, button and image fields; desktop/tablet/mobile preview, undo/redo, preview, draft save and separate publication controls are available. Structural add/remove/reorder/nesting continues in the linked full visual builder.
+
+The edit query enters the administrator HTTPS/session/revocation/MFA/role gate before `PublicSite` reads a private draft or stable page ID. Responses are private, no-store and noindex; private images use only the authenticated asset route. Ordinary public requests remain session-free and consume only immutable published snapshots. Save retains CSRF and optimistic revisions, and dirty changes cannot be published before the draft is saved. Installed MySQL/MariaDB/Chromium acceptance and desktop/mobile live-editor screenshots are required before merge; real hosting, manual accessibility/security review, owner visual approval, staging packaging and all ten commercial gates remain open. See [Design Studio](docs/DESIGN_STUDIO.md).
+
+---
+
 ## Professional Theme reference-fidelity correction — beta.14 development
 
 The six Professional Theme source packs now use `1.7.0` and render distinct, concept-aligned Home compositions from real core-owned HTML: hero, galleries, videos, biography, updates and membership presentation in theme-specific orders. A Home section receives data only when its independently owning public page is published, and only through the existing validated public catalog, teaser, tier-name or escaped CMS projections. Theme packages still cannot provide markup, routes, prices, benefits, checkout claims, private media or entitlements.

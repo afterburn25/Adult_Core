@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace AdultCore\Website;
 
+use AdultCore\Auth\AdminSession;
+use AdultCore\Auth\RolePolicy;
 use AdultCore\Database\Connection;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignRepository;
 use AdultCore\Design\DesignSchema;
 use AdultCore\Design\VisualLayoutPublication;
+use AdultCore\Design\VisualLayoutDrafts;
+use AdultCore\Design\LivePageEditor;
 use AdultCore\Design\PageVisualLayouts;
 use AdultCore\Design\GlobalVisualLayouts;
 use AdultCore\Design\VisualNavigation;
@@ -28,6 +32,22 @@ final class PublicSite
     public function __construct(private readonly string $root) {}
 
     public function handle(string $path, string $method): void
+    {
+        $this->handleRequest($path,$method,false);
+    }
+
+    /** @param array{id:int,email:string,role:string} $admin */
+    public function handleEditor(string $path,string $method,array $admin):void
+    {
+        if (!RolePolicy::allows($admin['role'],'site.settings.manage')) {
+            http_response_code(403);echo 'Access denied.';return;
+        }
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Robots-Tag: noindex, nofollow');
+        $this->handleRequest($path,$method,true);
+    }
+
+    private function handleRequest(string $path,string $method,bool $liveEditor):void
     {
         if ($method !== 'GET' && $method !== 'HEAD') {
             header('Allow: GET, HEAD'); http_response_code(405); return;
@@ -57,15 +77,12 @@ final class PublicSite
                     $slug === 'home' ? 'The website is being prepared.' : 'This page has not been published.', $menu);
                 return;
             }
-            // Explicit edit request enters the existing administrator authentication gate.
-            // Ordinary public requests remain session-free and never read private drafts.
-            if ($method==='GET'&&($_GET['edit']??null)==='1') {
-                header('Location: /admin/design?frontend=1'.($slug==='home'?'':'&layout_page='.(int)$page['id']).'#visual-layout',true,302);
-                return;
-            }
             $siteName = (string) ($pdo->query("SELECT setting_value FROM ac_settings WHERE setting_key = 'site_name'")->fetchColumn() ?: 'Adult Core');
-            $memberAuthenticated=$this->memberAuthenticated($pdo);
+            // An administrator session is already active in editor mode. Never
+            // attempt to initialize the independent member session namespace.
+            $memberAuthenticated=$liveEditor?false:$this->memberAuthenticated($pdo);
             $design = ['navigation_settings'=>$navigationSettings,'member_authenticated'=>$memberAuthenticated];
+            $liveLayoutState=null;$liveLayoutPublished=false;
             // Design schema is optional until /admin/setup has been applied. Never expose private images.
             $d = $pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
             $d->execute([DesignSchema::VERSION]);
@@ -75,8 +92,18 @@ final class PublicSite
                 $design['navigation_settings']=$navigationSettings;
                 $design['member_authenticated']=$memberAuthenticated;
                 if ($slug==='home') {
-                    $snapshot=(new VisualLayoutPublication($pdo))->snapshot();
-                    if ($snapshot!==null) {
+                    $publication=new VisualLayoutPublication($pdo);
+                    $snapshot=$publication->snapshot();
+                    if ($liveEditor&&VisualLayoutDrafts::installed($pdo)) {
+                        $liveLayoutState=(new VisualLayoutDrafts($pdo))->load();
+                        $liveLayoutPublished=$snapshot!==null;
+                        $design['visual_layout']=$liveLayoutState['layout'];
+                        $design['visual_private_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($liveLayoutState['layout']) as $id) {
+                            if ($designRepo->asset($id)!==null) $design['visual_private_assets'][]=$id;
+                        }
+                        $design['live_editor_private']=true;
+                    } elseif ($snapshot!==null) {
                         $design['visual_layout']=$snapshot['layout'];
                         $design['visual_public_assets']=[];
                         foreach (VisualLayoutPublication::imageIds($snapshot['layout']) as $id) {
@@ -87,8 +114,19 @@ final class PublicSite
                 }
                 if ($slug!=='home') {
                     $pageId=(int)$page['id'];
-                    $snapshot=(new PageVisualLayouts($pdo))->snapshot($pageId);
-                    if ($snapshot!==null) {
+                    $layouts=new PageVisualLayouts($pdo);
+                    $snapshot=$layouts->snapshot($pageId);
+                    if ($liveEditor&&PageVisualLayouts::installed($pdo)) {
+                        $liveLayoutState=$layouts->load($pageId);
+                        $liveLayoutPublished=$snapshot!==null;
+                        $design['page_visual_layout']=$liveLayoutState['layout'];
+                        $design['page_visual_id']=$pageId;
+                        $design['page_visual_private_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($liveLayoutState['layout']) as $id) {
+                            if ($designRepo->asset($id)!==null) $design['page_visual_private_assets'][]=$id;
+                        }
+                        $design['live_editor_private']=true;
+                    } elseif ($snapshot!==null) {
                         $design['page_visual_layout']=$snapshot['layout'];
                         $design['page_visual_id']=$pageId;
                         $design['page_visual_assets']=[];
@@ -118,7 +156,8 @@ final class PublicSite
             // invalid package never turns a published plain-text page into an
             // outage; only freshly verified signed presentation data is used.
             try {
-                $presentation = (new ThemePublicPresentation($this->root, $pdo))->resolve($slug);
+                $presenter=new ThemePublicPresentation($this->root,$pdo);
+                $presentation=$liveEditor?$presenter->resolveStudio($slug):$presenter->resolve($slug);
                 if ($presentation !== null) $design['theme_public_presentation'] = $presentation;
             } catch (Throwable) {
                 // Preserve the generic public page when optional theme state is unavailable.
@@ -235,7 +274,16 @@ final class PublicSite
                 }catch(Throwable){}
                 header('X-Robots-Tag: noindex, nofollow');
             }
-            $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug);
+            $editorMarkup=null;
+            if ($liveEditor) {
+                if ($liveLayoutState===null) throw new \RuntimeException('Live page layout editing is not configured.');
+                $editorMarkup=LivePageEditor::render(
+                    $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
+                    'published',AdminSession::csrf(),$liveLayoutPublished,
+                );
+                header('X-Robots-Tag: noindex, nofollow');
+            }
+            $this->show((string) $page['title'], (string) $page['body'], $menu, $siteName, $slug === 'home', $design, $slug,$editorMarkup);
         } catch (Throwable) {
             http_response_code(503);
             $this->show('Temporarily unavailable', 'The site is currently undergoing maintenance.', []);
@@ -244,9 +292,10 @@ final class PublicSite
 
     /** @param list<array<string,mixed>> $menu */
     private function show(string $title, string $body, array $menu, string $siteName = 'Adult Core',
-                          bool $homepage = false, array $design = [], ?string $currentSlug = null): void
+                          bool $homepage = false, array $design = [], ?string $currentSlug = null,
+                          ?string $editorMarkup=null): void
     {
-        echo Layout::site($title, $body, $menu, $siteName, $homepage, $design, false, $currentSlug);
+        echo Layout::site($title, $body, $menu, $siteName, $homepage, $design, false, $currentSlug,$editorMarkup);
     }
 
     /**

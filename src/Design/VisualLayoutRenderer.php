@@ -241,11 +241,33 @@ final class VisualLayoutRenderer
         return self::renderValidated(VisualLayout::validate($document),array_keys($assetIds),'/admin/design/asset/');
     }
 
-    /** @param list<int> $assetIds */
-    private static function renderValidated(array $layout,array $assetIds,string $assetPrefix):string
+    /**
+     * Render the private draft into the authenticated live page editor. The
+     * numeric coordinates are generated from the validated server document;
+     * they are never accepted as asset paths, markup, or publication grants.
+     *
+     * @param list<int> $privateAssetIds
+     */
+    public static function renderAdminEditor(array $document,array $privateAssetIds=[]):string
     {
-        $html='<section class="structured-layout site-container" aria-label="Page content">';
-        foreach ($layout['rows'] as $row) {
+        $assetIds=[];
+        foreach ($privateAssetIds as $id) {
+            if (!is_int($id)||$id<1||$id>9007199254740991) {
+                throw new \InvalidArgumentException('Invalid live editor asset ID.');
+            }
+            $assetIds[$id]=true;
+        }
+        return self::renderValidated(
+            VisualLayout::validate($document),array_keys($assetIds),'/admin/design/asset/',true,
+        );
+    }
+
+    /** @param list<int> $assetIds */
+    private static function renderValidated(array $layout,array $assetIds,string $assetPrefix,bool $editor=false):string
+    {
+        $html='<section class="structured-layout site-container'.($editor?' live-editable-layout':'').'" aria-label="Page content"'
+            .($editor?' data-live-layout-canvas':'').'>';
+        foreach ($layout['rows'] as $rowIndex=>$row) {
             $html.='<div class="structured-row vl-gap-'.$row['gap'].' vl-bg-'.($row['background']??'none')
                 .' vl-pad-'.($row['padding']??0)
                 .(isset($row['background_hex'])?' vl-custom-bg-'.substr($row['background_hex'],1):'')
@@ -253,7 +275,8 @@ final class VisualLayoutRenderer
                 .(isset($row['background_gradient'])?' vl-gradient-'.self::gradientKey($row['background_gradient']):'')
                 .(isset($row['vertical_align'])?' vl-vertical-'.$row['vertical_align']:'')
                 .(isset($row['phone_order'])?' vl-phone-order-'.$row['phone_order']:'')
-                .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).self::effectClasses($row).'">';
+                .self::responsiveClasses($row,'gap').self::responsiveClasses($row,'padding').self::visibilityClasses($row).self::effectClasses($row).'"'
+                .($editor?' data-live-row="'.$rowIndex.'" tabindex="0"':'').'>';
             if (isset($row['background_asset_id'])&&in_array($row['background_asset_id'],$assetIds,true)) {
                 $html.='<img class="structured-row-background vl-fit-'.($row['background_fit']??'cover')
                     .' vl-opacity-'.($row['background_opacity']??100).self::backgroundPositionClasses($row).'" src="'.$assetPrefix.$row['background_asset_id']
@@ -264,9 +287,17 @@ final class VisualLayoutRenderer
                 $html.='<span class="structured-row-overlay vl-overlay-'.substr($overlay['color'],1)
                     .' vl-overlay-opacity-'.$overlay['opacity'].'" aria-hidden="true"></span>';
             }
-            foreach ($row['columns'] as $column) {
-                $html.='<div class="structured-column vl-col-'.$column['width'].self::visibilityClasses($column).'">';
-                foreach ($column['elements'] as $element) $html.=self::renderElement($element,$assetIds,$assetPrefix);
+            foreach ($row['columns'] as $columnIndex=>$column) {
+                $html.='<div class="structured-column vl-col-'.$column['width'].self::visibilityClasses($column).'"'
+                    .($editor?' data-live-column="'.$rowIndex.':'.$columnIndex.'" tabindex="0"':'').'>';
+                foreach ($column['elements'] as $elementIndex=>$element) {
+                    $rendered=self::renderElement($element,$assetIds,$assetPrefix);
+                    if ($editor&&$rendered!=='') {
+                        $rendered='<div class="live-editable-node" data-live-node="'.$rowIndex.':'.$columnIndex.':'.$elementIndex.'"'
+                            .' data-live-type="'.Layout::escape((string)$element['type']).'" tabindex="0">'.$rendered.'</div>';
+                    }
+                    $html.=$rendered;
+                }
                 $html.='</div>';
             }
             $html.='</div>';

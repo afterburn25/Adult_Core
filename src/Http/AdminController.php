@@ -23,6 +23,7 @@ use AdultCore\UI\Layout;
 use AdultCore\UI\Dashboard;
 use AdultCore\Support\OwnerWorkSummary;
 use AdultCore\Support\AdminSetupGuide;
+use AdultCore\Website\PublicSite;
 use PDO;
 use Throwable;
 
@@ -31,6 +32,31 @@ final class AdminController
 {
     public function __construct(private readonly string $root,private readonly bool $enableBillingOperations=false)
     {
+    }
+
+    /**
+     * Authenticate the owner on the requested public URL, then render the
+     * private editor over that page. Ordinary public requests never enter this
+     * method and therefore remain free of administrator session state.
+     */
+    public function handleLiveEditor(string $path,string $method):void
+    {
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Robots-Tag: noindex, nofollow');
+        if (!InstallInput::secureRequest($_SERVER)) {
+            $this->error(403,'HTTPS required','Live page editing requires HTTPS.');return;
+        }
+        $https=in_array(strtolower((string)($_SERVER['HTTPS']??'')),['on','1'],true);
+        try {AdminSession::start($this->root,$https);}
+        catch (Throwable) {
+            $this->error(503,'Session storage unavailable','Private session storage could not be initialized.');return;
+        }
+        $admin=$this->currentAdmin();
+        if ($admin===null) {$this->redirect('/admin/login',302);return;}
+        if (!RolePolicy::allows($admin['role'],'site.settings.manage')) {
+            $this->error(403,'Access denied','You are not permitted to edit the website.');return;
+        }
+        (new PublicSite($this->root))->handleEditor($path,$method,$admin);
     }
 
     public function handle(string $path, string $method): void
@@ -130,7 +156,7 @@ final class AdminController
             (new ThemeSlotStudioController($this->root))->handle($path, $method, $admin);
             return;
         }
-        if ($path === '/admin/design' || $path === '/admin/design/upload' || str_starts_with($path, '/admin/design/asset/')) {
+        if ($path === '/admin/design' || $path === '/admin/design/upload' || $path==='/admin/design/live.css' || str_starts_with($path, '/admin/design/asset/')) {
             (new DesignController($this->root))->handle($path, $method, $admin);
             return;
         }

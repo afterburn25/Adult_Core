@@ -1,3 +1,9 @@
+## True live page editor implemented; acceptance and Gate 8 remain open — 2026-12-07
+
+The application now has an authenticated editor on the actual published page URL, with direct private visual-layout editing and separate revision-safe save/publication. Local focused tests are not Gate 8 evidence. Exact-head installed MySQL/MariaDB/Chromium, owner desktop/mobile screenshot inspection, manual accessibility/security review and real Lite/Pro hosting remain required. The editor does not satisfy the still-open concept-fidelity, final rights-cleared lingerie cutout, signed theme distribution, staging-package or owner-approval requirements. No commercial gate is closed.
+
+---
+
 ## Gate 8 source-pack preview distribution implemented; external acceptance absent — 2026-12-06
 
 All six v1.6.0 publisher source packs now bind exact desktop, tablet, mobile and backgrounds-only WebP review images plus distinct responsive creator composition defaults and concept-aligned presentation through signed blueprint bytes, deterministic package inventory and explicit unapproved provenance. Installed package-manager delivery remains manager-only, private/no-store and freshly signature/hash/image verified; direct viewport links do not add install, activation, entitlement or publication authority. Required adult-lingerie cutout rights approval and owner visual acceptance are absent. No production publisher signature/key, commercial artwork approval, real Lite/Pro hosting, accessibility/security review, premium delivery or owner release authorization exists. Gate 8 and all ten gates remain OPEN.

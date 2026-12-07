@@ -1,3 +1,11 @@
+## Decision: live editing stays on the public URL but uses the administrator authority — 2026-12-07
+
+The true page editor is selected only by the explicit `edit=1` query on an existing published public route. Before any private draft, page ID, private asset or Studio theme state is read, the front controller delegates to the same HTTPS-bound administrator session, database account, revocation epoch, MFA and role checks used by `/admin`. This preserves the public URL as the visual canvas without turning a query parameter into authority. Anonymous and unauthorized callers receive no draft metadata.
+
+The live canvas reuses `VisualLayout`, `VisualLayoutDrafts`/`PageVisualLayouts`, the fixed authenticated design-asset route and the existing `/admin/design` POST controller. Server-generated numeric row/column/widget coordinates are editor hints only. They cannot choose assets, paths, markup or publication state. Save is private and revision checked; publish is a distinct confirmed POST and rechecks public-safe images. Signed theme components and catalog, teaser, membership, navigation and page-copy authorities are not duplicated inside the visual-layout editor. This avoids a second persistence or publication model while delivering direct editing on the installed page.
+
+---
+
 ## Decision: Home fidelity uses independently published core projections — 2026-12-06
 
 Version `1.7.0` lets each Professional Theme arrange Home from the existing closed Blueprint v2 component vocabulary. The package selects only component and variant enums. Core owns all HTML, navigation and data loading, and a Home gallery, video, biography, updates or membership section becomes active only after both Home and the independently owning page resolve as published. Each source keeps its existing exact schema validation and fails closed independently.

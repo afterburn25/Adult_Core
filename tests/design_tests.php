@@ -674,20 +674,37 @@ designCheck(str_contains($source,'template_rename')&&str_contains($source,'templ
 $frontPage=Layout::site('Edit About','Public body',[],'Local Studio',false,[],false,'about','<div data-visual-layout-editor>Private editor fixture</div>');
 designCheck(str_contains($frontPage,'frontend-edit-main')&&str_contains($frontPage,'Private editor fixture')
     &&str_contains($frontPage,'site-header')&&str_contains($frontPage,'site-footer')
-    &&!str_contains($frontPage,'Public body'),'Front-end editor occupies main content in the actual site shell');
+    &&str_contains($frontPage,'Public body')&&str_contains($frontPage,'live-page-editor-active')
+    &&str_contains($frontPage,'/assets/live-page-editor.js'),'Live editor overlays the actual rendered page instead of replacing it');
 $ordinary=Layout::site('About','Public body',[],'Local Studio',false,[],false,'about');
 designCheck(!str_contains($ordinary,'frontend-edit-main')&&!str_contains($ordinary,'data-visual-layout-editor')
+    &&!str_contains($ordinary,'live-page-editor.js')
     &&str_contains($ordinary,'Public body'),'Ordinary public layout has no private editor');
 $publicSource=(string)file_get_contents(dirname(__DIR__).'/src/Website/PublicSite.php');
-designCheck(str_contains($publicSource,"(\$_GET['edit']??null)==='1'")
-    &&str_contains($publicSource,'/admin/design?frontend=1')
-    &&!str_contains($publicSource,'VisualLayoutDrafts'),'Explicit public edit requests redirect to admin without reading private drafts');
-designCheck(str_contains($source,'function frontendEditor')
-    &&str_contains($source,'action="/admin/design?frontend=1"')
-    &&str_contains($source,'Cache-Control: private, no-store, max-age=0')
-    &&str_contains($source,'X-Robots-Tag: noindex, nofollow')
-    &&str_contains($source,'$frontendQuery.$scope'),
-    'Private front-end workspace uses protected scoped mutations and non-cacheable rendering');
+$indexSource=(string)file_get_contents(dirname(__DIR__).'/public/index.php');
+$adminSource=(string)file_get_contents(dirname(__DIR__).'/src/Http/AdminController.php');
+designCheck(str_contains($indexSource,"(\$_GET['edit']??null)==='1'")
+    &&str_contains($indexSource,'handleLiveEditor')&&str_contains($adminSource,'function handleLiveEditor')
+    &&str_contains($publicSource,'function handleEditor')&&str_contains($publicSource,'VisualLayoutDrafts'),
+    'Explicit public edit requests authenticate before loading private drafts on the same page URL');
+designCheck(str_contains($source,"(\$_GET['live']??null)==='1'")
+    &&str_contains($source,'liveEditorLocation')
+    &&str_contains($adminSource,'Cache-Control: private, no-store, max-age=0')
+    &&str_contains($adminSource,'X-Robots-Tag: noindex, nofollow'),
+    'Live page editor uses protected scoped mutations and non-cacheable rendering');
+$adminEditorMarkup=$renderer::renderAdminEditor($custom,[101]);
+designCheck(str_contains($adminEditorMarkup,'data-live-layout-canvas')
+    &&str_contains($adminEditorMarkup,'data-live-row="0"')
+    &&str_contains($adminEditorMarkup,'data-live-column="0:0"')
+    &&str_contains($adminEditorMarkup,'data-live-node="0:0:0"')
+    &&str_contains($adminEditorMarkup,'/admin/design/asset/101'),
+    'Authenticated renderer exposes bounded selection coordinates and private asset routes');
+$liveEditorSource=(string)file_get_contents(dirname(__DIR__).'/src/Design/LivePageEditor.php');
+$liveEditorJs=(string)file_get_contents(dirname(__DIR__).'/public/assets/live-page-editor.js');
+designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($liveEditorSource,'Publish saved draft')
+    &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
+    &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
+    'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
 designCheck(str_contains($builder,'function canTransfer')&&str_contains($builder,'function liveColumn')
     &&str_contains($builder,'function canvasDropZone')&&str_contains($builder,'function canvasWidgetTools')
     &&str_contains($studioCSS,'.visual-canvas-drop-active'),'Direct canvas structural editing has validated transfer and drop controls');

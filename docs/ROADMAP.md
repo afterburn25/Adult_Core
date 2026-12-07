@@ -1,3 +1,11 @@
+## True live page editor — implemented locally, hosted acceptance open
+
+The explicit `edit=1` public-route entry now authenticates through the full administrator gate and renders the private visual-layout draft over the actual installed signed-theme page. Direct top-level text editing, real DOM selection, bounded inspector fields, device preview, undo/redo, private revision-safe save and separate publication are implemented without exposing drafts to ordinary public requests. Structural composition stays in the existing full builder and non-layout theme/catalog/teaser/tier components retain their independent owners.
+
+Next qualification is disposable MySQL and MariaDB HTTP acceptance, authenticated Chromium interaction plus desktop/mobile screenshots, exact-head Actions, review and merge. Real Lite cPanel and Pro VPS/browser/accessibility/security acceptance, owner visual approval, rights-cleared creator art, signed staging packages and all ten commercial gates remain open.
+
+---
+
 ## Professional Theme reference fidelity — implemented locally, acceptance open
 
 All six source packs advance to `1.7.0` with distinct concept-aligned Home compositions built from real core-owned components. Galleries, videos, About, Updates and Membership appear only from validated public projections after their independently owning page is published; packages gain no copy, markup, price, private-media, checkout or entitlement authority. Desktop/mobile local browser fixtures cover all six orders, responsive geometry, creator-present rendering and data-leakage guards.
