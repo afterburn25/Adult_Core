@@ -680,6 +680,15 @@ $ordinary=Layout::site('About','Public body',[],'Local Studio',false,[],false,'a
 designCheck(!str_contains($ordinary,'frontend-edit-main')&&!str_contains($ordinary,'data-visual-layout-editor')
     &&!str_contains($ordinary,'live-page-editor.js')
     &&str_contains($ordinary,'Public body'),'Ordinary public layout has no private editor');
+$emptyLiveDraft=Layout::site('Edit Home','Installed page body',[],'Local Studio',true,[
+    'live_editor_private'=>true,
+    'visual_layout'=>['version'=>1,'rows'=>[]],
+    'visual_private_assets'=>[],
+],false,'home','<div data-live-page-editor>Private editor fixture</div>');
+designCheck(str_contains($emptyLiveDraft,'Installed page body')
+    &&str_contains($emptyLiveDraft,'data-live-page-editor')
+    &&!str_contains($emptyLiveDraft,'data-live-layout-canvas'),
+    'Empty private draft preserves the actual installed page instead of replacing it with a blank canvas');
 $publicSource=(string)file_get_contents(dirname(__DIR__).'/src/Website/PublicSite.php');
 $indexSource=(string)file_get_contents(dirname(__DIR__).'/public/index.php');
 $adminSource=(string)file_get_contents(dirname(__DIR__).'/src/Http/AdminController.php');

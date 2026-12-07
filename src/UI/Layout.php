@@ -712,7 +712,8 @@ final class Layout
         $structured=null;
         $layoutPageId=null;
         $liveEditorPrivate=($design['live_editor_private']??false)===true&&$editorMarkup!==null;
-        if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])) {
+        if ($homepage && !$adminPreview && isset($design['visual_layout']) && is_array($design['visual_layout'])
+            && ($design['visual_layout']['rows']??[])!==[]) {
             $ids=$liveEditorPrivate?($design['visual_private_assets']??[]):($design['visual_public_assets']??[]);
             if (!is_array($ids)) $ids=[];
             $structured=$liveEditorPrivate
@@ -720,12 +721,19 @@ final class Layout
                 :\AdultCore\Design\VisualLayoutRenderer::render($design['visual_layout'],$ids);
         } elseif (!$homepage && !$adminPreview && isset($design['page_visual_layout'],$design['page_visual_id'])
             && is_array($design['page_visual_layout']) && is_int($design['page_visual_id']) && $design['page_visual_id']>0) {
-            $ids=$liveEditorPrivate?($design['page_visual_private_assets']??[]):($design['page_visual_assets']??[]);
-            if (!is_array($ids)) $ids=[];
+            // The page identity still scopes private editor CSS and mutations
+            // when its draft is empty. An empty draft must not replace the
+            // actual installed page body with a blank structured canvas.
             $layoutPageId=$design['page_visual_id'];
-            $structured=$liveEditorPrivate
-                ?\AdultCore\Design\VisualLayoutRenderer::renderAdminEditor($design['page_visual_layout'],$ids)
-                :\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
+            if (($design['page_visual_layout']['rows']??[])===[]) {
+                $structured=null;
+            } else {
+                $ids=$liveEditorPrivate?($design['page_visual_private_assets']??[]):($design['page_visual_assets']??[]);
+                if (!is_array($ids)) $ids=[];
+                $structured=$liveEditorPrivate
+                    ?\AdultCore\Design\VisualLayoutRenderer::renderAdminEditor($design['page_visual_layout'],$ids)
+                    :\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
+            }
         }
         $editorStylesheet=$liveEditorPrivate?'/admin/design/live.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId):null;
         return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses
