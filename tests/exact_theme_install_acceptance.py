@@ -10,6 +10,7 @@ the evidence directory.
 from __future__ import annotations
 
 import hashlib
+import html
 import http.cookiejar
 import json
 import os
@@ -295,6 +296,14 @@ def request_bytes(opener, origin: str, path: str,
         return response.status, dict(response.headers.items()), response.read()
 
 
+def response_alert(body: str) -> str:
+    match = re.search(r'<p role="alert"[^>]*>(.*?)</p>', body, re.S | re.I)
+    if match is None:
+        return 'no bounded alert returned'
+    text = re.sub(r'<[^>]+>', ' ', match.group(1))
+    return ' '.join(html.unescape(text).split())[:500]
+
+
 def upload_package(opener, origin: str, csrf: str, package: pathlib.Path) -> tuple[int, str]:
     boundary = 'ACExactTheme' + os.urandom(16).hex()
     head = (f'--{boundary}\r\nContent-Disposition: form-data; name="csrf"\r\n\r\n{csrf}\r\n'
@@ -444,7 +453,8 @@ def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
     code, body = request(opener, origin, '/admin/design/theme-slots', fields)
     if code != 303:
         raise AssertionError(
-            f'{theme_id} creator lifecycle draft revision {revision} failed: {code} {body[:200]!r}')
+            f'{theme_id} creator lifecycle draft revision {revision} failed: '
+            f'{code} {response_alert(body)!r}')
     next_revision = revision + 1
     code, body = request(opener, origin, '/admin/design/theme-slots', {
         'csrf': csrf,
@@ -456,7 +466,7 @@ def publish_creator_state(opener, origin: str, csrf: str, theme_id: str,
     if code != 303:
         raise AssertionError(
             f'{theme_id} creator lifecycle publish revision {next_revision} failed: '
-            f'{code} {body[:200]!r}')
+            f'{code} {response_alert(body)!r}')
     code, studio = request(
         opener, origin, f'/admin/design/theme-slots?theme={theme_id}&page=home')
     selected = ('<option value="none" selected>' if source_kind == 'none'
