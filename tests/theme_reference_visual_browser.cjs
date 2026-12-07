@@ -21,7 +21,7 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
       'cyber-afterdark':['hero','video-feature','video-collections','biography','membership-comparison'],
     };
     for(const [theme,expected] of Object.entries(themes)){
-      for(const [name,viewport] of Object.entries({desktop:{width:1440,height:1000},mobile:{width:390,height:844}})){
+      for(const [name,viewport] of Object.entries({desktop:{width:1440,height:1000},tablet:{width:820,height:1180},mobile:{width:390,height:844}})){
         const page=await browser.newPage({viewport,deviceScaleFactor:1});
         await page.goto(`${url}?theme=${encodeURIComponent(theme)}`,{waitUntil:'networkidle'});
         const sections=await page.locator('[data-theme-component]').evaluateAll(nodes=>nodes.map(node=>node.dataset.themeComponent));
@@ -53,6 +53,11 @@ try {({chromium}=require('playwright'));} catch (_) {({chromium}=require('playwr
             getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).map(Number.parseFloat));
           if(columns.length!==2||Math.abs(columns[0]/columns[1]-1.12/.88)>.02)
             throw new Error(`Midnight editorial column ratio drifted: ${JSON.stringify(columns)}`);
+        }
+        if(theme==='midnight-luxury'&&name==='tablet'){
+          const columns=await page.locator('.theme-v2-component-hero > .theme-v2-section-content').evaluate(node=>
+            getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).map(Number.parseFloat));
+          if(columns.length!==1)throw new Error(`Midnight tablet hero did not stack: ${JSON.stringify(columns)}`);
         }
         const body=await page.locator('body').innerText();
         for(const forbidden of ['$9.99','checkout','private_url','player_url']){
