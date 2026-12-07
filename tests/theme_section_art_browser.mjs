@@ -23,17 +23,24 @@ for(const route of input.routes){
         ||(route.membershipNames!==undefined&&(!Array.isArray(route.membershipNames)
             ||route.membershipNames.length>12||route.membershipNames.some(name=>
                 typeof name!=='string'||name.length<2||name.length>120)))
-        ||(route.page==='membership')!==(route.membershipNames!==undefined)
+        ||(route.page==='membership'&&route.membershipNames===undefined)
+        ||(route.membershipNames!==undefined&&!['home','membership'].includes(route.page))
         ||(route.teaser!==undefined&&(!route.teaser||Array.isArray(route.teaser)
             ||!['galleries','videos','updates'].includes(route.teaser.section)
-            ||route.teaser.section!==route.page||typeof route.teaser.title!=='string'
+            ||(route.page!=='home'&&route.teaser.section!==route.page)||typeof route.teaser.title!=='string'
             ||route.teaser.title.length<2||route.teaser.title.length>120))
         ||(route.catalog!==undefined&&(!route.catalog||Array.isArray(route.catalog)
             ||!['galleries','videos'].includes(route.catalog.section)
             ||route.catalog.section!==route.page||typeof route.catalog.title!=='string'
             ||route.catalog.title.length<2||route.catalog.title.length>120))
+        ||(route.catalogs!==undefined&&(!Array.isArray(route.catalogs)||route.catalogs.length<1
+            ||route.catalogs.length>4||route.catalog!==undefined||route.page!=='home'
+            ||route.catalogs.some(catalog=>!catalog||Array.isArray(catalog)
+                ||!['galleries','videos'].includes(catalog.section)
+                ||typeof catalog.title!=='string'||catalog.title.length<2||catalog.title.length>120)))
         ||(['galleries','videos'].includes(route.page))!==(route.catalog!==undefined)
-        ||(route.page==='updates')!==(route.teaser!==undefined)
+        ||(route.page==='updates'&&route.teaser===undefined)
+        ||(route.teaser!==undefined&&!['home','updates'].includes(route.page))
         ||Object.entries(route.sections).some(([section,roles])=>
             !/^[a-z][a-z0-9-]{1,31}$/.test(section)||!Array.isArray(roles)||roles.length>8
             ||roles.some(role=>typeof role!=='string'||!/^[a-z][a-z0-9_]{1,63}$/.test(role))))
@@ -424,6 +431,10 @@ try{
                 teaserEmpty:teaser?.querySelector('[data-public-teaser-empty]')!==null,
                 teaserGeometry,
                 catalogCount:document.querySelectorAll('[data-public-catalog]').length,
+                catalogs:[...document.querySelectorAll('[data-public-catalog]')].map(catalog=>({
+                    section:catalog.dataset.publicCatalog||'',
+                    title:catalog.querySelector('.public-catalog-card h3')?.textContent||''
+                })),
                 catalogTitle:catalogCards[0]?.querySelector('h3')?.textContent||'',
                 catalogEmpty:catalog?.querySelector('[data-public-catalog-empty]')!==null,
                 catalogGeometry,
@@ -519,6 +530,10 @@ try{
                     &&facts.catalogGeometry.minimumCardWidth>=190&&facts.catalogGeometry.controls
                     &&facts.catalogGeometry.textContrast,
                     label+' '+route.path+' responsive accessible public catalog geometry '+JSON.stringify(facts.catalogGeometry));
+            }else if(route.catalogs!==undefined){
+                check(facts.catalogCount===route.catalogs.length
+                    &&JSON.stringify(facts.catalogs)===JSON.stringify(route.catalogs),
+                    label+' '+route.path+' exact ordered core-owned home catalog snapshots');
             }else check(facts.catalogCount===0,label+' '+route.path+' catalog data stays route-scoped');
             check(!facts.overflow,label+' '+route.path+' no horizontal document overflow');
             if(process.env.AC_BROWSER_ARTIFACT_DIR&&['/p/galleries','/p/videos','/p/about','/p/updates',

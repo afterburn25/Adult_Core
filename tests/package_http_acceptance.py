@@ -1813,13 +1813,29 @@ def exercise_packages(root, port, opener, req, ensure):
                    and 'demo-creator-cutout' not in themed_home
                    and '$9.99' not in themed_home)
             if os.environ.get('AC_TEST_GATE8_BROWSER') == '1':
+                home_catalog_sections = {
+                    'gallery-collections': 'galleries',
+                    'video-feature': 'videos',
+                    'video-collections': 'videos',
+                }
+                home_catalogs = [
+                    {'section': home_catalog_sections[component],
+                     'title': catalog_copy[home_catalog_sections[component]]['title']}
+                    for component in home_components[theme_id]
+                    if component in home_catalog_sections
+                ]
                 subprocess.run(
                     ['node', str(root / 'tests/theme_section_art_browser.mjs')],
                     input=json.dumps({'origin': f'http://127.0.0.1:{port}',
                                       'artifactPrefix': theme_id,
                                       'legacyBodyClass': 'theme-rose-ivory', 'routes': [
                         {'path': '/', 'page': 'home', 'sections': {
-                            **home_art}, 'globals': expected_global_art},
+                            **home_art}, 'globals': expected_global_art,
+                         'membershipNames': ['Night Pass', 'Founders <Circle>'],
+                         'catalogs': home_catalogs,
+                         **({'teaser': {'section': 'updates',
+                                        'title': teaser_copy['updates'][0]}}
+                            if 'update-journal' in home_components[theme_id] else {})},
                         {'path': '/p/membership', 'page': 'membership',
                          'sections': inner_pages['membership'][1], 'globals': expected_global_art,
                          'membershipNames': ['Night Pass', 'Founders <Circle>']},
