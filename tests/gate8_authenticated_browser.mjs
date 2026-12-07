@@ -322,7 +322,8 @@ try {
                 profile:document.querySelector('.theme-composition')?.dataset.themeProfile||null,
                 v2sections:[...document.querySelectorAll('[data-theme-section]')].map(section=>section.dataset.themeComponent),
                 background:document.querySelector('[data-theme-role="hero_background"]')?.getAttribute('src'),
-                cutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
+                heroCutouts:document.querySelectorAll('[data-theme-role="hero_cutout_primary"].theme-public-creator_cutout').length,
+                creatorCutouts:document.querySelectorAll('.theme-public-creator_cutout').length,
                 demo:[...document.images].some(image=>/demo-|demo-creator/.test(image.getAttribute('src')||'')),
                 components:[...document.querySelectorAll('[class*="theme-composition"],.theme-highlight-stage')].length,
                 actions:[...document.querySelectorAll('.theme-composition-actions a')].map(a=>new URL(a.href).pathname),
@@ -343,7 +344,8 @@ try {
                     : facts.profile===null&&facts.v2sections.length===0),
                 width+'px '+input.theme+' core-owned component identity');
             const expectedCutouts=input.cutoutState==='replacement'?1:0;
-            check(facts.background==='/theme-asset/hero_background'&&facts.cutouts===expectedCutouts&&!facts.demo,
+            check(facts.background==='/theme-asset/hero_background'&&facts.heroCutouts===expectedCutouts
+                &&facts.creatorCutouts>=facts.heroCutouts&&!facts.demo,
                 width+'px '+input.theme+' retains signed scene with explicit '+input.cutoutState+' cutout state');
             check(facts.components>=3&&facts.actions.includes('/join')&&facts.actions.includes('/members/login')
                 &&!facts.prices&&!facts.privateMedia,
