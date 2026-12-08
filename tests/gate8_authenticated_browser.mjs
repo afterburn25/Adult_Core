@@ -1779,6 +1779,10 @@ try {
         await visit('/?edit=1');
         await until(async()=>await evaluate('!!document.querySelector("[data-live-page-editor]") && !!document.querySelector("[data-live-layout-canvas]")'),
             'True live page editor unavailable on the public URL');
+        await until(async()=>await evaluate(`!!document.querySelector('[data-live-theme-layer-tree] button')
+            &&!!document.querySelector('[data-live-theme-customization]')
+            &&!!document.querySelector('[data-live-theme-inspector]')`),
+            'Live theme artwork enhancement did not become ready on the installed page');
         check(await evaluate(`(()=>{
             const tabs=[...document.querySelectorAll('[data-live-workspace-tab]')];
             const pages=document.querySelector('[data-live-workspace-tab="pages"]');
@@ -1793,16 +1797,16 @@ try {
                 &&!!document.querySelector('[data-live-workspace-tab="components"]')
                 &&!!document.querySelector('[data-live-workspace-tab="styles"]');
         })()`),'True live editor exposes the unified eight-panel website workspace and editor-mode page navigation');
-        check(await evaluate(`(()=>{
+        const liveThemeResult=await evaluate(`(()=>{
             const field=document.querySelector('[data-live-theme-customization]');
             const background=document.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index]');
             const cutout=document.querySelector('[data-theme-role^="hero_cutout_"][data-canvas-slot-index]');
-            if(!field||!background||!cutout||!document.querySelector('script[src="/assets/live-theme-editor.js"]'))return false;
+            if(!field||!background||!cutout||!document.querySelector('script[src="/assets/live-theme-editor.js"]'))return {passed:false,ready:false};
             const before=field.value;
             document.querySelector('[data-live-workspace-tab="themes"]')?.click();background.click();
             const inspector=document.querySelector('[data-live-theme-inspector]');
             const position=[...inspector.querySelectorAll('label')].find(label=>label.firstChild?.textContent==='Horizontal position (%)')?.querySelector('input');
-            if(!position||inspector.hidden)return false;
+            if(!position||inspector.hidden)return {passed:false,ready:true,inspector:!inspector.hidden,position:!!position};
             position.value=String(Math.min(200,Number(position.value)+1));position.dispatchEvent(new Event('change',{bubbles:true}));
             const changed=field.value!==before&&background.classList.contains('live-theme-selected')
                 &&document.querySelector('[data-live-theme-save]')?.disabled===false;
@@ -1810,9 +1814,11 @@ try {
             const restored=field.value===before&&document.querySelector('[data-live-theme-save]')?.disabled===true;
             document.querySelector('[data-live-theme-cutouts]')?.click();const hidden=cutout.hidden&&!background.hidden;
             document.querySelector('[data-live-theme-cutouts]')?.click();
-            return changed&&restored&&hidden&&!cutout.hidden
-                &&background.closest('.theme-v2-section-art,.theme-public-scene')?.getAttribute('aria-hidden')===null;
-        })()`),'Unified live editor selects a real background layer, edits and cleanly undoes its m40 draft, and previews without independent creator cutouts');
+            const accessible=background.closest('.theme-v2-section-art,.theme-public-scene')?.getAttribute('aria-hidden')===null;
+            return {passed:changed&&restored&&hidden&&!cutout.hidden&&accessible,ready:true,changed,restored,hidden,
+                cutoutRestored:!cutout.hidden,accessible};
+        })()`);
+        check(liveThemeResult.passed,'Unified live editor selects a real background layer, edits and cleanly undoes its m40 draft, and previews without independent creator cutouts: '+JSON.stringify(liveThemeResult));
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             const themeLayersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
             writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-theme-layers-desktop.png'),Buffer.from(themeLayersShot.data,'base64'));
