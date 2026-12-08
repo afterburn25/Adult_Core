@@ -1208,11 +1208,35 @@ try {
             check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
-                if(device==='mobile')await evaluate(`document.querySelector('[data-live-mobile-panel="layers"]')?.click()`);
+                if(device==='mobile'){
+                    check(await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="layers"]')?.click();
+                        return document.body.classList.contains('live-editor-mobile-layers')
+                            &&!document.body.classList.contains('live-editor-mobile-inspector');
+                    })()`),'Installed theme editor opens only the mobile Layers drawer');
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.left>=-1&&layers.right>200&&inspector.left>=innerWidth-1;
+                    })()`),'Installed theme editor settles the mobile Layers drawer before evidence capture');
+                }
                 const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
                     'adult-core-live-theme-editor-'+input.theme+'-'+device+'-layers.png'),Buffer.from(layersShot.data,'base64'));
-                if(device==='mobile')await evaluate(`document.querySelector('[data-live-mobile-panel="inspector"]')?.click()`);
+                if(device==='mobile'){
+                    check(await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="inspector"]')?.click();
+                        return document.body.classList.contains('live-editor-mobile-inspector')
+                            &&!document.body.classList.contains('live-editor-mobile-layers');
+                    })()`),'Installed theme editor opens only the mobile Properties drawer');
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    check(await evaluate(`(()=>{
+                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                        return layers.right<=1&&inspector.left<innerWidth-200&&inspector.right<=innerWidth+1;
+                    })()`),'Installed theme editor settles the mobile Properties drawer before evidence capture');
+                }
                 const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
                     'adult-core-live-theme-editor-'+input.theme+'-'+device+'-properties.png'),Buffer.from(propertiesShot.data,'base64'));
