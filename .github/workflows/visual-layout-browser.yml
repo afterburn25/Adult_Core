@@ -4,12 +4,14 @@ on:
     paths:
       - 'VERSION'
       - 'public/assets/visual-layout-editor.js'
+      - 'public/assets/live-page-editor.js'
       - 'public/assets/visual-widgets.js'
       - 'src/UI/Layout.php'
       - 'public/assets/style.css'
       - 'src/Design/**'
       - 'src/Http/DesignController.php'
       - 'tests/visual_layout_browser.mjs'
+      - 'tests/live_page_editor_browser.mjs'
       - 'tests/brand_style_browser.mjs'
       - '.github/workflows/visual-layout-browser.yml'
 permissions:
@@ -31,5 +33,8 @@ jobs:
           node --check public/assets/visual-layout-editor.js
           node --check public/assets/visual-widgets.js
           node tests/visual_layout_browser.mjs
+          node --check public/assets/live-page-editor.js
+          node --check tests/live_page_editor_browser.mjs
+          node tests/live_page_editor_browser.mjs
           node --check tests/brand_style_browser.mjs
           node tests/brand_style_browser.mjs

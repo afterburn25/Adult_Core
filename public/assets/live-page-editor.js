@@ -2,49 +2,40 @@
   'use strict';
 
   const editor = document.querySelector('[data-live-page-editor]');
-  const canvas = document.querySelector('[data-live-layout-canvas]');
   const jsonField = editor?.querySelector('[data-live-layout-json]');
   if (!editor || !jsonField) return;
-
   let documentState;
   try { documentState = JSON.parse(jsonField.value); } catch (_) { return; }
-  let selected = null;
-  let dirty = false;
-  const undo = [];
-  const redo = [];
+  if (documentState?.version !== 1 || !Array.isArray(documentState.rows)) return;
+
+  let canvas = document.querySelector('[data-live-layout-canvas]');
+  if (!canvas) {
+    canvas = document.createElement('section');
+    canvas.className = 'structured-layout site-container live-editable-layout live-editor-empty-canvas';
+    canvas.dataset.liveLayoutCanvas = '';
+    canvas.setAttribute('aria-label', 'Private page layout draft');
+    document.querySelector('.frontend-edit-main')?.append(canvas);
+  }
+
   const status = editor.querySelector('[data-live-status]');
   const undoButton = editor.querySelector('[data-live-undo]');
   const redoButton = editor.querySelector('[data-live-redo]');
   const fields = editor.querySelector('[data-live-fields]');
+  const structureFields = editor.querySelector('[data-live-structure-fields]');
   const empty = editor.querySelector('[data-live-empty]');
-  const label = editor.querySelector('[data-live-selection-label]');
+  const selectionLabel = editor.querySelector('[data-live-selection-label]');
+  const layerTree = editor.querySelector('[data-live-layer-tree]');
+  const sectionList = editor.querySelector('[data-live-section-list]');
+  const assetPicker = editor.querySelector('[data-live-asset-picker]');
   const toolbar = editor.querySelector('.live-editor-toolbar');
   const mobileEditor = window.matchMedia('(max-width: 760px)');
-
-  const snapshot = () => JSON.stringify(documentState);
-  const updateHistory = () => {
-    undoButton.disabled = undo.length === 0;
-    redoButton.disabled = redo.length === 0;
-  };
-  const announce = message => { if (status) status.textContent = message; };
-  const remember = () => {
-    const value = snapshot();
-    if (undo[undo.length - 1] !== value) undo.push(value);
-    if (undo.length > 80) undo.shift();
-    redo.length = 0;
-    updateHistory();
-  };
-  const changed = message => {
-    dirty = true;
-    jsonField.value = snapshot();
-    announce(message || 'Unsaved private changes.');
-  };
-  const elementAt = path => {
-    const [row, column, element] = path.split(':').map(Number);
-    return documentState.rows?.[row]?.columns?.[column]?.elements?.[element] || null;
-  };
-  const nodeAt = path => canvas?.querySelector(`[data-live-node="${path}"]`) || null;
   const encoder = new TextEncoder();
+  const undo = [], redo = [];
+  let selected = null, dirty = false, drag = null, directSnapshot = null;
+
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const snapshot = () => JSON.stringify(documentState);
+  const announce = message => { if (status) status.textContent = message; };
   const boundedText = (value, limit) => {
     let result = '';
     for (const character of value) {
@@ -53,6 +44,58 @@
     }
     return result;
   };
+  const elementCount = () => {
+    const count = elements => elements.reduce((total, item) => total + 1 + (item.type === 'container' ? count(item.elements) : 0), 0);
+    return documentState.rows.reduce((total, row) => total + row.columns.reduce((sum, column) => sum + count(column.elements), 0), 0);
+  };
+  const selectedAsset = () => {
+    const id = Number(assetPicker?.value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+
+  function el(tag, text = null, className = '') {
+    const node = document.createElement(tag);
+    if (text !== null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function button(text, action, label = '') {
+    const node = el('button', text);
+    node.type = 'button';
+    if (label) node.setAttribute('aria-label', label);
+    node.addEventListener('click', action);
+    return node;
+  }
+  function updateHistory() {
+    undoButton.disabled = undo.length === 0;
+    redoButton.disabled = redo.length === 0;
+  }
+  function remember(value = snapshot()) {
+    if (undo[undo.length - 1] !== value) undo.push(value);
+    if (undo.length > 80) undo.shift();
+    redo.length = 0;
+    updateHistory();
+  }
+  function sync(message = 'Unsaved private changes.') {
+    dirty = true;
+    jsonField.value = snapshot();
+    announce(message);
+  }
+  function change(callback, message = 'Layout change is private and unsaved.') {
+    const before = snapshot();
+    const result = callback();
+    if (result === false || snapshot() === before) return false;
+    remember(before);
+    sync(message);
+    render();
+    return true;
+  }
+  function move(items, index, delta) {
+    const next = index + delta;
+    if (!items[index] || next < 0 || next >= items.length) return false;
+    [items[index], items[next]] = [items[next], items[index]];
+    return true;
+  }
 
   function setMobilePanel(panel = null) {
     document.body.classList.remove('live-editor-mobile-layers', 'live-editor-mobile-inspector');
@@ -61,15 +104,12 @@
       'aria-pressed', String(item.dataset.liveMobilePanel === panel),
     ));
   }
-
   function syncToolbarHeight() {
     if (!toolbar || !mobileEditor.matches) {
-      document.body.style.removeProperty('--live-toolbar');
-      return;
+      document.body.style.removeProperty('--live-toolbar'); return;
     }
     document.body.style.setProperty('--live-toolbar', `${Math.ceil(toolbar.getBoundingClientRect().height)}px`);
   }
-
   function activateWorkspace(panel) {
     let matched = false;
     editor.querySelectorAll('[data-live-workspace-panel]').forEach(section => {
@@ -77,213 +117,475 @@
       section.hidden = !active; matched = matched || active;
     });
     if (!matched) return;
-    editor.querySelectorAll('[data-live-workspace-tab]').forEach(button => {
-      const active = button.dataset.liveWorkspaceTab === panel;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-selected', String(active));
+    editor.querySelectorAll('[data-live-workspace-tab]').forEach(item => {
+      const active = item.dataset.liveWorkspaceTab === panel;
+      item.classList.toggle('is-active', active);
+      item.setAttribute('aria-selected', String(active));
     });
   }
 
-  function clearSelection() {
-    document.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
+  function parseWidgetPath(path) {
+    const [rowPart, columnPart, widgetPart = ''] = String(path).split(':');
+    const row = Number(rowPart), column = Number(columnPart);
+    const widgets = widgetPart.split('/').filter(value => value !== '').map(Number);
+    if (!Number.isInteger(row) || !Number.isInteger(column) || widgets.some(value => !Number.isInteger(value))) return null;
+    return { row, column, widgets };
+  }
+  function widgetLocation(path) {
+    const parsed = parseWidgetPath(path);
+    if (!parsed) return null;
+    let owner = documentState.rows[parsed.row]?.columns?.[parsed.column];
+    if (!owner) return null;
+    let item = null;
+    for (let depth = 0; depth < parsed.widgets.length; depth++) {
+      const index = parsed.widgets[depth];
+      item = owner.elements?.[index];
+      if (!item) return null;
+      if (depth < parsed.widgets.length - 1) {
+        if (item.type !== 'container') return null;
+        owner = item;
+      }
+    }
+    return { ...parsed, owner, item, index: parsed.widgets.at(-1) };
+  }
+  function selectedColumn() {
+    if (!selected) return null;
+    if (selected.kind === 'column') return documentState.rows[selected.row]?.columns?.[selected.column] || null;
+    if (selected.kind === 'widget') return widgetLocation(selected.path)?.owner || null;
+    if (selected.kind === 'row') return documentState.rows[selected.row]?.columns?.[0] || null;
+    return null;
+  }
+  function selectionExists() {
+    if (!selected) return false;
+    if (selected.kind === 'row') return !!documentState.rows[selected.row];
+    if (selected.kind === 'column') return !!documentState.rows[selected.row]?.columns?.[selected.column];
+    return !!widgetLocation(selected.path)?.item;
   }
 
+  const labels = {
+    text: 'Text', image: 'Image', button: 'Button', gallery: 'Gallery', divider: 'Divider', spacer: 'Spacer',
+    tabs: 'Tabs', carousel: 'Carousel', member_links: 'Member links', benefits: 'Benefits', accordion: 'Accordion',
+    callout: 'Callout', container: 'Container',
+  };
+  function widgetLabel(item) {
+    const value = item.type === 'text' ? item.text : item.type === 'button' ? item.label
+      : item.type === 'callout' || item.type === 'benefits' || item.type === 'member_links' ? item.title : labels[item.type];
+    const normalized = String(value || labels[item.type] || 'Component').replace(/\s+/g, ' ').trim();
+    return normalized.length > 34 ? `${normalized.slice(0, 33)}…` : normalized;
+  }
+  function pathFor(row, column, indexes) { return `${row}:${column}:${indexes.join('/')}`; }
+
+  function defaultElement(type) {
+    const asset = selectedAsset();
+    if (type === 'text') return { type, text: 'Edit this text', size: 24, align: 'left' };
+    if (type === 'spacer') return { type, height: 24 };
+    if (type === 'divider') return { type, width: 100, weight: 1, color: 'inherit' };
+    if (type === 'button') return { type, label: 'Get access', target: '/join', variant: 'solid', align: 'center' };
+    if (type === 'tabs') return { type, items: [{ title: 'First tab', body: 'Add your content here.' }], variant: 'outlined' };
+    if (type === 'member_links') return { type, title: 'Member access', body: 'Manage your membership or sign in.', actions: ['join', 'login', 'account', 'library'], background: 'ink', align: 'center' };
+    if (type === 'benefits') return { type, title: 'Membership information', items: ['Describe an included benefit'], variant: 'check' };
+    if (type === 'accordion') return { type, items: [{ title: 'Frequently asked question', body: 'Add your answer here.', open: false }], variant: 'outlined' };
+    if (type === 'callout') return { type, title: 'Important information', body: 'Add a note for your visitors.', background: 'plum', align: 'left' };
+    if (type === 'container') return { type, elements: [], direction: 'stack', gap: 12, padding: 16, background: 'none' };
+    if (['image', 'gallery', 'carousel'].includes(type) && asset === null) {
+      announce('Choose an uploaded image in Images before adding this component.'); return null;
+    }
+    if (type === 'image') return { type, asset_id: asset, width: 100, alt: '' };
+    if (type === 'gallery') return { type, items: [{ asset_id: asset, alt: '' }], columns: 2, gap: 12 };
+    if (type === 'carousel') return { type, items: [{ asset_id: asset, alt: '' }], height: 320, fit: 'contain' };
+    return null;
+  }
+  function addComponent(type, owner = selectedColumn(), index = null) {
+    if (!owner) {
+      if (!documentState.rows.length) documentState.rows.push({ columns: [{ width: 12, elements: [] }], gap: 16, padding: 16 });
+      owner = documentState.rows[0].columns[0];
+    }
+    if (!Array.isArray(owner.elements) || owner.elements.length >= (owner.type === 'container' ? 12 : 20) || elementCount() >= 200) {
+      announce('This destination has reached its component limit.'); return false;
+    }
+    if (owner.type === 'container' && type === 'container') { announce('Containers cannot be nested.'); return false; }
+    const item = defaultElement(type);
+    if (!item) return false;
+    const at = index === null ? owner.elements.length : Math.max(0, Math.min(owner.elements.length, index));
+    owner.elements.splice(at, 0, item);
+    return true;
+  }
+
+  function applyVisibility(node, item) {
+    for (const device of item.hidden_on || []) node.classList.add(`vl-hide-${device}`);
+  }
+  function applyResponsive(node, item, suffix) {
+    for (const device of ['tablet', 'phone']) {
+      const key = `${device}_${suffix}`;
+      if (Number.isInteger(item[key])) node.classList.add(`vl-${key}-${item[key]}`);
+    }
+  }
+  function applyEffects(node, item) {
+    if (!item.effects) return;
+    const effect = item.effects;
+    node.classList.add(`vl-entrance-${effect.entrance}`, `vl-duration-${effect.duration}`, `vl-delay-${effect.delay}`,
+      `vl-shadow-${effect.shadow}`, `vl-hover-${effect.hover}`);
+  }
+  function signedClass(prefix, value) { return `${prefix}${value < 0 ? `n${Math.abs(value)}` : `p${value}`}`; }
+  function applyTextAppearance(node, item) {
+    node.classList.add(`vl-family-${item.font || 'inherit'}`, `vl-color-${item.color || 'inherit'}`, `vl-weight-${item.weight || 'normal'}`);
+    if (item.color_hex) node.classList.add(`vl-custom-text-${item.color_hex.slice(1)}`);
+    if (item.global_text_style) node.classList.add(`vl-global-text-${item.global_text_style}`);
+    if (item.global_color) node.classList.add(`vl-global-color-${item.global_color}`);
+    applyResponsive(node, item, 'size');
+    if (item.typography) {
+      const typography = item.typography;
+      node.classList.add(`vl-leading-${typography.line_height}`, signedClass('vl-tracking-', typography.letter_spacing),
+        `vl-font-style-${typography.style}`, `vl-text-transform-${typography.transform}`, `vl-decoration-${typography.decoration}`);
+    }
+  }
+  function applyImageAppearance(node, item) {
+    applyResponsive(node, item, 'width');
+    for (const key of ['rotation', 'offset_x', 'offset_y', 'layer', 'radius']) {
+      if (Number.isInteger(item[key])) node.classList.add(signedClass(`vl-${key}-`, item[key]));
+    }
+  }
+  function renderElement(item, path) {
+    const wrapper = el('div', null, 'live-editable-node');
+    wrapper.dataset.liveNode = path; wrapper.dataset.liveType = item.type; wrapper.tabIndex = 0;
+    applyVisibility(wrapper, item);
+    let content = wrapper;
+    if (item.effects) {
+      content = el('div', null, 'structured-widget-effect');
+      applyEffects(content, item);
+      wrapper.append(content);
+    }
+    if (item.type === 'text') {
+      const tag = ['h2', 'h3', 'h4'].includes(item.heading) ? item.heading : 'div';
+      const node = el(tag, item.text, `structured-text vl-align-${item.align} vl-font-${item.size}`);
+      applyTextAppearance(node, item);
+      node.setAttribute('contenteditable', 'plaintext-only'); node.setAttribute('spellcheck', 'true');
+      node.setAttribute('aria-label', 'Edit text directly');
+      node.addEventListener('focus', () => { directSnapshot = snapshot(); select({ kind: 'widget', path }); });
+      node.addEventListener('input', () => {
+        const location = widgetLocation(path); if (!location) return;
+        const value = boundedText(node.textContent || '', 4000);
+        if (node.textContent !== value) node.textContent = value;
+        if (location.item.text === value) return;
+        if (directSnapshot !== null) { remember(directSnapshot); directSnapshot = null; }
+        location.item.text = value; sync('Direct text edit is private and unsaved.'); renderPanels();
+      });
+      content.append(node);
+    } else if (item.type === 'image') {
+      const node = el('img', null, `structured-image vl-width-${item.width} vl-image-${item.align || 'center'}`);
+      node.src = `/admin/design/asset/${item.asset_id}`; node.alt = item.alt; node.loading = 'lazy'; node.decoding = 'async';
+      applyImageAppearance(node, item);
+      content.append(node);
+    } else if (item.type === 'button') {
+      const align = el('div', null, `vl-align-${item.align}`);
+      const node = el('a', item.label, `structured-button vl-button-${item.variant}`); node.href = item.target;
+      align.append(node); content.append(align);
+    } else if (item.type === 'gallery') {
+      const gallery = el('div', null, `structured-gallery vl-gallery-${item.columns} vl-gap-${item.gap}`);
+      item.items.forEach(image => { const node = el('img'); node.src = `/admin/design/asset/${image.asset_id}`; node.alt = image.alt; node.loading = 'lazy'; node.decoding = 'async'; gallery.append(node); });
+      content.append(gallery);
+    } else if (item.type === 'tabs') {
+      const tabs = el('div', null, `structured-tabs vl-tabs-${item.variant}`); tabs.dataset.visualTabs = '1';
+      item.items.forEach(entry => { const panel = el('section'); panel.dataset.tabPanel = '1'; const title = el('h3', entry.title); title.dataset.tabTitle = '1'; panel.append(title, el('div', entry.body, 'structured-widget-body')); tabs.append(panel); });
+      content.append(tabs);
+    } else if (item.type === 'carousel') {
+      const carousel = el('div', null, `structured-carousel vl-carousel-height-${item.height} vl-carousel-${item.fit}`); carousel.dataset.visualCarousel = '1';
+      const track = el('div', null, 'structured-carousel-track'); track.tabIndex = 0; track.setAttribute('aria-label', 'Image carousel, scroll to browse');
+      item.items.forEach(image => { const slide = el('div', null, 'structured-carousel-slide'); const node = el('img'); node.src = `/admin/design/asset/${image.asset_id}`; node.alt = image.alt; node.loading = 'lazy'; node.decoding = 'async'; slide.append(node); track.append(slide); });
+      carousel.append(track); content.append(carousel);
+    } else if (item.type === 'member_links') {
+      const panel = el('section', null, `structured-member-links vl-bg-${item.background} vl-align-${item.align}`);
+      const actions = el('div', null, 'structured-member-actions');
+      const names = { join: 'Get access', login: 'Sign in', account: 'My account', library: 'My library', recover: 'Recover account' };
+      const targets = { join: '/join', login: '/members/login', account: '/members', library: '/members/library', recover: '/members/recover' };
+      actions.setAttribute('role', 'navigation'); actions.setAttribute('aria-label', 'Membership links');
+      item.actions.forEach(action => { const link = el('a', names[action], 'structured-button vl-button-outline'); link.href = targets[action]; actions.append(link); });
+      panel.append(el('h3', item.title), el('div', item.body, 'structured-widget-body'), actions); content.append(panel);
+    } else if (item.type === 'benefits') {
+      const panel = el('section', null, `structured-benefits vl-benefits-${item.variant}`), list = el('ul');
+      item.items.forEach(value => list.append(el('li', value))); panel.append(el('h3', item.title), list); content.append(panel);
+    } else if (item.type === 'accordion') {
+      const group = el('div', null, `structured-accordion vl-accordion-${item.variant}`);
+      item.items.forEach(entry => { const details = el('details'); details.open = entry.open; details.append(el('summary', entry.title), el('div', entry.body, 'structured-widget-body')); group.append(details); });
+      content.append(group);
+    } else if (item.type === 'callout') {
+      const panel = el('aside', null, `structured-callout vl-bg-${item.background} vl-align-${item.align}`);
+      panel.append(el('strong', item.title), el('div', item.body, 'structured-widget-body')); content.append(panel);
+    } else if (item.type === 'divider') {
+      content.append(el('hr', null, `structured-divider vl-width-${item.width} vl-rule-${item.weight} vl-color-${item.color}`));
+    } else if (item.type === 'spacer') {
+      const spacer = el('div', null, `structured-spacer vl-height-${item.height}`); spacer.setAttribute('aria-hidden', 'true'); content.append(spacer);
+    } else if (item.type === 'container') {
+      const free = item.direction === 'free';
+      const group = el('div', null, `structured-container vl-container-${item.direction} vl-gap-${item.gap} vl-pad-${item.padding} vl-bg-${item.background}${free ? ` vl-canvas-height-${item.canvas_height || 360}` : ''}`);
+      item.elements.forEach((child, index) => {
+        const holder = el('div', null, 'structured-container-item');
+        if (free) {
+          const placement = child.placement || { x: 0, y: Math.min(90, index * 10), width: 50, layer: 0 };
+          holder.classList.add(`vl-canvas-x-${placement.x}`, `vl-canvas-y-${placement.y}`, `vl-canvas-width-${placement.width}`, `vl-canvas-layer-${placement.layer}`);
+        }
+        applyVisibility(holder, child); holder.append(renderElement(child, `${path}/${index}`)); group.append(holder);
+      });
+      content.append(group);
+    }
+    wrapper.addEventListener('click', event => {
+      if (event.target.closest('a')) event.preventDefault();
+      select({ kind: 'widget', path }); event.stopPropagation();
+    });
+    wrapper.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target === wrapper) { event.preventDefault(); select({ kind: 'widget', path }); }
+    });
+    wrapper.draggable = true;
+    wrapper.addEventListener('dragstart', event => {
+      if (event.target.closest('[contenteditable=true]')) { event.preventDefault(); return; }
+      const location = widgetLocation(path); if (!location) return;
+      drag = { kind: 'widget', source: location.owner, index: location.index };
+      event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', 'live-widget');
+    });
+    wrapper.addEventListener('dragend', () => { drag = null; clearDropTargets(); });
+    return wrapper;
+  }
+
+  function clearDropTargets() { canvas.querySelectorAll('.live-editor-drop-target').forEach(node => node.classList.remove('live-editor-drop-target')); }
+  function bindColumnDrop(node, column) {
+    node.addEventListener('dragover', event => {
+      if (!drag || column.elements.length >= 20) return;
+      if (drag.kind === 'component' && drag.type === 'container' && column.type === 'container') return;
+      event.preventDefault(); node.classList.add('live-editor-drop-target');
+    });
+    node.addEventListener('dragleave', () => node.classList.remove('live-editor-drop-target'));
+    node.addEventListener('drop', event => {
+      if (!drag) return;
+      event.preventDefault(); event.stopPropagation(); const current = drag; drag = null;
+      node.classList.remove('live-editor-drop-target');
+      if (current.kind === 'component') change(() => addComponent(current.type, column));
+      else if (current.kind === 'widget') change(() => {
+        const item = current.source.elements[current.index];
+        if (!item || (column !== current.source && column.elements.length >= 20) || (column.type === 'container' && item.type === 'container')) return false;
+        current.source.elements.splice(current.index, 1); column.elements.push(item); selected = null; return true;
+      });
+    });
+  }
+  function renderCanvas() {
+    canvas.replaceChildren();
+    canvas.classList.toggle('live-editor-empty-canvas', documentState.rows.length === 0);
+    if (!documentState.rows.length) {
+      const placeholder = el('div', null, 'live-editor-empty-layout');
+      placeholder.append(el('strong', 'Build this page in the live editor'), el('span', 'Open Components or Sections to add the first section.'));
+      canvas.append(placeholder); return;
+    }
+    documentState.rows.forEach((row, rowIndex) => {
+      const rowNode = el('div', null, `structured-row vl-gap-${row.gap} vl-bg-${row.background || 'none'} vl-pad-${row.padding || 0}`);
+      rowNode.dataset.liveRow = String(rowIndex); rowNode.tabIndex = 0;
+      applyVisibility(rowNode, row);
+      if (row.background_hex) rowNode.classList.add(`vl-custom-bg-${row.background_hex.slice(1)}`);
+      if (row.global_background) rowNode.classList.add(`vl-global-bg-${row.global_background}`);
+      if (row.background_gradient) rowNode.classList.add(`vl-gradient-${row.background_gradient.from.slice(1)}-${row.background_gradient.to.slice(1)}-${row.background_gradient.angle}`);
+      if (row.vertical_align) rowNode.classList.add(`vl-vertical-${row.vertical_align}`);
+      if (row.phone_order) rowNode.classList.add(`vl-phone-order-${row.phone_order}`);
+      applyResponsive(rowNode, row, 'gap'); applyResponsive(rowNode, row, 'padding'); applyEffects(rowNode, row);
+      if (row.background_asset_id) {
+        const position = row.background_position || { x: 50, y: 50 };
+        const background = el('img', null, `structured-row-background vl-fit-${row.background_fit || 'cover'} vl-opacity-${row.background_opacity ?? 100} vl-bg-x-${position.x} vl-bg-y-${position.y}`);
+        background.src = `/admin/design/asset/${row.background_asset_id}`; background.alt = ''; background.loading = 'lazy'; background.decoding = 'async'; background.setAttribute('aria-hidden', 'true'); rowNode.append(background);
+      }
+      if (row.background_overlay) { const overlay = el('span', null, `structured-row-overlay vl-overlay-${row.background_overlay.color.slice(1)} vl-overlay-opacity-${row.background_overlay.opacity}`); overlay.setAttribute('aria-hidden', 'true'); rowNode.append(overlay); }
+      row.columns.forEach((column, columnIndex) => {
+        const columnNode = el('div', null, `structured-column vl-col-${column.width}`);
+        columnNode.dataset.liveColumn = `${rowIndex}:${columnIndex}`; columnNode.tabIndex = 0; applyVisibility(columnNode, column);
+        column.elements.forEach((item, itemIndex) => columnNode.append(renderElement(item, pathFor(rowIndex, columnIndex, [itemIndex]))));
+        const drop = el('div', 'Drop a component here', 'live-editor-column-drop'); drop.setAttribute('aria-hidden', 'true'); columnNode.append(drop);
+        bindColumnDrop(columnNode, column);
+        columnNode.addEventListener('click', event => { if (event.target === columnNode || event.target === drop) { select({ kind: 'column', row: rowIndex, column: columnIndex }); event.stopPropagation(); } });
+        rowNode.append(columnNode);
+      });
+      rowNode.addEventListener('click', event => { if (event.target === rowNode) select({ kind: 'row', row: rowIndex }); });
+      canvas.append(rowNode);
+    });
+    window.AdultCoreVisualWidgets?.enhance(canvas);
+  }
+
+  function fieldControl(label, type, value, onChange, options = null) {
+    const wrap = el('label', label);
+    const input = type === 'select' ? el('select') : el('input');
+    if (type === 'select') options.forEach(option => { const item = el('option', option); item.value = option; input.append(item); });
+    else input.type = type;
+    if (type === 'range') { input.min = '1'; input.max = '11'; }
+    input.value = String(value ?? '');
+    input.addEventListener('change', () => onChange(input.value));
+    wrap.append(input); return wrap;
+  }
+  function actionBar(actions) {
+    const bar = el('div', null, 'live-editor-structure-actions');
+    actions.forEach(([label, action, disabled = false]) => { const node = button(label, action); node.disabled = disabled; bar.append(node); });
+    return bar;
+  }
+  function renderInspector() {
+    fields.hidden = true; structureFields.hidden = true; empty.hidden = false;
+    if (!selectionExists()) { selected = null; selectionLabel.textContent = 'No component selected'; empty.textContent = 'Click a section, column, or component on the page.'; return; }
+    empty.hidden = true; structureFields.hidden = false; structureFields.replaceChildren();
+    if (selected.kind === 'row') {
+      const row = documentState.rows[selected.row]; selectionLabel.textContent = `Section ${selected.row + 1}`;
+      structureFields.append(actionBar([
+        ['Move up', () => change(() => { if (!move(documentState.rows, selected.row, -1)) return false; selected.row--; return true; }), selected.row === 0],
+        ['Move down', () => change(() => { if (!move(documentState.rows, selected.row, 1)) return false; selected.row++; return true; }), selected.row === documentState.rows.length - 1],
+        ['Duplicate', () => change(() => { if (documentState.rows.length >= 30) return false; documentState.rows.splice(selected.row + 1, 0, clone(row)); selected.row++; })],
+        ['Delete', () => change(() => { documentState.rows.splice(selected.row, 1); selected = null; })],
+      ]));
+      structureFields.append(
+        fieldControl('Column gap', 'number', row.gap, value => change(() => { row.gap = Math.max(0, Math.min(64, Number(value))); })),
+        fieldControl('Section padding', 'number', row.padding || 0, value => change(() => { row.padding = Math.max(0, Math.min(64, Number(value))); })),
+        fieldControl('Background', 'select', row.background || 'none', value => change(() => { row.background = value; }), ['none', 'ink', 'slate', 'plum', 'burgundy', 'ivory']),
+        actionBar([['Use selected image as background', () => change(() => { const asset = selectedAsset(); if (!asset) { announce('Choose an image in Images first.'); return false; } row.background_asset_id = asset; })], ['Remove background image', () => change(() => { if (!row.background_asset_id) return false; delete row.background_asset_id; })]]),
+      );
+    } else if (selected.kind === 'column') {
+      const row = documentState.rows[selected.row], column = row.columns[selected.column];
+      selectionLabel.textContent = `Section ${selected.row + 1} · Column ${selected.column + 1}`;
+      structureFields.append(actionBar([
+        ['Move left', () => change(() => { if (!move(row.columns, selected.column, -1)) return false; selected.column--; return true; }), selected.column === 0],
+        ['Move right', () => change(() => { if (!move(row.columns, selected.column, 1)) return false; selected.column++; return true; }), selected.column === row.columns.length - 1],
+        ['Split', () => change(() => { if (row.columns.length >= 6 || column.width < 2) return false; const width = Math.floor(column.width / 2); column.width -= width; row.columns.splice(selected.column + 1, 0, { width, elements: [] }); })],
+        ['Merge', () => change(() => { if (row.columns.length === 1) return false; const targetIndex = selected.column === 0 ? 1 : selected.column - 1, target = row.columns[targetIndex]; if (target.elements.length + column.elements.length > 20) return false; target.width += column.width; target.elements.push(...column.elements); const mergedIndex = selected.column === 0 ? 0 : selected.column - 1; row.columns.splice(selected.column, 1); selected = { kind: 'column', row: selected.row, column: mergedIndex }; })],
+      ]));
+      if (selected.column < row.columns.length - 1) {
+        const next = row.columns[selected.column + 1], total = column.width + next.width;
+        structureFields.append(fieldControl('Column width (balanced to next column)', 'range', column.width, value => change(() => { const width = Math.max(1, Math.min(total - 1, Number(value))); next.width += column.width - width; column.width = width; })));
+      }
+    } else {
+      const location = widgetLocation(selected.path), item = location.item;
+      selectionLabel.textContent = `${labels[item.type] || item.type} · ${selected.path}`;
+      structureFields.append(actionBar([
+        ['Move up', () => change(() => { if (!move(location.owner.elements, location.index, -1)) return false; const parsed = parseWidgetPath(selected.path); parsed.widgets[parsed.widgets.length - 1]--; selected.path = pathFor(parsed.row, parsed.column, parsed.widgets); return true; }), location.index === 0],
+        ['Move down', () => change(() => { if (!move(location.owner.elements, location.index, 1)) return false; const parsed = parseWidgetPath(selected.path); parsed.widgets[parsed.widgets.length - 1]++; selected.path = pathFor(parsed.row, parsed.column, parsed.widgets); return true; }), location.index === location.owner.elements.length - 1],
+        ['Duplicate', () => change(() => { if (location.owner.elements.length >= 20 || elementCount() >= 200) return false; location.owner.elements.splice(location.index + 1, 0, clone(item)); })],
+        ['Delete', () => change(() => { location.owner.elements.splice(location.index, 1); selected = null; })],
+      ]));
+      fields.hidden = false;
+      setField('text', item.text, item.type === 'text'); setField('label', item.label, item.type === 'button');
+      setField('target', item.target, item.type === 'button'); setField('alt', item.alt, item.type === 'image');
+      setField('align', item.align, ['text', 'button', 'image'].includes(item.type));
+      setField('size', item.size, item.type === 'text'); setField('width', item.width, item.type === 'image');
+      if (item.type === 'image') structureFields.append(actionBar([['Replace with selected image', () => change(() => { const asset = selectedAsset(); if (!asset) { announce('Choose an image in Images first.'); return false; } item.asset_id = asset; })]]));
+    }
+  }
   function setField(name, value, visible) {
-    const control = fields?.querySelector(`[data-live-field="${name}"]`);
-    if (!control) return;
+    const control = fields.querySelector(`[data-live-field="${name}"]`); if (!control) return;
     control.closest('label').hidden = !visible;
     if (visible) {
-      if (control.tagName === 'SELECT' && value && ![...control.options].some(option => option.value === String(value))) {
-        const option = new Option(String(value), String(value));
-        option.dataset.liveTemporary = '1'; control.add(option);
-      }
+      if (control.tagName === 'SELECT' && value && ![...control.options].some(option => option.value === String(value))) { const option = new Option(String(value), String(value)); option.dataset.liveTemporary = '1'; control.add(option); }
       control.value = value ?? '';
     }
   }
-
-  function select(path, focus = false) {
-    const element = elementAt(path);
-    const node = nodeAt(path);
-    if (!element || !node) return;
-    selected = path;
-    clearSelection();
-    node.classList.add('live-editor-selected');
-    fields.hidden = false;
-    empty.hidden = true;
-    label.textContent = `${element.type} · ${path}`;
-    setField('text', element.text, element.type === 'text');
-    setField('label', element.label, element.type === 'button');
-    setField('target', element.target, element.type === 'button');
-    setField('alt', element.alt, element.type === 'image');
-    setField('align', element.align, ['text', 'button', 'image'].includes(element.type));
-    setField('size', element.size, element.type === 'text');
-    setField('width', String(element.width ?? ''), element.type === 'image');
-    if (focus) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  function select(next, focus = false) {
+    selected = next; renderPanels();
+    document.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
+    const selector = selected?.kind === 'row' ? `[data-live-row="${selected.row}"]`
+      : selected?.kind === 'column' ? `[data-live-column="${selected.row}:${selected.column}"]`
+        : selected?.kind === 'widget' ? `[data-live-node="${CSS.escape(selected.path)}"]` : null;
+    const node = selector ? canvas.querySelector(selector) : null;
+    node?.classList.add('live-editor-selected');
+    if (focus) node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (mobileEditor.matches) setMobilePanel(selected?.kind === 'widget' ? 'inspector' : null);
   }
 
-  function replaceClass(node, prefix, value) {
-    [...node.classList].filter(name => name.startsWith(prefix)).forEach(name => node.classList.remove(name));
-    if (value !== undefined && value !== null && value !== '') node.classList.add(prefix + value);
+  function renderSections() {
+    sectionList.replaceChildren();
+    if (!documentState.rows.length) { sectionList.append(el('p', 'No private layout sections yet.', 'live-editor-workspace-empty')); return; }
+    const list = el('ol', null, 'live-editor-section-list');
+    documentState.rows.forEach((row, index) => {
+      const item = el('li'), choose = button('', () => select({ kind: 'row', row: index }, true));
+      choose.append(el('span', `Section ${index + 1}`), el('small', `${row.columns.length} column${row.columns.length === 1 ? '' : 's'}`)); item.append(choose); list.append(item);
+    });
+    sectionList.append(list);
   }
-
-  function project(path) {
-    const element = elementAt(path);
-    const node = nodeAt(path);
-    if (!element || !node) return;
-    if (element.type === 'text') {
-      const target = node.querySelector('.structured-text');
-      if (target) {
-        target.textContent = element.text;
-        replaceClass(target, 'vl-align-', element.align);
-        replaceClass(target, 'vl-font-', element.size);
-      }
-    } else if (element.type === 'button') {
-      const target = node.querySelector('.structured-button');
-      if (target) target.textContent = element.label;
-      const align = node.querySelector('[class*="vl-align-"]');
-      if (align) replaceClass(align, 'vl-align-', element.align);
-    } else if (element.type === 'image') {
-      const target = node.querySelector('.structured-image');
-      if (target) {
-        target.alt = element.alt;
-        replaceClass(target, 'vl-width-', element.width);
-        replaceClass(target, 'vl-image-', element.align);
-      }
-    }
-  }
-
-  canvas?.querySelectorAll('[data-live-node]').forEach(node => {
-    const path = node.dataset.liveNode;
-    const type = node.dataset.liveType;
-    const direct = type === 'text' ? node.querySelector('.structured-text')
-      : type === 'button' ? node.querySelector('.structured-button') : null;
-    if (direct) {
-      direct.setAttribute('contenteditable', 'plaintext-only');
-      direct.setAttribute('spellcheck', 'true');
-      direct.setAttribute('aria-label', `Edit ${type} directly`);
-      direct.addEventListener('focus', () => { remember(); select(path); });
-      direct.addEventListener('input', () => {
-        const element = elementAt(path);
-        if (!element) return;
-        if (type === 'text') element.text = boundedText(direct.textContent, 4000);
-        else element.label = boundedText(direct.textContent, 120);
-        select(path);
-        changed('Direct edit is private and unsaved.');
+  function renderLayers() {
+    layerTree.replaceChildren();
+    if (!documentState.rows.length) { layerTree.append(el('p', 'This draft has no sections. Open Components or Sections to add one.', 'live-editor-empty')); return; }
+    const root = el('ol');
+    const addWidgets = (list, owner, row, column, indexes = []) => owner.elements.forEach((item, index) => {
+      const current = [...indexes, index], entry = el('li');
+      const choose = button('', () => select({ kind: 'widget', path: pathFor(row, column, current) }, true));
+      choose.append(el('span', widgetLabel(item)), el('small', item.type)); entry.append(choose);
+      if (item.type === 'container' && item.elements.length) { const branch = el('ol'); addWidgets(branch, item, row, column, current); entry.append(branch); }
+      list.append(entry);
+    });
+    documentState.rows.forEach((row, rowIndex) => {
+      const rowEntry = el('li'), rowButton = button('', () => select({ kind: 'row', row: rowIndex }, true));
+      rowButton.append(el('span', `Section ${rowIndex + 1}`), el('small', `${row.columns.length} columns`)); rowEntry.append(rowButton);
+      const columns = el('ol');
+      row.columns.forEach((column, columnIndex) => {
+        const columnEntry = el('li'), columnButton = button('', () => select({ kind: 'column', row: rowIndex, column: columnIndex }, true));
+        columnButton.append(el('span', `Column ${columnIndex + 1}`), el('small', `${column.width}/12`)); columnEntry.append(columnButton);
+        if (column.elements.length) { const widgets = el('ol'); addWidgets(widgets, column, rowIndex, columnIndex); columnEntry.append(widgets); }
+        columns.append(columnEntry);
       });
-    }
-    node.addEventListener('click', event => {
-      if (event.target.closest('a')) event.preventDefault();
-      select(path);
-      event.stopPropagation();
+      rowEntry.append(columns); root.append(rowEntry);
     });
-    node.addEventListener('keydown', event => {
-      if ((event.key === 'Enter' || event.key === ' ') && event.target === node) {
-        event.preventDefault(); select(path);
-      }
-    });
+    layerTree.append(root);
+  }
+  function renderPanels() { renderSections(); renderLayers(); renderInspector(); }
+  function render() { if (selected && !selectionExists()) selected = null; renderCanvas(); renderPanels(); if (selected) select(selected); }
+
+  editor.querySelectorAll('[data-live-workspace-tab]').forEach(item => item.addEventListener('click', () => activateWorkspace(item.dataset.liveWorkspaceTab)));
+  editor.querySelectorAll('[data-live-add-columns]').forEach(item => item.addEventListener('click', () => change(() => {
+    const count = Number(item.dataset.liveAddColumns); if (![1, 2, 3].includes(count) || documentState.rows.length >= 30) return false;
+    documentState.rows.push({ columns: Array.from({ length: count }, (_, index) => ({ width: Math.floor(12 / count) + (index < 12 % count ? 1 : 0), elements: [] })), gap: 16, padding: 16 });
+    selected = { kind: 'row', row: documentState.rows.length - 1 }; return true;
+  })));
+  editor.querySelectorAll('[data-live-component]').forEach(item => {
+    item.addEventListener('click', () => change(() => addComponent(item.dataset.liveComponent)));
+    item.addEventListener('dragstart', event => { drag = { kind: 'component', type: item.dataset.liveComponent }; event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('text/plain', 'live-component'); });
+    item.addEventListener('dragend', () => { drag = null; clearDropTargets(); });
   });
-
-  editor.querySelectorAll('[data-live-select]').forEach(button => button.addEventListener('click', () => {
-    select(button.dataset.liveSelect, true);
-    if (mobileEditor.matches) setMobilePanel('inspector');
-  }));
-  editor.querySelectorAll('[data-live-select-row]').forEach(button => button.addEventListener('click', () => {
-    clearSelection();
-    const node = canvas?.querySelector(`[data-live-row="${button.dataset.liveSelectRow}"]`);
-    node?.classList.add('live-editor-selected'); node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    label.textContent = `Section ${Number(button.dataset.liveSelectRow) + 1}`;
-    fields.hidden = true; empty.hidden = false; empty.textContent = 'Use the structural builder for section layout and background controls.';
-    if (mobileEditor.matches) setMobilePanel(null);
-  }));
-  editor.querySelectorAll('[data-live-select-column]').forEach(button => button.addEventListener('click', () => {
-    clearSelection();
-    const node = canvas?.querySelector(`[data-live-column="${button.dataset.liveSelectColumn}"]`);
-    node?.classList.add('live-editor-selected'); node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    label.textContent = `Column ${button.dataset.liveSelectColumn}`;
-    fields.hidden = true; empty.hidden = false; empty.textContent = 'Use the structural builder to resize or reorder columns.';
-    if (mobileEditor.matches) setMobilePanel(null);
-  }));
-
-  editor.querySelectorAll('[data-live-workspace-tab]').forEach(button => button.addEventListener('click', () => {
-    activateWorkspace(button.dataset.liveWorkspaceTab);
-  }));
-
-  fields?.querySelectorAll('[data-live-field]').forEach(control => {
-    control.addEventListener('focus', remember);
+  fields.querySelectorAll('[data-live-field]').forEach(control => {
+    control.addEventListener('focus', () => { directSnapshot = snapshot(); });
     control.addEventListener('input', () => {
-      if (!selected) return;
-      const element = elementAt(selected);
-      const key = control.dataset.liveField;
-      if (!element) return;
-      const byteLimits = { text: 4000, label: 120, target: 500, alt: 240 };
-      element[key] = (key === 'width' || key === 'size') ? Number(control.value)
-        : boundedText(control.value, byteLimits[key] || 500);
-      if (typeof element[key] === 'string' && control.value !== element[key]) control.value = element[key];
-      project(selected);
-      changed('Inspector change is private and unsaved.');
+      if (selected?.kind !== 'widget') return;
+      const item = widgetLocation(selected.path)?.item, key = control.dataset.liveField; if (!item) return;
+      const limits = { text: 4000, label: 120, target: 500, alt: 240 };
+      const value = ['width', 'size'].includes(key) ? Number(control.value) : boundedText(control.value, limits[key] || 500);
+      if (item[key] === value) return;
+      if (directSnapshot !== null) { remember(directSnapshot); directSnapshot = null; }
+      item[key] = value; sync('Inspector change is private and unsaved.'); renderCanvas(); select(selected);
     });
   });
-
-  undoButton?.addEventListener('click', () => {
-    if (!undo.length) return;
-    redo.push(snapshot());
-    documentState = JSON.parse(undo.pop());
-    if (selected) { project(selected); select(selected); }
-    changed('Undid the last private change.'); updateHistory();
+  undoButton.addEventListener('click', () => {
+    if (!undo.length) return; redo.push(snapshot()); documentState = JSON.parse(undo.pop()); selected = null; sync('Undid the last private change.'); updateHistory(); render();
   });
-  redoButton?.addEventListener('click', () => {
-    if (!redo.length) return;
-    undo.push(snapshot());
-    documentState = JSON.parse(redo.pop());
-    if (selected) { project(selected); select(selected); }
-    changed('Redid the private change.'); updateHistory();
+  redoButton.addEventListener('click', () => {
+    if (!redo.length) return; undo.push(snapshot()); documentState = JSON.parse(redo.pop()); selected = null; sync('Redid the private change.'); updateHistory(); render();
   });
-
-  editor.querySelectorAll('[data-live-device]').forEach(button => button.addEventListener('click', () => {
-    const device = button.dataset.liveDevice;
-    document.body.dataset.liveDevice = device;
-    editor.querySelectorAll('[data-live-device]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  editor.querySelectorAll('[data-live-device]').forEach(item => item.addEventListener('click', () => {
+    const device = item.dataset.liveDevice; document.body.dataset.liveDevice = device;
+    editor.querySelectorAll('[data-live-device]').forEach(option => option.setAttribute('aria-pressed', String(option === item)));
     announce(`${device[0].toUpperCase() + device.slice(1)} page preview.`);
   }));
   editor.querySelector('[data-live-preview]')?.addEventListener('click', event => {
-    const active = document.body.classList.toggle('live-editor-previewing');
-    event.currentTarget.setAttribute('aria-pressed', String(active));
-    event.currentTarget.textContent = active ? 'Return to editing' : 'Preview';
+    const active = document.body.classList.toggle('live-editor-previewing'); event.currentTarget.setAttribute('aria-pressed', String(active)); event.currentTarget.textContent = active ? 'Return to editing' : 'Preview';
   });
-  editor.querySelectorAll('[data-live-collapse]').forEach(button => button.addEventListener('click', () => {
+  editor.querySelectorAll('[data-live-collapse]').forEach(item => item.addEventListener('click', () => {
     if (mobileEditor.matches) { setMobilePanel(null); return; }
-    document.body.classList.toggle(`live-editor-hide-${button.dataset.liveCollapse}`);
+    document.body.classList.toggle(`live-editor-hide-${item.dataset.liveCollapse}`);
   }));
-  editor.querySelectorAll('[data-live-mobile-panel]').forEach(button => button.addEventListener('click', () => {
-    const panel = button.dataset.liveMobilePanel;
-    setMobilePanel(document.body.classList.contains(`live-editor-mobile-${panel}`) ? null : panel);
+  editor.querySelectorAll('[data-live-mobile-panel]').forEach(item => item.addEventListener('click', () => {
+    const panel = item.dataset.liveMobilePanel; setMobilePanel(document.body.classList.contains(`live-editor-mobile-${panel}`) ? null : panel);
   }));
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && mobileEditor.matches) setMobilePanel(null);
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing && !event.target.closest('input,textarea,select,[contenteditable=true]')) {
+      const key = event.key.toLowerCase(), action = key === 'z' ? (event.shiftKey ? redoButton : undoButton) : key === 'y' ? redoButton : null;
+      if (action && !action.disabled) { event.preventDefault(); action.click(); }
+    }
   });
   window.addEventListener('resize', syncToolbarHeight);
   if (typeof ResizeObserver !== 'undefined' && toolbar) new ResizeObserver(syncToolbarHeight).observe(toolbar);
-  if (typeof mobileEditor.addEventListener === 'function') mobileEditor.addEventListener('change', () => {
-    setMobilePanel(null); syncToolbarHeight();
-  });
-
-  document.getElementById('live-editor-save')?.addEventListener('submit', () => {
-    jsonField.value = snapshot(); dirty = false;
-  });
-  document.getElementById('live-editor-publish')?.addEventListener('submit', event => {
-    if (!dirty) return;
-    event.preventDefault();
-    announce('Save the private draft before publishing it.');
-  });
-  window.addEventListener('beforeunload', event => {
-    if (!dirty) return;
-    event.preventDefault(); event.returnValue = '';
-  });
+  if (typeof mobileEditor.addEventListener === 'function') mobileEditor.addEventListener('change', () => { setMobilePanel(null); syncToolbarHeight(); });
+  document.getElementById('live-editor-save')?.addEventListener('submit', () => { jsonField.value = snapshot(); dirty = false; });
+  document.getElementById('live-editor-publish')?.addEventListener('submit', event => { if (!dirty) return; event.preventDefault(); announce('Save the private draft before publishing it.'); });
+  window.addEventListener('beforeunload', event => { if (!dirty) return; event.preventDefault(); event.returnValue = ''; });
 
   const result = new URLSearchParams(location.search).get('result');
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
-  activateWorkspace('layers');
-  syncToolbarHeight();
-  updateHistory();
+  activateWorkspace('layers'); syncToolbarHeight(); updateHistory(); render();
 })();

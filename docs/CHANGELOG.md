@@ -1,3 +1,13 @@
+## Unreleased — unified live editor structural canvas
+
+- Added Components and Global styles panels to the authenticated front-end workspace, plus the private Design Image inventory needed by bounded page components.
+- Added real on-canvas section creation, row spacing/background editing, column split/merge/reorder/balanced resize and native component add/drag/reorder/duplicate/delete without navigating to the separate structural builder.
+- Rebuilt Sections and nested Layers from the current private browser document after every mutation and added contextual row, column and component actions with keyboard/button alternatives and shared undo/redo.
+- Reused the existing `VisualLayout` validator, CSRF/optimistic revision form, authenticated asset route and explicit publication boundary; ordinary public rendering and signed-theme/m40 authorities remain unchanged.
+- Added a requirement-level completion audit and desktop/mobile Chromium interaction coverage. Installed hosted acceptance, remaining editor integration batches, real hosting, staging packages and all ten commercial gates remain open.
+
+---
+
 ## Unreleased — true live editor workspace
 
 - Added Pages, Sections, Layers, Images, Themes and Templates panels to the authenticated editor rendered on the actual public page route.

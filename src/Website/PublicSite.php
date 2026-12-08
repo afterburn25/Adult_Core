@@ -82,13 +82,14 @@ final class PublicSite
             // attempt to initialize the independent member session namespace.
             $memberAuthenticated=$liveEditor?false:$this->memberAuthenticated($pdo);
             $design = ['navigation_settings'=>$navigationSettings,'member_authenticated'=>$memberAuthenticated];
-            $liveLayoutState=null;$liveLayoutPublished=false;
+            $liveLayoutState=null;$liveLayoutPublished=false;$liveEditorAssets=[];
             // Design schema is optional until /admin/setup has been applied. Never expose private images.
             $d = $pdo->prepare('SELECT COUNT(*) FROM ac_schema_migrations WHERE version=?');
             $d->execute([DesignSchema::VERSION]);
             if ((int)$d->fetchColumn() > 0) {
                 $designRepo = new DesignRepository($pdo);
                 $design = $designRepo->current();
+                if ($liveEditor) $liveEditorAssets=$designRepo->assets();
                 $design['navigation_settings']=$navigationSettings;
                 $design['member_authenticated']=$memberAuthenticated;
                 if ($slug==='home') {
@@ -288,7 +289,7 @@ final class PublicSite
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     'published',AdminSession::csrf(),$liveLayoutPublished,
                     ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
-                        'theme_page'=>$liveEditorThemePage],
+                        'theme_page'=>$liveEditorThemePage,'assets'=>$liveEditorAssets],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }

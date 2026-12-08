@@ -720,20 +720,31 @@ $liveWorkspace=\AdultCore\Design\LivePageEditor::render(
         ['id'=>1,'slug'=>'home','title'=>'Home','status'=>'published'],
         ['id'=>2,'slug'=>'about','title'=>'About','status'=>'published'],
         ['id'=>3,'slug'=>'private-draft','title'=>'Private Draft','status'=>'draft'],
-    ]],
+    ],'assets'=>[['id'=>101,'mime'=>'image/png','byte_size'=>2048,'public_ok'=>0]]],
 );
-designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===6
+designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===8
     &&str_contains($liveWorkspace,'data-live-workspace-panel="pages"')
+    &&str_contains($liveWorkspace,'data-live-workspace-panel="components"')
+    &&str_contains($liveWorkspace,'data-live-component="text"')
+    &&str_contains($liveWorkspace,'data-live-component="container"')
+    &&str_contains($liveWorkspace,'data-live-workspace-panel="styles"')
+    &&str_contains($liveWorkspace,'data-live-asset-picker')
+    &&str_contains($liveWorkspace,'value="101"')
     &&str_contains($liveWorkspace,'href="/?edit=1" aria-current="page"')
     &&str_contains($liveWorkspace,'href="/p/about?edit=1"')
     &&str_contains($liveWorkspace,'href="/admin/page?id=3"')
     &&str_contains($liveWorkspace,'/admin/design/theme-slots?theme=midnight-luxury&amp;page=home')
     &&str_contains($liveWorkspace,'/admin/design/theme-slots/creator-wizard?theme=midnight-luxury'),
-    'True editor workspace connects pages, sections, layers, images, themes and templates to their real private authorities');
+    'True editor workspace connects pages, components, sections, layers, images, themes, templates and global styles to real authorities');
 designCheck(str_contains($liveEditorJs,'ResizeObserver')&&str_contains($liveEditorJs,'syncToolbarHeight')
-    &&str_contains($liveEditorJs,"activateWorkspace('layers')")&&str_contains($liveEditorJs,"setMobilePanel('inspector')")
+    &&str_contains($liveEditorJs,"activateWorkspace('layers')")&&str_contains($liveEditorJs,"setMobilePanel(selected?.kind === 'widget' ? 'inspector' : null)")
     &&str_contains($studioCSS,'.live-editor-workspace-tabs')&&str_contains($studioCSS,'.live-editor-actions'),
     'Responsive editor shell measures its toolbar and supports accessible workspace panels and mobile drawer transitions');
+designCheck(str_contains($liveEditorJs,'function addComponent')&&str_contains($liveEditorJs,'function bindColumnDrop')
+    &&str_contains($liveEditorJs,'function renderCanvas')&&str_contains($liveEditorJs,'function renderLayers')
+    &&str_contains($liveEditorJs,"['Split'")&&str_contains($liveEditorJs,"['Merge'")
+    &&str_contains($liveEditorJs,'dataset.liveAddColumns')&&!str_contains($liveEditorJs,'Use the structural builder'),
+    'Main live editor owns bounded section, column, component, drag-drop and layer mutations without a builder redirect');
 designCheck(str_contains($builder,'function canTransfer')&&str_contains($builder,'function liveColumn')
     &&str_contains($builder,'function canvasDropZone')&&str_contains($builder,'function canvasWidgetTools')
     &&str_contains($studioCSS,'.visual-canvas-drop-active'),'Direct canvas structural editing has validated transfer and drop controls');

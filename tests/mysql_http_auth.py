@@ -1333,7 +1333,12 @@ def main():
                    and 'A safe and elegant welcome' in themed
                    and 'action="/admin/design?live=1"' in themed
                    and 'href="/admin/design/live.css"' in themed
-                   and '/assets/live-page-editor.js' in themed)
+                   and '/assets/live-page-editor.js' in themed
+                   and 'data-live-workspace-panel="components"' in themed
+                   and 'data-live-component="text"' in themed
+                   and 'data-live-workspace-panel="styles"' in themed
+                   and 'data-live-structure-fields' in themed
+                   and 'Open structural builder' not in themed)
             status,nav_headers,_=anonymous('/p/safe-page?edit=1')
             ensure('Anonymous page editor never exposes its private page identity or draft',
                    status==302 and nav_headers.get('Location')=='/admin/login')

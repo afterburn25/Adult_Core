@@ -58,12 +58,13 @@ final class LivePageEditor
             .'<aside class="live-editor-panel live-editor-layers" aria-label="Website workspace"><div class="live-editor-panel-heading">'
             .'<div><strong>Website</strong><span>Pages, structure, and assets</span></div><button type="button" data-live-collapse="layers" aria-label="Close workspace">‹</button></div>'
             .$workspaceMarkup
-            .'<div class="live-editor-panel-footer"><a href="'.Layout::escape($studioUrl).'">Open structural builder</a>'
-            .'<span>Add, remove, reorder, and nest components there.</span></div></aside>'
+            .'<div class="live-editor-panel-footer"><strong>Private visual draft</strong>'
+            .'<span>Build the page here. Save the draft, then publish it separately when ready.</span></div></aside>'
             .'<aside class="live-editor-panel live-editor-inspector" aria-label="Selected component properties">'
             .'<div class="live-editor-panel-heading"><div><strong>Properties</strong><span data-live-selection-label>No component selected</span></div>'
             .'<button type="button" data-live-collapse="inspector" aria-label="Collapse properties">›</button></div>'
             .'<div class="live-editor-inspector-empty" data-live-empty>Click an editable component on the page.</div>'
+            .'<div class="live-editor-structure-fields" data-live-structure-fields hidden></div>'
             .'<div class="live-editor-fields" data-live-fields hidden>'
             .'<label>Text<textarea rows="5" maxlength="4000" data-live-field="text"></textarea></label>'
             .'<label>Label<input maxlength="120" data-live-field="label"></label>'
@@ -90,7 +91,8 @@ final class LivePageEditor
     /** @param array<string,mixed> $layout @param array<string,mixed> $workspace */
     private static function workspace(array $layout,array $workspace,string $studioUrl):string
     {
-        $tabs=['pages'=>'Pages','sections'=>'Sections','layers'=>'Layers','images'=>'Images','themes'=>'Themes','templates'=>'Templates'];
+        $tabs=['pages'=>'Pages','components'=>'Components','sections'=>'Sections','layers'=>'Layers',
+            'images'=>'Images','themes'=>'Themes','templates'=>'Templates','styles'=>'Global styles'];
         $tabMarkup='<div class="live-editor-workspace-tabs" role="tablist" aria-label="Website editor panels">';
         foreach($tabs as $id=>$title){
             $active=$id==='layers';
@@ -123,13 +125,31 @@ final class LivePageEditor
             .'<h3>Pages</h3><p>Switch between published pages without leaving editor mode. Draft-only pages open in Pages for review.</p>'
             .'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
 
+        $componentTypes=[
+            'text'=>'Text','image'=>'Image','button'=>'Button','gallery'=>'Gallery','divider'=>'Divider','spacer'=>'Spacer',
+            'tabs'=>'Tabs','carousel'=>'Carousel','member_links'=>'Member links','benefits'=>'Benefits',
+            'accordion'=>'Accordion','callout'=>'Callout','container'=>'Container',
+        ];
+        $components='<div class="live-editor-component-list" data-live-component-list>';
+        foreach($componentTypes as $type=>$title){
+            $components.='<button type="button" draggable="true" data-live-component="'.$type.'"><strong>'
+                .Layout::escape($title).'</strong><span>Drag to the page or click to add.</span></button>';
+        }
+        $components.='</div>';
+        $componentsPanel='<section role="tabpanel" id="live-editor-panel-components" aria-labelledby="live-editor-tab-components" data-live-workspace-panel="components" hidden>'
+            .'<h3>Components</h3><p>Drag a component into a column, or select a column and click to add it.</p>'.$components.'</section>';
+
         $sections=self::sections($layout);
         $sectionsPanel='<section role="tabpanel" id="live-editor-panel-sections" aria-labelledby="live-editor-tab-sections" data-live-workspace-panel="sections" hidden>'
-            .'<h3>Sections</h3><p>Select a rendered section. Structural changes remain in the validated builder.</p>'.$sections
-            .'<a class="live-editor-workspace-link" href="'.Layout::escape($studioUrl).'">Add or reorder sections</a></section>';
+            .'<h3>Sections</h3><p>Add, select, reorder, duplicate, or remove rendered sections.</p>'
+            .'<div class="live-editor-add-section" data-live-add-section>'
+            .'<button type="button" data-live-add-columns="1">+ One column</button>'
+            .'<button type="button" data-live-add-columns="2">+ Two columns</button>'
+            .'<button type="button" data-live-add-columns="3">+ Three columns</button></div>'
+            .'<div data-live-section-list>'.$sections.'</div></section>';
         $layersPanel='<section role="tabpanel" id="live-editor-panel-layers" aria-labelledby="live-editor-tab-layers" data-live-workspace-panel="layers">'
-            .'<h3>Layers</h3><p>Select the real rendered text, button, image, column, or section.</p>'
-            .'<nav class="live-editor-layer-tree" aria-label="Editable layout layers">'.self::layers($layout).'</nav></section>';
+            .'<h3>Layers</h3><p>Select and arrange the real rendered sections, columns, and components.</p>'
+            .'<nav class="live-editor-layer-tree" aria-label="Editable layout layers" data-live-layer-tree>'.self::layers($layout).'</nav></section>';
 
         $themeId=is_string($workspace['theme_id']??null)&&(preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$workspace['theme_id'])===1)
             ?$workspace['theme_id']:null;
@@ -145,13 +165,28 @@ final class LivePageEditor
             $images='<p>No active verified professional-theme image workspace is available for this page.</p>'
                 .'<a class="live-editor-workspace-link" href="/admin/packages#professional-themes">Choose or install a theme</a>';
         }
-        $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'.$images.'</section>';
+        $assets=is_array($workspace['assets']??null)?$workspace['assets']:[];
+        $assetOptions='<option value="">Choose an uploaded design image</option>';
+        foreach(array_slice($assets,0,50) as $asset){
+            if(!is_array($asset))continue;
+            $id=(int)($asset['id']??0);$mime=(string)($asset['mime']??'');$bytes=(int)($asset['byte_size']??0);
+            if($id<1||!in_array($mime,['image/png','image/webp','image/jpeg'],true)||$bytes<1)continue;
+            $assetOptions.='<option value="'.$id.'">Image #'.$id.' · '.Layout::escape(str_replace('image/','',$mime))
+                .' · '.number_format($bytes/1024,1).' KiB</option>';
+        }
+        $assetPicker='<label class="live-editor-asset-picker">Page image library<select data-live-asset-picker>'.$assetOptions.'</select></label>';
+        $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
+            .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
         $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Themes</h3>'
             .'<p>Preview, install, activate, and customize signed professional themes.</p><a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open the installed theme marketplace and previews.</span></a></section>';
         $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
             .'<p>Apply validated starter layouts or manage the private site design bundle.</p><a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a>'
             .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
-        return $tabMarkup.$pagesPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel;
+        $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
+            .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
+            .'<a class="live-editor-workspace-card" href="/admin/design#global-colors"><strong>Colors and typography</strong><span>Edit validated global style drafts.</span></a>'
+            .'<a class="live-editor-workspace-card" href="/admin/design#visual-navigation"><strong>Navigation, header, and footer</strong><span>Edit global shell components while preserving required safety links.</span></a></section>';
+        return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
     }
 
     /** @param array<string,mixed> $layout */
@@ -170,7 +205,7 @@ final class LivePageEditor
     private static function layers(array $layout): string
     {
         if ($layout['rows']===[]) {
-            return '<p class="live-editor-empty">This draft has no layout rows. Open the structural builder to add the first section.</p>';
+            return '<p class="live-editor-empty">This draft has no sections. Open Components or Sections to add one.</p>';
         }
         $html='<ol>';
         foreach ($layout['rows'] as $rowIndex=>$row) {

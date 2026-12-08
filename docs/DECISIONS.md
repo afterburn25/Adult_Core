@@ -1,3 +1,11 @@
+## Decision: live structural editing mutates the existing validated document — 2026-12-07
+
+The main front-end editor must not introduce a second page model merely to support direct layout work. Its section, column and component operations therefore mutate the same bounded `VisualLayout` version-one document already owned by `VisualLayoutDrafts` or `PageVisualLayouts`. The browser may project that private document into the actual canvas and maintain transient selection/undo state, but `/admin/design?live=1` remains the only write boundary and `VisualLayout::validate()` remains authoritative on save.
+
+Private Design Image metadata can be listed only after the existing administrator gate and image bytes remain on `/admin/design/asset/{id}`. Adding a component cannot add markup, script, external URLs or a new asset store. Draft saving remains distinct from public-safe publication. Theme cutout/background customization, globals, navigation, templates and pages keep their existing owners until later integration mounts those exact authorities; this slice does not copy their state into `VisualLayout`.
+
+---
+
 ## Decision: live editing stays on the public URL but uses the administrator authority — 2026-12-07
 
 The true page editor is selected only by the explicit `edit=1` query on an existing published public route. Before any private draft, page ID, private asset or Studio theme state is read, the front controller delegates to the same HTTPS-bound administrator session, database account, revocation epoch, MFA and role checks used by `/admin`. This preserves the public URL as the visual canvas without turning a query parameter into authority. Anonymous and unauthorized callers receive no draft metadata.
