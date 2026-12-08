@@ -1814,7 +1814,7 @@ try {
             if(!text||text.getAttribute('contenteditable')!=='plaintext-only')return false;
             text.focus();text.textContent=${JSON.stringify(marker+' — live edited')};
             text.dispatchEvent(new Event('input',{bubbles:true}));
-            return document.querySelector('[data-live-selection-label]')?.textContent.includes('text')===true
+            return document.querySelector('[data-live-selection-label]')?.textContent.startsWith('Text · ')===true
                 &&document.querySelector('[data-live-status]')?.textContent.includes('unsaved')===true;
         })()`),'Select and directly edit the real rendered component in place');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){

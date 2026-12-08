@@ -40,6 +40,8 @@ check(doc().rows[0].columns[0].elements.length===3&&qa('[data-live-layer-tree] b
 q('[data-live-undo]').click();check(doc().rows[0].columns[0].elements.length===2,'structural undo');
 const input=q('[data-live-field="label"]');q('[data-live-node="0:0:1"]').click();input.focus();input.value='Join the club';input.dispatchEvent(new Event('input',{bubbles:true}));
 check(doc().rows[0].columns[0].elements[1].label==='Join the club'&&q('[data-live-node="0:0:1"]').textContent.includes('Join the club'),'inspector updates actual canvas');
+q('[data-live-node="0:0:0"] .structured-text').focus();
+check(q('[data-live-selection-label]').textContent.startsWith('Text · 0:0:0'),'direct text focus selects the rendered widget in the properties panel');
 const transfer=new DataTransfer();q('[data-live-component="callout"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));q('[data-live-column="1:1"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
 check(doc().rows[1].columns[1].elements[0].type==='callout','palette drag drop');
 q('#live-editor-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));check(q('[data-live-layout-json]').value.includes('Join the club'),'save form receives current private document');
