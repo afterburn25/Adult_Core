@@ -1780,6 +1780,18 @@ try {
         await until(async()=>await evaluate('!!document.querySelector("[data-live-page-editor]") && !!document.querySelector("[data-live-layout-canvas]")'),
             'True live page editor unavailable on the public URL');
         check(await evaluate(`(()=>{
+            const tabs=[...document.querySelectorAll('[data-live-workspace-tab]')];
+            const pages=document.querySelector('[data-live-workspace-tab="pages"]');
+            pages?.click();
+            const panel=document.querySelector('[data-live-workspace-panel="pages"]');
+            const pagesOpen=panel?.hidden===false;
+            const pageLinks=[...panel?.querySelectorAll('a')||[]].map(link=>link.getAttribute('href'));
+            const active=panel?.querySelector('[aria-current="page"]')?.getAttribute('href');
+            document.querySelector('[data-live-workspace-tab="layers"]')?.click();
+            return tabs.length===6&&pagesOpen&&pageLinks.includes('/?edit=1')&&active==='/?edit=1'
+                &&document.querySelector('[data-live-workspace-panel="layers"]')?.hidden===false;
+        })()`),'True live editor exposes a working six-panel website workspace and editor-mode page navigation');
+        check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;
             node.click();
@@ -1803,8 +1815,12 @@ try {
                     check(await evaluate(`(()=>{
                         const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
                         const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
-                        return layers.right<=1&&inspector.left>=innerWidth-1;
-                    })()`),'Mobile editor keeps both drawers outside the closed viewport');
+                        const toolbar=document.querySelector('.live-editor-toolbar').getBoundingClientRect();
+                        const site=document.querySelector('.site-frame').getBoundingClientRect();
+                        const measured=parseFloat(getComputedStyle(document.body).getPropertyValue('--live-toolbar'));
+                        return layers.right<=1&&inspector.left>=innerWidth-1&&Math.abs(measured-toolbar.height)<=1
+                            &&site.top>=toolbar.bottom-1;
+                    })()`),'Mobile editor measures its complete toolbar and keeps both drawers outside the closed viewport');
                 }
                 const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-'+device+'.png'),Buffer.from(shot.data,'base64'));
@@ -1818,7 +1834,8 @@ try {
                     check(await evaluate(`(()=>{
                         const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
                         const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
-                        return layers.left>=-1&&layers.right>200&&inspector.left>=innerWidth-1;
+                        const toolbar=document.querySelector('.live-editor-toolbar').getBoundingClientRect();
+                        return layers.left>=-1&&layers.right>200&&inspector.left>=innerWidth-1&&layers.top>=toolbar.bottom-1;
                     })()`),'Mobile Layers drawer settles alone inside the viewport');
                     const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                     writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-mobile-layers.png'),Buffer.from(layersShot.data,'base64'));
@@ -1831,7 +1848,9 @@ try {
                     check(await evaluate(`(()=>{
                         const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
                         const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
-                        return layers.right<=1&&inspector.left<innerWidth-200&&inspector.right<=innerWidth+1;
+                        const toolbar=document.querySelector('.live-editor-toolbar').getBoundingClientRect();
+                        return layers.right<=1&&inspector.left<innerWidth-200&&inspector.right<=innerWidth+1
+                            &&inspector.top>=toolbar.bottom-1;
                     })()`),'Mobile Properties drawer settles alone inside the viewport');
                     const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                     writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-mobile-properties.png'),Buffer.from(propertiesShot.data,'base64'));

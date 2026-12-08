@@ -1,6 +1,12 @@
+## True live editor workspace implemented locally; Gate 8 remains open — 2026-12-07
+
+The merged authenticated live editor is now being extended with one main left workspace for Pages, Sections, Layers, Images, Themes and Templates. The workspace routes each operation to its existing private authority: CMS pages, validated structural layouts, freshly verified signed theme slots, the Replace Creator Images wizard, package management and design bundles. Mobile geometry is measured from the rendered toolbar and drawer screen positions are asserted after transitions. Focused local design and theme-slot suites pass; exact-head installed HTTP/Chromium evidence, merge, real Lite/Pro hosting, manual accessibility/security review, final theme visual approval, rights-cleared cutouts and staging packages remain absent. No commercial gate is closed.
+
+---
+
 ## True live page editor implemented; acceptance and Gate 8 remain open — 2026-12-07
 
-The application now has an authenticated editor on the actual published page URL, with direct private visual-layout editing and separate revision-safe save/publication. Local focused tests are not Gate 8 evidence. Exact-head installed MySQL/MariaDB/Chromium, owner desktop/mobile screenshot inspection, manual accessibility/security review and real Lite/Pro hosting remain required. The editor does not satisfy the still-open concept-fidelity, final rights-cleared lingerie cutout, signed theme distribution, staging-package or owner-approval requirements. No commercial gate is closed.
+PR #335 merged an authenticated editor on the actual published page URL, with direct private visual-layout editing and separate revision-safe save/publication. Exact-head and post-merge GitHub Actions passed installed disposable MySQL/MariaDB/Chromium coverage, and the owner-visible desktop, closed-mobile, Layers and Properties evidence was inspected. This remains synthetic implementation evidence: manual accessibility/security review, real Lite/Pro hosting, concept fidelity, final rights-cleared lingerie cutouts, signed theme distribution, staging packages and owner theme approval remain required. No commercial gate is closed.
 
 ---
 
