@@ -1,3 +1,12 @@
+## Unreleased — true live editor workspace
+
+- Added Pages, Sections, Layers, Images, Themes and Templates panels to the authenticated editor rendered on the actual public page route.
+- Connected published-page switching, draft-page management, the structural builder, signed-theme marketplace, theme image slots and the existing Replace Creator Images wizard without duplicating their mutation or publication authorities.
+- Replaced the fixed mobile toolbar offset with measured toolbar geometry, kept closed drawers outside the viewport, and made layer selection transition to the Properties drawer on mobile.
+- Preserved private/no-store administrator authentication, CSRF and optimistic revisions, separate save/publication, signed theme verification, cutout/background separation and every existing public authorization boundary. Staging packaging, real Lite/Pro hosting, manual accessibility/security review and all ten commercial gates remain open.
+
+---
+
 ## Unreleased — Professional Theme reference fidelity
 
 - Advanced all six unsigned Professional Theme source packs to `1.7.0` with distinct concept-aligned Home component orders rendered as real core-owned HTML/CSS.

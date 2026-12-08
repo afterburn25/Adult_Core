@@ -1,8 +1,8 @@
-## True live page editor — implemented locally, hosted acceptance open
+## True live page editor — merged; unified workspace implementation in progress
 
-The explicit `edit=1` public-route entry now authenticates through the full administrator gate and renders the private visual-layout draft over the actual installed signed-theme page. Direct top-level text editing, real DOM selection, bounded inspector fields, device preview, undo/redo, private revision-safe save and separate publication are implemented without exposing drafts to ordinary public requests. Structural composition stays in the existing full builder and non-layout theme/catalog/teaser/tier components retain their independent owners.
+PR #335 merged the explicit authenticated `edit=1` public-route editor, direct top-level text editing, real DOM selection, bounded inspector fields, device preview, undo/redo, private revision-safe save and separate publication. Exact-head and post-merge GitHub Actions passed, including disposable installed MySQL/MariaDB/Chromium evidence and owner inspection of desktop, closed-mobile, Layers and Properties screenshots.
 
-Next qualification is disposable MySQL and MariaDB HTTP acceptance, authenticated Chromium interaction plus desktop/mobile screenshots, exact-head Actions, review and merge. Real Lite cPanel and Pro VPS/browser/accessibility/security acceptance, owner visual approval, rights-cleared creator art, signed staging packages and all ten commercial gates remain open.
+The current slice adds the missing Pages, Sections, Layers, Images, Themes and Templates workspace inside that main editor and connects image work to the existing signed theme-slot and Replace Creator Images authorities. It also measures the mobile toolbar and prevents drawers from covering wrapped controls. Focused local design/theme-slot tests pass; installed HTTP/Chromium, exact-head Actions, screenshot inspection, review and merge remain required for this slice. Real Lite cPanel and Pro VPS/browser/accessibility/security acceptance, theme concept approval, rights-cleared creator art, signed staging packages and all ten commercial gates remain open.
 
 ---
 

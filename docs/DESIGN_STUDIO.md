@@ -1,17 +1,19 @@
-## True live page editor — beta.14
+## True live page editor workspace — beta.14
 
 Open a published site route with the explicit `edit=1` query while signed in as an owner or administrator with `site.settings.manage`:
 
 - `/?edit=1` edits the homepage visual-layout draft.
 - `/p/<published-slug>?edit=1` edits that stable page's visual-layout draft.
 
-The public route itself remains the canvas. Adult Core renders the active signed theme and the private draft into the same core-owned page composition, then adds a fixed editing overlay. The left panel selects server-generated row, column and top-level widget coordinates; text widgets are plain-text editable on the page; the right inspector exposes only validated fields already supported by `VisualLayout`; and the top bar supplies desktop/tablet/mobile preview, undo, redo, clean preview, private save, explicit publish and exit. Add/remove/reorder/nesting and advanced section controls remain in the linked structural builder rather than creating a second layout format.
+The public route itself remains the canvas. Adult Core renders the active signed theme and the private draft into the same core-owned page composition, then adds a fixed editing overlay. The left workspace contains Pages, Sections, Layers, Images, Themes and Templates panels. Published pages switch directly between authenticated `edit=1` routes; draft-only pages return to their private Pages record. Sections and Layers select server-generated row, column and top-level widget coordinates. Images links the freshly verified active theme to its existing signed-slot workspace and Replace Creator Images wizard. Themes and Templates link to their existing owning tools rather than creating duplicate mutation paths.
+
+Text widgets are plain-text editable on the page; the right inspector exposes only validated fields already supported by `VisualLayout`; and the top bar supplies desktop/tablet/mobile preview, undo, redo, clean preview, private save, explicit publish and exit. Add/remove/reorder/nesting and advanced section controls remain in the linked structural builder rather than creating a second layout format. On phones, Adult Core measures the rendered toolbar instead of assuming a fixed height, keeps both drawers fully outside the closed viewport, opens only the selected drawer, and moves a selected layer into the Properties workflow.
 
 The entry point is not a public preview token. `public/index.php` invokes the administrator HTTPS/session gate before `PublicSite::handleEditor()` may load `VisualLayoutDrafts`, `PageVisualLayouts`, private theme customization or `/admin/design/asset/` images. Expired/revoked/MFA-invalid sessions and roles without `site.settings.manage` fail before draft access. Editor responses are `private, no-store`, `noindex,nofollow`, same-origin CSP documents. Mutation remains a POST to `/admin/design?live=1` with the existing CSRF token, stable server page identity, optimistic draft revision and validator. Saving never publishes. Publishing is a separate confirmed action against the saved revision and retains every public-safe image check.
 
 Ordinary public requests never start an administrator session, never load the private draft and never include editor markup or JavaScript. Unpublished CMS pages have no public live-editor route and stay in the authenticated structural/page editors. Signed theme components and independently owned catalog/teaser/tier projections remain governed by their owning editors; the live visual-layout editor does not duplicate those publication authorities.
 
-Focused checks: `php tests/design_tests.php`, the disposable installed HTTP suite and the authenticated Chromium `editor` mode. Browser evidence is written as `adult-core-live-page-editor-desktop.png` and `adult-core-live-page-editor-mobile.png` when `AC_BROWSER_ARTIFACT_DIR` is set. This is implementation evidence, not real-host, manual accessibility/security, owner visual-approval or commercial-gate acceptance.
+Focused checks: `php tests/design_tests.php`, `php tests/theme_slot_studio_tests.php`, the disposable installed HTTP suite and the authenticated Chromium `editor` mode. Browser evidence includes desktop, closed mobile, mobile workspace and mobile Properties captures when `AC_BROWSER_ARTIFACT_DIR` is set. This is implementation evidence, not real-host, manual accessibility/security, owner visual-approval or commercial-gate acceptance.
 
 ---
 

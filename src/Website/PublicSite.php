@@ -155,10 +155,17 @@ final class PublicSite
             // Professional themes are optional decoration. A missing, stale or
             // invalid package never turns a published plain-text page into an
             // outage; only freshly verified signed presentation data is used.
+            $liveEditorThemeId=null;$liveEditorThemePage='home';
             try {
                 $presenter=new ThemePublicPresentation($this->root,$pdo);
                 $presentation=$liveEditor?$presenter->resolveStudio($slug):$presenter->resolve($slug);
-                if ($presentation !== null) $design['theme_public_presentation'] = $presentation;
+                if ($presentation !== null) {
+                    $design['theme_public_presentation'] = $presentation;
+                    if($liveEditor&&is_string($presentation['theme_id']??null)){
+                        $liveEditorThemeId=$presentation['theme_id'];
+                        if(is_string($presentation['page_id']??null))$liveEditorThemePage=$presentation['page_id'];
+                    }
+                }
             } catch (Throwable) {
                 // Preserve the generic public page when optional theme state is unavailable.
             }
@@ -280,6 +287,8 @@ final class PublicSite
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     'published',AdminSession::csrf(),$liveLayoutPublished,
+                    ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
+                        'theme_page'=>$liveEditorThemePage],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }

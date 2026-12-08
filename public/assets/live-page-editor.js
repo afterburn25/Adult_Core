@@ -18,6 +18,8 @@
   const fields = editor.querySelector('[data-live-fields]');
   const empty = editor.querySelector('[data-live-empty]');
   const label = editor.querySelector('[data-live-selection-label]');
+  const toolbar = editor.querySelector('.live-editor-toolbar');
+  const mobileEditor = window.matchMedia('(max-width: 760px)');
 
   const snapshot = () => JSON.stringify(documentState);
   const updateHistory = () => {
@@ -51,6 +53,36 @@
     }
     return result;
   };
+
+  function setMobilePanel(panel = null) {
+    document.body.classList.remove('live-editor-mobile-layers', 'live-editor-mobile-inspector');
+    if (panel) document.body.classList.add(`live-editor-mobile-${panel}`);
+    editor.querySelectorAll('[data-live-mobile-panel]').forEach(item => item.setAttribute(
+      'aria-pressed', String(item.dataset.liveMobilePanel === panel),
+    ));
+  }
+
+  function syncToolbarHeight() {
+    if (!toolbar || !mobileEditor.matches) {
+      document.body.style.removeProperty('--live-toolbar');
+      return;
+    }
+    document.body.style.setProperty('--live-toolbar', `${Math.ceil(toolbar.getBoundingClientRect().height)}px`);
+  }
+
+  function activateWorkspace(panel) {
+    let matched = false;
+    editor.querySelectorAll('[data-live-workspace-panel]').forEach(section => {
+      const active = section.dataset.liveWorkspacePanel === panel;
+      section.hidden = !active; matched = matched || active;
+    });
+    if (!matched) return;
+    editor.querySelectorAll('[data-live-workspace-tab]').forEach(button => {
+      const active = button.dataset.liveWorkspaceTab === panel;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+  }
 
   function clearSelection() {
     document.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
@@ -151,13 +183,17 @@
     });
   });
 
-  editor.querySelectorAll('[data-live-select]').forEach(button => button.addEventListener('click', () => select(button.dataset.liveSelect, true)));
+  editor.querySelectorAll('[data-live-select]').forEach(button => button.addEventListener('click', () => {
+    select(button.dataset.liveSelect, true);
+    if (mobileEditor.matches) setMobilePanel('inspector');
+  }));
   editor.querySelectorAll('[data-live-select-row]').forEach(button => button.addEventListener('click', () => {
     clearSelection();
     const node = canvas?.querySelector(`[data-live-row="${button.dataset.liveSelectRow}"]`);
     node?.classList.add('live-editor-selected'); node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     label.textContent = `Section ${Number(button.dataset.liveSelectRow) + 1}`;
     fields.hidden = true; empty.hidden = false; empty.textContent = 'Use the structural builder for section layout and background controls.';
+    if (mobileEditor.matches) setMobilePanel(null);
   }));
   editor.querySelectorAll('[data-live-select-column]').forEach(button => button.addEventListener('click', () => {
     clearSelection();
@@ -165,6 +201,11 @@
     node?.classList.add('live-editor-selected'); node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     label.textContent = `Column ${button.dataset.liveSelectColumn}`;
     fields.hidden = true; empty.hidden = false; empty.textContent = 'Use the structural builder to resize or reorder columns.';
+    if (mobileEditor.matches) setMobilePanel(null);
+  }));
+
+  editor.querySelectorAll('[data-live-workspace-tab]').forEach(button => button.addEventListener('click', () => {
+    activateWorkspace(button.dataset.liveWorkspaceTab);
   }));
 
   fields?.querySelectorAll('[data-live-field]').forEach(control => {
@@ -210,18 +251,21 @@
     event.currentTarget.textContent = active ? 'Return to editing' : 'Preview';
   });
   editor.querySelectorAll('[data-live-collapse]').forEach(button => button.addEventListener('click', () => {
+    if (mobileEditor.matches) { setMobilePanel(null); return; }
     document.body.classList.toggle(`live-editor-hide-${button.dataset.liveCollapse}`);
   }));
   editor.querySelectorAll('[data-live-mobile-panel]').forEach(button => button.addEventListener('click', () => {
     const panel = button.dataset.liveMobilePanel;
-    const className = `live-editor-mobile-${panel}`;
-    const active = !document.body.classList.contains(className);
-    document.body.classList.remove('live-editor-mobile-layers', 'live-editor-mobile-inspector');
-    if (active) document.body.classList.add(className);
-    editor.querySelectorAll('[data-live-mobile-panel]').forEach(item => item.setAttribute(
-      'aria-pressed', String(active && item === button),
-    ));
+    setMobilePanel(document.body.classList.contains(`live-editor-mobile-${panel}`) ? null : panel);
   }));
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && mobileEditor.matches) setMobilePanel(null);
+  });
+  window.addEventListener('resize', syncToolbarHeight);
+  if (typeof ResizeObserver !== 'undefined' && toolbar) new ResizeObserver(syncToolbarHeight).observe(toolbar);
+  if (typeof mobileEditor.addEventListener === 'function') mobileEditor.addEventListener('change', () => {
+    setMobilePanel(null); syncToolbarHeight();
+  });
 
   document.getElementById('live-editor-save')?.addEventListener('submit', () => {
     jsonField.value = snapshot(); dirty = false;
@@ -239,5 +283,7 @@
   const result = new URLSearchParams(location.search).get('result');
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
+  activateWorkspace('layers');
+  syncToolbarHeight();
   updateHistory();
 })();

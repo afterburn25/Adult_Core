@@ -714,6 +714,26 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
     &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+$liveWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
+    ['current_slug'=>'home','theme_id'=>'midnight-luxury','theme_page'=>'home','pages'=>[
+        ['id'=>1,'slug'=>'home','title'=>'Home','status'=>'published'],
+        ['id'=>2,'slug'=>'about','title'=>'About','status'=>'published'],
+        ['id'=>3,'slug'=>'private-draft','title'=>'Private Draft','status'=>'draft'],
+    ]],
+);
+designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===6
+    &&str_contains($liveWorkspace,'data-live-workspace-panel="pages"')
+    &&str_contains($liveWorkspace,'href="/?edit=1" aria-current="page"')
+    &&str_contains($liveWorkspace,'href="/p/about?edit=1"')
+    &&str_contains($liveWorkspace,'href="/admin/page?id=3"')
+    &&str_contains($liveWorkspace,'/admin/design/theme-slots?theme=midnight-luxury&amp;page=home')
+    &&str_contains($liveWorkspace,'/admin/design/theme-slots/creator-wizard?theme=midnight-luxury'),
+    'True editor workspace connects pages, sections, layers, images, themes and templates to their real private authorities');
+designCheck(str_contains($liveEditorJs,'ResizeObserver')&&str_contains($liveEditorJs,'syncToolbarHeight')
+    &&str_contains($liveEditorJs,"activateWorkspace('layers')")&&str_contains($liveEditorJs,"setMobilePanel('inspector')")
+    &&str_contains($studioCSS,'.live-editor-workspace-tabs')&&str_contains($studioCSS,'.live-editor-actions'),
+    'Responsive editor shell measures its toolbar and supports accessible workspace panels and mobile drawer transitions');
 designCheck(str_contains($builder,'function canTransfer')&&str_contains($builder,'function liveColumn')
     &&str_contains($builder,'function canvasDropZone')&&str_contains($builder,'function canvasWidgetTools')
     &&str_contains($studioCSS,'.visual-canvas-drop-active'),'Direct canvas structural editing has validated transfer and drop controls');

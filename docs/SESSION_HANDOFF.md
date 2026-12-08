@@ -1,3 +1,11 @@
+## True live editor workspace handoff — 2026-12-07
+
+Branch `feat/live-editor-workspace` starts from merged `main` commit `1fb92230c906a0c5333357bb4164f834d5b87310` (PR #335). It adds six accessible left-workspace panels to `LivePageEditor`: Pages, Sections, Layers, Images, Themes and Templates. `PublicSite` supplies the authenticated page inventory plus only the freshly resolved active theme ID/page identity. Published pages retain `edit=1`; draft pages link to their private CMS record. Image actions link to the existing signed-slot editor and Replace Creator Images wizard, so no duplicate upload, theme, asset, revision or publication authority is introduced.
+
+The toolbar actions are grouped, mobile toolbar height is measured with `ResizeObserver`, drawer top/canvas offset uses that exact value, Escape and close controls dismiss the active drawer, and selecting a layer from the mobile workspace opens Properties. Browser assertions must prove the six-panel switch, editor-mode page navigation, exact toolbar/canvas boundary and settled off-canvas/single-drawer geometry. Focused Windows evidence: 351 visual-design checks and 70 theme-slot checks passed with `ext-fileinfo`; PHP/Node syntax and diff checks passed. Run the exact installed MySQL/MariaDB/Chromium workflow, inspect all four editor screenshots, review, merge and verify `main`. Do not add untracked `build/`. All commercial gates, real hosting, theme visual approval and staging packaging remain open.
+
+---
+
 ## True live page editor handoff — 2026-12-07
 
 Branch `feat/true-live-page-editor` starts from merged `origin/main` at `7612f8b4f3756f2989f009356efdf1834b8e01c8`. `public/index.php` sends only an explicit `edit=1` public-page request through `AdminController::handleLiveEditor()`. That gate initializes the private administrator session, revalidates account/revocation/MFA and requires `site.settings.manage` before `PublicSite::handleEditor()` reads a private layout or theme draft. Ordinary public routes remain session-free.

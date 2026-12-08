@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdultCore\Design;
 
+use AdultCore\Theme\ThemePublicPresentation;
 use AdultCore\UI\Layout;
 
 /**
@@ -21,6 +22,7 @@ final class LivePageEditor
         string $pageStatus,
         string $csrf,
         bool $published,
+        array $workspace=[],
     ): string {
         $layout=VisualLayout::validate($draft['layout']);
         $revision=$draft['revision'];
@@ -33,7 +35,7 @@ final class LivePageEditor
         $publishAction=$pageId===null?'layout_publish':'page_layout_publish';
         $publicUrl=$pageId===null?'/':self::publicUrlFromRequest();
         $studioUrl='/admin/design'.($pageId===null?'':'?layout_page='.$pageId).'#visual-layout';
-        $layers=self::layers($layout);
+        $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl);
         $publicationLabel=$published?'Published snapshot exists':'No published layout snapshot';
         $publishDisabled=$revision<1||$layout['rows']===[]?' disabled aria-disabled="true"':'';
 
@@ -49,13 +51,13 @@ final class LivePageEditor
             .'<button type="button" data-live-device="phone" aria-pressed="false">Mobile</button></div>'
             .'<div class="live-editor-history"><button type="button" data-live-undo disabled>Undo</button>'
             .'<button type="button" data-live-redo disabled>Redo</button></div>'
-            .'<button type="button" data-live-preview aria-pressed="false">Preview</button>'
+            .'<div class="live-editor-actions"><button type="button" data-live-preview aria-pressed="false">Preview</button>'
             .'<button type="submit" form="live-editor-save" class="live-editor-save">Save draft</button>'
             .'<button type="submit" form="live-editor-publish" class="live-editor-publish"'.$publishDisabled.'>Publish saved draft</button>'
-            .'<a href="'.Layout::escape($publicUrl).'">Exit</a></header>'
-            .'<aside class="live-editor-panel live-editor-layers" aria-label="Page layers"><div class="live-editor-panel-heading">'
-            .'<div><strong>Layers</strong><span>Actual rendered page</span></div><button type="button" data-live-collapse="layers" aria-label="Collapse layers">‹</button></div>'
-            .'<nav class="live-editor-layer-tree" aria-label="Editable layout layers">'.$layers.'</nav>'
+            .'<a href="'.Layout::escape($publicUrl).'">Exit</a></div></header>'
+            .'<aside class="live-editor-panel live-editor-layers" aria-label="Website workspace"><div class="live-editor-panel-heading">'
+            .'<div><strong>Website</strong><span>Pages, structure, and assets</span></div><button type="button" data-live-collapse="layers" aria-label="Close workspace">‹</button></div>'
+            .$workspaceMarkup
             .'<div class="live-editor-panel-footer"><a href="'.Layout::escape($studioUrl).'">Open structural builder</a>'
             .'<span>Add, remove, reorder, and nest components there.</span></div></aside>'
             .'<aside class="live-editor-panel live-editor-inspector" aria-label="Selected component properties">'
@@ -83,6 +85,85 @@ final class LivePageEditor
             .'<input type="hidden" name="confirm_publication" value="1"></form>'
             .'<div class="live-editor-status" role="status" aria-live="polite" data-live-status>'
             .Layout::escape($publicationLabel).'</div></div>';
+    }
+
+    /** @param array<string,mixed> $layout @param array<string,mixed> $workspace */
+    private static function workspace(array $layout,array $workspace,string $studioUrl):string
+    {
+        $tabs=['pages'=>'Pages','sections'=>'Sections','layers'=>'Layers','images'=>'Images','themes'=>'Themes','templates'=>'Templates'];
+        $tabMarkup='<div class="live-editor-workspace-tabs" role="tablist" aria-label="Website editor panels">';
+        foreach($tabs as $id=>$title){
+            $active=$id==='layers';
+            $tabMarkup.='<button type="button" role="tab" id="live-editor-tab-'.$id.'" data-live-workspace-tab="'.$id.'"'
+                .' aria-controls="live-editor-panel-'.$id.'" aria-selected="'.($active?'true':'false').'"'
+                .($active?' class="is-active"':'').'>'.$title.'</button>';
+        }
+        $tabMarkup.='</div>';
+
+        $current=is_string($workspace['current_slug']??null)?$workspace['current_slug']:'';
+        $pages=is_array($workspace['pages']??null)?$workspace['pages']:[];
+        usort($pages,static function(mixed $left,mixed $right):int{
+            $a=is_array($left)?(string)($left['slug']??''):'';$b=is_array($right)?(string)($right['slug']??''):'';
+            if($a==='home')return -1;if($b==='home')return 1;
+            return strcasecmp(is_array($left)?(string)($left['title']??''):'',is_array($right)?(string)($right['title']??''):'');
+        });
+        $pageItems='';
+        foreach(array_slice($pages,0,100) as $page){
+            if(!is_array($page))continue;
+            $slug=(string)($page['slug']??'');$id=(int)($page['id']??0);$status=(string)($page['status']??'');
+            if($id<1||preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1||!in_array($status,['draft','published'],true))continue;
+            $title=trim((string)($page['title']??''));if($title==='')$title=$slug;
+            $active=$slug===$current;
+            $url=$status==='published'?($slug==='home'?'/?edit=1':'/p/'.rawurlencode($slug).'?edit=1'):'/admin/page?id='.$id;
+            $pageItems.='<li><a href="'.Layout::escape($url).'"'.($active?' aria-current="page"':'').'>'
+                .'<span>'.Layout::escape($title).'</span><small>'.Layout::escape($status).'</small></a></li>';
+        }
+        if($pageItems==='')$pageItems='<li class="live-editor-workspace-empty">No editable pages are available.</li>';
+        $pagesPanel='<section role="tabpanel" id="live-editor-panel-pages" aria-labelledby="live-editor-tab-pages" data-live-workspace-panel="pages" hidden>'
+            .'<h3>Pages</h3><p>Switch between published pages without leaving editor mode. Draft-only pages open in Pages for review.</p>'
+            .'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
+
+        $sections=self::sections($layout);
+        $sectionsPanel='<section role="tabpanel" id="live-editor-panel-sections" aria-labelledby="live-editor-tab-sections" data-live-workspace-panel="sections" hidden>'
+            .'<h3>Sections</h3><p>Select a rendered section. Structural changes remain in the validated builder.</p>'.$sections
+            .'<a class="live-editor-workspace-link" href="'.Layout::escape($studioUrl).'">Add or reorder sections</a></section>';
+        $layersPanel='<section role="tabpanel" id="live-editor-panel-layers" aria-labelledby="live-editor-tab-layers" data-live-workspace-panel="layers">'
+            .'<h3>Layers</h3><p>Select the real rendered text, button, image, column, or section.</p>'
+            .'<nav class="live-editor-layer-tree" aria-label="Editable layout layers">'.self::layers($layout).'</nav></section>';
+
+        $themeId=is_string($workspace['theme_id']??null)&&(preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$workspace['theme_id'])===1)
+            ?$workspace['theme_id']:null;
+        $themePage=is_string($workspace['theme_page']??null)&&in_array($workspace['theme_page'],ThemePublicPresentation::studioPageIds(),true)
+            ?$workspace['theme_page']:'home';
+        if($themeId!==null){
+            $slotUrl='/admin/design/theme-slots?theme='.rawurlencode($themeId).'&page='.rawurlencode($themePage);
+            $wizardUrl='/admin/design/theme-slots/creator-wizard?theme='.rawurlencode($themeId);
+            $images='<p><strong>Background artwork</strong> and <strong>creator cutouts</strong> remain independent.</p>'
+                .'<a class="live-editor-workspace-card" href="'.Layout::escape($slotUrl).'"><strong>Theme image slots</strong><span>Replace, position, resize, layer, and style page artwork.</span></a>'
+                .'<a class="live-editor-workspace-card" href="'.Layout::escape($wizardUrl).'"><strong>Replace Creator Images</strong><span>Use the guided transparent PNG/WebP workflow.</span></a>';
+        }else{
+            $images='<p>No active verified professional-theme image workspace is available for this page.</p>'
+                .'<a class="live-editor-workspace-link" href="/admin/packages#professional-themes">Choose or install a theme</a>';
+        }
+        $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'.$images.'</section>';
+        $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Themes</h3>'
+            .'<p>Preview, install, activate, and customize signed professional themes.</p><a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open the installed theme marketplace and previews.</span></a></section>';
+        $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
+            .'<p>Apply validated starter layouts or manage the private site design bundle.</p><a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a>'
+            .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
+        return $tabMarkup.$pagesPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel;
+    }
+
+    /** @param array<string,mixed> $layout */
+    private static function sections(array $layout):string
+    {
+        if($layout['rows']===[])return '<p class="live-editor-workspace-empty">No private layout sections yet.</p>';
+        $html='<ol class="live-editor-section-list">';
+        foreach($layout['rows'] as $rowIndex=>$row){
+            $html.='<li><button type="button" data-live-select-row="'.$rowIndex.'"><span>Section '.($rowIndex+1).'</span><small>'
+                .count($row['columns']).' column'.(count($row['columns'])===1?'':'s').'</small></button></li>';
+        }
+        return $html.'</ol>';
     }
 
     /** @param array<string,mixed> $layout */
