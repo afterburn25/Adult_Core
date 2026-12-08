@@ -1817,9 +1817,11 @@ try {
                         const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
                         const toolbar=document.querySelector('.live-editor-toolbar').getBoundingClientRect();
                         const site=document.querySelector('.site-frame').getBoundingClientRect();
+                        const actions=document.querySelector('.live-editor-actions');
                         const measured=parseFloat(getComputedStyle(document.body).getPropertyValue('--live-toolbar'));
                         return layers.right<=1&&inspector.left>=innerWidth-1&&Math.abs(measured-toolbar.height)<=1
-                            &&site.top>=toolbar.bottom-1;
+                            &&site.top>=toolbar.bottom-1&&actions.scrollWidth<=actions.clientWidth+1
+                            &&[...actions.children].every(item=>item.getBoundingClientRect().right<=innerWidth-11);
                     })()`),'Mobile editor measures its complete toolbar and keeps both drawers outside the closed viewport');
                 }
                 const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
