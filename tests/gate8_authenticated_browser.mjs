@@ -1794,6 +1794,32 @@ try {
                 &&!!document.querySelector('[data-live-workspace-tab="styles"]');
         })()`),'True live editor exposes the unified eight-panel website workspace and editor-mode page navigation');
         check(await evaluate(`(()=>{
+            const field=document.querySelector('[data-live-theme-customization]');
+            const background=document.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index]');
+            const cutout=document.querySelector('[data-theme-role^="hero_cutout_"][data-canvas-slot-index]');
+            if(!field||!background||!cutout||!document.querySelector('script[src="/assets/live-theme-editor.js"]'))return false;
+            const before=field.value;
+            document.querySelector('[data-live-workspace-tab="themes"]')?.click();background.click();
+            const inspector=document.querySelector('[data-live-theme-inspector]');
+            const position=[...inspector.querySelectorAll('label')].find(label=>label.firstChild?.textContent==='Horizontal position (%)')?.querySelector('input');
+            if(!position||inspector.hidden)return false;
+            position.value=String(Math.min(200,Number(position.value)+1));position.dispatchEvent(new Event('change',{bubbles:true}));
+            const changed=field.value!==before&&background.classList.contains('live-theme-selected')
+                &&document.querySelector('[data-live-theme-save]')?.disabled===false;
+            document.querySelector('[data-live-theme-undo]')?.click();
+            const restored=field.value===before&&document.querySelector('[data-live-theme-save]')?.disabled===true;
+            document.querySelector('[data-live-theme-cutouts]')?.click();const hidden=cutout.hidden&&!background.hidden;
+            document.querySelector('[data-live-theme-cutouts]')?.click();
+            return changed&&restored&&hidden&&!cutout.hidden
+                &&background.closest('.theme-v2-section-art,.theme-public-scene')?.getAttribute('aria-hidden')===null;
+        })()`),'Unified live editor selects a real background layer, edits and cleanly undoes its m40 draft, and previews without independent creator cutouts');
+        if(process.env.AC_BROWSER_ARTIFACT_DIR){
+            const themeLayersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-theme-layers-desktop.png'),Buffer.from(themeLayersShot.data,'base64'));
+            const themePropertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-theme-properties-desktop.png'),Buffer.from(themePropertiesShot.data,'base64'));
+        }
+        check(await evaluate(`(()=>{
             const before=JSON.parse(document.querySelector('[data-live-layout-json]').value);
             document.querySelector('[data-live-column="0:0"]')?.click();
             document.querySelector('[data-live-workspace-tab="components"]')?.click();

@@ -1,6 +1,14 @@
-## Unified front-end live editor — structural canvas slice implemented locally
+## Unified front-end live editor — theme artwork integration implemented locally
 
-PRs #335 and #336 merged the authenticated `edit=1` public-route editor and its initial six-panel workspace. The current branch records a requirement-by-requirement completion audit, expands the workspace to Pages, Components, Sections, Layers, Images, Themes, Templates and Global styles, and removes the structural-builder redirect. It reuses the existing `VisualLayout` JSON, private Design Image inventory, CSRF/revision save path and separate publication authority.
+The merged structural editor is now followed by a direct m40 integration branch. Actual rendered signed backgrounds and creator cutouts can be selected from the main editor, replaced with verified package artwork or existing Design Images, positioned independently for desktop/tablet/mobile, layered, hidden and styled with the existing closed effect vocabulary. Signed-default restore, cutout-free preview and bounded theme undo/redo update the real canvas; saving still goes through the canonical optimistic m40 draft under the required package-lock/theme-mutex order and never publishes.
+
+Focused local browser and theme-domain checks pass. Exact installed MySQL/MariaDB/Gate 8 browser evidence, screenshot inspection, hosted exact-head CI, independent review and merge remain required. Upload/search, a combined layer tree and cross-authority history, global shell/style integration, page/template/recovery work, real Lite/Pro hosting, theme concept approval, rights-cleared creator art, staging packages and all ten commercial gates remain open.
+
+---
+
+## Unified front-end live editor — structural canvas slice merged
+
+PRs #335 through #337 merged the authenticated `edit=1` public-route editor, eight-panel workspace and direct structural canvas. It reuses the existing `VisualLayout` JSON, private Design Image inventory, CSRF/revision save path and separate publication authority.
 
 This first corrective slice adds real canvas section creation, row spacing/background editing, column split/merge/reorder/balanced resize, native component add/drag/reorder/duplicate/delete, nested Layers navigation and bounded inspector editing with undo/redo. Focused local evidence is 352 design checks plus desktop/mobile Chromium interaction smoke. Remaining editor batches are direct m40 cutout/background integration, richer media and contextual properties, a unified theme/layout layer tree, direct global styles/navigation/header/footer, page/template management and conflict-safe autosave/recovery/history. Installed HTTP/Chromium, exact-head Actions, screenshot inspection, review and merge remain required for this slice. Real Lite cPanel and Pro VPS/browser/accessibility/security acceptance, theme concept approval, rights-cleared creator art, signed staging packages and all ten commercial gates remain open.
 

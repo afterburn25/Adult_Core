@@ -1,0 +1,319 @@
+(() => {
+  'use strict';
+
+  const editor = document.querySelector('[data-live-page-editor]');
+  const form = document.getElementById('live-editor-theme-save');
+  const stateField = form?.querySelector('[data-live-theme-state]');
+  const customizationField = form?.querySelector('[data-live-theme-customization]');
+  const inspector = editor?.querySelector('[data-live-theme-inspector]');
+  const layerTree = editor?.querySelector('[data-live-theme-layer-tree]');
+  const saveButton = editor?.querySelector('[data-live-theme-save]');
+  const undoButton = editor?.querySelector('[data-live-theme-undo]');
+  const redoButton = editor?.querySelector('[data-live-theme-redo]');
+  const cutoutToggle = editor?.querySelector('[data-live-theme-cutouts]');
+  const status = editor?.querySelector('[data-live-status]');
+  if (!editor || !form || !stateField || !customizationField || !inspector || !layerTree) return;
+
+  let state;
+  try { state = JSON.parse(stateField.value); } catch (_) { return; }
+  if (!state || !Array.isArray(state.assignments) || !Array.isArray(state.defaults) || !Array.isArray(state.package_assets)
+    || !Array.isArray(state.design_assets) || !state.customization?.slots) return;
+  let customization = JSON.parse(JSON.stringify(state.customization));
+  let savedSnapshot = JSON.stringify(customization);
+  let selected = null, device = 'desktop', dirty = false, withoutCutouts = false;
+  const undo = [], redo = [];
+  const nodes = [...document.querySelectorAll('[data-theme-role][data-canvas-slot-index]')];
+  if (!nodes.length) return;
+
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const snapshot = () => JSON.stringify(customization);
+  const announce = message => { if (status) status.textContent = message; };
+  const label = role => role.replaceAll('_', ' ').replace(/\b\w/g, value => value.toUpperCase());
+  const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, Math.round(value)));
+  const keyFor = ref => `${ref.role}:${ref.index}`;
+  const refFor = node => ({
+    role: node.dataset.themeRole || '', index: Number(node.dataset.canvasSlotIndex),
+    type: node.classList.contains('theme-public-creator_cutout') ? 'creator_cutout' : 'background', node,
+  });
+  const references = nodes.map(refFor).filter(ref => ref.role && Number.isInteger(ref.index) && ref.index >= 0);
+  const baseFor = ref => state.assignments.find(item => item.role === ref.role && item.slot_index === ref.index) || null;
+  const signedDefaultFor = ref => state.defaults.find(item => item.role === ref.role && item.slot_index === ref.index) || null;
+  const rawFor = ref => customization.slots?.[ref.role]?.[ref.index] || null;
+  const packageForKey = key => state.package_assets.find(item => item.key === key) || null;
+  const packageForPath = path => state.package_assets.find(item => item.path === path) || null;
+
+  function sourceFromBase(base) {
+    if (base?.source?.kind === 'design') return { kind: 'design', asset_id: base.source.asset_id };
+    if (base?.source?.kind === 'package') {
+      const item = packageForKey(base.source.logical_key);
+      if (item) return { kind: 'package', asset: item.path };
+    }
+    return null;
+  }
+  function isDemo(ref) {
+    const base = signedDefaultFor(ref);
+    return base?.source?.kind === 'package' && String(base.source.logical_key || '').startsWith('demo-')
+      && (!rawFor(ref) || rawFor(ref).source?.kind === 'none');
+  }
+  function ensureAssignment(ref, allowDemo = false) {
+    const current = rawFor(ref);
+    if (current?.source?.kind && current.source.kind !== 'none') return current;
+    if (isDemo(ref) && !allowDemo) return null;
+    const base = signedDefaultFor(ref) || baseFor(ref), source = sourceFromBase(base);
+    if (!base || !source) return null;
+    if (!customization.slots[ref.role]) customization.slots[ref.role] = [];
+    while (customization.slots[ref.role].length <= ref.index) customization.slots[ref.role].push({ source: { kind: 'none' } });
+    customization.slots[ref.role][ref.index] = {
+      source, responsive: clone(base.responsive), effects: clone(base.effects),
+    };
+    return customization.slots[ref.role][ref.index];
+  }
+  function effective(ref) {
+    const current = rawFor(ref);
+    return current?.source?.kind && current.source.kind !== 'none' ? current : signedDefaultFor(ref);
+  }
+  function sourceUrl(ref, assignment) {
+    const source = assignment?.source;
+    if (source?.kind === 'design' && Number.isInteger(source.asset_id)) return `/admin/design/asset/${source.asset_id}`;
+    if (source?.kind === 'package') {
+      const item = source.logical_key ? packageForKey(source.logical_key) : packageForPath(source.asset);
+      if (item) return `/admin/design/theme-slots/package-asset/${encodeURIComponent(item.key)}?theme=${encodeURIComponent(state.theme_id)}`;
+    }
+    return ref.node.getAttribute('src') || '';
+  }
+  function updateHistory() {
+    if (undoButton) undoButton.disabled = undo.length === 0;
+    if (redoButton) redoButton.disabled = redo.length === 0;
+  }
+  function sync(message) {
+    customizationField.value = snapshot(); dirty = customizationField.value !== savedSnapshot;
+    if (saveButton) saveButton.disabled = !dirty;
+    announce(dirty ? (message || 'Theme imagery change is private and unsaved.') : 'Theme imagery draft matches its saved revision.');
+  }
+  function remember(before) {
+    if (undo.at(-1) !== before) undo.push(before);
+    if (undo.length > 60) undo.shift();
+    redo.length = 0; updateHistory();
+  }
+  function change(callback, message) {
+    const before = snapshot(); const result = callback();
+    if (result === false || snapshot() === before) return false;
+    remember(before); sync(message); applyAll(); renderLayers(); renderInspector(); return true;
+  }
+
+  function applyEffects(node, effects) {
+    node.style.opacity = String((effects?.opacity ?? 100) / 100);
+    node.style.filter = `brightness(${effects?.brightness ?? 100}%) contrast(${effects?.contrast ?? 100}%)`;
+    [...node.classList].filter(name => /^theme-effect-(shadow|glow|outline|soft-fade)-/.test(name))
+      .forEach(name => node.classList.remove(name));
+    for (const key of ['shadow', 'glow', 'outline', 'soft_fade']) {
+      node.classList.add(`theme-effect-${key.replace('_', '-')}-${effects?.[key] || 'none'}`);
+    }
+  }
+  function applyOne(ref) {
+    const assignment = effective(ref); if (!assignment) { ref.node.hidden = true; return; }
+    const transform = assignment.responsive?.[device] || assignment.responsive?.desktop;
+    if (!transform) return;
+    const url = sourceUrl(ref, assignment); if (url) ref.node.src = url;
+    ref.node.style.left = `${transform.x}%`; ref.node.style.top = `${transform.y}%`;
+    ref.node.style.transform = `translate(-50%,-50%) scale(${transform.scale / 100})`;
+    ref.node.style.zIndex = String(transform.layer);
+    ref.node.style.objectPosition = `${transform.alignment === 'start' ? 'left' : (transform.alignment === 'end' ? 'right' : 'center')} center`;
+    ref.node.hidden = !transform.visible || (withoutCutouts && ref.type === 'creator_cutout');
+    applyEffects(ref.node, assignment.effects);
+    ref.node.classList.toggle('live-theme-selected', selected && keyFor(selected) === keyFor(ref));
+  }
+  function applyAll() { references.forEach(applyOne); positionHandles(); }
+
+  function action(text, callback, disabled = false) {
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = text;
+    button.disabled = disabled; button.addEventListener('click', callback); return button;
+  }
+  function control(labelText, type, value, callback, options = null) {
+    const wrapper = document.createElement('label'); wrapper.textContent = labelText;
+    const input = document.createElement(type === 'select' ? 'select' : 'input');
+    if (type === 'select') options.forEach(([value, text]) => { const option = new Option(text, value); input.add(option); });
+    else input.type = type;
+    input.value = String(value ?? ''); input.addEventListener('change', () => callback(input.type === 'checkbox' ? input.checked : input.value));
+    wrapper.append(input); return wrapper;
+  }
+  function numberControl(labelText, value, minimum, maximum, callback) {
+    const wrapper = control(labelText, 'number', value, input => callback(clamp(Number(input), minimum, maximum)));
+    const input = wrapper.querySelector('input'); input.min = String(minimum); input.max = String(maximum); input.step = '1'; return wrapper;
+  }
+
+  function selectTheme(ref, focus = false) {
+    selected = ref; window.dispatchEvent(new CustomEvent('adultcore-live-theme-select'));
+    editor.querySelector('[data-live-empty]').hidden = true;
+    editor.querySelector('[data-live-fields]').hidden = true;
+    editor.querySelector('[data-live-structure-fields]').hidden = true;
+    inspector.hidden = false;
+    editor.querySelector('[data-live-selection-label]').textContent = `${label(ref.role)} · ${ref.index + 1}`;
+    applyAll(); renderLayers(); renderInspector();
+    if (focus) ref.node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function renderLayers() {
+    layerTree.replaceChildren(); const list = document.createElement('ol');
+    [...references].sort((a, b) => {
+      const left = effective(a)?.responsive?.[device]?.layer ?? 0, right = effective(b)?.responsive?.[device]?.layer ?? 0;
+      return right - left;
+    }).forEach(ref => {
+      const item = document.createElement('li'), button = action('', () => selectTheme(ref, true));
+      const thumb = document.createElement('img'); thumb.src = ref.node.currentSrc || ref.node.src; thumb.alt = '';
+      const copy = document.createElement('span'); copy.textContent = label(ref.role);
+      const detail = document.createElement('small'); const current = effective(ref)?.responsive?.[device];
+      detail.textContent = `${ref.type === 'creator_cutout' ? 'Creator cutout' : 'Background'} · layer ${current?.layer ?? 0}${current?.visible === false ? ' · hidden' : ''}`;
+      button.append(thumb, copy, detail); button.classList.toggle('is-selected', selected && keyFor(selected) === keyFor(ref));
+      item.append(button); list.append(item);
+    });
+    layerTree.append(list);
+  }
+
+  function renderInspector() {
+    inspector.replaceChildren(); if (!selected) { inspector.hidden = true; return; }
+    const ref = selected, base = signedDefaultFor(ref) || baseFor(ref), current = effective(ref) || base, raw = rawFor(ref);
+    if (!base || !current) return;
+    const heading = document.createElement('div'); heading.className = 'live-theme-inspector-heading';
+    const title = document.createElement('h3'); title.textContent = label(ref.role);
+    const description = document.createElement('p'); description.textContent = ref.type === 'creator_cutout'
+      ? 'Creator image layer. Replacing it preserves the independent environment and current transforms.'
+      : 'Environment artwork layer. Creator cutouts and decorative overlays remain independent.';
+    heading.append(title, description); inspector.append(heading);
+    const previewOnly = isDemo(ref), locked = raw?.editor?.locked === true;
+    if (previewOnly) {
+      const notice = document.createElement('p'); notice.className = 'live-theme-notice';
+      notice.textContent = 'Preview-only demo. Choose an uploaded replacement before moving or styling this layer.'; inspector.append(notice);
+    }
+    if (locked) {
+      const notice = document.createElement('p'); notice.className = 'live-theme-notice'; notice.textContent = 'This layer is locked against accidental edits.';
+      inspector.append(notice, action('Unlock layer', () => change(() => { raw.editor.locked = false; }, 'Theme layer unlocked in the private draft.')));
+    }
+    const sourceGroup = document.createElement('fieldset'); const sourceLegend = document.createElement('legend'); sourceLegend.textContent = 'Image source'; sourceGroup.append(sourceLegend);
+    const packageOptions = state.package_assets.filter(item => item.type === ref.type
+      && (item.key === ref.role || item.key === `demo-${ref.role}` || item.key.startsWith(`${ref.role}-`) || item.key.startsWith(`demo-${ref.role}-`)));
+    if (packageOptions.length) {
+      const select = control('Signed theme artwork', 'select', '', value => {
+        if (!value) return; const item = packageForPath(value); if (!item) return;
+        change(() => { const assignment = ensureAssignment(ref, true); if (!assignment) return false; assignment.source = { kind: 'package', asset: item.path }; }, 'Signed theme artwork selected in the private draft.');
+      }, [['', 'Choose signed artwork'], ...packageOptions.map(item => [item.path, `${item.demo ? 'Preview demo · ' : ''}${item.key}`])]);
+      sourceGroup.append(select);
+    }
+    const eligibleAssets = state.design_assets.filter(asset => ref.type === 'background' || ['image/png', 'image/webp'].includes(asset.mime));
+    const designSelect = control(ref.type === 'creator_cutout' ? 'Uploaded transparent image' : 'Uploaded Design Image', 'select', '', value => {
+      const asset = eligibleAssets.find(item => item.id === Number(value)); if (!asset) return;
+      change(() => { const assignment = ensureAssignment(ref, true); if (!assignment) return false; assignment.source = { kind: 'design', asset_id: asset.id }; }, 'Uploaded image selected in the private theme draft.');
+    }, [['', 'Choose an uploaded image'], ...eligibleAssets.map(asset => [String(asset.id), `Image #${asset.id} · ${asset.mime.replace('image/', '')}${asset.public_ok ? ' · public-safe' : ' · private'}`])]);
+    sourceGroup.append(designSelect, action('Restore signed theme default', () => change(() => {
+      if (!customization.slots[ref.role]) return false;
+      customization.slots[ref.role][ref.index] = { source: { kind: 'none' } }; return true;
+    }, 'Theme default restored; other artwork layers were preserved.'), locked));
+    const uploadLink = document.createElement('a'); uploadLink.href = '/admin/design#design-image-upload'; uploadLink.textContent = 'Upload another Design Image'; sourceGroup.append(uploadLink); inspector.append(sourceGroup);
+
+    const assignment = raw?.source?.kind && raw.source.kind !== 'none' ? raw : null;
+    const disabled = locked || previewOnly;
+    const transform = assignment?.responsive?.[device] || current.responsive[device];
+    const placement = document.createElement('fieldset'); const placementLegend = document.createElement('legend'); placementLegend.textContent = `${device[0].toUpperCase() + device.slice(1)} placement`; placement.append(placementLegend);
+    const setTransform = (key, value) => change(() => { const item = ensureAssignment(ref); if (!item) return false; item.responsive[device][key] = value; }, `${label(ref.role)} ${device} placement is private and unsaved.`);
+    const controls = [
+      numberControl('Horizontal position (%)', transform.x, -100, 200, value => setTransform('x', value)),
+      numberControl('Vertical position (%)', transform.y, -100, 200, value => setTransform('y', value)),
+      numberControl('Scale (%)', transform.scale, 10, 300, value => setTransform('scale', value)),
+      numberControl('Layer order', transform.layer, -100, 100, value => setTransform('layer', value)),
+      control('Alignment', 'select', transform.alignment, value => setTransform('alignment', value), [['start', 'Start'], ['center', 'Center'], ['end', 'End']]),
+      control('Visible on this device', 'checkbox', transform.visible, value => setTransform('visible', value)),
+    ];
+    controls.at(-1).querySelector('input').checked = transform.visible;
+    controls.forEach(item => { item.querySelector('input,select').disabled = disabled; placement.append(item); });
+    placement.append(action(transform.visible ? 'Hide on this device' : 'Show on this device', () => setTransform('visible', !transform.visible), disabled)); inspector.append(placement);
+
+    const effects = assignment?.effects || current.effects;
+    const appearance = document.createElement('fieldset'); const effectsLegend = document.createElement('legend'); effectsLegend.textContent = 'Appearance'; appearance.append(effectsLegend);
+    const setEffect = (key, value) => change(() => { const item = ensureAssignment(ref); if (!item) return false; item.effects[key] = value; }, `${label(ref.role)} appearance is private and unsaved.`);
+    const effectControls = [
+      numberControl('Opacity (%)', effects.opacity, 0, 100, value => setEffect('opacity', value)),
+      numberControl('Brightness (%)', effects.brightness, 0, 200, value => setEffect('brightness', value)),
+      numberControl('Contrast (%)', effects.contrast, 0, 200, value => setEffect('contrast', value)),
+      control('Shadow', 'select', effects.shadow, value => setEffect('shadow', value), [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong']]),
+      control('Glow', 'select', effects.glow, value => setEffect('glow', value), [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong']]),
+      control('Outline', 'select', effects.outline, value => setEffect('outline', value), [['none', 'None'], ['light', 'Light'], ['dark', 'Dark'], ['accent', 'Accent']]),
+      control('Soft edge', 'select', effects.soft_fade, value => setEffect('soft_fade', value), [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong']]),
+    ];
+    effectControls.forEach(item => { item.querySelector('input,select').disabled = disabled; appearance.append(item); }); inspector.append(appearance);
+    const footer = document.createElement('div'); footer.className = 'live-theme-inspector-actions';
+    footer.append(action('Bring forward', () => setTransform('layer', clamp(transform.layer + 1, -100, 100)), disabled),
+      action('Send backward', () => setTransform('layer', clamp(transform.layer - 1, -100, 100)), disabled),
+      action('Save theme imagery draft', () => form.requestSubmit(), !dirty)); inspector.append(footer);
+  }
+
+  const moveHandle = action('✥', () => {}), resizeHandle = action('↘', () => {});
+  moveHandle.className = 'live-theme-handle live-theme-move-handle'; moveHandle.setAttribute('aria-label', 'Move selected theme layer');
+  resizeHandle.className = 'live-theme-handle live-theme-resize-handle'; resizeHandle.setAttribute('aria-label', 'Resize selected theme layer');
+  document.body.append(moveHandle, resizeHandle);
+  function positionHandles() {
+    if (!selected || selected.node.hidden || document.body.classList.contains('live-editor-previewing')) { moveHandle.hidden = true; resizeHandle.hidden = true; return; }
+    const rect = selected.node.getBoundingClientRect(); if (!rect.width || !rect.height) { moveHandle.hidden = true; resizeHandle.hidden = true; return; }
+    moveHandle.hidden = false; resizeHandle.hidden = false;
+    moveHandle.style.left = `${rect.left + rect.width / 2}px`; moveHandle.style.top = `${Math.max(8, rect.top + 18)}px`;
+    resizeHandle.style.left = `${rect.right - 12}px`; resizeHandle.style.top = `${rect.bottom - 12}px`;
+  }
+  function bindHandle(handle, mode) {
+    handle.addEventListener('pointerdown', event => {
+      if (!selected || isDemo(selected) || rawFor(selected)?.editor?.locked) return;
+      const stage = selected.node.closest('.theme-v2-section-art,.theme-public-scene,.site-main')?.getBoundingClientRect();
+      if (!stage?.width || !stage?.height) return;
+      const assignment = ensureAssignment(selected); if (!assignment) return;
+      event.preventDefault(); handle.setPointerCapture(event.pointerId);
+      const before = snapshot(), start = { x: event.clientX, y: event.clientY, transform: clone(assignment.responsive[device]) };
+      const move = pointer => {
+        const current = assignment.responsive[device];
+        if (mode === 'move') {
+          current.x = clamp(start.transform.x + ((pointer.clientX - start.x) / stage.width) * 100, -100, 200);
+          current.y = clamp(start.transform.y + ((pointer.clientY - start.y) / stage.height) * 100, -100, 200);
+        } else current.scale = clamp(start.transform.scale + ((pointer.clientX - start.x) / Math.max(80, selected.node.getBoundingClientRect().width)) * 100, 10, 300);
+        customizationField.value = snapshot(); applyAll();
+      };
+      const end = () => {
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end);
+        if (snapshot() !== before) { remember(before); sync(`${label(selected.role)} ${mode === 'move' ? 'position' : 'scale'} is private and unsaved.`); renderLayers(); renderInspector(); }
+      };
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+    });
+    handle.addEventListener('keydown', event => {
+      if (!selected || isDemo(selected) || rawFor(selected)?.editor?.locked
+        || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault(); const step = event.shiftKey ? 10 : 1;
+      if (mode === 'resize') change(() => { const item = ensureAssignment(selected); if (!item) return false; item.responsive[device].scale = clamp(item.responsive[device].scale + (['ArrowRight', 'ArrowUp'].includes(event.key) ? step : -step), 10, 300); }, 'Theme layer scale is private and unsaved.');
+      else change(() => { const item = ensureAssignment(selected); if (!item) return false; const axis = ['ArrowLeft', 'ArrowRight'].includes(event.key) ? 'x' : 'y'; item.responsive[device][axis] = clamp(item.responsive[device][axis] + (['ArrowRight', 'ArrowDown'].includes(event.key) ? step : -step), -100, 200); }, 'Theme layer position is private and unsaved.');
+    });
+  }
+  bindHandle(moveHandle, 'move'); bindHandle(resizeHandle, 'resize');
+
+  references.forEach(ref => {
+    ref.node.closest('.theme-v2-section-art,.theme-public-scene')?.removeAttribute('aria-hidden');
+    ref.node.removeAttribute('aria-hidden'); ref.node.tabIndex = 0; ref.node.setAttribute('aria-label', `${label(ref.role)} theme layer ${ref.index + 1}`);
+    ref.node.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); selectTheme(ref); });
+    ref.node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectTheme(ref); } });
+  });
+  undoButton?.addEventListener('click', () => {
+    if (!undo.length) return; redo.push(snapshot()); customization = JSON.parse(undo.pop()); sync('Undid the last private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
+  });
+  redoButton?.addEventListener('click', () => {
+    if (!redo.length) return; undo.push(snapshot()); customization = JSON.parse(redo.pop()); sync('Redid the private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
+  });
+  cutoutToggle?.addEventListener('click', () => {
+    withoutCutouts = !withoutCutouts; cutoutToggle.textContent = withoutCutouts ? 'Show creator cutouts' : 'Preview without creator cutouts'; applyAll(); announce(withoutCutouts ? 'Creator cutouts are hidden in this private preview.' : 'Creator cutouts are visible in this private preview.');
+  });
+  editor.querySelectorAll('[data-live-device]').forEach(button => button.addEventListener('click', () => {
+    device = button.dataset.liveDevice === 'phone' ? 'mobile' : button.dataset.liveDevice;
+    applyAll(); renderLayers(); renderInspector();
+  }));
+  window.addEventListener('adultcore-live-layout-select', () => {
+    selected = null; references.forEach(ref => ref.node.classList.remove('live-theme-selected')); inspector.hidden = true; positionHandles(); renderLayers();
+  });
+  window.addEventListener('scroll', positionHandles, true); window.addEventListener('resize', positionHandles);
+  form.addEventListener('submit', () => { customizationField.value = snapshot(); savedSnapshot = customizationField.value; dirty = false; if (saveButton) saveButton.disabled = true; });
+  window.addEventListener('beforeunload', event => { if (!dirty) return; event.preventDefault(); event.returnValue = ''; });
+  if (new URLSearchParams(location.search).get('result') === 'theme-saved') announce('Private theme imagery draft saved. The anonymous website is unchanged.');
+  renderLayers(); applyAll(); updateHistory();
+})();

@@ -156,11 +156,14 @@ final class PublicSite
             // Professional themes are optional decoration. A missing, stale or
             // invalid package never turns a published plain-text page into an
             // outage; only freshly verified signed presentation data is used.
-            $liveEditorThemeId=null;$liveEditorThemePage='home';
+            $liveEditorThemeId=null;$liveEditorThemePage='home';$liveEditorThemeState=null;
             try {
                 $presenter=new ThemePublicPresentation($this->root,$pdo);
                 $presentation=$liveEditor?$presenter->resolveStudio($slug):$presenter->resolve($slug);
                 if ($presentation !== null) {
+                    if($liveEditor&&is_array($presentation['editor_state']??null)){
+                        $liveEditorThemeState=$presentation['editor_state'];unset($presentation['editor_state']);
+                    }
                     $design['theme_public_presentation'] = $presentation;
                     if($liveEditor&&is_string($presentation['theme_id']??null)){
                         $liveEditorThemeId=$presentation['theme_id'];
@@ -289,7 +292,8 @@ final class PublicSite
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     'published',AdminSession::csrf(),$liveLayoutPublished,
                     ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
-                        'theme_page'=>$liveEditorThemePage,'assets'=>$liveEditorAssets],
+                        'theme_page'=>$liveEditorThemePage,'theme_editor'=>$liveEditorThemeState,
+                        'assets'=>$liveEditorAssets],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }

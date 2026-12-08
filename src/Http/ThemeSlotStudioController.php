@@ -112,6 +112,15 @@ final class ThemeSlotStudioController
         $pageId=self::publicCanvasPage($_POST['canvas_page']??null);
         $action=$_POST['theme_slot_action']??null;
         if (!is_string($action)) throw new RuntimeException('Choose a theme-slot action.');
+        $liveReturn=null;
+        if ($action==='live-save') {
+            $slug=$_POST['live_return']??null;
+            if (!is_string($slug)||preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$slug)!==1
+                ||ThemePublicPresentation::normalizePageId($slug)!==$pageId) {
+                throw new RuntimeException('Invalid live editor return page.');
+            }
+            $liveReturn=$slug;
+        }
         $result=$store->mutatePreviewableThemeCustomization(
             $themeId,$edition,$capabilities,
             function(array $package,PDO $lockedPdo,ThemeCustomizationMutex $mutex)use($pdo,$themeId,$action):string{
@@ -122,6 +131,15 @@ final class ThemeSlotStudioController
                     $customization=$this->customizationFromPost($lockedPdo,$themeId,$blueprint);
                     $repository->saveWithMutex($mutex,$themeId,$customization,$revision,$blueprint);
                     return 'saved';
+                }
+                if ($action==='live-save') {
+                    $revision=self::revision($_POST['revision']??null,0);
+                    $json=$_POST['customization_json']??null;
+                    if (!is_string($json)) throw new RuntimeException('Invalid live theme customization draft.');
+                    $customization=ThemeCustomization::decode($json,$themeId,$blueprint);
+                    $this->assertCutoutAssignments($lockedPdo,$customization,$blueprint);
+                    $repository->saveWithMutex($mutex,$themeId,$customization,$revision,$blueprint);
+                    return 'live-saved';
                 }
                 if ($action==='restore') {
                     if (($_POST['confirm_restore']??null)!=='1') throw new RuntimeException('Confirm restoring the earlier private draft.');
@@ -154,6 +172,10 @@ final class ThemeSlotStudioController
                 throw new RuntimeException('Unknown theme-slot action.');
             },
         );
+        if ($result==='live-saved') {
+            $target=$liveReturn==='home'?'/':'/p/'.rawurlencode((string)$liveReturn);
+            header('Location: '.$target.'?edit=1&result=theme-saved',true,303);return;
+        }
         header('Location: /admin/design/theme-slots?theme='.rawurlencode($themeId).'&page='.rawurlencode($pageId).'&result='.$result,true,303);
     }
 

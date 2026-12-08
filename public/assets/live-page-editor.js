@@ -478,6 +478,7 @@
   }
   function select(next, focus = false) {
     selected = next; renderPanels();
+    window.dispatchEvent(new CustomEvent('adultcore-live-layout-select'));
     document.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
     const selector = selected?.kind === 'row' ? `[data-live-row="${selected.row}"]`
       : selected?.kind === 'column' ? `[data-live-column="${selected.row}:${selected.column}"]`
@@ -578,6 +579,7 @@
     }
   });
   window.addEventListener('resize', syncToolbarHeight);
+  window.addEventListener('adultcore-live-theme-select', () => { selected = null; renderPanels(); });
   if (typeof ResizeObserver !== 'undefined' && toolbar) new ResizeObserver(syncToolbarHeight).observe(toolbar);
   if (typeof mobileEditor.addEventListener === 'function') mobileEditor.addEventListener('change', () => { setMobilePanel(null); syncToolbarHeight(); });
   document.getElementById('live-editor-save')?.addEventListener('submit', () => { jsonField.value = snapshot(); dirty = false; });

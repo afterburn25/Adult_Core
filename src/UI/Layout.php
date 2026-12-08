@@ -758,7 +758,7 @@ final class Layout
             . '<a href="/p/support">Support</a><a href="/members/report">Report content</a></nav>'
             . '<span>Powered by Adult Core · Self-hosted Lite / Pro</span></div></footer></div>'
             .($editorMarkup??'')
-            .($editorMarkup!==null?'<script defer src="/assets/live-page-editor.js"></script>':'')
+            .($editorMarkup!==null?'<script defer src="/assets/live-page-editor.js"></script><script defer src="/assets/live-theme-editor.js"></script>':'')
             .($themeStudioCanvas?'<script defer src="/assets/theme-slot-canvas.js"></script>':'').'</body></html>';
     }
 

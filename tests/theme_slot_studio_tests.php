@@ -210,6 +210,12 @@ $check(str_contains($controller,"'public_use_confirm'")
 $check(str_contains($controller,'$repository->saveWithMutex(')&&str_contains($controller,'$repository->restoreWithMutex(')
     &&str_contains($controller,'$repository->publishWithMutex(')&&str_contains($controller,'$repository->unpublishWithMutex('),
     'optimistic save, history restore and publication controls use the guarded m40 repository API');
+$check(str_contains($controller,"if (\$action==='live-save')")
+    &&str_contains($controller,'ThemeCustomization::decode($json,$themeId,$blueprint)')
+    &&str_contains($controller,'$this->assertCutoutAssignments($lockedPdo,$customization,$blueprint)')
+    &&str_contains($controller,'ThemePublicPresentation::normalizePageId($slug)!==$pageId')
+    &&str_contains($controller,"?edit=1&result=theme-saved"),
+    'front-end theme saves retain canonical decode, cutout-byte verification, optimistic mutex persistence and a closed same-page return');
 $check(str_contains($controller,'ThemeAssetController::serve($asset,$method,true)')
     &&str_contains($controller,'/admin/design/theme-slots/package-asset/'),
     'package previews are fixed-key private responses rather than arbitrary paths');
