@@ -1788,9 +1788,24 @@ try {
             const pageLinks=[...panel?.querySelectorAll('a')||[]].map(link=>link.getAttribute('href'));
             const active=panel?.querySelector('[aria-current="page"]')?.getAttribute('href');
             document.querySelector('[data-live-workspace-tab="layers"]')?.click();
-            return tabs.length===6&&pagesOpen&&pageLinks.includes('/?edit=1')&&active==='/?edit=1'
-                &&document.querySelector('[data-live-workspace-panel="layers"]')?.hidden===false;
-        })()`),'True live editor exposes a working six-panel website workspace and editor-mode page navigation');
+            return tabs.length===8&&pagesOpen&&pageLinks.includes('/?edit=1')&&active==='/?edit=1'
+                &&document.querySelector('[data-live-workspace-panel="layers"]')?.hidden===false
+                &&!!document.querySelector('[data-live-workspace-tab="components"]')
+                &&!!document.querySelector('[data-live-workspace-tab="styles"]');
+        })()`),'True live editor exposes the unified eight-panel website workspace and editor-mode page navigation');
+        check(await evaluate(`(()=>{
+            const before=JSON.parse(document.querySelector('[data-live-layout-json]').value);
+            document.querySelector('[data-live-column="0:0"]')?.click();
+            document.querySelector('[data-live-workspace-tab="components"]')?.click();
+            document.querySelector('[data-live-component="callout"]')?.click();
+            const after=JSON.parse(document.querySelector('[data-live-layout-json]').value);
+            const added=after.rows[0].columns[0].elements.length===before.rows[0].columns[0].elements.length+1
+                &&after.rows[0].columns[0].elements.at(-1).type==='callout'
+                &&!!document.querySelector('[data-live-node="0:0:'+before.rows[0].columns[0].elements.length+'"]');
+            document.querySelector('[data-live-undo]')?.click();
+            document.querySelector('[data-live-workspace-tab="layers"]')?.click();
+            return added&&JSON.parse(document.querySelector('[data-live-layout-json]').value).rows[0].columns[0].elements.length===before.rows[0].columns[0].elements.length;
+        })()`),'Unified live editor adds a native component on the actual canvas and undoes it without leaving the page');
         check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;
@@ -1799,11 +1814,15 @@ try {
             if(!text||text.getAttribute('contenteditable')!=='plaintext-only')return false;
             text.focus();text.textContent=${JSON.stringify(marker+' — live edited')};
             text.dispatchEvent(new Event('input',{bubbles:true}));
-            return document.querySelector('[data-live-selection-label]')?.textContent.includes('text')===true
+            return document.querySelector('[data-live-selection-label]')?.textContent.startsWith('Text · ')===true
                 &&document.querySelector('[data-live-status]')?.textContent.includes('unsaved')===true;
         })()`),'Select and directly edit the real rendered component in place');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+            await evaluate('document.querySelector(\'[data-live-workspace-tab="components"]\')?.click()');
+            const componentShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+            writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,'adult-core-live-page-editor-components-desktop.png'),Buffer.from(componentShot.data,'base64'));
+            await evaluate('document.querySelector(\'[data-live-workspace-tab="layers"]\')?.click()');
             for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
                 await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
                 if(device==='mobile')await evaluate(`(()=>{

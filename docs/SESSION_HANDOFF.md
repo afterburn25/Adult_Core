@@ -1,3 +1,13 @@
+## Unified live editor structural integration handoff — 2026-12-07
+
+Branch `feat/unified-live-editor-structure` starts from merged `main` commit `2e035a59a9b39182108b89f1a9ab541ea5d14361` (PRs #335/#336). `docs/LIVE_EDITOR_COMPLETION_AUDIT.md` classifies all twenty-two requested areas and names the existing repository authorities that must be integrated rather than replaced.
+
+The first implementation slice expands `LivePageEditor` to eight panels and mounts bounded structural editing on the actual page canvas: section creation/reorder/duplicate/delete, row spacing and backgrounds, column split/merge/reorder/balanced resize, native component add/drag/reorder/duplicate/delete, nested Layers selection, Design Image selection and bounded text/button/image property edits. It mutates the same `VisualLayout` document posted through `/admin/design?live=1`; `DesignController`, CSRF, optimistic revisions, server validation, private asset custody and separate publication remain authoritative. It does not claim that cutouts, theme backgrounds, all component properties, globals, page CRUD, templates or recovery/history are integrated yet.
+
+Local evidence: `php tests/design_tests.php` passes 352 checks with `ext-fileinfo`; `node tests/live_page_editor_browser.mjs` passes desktop/mobile Chromium against Edge; the pre-existing visual-layout browser passes desktop/tablet/mobile when `CHROMIUM_BIN` points to Edge; PHP/Node lint and diff checks pass. The full `tests/run.php` remains unavailable on this Windows host because its symlink negative fixture requires privileges. Next: run installed MySQL/MariaDB plus Gate 8 Chromium, inspect the new Components/desktop/mobile screenshots, qualify exact-head GitHub Actions, review and merge. Preserve untracked `build/`. All commercial gates remain open.
+
+---
+
 ## True live editor workspace handoff — 2026-12-07
 
 Branch `feat/live-editor-workspace` starts from merged `main` commit `1fb92230c906a0c5333357bb4164f834d5b87310` (PR #335). It adds six accessible left-workspace panels to `LivePageEditor`: Pages, Sections, Layers, Images, Themes and Templates. `PublicSite` supplies the authenticated page inventory plus only the freshly resolved active theme ID/page identity. Published pages retain `edit=1`; draft pages link to their private CMS record. Image actions link to the existing signed-slot editor and Replace Creator Images wizard, so no duplicate upload, theme, asset, revision or publication authority is introduced.

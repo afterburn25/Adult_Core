@@ -1,0 +1,59 @@
+import {copyFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const directory=mkdtempSync(join(tmpdir(),'adult-core-live-editor-'));
+try{
+    copyFileSync(fileURLToPath(new URL('../public/assets/live-page-editor.js',import.meta.url)),join(directory,'editor.js'));
+    copyFileSync(fileURLToPath(new URL('../public/assets/visual-widgets.js',import.meta.url)),join(directory,'widgets.js'));
+    copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
+    const layout={version:1,rows:[{columns:[{width:6,elements:[{type:'text',text:'Live heading',size:40,align:'left',font:'serif',color:'gold',weight:'bold',tablet_size:32,phone_size:24,typography:{line_height:140,letter_spacing:-1,style:'italic',transform:'none',decoration:'none'}}]},{width:6,elements:[]}],gap:16,padding:16,background:'ink',tablet_gap:12,phone_gap:8,effects:{entrance:'fade',duration:400,delay:100,shadow:'soft',hover:'none'}}]};
+    const componentTypes=['text','image','button','gallery','divider','spacer','tabs','carousel','member_links','benefits','accordion','callout','container'];
+    const tabs=['pages','components','sections','layers','images','themes','templates','styles'];
+    const tabMarkup=tabs.map(name=>`<button type="button" data-live-workspace-tab="${name}">${name}</button>`).join('');
+    const panels=tabs.map(name=>name==='components'
+        ?`<section data-live-workspace-panel="components" hidden>${componentTypes.map(type=>`<button type="button" draggable="true" data-live-component="${type}">${type}</button>`).join('')}</section>`
+        :name==='sections'?`<section data-live-workspace-panel="sections" hidden><button type="button" data-live-add-columns="2">two columns</button><div data-live-section-list></div></section>`
+        :name==='layers'?`<section data-live-workspace-panel="layers"><nav data-live-layer-tree></nav></section>`
+        :name==='images'?`<section data-live-workspace-panel="images" hidden><select data-live-asset-picker><option value="42">Image 42</option></select></section>`
+        :`<section data-live-workspace-panel="${name}" hidden></section>`).join('');
+    writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body class="live-page-editor-active"><div class="site-frame"><main class="frontend-edit-main"><section class="structured-layout site-container live-editable-layout" data-live-layout-canvas></section></main></div>
+<div data-live-page-editor><header class="live-editor-toolbar"><button type="button" data-live-mobile-panel="layers">Layers</button><button type="button" data-live-mobile-panel="inspector">Properties</button><button type="button" data-live-device="desktop">Desktop</button><button type="button" data-live-device="phone">Mobile</button><button type="button" data-live-undo>Undo</button><button type="button" data-live-redo>Redo</button><button type="button" data-live-preview>Preview</button></header>
+<aside class="live-editor-layers">${tabMarkup}${panels}</aside><aside class="live-editor-inspector"><span data-live-selection-label></span><div data-live-empty></div><div data-live-structure-fields hidden></div><div data-live-fields hidden>
+<label>Text<textarea data-live-field="text"></textarea></label><label>Label<input data-live-field="label"></label><label>Target<select data-live-field="target"><option value="/join">Join</option></select></label><label>Alt<input data-live-field="alt"></label><label>Align<select data-live-field="align"><option>left</option><option>center</option><option>right</option></select></label><label>Size<input data-live-field="size"></label><label>Width<input data-live-field="width"></label></div></aside>
+<form id="live-editor-save"><textarea data-live-layout-json>${JSON.stringify(layout)}</textarea></form><form id="live-editor-publish"></form><output data-live-status></output></div><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="assertions.js"></script></body></html>`);
+    writeFileSync(join(directory,'assertions.js'),`(()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);};const doc=()=>JSON.parse(q('[data-live-layout-json]').value);const clickText=(scope,text)=>{const item=[...scope.querySelectorAll('button')].find(button=>button.textContent===text);if(!item)throw Error('Missing button '+text);item.click();};try{
+check(q('[data-live-layout-canvas] [data-live-row="0"]'),'actual canvas rendered');
+check(q('[data-live-row="0"].vl-tablet_gap-12.vl-phone_gap-8.vl-entrance-fade.vl-shadow-soft')&&q('.structured-text.vl-family-serif.vl-color-gold.vl-weight-bold.vl-tablet_size-32.vl-phone_size-24.vl-tracking-n1'),'existing responsive and typography presentation survives client projection');
+check(qa('[data-live-layer-tree] [data-live-node]').length===0&&q('[data-live-layer-tree]').textContent.includes('Live heading'),'layer tree mirrors rendered text');
+q('[data-live-workspace-tab="components"]').click();q('[data-live-component="button"]').click();
+check(doc().rows[0].columns[0].elements[1].type==='button','component click adds to real selected/default column');
+check(qa('[data-live-layout-canvas] [data-live-node]').length===2,'component addition re-renders actual canvas');
+q('[data-live-workspace-tab="sections"]').click();q('[data-live-add-columns="2"]').click();
+check(doc().rows.length===2&&doc().rows[1].columns.length===2,'section creation');
+q('[data-live-column="1:0"]').click();clickText(q('[data-live-structure-fields]'),'Split');
+check(doc().rows[1].columns.length===3&&doc().rows[1].columns.reduce((sum,column)=>sum+column.width,0)===12,'column split preserves grid total');
+q('[data-live-node="0:0:0"]').click();clickText(q('[data-live-structure-fields]'),'Duplicate');
+check(doc().rows[0].columns[0].elements.length===3&&qa('[data-live-layer-tree] button').some(button=>button.textContent.includes('Live heading')),'duplicate updates model and layers');
+q('[data-live-undo]').click();check(doc().rows[0].columns[0].elements.length===2,'structural undo');
+const input=q('[data-live-field="label"]');q('[data-live-node="0:0:1"]').click();input.focus();input.value='Join the club';input.dispatchEvent(new Event('input',{bubbles:true}));
+check(doc().rows[0].columns[0].elements[1].label==='Join the club'&&q('[data-live-node="0:0:1"]').textContent.includes('Join the club'),'inspector updates actual canvas');
+q('[data-live-node="0:0:0"] .structured-text').focus();
+check(q('[data-live-selection-label]').textContent.startsWith('Text · 0:0:0'),'direct text focus selects the rendered widget in the properties panel');
+const transfer=new DataTransfer();q('[data-live-component="callout"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));q('[data-live-column="1:1"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
+check(doc().rows[1].columns[1].elements[0].type==='callout','palette drag drop');
+q('#live-editor-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));check(q('[data-live-layout-json]').value.includes('Join the club'),'save form receives current private document');
+q('#result').textContent='LIVE_EDITOR_BROWSER_PASS';}catch(error){q('#result').textContent='LIVE_EDITOR_BROWSER_FAIL: '+error.message;}})();`);
+    const binary=process.env.CHROMIUM_BIN||(process.platform==='win32'?'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe':'chromium');
+    for(const [device,size] of [['desktop','1440,1000'],['mobile','390,844']]){
+        const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--window-size='+size,'--virtual-time-budget=12000','--user-data-dir='+join(directory,'profile-'+device),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
+        if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">LIVE_EDITOR_BROWSER_PASS</output>')){
+            console.error(run.error||run.stderr||'Browser failed at '+device);
+            console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');
+            process.exitCode=1;break;
+        }
+    }
+    if(!process.exitCode)console.log('Live page editor desktop/mobile Chromium interaction smoke passed.');
+}finally{rmSync(directory,{recursive:true,force:true});}
