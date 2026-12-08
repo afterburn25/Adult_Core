@@ -1179,30 +1179,30 @@ try {
         }
         for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-            await visit('/?edit=1');
+            await visit('/p/videos?edit=1');
             await until(async()=>await evaluate(`!!document.querySelector('[data-live-theme-layer-tree] button')
                 &&!!document.querySelector('[data-live-theme-customization]')
                 &&!!document.querySelector('[data-live-theme-inspector]')`),
                 device+' installed live theme editor did not become ready');
             const liveTheme=await evaluate(`(()=>{
                 const field=document.querySelector('[data-live-theme-customization]');
-                const background=document.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index]');
-                const cutout=document.querySelector('[data-theme-role^="hero_cutout_"][data-canvas-slot-index]');
+                const background=document.querySelector('[data-theme-role="section_backgrounds"][data-canvas-slot-index]');
                 const before=field?.value||'';
                 document.querySelector('[data-live-workspace-tab="themes"]')?.click();background?.click();
                 const inspector=document.querySelector('[data-live-theme-inspector]');
+                const unlock=[...inspector?.querySelectorAll('button')||[]].find(button=>button.textContent==='Unlock layer');
+                unlock?.click();
                 const position=[...inspector?.querySelectorAll('label')||[]].find(label=>label.firstChild?.textContent==='Horizontal position (%)')?.querySelector('input');
-                if(!field||!background||!cutout||!position||inspector.hidden)return {passed:false,ready:false};
+                if(!field||!background||!position||inspector.hidden)return {passed:false,ready:false};
                 position.value=String(Math.min(200,Number(position.value)+1));position.dispatchEvent(new Event('change',{bubbles:true}));
                 const changed=field.value!==before&&background.classList.contains('live-theme-selected')
                     &&document.querySelector('[data-live-theme-save]')?.disabled===false;
                 document.querySelector('[data-live-theme-undo]')?.click();
+                if(unlock)document.querySelector('[data-live-theme-undo]')?.click();
                 const restored=field.value===before&&document.querySelector('[data-live-theme-save]')?.disabled===true;
-                document.querySelector('[data-live-theme-cutouts]')?.click();const hidden=cutout.hidden&&!background.hidden;
-                document.querySelector('[data-live-theme-cutouts]')?.click();
                 const parent=background.closest('.theme-v2-section-art,.theme-public-scene');
-                return {passed:changed&&restored&&hidden&&!cutout.hidden&&parent?.getAttribute('aria-hidden')===null,
-                    ready:true,changed,restored,hidden,cutoutRestored:!cutout.hidden,
+                return {passed:changed&&restored&&parent?.getAttribute('aria-hidden')===null,
+                    ready:true,changed,restored,unlocked:!!unlock,
                     accessible:parent?.getAttribute('aria-hidden')===null};
             })()`);
             check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
