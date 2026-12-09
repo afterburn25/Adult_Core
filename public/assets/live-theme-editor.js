@@ -154,20 +154,26 @@
   }
 
   function renderLayers() {
-    layerTree.replaceChildren(); const list = document.createElement('ol');
-    [...references].sort((a, b) => {
+    const trees = [layerTree, editor.querySelector('[data-live-theme-unified-layer-tree]')].filter(Boolean);
+    const sorted = [...references].sort((a, b) => {
       const left = effective(a)?.responsive?.[device]?.layer ?? 0, right = effective(b)?.responsive?.[device]?.layer ?? 0;
       return right - left;
-    }).forEach(ref => {
-      const item = document.createElement('li'), button = action('', () => selectTheme(ref, true));
-      const thumb = document.createElement('img'); thumb.src = ref.node.currentSrc || ref.node.src; thumb.alt = '';
-      const copy = document.createElement('span'); copy.textContent = label(ref.role);
-      const detail = document.createElement('small'); const current = effective(ref)?.responsive?.[device];
-      detail.textContent = `${ref.type === 'creator_cutout' ? 'Creator cutout' : 'Background'} · layer ${current?.layer ?? 0}${current?.visible === false ? ' · hidden' : ''}`;
-      button.append(thumb, copy, detail); button.classList.toggle('is-selected', selected && keyFor(selected) === keyFor(ref));
-      item.append(button); list.append(item);
     });
-    layerTree.append(list);
+    for (const tree of trees) {
+      tree.replaceChildren(); const list = document.createElement('ol');
+      sorted.forEach(ref => {
+        const item = document.createElement('li'), button = action('', () => selectTheme(ref, true));
+        const thumb = document.createElement('img'); thumb.src = ref.node.currentSrc || ref.node.src; thumb.alt = '';
+        const copy = document.createElement('span'); copy.textContent = label(ref.role);
+        const detail = document.createElement('small'); const current = effective(ref)?.responsive?.[device];
+        detail.textContent = `${ref.type === 'creator_cutout' ? 'Creator cutout' : 'Background'} · layer ${current?.layer ?? 0}${current?.visible === false ? ' · hidden' : ''}${rawFor(ref)?.editor?.locked === true ? ' · locked' : ''}`;
+        const active = !!selected && keyFor(selected) === keyFor(ref);
+        button.append(thumb, copy, detail); button.classList.toggle('is-selected', active);
+        button.setAttribute('aria-pressed', String(active));
+        item.append(button); list.append(item);
+      });
+      tree.append(list);
+    }
   }
 
   function renderInspector() {
