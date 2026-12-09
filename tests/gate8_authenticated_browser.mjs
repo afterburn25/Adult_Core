@@ -65,6 +65,33 @@ try {
         if(result.exceptionDetails)throw Error('Page inspection failed');
         return result.result.value;
     }
+    async function waitForLiveThemeDrawer(panel){
+        // Fixed-position drawers align to the layout viewport, which can exclude a vertical scrollbar.
+        let geometry;
+        const label='Installed theme editor settles the mobile '+panel+' drawer before evidence capture';
+        try{
+            await until(async()=>{
+                geometry=await evaluate(`(()=>{
+                    const rect=selector=>{
+                        const node=document.querySelector(selector);
+                        if(!node)return null;
+                        const {left,right,top,bottom,width}=node.getBoundingClientRect();
+                        return {left,right,top,bottom,width};
+                    };
+                    return {viewport:document.documentElement.clientWidth,innerWidth,
+                        mobile:matchMedia('(max-width: 760px)').matches,
+                        layers:rect('.live-editor-layers'),inspector:rect('.live-editor-inspector'),
+                        toolbar:rect('.live-editor-toolbar')};
+                })()`);
+                const {viewport,mobile,layers,inspector,toolbar}=geometry;
+                if(!mobile||!layers||!inspector||!toolbar||layers.width<=200||inspector.width<=200)return false;
+                return panel==='layers'
+                    ? Math.abs(layers.left)<=1&&layers.right<=viewport+1&&inspector.left>=viewport-1&&layers.top>=toolbar.bottom-1
+                    : layers.right<=1&&inspector.left>=-1&&Math.abs(inspector.right-viewport)<=1&&inspector.top>=toolbar.bottom-1;
+            },label,50);
+        }catch(error){throw Error(label+' '+JSON.stringify(geometry),{cause:error});}
+        check(true,label);
+    }
     async function waitForThemeArtwork(label,attempts=300){
         const count=await evaluate('document.querySelectorAll(".theme-public-layer").length');
         if(count<1)throw Error(label+': no theme artwork');
@@ -1206,6 +1233,11 @@ try {
                     accessible:parent?.getAttribute('aria-hidden')===null};
             })()`);
             check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
+            if(device==='mobile')check(await evaluate(`(()=>{
+                return document.body.classList.contains('live-editor-mobile-inspector')
+                    &&!document.body.classList.contains('live-editor-mobile-layers')
+                    &&document.querySelector('[data-live-mobile-panel="inspector"]')?.getAttribute('aria-pressed')==='true';
+            })()`),'Selecting real theme artwork opens the mobile Properties drawer');
             if(process.env.AC_BROWSER_ARTIFACT_DIR){
                 mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
                 if(device==='mobile'){
@@ -1214,12 +1246,7 @@ try {
                         return document.body.classList.contains('live-editor-mobile-layers')
                             &&!document.body.classList.contains('live-editor-mobile-inspector');
                     })()`),'Installed theme editor opens only the mobile Layers drawer');
-                    await new Promise(resolve=>setTimeout(resolve,300));
-                    check(await evaluate(`(()=>{
-                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
-                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
-                        return layers.left>=-1&&layers.right>200&&inspector.left>=innerWidth-1;
-                    })()`),'Installed theme editor settles the mobile Layers drawer before evidence capture');
+                    await waitForLiveThemeDrawer('layers');
                 }
                 const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
@@ -1230,12 +1257,7 @@ try {
                         return document.body.classList.contains('live-editor-mobile-inspector')
                             &&!document.body.classList.contains('live-editor-mobile-layers');
                     })()`),'Installed theme editor opens only the mobile Properties drawer');
-                    await new Promise(resolve=>setTimeout(resolve,300));
-                    check(await evaluate(`(()=>{
-                        const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
-                        const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
-                        return layers.right<=1&&inspector.left<innerWidth-200&&inspector.right<=innerWidth+1;
-                    })()`),'Installed theme editor settles the mobile Properties drawer before evidence capture');
+                    await waitForLiveThemeDrawer('inspector');
                 }
                 const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
