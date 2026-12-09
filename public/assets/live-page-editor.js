@@ -579,7 +579,10 @@
     }
   });
   window.addEventListener('resize', syncToolbarHeight);
-  window.addEventListener('adultcore-live-theme-select', () => { selected = null; renderPanels(); });
+  window.addEventListener('adultcore-live-theme-select', () => {
+    selected = null; renderPanels();
+    if (mobileEditor.matches) setMobilePanel('inspector');
+  });
   if (typeof ResizeObserver !== 'undefined' && toolbar) new ResizeObserver(syncToolbarHeight).observe(toolbar);
   if (typeof mobileEditor.addEventListener === 'function') mobileEditor.addEventListener('change', () => { setMobilePanel(null); syncToolbarHeight(); });
   document.getElementById('live-editor-save')?.addEventListener('submit', () => { jsonField.value = snapshot(); dirty = false; });
