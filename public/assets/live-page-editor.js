@@ -551,17 +551,21 @@
     const root = el('ol');
     const addWidgets = (list, owner, row, column, indexes = []) => owner.elements.forEach((item, index) => {
       const current = [...indexes, index], entry = el('li');
-      const choose = button('', () => select({ kind: 'widget', path: pathFor(row, column, current) }, true));
+      const path = pathFor(row, column, current);
+      const choose = button('', () => select({ kind: 'widget', path }, true));
+      choose.setAttribute('aria-pressed', String(selected?.kind === 'widget' && selected.path === path));
       choose.append(el('span', widgetLabel(item)), el('small', item.type)); entry.append(choose);
       if (item.type === 'container' && item.elements.length) { const branch = el('ol'); addWidgets(branch, item, row, column, current); entry.append(branch); }
       list.append(entry);
     });
     documentState.rows.forEach((row, rowIndex) => {
       const rowEntry = el('li'), rowButton = button('', () => select({ kind: 'row', row: rowIndex }, true));
+      rowButton.setAttribute('aria-pressed', String(selected?.kind === 'row' && selected.row === rowIndex));
       rowButton.append(el('span', `Section ${rowIndex + 1}`), el('small', `${row.columns.length} columns`)); rowEntry.append(rowButton);
       const columns = el('ol');
       row.columns.forEach((column, columnIndex) => {
         const columnEntry = el('li'), columnButton = button('', () => select({ kind: 'column', row: rowIndex, column: columnIndex }, true));
+        columnButton.setAttribute('aria-pressed', String(selected?.kind === 'column' && selected.row === rowIndex && selected.column === columnIndex));
         columnButton.append(el('span', `Column ${columnIndex + 1}`), el('small', `${column.width}/12`)); columnEntry.append(columnButton);
         if (column.elements.length) { const widgets = el('ol'); addWidgets(widgets, column, rowIndex, columnIndex); columnEntry.append(widgets); }
         columns.append(columnEntry);
@@ -626,7 +630,9 @@
   });
   window.addEventListener('resize', syncToolbarHeight);
   window.addEventListener('adultcore-live-theme-select', () => {
-    selected = null; renderPanels();
+    selected = null;
+    canvas.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
+    renderPanels();
     if (mobileEditor.matches) setMobilePanel('inspector');
   });
   if (typeof ResizeObserver !== 'undefined' && toolbar) new ResizeObserver(syncToolbarHeight).observe(toolbar);
