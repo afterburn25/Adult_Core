@@ -42,6 +42,11 @@ const input=q('[data-live-field="label"]');q('[data-live-node="0:0:1"]').click()
 check(doc().rows[0].columns[0].elements[1].label==='Join the club'&&q('[data-live-node="0:0:1"]').textContent.includes('Join the club'),'inspector updates actual canvas');
 q('[data-live-node="0:0:0"] .structured-text').focus();
 check(q('[data-live-selection-label]').textContent.startsWith('Text · 0:0:0'),'direct text focus selects the rendered widget in the properties panel');
+check(q('[data-live-layer-tree] button[aria-pressed="true"]')?.textContent.includes('Live heading'),'canvas selection highlights the corresponding structural layer');
+window.dispatchEvent(new CustomEvent('adultcore-live-theme-select'));
+check(!q('[data-live-layer-tree] button[aria-pressed="true"]')&&!q('[data-live-layout-canvas] .live-editor-selected'),'switching to theme selection clears the structural selection and canvas outline');
+const layerButton=qa('[data-live-layer-tree] button').find(button=>button.textContent.includes('Live heading'));
+layerButton.click();check(q('[data-live-node="0:0:0"]').classList.contains('live-editor-selected')&&q('[data-live-layer-tree] button[aria-pressed="true"]')?.textContent.includes('Live heading'),'structural layer selection highlights the matching rendered canvas node');
 const transfer=new DataTransfer();q('[data-live-component="callout"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));q('[data-live-column="1:1"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
 check(doc().rows[1].columns[1].elements[0].type==='callout','palette drag drop');
 q('[data-live-workspace-tab="images"]').click();
