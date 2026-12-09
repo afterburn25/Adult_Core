@@ -150,9 +150,12 @@ final class LivePageEditor
             .'<button type="button" data-live-add-columns="2">+ Two columns</button>'
             .'<button type="button" data-live-add-columns="3">+ Three columns</button></div>'
             .'<div data-live-section-list>'.$sections.'</div></section>';
+        $themeEditor=is_array($workspace['theme_editor']??null);
         $layersPanel='<section role="tabpanel" id="live-editor-panel-layers" aria-labelledby="live-editor-tab-layers" data-live-workspace-panel="layers">'
-            .'<h3>Layers</h3><p>Select and arrange the real rendered sections, columns, and components.</p>'
-            .'<nav class="live-editor-layer-tree" aria-label="Editable layout layers" data-live-layer-tree>'.self::layers($layout).'</nav></section>';
+            .'<h3>Layers</h3><p>Select the real rendered layout components and theme artwork. Each group retains its own private draft.</p>'
+            .'<h4>Page structure</h4><nav class="live-editor-layer-tree" aria-label="Editable layout layers" data-live-layer-tree>'.self::layers($layout).'</nav>'
+            .($themeEditor?'<h4>Theme artwork</h4><nav class="live-editor-theme-layer-tree" aria-label="Editable theme artwork in Layers" data-live-theme-unified-layer-tree></nav>':'')
+            .'</section>';
 
         $themeId=is_string($workspace['theme_id']??null)&&(preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$workspace['theme_id'])===1)
             ?$workspace['theme_id']:null;
@@ -187,7 +190,6 @@ final class LivePageEditor
             .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Upload or manage Design Images</a></div>';
         $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
             .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
-        $themeEditor=is_array($workspace['theme_editor']??null);
         $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Theme artwork</h3>'
             .($themeEditor
                 ?'<p>Select an environment or creator layer on the real page. Changes save to the existing private theme draft.</p>'
