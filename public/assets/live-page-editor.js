@@ -53,6 +53,52 @@
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   };
 
+  function setupAssetLibrary() {
+    const search = editor.querySelector('[data-live-asset-search]');
+    const format = editor.querySelector('[data-live-asset-format]');
+    const results = editor.querySelector('[data-live-asset-results]');
+    const preview = editor.querySelector('[data-live-asset-preview]');
+    if (!assetPicker || !search || !format || !results || !preview) return;
+    const placeholder = [...assetPicker.options].find(option => option.value === '');
+    const inventory = [...assetPicker.options].filter(option =>
+      /^[1-9][0-9]*$/.test(option.value) && Number.isSafeInteger(Number(option.value))
+    ).map(option => option.cloneNode(true));
+    const updatePreview = () => {
+      const id = selectedAsset();
+      if (!id || !inventory.some(option => Number(option.value) === id)) {
+        preview.hidden = true;
+        preview.removeAttribute('src');
+        return;
+      }
+      preview.src = '/admin/design/asset/' + id;
+      preview.hidden = false;
+    };
+    const refresh = () => {
+      const chosen = assetPicker.value;
+      const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matches = inventory.filter(option =>
+        (!format.value || option.dataset.liveAssetMime === format.value)
+        && terms.every(term => option.textContent.toLowerCase().includes(term))
+      );
+      const retained = inventory.find(option => option.value === chosen && !matches.includes(option));
+      assetPicker.replaceChildren(placeholder ? placeholder.cloneNode(true) : new Option('Choose an uploaded design image', ''));
+      if (retained) {
+        const option = retained.cloneNode(true);
+        option.textContent += ' · selected (outside filter)';
+        assetPicker.append(option);
+      }
+      for (const option of matches) assetPicker.append(option.cloneNode(true));
+      assetPicker.value = inventory.some(option => option.value === chosen) ? chosen : '';
+      results.textContent = matches.length + ' of ' + inventory.length + ' available images'
+        + (retained ? ' · current selection retained.' : '.');
+      updatePreview();
+    };
+    search.addEventListener('input', refresh);
+    format.addEventListener('change', refresh);
+    assetPicker.addEventListener('change', refresh);
+    refresh();
+  }
+
   function el(tag, text = null, className = '') {
     const node = document.createElement(tag);
     if (text !== null) node.textContent = text;
@@ -592,5 +638,6 @@
   const result = new URLSearchParams(location.search).get('result');
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
+  setupAssetLibrary();
   activateWorkspace('layers'); syncToolbarHeight(); updateHistory(); render();
 })();
