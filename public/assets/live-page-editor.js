@@ -60,12 +60,42 @@
     const preview = editor.querySelector('[data-live-asset-preview]');
     if (!assetPicker || !search || !format || !results || !preview) return;
     const placeholder = [...assetPicker.options].find(option => option.value === '');
-    const inventory = [...assetPicker.options].filter(option =>
+    let inventory = [...assetPicker.options].filter(option =>
       /^[1-9][0-9]*$/.test(option.value) && Number.isSafeInteger(Number(option.value))
     ).map(option => option.cloneNode(true));
+    let pinned = null;
+    const pagination = editor.querySelector('[data-live-media-pagination]');
+    const pageControls = pagination?.querySelector('[data-live-media-page-controls]');
+    const newer = pagination?.querySelector('[data-live-media-newer]');
+    const older = pagination?.querySelector('[data-live-media-older]');
+    const pageStatus = pagination?.querySelector('[data-live-media-page-status]');
+    const safeId = value => Number.isSafeInteger(value) && value > 0;
+    let nextBefore = Number(pagination?.dataset.liveMediaNextBefore) || null;
+    let currentBefore = null, loadingPage = false, uploading = false;
+    const previousPages = [];
+    const knownOption = value => inventory.find(option => option.value === value)
+      || (pinned?.value === value ? pinned : null);
+    const assetOption = asset => {
+      if (!asset || !safeId(asset.id) || !['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
+        || !Number.isSafeInteger(asset.byte_size) || asset.byte_size < 32 || asset.byte_size > 5 * 1024 * 1024
+        || typeof asset.public_ok !== 'boolean') throw new Error('Invalid asset metadata');
+      const value = String(asset.id);
+      const option = new Option('Image #' + value + ' · ' + asset.mime.slice(6) + ' · '
+        + (asset.byte_size / 1024).toFixed(1) + ' KiB · ' + (asset.public_ok ? 'Public-safe' : 'Private'), value);
+      option.dataset.liveAssetMime = asset.mime;
+      option.dataset.liveAssetPublic = asset.public_ok ? 'yes' : 'no';
+      return option;
+    };
+    const updatePageControls = message => {
+      if (!pageControls || !newer || !older || !pageStatus) return;
+      pageControls.hidden = false;
+      newer.disabled = loadingPage || uploading || previousPages.length === 0;
+      older.disabled = loadingPage || uploading || !safeId(nextBefore);
+      pageStatus.textContent = message || ('Page ' + (previousPages.length + 1) + ' · Search applies to this page.');
+    };
     const updatePreview = () => {
       const id = selectedAsset();
-      if (!id || !inventory.some(option => Number(option.value) === id)) {
+      if (!id || !knownOption(String(id))) {
         preview.hidden = true;
         preview.removeAttribute('src');
         return;
@@ -73,14 +103,15 @@
       preview.src = '/admin/design/asset/' + id;
       preview.hidden = false;
     };
-    const refresh = () => {
-      const chosen = assetPicker.value;
+    const refresh = (preferred = assetPicker.value) => {
+      const chosen = typeof preferred === 'string' ? preferred : assetPicker.value;
+      pinned = knownOption(chosen)?.cloneNode(true) || null;
       const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const matches = inventory.filter(option =>
         (!format.value || option.dataset.liveAssetMime === format.value)
         && terms.every(term => option.textContent.toLowerCase().includes(term))
       );
-      const retained = inventory.find(option => option.value === chosen && !matches.includes(option));
+      const retained = pinned && !matches.some(option => option.value === pinned.value) ? pinned : null;
       assetPicker.replaceChildren(placeholder ? placeholder.cloneNode(true) : new Option('Choose an uploaded design image', ''));
       if (retained) {
         const option = retained.cloneNode(true);
@@ -88,7 +119,7 @@
         assetPicker.append(option);
       }
       for (const option of matches) assetPicker.append(option.cloneNode(true));
-      assetPicker.value = inventory.some(option => option.value === chosen) ? chosen : '';
+      assetPicker.value = knownOption(chosen) ? chosen : '';
       results.textContent = matches.length + ' of ' + inventory.length + ' available images'
         + (retained ? ' · current selection retained.' : '.');
       updatePreview();
@@ -97,6 +128,53 @@
     format.addEventListener('change', refresh);
     assetPicker.addEventListener('change', refresh);
     refresh();
+    if (pagination && pageControls && newer && older && pageStatus && typeof fetch === 'function') {
+      const loadPage = async direction => {
+        if (loadingPage || uploading) return;
+        const goingOlder = direction === 'older';
+        if (goingOlder ? !safeId(nextBefore) : previousPages.length === 0) return;
+        const target = goingOlder ? nextBefore : previousPages.at(-1);
+        loadingPage = true;
+        updatePageControls('Loading image page…');
+        try {
+          const response = await fetch('/admin/design/assets' + (target === null ? '' : '?before=' + target), {
+            credentials: 'same-origin', redirect: 'error', headers: { Accept: 'application/json' }
+          });
+          if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Image page rejected');
+          const page = await response.json();
+          if (!Array.isArray(page.assets) || page.assets.length > 50) throw new Error('Invalid page');
+          const options = page.assets.map(assetOption);
+          const ids = options.map(option => Number(option.value));
+          if (ids.some((id, index) => (target !== null && id >= target) || (index > 0 && id >= ids[index - 1]))
+            || (page.next_before !== null && (!safeId(page.next_before) || ids.length !== 50 || page.next_before !== ids.at(-1)))) {
+            throw new Error('Invalid image cursor');
+          }
+          if (goingOlder && !options.length) {
+            nextBefore = null;
+            updatePageControls('No older images remain.');
+            return;
+          }
+          const chosen = assetPicker.value;
+          pinned = knownOption(chosen)?.cloneNode(true) || null;
+          if (goingOlder) previousPages.push(currentBefore);
+          else previousPages.pop();
+          currentBefore = target;
+          nextBefore = page.next_before;
+          inventory = options;
+          refresh(chosen);
+          updatePageControls();
+        } catch (_) {
+          updatePageControls('Could not load image page. Your selection and drafts are unchanged.');
+        } finally {
+          loadingPage = false;
+          newer.disabled = uploading || previousPages.length === 0;
+          older.disabled = uploading || !safeId(nextBefore);
+        }
+      };
+      newer.addEventListener('click', () => loadPage('newer'));
+      older.addEventListener('click', () => loadPage('older'));
+      updatePageControls();
+    }
 
     const upload = editor.querySelector('[data-live-image-upload]');
     const uploadStatus = upload?.querySelector('[data-live-upload-status]');
@@ -104,10 +182,9 @@
     const uploadButton = upload?.querySelector('button[type="submit"]');
     if (!upload || !uploadStatus || !uploadFile || !uploadButton || typeof fetch !== 'function') return;
     upload.hidden = false;
-    let uploading = false;
     upload.addEventListener('submit', async event => {
       event.preventDefault();
-      if (uploading) return;
+      if (uploading || loadingPage) return;
       const file = uploadFile.files?.[0];
       if (!file || file.size < 1 || file.size > 5 * 1024 * 1024) {
         uploadStatus.textContent = 'Choose one image no larger than 5 MB.';
@@ -116,6 +193,7 @@
       const data = new FormData(upload);
       uploading = true;
       uploadButton.disabled = true;
+      updatePageControls();
       uploadStatus.textContent = 'Uploading image…';
       try {
         const response = await fetch('/admin/design/upload?live=1', {
@@ -126,24 +204,21 @@
           throw new Error('Upload rejected');
         }
         const { asset } = await response.json();
-        if (!asset || !Number.isSafeInteger(asset.id) || asset.id < 1
-          || !['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
-          || !Number.isSafeInteger(asset.byte_size) || asset.byte_size < 1 || asset.byte_size > 5 * 1024 * 1024
-          || typeof asset.public_ok !== 'boolean') throw new Error('Invalid upload receipt');
-        const value = String(asset.id);
-        const option = new Option('Image #' + value + ' · ' + asset.mime.slice(6) + ' · '
-          + (asset.byte_size / 1024).toFixed(1) + ' KiB · ' + (asset.public_ok ? 'Public-safe' : 'Private'), value);
-        option.dataset.liveAssetMime = asset.mime;
-        option.dataset.liveAssetPublic = asset.public_ok ? 'yes' : 'no';
-        const existing = inventory.findIndex(item => item.value === value);
-        if (existing >= 0) inventory.splice(existing, 1);
-        inventory.unshift(option);
-        if (inventory.length > 50) inventory.length = 50;
+        const option = assetOption(asset);
+        const value = option.value;
+        if (currentBefore === null) {
+          const existing = inventory.findIndex(item => item.value === value);
+          if (existing >= 0) inventory.splice(existing, 1);
+          inventory.unshift(option);
+          if (inventory.length > 50) {
+            inventory.length = 50;
+            nextBefore = Number(inventory.at(-1).value);
+          }
+        }
+        pinned = option;
         search.value = '';
         format.value = '';
-        refresh();
-        assetPicker.value = value;
-        refresh();
+        refresh(value);
         upload.reset();
         window.dispatchEvent(new CustomEvent('adultcore-live-design-image-uploaded', { detail: asset }));
         uploadStatus.textContent = 'Image uploaded and selected. Your page and theme drafts are unchanged.';
@@ -152,6 +227,7 @@
       } finally {
         uploading = false;
         uploadButton.disabled = false;
+        updatePageControls();
       }
     });
   }
