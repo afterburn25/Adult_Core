@@ -1233,6 +1233,23 @@ try {
                     accessible:parent?.getAttribute('aria-hidden')===null};
             })()`);
             check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
+            const handleEvidence=await evaluate(`(()=>{
+                const handles=[...document.querySelectorAll('.live-theme-handle')];
+                const shown=handles.filter(handle=>getComputedStyle(handle).display!=='none');
+                const toolbar=document.querySelector('.live-editor-toolbar').getBoundingClientRect();
+                const layers=document.querySelector('.live-editor-layers').getBoundingClientRect();
+                const inspector=document.querySelector('.live-editor-inspector').getBoundingClientRect();
+                const left=Math.max(0,layers.width?layers.right:0);
+                const right=Math.min(document.documentElement.clientWidth,inspector.width?inspector.left:document.documentElement.clientWidth);
+                return {count:handles.length,visible:shown.length,within:shown.every(handle=>{
+                    const rect=handle.getBoundingClientRect();
+                    return rect.left>=left-1&&rect.right<=right+1&&rect.top>=toolbar.bottom-1
+                        &&rect.bottom<=document.documentElement.clientHeight+1;
+                })};
+            })()`);
+            check(handleEvidence.count===2&&handleEvidence.within
+                &&(!(liveTheme.unlocked||device==='mobile')||handleEvidence.visible===0),
+                device+' installed artwork handles remain outside editor chrome and hidden when locked or obstructed '+JSON.stringify(handleEvidence));
             if(device==='mobile')check(await evaluate(`(()=>{
                 return document.body.classList.contains('live-editor-mobile-inspector')
                     &&!document.body.classList.contains('live-editor-mobile-layers')
@@ -1247,6 +1264,9 @@ try {
                             &&!document.body.classList.contains('live-editor-mobile-inspector');
                     })()`),'Installed theme editor opens only the mobile Layers drawer');
                     await waitForLiveThemeDrawer('layers');
+                    check(await evaluate(`[...document.querySelectorAll('.live-theme-handle')].length===2
+                        &&[...document.querySelectorAll('.live-theme-handle')].every(handle=>getComputedStyle(handle).display==='none')`),
+                        'Open mobile drawer suppresses canvas manipulation handles');
                 }
                 const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
@@ -1258,6 +1278,9 @@ try {
                             &&!document.body.classList.contains('live-editor-mobile-layers');
                     })()`),'Installed theme editor opens only the mobile Properties drawer');
                     await waitForLiveThemeDrawer('inspector');
+                    check(await evaluate(`[...document.querySelectorAll('.live-theme-handle')].length===2
+                        &&[...document.querySelectorAll('.live-theme-handle')].every(handle=>getComputedStyle(handle).display==='none')`),
+                        'Open mobile drawer suppresses canvas manipulation handles');
                 }
                 const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
                 writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
