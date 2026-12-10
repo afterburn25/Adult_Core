@@ -35,7 +35,7 @@ final class LivePageEditor
         $publishAction=$pageId===null?'layout_publish':'page_layout_publish';
         $publicUrl=$pageId===null?'/':self::publicUrlFromRequest();
         $studioUrl='/admin/design'.($pageId===null?'':'?layout_page='.$pageId).'#visual-layout';
-        $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl);
+        $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl,$csrf);
         $themeForm=self::themeForm($workspace,$csrf);
         $publicationLabel=$published?'Published snapshot exists':'No published layout snapshot';
         $publishDisabled=$revision<1||$layout['rows']===[]?' disabled aria-disabled="true"':'';
@@ -92,7 +92,7 @@ final class LivePageEditor
     }
 
     /** @param array<string,mixed> $layout @param array<string,mixed> $workspace */
-    private static function workspace(array $layout,array $workspace,string $studioUrl):string
+    private static function workspace(array $layout,array $workspace,string $studioUrl,string $csrf):string
     {
         $tabs=['pages'=>'Pages','components'=>'Components','sections'=>'Sections','layers'=>'Layers',
             'images'=>'Images','themes'=>'Themes','templates'=>'Templates','styles'=>'Global styles'];
@@ -187,7 +187,13 @@ final class LivePageEditor
             .'<label class="live-editor-asset-picker">Page image library<select data-live-asset-picker>'.$assetOptions.'</select></label>'
             .'<p data-live-asset-results role="status" aria-live="polite"></p>'
             .'<img class="live-editor-media-preview" data-live-asset-preview alt="Selected private Design Image preview" hidden>'
-            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Upload or manage Design Images</a></div>';
+            .'<form method="post" action="/admin/design/upload?live=1" enctype="multipart/form-data" data-live-image-upload hidden>'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
+            .'<label class="live-editor-asset-picker">Upload decorative image<input type="file" name="design_image" accept="image/png,image/webp,image/jpeg" required></label>'
+            .'<p>PNG, WebP or JPEG; maximum 5 MB and 4096 px. Metadata-free, non-explicit decorative artwork only.</p>'
+            .'<label><input type="checkbox" name="public_use_confirm" value="1"> I confirm this is non-explicit, rights-cleared imagery suitable for the public website. Otherwise keep it private for preview.</label>'
+            .'<button type="submit">Upload image</button><p data-live-upload-status role="status" aria-live="polite"></p></form>'
+            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Manage Design Images in Studio</a></div>';
         $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
             .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
         $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Theme artwork</h3>'
