@@ -126,15 +126,37 @@ final class ThemePublicPresentation
         $generation=ThemeVerifiedGeneration::active($this->root,$edition,$capabilities);
         if ($generation===null) return null;
         $blueprint=$generation->blueprint();
-        $customization=null;
-        if (ThemeCustomizationSchema::installed($this->pdo)) {
-            $customization=(new ThemeCustomizations($this->pdo))
-                ->load($generation->themeId(),$blueprint)['customization'];
+        $editorReady=ThemeCustomizationSchema::installed($this->pdo);
+        $state=['revision'=>0,'customization'=>ThemeCustomization::empty($generation->themeId()),'published'=>null];
+        if ($editorReady) {
+            $state=(new ThemeCustomizations($this->pdo))->load($generation->themeId(),$blueprint);
         }
-        return self::composeStudio(
-            $generation,$pageId,$customization,
+        $presentation=self::composeStudio(
+            $generation,$pageId,$state['customization'],
             fn(int $id):bool=>$this->privateDesignAsset($id),
         );
+        if ($presentation===null) return null;
+        $packageAssets=[];
+        foreach (ThemePackageBlueprint::assetCatalog($blueprint,true) as $key=>$asset) {
+            if (!is_string($key)||!is_array($asset)||!is_string($asset['path']??null)
+                ||!in_array($asset['type']??null,['background','creator_cutout'],true)) continue;
+            $packageAssets[]=['key'=>$key,'path'=>$asset['path'],'type'=>$asset['type'],
+                'demo'=>($asset['demo']??false)===true,'category'=>(string)($asset['category']??'')];
+        }
+        if ($editorReady) {
+            $defaults=self::composeStudio(
+                $generation,$pageId,ThemeCustomization::empty($generation->themeId()),
+                static fn(int $id):bool=>false,
+            );
+            $presentation['editor_state']=[
+                'theme_id'=>$generation->themeId(),'page_id'=>self::normalizePageId($pageId),
+                'revision'=>$state['revision'],'published_revision'=>$state['published']['revision']??null,
+                'customization'=>$state['customization'],'assignments'=>$presentation['assignments'],
+                'defaults'=>$defaults['assignments']??[],
+                'package_assets'=>$packageAssets,
+            ];
+        }
+        return $presentation;
     }
 
     /**

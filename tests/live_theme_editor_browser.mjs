@@ -1,0 +1,62 @@
+import {copyFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const directory=mkdtempSync(join(tmpdir(),'adult-core-live-theme-editor-'));
+try{
+    copyFileSync(fileURLToPath(new URL('../public/assets/live-theme-editor.js',import.meta.url)),join(directory,'theme-editor.js'));
+    copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
+    const transform=(x,layer)=>({desktop:{x,y:50,scale:100,layer,alignment:'center',visible:true},tablet:{x,y:50,scale:95,layer,alignment:'center',visible:true},mobile:{x,y:55,scale:90,layer,alignment:'center',visible:true}});
+    const effects={opacity:100,brightness:100,contrast:100,shadow:'none',glow:'none',outline:'none',soft_fade:'none'};
+    const state={theme_id:'midnight-luxury',page_id:'home',revision:3,published_revision:2,
+        customization:{version:1,theme_id:'midnight-luxury',slots:{hero_background:[{source:{kind:'none'}}],hero_cutout_primary:[{source:{kind:'none'}}]}},
+        assignments:[
+            {role:'hero_background',slot_index:0,type:'background',source:{kind:'package',logical_key:'hero_background'},responsive:transform(50,1),effects},
+            {role:'hero_cutout_primary',slot_index:0,type:'creator_cutout',source:{kind:'package',logical_key:'demo-hero_cutout_primary'},responsive:transform(31,5),effects},
+        ],
+        defaults:[
+            {role:'hero_background',slot_index:0,type:'background',source:{kind:'package',logical_key:'hero_background'},responsive:transform(50,1),effects},
+            {role:'hero_cutout_primary',slot_index:0,type:'creator_cutout',source:{kind:'package',logical_key:'demo-hero_cutout_primary'},responsive:transform(31,5),effects},
+        ],
+        package_assets:[
+            {key:'hero_background',path:'assets/hero-environment.webp',type:'background',demo:false,category:'environment'},
+            {key:'demo-hero_cutout_primary',path:'assets/demo-cutout.webp',type:'creator_cutout',demo:true,category:'creator'},
+        ],
+        design_assets:[{id:42,mime:'image/png',public_ok:false},{id:43,mime:'image/jpeg',public_ok:true}],
+    };
+    writeFileSync(join(directory,'artwork.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#42111d"/></svg>');
+    writeFileSync(join(directory,'cutout.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"><rect x="60" width="120" height="360" rx="60" fill="#f5bfd1"/></svg>');
+    writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"><style>.theme-public-scene{position:relative;width:760px;height:480px}.theme-public-scene img{position:absolute;width:320px;height:360px;object-fit:cover}</style></head><body class="live-page-editor-active">
+<main><section class="theme-public-scene" aria-hidden="true"><img src="artwork.svg" class="theme-public-background" data-theme-role="hero_background" data-canvas-slot-index="0" aria-hidden="true"><img src="cutout.svg" class="theme-public-creator_cutout" data-theme-role="hero_cutout_primary" data-canvas-slot-index="0" aria-hidden="true"></section></main>
+<div data-live-page-editor><button type="button" data-live-device="desktop">Desktop</button><button type="button" data-live-device="tablet">Tablet</button><button type="button" data-live-device="phone">Mobile</button><button type="button" data-live-theme-cutouts>Preview without creator cutouts</button><button type="button" data-live-theme-undo disabled>Undo theme change</button><button type="button" data-live-theme-redo disabled>Redo theme change</button><nav data-live-theme-layer-tree></nav><button type="submit" form="live-editor-theme-save" data-live-theme-save disabled>Save theme imagery draft</button><span data-live-selection-label></span><div data-live-empty></div><div data-live-fields hidden></div><div data-live-structure-fields hidden></div><div data-live-theme-inspector hidden></div><output data-live-status></output></div>
+<form id="live-editor-theme-save"><textarea data-live-theme-customization>${JSON.stringify(state.customization)}</textarea><textarea data-live-theme-state>${JSON.stringify(state)}</textarea></form><output id="result">NOT RUN</output><script src="theme-editor.js"></script><script src="assertions.js"></script></body></html>`);
+    writeFileSync(join(directory,'assertions.js'),`(()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);},doc=()=>JSON.parse(q('[data-live-theme-customization]').value),field=text=>{const label=qa('[data-live-theme-inspector] label').find(item=>item.firstChild?.textContent===text);if(!label)throw Error('Missing field '+text);return label.querySelector('input,select');};try{
+const background=q('[data-theme-role="hero_background"]'),cutout=q('[data-theme-role="hero_cutout_primary"]');
+check(q('.theme-public-scene').getAttribute('aria-hidden')===null&&background.tabIndex===0&&cutout.tabIndex===0,'editable artwork is available to pointer and keyboard users');
+check(qa('[data-live-theme-layer-tree] button').length===2,'real theme layers populate the integrated layer tree');
+background.click();check(!q('[data-live-theme-inspector]').hidden&&q('[data-live-selection-label]').textContent==='Hero Background · 1','background opens the unified properties panel');
+check(doc().slots.hero_background[0].source.kind==='none','selection alone does not materialize or dirty a default assignment');
+const horizontal=field('Horizontal position (%)');horizontal.value='67';horizontal.dispatchEvent(new Event('change',{bubbles:true}));
+check(doc().slots.hero_background[0].responsive.desktop.x===67&&background.style.left==='67%','background position edits the rendered layer and private document');
+cutout.click();check(q('[data-live-theme-inspector]').textContent.includes('Preview-only demo'),'demo cutout is explicitly preview-only before replacement');
+const replacement=field('Uploaded transparent image');check([...replacement.options].every(option=>!option.textContent.includes('Image #43')),'creator replacement rejects JPEG choices');replacement.value='42';replacement.dispatchEvent(new Event('change',{bubbles:true}));
+check(doc().slots.hero_cutout_primary[0].source.kind==='design'&&doc().slots.hero_cutout_primary[0].source.asset_id===42,'transparent Design Image replaces only the selected cutout');
+check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===31&&doc().slots.hero_background[0].responsive.desktop.x===67,'replacement preserves cutout transforms and independent background edits');
+qa('[data-live-theme-inspector] button').find(button=>button.textContent==='Restore signed theme default').click();check(doc().slots.hero_cutout_primary[0].source.kind==='none'&&cutout.src.includes('demo-hero_cutout_primary'),'restore previews the actual signed default rather than the prior replacement');q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].source.asset_id===42,'undo restores the replacement after signed-default preview');
+const cutoutX=field('Horizontal position (%)');cutoutX.value='46';cutoutX.dispatchEvent(new Event('change',{bubbles:true}));check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'replacement cutout is positionable');
+q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===31,'theme undo restores the prior cutout position');q('[data-live-theme-redo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'theme redo restores the cutout position');
+q('[data-live-theme-cutouts]').click();check(cutout.hidden&&!background.hidden,'cutout-free preview preserves environment artwork');q('[data-live-theme-cutouts]').click();check(!cutout.hidden,'cutout-free preview is reversible');
+q('[data-live-device="phone"]').click();check(field('Horizontal position (%)').value==='31','mobile mode exposes independent responsive placement');check(!q('[data-live-theme-save]').disabled,'theme changes enable the private draft save action');
+let submitted=false;q('#live-editor-theme-save').addEventListener('submit',event=>{event.preventDefault();submitted=true;});q('#live-editor-theme-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));check(submitted&&doc().slots.hero_cutout_primary[0].source.asset_id===42,'save form receives the complete bounded theme customization');
+q('#result').textContent='LIVE_THEME_EDITOR_BROWSER_PASS';}catch(error){q('#result').textContent='LIVE_THEME_EDITOR_BROWSER_FAIL: '+error.message;}})();`);
+    const binary=process.env.CHROMIUM_BIN||(process.platform==='win32'?'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe':'chromium');
+    for(const [device,size] of [['desktop','1440,1000'],['mobile','390,844']]){
+        const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--window-size='+size,'--virtual-time-budget=12000','--user-data-dir='+join(directory,'profile-'+device),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
+        if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">LIVE_THEME_EDITOR_BROWSER_PASS</output>')){
+            console.error(run.error||run.stderr||'Browser failed at '+device);console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');process.exitCode=1;break;
+        }
+    }
+    if(!process.exitCode)console.log('Live theme editor desktop/mobile Chromium interaction smoke passed.');
+}finally{rmSync(directory,{recursive:true,force:true});}

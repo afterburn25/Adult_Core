@@ -1,3 +1,11 @@
+## Live editor theme-artwork integration handoff — 2026-12-08
+
+Branch `feat/live-editor-theme-layers` starts from merged structural-editor main commit `bf21ef2806a79ad38bc23e202c3a09bc4ffe7b46` (PR #337). It mounts the existing m40 creator/background authority in the actual front-end editor rather than adding another theme document, upload route or publication action. `ThemePublicPresentation::resolveStudio()` supplies authenticated current and signed-default assignments plus fixed verified package keys; `LivePageEditor` projects only bounded state and Design Image metadata; `live-theme-editor.js` selects the real rendered layers and edits source, desktop/tablet/mobile position, scale, alignment, visibility, layer and fixed effects.
+
+The new `live-save` action posts the complete canonical customization to `ThemeSlotStudioController`, where package lock, theme mutex, CSRF, optimistic revision, `ThemeCustomization::decode()`, transparent-cutout byte recheck and same-page return validation remain authoritative. Demo cutouts remain preview-only until replaced, signed-default restore is immediate, environment artwork remains independent, undoing to the initial state becomes clean, and no action publishes. Focused theme-slot/public-presentation and desktop/mobile Chromium checks pass locally; `design_tests.php` is blocked on this Windows PHP build because `ext-fileinfo` is absent, and Docker is unavailable. Next: exact installed MySQL/MariaDB/Gate 8 browser acceptance, screenshot inspection, hosted exact-head Actions, review and merge. Integrated upload/search, unified layout/theme history and layer tree, remaining property/global/page/template/recovery work, real hosting, owner visual approval, packaging and all ten gates remain open.
+
+---
+
 ## Unified live editor structural integration handoff — 2026-12-07
 
 Branch `feat/unified-live-editor-structure` starts from merged `main` commit `2e035a59a9b39182108b89f1a9ab541ea5d14361` (PRs #335/#336). `docs/LIVE_EDITOR_COMPLETION_AUDIT.md` classifies all twenty-two requested areas and names the existing repository authorities that must be integrated rather than replaced.

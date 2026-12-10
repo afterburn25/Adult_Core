@@ -190,6 +190,33 @@ try{
             path:cookie.path,httpOnly:true,secure:false});
         check(result.success,'Exact-theme administrator cookie accepted');
     }
+    for(const viewport of input.viewports.filter(view=>view.name!=='tablet')){
+        await send('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,
+            deviceScaleFactor:1,mobile:false});
+        await visit('/?edit=1');
+        await until(async()=>await evaluate(`!!document.querySelector('[data-live-theme-layer-tree] button')
+            &&!!document.querySelector('[data-live-theme-customization]')`),
+            input.theme+' '+viewport.name+' exact live theme editor did not become ready');
+        const editorFacts=await evaluate(`(()=>{
+            const background=document.querySelector('[data-theme-role="hero_background"][data-canvas-slot-index]');
+            const cutout=document.querySelector('[data-theme-role^="hero_cutout_"][data-canvas-slot-index]');
+            document.querySelector('[data-live-workspace-tab="themes"]')?.click();cutout?.click();
+            const demoNotice=document.querySelector('[data-live-theme-inspector]')?.textContent.includes('Preview-only demo')===true;
+            document.querySelector('[data-live-theme-cutouts]')?.click();const hidden=!!cutout&&cutout.hidden&&!background?.hidden;
+            document.querySelector('[data-live-theme-cutouts]')?.click();background?.click();
+            return {professional:document.body.classList.contains('professional-theme'),
+                package:document.body.classList.contains(${JSON.stringify('theme-package-'+input.theme)}),
+                form:!!document.querySelector('[data-live-theme-customization]'),
+                layers:document.querySelectorAll('[data-live-theme-layer-tree] button').length,
+                background:!!background,cutout:!!cutout,demoNotice,hidden,cutoutRestored:!!cutout&&!cutout.hidden,
+                inspector:document.querySelector('[data-live-theme-inspector]')?.hidden===false,
+                noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+        })()`);
+        check(editorFacts.professional&&editorFacts.package&&editorFacts.form&&editorFacts.layers>1
+            &&editorFacts.background&&editorFacts.cutout&&editorFacts.demoNotice&&editorFacts.hidden
+            &&editorFacts.cutoutRestored&&editorFacts.inspector&&editorFacts.noOverflow,
+            input.theme+' '+viewport.name+' exact installed live theme editor '+JSON.stringify(editorFacts));
+    }
     for(const viewport of input.viewports){
         await send('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,
             deviceScaleFactor:1,mobile:false});

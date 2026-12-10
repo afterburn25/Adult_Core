@@ -675,10 +675,11 @@ $frontPage=Layout::site('Edit About','Public body',[],'Local Studio',false,[],fa
 designCheck(str_contains($frontPage,'frontend-edit-main')&&str_contains($frontPage,'Private editor fixture')
     &&str_contains($frontPage,'site-header')&&str_contains($frontPage,'site-footer')
     &&str_contains($frontPage,'Public body')&&str_contains($frontPage,'live-page-editor-active')
-    &&str_contains($frontPage,'/assets/live-page-editor.js'),'Live editor overlays the actual rendered page instead of replacing it');
+    &&str_contains($frontPage,'/assets/live-page-editor.js')&&str_contains($frontPage,'/assets/live-theme-editor.js'),
+    'Live editor overlays the actual rendered page and loads its bounded layout and theme-layer enhancements');
 $ordinary=Layout::site('About','Public body',[],'Local Studio',false,[],false,'about');
 designCheck(!str_contains($ordinary,'frontend-edit-main')&&!str_contains($ordinary,'data-visual-layout-editor')
-    &&!str_contains($ordinary,'live-page-editor.js')
+    &&!str_contains($ordinary,'live-page-editor.js')&&!str_contains($ordinary,'live-theme-editor.js')
     &&str_contains($ordinary,'Public body'),'Ordinary public layout has no private editor');
 $emptyLiveDraft=Layout::site('Edit Home','Installed page body',[],'Local Studio',true,[
     'live_editor_private'=>true,
@@ -694,7 +695,8 @@ $indexSource=(string)file_get_contents(dirname(__DIR__).'/public/index.php');
 $adminSource=(string)file_get_contents(dirname(__DIR__).'/src/Http/AdminController.php');
 designCheck(str_contains($indexSource,"(\$_GET['edit']??null)==='1'")
     &&str_contains($indexSource,'handleLiveEditor')&&str_contains($adminSource,'function handleLiveEditor')
-    &&str_contains($publicSource,'function handleEditor')&&str_contains($publicSource,'VisualLayoutDrafts'),
+    &&str_contains($publicSource,'function handleEditor')&&str_contains($publicSource,'VisualLayoutDrafts')
+    &&str_contains($publicSource,"unset(\$presentation['editor_state'])"),
     'Explicit public edit requests authenticate before loading private drafts on the same page URL');
 designCheck(str_contains($source,"(\$_GET['live']??null)==='1'")
     &&str_contains($source,'liveEditorLocation')
@@ -710,6 +712,7 @@ designCheck(str_contains($adminEditorMarkup,'data-live-layout-canvas')
     'Authenticated renderer exposes bounded selection coordinates and private asset routes');
 $liveEditorSource=(string)file_get_contents(dirname(__DIR__).'/src/Design/LivePageEditor.php');
 $liveEditorJs=(string)file_get_contents(dirname(__DIR__).'/public/assets/live-page-editor.js');
+$liveThemeEditorJs=(string)file_get_contents(dirname(__DIR__).'/public/assets/live-theme-editor.js');
 designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($liveEditorSource,'Publish saved draft')
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
     &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
@@ -736,6 +739,31 @@ designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===8
     &&str_contains($liveWorkspace,'/admin/design/theme-slots?theme=midnight-luxury&amp;page=home')
     &&str_contains($liveWorkspace,'/admin/design/theme-slots/creator-wizard?theme=midnight-luxury'),
     'True editor workspace connects pages, components, sections, layers, images, themes, templates and global styles to real authorities');
+$themeWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
+    ['current_slug'=>'home','theme_id'=>'midnight-luxury','theme_page'=>'home','pages'=>[],
+        'assets'=>[['id'=>101,'mime'=>'image/png','byte_size'=>2048,'public_ok'=>0]],
+        'theme_editor'=>[
+            'theme_id'=>'midnight-luxury','page_id'=>'home','revision'=>2,'published_revision'=>1,
+            'customization'=>['version'=>1,'theme_id'=>'midnight-luxury','slots'=>[]],
+            'assignments'=>[],'defaults'=>[],'package_assets'=>[],
+        ],
+    ],
+);
+designCheck(str_contains($themeWorkspace,'data-live-theme-layer-tree')
+    &&str_contains($themeWorkspace,'data-live-theme-inspector')
+    &&str_contains($themeWorkspace,'name="theme_slot_action" value="live-save"')
+    &&str_contains($themeWorkspace,'name="live_return" value="home"')
+    &&str_contains($themeWorkspace,'data-live-theme-customization')
+    &&str_contains($themeWorkspace,'&quot;public_ok&quot;:false'),
+    'Authenticated live editor projects bounded theme state and Design Image metadata into the existing private m40 save authority');
+designCheck(str_contains($liveThemeEditorJs,"[data-theme-role][data-canvas-slot-index]")
+    &&str_contains($liveThemeEditorJs,'adultcore-live-theme-select')
+    &&str_contains($liveThemeEditorJs,'Preview-only demo')
+    &&str_contains($liveThemeEditorJs,"['image/png', 'image/webp']")
+    &&str_contains($liveThemeEditorJs,'beforeunload')
+    &&!str_contains($liveThemeEditorJs,'fetch(')&&!str_contains($liveThemeEditorJs,'innerHTML'),
+    'Theme-layer enhancement selects real rendered layers, preserves demo/upload policy, and submits through server-owned forms without HTML injection');
 designCheck(str_contains($liveEditorJs,'ResizeObserver')&&str_contains($liveEditorJs,'syncToolbarHeight')
     &&str_contains($liveEditorJs,"activateWorkspace('layers')")&&str_contains($liveEditorJs,"setMobilePanel(selected?.kind === 'widget' ? 'inspector' : null)")
     &&str_contains($studioCSS,'.live-editor-workspace-tabs')&&str_contains($studioCSS,'.live-editor-actions'),

@@ -5,6 +5,7 @@ on:
       - 'VERSION'
       - 'public/assets/visual-layout-editor.js'
       - 'public/assets/live-page-editor.js'
+      - 'public/assets/live-theme-editor.js'
       - 'public/assets/visual-widgets.js'
       - 'src/UI/Layout.php'
       - 'public/assets/style.css'
@@ -12,6 +13,7 @@ on:
       - 'src/Http/DesignController.php'
       - 'tests/visual_layout_browser.mjs'
       - 'tests/live_page_editor_browser.mjs'
+      - 'tests/live_theme_editor_browser.mjs'
       - 'tests/brand_style_browser.mjs'
       - '.github/workflows/visual-layout-browser.yml'
 permissions:
@@ -36,5 +38,8 @@ jobs:
           node --check public/assets/live-page-editor.js
           node --check tests/live_page_editor_browser.mjs
           node tests/live_page_editor_browser.mjs
+          node --check public/assets/live-theme-editor.js
+          node --check tests/live_theme_editor_browser.mjs
+          node tests/live_theme_editor_browser.mjs
           node --check tests/brand_style_browser.mjs
           node tests/brand_style_browser.mjs

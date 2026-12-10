@@ -1,3 +1,9 @@
+## Current unified live editor theme-artwork boundary — 2026-12-08
+
+The authenticated front-end editor may select actual rendered Professional Theme background and creator layers and submit bounded source/placement/effect changes only through the existing m40 `ThemeSlotStudioController`. Preserve fresh installed-generation verification, fixed package catalog keys, existing Design Image IDs, CSRF, optimistic revision, package-lock-before-theme-mutex order, canonical decode, creator-byte checks and separate explicit publication. Keep signed defaults distinct from current overrides, demo cutouts preview-only, backgrounds/cutouts independent and ordinary public rendering free of editor state/scripts. Do not add a path/URL/code field, second upload/storage authority, automatic publication or combined theme/layout persistence. Integrated upload/search, unified history/layers, hosted acceptance, real Lite/Pro hosting, owner visual approval, packaging and all ten commercial gates remain open.
+
+---
+
 ## Current Professional Theme reference-fidelity boundary — 2026-12-06
 
 The six `adult-core-studio` source packs use version `1.7.0` and may compose Home only from the existing closed Blueprint v2 component vocabulary. Home gallery, video, biography, updates and membership data must come from core-owned projections after both Home and the independently owning page resolve as published. Preserve each projection's schema validation and fail-closed behavior; never query private media, moderation, checkout, price, benefit or entitlement state for theme presentation.

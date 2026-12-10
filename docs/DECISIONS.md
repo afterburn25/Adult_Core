@@ -846,6 +846,16 @@ Store integer X/Y/Width percentages as additive design settings rather than edit
 - Decorative homepage photographs live separately in `storage/design-assets` (not `ac_media`), default private, and are public only after explicit non-explicit/rights-cleared acknowledgment, selected asset, and published homepage. This is NOT an age/performer consent approval mechanism and must not replace protected adult-media authorization.
 - Custom accent CSS is server-generated from a strict `#RRGGBB` value through `/design.css`, rather than injecting inline HTML styles or scripts from stored content.
 
+## 2026-12-08 — Front-end theme editing reuses m40 rather than creating a composite draft
+
+The main live editor may project authenticated signed-default and current theme assignments onto the actual rendered page, but it does not own another theme document. Source replacement and bounded responsive/effect edits serialize the complete existing `ThemeCustomization` record and submit it to `ThemeSlotStudioController`. That controller retains package-lock-before-theme-mutex ordering, CSRF, optimistic revision, canonical decode, local creator-byte verification and the separately confirmed publication snapshot.
+
+Only freshly verified package catalog keys and existing Design Image IDs reach the browser. The live editor accepts no path, URL, markup, package code or upload, and its same-page return is derived from a stable slug whose normalized theme page must match the mutation scope. Signed defaults are projected separately from current assignments so removing an override immediately previews the true verified default instead of the prior replacement. Layout and theme undo stacks remain deliberately separate until a reviewed cross-authority transaction/recovery design exists.
+
+This is an implementation boundary, not complete-editor, visual-design, hosting, accessibility/security, packaging or commercial acceptance. All ten gates remain open.
+
+---
+
 ## 2026-11-20 — Unified, script-free premium UI
 
 All web-facing layouts live in `src/UI/Layout.php`, with truthful dashboard components in `src/UI/Dashboard.php`. Controllers continue performing authorization, validation and escaping before calling layout helpers. Layout methods escape titles, nav names and site branding and only accept trusted HTML assembled by server controllers. The UI does **not** introduce client-side executable scripts, remote web fonts or external analytics. Admin sidebars are rendered only after the existing gate and authenticated role revalidation; login and errors use a guest shell. Selected verified theme CSS can still override presentation, but signed assets never execute PHP or JavaScript. The design has no capability to publish unverified content or grant entitlements.

@@ -65,6 +65,33 @@ try {
         if(result.exceptionDetails)throw Error('Page inspection failed');
         return result.result.value;
     }
+    async function waitForLiveThemeDrawer(panel){
+        // Fixed-position drawers align to the layout viewport, which can exclude a vertical scrollbar.
+        let geometry;
+        const label='Installed theme editor settles the mobile '+panel+' drawer before evidence capture';
+        try{
+            await until(async()=>{
+                geometry=await evaluate(`(()=>{
+                    const rect=selector=>{
+                        const node=document.querySelector(selector);
+                        if(!node)return null;
+                        const {left,right,top,bottom,width}=node.getBoundingClientRect();
+                        return {left,right,top,bottom,width};
+                    };
+                    return {viewport:document.documentElement.clientWidth,innerWidth,
+                        mobile:matchMedia('(max-width: 760px)').matches,
+                        layers:rect('.live-editor-layers'),inspector:rect('.live-editor-inspector'),
+                        toolbar:rect('.live-editor-toolbar')};
+                })()`);
+                const {viewport,mobile,layers,inspector,toolbar}=geometry;
+                if(!mobile||!layers||!inspector||!toolbar||layers.width<=200||inspector.width<=200)return false;
+                return panel==='layers'
+                    ? Math.abs(layers.left)<=1&&layers.right<=viewport+1&&inspector.left>=viewport-1&&layers.top>=toolbar.bottom-1
+                    : layers.right<=1&&inspector.left>=-1&&Math.abs(inspector.right-viewport)<=1&&inspector.top>=toolbar.bottom-1;
+            },label,50);
+        }catch(error){throw Error(label+' '+JSON.stringify(geometry),{cause:error});}
+        check(true,label);
+    }
     async function waitForThemeArtwork(label,attempts=300){
         const count=await evaluate('document.querySelectorAll(".theme-public-layer").length');
         if(count<1)throw Error(label+': no theme artwork');
@@ -1177,6 +1204,66 @@ try {
                     'adult-core-beta12-theme-slot-workspace-'+label+'.png'),Buffer.from(workspaceScreenshot.data,'base64'));
             }
         }
+        for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
+            await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+            await visit('/p/videos?edit=1');
+            await until(async()=>await evaluate(`!!document.querySelector('[data-live-theme-layer-tree] button')
+                &&!!document.querySelector('[data-live-theme-customization]')
+                &&!!document.querySelector('[data-live-theme-inspector]')`),
+                device+' installed live theme editor did not become ready');
+            const liveTheme=await evaluate(`(()=>{
+                const field=document.querySelector('[data-live-theme-customization]');
+                const background=document.querySelector('[data-theme-role="section_backgrounds"][data-canvas-slot-index]');
+                const before=field?.value||'';
+                document.querySelector('[data-live-workspace-tab="themes"]')?.click();background?.click();
+                const inspector=document.querySelector('[data-live-theme-inspector]');
+                const unlock=[...inspector?.querySelectorAll('button')||[]].find(button=>button.textContent==='Unlock layer');
+                unlock?.click();
+                const position=[...inspector?.querySelectorAll('label')||[]].find(label=>label.firstChild?.textContent==='Horizontal position (%)')?.querySelector('input');
+                if(!field||!background||!position||inspector.hidden)return {passed:false,ready:false};
+                position.value=String(Math.min(200,Number(position.value)+1));position.dispatchEvent(new Event('change',{bubbles:true}));
+                const changed=field.value!==before&&background.classList.contains('live-theme-selected')
+                    &&document.querySelector('[data-live-theme-save]')?.disabled===false;
+                document.querySelector('[data-live-theme-undo]')?.click();
+                if(unlock)document.querySelector('[data-live-theme-undo]')?.click();
+                const restored=field.value===before&&document.querySelector('[data-live-theme-save]')?.disabled===true;
+                const parent=background.closest('.theme-v2-section-art,.theme-public-scene');
+                return {passed:changed&&restored&&parent?.getAttribute('aria-hidden')===null,
+                    ready:true,changed,restored,unlocked:!!unlock,
+                    accessible:parent?.getAttribute('aria-hidden')===null};
+            })()`);
+            check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
+            if(device==='mobile')check(await evaluate(`(()=>{
+                return document.body.classList.contains('live-editor-mobile-inspector')
+                    &&!document.body.classList.contains('live-editor-mobile-layers')
+                    &&document.querySelector('[data-live-mobile-panel="inspector"]')?.getAttribute('aria-pressed')==='true';
+            })()`),'Selecting real theme artwork opens the mobile Properties drawer');
+            if(process.env.AC_BROWSER_ARTIFACT_DIR){
+                mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
+                if(device==='mobile'){
+                    check(await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="layers"]')?.click();
+                        return document.body.classList.contains('live-editor-mobile-layers')
+                            &&!document.body.classList.contains('live-editor-mobile-inspector');
+                    })()`),'Installed theme editor opens only the mobile Layers drawer');
+                    await waitForLiveThemeDrawer('layers');
+                }
+                const layersShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-live-theme-editor-'+input.theme+'-'+device+'-layers.png'),Buffer.from(layersShot.data,'base64'));
+                if(device==='mobile'){
+                    check(await evaluate(`(()=>{
+                        document.querySelector('[data-live-mobile-panel="inspector"]')?.click();
+                        return document.body.classList.contains('live-editor-mobile-inspector')
+                            &&!document.body.classList.contains('live-editor-mobile-layers');
+                    })()`),'Installed theme editor opens only the mobile Properties drawer');
+                    await waitForLiveThemeDrawer('inspector');
+                }
+                const propertiesShot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+                writeFileSync(join(process.env.AC_BROWSER_ARTIFACT_DIR,
+                    'adult-core-live-theme-editor-'+input.theme+'-'+device+'-properties.png'),Buffer.from(propertiesShot.data,'base64'));
+            }
+        }
         console.log('Beta.12 installed private theme-slot studio: '+checks+' checks.');
     }else if(input.mode==='theme-creator-wizard'){
         for(const [device,width,height] of [['desktop',1440,1050],['tablet',900,1000],['mobile',390,844]]){
@@ -1793,6 +1880,11 @@ try {
                 &&!!document.querySelector('[data-live-workspace-tab="components"]')
                 &&!!document.querySelector('[data-live-workspace-tab="styles"]');
         })()`),'True live editor exposes the unified eight-panel website workspace and editor-mode page navigation');
+        check(await evaluate(`(()=>{
+            const panel=document.querySelector('[data-live-workspace-panel="themes"]');
+            return !document.querySelector('[data-live-theme-customization]')
+                &&panel?.textContent.includes('No freshly verified active theme artwork is editable on this page')===true;
+        })()`),'Base-theme live editor truthfully omits m40 controls when no verified Professional Theme is active');
         check(await evaluate(`(()=>{
             const before=JSON.parse(document.querySelector('[data-live-layout-json]').value);
             document.querySelector('[data-live-column="0:0"]')?.click();

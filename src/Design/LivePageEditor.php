@@ -36,6 +36,7 @@ final class LivePageEditor
         $publicUrl=$pageId===null?'/':self::publicUrlFromRequest();
         $studioUrl='/admin/design'.($pageId===null?'':'?layout_page='.$pageId).'#visual-layout';
         $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl);
+        $themeForm=self::themeForm($workspace,$csrf);
         $publicationLabel=$published?'Published snapshot exists':'No published layout snapshot';
         $publishDisabled=$revision<1||$layout['rows']===[]?' disabled aria-disabled="true"':'';
 
@@ -65,6 +66,7 @@ final class LivePageEditor
             .'<button type="button" data-live-collapse="inspector" aria-label="Collapse properties">›</button></div>'
             .'<div class="live-editor-inspector-empty" data-live-empty>Click an editable component on the page.</div>'
             .'<div class="live-editor-structure-fields" data-live-structure-fields hidden></div>'
+            .'<div class="live-editor-theme-fields" data-live-theme-inspector hidden></div>'
             .'<div class="live-editor-fields" data-live-fields hidden>'
             .'<label>Text<textarea rows="5" maxlength="4000" data-live-field="text"></textarea></label>'
             .'<label>Label<input maxlength="120" data-live-field="label"></label>'
@@ -84,6 +86,7 @@ final class LivePageEditor
             .'<input type="hidden" name="design_action" value="'.$publishAction.'">'
             .'<input type="hidden" name="layout_revision" value="'.$revision.'">'
             .'<input type="hidden" name="confirm_publication" value="1"></form>'
+            .$themeForm
             .'<div class="live-editor-status" role="status" aria-live="polite" data-live-status>'
             .Layout::escape($publicationLabel).'</div></div>';
     }
@@ -177,8 +180,16 @@ final class LivePageEditor
         $assetPicker='<label class="live-editor-asset-picker">Page image library<select data-live-asset-picker>'.$assetOptions.'</select></label>';
         $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
             .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
-        $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Themes</h3>'
-            .'<p>Preview, install, activate, and customize signed professional themes.</p><a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open the installed theme marketplace and previews.</span></a></section>';
+        $themeEditor=is_array($workspace['theme_editor']??null);
+        $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Theme artwork</h3>'
+            .($themeEditor
+                ?'<p>Select an environment or creator layer on the real page. Changes save to the existing private theme draft.</p>'
+                    .'<div class="live-editor-theme-actions"><button type="button" data-live-theme-cutouts>Preview without creator cutouts</button>'
+                    .'<button type="button" data-live-theme-undo disabled>Undo theme change</button><button type="button" data-live-theme-redo disabled>Redo theme change</button></div>'
+                    .'<nav class="live-editor-theme-layer-tree" aria-label="Theme artwork layers" data-live-theme-layer-tree></nav>'
+                    .'<button type="submit" form="live-editor-theme-save" class="live-editor-theme-save" data-live-theme-save disabled>Save theme imagery draft</button>'
+                :'<p>No freshly verified active theme artwork is editable on this page.</p>')
+            .'<a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open installed theme previews and activation.</span></a></section>';
         $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
             .'<p>Apply validated starter layouts or manage the private site design bundle.</p><a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a>'
             .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
@@ -187,6 +198,38 @@ final class LivePageEditor
             .'<a class="live-editor-workspace-card" href="/admin/design#global-colors"><strong>Colors and typography</strong><span>Edit validated global style drafts.</span></a>'
             .'<a class="live-editor-workspace-card" href="/admin/design#visual-navigation"><strong>Navigation, header, and footer</strong><span>Edit global shell components while preserving required safety links.</span></a></section>';
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
+    }
+
+    /** @param array<string,mixed> $workspace */
+    private static function themeForm(array $workspace,string $csrf):string
+    {
+        $state=$workspace['theme_editor']??null;$slug=$workspace['current_slug']??null;
+        if (!is_array($state)||!is_string($slug)||preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$slug)!==1) return '';
+        $theme=$state['theme_id']??null;$page=$state['page_id']??null;$revision=$state['revision']??null;
+        if (!is_string($theme)||preg_match('/^[a-z][a-z0-9-]{1,63}$/D',$theme)!==1
+            ||!is_string($page)||!in_array($page,ThemePublicPresentation::studioPageIds(),true)
+            ||!is_int($revision)||$revision<0||!is_array($state['customization']??null)
+            ||!is_array($state['assignments']??null)||!is_array($state['defaults']??null)
+            ||!is_array($state['package_assets']??null)) return '';
+        $designAssets=[];
+        foreach (array_slice(is_array($workspace['assets']??null)?$workspace['assets']:[],0,200) as $asset) {
+            if (!is_array($asset)) continue;
+            $id=(int)($asset['id']??0);$mime=(string)($asset['mime']??'');
+            if ($id<1||!in_array($mime,['image/png','image/webp','image/jpeg'],true)) continue;
+            $designAssets[]=['id'=>$id,'mime'=>$mime,'public_ok'=>(int)($asset['public_ok']??0)===1];
+        }
+        $state['design_assets']=$designAssets;
+        $stateJson=json_encode($state,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        $customizationJson=json_encode($state['customization'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        return '<form id="live-editor-theme-save" method="post" action="/admin/design/theme-slots" hidden>'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
+            .'<input type="hidden" name="theme_id" value="'.Layout::escape($theme).'">'
+            .'<input type="hidden" name="canvas_page" value="'.Layout::escape($page).'">'
+            .'<input type="hidden" name="live_return" value="'.Layout::escape($slug).'">'
+            .'<input type="hidden" name="theme_slot_action" value="live-save">'
+            .'<input type="hidden" name="revision" value="'.$revision.'">'
+            .'<textarea name="customization_json" data-live-theme-customization>'.Layout::escape($customizationJson).'</textarea>'
+            .'<textarea data-live-theme-state>'.Layout::escape($stateJson).'</textarea></form>';
     }
 
     /** @param array<string,mixed> $layout */

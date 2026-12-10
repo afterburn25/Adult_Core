@@ -1,3 +1,12 @@
+## Unreleased — unified live editor theme artwork
+
+- Mounted real rendered Professional Theme background and creator layers in the authenticated front-end editor with bidirectional canvas/layer selection and contextual responsive controls.
+- Added verified signed-artwork and existing Design Image replacement, signed-default restore, cutout-free preview, fixed effects and local theme undo/redo while preserving independent environment and creator layers.
+- Reused the existing m40 package-lock/theme-mutex, canonical decode, cutout-byte validation, optimistic revision and separately confirmed publication authority; no upload, path, URL or automatic-publication authority was added.
+- Added desktop/mobile Chromium coverage and installed Gate 8 assertions/screenshots. Hosted installed acceptance, review, merge and every broader completion/release gate remain open.
+
+---
+
 ## Unreleased — unified live editor structural canvas
 
 - Added Components and Global styles panels to the authenticated front-end workspace, plus the private Design Image inventory needed by bounded page components.
