@@ -66,6 +66,31 @@ final class DesignRepository
         return $this->pdo->query('SELECT id,mime,byte_size,public_ok,created_at FROM ac_design_assets ORDER BY id DESC LIMIT 50')->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Fixed-size, descending keyset page for the authenticated live media library.
+     * No file names or storage paths are projected into the browser.
+     * @return array{assets:list<array{id:int,mime:string,byte_size:int,public_ok:bool}>,next_before:?int}
+     */
+    public function assetsPage(?int $before=null): array
+    {
+        if ($before!==null&&$before<1) throw new RuntimeException('Invalid image cursor.');
+        $sql="SELECT id,mime,byte_size,public_ok FROM ac_design_assets
+            WHERE id>0 AND mime IN ('image/png','image/webp','image/jpeg')
+            AND byte_size BETWEEN 32 AND 5242880";
+        if ($before!==null) $sql.=' AND id < :before';
+        $statement=$this->pdo->prepare($sql.' ORDER BY id DESC LIMIT 51');
+        if ($before!==null) $statement->bindValue(':before',$before,PDO::PARAM_INT);
+        $statement->execute();
+        $rows=$statement->fetchAll(PDO::FETCH_ASSOC);
+        $more=count($rows)>50;
+        $assets=[];
+        foreach(array_slice($rows,0,50) as $row) {
+            $assets[]=['id'=>(int)$row['id'],'mime'=>(string)$row['mime'],
+                'byte_size'=>(int)$row['byte_size'],'public_ok'=>(int)$row['public_ok']===1];
+        }
+        return ['assets'=>$assets,'next_before'=>$more?$assets[count($assets)-1]['id']:null];
+    }
+
     public function asset(int $id): ?array
     {
         if ($id <= 0) return null;
