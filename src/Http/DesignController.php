@@ -119,7 +119,20 @@ final class DesignController
                     if (!$public && ($_POST['public_use_confirm'] ?? null) !== null) {
                         throw new RuntimeException('Invalid public-use confirmation.');
                     }
-                    (new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
+                    $assetId=(new DesignImages($this->root, $pdo))->upload($_FILES['design_image'] ?? [], $public);
+                    if (($_GET['live']??null)==='1') {
+                        $asset=$repo->asset($assetId);
+                        if ($asset===null) throw new RuntimeException('Uploaded image could not be retrieved.');
+                        header('Content-Type: application/json; charset=UTF-8');
+                        header('Cache-Control: private, no-store, max-age=0');
+                        header('X-Content-Type-Options: nosniff');
+                        http_response_code(201);
+                        echo json_encode(['asset'=>[
+                            'id'=>(int)$asset['id'],'mime'=>(string)$asset['mime'],
+                            'byte_size'=>(int)$asset['byte_size'],'public_ok'=>(int)$asset['public_ok']===1,
+                        ]],JSON_THROW_ON_ERROR);
+                        return;
+                    }
                     header('Location: /admin/design?result=uploaded',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['template_save','template_apply','template_delete','template_export','template_import','template_rename','template_duplicate'],true)) {
@@ -421,6 +434,14 @@ final class DesignController
             }
             $this->studio($pdo,$repo);
         } catch (Throwable $e) {
+            if ($path==='/admin/design/upload'&&($_GET['live']??null)==='1') {
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Cache-Control: private, no-store, max-age=0');
+                header('X-Content-Type-Options: nosniff');
+                http_response_code(422);
+                echo '{"error":"Image upload unsuccessful. Check the format, size and metadata, or reload the editor."}';
+                return;
+            }
             $message = $e instanceof RuntimeException ? $e->getMessage() : 'The design studio is temporarily unavailable.';
             $this->render(422, 'Design action unsuccessful', '<p role="alert">' . self::e($message) . '</p>');
         }
