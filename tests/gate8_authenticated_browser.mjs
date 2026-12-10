@@ -1974,6 +1974,29 @@ try {
                 csrfDenied:denied.status===403};
         })()`);
         check(invalidUpload.rejected&&invalidUpload.csrfDenied,'Live upload rejects invalid bytes and invalid CSRF without returning an asset');
+        const pageFacts=await evaluate(`(async()=>{
+            const endpoint='/admin/design/assets';
+            const response=await fetch(endpoint,{credentials:'same-origin'});
+            const page=await response.json();
+            const olderResponse=await fetch(endpoint+'?before='+${JSON.stringify(uploaded.id)},{credentials:'same-origin'});
+            const older=await olderResponse.json();
+            const invalid=await fetch(endpoint+'?before=0',{credentials:'same-origin'});
+            const array=await fetch(endpoint+'?before%5B%5D=1',{credentials:'same-origin'});
+            const denied=await fetch(endpoint,{method:'POST',credentials:'same-origin'});
+            const bounded=body=>Array.isArray(body.assets)&&body.assets.length<=50&&body.assets.every((asset,i)=>
+                Object.keys(asset).sort().join(',')==='byte_size,id,mime,public_ok'
+                &&Number.isSafeInteger(asset.id)&&asset.id>0&&Number.isSafeInteger(asset.byte_size)
+                &&typeof asset.public_ok==='boolean'&&(i===0||asset.id<body.assets[i-1].id))
+                &&(body.next_before===null||(body.assets.length===50&&body.next_before===body.assets.at(-1).id));
+            return {ok:response.status===200&&olderResponse.status===200&&bounded(page)&&bounded(older),
+                privateCache:response.headers.get('cache-control')?.includes('no-store'),
+                present:page.assets?.some(asset=>asset.id===Number(${JSON.stringify(uploaded.id)})),
+                olderOnly:older.assets?.every(asset=>asset.id<Number(${JSON.stringify(uploaded.id)})),
+                rejects:invalid.status===400&&array.status===400&&denied.status===405,
+                draftUnchanged:document.querySelector('[data-live-layout-json]').value===${JSON.stringify(uploadBefore.draft)}};
+        })()`);
+        check(pageFacts.ok&&pageFacts.privateCache&&pageFacts.present&&pageFacts.olderOnly&&pageFacts.rejects&&pageFacts.draftUnchanged,
+            'Authenticated image pagination uses bounded metadata, strict descending cursors, private cache and read-only access '+JSON.stringify(pageFacts));
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
             await evaluate('document.querySelector(\'[data-live-workspace-tab="components"]\')?.click()');
