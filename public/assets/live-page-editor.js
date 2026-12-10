@@ -97,6 +97,63 @@
     format.addEventListener('change', refresh);
     assetPicker.addEventListener('change', refresh);
     refresh();
+
+    const upload = editor.querySelector('[data-live-image-upload]');
+    const uploadStatus = upload?.querySelector('[data-live-upload-status]');
+    const uploadFile = upload?.querySelector('input[name="design_image"]');
+    const uploadButton = upload?.querySelector('button[type="submit"]');
+    if (!upload || !uploadStatus || !uploadFile || !uploadButton || typeof fetch !== 'function') return;
+    upload.hidden = false;
+    let uploading = false;
+    upload.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (uploading) return;
+      const file = uploadFile.files?.[0];
+      if (!file || file.size < 1 || file.size > 5 * 1024 * 1024) {
+        uploadStatus.textContent = 'Choose one image no larger than 5 MB.';
+        return;
+      }
+      const data = new FormData(upload);
+      uploading = true;
+      uploadButton.disabled = true;
+      uploadStatus.textContent = 'Uploading image…';
+      try {
+        const response = await fetch('/admin/design/upload?live=1', {
+          method: 'POST', body: data, credentials: 'same-origin', redirect: 'error',
+          headers: { Accept: 'application/json' }
+        });
+        if (response.status !== 201 || !response.headers.get('Content-Type')?.includes('application/json')) {
+          throw new Error('Upload rejected');
+        }
+        const { asset } = await response.json();
+        if (!asset || !Number.isSafeInteger(asset.id) || asset.id < 1
+          || !['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
+          || !Number.isSafeInteger(asset.byte_size) || asset.byte_size < 1 || asset.byte_size > 5 * 1024 * 1024
+          || typeof asset.public_ok !== 'boolean') throw new Error('Invalid upload receipt');
+        const value = String(asset.id);
+        const option = new Option('Image #' + value + ' · ' + asset.mime.slice(6) + ' · '
+          + (asset.byte_size / 1024).toFixed(1) + ' KiB · ' + (asset.public_ok ? 'Public-safe' : 'Private'), value);
+        option.dataset.liveAssetMime = asset.mime;
+        option.dataset.liveAssetPublic = asset.public_ok ? 'yes' : 'no';
+        const existing = inventory.findIndex(item => item.value === value);
+        if (existing >= 0) inventory.splice(existing, 1);
+        inventory.unshift(option);
+        if (inventory.length > 50) inventory.length = 50;
+        search.value = '';
+        format.value = '';
+        refresh();
+        assetPicker.value = value;
+        refresh();
+        upload.reset();
+        window.dispatchEvent(new CustomEvent('adultcore-live-design-image-uploaded', { detail: asset }));
+        uploadStatus.textContent = 'Image uploaded and selected. Your page and theme drafts are unchanged.';
+      } catch (_) {
+        uploadStatus.textContent = 'Upload could not be confirmed. Check the image or reload the editor before retrying.';
+      } finally {
+        uploading = false;
+        uploadButton.disabled = false;
+      }
+    });
   }
 
   function el(tag, text = null, className = '') {
