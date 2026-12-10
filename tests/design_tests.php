@@ -723,7 +723,11 @@ $liveWorkspace=\AdultCore\Design\LivePageEditor::render(
         ['id'=>1,'slug'=>'home','title'=>'Home','status'=>'published'],
         ['id'=>2,'slug'=>'about','title'=>'About','status'=>'published'],
         ['id'=>3,'slug'=>'private-draft','title'=>'Private Draft','status'=>'draft'],
-    ],'assets'=>[['id'=>101,'mime'=>'image/png','byte_size'=>2048,'public_ok'=>0]]],
+    ],'assets'=>[
+        ['id'=>101,'mime'=>'image/png','byte_size'=>2048,'public_ok'=>0],
+        ['id'=>102,'mime'=>'image/jpeg','byte_size'=>4096,'public_ok'=>1],
+        ['id'=>103,'mime'=>'image/svg+xml','byte_size'=>100,'public_ok'=>1],
+    ]],
 );
 designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===8
     &&str_contains($liveWorkspace,'data-live-workspace-panel="pages"')
@@ -739,6 +743,16 @@ designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===8
     &&str_contains($liveWorkspace,'/admin/design/theme-slots?theme=midnight-luxury&amp;page=home')
     &&str_contains($liveWorkspace,'/admin/design/theme-slots/creator-wizard?theme=midnight-luxury'),
     'True editor workspace connects pages, components, sections, layers, images, themes, templates and global styles to real authorities');
+designCheck(str_contains($liveWorkspace,'data-live-asset-search')
+    &&str_contains($liveWorkspace,'data-live-asset-format')
+    &&str_contains($liveWorkspace,'data-live-asset-results role="status"')
+    &&str_contains($liveWorkspace,'data-live-asset-preview alt="Selected private Design Image preview" hidden')
+    &&str_contains($liveWorkspace,'value="101" data-live-asset-mime="image/png" data-live-asset-public="no"')
+    &&str_contains($liveWorkspace,'value="102" data-live-asset-mime="image/jpeg" data-live-asset-public="yes"')
+    &&!str_contains($liveWorkspace,'value="103"')
+    &&!str_contains($liveWorkspace,'/admin/design/asset/101'),
+    'Live media browser admits only bounded image metadata and does not fetch private previews until selection');
+
 $themeWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
     ['current_slug'=>'home','theme_id'=>'midnight-luxury','theme_page'=>'home','pages'=>[],

@@ -1,3 +1,11 @@
+## Live editor private media-library integration — 2026-12-09
+
+Stacked branch `feat/live-editor-media-library` starts at `7898635a036342f960db377b566076749bc8a2b5` (PR #338, awaiting exact-head installed acceptance). The Images panel now filters the existing bounded Design Image inventory by ID/format/status, preserves a deliberately selected image across search/filter changes, and previews only that image through the existing authenticated `/admin/design/asset/{id}` route. Image component insertion and replacement continue to use the existing validated layout document. Search and preview do not write layout, theme, asset or publication state. The panel exposes the existing upload manager link; integrated upload, broader inventory pagination, theme-source search and unified layers/history remain unfinished.
+
+Focused PHP markup and desktop/mobile browser regression assertions cover private preview routing, allowed formats, selection retention, empty results, non-mutation and real canvas insertion. These are new tests, not yet independently executed or qualified. Review the stacked diff and CI before merging; do not treat the pending parent or this slice as acceptance. All ten commercial gates remain open.
+
+---
+
 ## Live editor theme-artwork integration handoff — 2026-12-08
 
 Branch `feat/live-editor-theme-layers` starts from merged structural-editor main commit `bf21ef2806a79ad38bc23e202c3a09bc4ffe7b46` (PR #337). It mounts the existing m40 creator/background authority in the actual front-end editor rather than adding another theme document, upload route or publication action. `ThemePublicPresentation::resolveStudio()` supplies authenticated current and signed-default assignments plus fixed verified package keys; `LivePageEditor` projects only bounded state and Design Image metadata; `live-theme-editor.js` selects the real rendered layers and edits source, desktop/tablet/mobile position, scale, alignment, visibility, layer and fixed effects.

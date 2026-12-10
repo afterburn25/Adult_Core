@@ -174,10 +174,17 @@ final class LivePageEditor
             if(!is_array($asset))continue;
             $id=(int)($asset['id']??0);$mime=(string)($asset['mime']??'');$bytes=(int)($asset['byte_size']??0);
             if($id<1||!in_array($mime,['image/png','image/webp','image/jpeg'],true)||$bytes<1)continue;
-            $assetOptions.='<option value="'.$id.'">Image #'.$id.' · '.Layout::escape(str_replace('image/','',$mime))
-                .' · '.number_format($bytes/1024,1).' KiB</option>';
+            $public=(int)($asset['public_ok']??0)===1;
+            $assetOptions.='<option value="'.$id.'" data-live-asset-mime="'.Layout::escape($mime).'" data-live-asset-public="'.($public?'yes':'no').'">Image #'.$id.' · '.Layout::escape(str_replace('image/','',$mime))
+                .' · '.number_format($bytes/1024,1).' KiB · '.($public?'Public-safe':'Private').'</option>';
         }
-        $assetPicker='<label class="live-editor-asset-picker">Page image library<select data-live-asset-picker>'.$assetOptions.'</select></label>';
+        $assetPicker='<div class="live-editor-media-library">'
+            .'<label class="live-editor-asset-picker">Search uploaded images<input type="search" data-live-asset-search maxlength="100" placeholder="Image ID, type, or status"></label>'
+            .'<label class="live-editor-asset-picker">Image format<select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option></select></label>'
+            .'<label class="live-editor-asset-picker">Page image library<select data-live-asset-picker>'.$assetOptions.'</select></label>'
+            .'<p data-live-asset-results role="status" aria-live="polite"></p>'
+            .'<img class="live-editor-media-preview" data-live-asset-preview alt="Selected private Design Image preview" hidden>'
+            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Upload or manage Design Images</a></div>';
         $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
             .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
         $themeEditor=is_array($workspace['theme_editor']??null);

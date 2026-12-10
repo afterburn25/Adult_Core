@@ -17,7 +17,7 @@ try{
         ?`<section data-live-workspace-panel="components" hidden>${componentTypes.map(type=>`<button type="button" draggable="true" data-live-component="${type}">${type}</button>`).join('')}</section>`
         :name==='sections'?`<section data-live-workspace-panel="sections" hidden><button type="button" data-live-add-columns="2">two columns</button><div data-live-section-list></div></section>`
         :name==='layers'?`<section data-live-workspace-panel="layers"><nav data-live-layer-tree></nav></section>`
-        :name==='images'?`<section data-live-workspace-panel="images" hidden><select data-live-asset-picker><option value="42">Image 42</option></select></section>`
+        :name==='images'?`<section data-live-workspace-panel="images" hidden><input type="search" data-live-asset-search><select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select><select data-live-asset-picker><option value="">Choose an image</option><option value="42" data-live-asset-mime="image/png" data-live-asset-public="no">Image #42 · png · Private</option><option value="43" data-live-asset-mime="image/jpeg" data-live-asset-public="yes">Image #43 · jpeg · Public-safe</option></select><p data-live-asset-results></p><img data-live-asset-preview hidden></section>`
         :`<section data-live-workspace-panel="${name}" hidden></section>`).join('');
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body class="live-page-editor-active"><div class="site-frame"><main class="frontend-edit-main"><section class="structured-layout site-container live-editable-layout" data-live-layout-canvas></section></main></div>
 <div data-live-page-editor><header class="live-editor-toolbar"><button type="button" data-live-mobile-panel="layers">Layers</button><button type="button" data-live-mobile-panel="inspector">Properties</button><button type="button" data-live-device="desktop">Desktop</button><button type="button" data-live-device="phone">Mobile</button><button type="button" data-live-undo>Undo</button><button type="button" data-live-redo>Redo</button><button type="button" data-live-preview>Preview</button></header>
@@ -44,6 +44,27 @@ q('[data-live-node="0:0:0"] .structured-text').focus();
 check(q('[data-live-selection-label]').textContent.startsWith('Text · 0:0:0'),'direct text focus selects the rendered widget in the properties panel');
 const transfer=new DataTransfer();q('[data-live-component="callout"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));q('[data-live-column="1:1"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
 check(doc().rows[1].columns[1].elements[0].type==='callout','palette drag drop');
+q('[data-live-workspace-tab="images"]').click();
+const assetSearch=q('[data-live-asset-search]'),assetFormat=q('[data-live-asset-format]'),assetPicker=q('[data-live-asset-picker]'),assetPreview=q('[data-live-asset-preview]');
+const beforeMedia=q('[data-live-layout-json]').value;
+check(assetPicker.value===''&&assetPreview.hidden,'media library does not auto-select or fetch a private image');
+assetSearch.value='42 private';assetSearch.dispatchEvent(new Event('input',{bubbles:true}));
+check(assetPicker.options.length===2&&assetPicker.options[1].value==='42'&&q('[data-live-asset-results]').textContent.includes('1 of 2'),'search restricts existing image choices');
+assetPicker.value='42';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
+check(!assetPreview.hidden&&assetPreview.getAttribute('src')==='/admin/design/asset/42','preview uses existing private asset route');
+assetSearch.value='';assetSearch.dispatchEvent(new Event('input',{bubbles:true}));
+assetFormat.value='image/jpeg';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
+check(assetPicker.value==='42'&&q('[data-live-asset-results]').textContent.includes('current selection retained')&&[...assetPicker.options].some(option=>option.value==='43'),'format filtering retains explicit selection');
+assetPicker.value='43';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
+check(assetPicker.options.length===2&&assetPreview.getAttribute('src')==='/admin/design/asset/43','selecting a different matching image updates preview');
+check(q('[data-live-layout-json]').value===beforeMedia,'search and preview do not change private layout');
+assetSearch.value='no such image';assetSearch.dispatchEvent(new Event('input',{bubbles:true}));
+check(assetPicker.value==='43'&&q('[data-live-asset-results]').textContent.includes('0 of 2'),'no results do not silently replace selected image');
+assetPicker.value='';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
+check(assetPreview.hidden&&!assetPreview.hasAttribute('src')&&assetPicker.options.length===1,'clearing filtered selection clears preview');
+assetSearch.value='';assetSearch.dispatchEvent(new Event('input',{bubbles:true}));assetPicker.value='43';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
+q('[data-live-column="1:1"]').click();q('[data-live-component="image"]').click();
+check(doc().rows[1].columns[1].elements.some(item=>item.type==='image'&&item.asset_id===43),'filtered media selection integrates with existing layout image insertion');
 q('#live-editor-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));check(q('[data-live-layout-json]').value.includes('Join the club'),'save form receives current private document');
 q('#result').textContent='LIVE_EDITOR_BROWSER_PASS';}catch(error){q('#result').textContent='LIVE_EDITOR_BROWSER_FAIL: '+error.message;}})();`);
     const binary=process.env.CHROMIUM_BIN||(process.platform==='win32'?'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe':'chromium');
