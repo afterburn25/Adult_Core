@@ -381,6 +381,18 @@
   window.addEventListener('adultcore-live-layout-select', () => {
     selected = null; references.forEach(ref => ref.node.classList.remove('live-theme-selected')); inspector.hidden = true; positionHandles(); renderLayers();
   });
+  // A successful upload is inventory only. It never selects, assigns or publishes a theme source.
+  window.addEventListener('adultcore-live-design-image-uploaded', event => {
+    const asset = event.detail;
+    if (!asset || !Number.isSafeInteger(asset.id) || asset.id < 1
+      || !['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
+      || typeof asset.public_ok !== 'boolean') return;
+    const existing = state.design_assets.findIndex(item => item.id === asset.id);
+    if (existing >= 0) state.design_assets.splice(existing, 1);
+    state.design_assets.unshift({ id: asset.id, mime: asset.mime, public_ok: asset.public_ok });
+    if (state.design_assets.length > 200) state.design_assets.length = 200;
+    if (selected) renderInspector();
+  });
   window.addEventListener('scroll', positionHandles, true); window.addEventListener('resize', positionHandles);
   if (typeof MutationObserver !== 'undefined') {
     new MutationObserver(positionHandles).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-live-device'] });
