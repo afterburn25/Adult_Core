@@ -181,11 +181,17 @@ final class LivePageEditor
             $assetOptions.='<option value="'.$id.'" data-live-asset-mime="'.Layout::escape($mime).'" data-live-asset-public="'.($public?'yes':'no').'">Image #'.$id.' · '.Layout::escape(str_replace('image/','',$mime))
                 .' · '.number_format($bytes/1024,1).' KiB · '.($public?'Public-safe':'Private').'</option>';
         }
-        $assetPicker='<div class="live-editor-media-library">'
+        $nextBefore=$workspace['assets_next_before']??null;
+        $nextBefore=is_int($nextBefore)&&$nextBefore>0?(string)$nextBefore:'';
+        $assetPicker='<div class="live-editor-media-library" data-live-media-pagination data-live-media-next-before="'.Layout::escape($nextBefore).'">'
             .'<label class="live-editor-asset-picker">Search uploaded images<input type="search" data-live-asset-search maxlength="100" placeholder="Image ID, type, or status"></label>'
             .'<label class="live-editor-asset-picker">Image format<select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option></select></label>'
             .'<label class="live-editor-asset-picker">Page image library<select data-live-asset-picker>'.$assetOptions.'</select></label>'
             .'<p data-live-asset-results role="status" aria-live="polite"></p>'
+            .'<div class="live-editor-media-pagination" data-live-media-page-controls hidden>'
+            .'<button type="button" data-live-media-newer disabled>Newer images</button>'
+            .'<button type="button" data-live-media-older disabled>Older images</button>'
+            .'<p data-live-media-page-status role="status" aria-live="polite"></p></div>'
             .'<img class="live-editor-media-preview" data-live-asset-preview alt="Selected private Design Image preview" hidden>'
             .'<form method="post" action="/admin/design/upload?live=1" enctype="multipart/form-data" data-live-image-upload hidden>'
             .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
