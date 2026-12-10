@@ -752,6 +752,13 @@ designCheck(str_contains($liveWorkspace,'data-live-asset-search')
     &&!str_contains($liveWorkspace,'value="103"')
     &&!str_contains($liveWorkspace,'/admin/design/asset/101'),
     'Live media browser admits only bounded image metadata and does not fetch private previews until selection');
+designCheck(str_contains($liveWorkspace,'action="/admin/design/upload?live=1" enctype="multipart/form-data" data-live-image-upload hidden')
+    &&str_contains($liveWorkspace,'name="csrf" value="private-csrf"')
+    &&str_contains($liveWorkspace,'name="design_image" accept="image/png,image/webp,image/jpeg" required')
+    &&str_contains($liveWorkspace,'name="public_use_confirm" value="1"')
+    &&str_contains($liveEditorJs,"fetch('/admin/design/upload?live=1'")
+    &&str_contains($liveEditorJs,'adultcore-live-design-image-uploaded'),
+    'Live upload uses the existing CSRF-protected decorative image authority without automatic layout assignment');
 
 $themeWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
