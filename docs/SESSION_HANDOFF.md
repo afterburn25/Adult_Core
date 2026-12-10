@@ -1,3 +1,13 @@
+## Live theme media search and shared layer selection — 2026-12-09
+
+Stacked branch `feat/live-editor-theme-media-search` starts from media-library PR #339 at `0bee89c9bca74600eb9cf4e1e81f7df2ca2ed705`. The theme inspector searches only its existing role-eligible Design Image inventory by ID, format and status, preserves the current assignment through filters, shows the current signed package or local source, and respects the existing edit lock for source selection. PNG/WebP candidates still require canonical server transparency and exact-byte validation; search never changes the draft.
+
+The Layers workspace now contains the existing page structure tree and a synchronized group for rendered theme artwork. Both groups select their actual canvas nodes and existing contextual properties. Selection is mutually exclusive; page and theme documents, undo histories, save forms, optimistic revisions and explicit publication remain separate. No cross-authority reordering, upload route, new asset storage, global shell layers or combined persistence is introduced.
+
+Browser and PHP regression coverage is added; hosted installed acceptance and independent review remain required. PRs #338 and #339 must qualify before this stacked branch is retargeted to main. All ten commercial gates remain open.
+
+---
+
 ## Live editor private media-library integration — 2026-12-09
 
 Stacked branch `feat/live-editor-media-library` starts at `7898635a036342f960db377b566076749bc8a2b5` (PR #338, awaiting exact-head installed acceptance). The Images panel now filters the existing bounded Design Image inventory by ID/format/status, preserves a deliberately selected image across search/filter changes, and previews only that image through the existing authenticated `/admin/design/asset/{id}` route. Image component insertion and replacement continue to use the existing validated layout document. Search and preview do not write layout, theme, asset or publication state. The panel exposes the existing upload manager link; integrated upload, broader inventory pagination, theme-source search and unified layers/history remain unfinished.

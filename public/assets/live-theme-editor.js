@@ -154,20 +154,26 @@
   }
 
   function renderLayers() {
-    layerTree.replaceChildren(); const list = document.createElement('ol');
-    [...references].sort((a, b) => {
+    const trees = [layerTree, editor.querySelector('[data-live-theme-unified-layer-tree]')].filter(Boolean);
+    const sorted = [...references].sort((a, b) => {
       const left = effective(a)?.responsive?.[device]?.layer ?? 0, right = effective(b)?.responsive?.[device]?.layer ?? 0;
       return right - left;
-    }).forEach(ref => {
-      const item = document.createElement('li'), button = action('', () => selectTheme(ref, true));
-      const thumb = document.createElement('img'); thumb.src = ref.node.currentSrc || ref.node.src; thumb.alt = '';
-      const copy = document.createElement('span'); copy.textContent = label(ref.role);
-      const detail = document.createElement('small'); const current = effective(ref)?.responsive?.[device];
-      detail.textContent = `${ref.type === 'creator_cutout' ? 'Creator cutout' : 'Background'} · layer ${current?.layer ?? 0}${current?.visible === false ? ' · hidden' : ''}`;
-      button.append(thumb, copy, detail); button.classList.toggle('is-selected', selected && keyFor(selected) === keyFor(ref));
-      item.append(button); list.append(item);
     });
-    layerTree.append(list);
+    for (const tree of trees) {
+      tree.replaceChildren(); const list = document.createElement('ol');
+      sorted.forEach(ref => {
+        const item = document.createElement('li'), button = action('', () => selectTheme(ref, true));
+        const thumb = document.createElement('img'); thumb.src = ref.node.currentSrc || ref.node.src; thumb.alt = '';
+        const copy = document.createElement('span'); copy.textContent = label(ref.role);
+        const detail = document.createElement('small'); const current = effective(ref)?.responsive?.[device];
+        detail.textContent = `${ref.type === 'creator_cutout' ? 'Creator cutout' : 'Background'} · layer ${current?.layer ?? 0}${current?.visible === false ? ' · hidden' : ''}${rawFor(ref)?.editor?.locked === true ? ' · locked' : ''}`;
+        const active = !!selected && keyFor(selected) === keyFor(ref);
+        button.append(thumb, copy, detail); button.classList.toggle('is-selected', active);
+        button.setAttribute('aria-pressed', String(active));
+        item.append(button); list.append(item);
+      });
+      tree.append(list);
+    }
   }
 
   function renderInspector() {
@@ -193,17 +199,49 @@
     const packageOptions = state.package_assets.filter(item => item.type === ref.type
       && (item.key === ref.role || item.key === `demo-${ref.role}` || item.key.startsWith(`${ref.role}-`) || item.key.startsWith(`demo-${ref.role}-`)));
     if (packageOptions.length) {
-      const select = control('Signed theme artwork', 'select', '', value => {
-        if (!value) return; const item = packageForPath(value); if (!item) return;
+      const currentPackage = current.source?.kind === 'package'
+        ? (current.source.logical_key ? packageForKey(current.source.logical_key)?.path : current.source.asset) : '';
+      const select = control('Signed theme artwork', 'select', currentPackage || '', value => {
+        if (rawFor(ref)?.editor?.locked || !value) return;
+        const item = packageOptions.find(candidate => candidate.path === value); if (!item) return;
         change(() => { const assignment = ensureAssignment(ref, true); if (!assignment) return false; assignment.source = { kind: 'package', asset: item.path }; }, 'Signed theme artwork selected in the private draft.');
       }, [['', 'Choose signed artwork'], ...packageOptions.map(item => [item.path, `${item.demo ? 'Preview demo · ' : ''}${item.key}`])]);
+      select.querySelector('select').disabled = locked;
       sourceGroup.append(select);
     }
-    const eligibleAssets = state.design_assets.filter(asset => ref.type === 'background' || ['image/png', 'image/webp'].includes(asset.mime));
-    const designSelect = control(ref.type === 'creator_cutout' ? 'Uploaded transparent image' : 'Uploaded Design Image', 'select', '', value => {
+    const eligibleAssets = state.design_assets.filter(asset => Number.isSafeInteger(asset.id) && asset.id > 0
+      && ['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
+      && (ref.type === 'background' || ['image/png', 'image/webp'].includes(asset.mime)));
+    const assetLabel = asset => `Image #${asset.id} · ${asset.mime.replace('image/', '')}${asset.public_ok ? ' · public-safe' : ' · private'}`;
+    const currentAsset = current.source?.kind === 'design' ? String(current.source.asset_id) : '';
+    const searchLabel = document.createElement('label'); searchLabel.textContent = 'Search uploaded theme images';
+    const search = document.createElement('input'); search.type = 'search'; search.maxLength = 100;
+    search.placeholder = 'Image ID, format, or status'; search.dataset.liveThemeAssetSearch = ''; searchLabel.append(search);
+    const result = document.createElement('p'); result.dataset.liveThemeAssetResults = ''; result.setAttribute('role', 'status');
+    const designSelect = control(ref.type === 'creator_cutout' ? 'Uploaded transparent image' : 'Uploaded Design Image', 'select', currentAsset, value => {
+      if (rawFor(ref)?.editor?.locked) return;
       const asset = eligibleAssets.find(item => item.id === Number(value)); if (!asset) return;
       change(() => { const assignment = ensureAssignment(ref, true); if (!assignment) return false; assignment.source = { kind: 'design', asset_id: asset.id }; }, 'Uploaded image selected in the private theme draft.');
-    }, [['', 'Choose an uploaded image'], ...eligibleAssets.map(asset => [String(asset.id), `Image #${asset.id} · ${asset.mime.replace('image/', '')}${asset.public_ok ? ' · public-safe' : ' · private'}`])]);
+    }, []);
+    const picker = designSelect.querySelector('select'); picker.disabled = locked;
+    const refreshAssets = () => {
+      const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matches = eligibleAssets.filter(asset => terms.every(term => assetLabel(asset).toLowerCase().includes(term)));
+      const retained = eligibleAssets.find(asset => String(asset.id) === currentAsset && !matches.includes(asset));
+      picker.replaceChildren(new Option('Choose an uploaded image', ''));
+      if (retained) picker.add(new Option(assetLabel(retained) + ' · current source (outside filter)', String(retained.id)));
+      for (const asset of matches) picker.add(new Option(assetLabel(asset), String(asset.id)));
+      picker.value = eligibleAssets.some(asset => String(asset.id) === currentAsset) ? currentAsset : '';
+      result.textContent = matches.length + ' of ' + eligibleAssets.length + ' eligible images'
+        + (retained ? ' · current source retained.' : '.');
+    };
+    search.addEventListener('input', refreshAssets); refreshAssets();
+    sourceGroup.append(searchLabel, result);
+    if (ref.type === 'creator_cutout') {
+      const note = document.createElement('p'); note.className = 'live-theme-notice';
+      note.textContent = 'PNG and WebP candidates only. Transparency and exact image bytes are rechecked when saving the private draft.';
+      sourceGroup.append(note);
+    }
     sourceGroup.append(designSelect, action('Restore signed theme default', () => change(() => {
       if (!customization.slots[ref.role]) return false;
       customization.slots[ref.role][ref.index] = { source: { kind: 'none' } }; return true;

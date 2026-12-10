@@ -765,6 +765,8 @@ $themeWorkspace=\AdultCore\Design\LivePageEditor::render(
     ],
 );
 designCheck(str_contains($themeWorkspace,'data-live-theme-layer-tree')
+    &&str_contains($themeWorkspace,'data-live-theme-unified-layer-tree')
+    &&str_contains($themeWorkspace,'aria-label="Editable theme artwork in Layers"')
     &&str_contains($themeWorkspace,'data-live-theme-inspector')
     &&str_contains($themeWorkspace,'name="theme_slot_action" value="live-save"')
     &&str_contains($themeWorkspace,'name="live_return" value="home"')
