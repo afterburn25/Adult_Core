@@ -156,7 +156,7 @@ final class AdminController
             (new ThemeSlotStudioController($this->root))->handle($path, $method, $admin);
             return;
         }
-        if ($path === '/admin/design' || $path === '/admin/design/upload' || $path==='/admin/design/live.css' || str_starts_with($path, '/admin/design/asset/')) {
+        if ($path === '/admin/design' || $path === '/admin/design/upload' || $path==='/admin/design/assets' || $path==='/admin/design/live.css' || str_starts_with($path, '/admin/design/asset/')) {
             (new DesignController($this->root))->handle($path, $method, $admin);
             return;
         }
