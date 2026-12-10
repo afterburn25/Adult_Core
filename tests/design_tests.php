@@ -759,6 +759,17 @@ designCheck(str_contains($liveWorkspace,'action="/admin/design/upload?live=1" en
     &&str_contains($liveEditorJs,"fetch('/admin/design/upload?live=1'")
     &&str_contains($liveEditorJs,'adultcore-live-design-image-uploaded'),
     'Live upload uses the existing CSRF-protected decorative image authority without automatic layout assignment');
+$mediaPageWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
+    ['assets'=>[['id'=>101,'mime'=>'image/png','byte_size'=>2048,'public_ok'=>0]],'assets_next_before'=>101],
+);
+designCheck(str_contains($mediaPageWorkspace,'data-live-media-next-before="101"')
+    &&str_contains($mediaPageWorkspace,'data-live-media-page-controls hidden')
+    &&str_contains($mediaPageWorkspace,'data-live-media-newer disabled')
+    &&str_contains($mediaPageWorkspace,'data-live-media-older disabled')
+    &&str_contains($liveEditorJs,"fetch('/admin/design/assets'"),
+    'Live image pages expose a bounded cursor and progressively enabled authenticated navigation');
+
 
 $themeWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
