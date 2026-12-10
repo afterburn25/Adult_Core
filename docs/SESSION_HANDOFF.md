@@ -1,3 +1,13 @@
+## Direct decorative image uploads in the live editor — 2026-12-09
+
+Stacked branch `feat/live-editor-direct-image-upload` starts from PR #341 at `8d236d34db37407d2edf972b5beb275c9878a080` while its installed geometry acceptance is queued. The Images workspace now submits one multipart image through the existing authenticated, CSRF-protected `/admin/design/upload?live=1` handler. The same DesignImages authority enforces provenance, size, dimensions, metadata rejection and private storage; the existing explicit public-safe confirmation remains opt-in. The JSON receipt contains only ID, MIME, size and public-safe flag, never storage paths. The ordinary Studio upload redirect is unchanged.
+
+A confirmed upload refreshes the bounded private page and eligible theme inventories, selects the new item in the page image picker and leaves unsaved page/theme documents, revisions, publication, and assigned artwork unchanged. The browser does not navigate, retry automatically, or grant public delivery. Creator candidates remain subject to existing transparency and exact-byte validation when saved.
+
+New markup, theme inventory and real installed browser tests cover the upload, private preview, unsaved draft preservation, malformed bytes and CSRF rejection. JavaScript syntax checks are not installed acceptance; qualify both parent PR #341 and this branch before merging. Media pagination, advanced layer management, global styling/navigation, page/template management and recovery remain queued. All commercial gates remain open.
+
+---
+
 ## Live artwork handle geometry correction — 2026-12-09
 
 PRs #338, #339 and #340 passed all 13 workflows and were merged sequentially into main; the final merge at `1040ff1e03a35200c50ee2362b4eefa18094d9e6` has the same file tree as qualified PR #340 head `ee79cfea8eb3d2d20d0b3bdf9aab25ac2d145038`. Retargeted media/layer PRs retained their tested file contents. Main push qualification remains pending.
