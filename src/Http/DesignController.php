@@ -63,6 +63,26 @@ final class DesignController
             } catch (Throwable) {http_response_code(404);}
             return;
         }
+        if ($path==='/admin/design/assets') {
+            if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
+            header('Content-Type: application/json; charset=UTF-8');
+            header('Cache-Control: private, no-store, max-age=0');
+            header('X-Content-Type-Options: nosniff');
+            $before=null;
+            if (array_key_exists('before',$_GET)) {
+                $raw=$_GET['before'];
+                $before=is_string($raw)&&preg_match('/^[1-9][0-9]{0,18}$/D',$raw)===1
+                    ?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                if (!is_int($before)) {http_response_code(400);echo '{"error":"Invalid image cursor."}';return;}
+            }
+            try {
+                $pdo=Connection::open($this->root);
+                echo json_encode((new DesignRepository($pdo))->assetsPage($before),JSON_THROW_ON_ERROR);
+            } catch (Throwable) {
+                http_response_code(503);echo '{"error":"Image library unavailable."}';
+            }
+            return;
+        }
         $imageRoute = preg_match('#^/admin/design/asset/([1-9][0-9]{0,18})$#D', $path, $matches) === 1;
         if ($imageRoute) {
             if (!in_array($method, ['GET','HEAD'], true)) { header('Allow: GET, HEAD'); http_response_code(405); return; }
