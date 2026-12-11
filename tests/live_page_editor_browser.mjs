@@ -17,14 +17,14 @@ try{
         ?`<section data-live-workspace-panel="components" hidden>${componentTypes.map(type=>`<button type="button" draggable="true" data-live-component="${type}">${type}</button>`).join('')}</section>`
         :name==='sections'?`<section data-live-workspace-panel="sections" hidden><button type="button" data-live-add-columns="2">two columns</button><div data-live-section-list></div></section>`
         :name==='layers'?`<section data-live-workspace-panel="layers"><nav data-live-layer-tree></nav></section>`
-        :name==='images'?`<section data-live-workspace-panel="images" hidden><input type="search" data-live-asset-search><select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select><select data-live-asset-picker><option value="">Choose an image</option><option value="42" data-live-asset-mime="image/png" data-live-asset-public="no">Image #42 · png · Private</option><option value="43" data-live-asset-mime="image/jpeg" data-live-asset-public="yes">Image #43 · jpeg · Public-safe</option></select><p data-live-asset-results></p><img data-live-asset-preview hidden></section>`
+        :name==='images'?`<section data-live-workspace-panel="images" data-live-media-pagination data-live-media-next-before="42" hidden><input type="search" data-live-asset-search><select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select><select data-live-asset-picker><option value="">Choose an image</option><option value="42" data-live-asset-mime="image/png" data-live-asset-public="no">Image #42 · png · Private</option><option value="43" data-live-asset-mime="image/jpeg" data-live-asset-public="yes">Image #43 · jpeg · Public-safe</option></select><p data-live-asset-results></p><img data-live-asset-preview hidden><div data-live-media-page-controls hidden><button type="button" data-live-media-newer disabled>Newer</button><button type="button" data-live-media-older disabled>Older</button><p data-live-media-page-status></p></div></section>`
         :`<section data-live-workspace-panel="${name}" hidden></section>`).join('');
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body class="live-page-editor-active"><div class="site-frame"><main class="frontend-edit-main"><section class="structured-layout site-container live-editable-layout" data-live-layout-canvas></section></main></div>
 <div data-live-page-editor><header class="live-editor-toolbar"><button type="button" data-live-mobile-panel="layers">Layers</button><button type="button" data-live-mobile-panel="inspector">Properties</button><button type="button" data-live-device="desktop">Desktop</button><button type="button" data-live-device="phone">Mobile</button><button type="button" data-live-undo>Undo</button><button type="button" data-live-redo>Redo</button><button type="button" data-live-preview>Preview</button></header>
 <aside class="live-editor-layers">${tabMarkup}${panels}</aside><aside class="live-editor-inspector"><span data-live-selection-label></span><div data-live-empty></div><div data-live-structure-fields hidden></div><div data-live-fields hidden>
 <label>Text<textarea data-live-field="text"></textarea></label><label>Label<input data-live-field="label"></label><label>Target<select data-live-field="target"><option value="/join">Join</option></select></label><label>Alt<input data-live-field="alt"></label><label>Align<select data-live-field="align"><option>left</option><option>center</option><option>right</option></select></label><label>Size<input data-live-field="size"></label><label>Width<input data-live-field="width"></label></div></aside>
 <form id="live-editor-save"><textarea data-live-layout-json>${JSON.stringify(layout)}</textarea></form><form id="live-editor-publish"></form><output data-live-status></output></div><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="assertions.js"></script></body></html>`);
-    writeFileSync(join(directory,'assertions.js'),`(()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);};const doc=()=>JSON.parse(q('[data-live-layout-json]').value);const clickText=(scope,text)=>{const item=[...scope.querySelectorAll('button')].find(button=>button.textContent===text);if(!item)throw Error('Missing button '+text);item.click();};try{
+    writeFileSync(join(directory,'assertions.js'),`(async()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);};const doc=()=>JSON.parse(q('[data-live-layout-json]').value);const clickText=(scope,text)=>{const item=[...scope.querySelectorAll('button')].find(button=>button.textContent===text);if(!item)throw Error('Missing button '+text);item.click();};try{
 check(q('[data-live-layout-canvas] [data-live-row="0"]'),'actual canvas rendered');
 check(q('[data-live-row="0"].vl-tablet_gap-12.vl-phone_gap-8.vl-entrance-fade.vl-shadow-soft')&&q('.structured-text.vl-family-serif.vl-color-gold.vl-weight-bold.vl-tablet_size-32.vl-phone_size-24.vl-tracking-n1'),'existing responsive and typography presentation survives client projection');
 check(qa('[data-live-layer-tree] [data-live-node]').length===0&&q('[data-live-layer-tree]').textContent.includes('Live heading'),'layer tree mirrors rendered text');
@@ -70,6 +70,39 @@ check(assetPreview.hidden&&!assetPreview.hasAttribute('src')&&assetPicker.option
 assetSearch.value='';assetSearch.dispatchEvent(new Event('input',{bubbles:true}));assetPicker.value='43';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
 q('[data-live-column="1:1"]').click();q('[data-live-component="image"]').click();
 check(doc().rows[1].columns[1].elements.some(item=>item.type==='image'&&item.asset_id===43),'filtered media selection integrates with existing layout image insertion');
+const beforePaging=q('[data-live-layout-json]').value;
+assetFormat.value='';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
+const settlePage=async()=>{
+    for(let i=0;i<100;i++){
+        if(!q('[data-live-media-page-status]').textContent.includes('Loading image page'))return;
+        await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    throw Error('Image page did not settle');
+};
+const realFetch=window.fetch,requests=[];
+let rejectPage=false;
+const fixtureAsset=(id,mime='image/png')=>({id,mime,byte_size:1024,public_ok:false});
+window.fetch=async url=>{
+    requests.push(url);
+    if(rejectPage)return new Response('{}',{status:503,headers:{'Content-Type':'application/json'}});
+    const assets=url.endsWith('before=42')?[fixtureAsset(41),fixtureAsset(40)]:[fixtureAsset(43,'image/jpeg'),fixtureAsset(42)];
+    return new Response(JSON.stringify({assets,next_before:null}),{status:200,headers:{'Content-Type':'application/json'}});
+};
+const older=q('[data-live-media-older]'),newer=q('[data-live-media-newer]');
+check(!older.disabled&&newer.disabled,'initial cursor enables only older images');
+older.click();await settlePage();
+check(requests[0]==='/admin/design/assets?before=42'&&assetPicker.value==='43'&&[...assetPicker.options].some(option=>option.value==='41')&&older.disabled&&!newer.disabled,'older page replaces inventory and retains selected image');
+assetFormat.value='image/jpeg';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
+check(assetPicker.value==='43'&&![...assetPicker.options].some(option=>option.value==='41'),'current-page format filter preserves pinned selection');
+assetFormat.value='';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
+check(assetPreview.getAttribute('src')==='/admin/design/asset/43'&&q('[data-live-layout-json]').value===beforePaging,'pagination preserves preview and private layout');
+assetPicker.value='41';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
+rejectPage=true;newer.click();await settlePage();
+check(assetPicker.value==='41'&&!newer.disabled&&q('[data-live-media-page-status]').textContent.includes('Could not load'),'failed page load preserves selection and allows retry');
+rejectPage=false;newer.click();await settlePage();
+check(requests.at(-1)==='/admin/design/assets'&&assetPicker.value==='41'&&[...assetPicker.options].some(option=>option.value==='43')&&newer.disabled,'newer page retains older selection and restores latest inventory');
+check(q('[data-live-layout-json]').value===beforePaging,'page navigation never changes draft');
+window.fetch=realFetch;
 q('#live-editor-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));check(q('[data-live-layout-json]').value.includes('Join the club'),'save form receives current private document');
 q('#result').textContent='LIVE_EDITOR_BROWSER_PASS';}catch(error){q('#result').textContent='LIVE_EDITOR_BROWSER_FAIL: '+error.message;}})();`);
     const binary=process.env.CHROMIUM_BIN||(process.platform==='win32'?'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe':'chromium');

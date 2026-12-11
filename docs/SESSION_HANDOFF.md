@@ -1,3 +1,13 @@
+## Private live media pagination — 2026-12-09
+
+Stacked on PR #342 at `3e84f2f1d912d74634a9fbaaf290fdc11f314ba6`, this branch adds 50-item descending keyset pages to the page editor's Images workspace. The read-only authenticated `/admin/design/assets` endpoint accepts only a positive integer cursor, enforces existing design permission, and returns only ID, MIME, size, public-use flag and next cursor. It does not return filenames or storage paths, change public delivery or bypass the existing asset byte checks. The initial editor page uses the same query.
+
+Older/newer navigation keeps one explicitly selected image pinned across pages, bounds the visible inventory, and preserves the selection and unsaved layout on errors. Search and format filters apply to the current page, as the UI states. Uploads remain separate and retain their confirmed selection without navigation. Theme-specific source search still uses its existing bounded inventory; extending pagination to that inspector remains outstanding.
+
+Added markup, browser interaction and installed HTTP assertions covering cursor validation, read-only behavior, metadata bounds, cache headers, selection retention and failure recovery. JavaScript syntax checks do not constitute hosted acceptance. Qualify PRs #341/#342 and this branch before merging. All commercial gates remain open.
+
+---
+
 ## Direct decorative image uploads in the live editor — 2026-12-09
 
 Stacked branch `feat/live-editor-direct-image-upload` starts from PR #341 at `8d236d34db37407d2edf972b5beb275c9878a080` while its installed geometry acceptance is queued. The Images workspace now submits one multipart image through the existing authenticated, CSRF-protected `/admin/design/upload?live=1` handler. The same DesignImages authority enforces provenance, size, dimensions, metadata rejection and private storage; the existing explicit public-safe confirmation remains opt-in. The JSON receipt contains only ID, MIME, size and public-safe flag, never storage paths. The ordinary Studio upload redirect is unchanged.
