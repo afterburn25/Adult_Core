@@ -1,3 +1,13 @@
+## Direct structural layer management — 2026-12-10
+
+PR #344 passed all four reported workflows (PHP including installed HTTP/Chromium, rendered acceptance, visual browser, S3) and merged to main at `95c99e1f3618e779dcac5b8c770fe97b3157c88f`. Verified main file contents equal qualified head `8f7f34f30a1849eac8e4add3d5ec92b580f75935`.
+
+The structural Layers tree now supports collapsible sections, columns and populated containers (local UI state only), selected-layer reorder buttons, Alt+Up/Down for section/widget siblings and Alt+Left/Right for columns. Existing layout mutations and undo/redo remain authoritative; direct reorder preserves selection and keyboard focus, and canvas selection reveals collapsed ancestors. Mobile selection from Layers keeps the drawer open for reordering; Properties is available from the toolbar. Signed theme artwork retains its separate draft and controls.
+
+Added desktop/mobile browser and installed HTTP editor regressions, including collapse without document mutation, selected layer movement, keyboard focus, column grid preservation and undo. Syntax checks are not hosted acceptance. Require successful exact-head workflows before merging. Cross-container drag/drop, expanded styling, global shell/navigation, page/template management, recovery and beta.14 packaging remain outstanding. All ten commercial gates remain open.
+
+---
+
 ## Live theme media pagination — 2026-12-10
 
 PRs #342 (direct image uploads) and #343 (page media pagination) passed all eight reported workflows and were merged to main. Main commit `1eda8096adeb7d069388b3519ab0a2f0762bee47` has the same file contents as qualified PR #343 head `894b440b7a02fca5577999d3d75ac23988e676f4`. The corrected live-editor CSP permits only same-origin connections after administrator authentication and permission checks.
