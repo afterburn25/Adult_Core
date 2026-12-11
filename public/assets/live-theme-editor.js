@@ -18,6 +18,16 @@
   try { state = JSON.parse(stateField.value); } catch (_) { return; }
   if (!state || !Array.isArray(state.assignments) || !Array.isArray(state.defaults) || !Array.isArray(state.package_assets)
     || !Array.isArray(state.design_assets) || !state.customization?.slots) return;
+  const safeAssetId = value => Number.isSafeInteger(value) && value > 0;
+  const validAsset = asset => asset && safeAssetId(asset.id)
+    && ['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
+    && typeof asset.public_ok === 'boolean';
+  state.design_assets = state.design_assets.filter(validAsset).slice(0, 50);
+  let firstAssets = [...state.design_assets];
+  let firstNext = safeAssetId(state.design_assets_next_before) ? state.design_assets_next_before : null;
+  let themeMediaBefore = null, themeMediaNext = firstNext;
+  const themeMediaPrevious = [];
+  let themeMediaGeneration = 0;
   let customization = JSON.parse(JSON.stringify(state.customization));
   let savedSnapshot = JSON.stringify(customization);
   let selected = null, device = 'desktop', dirty = false, withoutCutouts = false;
@@ -177,6 +187,7 @@
   }
 
   function renderInspector() {
+    themeMediaGeneration++;
     inspector.replaceChildren(); if (!selected) { inspector.hidden = true; return; }
     const ref = selected, base = signedDefaultFor(ref) || baseFor(ref), current = effective(ref) || base, raw = rawFor(ref);
     if (!base || !current) return;
@@ -209,8 +220,7 @@
       select.querySelector('select').disabled = locked;
       sourceGroup.append(select);
     }
-    const eligibleAssets = state.design_assets.filter(asset => Number.isSafeInteger(asset.id) && asset.id > 0
-      && ['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
+    const eligibleAssets = () => state.design_assets.filter(asset => validAsset(asset)
       && (ref.type === 'background' || ['image/png', 'image/webp'].includes(asset.mime)));
     const assetLabel = asset => `Image #${asset.id} · ${asset.mime.replace('image/', '')}${asset.public_ok ? ' · public-safe' : ' · private'}`;
     const currentAsset = current.source?.kind === 'design' ? String(current.source.asset_id) : '';
@@ -220,23 +230,80 @@
     const result = document.createElement('p'); result.dataset.liveThemeAssetResults = ''; result.setAttribute('role', 'status');
     const designSelect = control(ref.type === 'creator_cutout' ? 'Uploaded transparent image' : 'Uploaded Design Image', 'select', currentAsset, value => {
       if (rawFor(ref)?.editor?.locked) return;
-      const asset = eligibleAssets.find(item => item.id === Number(value)); if (!asset) return;
+      const asset = eligibleAssets().find(item => item.id === Number(value)); if (!asset) return;
       change(() => { const assignment = ensureAssignment(ref, true); if (!assignment) return false; assignment.source = { kind: 'design', asset_id: asset.id }; }, 'Uploaded image selected in the private theme draft.');
     }, []);
     const picker = designSelect.querySelector('select'); picker.disabled = locked;
     const refreshAssets = () => {
       const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const matches = eligibleAssets.filter(asset => terms.every(term => assetLabel(asset).toLowerCase().includes(term)));
-      const retained = eligibleAssets.find(asset => String(asset.id) === currentAsset && !matches.includes(asset));
+      const available = eligibleAssets();
+      const matches = available.filter(asset => terms.every(term => assetLabel(asset).toLowerCase().includes(term)));
+      const retained = available.find(asset => String(asset.id) === currentAsset && !matches.includes(asset));
+      const outsidePage = currentAsset && safeAssetId(Number(currentAsset)) && !available.some(asset => String(asset.id) === currentAsset);
       picker.replaceChildren(new Option('Choose an uploaded image', ''));
       if (retained) picker.add(new Option(assetLabel(retained) + ' · current source (outside filter)', String(retained.id)));
+      if (outsidePage) {
+        const option = new Option('Image #' + currentAsset + ' · current source (outside page)', currentAsset);
+        option.disabled = true; picker.add(option);
+      }
       for (const asset of matches) picker.add(new Option(assetLabel(asset), String(asset.id)));
-      picker.value = eligibleAssets.some(asset => String(asset.id) === currentAsset) ? currentAsset : '';
-      result.textContent = matches.length + ' of ' + eligibleAssets.length + ' eligible images'
-        + (retained ? ' · current source retained.' : '.');
+      picker.value = retained || outsidePage || matches.some(asset => String(asset.id) === currentAsset) ? currentAsset : '';
+      result.textContent = matches.length + ' of ' + available.length + ' eligible images on this page'
+        + (retained || outsidePage ? ' · current source retained.' : '.');
     };
     search.addEventListener('input', refreshAssets); refreshAssets();
     sourceGroup.append(searchLabel, result);
+    if (typeof fetch === 'function') {
+      const pageStatus = document.createElement('p'); pageStatus.dataset.liveThemeMediaStatus = ''; pageStatus.setAttribute('role', 'status');
+      let loading = false;
+      const generation = themeMediaGeneration;
+      const active = () => generation === themeMediaGeneration && selected === ref && picker.isConnected;
+      const updateControls = message => {
+        newer.disabled = loading || locked || themeMediaPrevious.length === 0;
+        older.disabled = loading || locked || !safeAssetId(themeMediaNext);
+        pageStatus.textContent = message || ('Page ' + (themeMediaPrevious.length + 1) + ' · Search applies to this page.');
+      };
+      const loadPage = async direction => {
+        if (!active() || loading || rawFor(ref)?.editor?.locked) return;
+        const goingOlder = direction === 'older';
+        if (goingOlder ? !safeAssetId(themeMediaNext) : themeMediaPrevious.length === 0) return;
+        const target = goingOlder ? themeMediaNext : themeMediaPrevious.at(-1);
+        loading = true; updateControls('Loading theme image page…');
+        let message = '';
+        try {
+          const response = await fetch('/admin/design/assets' + (target === null ? '' : '?before=' + target), {
+            credentials: 'same-origin', redirect: 'error', headers: { Accept: 'application/json' }
+          });
+          if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Image page rejected');
+          const page = await response.json();
+          if (!Array.isArray(page.assets) || page.assets.length > 50
+            || page.assets.some(asset => !validAsset(asset) || !Number.isSafeInteger(asset.byte_size)
+              || asset.byte_size < 32 || asset.byte_size > 5242880)) throw new Error('Invalid image metadata');
+          const ids = page.assets.map(asset => asset.id);
+          if (ids.some((id, index) => (target !== null && id >= target) || (index > 0 && id >= ids[index - 1]))
+            || (page.next_before !== null && (!safeAssetId(page.next_before) || ids.length !== 50 || page.next_before !== ids.at(-1)))) throw new Error('Invalid image cursor');
+          if (!active()) return;
+          if (goingOlder && !ids.length) {
+            themeMediaNext = null; message = 'No older images remain.'; return;
+          }
+          if (goingOlder) themeMediaPrevious.push(themeMediaBefore);
+          else themeMediaPrevious.pop();
+          themeMediaBefore = target; themeMediaNext = page.next_before;
+          state.design_assets = page.assets;
+          if (target === null) { firstAssets = [...page.assets]; firstNext = page.next_before; }
+          refreshAssets();
+        } catch (_) {
+          message = 'Could not load theme images. Current artwork and drafts are unchanged.';
+        } finally {
+          loading = false;
+          if (active()) updateControls(message);
+        }
+      };
+      const newer = action('Newer theme images', () => loadPage('newer'));
+      const older = action('Older theme images', () => loadPage('older'));
+      newer.dataset.liveThemeMediaNewer = ''; older.dataset.liveThemeMediaOlder = '';
+      sourceGroup.append(newer, older, pageStatus); updateControls();
+    }
     if (ref.type === 'creator_cutout') {
       const note = document.createElement('p'); note.className = 'live-theme-notice';
       note.textContent = 'PNG and WebP candidates only. Transparency and exact image bytes are rechecked when saving the private draft.';
@@ -387,10 +454,14 @@
     if (!asset || !Number.isSafeInteger(asset.id) || asset.id < 1
       || !['image/png', 'image/webp', 'image/jpeg'].includes(asset.mime)
       || typeof asset.public_ok !== 'boolean') return;
-    const existing = state.design_assets.findIndex(item => item.id === asset.id);
-    if (existing >= 0) state.design_assets.splice(existing, 1);
-    state.design_assets.unshift({ id: asset.id, mime: asset.mime, public_ok: asset.public_ok });
-    if (state.design_assets.length > 200) state.design_assets.length = 200;
+    firstAssets = firstAssets.filter(item => item.id !== asset.id);
+    firstAssets.unshift({ id: asset.id, mime: asset.mime, public_ok: asset.public_ok });
+    if (firstAssets.length > 50) {
+      firstAssets.length = 50; firstNext = firstAssets.at(-1).id;
+    }
+    // Return to the newest inventory after an upload; do not change the assigned source.
+    state.design_assets = [...firstAssets]; themeMediaBefore = null; themeMediaNext = firstNext;
+    themeMediaPrevious.length = 0; themeMediaGeneration++;
     if (selected) renderInspector();
   });
   window.addEventListener('scroll', positionHandles, true); window.addEventListener('resize', positionHandles);

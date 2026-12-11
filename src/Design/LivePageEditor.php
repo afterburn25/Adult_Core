@@ -240,6 +240,8 @@ final class LivePageEditor
             $designAssets[]=['id'=>$id,'mime'=>$mime,'public_ok'=>(int)($asset['public_ok']??0)===1];
         }
         $state['design_assets']=$designAssets;
+        $nextBefore=$workspace['assets_next_before']??null;
+        $state['design_assets_next_before']=is_int($nextBefore)&&$nextBefore>0?$nextBefore:null;
         $stateJson=json_encode($state,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
         $customizationJson=json_encode($state['customization'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
         return '<form id="live-editor-theme-save" method="post" action="/admin/design/theme-slots" hidden>'

@@ -1,3 +1,13 @@
+## Live theme media pagination — 2026-12-10
+
+PRs #342 (direct image uploads) and #343 (page media pagination) passed all eight reported workflows and were merged to main. Main commit `1eda8096adeb7d069388b3519ab0a2f0762bee47` has the same file contents as qualified PR #343 head `894b440b7a02fca5577999d3d75ac23988e676f4`. The corrected live-editor CSP permits only same-origin connections after administrator authentication and permission checks.
+
+This branch extends the existing private 50-image metadata endpoint to the theme artwork inspector. It retains an already assigned image even outside the current page, restricts creator candidates to PNG/WebP, filters the current page, and discards stale asynchronous results when the inspector changes. A confirmed upload returns the theme library to its newest cached page without assigning artwork. Pagination performs no save, publication, storage or byte validation changes; existing m40 canonicalization, transparency checks and optimistic save remain authoritative.
+
+Added PHP projection and browser regression tests for navigation, retained source, role eligibility, errors and unchanged drafts. JavaScript syntax checks are not installed acceptance; qualify the new PR before merging. Advanced layers, component styling, global shell, page/template management, recovery and beta.14 packaging remain queued. All commercial gates remain open.
+
+---
+
 ## Private live media pagination — 2026-12-09
 
 Stacked on PR #342 at `3e84f2f1d912d74634a9fbaaf290fdc11f314ba6`, this branch adds 50-item descending keyset pages to the page editor's Images workspace. The read-only authenticated `/admin/design/assets` endpoint accepts only a positive integer cursor, enforces existing design permission, and returns only ID, MIME, size, public-use flag and next cursor. It does not return filenames or storage paths, change public delivery or bypass the existing asset byte checks. The initial editor page uses the same query.
