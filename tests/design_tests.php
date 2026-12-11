@@ -789,14 +789,19 @@ designCheck(str_contains($themeWorkspace,'data-live-theme-layer-tree')
     &&str_contains($themeWorkspace,'name="theme_slot_action" value="live-save"')
     &&str_contains($themeWorkspace,'name="live_return" value="home"')
     &&str_contains($themeWorkspace,'data-live-theme-customization')
-    &&str_contains($themeWorkspace,'&quot;public_ok&quot;:false'),
+    &&str_contains($themeWorkspace,'&quot;public_ok&quot;:false')
+    &&str_contains($themeWorkspace,'&quot;design_assets_next_before&quot;:null'),
     'Authenticated live editor projects bounded theme state and Design Image metadata into the existing private m40 save authority');
 designCheck(str_contains($liveThemeEditorJs,"[data-theme-role][data-canvas-slot-index]")
     &&str_contains($liveThemeEditorJs,'adultcore-live-theme-select')
     &&str_contains($liveThemeEditorJs,'Preview-only demo')
     &&str_contains($liveThemeEditorJs,"['image/png', 'image/webp']")
     &&str_contains($liveThemeEditorJs,'beforeunload')
-    &&!str_contains($liveThemeEditorJs,'fetch(')&&!str_contains($liveThemeEditorJs,'innerHTML'),
+    &&substr_count($liveThemeEditorJs,'fetch(')===1
+    &&str_contains($liveThemeEditorJs,"fetch('/admin/design/assets'")
+    &&str_contains($liveThemeEditorJs,"credentials: 'same-origin', redirect: 'error'")
+    &&str_contains($liveThemeEditorJs,'themeMediaGeneration')
+    &&!str_contains($liveThemeEditorJs,'innerHTML'),
     'Theme-layer enhancement selects real rendered layers, preserves demo/upload policy, and submits through server-owned forms without HTML injection');
 designCheck(str_contains($liveEditorJs,'ResizeObserver')&&str_contains($liveEditorJs,'syncToolbarHeight')
     &&str_contains($liveEditorJs,"activateWorkspace('layers')")&&str_contains($liveEditorJs,"setMobilePanel(selected?.kind === 'widget' ? 'inspector' : null)")
