@@ -1947,8 +1947,13 @@ try {
             return {draft,url,old:[...document.querySelector('[data-live-asset-picker]').options].map(option=>option.value)};
         })()`);
         check(!!uploadBefore,'Live Images exposes the existing authenticated upload form');
-        await until(async()=>await evaluate(`document.querySelector('[data-live-upload-status]')?.textContent.includes('Image uploaded and selected')`),
-            'Private live image upload did not complete',100);
+        const editorPolicy=await evaluate(`(async()=>{const response=await fetch(location.href,{credentials:'same-origin'});return response.headers.get('content-security-policy')||'';})()`);
+        check(editorPolicy.split(';').some(value=>value.trim()==="connect-src 'self'"),'Authorized live editor permits only same-origin network requests');
+        const uploadResult=await until(async()=>await evaluate(`(()=>{
+            const status=document.querySelector('[data-live-upload-status]')?.textContent||'';
+            return status.includes('Image uploaded and selected')||status.includes('Upload could not be confirmed')?status:null;
+        })()`),'Private live image upload did not complete',100);
+        check(uploadResult.includes('Image uploaded and selected'),'Live upload result: '+uploadResult);
         const uploaded=await evaluate(`(async()=>{
             const picker=document.querySelector('[data-live-asset-picker]');
             const id=picker.value,option=picker.selectedOptions[0];
