@@ -24,7 +24,7 @@ try{
             {key:'hero_background',path:'assets/hero-environment.webp',type:'background',demo:false,category:'environment'},
             {key:'demo-hero_cutout_primary',path:'assets/demo-cutout.webp',type:'creator_cutout',demo:true,category:'creator'},
         ],
-        design_assets:[{id:42,mime:'image/png',public_ok:false},{id:43,mime:'image/jpeg',public_ok:true},{id:44,mime:'image/webp',public_ok:true}],
+        design_assets:[{id:44,mime:'image/webp',public_ok:true},{id:43,mime:'image/jpeg',public_ok:true},{id:42,mime:'image/png',public_ok:false}],design_assets_next_before:42,
     };
     writeFileSync(join(directory,'artwork.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#42111d"/></svg>');
     writeFileSync(join(directory,'cutout.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"><rect x="60" width="120" height="360" rx="60" fill="#f5bfd1"/></svg>');
@@ -32,7 +32,7 @@ try{
 <main><section class="theme-public-scene" aria-hidden="true"><img src="artwork.svg" class="theme-public-background" data-theme-role="hero_background" data-canvas-slot-index="0" aria-hidden="true"><img src="cutout.svg" class="theme-public-creator_cutout" data-theme-role="hero_cutout_primary" data-canvas-slot-index="0" aria-hidden="true"></section></main>
 <div data-live-page-editor><button type="button" data-live-device="desktop">Desktop</button><button type="button" data-live-device="tablet">Tablet</button><button type="button" data-live-device="phone">Mobile</button><button type="button" data-live-theme-cutouts>Preview without creator cutouts</button><button type="button" data-live-theme-undo disabled>Undo theme change</button><button type="button" data-live-theme-redo disabled>Redo theme change</button><nav data-live-theme-layer-tree></nav><nav data-live-theme-unified-layer-tree></nav><button type="submit" form="live-editor-theme-save" data-live-theme-save disabled>Save theme imagery draft</button><span data-live-selection-label></span><div data-live-empty></div><div data-live-fields hidden></div><div data-live-structure-fields hidden></div><div data-live-theme-inspector hidden></div><output data-live-status></output></div>
 <form id="live-editor-theme-save"><textarea data-live-theme-customization>${JSON.stringify(state.customization)}</textarea><textarea data-live-theme-state>${JSON.stringify(state)}</textarea></form><output id="result">NOT RUN</output><script src="theme-editor.js"></script><script src="assertions.js"></script></body></html>`);
-    writeFileSync(join(directory,'assertions.js'),`(()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);},doc=()=>JSON.parse(q('[data-live-theme-customization]').value),field=text=>{const label=qa('[data-live-theme-inspector] label').find(item=>item.firstChild?.textContent===text);if(!label)throw Error('Missing field '+text);return label.querySelector('input,select');};try{
+    writeFileSync(join(directory,'assertions.js'),`(async()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);},doc=()=>JSON.parse(q('[data-live-theme-customization]').value),field=text=>{const label=qa('[data-live-theme-inspector] label').find(item=>item.firstChild?.textContent===text);if(!label)throw Error('Missing field '+text);return label.querySelector('input,select');};try{
 const background=q('[data-theme-role="hero_background"]'),cutout=q('[data-theme-role="hero_cutout_primary"]');
 const handlesHidden=()=>qa('.live-theme-handle').length===2&&qa('.live-theme-handle').every(handle=>getComputedStyle(handle).display==='none');
 check(handlesHidden(),'unselected artwork handles are actually hidden by CSS');
@@ -65,6 +65,35 @@ window.dispatchEvent(new CustomEvent('adultcore-live-design-image-uploaded',{det
 const updatedPicker=field('Uploaded transparent image');
 check(updatedPicker.value==='42'&&[...updatedPicker.options].some(option=>option.value==='45')&&![...updatedPicker.options].some(option=>option.value==='46'),'new upload becomes a role-eligible candidate, without assigning it');
 check(q('[data-live-theme-customization]').value===beforeUpload,'upload inventory refresh leaves theme draft unchanged');
+const realFetch=window.fetch,requests=[];
+let failPage=false;
+const fixtureAsset=(id,mime='image/png')=>({id,mime,byte_size:1024,public_ok:false});
+window.fetch=async url=>{
+    requests.push(url);
+    if(failPage)return new Response('{}',{status:503,headers:{'Content-Type':'application/json'}});
+    const assets=url.endsWith('before=42')?[fixtureAsset(41),fixtureAsset(40,'image/jpeg')]:[fixtureAsset(46,'image/jpeg'),fixtureAsset(45,'image/webp'),fixtureAsset(44,'image/webp'),fixtureAsset(43,'image/jpeg'),fixtureAsset(42)];
+    return new Response(JSON.stringify({assets,next_before:null}),{status:200,headers:{'Content-Type':'application/json'}});
+};
+const settlePage=async()=>{
+    for(let i=0;i<100;i++){
+        if(!q('[data-live-theme-media-status]').textContent.includes('Loading theme image page'))return;
+        await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    throw Error('Theme image page did not settle');
+};
+check(!q('[data-live-theme-media-older]').disabled&&q('[data-live-theme-media-newer]').disabled,'theme cursor initially enables older page');
+q('[data-live-theme-media-older]').click();await settlePage();
+const olderPicker=field('Uploaded transparent image');
+check(requests[0]==='/admin/design/assets?before=42'&&olderPicker.value==='42'
+    &&olderPicker.selectedOptions[0].disabled&&[...olderPicker.options].some(option=>option.value==='41')
+    &&![...olderPicker.options].some(option=>option.value==='40'),'older theme page retains assigned source and excludes JPEG cutout candidates');
+check(q('[data-live-theme-customization]').value===beforeUpload,'theme page browse does not alter private assignment');
+failPage=true;q('[data-live-theme-media-newer]').click();await settlePage();
+check(q('[data-live-theme-media-status]').textContent.includes('Could not load')&&olderPicker.value==='42'&&!q('[data-live-theme-media-newer]').disabled,'theme media failure retains source and allows retry');
+failPage=false;q('[data-live-theme-media-newer]').click();await settlePage();
+check(requests.at(-1)==='/admin/design/assets'&&field('Uploaded transparent image').value==='42'&&q('[data-live-theme-media-newer]').disabled,'newest theme page restores known assigned source');
+check(q('[data-live-theme-customization]').value===beforeUpload,'theme navigation leaves unsaved draft unchanged');
+window.fetch=realFetch;
 qa('[data-live-theme-inspector] button').find(button=>button.textContent==='Restore signed theme default').click();check(doc().slots.hero_cutout_primary[0].source.kind==='none'&&cutout.src.includes('demo-hero_cutout_primary'),'restore previews the actual signed default rather than the prior replacement');q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].source.asset_id===42,'undo restores the replacement after signed-default preview');
 const cutoutX=field('Horizontal position (%)');cutoutX.value='46';cutoutX.dispatchEvent(new Event('change',{bubbles:true}));check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'replacement cutout is positionable');
 q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===31,'theme undo restores the prior cutout position');q('[data-live-theme-redo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'theme redo restores the cutout position');
