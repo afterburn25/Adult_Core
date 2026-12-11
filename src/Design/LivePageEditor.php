@@ -152,7 +152,7 @@ final class LivePageEditor
             .'<div data-live-section-list>'.$sections.'</div></section>';
         $themeEditor=is_array($workspace['theme_editor']??null);
         $layersPanel='<section role="tabpanel" id="live-editor-panel-layers" aria-labelledby="live-editor-tab-layers" data-live-workspace-panel="layers">'
-            .'<h3>Layers</h3><p>Select the real rendered layout components and theme artwork. Each group retains its own private draft.</p>'
+            .'<h3>Layers</h3><p>Select rendered layers. Collapse branches or use the selected page layer’s arrows (Alt + arrow keys) to reorder. On mobile, use Properties to edit the selected layer. Page and theme drafts remain separate.</p>'
             .'<h4>Page structure</h4><nav class="live-editor-layer-tree" aria-label="Editable layout layers" data-live-layer-tree>'.self::layers($layout).'</nav>'
             .($themeEditor?'<h4>Theme artwork</h4><nav class="live-editor-theme-layer-tree" aria-label="Editable theme artwork in Layers" data-live-theme-unified-layer-tree></nav>':'')
             .'</section>';
