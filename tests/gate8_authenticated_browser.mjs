@@ -1922,6 +1922,21 @@ try {
             return added&&JSON.parse(document.querySelector('[data-live-layout-json]').value).rows[0].columns[0].elements.length===before.rows[0].columns[0].elements.length;
         })()`),'Unified live editor adds a native component on the actual canvas and undoes it without leaving the page');
         check(await evaluate(`(()=>{
+            const q=key=>[...document.querySelectorAll('[data-live-layer-key]')].find(button=>button.dataset.liveLayerKey===key);
+            const field=document.querySelector('[data-live-layout-json]');
+            const before=field.value, model=JSON.parse(before);
+            if(model.rows.length<2||!q('row:0:toggle'))return false;
+            q('row:0:toggle').click();
+            const collapsed=q('row:0:toggle').getAttribute('aria-expanded')==='false'&&field.value===before;
+            q('row:0:toggle').click();q('row:0').click();
+            q('row:0:following').click();
+            const after=JSON.parse(field.value);
+            const reordered=JSON.stringify(after.rows[1])===JSON.stringify(model.rows[0])
+                &&document.querySelector('[data-live-row="1"]').classList.contains('live-editor-selected');
+            document.querySelector('[data-live-undo]').click();
+            return collapsed&&reordered&&field.value===before;
+        })()`),'Installed layer tree collapses branches and reorders actual sections with undo');
+        check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;
             node.click();
