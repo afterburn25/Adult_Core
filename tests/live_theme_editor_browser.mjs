@@ -59,6 +59,12 @@ const nextPicker=field('Uploaded transparent image');check(nextPicker.value==='4
 nextSearch.value='no such image';nextSearch.dispatchEvent(new Event('input',{bubbles:true}));
 check(nextPicker.value==='42'&&q('[data-live-theme-asset-results]').textContent.includes('0 of 2'),'empty results preserve current assignment');
 check(doc().slots.hero_cutout_primary[0].source.asset_id===42,'filtering has no source mutation');
+const beforeUpload=q('[data-live-theme-customization]').value;
+window.dispatchEvent(new CustomEvent('adultcore-live-design-image-uploaded',{detail:{id:45,mime:'image/webp',public_ok:false}}));
+window.dispatchEvent(new CustomEvent('adultcore-live-design-image-uploaded',{detail:{id:46,mime:'image/jpeg',public_ok:false}}));
+const updatedPicker=field('Uploaded transparent image');
+check(updatedPicker.value==='42'&&[...updatedPicker.options].some(option=>option.value==='45')&&![...updatedPicker.options].some(option=>option.value==='46'),'new upload becomes a role-eligible candidate, without assigning it');
+check(q('[data-live-theme-customization]').value===beforeUpload,'upload inventory refresh leaves theme draft unchanged');
 qa('[data-live-theme-inspector] button').find(button=>button.textContent==='Restore signed theme default').click();check(doc().slots.hero_cutout_primary[0].source.kind==='none'&&cutout.src.includes('demo-hero_cutout_primary'),'restore previews the actual signed default rather than the prior replacement');q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].source.asset_id===42,'undo restores the replacement after signed-default preview');
 const cutoutX=field('Horizontal position (%)');cutoutX.value='46';cutoutX.dispatchEvent(new Event('change',{bubbles:true}));check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'replacement cutout is positionable');
 q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===31,'theme undo restores the prior cutout position');q('[data-live-theme-redo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'theme redo restores the cutout position');

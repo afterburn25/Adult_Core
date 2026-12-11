@@ -1932,6 +1932,53 @@ try {
             return document.querySelector('[data-live-selection-label]')?.textContent.startsWith('Text · ')===true
                 &&document.querySelector('[data-live-status]')?.textContent.includes('unsaved')===true;
         })()`),'Select and directly edit the real rendered component in place');
+        const uploadBefore=await evaluate(`(()=>{
+            document.querySelector('[data-live-workspace-tab="images"]')?.click();
+            const form=document.querySelector('[data-live-image-upload]');
+            const input=form?.querySelector('[name="design_image"]');
+            if(!form||form.hidden||!input)return null;
+            const draft=document.querySelector('[data-live-layout-json]').value;
+            const url=location.href;
+            const bytes=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGMUcUthwAaYsIoOWgkAmawAzrAomVYAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+            const transfer=new DataTransfer();
+            transfer.items.add(new File([bytes],'synthetic-design-image.png',{type:'image/png'}));
+            input.files=transfer.files;
+            form.requestSubmit();
+            return {draft,url,old:[...document.querySelector('[data-live-asset-picker]').options].map(option=>option.value)};
+        })()`);
+        check(!!uploadBefore,'Live Images exposes the existing authenticated upload form');
+        const editorPolicy=await evaluate(`(async()=>{const response=await fetch(location.href,{credentials:'same-origin'});return response.headers.get('content-security-policy')||'';})()`);
+        check(editorPolicy.split(';').some(value=>value.trim()==="connect-src 'self'"),'Authorized live editor permits only same-origin network requests');
+        const uploadResult=await until(async()=>await evaluate(`(()=>{
+            const status=document.querySelector('[data-live-upload-status]')?.textContent||'';
+            return status.includes('Image uploaded and selected')||status.includes('Upload could not be confirmed')?status:null;
+        })()`),'Private live image upload did not complete',100);
+        check(uploadResult.includes('Image uploaded and selected'),'Live upload result: '+uploadResult);
+        const uploaded=await evaluate(`(async()=>{
+            const picker=document.querySelector('[data-live-asset-picker]');
+            const id=picker.value,option=picker.selectedOptions[0];
+            const preview=await fetch('/admin/design/asset/'+id,{credentials:'same-origin'});
+            return {id,private:option?.dataset.liveAssetPublic==='no',
+                preview:preview.status===200&&preview.headers.get('content-type')?.startsWith('image/png'),
+                sameDraft:document.querySelector('[data-live-layout-json]').value===${JSON.stringify(uploadBefore.draft)},
+                samePage:location.href===${JSON.stringify(uploadBefore.url)},
+                selectedPreview:document.querySelector('[data-live-asset-preview]')?.getAttribute('src')==='/admin/design/asset/'+id};
+        })()`);
+        check(/^[1-9][0-9]*$/.test(uploaded.id)&&!uploadBefore.old.includes(uploaded.id)&&uploaded.private
+            &&uploaded.preview&&uploaded.sameDraft&&uploaded.samePage&&uploaded.selectedPreview,
+            'Live upload creates one private selectable Design Image without navigating or modifying the unsaved layout');
+        const invalidUpload=await evaluate(`(async()=>{
+            const form=document.querySelector('[data-live-image-upload]');
+            const data=new FormData(form);
+            data.set('design_image',new File(['not an image'],'invalid.png',{type:'image/png'}));
+            const response=await fetch('/admin/design/upload?live=1',{method:'POST',body:data,credentials:'same-origin'});
+            const invalid=await response.json();
+            data.set('csrf','invalid-token');
+            const denied=await fetch('/admin/design/upload?live=1',{method:'POST',body:data,credentials:'same-origin'});
+            return {rejected:response.status===422&&typeof invalid.error==='string'&&!invalid.asset,
+                csrfDenied:denied.status===403};
+        })()`);
+        check(invalidUpload.rejected&&invalidUpload.csrfDenied,'Live upload rejects invalid bytes and invalid CSRF without returning an asset');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
             await evaluate('document.querySelector(\'[data-live-workspace-tab="components"]\')?.click()');
