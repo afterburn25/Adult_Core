@@ -1,3 +1,13 @@
+## Live artwork handle geometry correction — 2026-12-09
+
+PRs #338, #339 and #340 passed all 13 workflows and were merged sequentially into main; the final merge at `1040ff1e03a35200c50ee2362b4eefa18094d9e6` has the same file tree as qualified PR #340 head `ee79cfea8eb3d2d20d0b3bdf9aab25ac2d145038`. Retargeted media/layer PRs retained their tested file contents. Main push qualification remains pending.
+
+Installed PR #338 evidence was inspected: mobile drawers settle correctly, but fixed artwork manipulation handles appeared over toolbar and inspector chrome, including on a locked selected layer. This follow-up confines handles to the visible artwork/stage intersection outside the editor toolbar and side panels, lowers their stacking order below editor chrome, and explicitly honors hidden state. Locked, demo-only, hidden or unselected artwork, clean preview and open mobile drawers suppress the handles. Resize, scroll, editor class and panel transition changes trigger geometry updates.
+
+Focused browser and installed geometry assertions are added; JavaScript syntax is checked. New hosted CI and screenshot review remain required before merge. No changes to asset custody, theme or layout persistence, publishing, licensing or commercial acceptance. Direct upload, pagination, advanced layer management, global editing, templates and recovery remain queued; all ten commercial gates remain open.
+
+---
+
 ## Live theme media search and shared layer selection — 2026-12-09
 
 Stacked branch `feat/live-editor-theme-media-search` starts from media-library PR #339 at `0bee89c9bca74600eb9cf4e1e81f7df2ca2ed705`. The theme inspector searches only its existing role-eligible Design Image inventory by ID, format and status, preserves the current assignment through filters, shows the current signed package or local source, and respects the existing edit lock for source selection. PNG/WebP candidates still require canonical server transparency and exact-byte validation; search never changes the draft.

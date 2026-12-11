@@ -34,6 +34,8 @@ try{
 <form id="live-editor-theme-save"><textarea data-live-theme-customization>${JSON.stringify(state.customization)}</textarea><textarea data-live-theme-state>${JSON.stringify(state)}</textarea></form><output id="result">NOT RUN</output><script src="theme-editor.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`(()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);},doc=()=>JSON.parse(q('[data-live-theme-customization]').value),field=text=>{const label=qa('[data-live-theme-inspector] label').find(item=>item.firstChild?.textContent===text);if(!label)throw Error('Missing field '+text);return label.querySelector('input,select');};try{
 const background=q('[data-theme-role="hero_background"]'),cutout=q('[data-theme-role="hero_cutout_primary"]');
+const handlesHidden=()=>qa('.live-theme-handle').length===2&&qa('.live-theme-handle').every(handle=>getComputedStyle(handle).display==='none');
+check(handlesHidden(),'unselected artwork handles are actually hidden by CSS');
 check(q('.theme-public-scene').getAttribute('aria-hidden')===null&&background.tabIndex===0&&cutout.tabIndex===0,'editable artwork is available to pointer and keyboard users');
 check(qa('[data-live-theme-layer-tree] button').length===2&&qa('[data-live-theme-unified-layer-tree] button').length===2,'the same real theme layers appear in both workspace views');
 background.click();check(!q('[data-live-theme-inspector]').hidden&&q('[data-live-selection-label]').textContent==='Hero Background · 1','background opens the unified properties panel');
@@ -43,6 +45,7 @@ check(q('[data-live-theme-unified-layer-tree] button[aria-pressed="true"]')?.tex
 const horizontal=field('Horizontal position (%)');horizontal.value='67';horizontal.dispatchEvent(new Event('change',{bubbles:true}));
 check(doc().slots.hero_background[0].responsive.desktop.x===67&&background.style.left==='67%','background position edits the rendered layer and private document');
 cutout.click();check(q('[data-live-theme-inspector]').textContent.includes('Preview-only demo'),'demo cutout is explicitly preview-only before replacement');
+check(handlesHidden(),'preview-only demo cannot expose move or resize handles');
 const replacement=field('Uploaded transparent image');check([...replacement.options].every(option=>!option.textContent.includes('Image #43')),'creator replacement rejects JPEG choices');
 const sourceBefore=q('[data-live-theme-customization]').value,search=q('[data-live-theme-asset-search]');
 search.value='42 private';search.dispatchEvent(new Event('input',{bubbles:true}));
@@ -60,9 +63,13 @@ qa('[data-live-theme-inspector] button').find(button=>button.textContent==='Rest
 const cutoutX=field('Horizontal position (%)');cutoutX.value='46';cutoutX.dispatchEvent(new Event('change',{bubbles:true}));check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'replacement cutout is positionable');
 q('[data-live-theme-undo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===31,'theme undo restores the prior cutout position');q('[data-live-theme-redo]').click();check(doc().slots.hero_cutout_primary[0].responsive.desktop.x===46,'theme redo restores the cutout position');
 q('[data-live-theme-unified-layer-tree] button[aria-pressed="true"]').click();check(q('[data-live-selection-label]').textContent==='Hero Cutout Primary · 1','unified layer selection opens the same theme inspector');
-q('[data-live-theme-cutouts]').click();check(cutout.hidden&&!background.hidden,'cutout-free preview preserves environment artwork');q('[data-live-theme-cutouts]').click();check(!cutout.hidden,'cutout-free preview is reversible');
+for(const cls of ['live-editor-previewing','live-editor-mobile-layers','live-editor-mobile-inspector']){
+    document.body.classList.add(cls);check(handlesHidden(),cls+' suppresses canvas handles immediately');document.body.classList.remove(cls);
+}
+q('[data-live-theme-cutouts]').click();check(cutout.hidden&&!background.hidden,'cutout-free preview preserves environment artwork');check(handlesHidden(),'hidden artwork cannot retain visible handles');q('[data-live-theme-cutouts]').click();check(!cutout.hidden,'cutout-free preview is reversible');
 q('[data-live-device="phone"]').click();check(field('Horizontal position (%)').value==='31','mobile mode exposes independent responsive placement');check(!q('[data-live-theme-save]').disabled,'theme changes enable the private draft save action');
 let submitted=false;q('#live-editor-theme-save').addEventListener('submit',event=>{event.preventDefault();submitted=true;});q('#live-editor-theme-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));check(submitted&&doc().slots.hero_cutout_primary[0].source.asset_id===42,'save form receives the complete bounded theme customization');
+window.dispatchEvent(new CustomEvent('adultcore-live-layout-select'));check(handlesHidden(),'switching to structural editing hides artwork handles');
 q('#result').textContent='LIVE_THEME_EDITOR_BROWSER_PASS';}catch(error){q('#result').textContent='LIVE_THEME_EDITOR_BROWSER_FAIL: '+error.message;}})();`);
     const binary=process.env.CHROMIUM_BIN||(process.platform==='win32'?'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe':'chromium');
     for(const [device,size] of [['desktop','1440,1000'],['mobile','390,844']]){

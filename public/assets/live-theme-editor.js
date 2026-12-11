@@ -289,11 +289,43 @@
   resizeHandle.className = 'live-theme-handle live-theme-resize-handle'; resizeHandle.setAttribute('aria-label', 'Resize selected theme layer');
   document.body.append(moveHandle, resizeHandle);
   function positionHandles() {
-    if (!selected || selected.node.hidden || document.body.classList.contains('live-editor-previewing')) { moveHandle.hidden = true; resizeHandle.hidden = true; return; }
-    const rect = selected.node.getBoundingClientRect(); if (!rect.width || !rect.height) { moveHandle.hidden = true; resizeHandle.hidden = true; return; }
-    moveHandle.hidden = false; resizeHandle.hidden = false;
-    moveHandle.style.left = `${rect.left + rect.width / 2}px`; moveHandle.style.top = `${Math.max(8, rect.top + 18)}px`;
-    resizeHandle.style.left = `${rect.right - 12}px`; resizeHandle.style.top = `${rect.bottom - 12}px`;
+    const hide = () => { moveHandle.hidden = true; resizeHandle.hidden = true; };
+    const body = document.body;
+    if (!selected || selected.node.hidden || isDemo(selected) || rawFor(selected)?.editor?.locked
+      || body.classList.contains('live-editor-previewing')
+      || body.classList.contains('live-editor-mobile-layers')
+      || body.classList.contains('live-editor-mobile-inspector')) { hide(); return; }
+    const rect = selected.node.getBoundingClientRect();
+    if (!rect.width || !rect.height) { hide(); return; }
+
+    // Only place handles within the visible artwork and outside the fixed editor chrome.
+    // The layout viewport excludes the browser's vertical scrollbar.
+    let left = 0, right = document.documentElement.clientWidth;
+    let top = 0, bottom = document.documentElement.clientHeight;
+    const toolbarRect = editor.querySelector('.live-editor-toolbar')?.getBoundingClientRect();
+    if (toolbarRect?.height) top = Math.max(top, toolbarRect.bottom);
+    const leftPanel = editor.querySelector('.live-editor-layers')?.getBoundingClientRect();
+    if (leftPanel?.width && leftPanel.right > 0) left = Math.max(left, leftPanel.right);
+    const rightPanel = editor.querySelector('.live-editor-inspector')?.getBoundingClientRect();
+    if (rightPanel?.width && rightPanel.left < right) right = Math.min(right, rightPanel.left);
+    const stage = selected.node.closest('.theme-v2-section-art,.theme-public-scene')?.getBoundingClientRect();
+    if (stage?.width && stage.height) {
+      left = Math.max(left, stage.left); right = Math.min(right, stage.right);
+      top = Math.max(top, stage.top); bottom = Math.min(bottom, stage.bottom);
+    }
+    left = Math.max(left, rect.left); right = Math.min(right, rect.right);
+    top = Math.max(top, rect.top); bottom = Math.min(bottom, rect.bottom);
+    const inset = 24;
+    if (right - left < inset * 2 || bottom - top < inset * 2) { hide(); return; }
+    const place = (handle, x, y) => {
+      handle.style.left = `${clamp(x, Math.ceil(left + inset), Math.floor(right - inset))}px`;
+      handle.style.top = `${clamp(y, Math.ceil(top + inset), Math.floor(bottom - inset))}px`;
+      handle.hidden = false;
+    };
+    place(moveHandle, rect.left + rect.width / 2, top + inset);
+    // Avoid overlapping the move control when only a narrow strip is visible.
+    if (bottom - top < inset * 4) resizeHandle.hidden = true;
+    else place(resizeHandle, right - inset, bottom - inset);
   }
   function bindHandle(handle, mode) {
     handle.addEventListener('pointerdown', event => {
@@ -350,6 +382,15 @@
     selected = null; references.forEach(ref => ref.node.classList.remove('live-theme-selected')); inspector.hidden = true; positionHandles(); renderLayers();
   });
   window.addEventListener('scroll', positionHandles, true); window.addEventListener('resize', positionHandles);
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(positionHandles).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-live-device'] });
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(positionHandles);
+    for (const node of editor.querySelectorAll('.live-editor-toolbar,.live-editor-layers,.live-editor-inspector')) observer.observe(node);
+    const frame = document.querySelector('.site-frame'); if (frame) observer.observe(frame);
+  }
+  editor.addEventListener('transitionend', positionHandles);
   form.addEventListener('submit', () => { customizationField.value = snapshot(); savedSnapshot = customizationField.value; dirty = false; if (saveButton) saveButton.disabled = true; });
   window.addEventListener('beforeunload', event => { if (!dirty) return; event.preventDefault(); event.returnValue = ''; });
   if (new URLSearchParams(location.search).get('result') === 'theme-saved') announce('Private theme imagery draft saved. The anonymous website is unchanged.');
