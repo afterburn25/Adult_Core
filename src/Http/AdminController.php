@@ -56,6 +56,9 @@ final class AdminController
         if (!RolePolicy::allows($admin['role'],'site.settings.manage')) {
             $this->error(403,'Access denied','You are not permitted to edit the website.');return;
         }
+        // Live editor fetches only same-origin, authenticated Design Image metadata/uploads.
+        // Keep the stricter default CSP on ordinary public pages and denied requests.
+        header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
         (new PublicSite($this->root))->handleEditor($path,$method,$admin);
     }
 
