@@ -71,6 +71,14 @@ assetSearch.value='';assetSearch.dispatchEvent(new Event('input',{bubbles:true})
 q('[data-live-column="1:1"]').click();q('[data-live-component="image"]').click();
 check(doc().rows[1].columns[1].elements.some(item=>item.type==='image'&&item.asset_id===43),'filtered media selection integrates with existing layout image insertion');
 const beforePaging=q('[data-live-layout-json]').value;
+assetFormat.value='';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
+const settlePage=async()=>{
+    for(let i=0;i<100;i++){
+        if(!q('[data-live-media-page-status]').textContent.includes('Loading image page'))return;
+        await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    throw Error('Image page did not settle');
+};
 const realFetch=window.fetch,requests=[];
 let rejectPage=false;
 const fixtureAsset=(id,mime='image/png')=>({id,mime,byte_size:1024,public_ok:false});
@@ -82,13 +90,16 @@ window.fetch=async url=>{
 };
 const older=q('[data-live-media-older]'),newer=q('[data-live-media-newer]');
 check(!older.disabled&&newer.disabled,'initial cursor enables only older images');
-older.click();await new Promise(resolve=>setTimeout(resolve,0));
+older.click();await settlePage();
 check(requests[0]==='/admin/design/assets?before=42'&&assetPicker.value==='43'&&[...assetPicker.options].some(option=>option.value==='41')&&older.disabled&&!newer.disabled,'older page replaces inventory and retains selected image');
+assetFormat.value='image/jpeg';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
+check(assetPicker.value==='43'&&![...assetPicker.options].some(option=>option.value==='41'),'current-page format filter preserves pinned selection');
+assetFormat.value='';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
 check(assetPreview.getAttribute('src')==='/admin/design/asset/43'&&q('[data-live-layout-json]').value===beforePaging,'pagination preserves preview and private layout');
 assetPicker.value='41';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
-rejectPage=true;newer.click();await new Promise(resolve=>setTimeout(resolve,0));
+rejectPage=true;newer.click();await settlePage();
 check(assetPicker.value==='41'&&!newer.disabled&&q('[data-live-media-page-status]').textContent.includes('Could not load'),'failed page load preserves selection and allows retry');
-rejectPage=false;newer.click();await new Promise(resolve=>setTimeout(resolve,0));
+rejectPage=false;newer.click();await settlePage();
 check(requests.at(-1)==='/admin/design/assets'&&assetPicker.value==='41'&&[...assetPicker.options].some(option=>option.value==='43')&&newer.disabled,'newer page retains older selection and restores latest inventory');
 check(q('[data-live-layout-json]').value===beforePaging,'page navigation never changes draft');
 window.fetch=realFetch;
