@@ -501,6 +501,43 @@ designCheck(str_contains($globalPage,'class="global-visual-header"')&&str_contai
     'Shared regions preserve navigation and normal page content with scoped asset access');
 designCheck(!str_contains(Layout::site('About','Preview',[],'Local Studio',false,$globalDesign,true,'about'),'class="global-visual-header"'),
     'Existing saved page preview does not expose shared publication');
+$regionEditor=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>2,'layout'=>$layout],null,'Home','published','private-csrf',false,
+    ['layout_region'=>'header','global_regions_available'=>true,'current_slug'=>'home'],
+);
+$regionDesign=$globalDesign+['live_editor_region'=>'header'];
+$regionPage=Layout::site('Home','Published page body',[],'Local Studio',true,$regionDesign,false,'home',$regionEditor);
+designCheck(substr_count($regionPage,'data-live-layout-canvas')===1
+    &&str_contains($regionPage,'class="global-visual-header"><section class="structured-layout site-container live-editable-layout"')
+    &&str_contains($regionPage,'/admin/design/asset/42')
+    &&str_contains($regionPage,'/admin/design/live.css?layout_region=header')
+    &&str_contains($regionPage,'Published page body')
+    &&str_contains($regionPage,'href="/members/report"')
+    &&str_contains($regionPage,'href="/members/login"'),
+    'Shared header editing mounts exactly one private canvas without replacing core navigation or safety links');
+designCheck(substr_count($regionEditor,'name="layout_region" value="header"')===2
+    &&str_contains($regionEditor,'name="design_action" value="global_layout_draft"')
+    &&str_contains($regionEditor,'name="design_action" value="global_layout_publish"')
+    &&!str_contains($regionEditor,'name="layout_page"')
+    &&!str_contains($regionEditor,'data-live-theme-customization')
+    &&str_contains($regionEditor,'href="/?edit=1&amp;layout_region=footer"'),
+    'Shared region forms are scoped to existing global save and publication actions');
+$footerEditor=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>\AdultCore\Design\VisualLayout::empty()],null,'Home','published','private-csrf',false,
+    ['layout_region'=>'footer','global_regions_available'=>true,'current_slug'=>'home'],
+);
+$footerDesign=['live_editor_region'=>'footer','global_footer_layout'=>\AdultCore\Design\VisualLayout::empty(),'global_footer_assets'=>[]];
+$footerPage=Layout::site('Home','Published body',[],'Local Studio',true,$footerDesign,false,'home',$footerEditor);
+designCheck(str_contains($footerPage,'class="global-visual-footer"><section class="structured-layout site-container live-editable-layout"')
+    &&substr_count($footerPage,'data-live-layout-canvas')===1
+    &&str_contains($footerPage,'href="/p/privacy"')
+    &&str_contains($footerPage,'href="/p/terms"')
+    &&str_contains($footerPage,'href="/p/support"')
+    &&str_contains($footerPage,'href="/members/report"'),
+    'Empty shared footer remains editable with fixed safety and legal links outside the canvas');
+designCheck(!str_contains(Layout::site('Home','Published body',[],'Local Studio',true,$regionDesign,false,'home'),'data-live-layout-canvas'),
+    'Private shared canvas requires authenticated editor markup');
+
 $rejected=false;
 try {$renderer::render($layout,[42],null,'admin');} catch (RuntimeException) {$rejected=true;}
 designCheck($rejected,'Unknown shared layout region rejected');

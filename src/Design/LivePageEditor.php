@@ -30,19 +30,28 @@ final class LivePageEditor
             throw new \InvalidArgumentException('Invalid live editor revision.');
         }
         $json=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
-        $scope=$pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">';
-        $draftAction=$pageId===null?'layout_draft':'page_layout_draft';
-        $publishAction=$pageId===null?'layout_publish':'page_layout_publish';
+        $region=$workspace['layout_region']??null;
+        if ($region!==null) {
+            GlobalVisualLayouts::region($region);
+            if ($pageId!==null) throw new \InvalidArgumentException('Ambiguous live editor scope.');
+        }
+        $scope=$region!==null?'<input type="hidden" name="layout_region" value="'.$region.'">'
+            :($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
+        $draftAction=$region!==null?'global_layout_draft':($pageId===null?'layout_draft':'page_layout_draft');
+        $publishAction=$region!==null?'global_layout_publish':($pageId===null?'layout_publish':'page_layout_publish');
         $publicUrl=$pageId===null?'/':self::publicUrlFromRequest();
-        $studioUrl='/admin/design'.($pageId===null?'':'?layout_page='.$pageId).'#visual-layout';
+        $studioUrl='/admin/design'.($region!==null?'?layout_region='.$region:($pageId===null?'':'?layout_page='.$pageId)).'#visual-layout';
+        $identity=$region!==null?'SHARED '.strtoupper($region).' EDITOR':'LIVE PAGE EDITOR';
+        $scopeTitle=$region!==null?'All public pages · decorative '.$region:$pageTitle;
+        $scopeNotice=$region!==null?'This shared draft affects every public page only after explicit publication. Core navigation and safety links cannot be edited here.':'Build the page here. Save the draft, then publish it separately when ready.';
         $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl,$csrf);
-        $themeForm=self::themeForm($workspace,$csrf);
+        $themeForm=$region===null?self::themeForm($workspace,$csrf):'';
         $publicationLabel=$published?'Published snapshot exists':'No published layout snapshot';
         $publishDisabled=$revision<1||$layout['rows']===[]?' disabled aria-disabled="true"':'';
 
         return '<div class="live-page-editor" data-live-page-editor data-live-revision="'.$revision.'">'
             .'<header class="live-editor-toolbar" aria-label="Live page editor controls">'
-            .'<div class="live-editor-identity"><strong>LIVE PAGE EDITOR</strong><span>'.Layout::escape($pageTitle)
+            .'<div class="live-editor-identity"><strong>'.Layout::escape($identity).'</strong><span>'.Layout::escape($scopeTitle)
             .' · '.Layout::escape($pageStatus).' · Draft r'.$revision.'</span></div>'
             .'<button type="button" class="live-editor-mobile-panel" data-live-mobile-panel="layers" aria-pressed="false">Layers</button>'
             .'<button type="button" class="live-editor-mobile-panel" data-live-mobile-panel="inspector" aria-pressed="false">Properties</button>'
@@ -54,13 +63,13 @@ final class LivePageEditor
             .'<button type="button" data-live-redo disabled>Redo</button></div>'
             .'<div class="live-editor-actions"><button type="button" data-live-preview aria-pressed="false">Preview</button>'
             .'<button type="submit" form="live-editor-save" class="live-editor-save">Save draft</button>'
-            .'<button type="submit" form="live-editor-publish" class="live-editor-publish"'.$publishDisabled.'>Publish saved draft</button>'
+            .'<button type="submit" form="live-editor-publish" class="live-editor-publish"'.$publishDisabled.'>'.($region!==null?'Publish shared draft':'Publish saved draft').'</button>'
             .'<a href="'.Layout::escape($publicUrl).'">Exit</a></div></header>'
             .'<aside class="live-editor-panel live-editor-layers" aria-label="Website workspace"><div class="live-editor-panel-heading">'
             .'<div><strong>Website</strong><span>Pages, structure, and assets</span></div><button type="button" data-live-collapse="layers" aria-label="Close workspace">‹</button></div>'
             .$workspaceMarkup
             .'<div class="live-editor-panel-footer"><strong>Private visual draft</strong>'
-            .'<span>Build the page here. Save the draft, then publish it separately when ready.</span></div></aside>'
+            .'<span>'.Layout::escape($scopeNotice).'</span></div></aside>'
             .'<aside class="live-editor-panel live-editor-inspector" aria-label="Selected component properties">'
             .'<div class="live-editor-panel-heading"><div><strong>Properties</strong><span data-live-selection-label>No component selected</span></div>'
             .'<button type="button" data-live-collapse="inspector" aria-label="Collapse properties">›</button></div>'
@@ -217,7 +226,12 @@ final class LivePageEditor
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
             .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
             .'<a class="live-editor-workspace-card" href="/admin/design#global-colors"><strong>Colors and typography</strong><span>Edit validated global style drafts.</span></a>'
-            .'<a class="live-editor-workspace-card" href="/admin/design#visual-navigation"><strong>Navigation, header, and footer</strong><span>Edit global shell components while preserving required safety links.</span></a></section>';
+            .(($workspace['global_regions_available']??false)===true
+                ?'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=header"'.(($workspace['layout_region']??null)==='header'?' aria-current="page"':'').'><strong>Shared header</strong><span>Edit decorative content beneath the core navigation.</span></a>'
+                    .'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=footer"'.(($workspace['layout_region']??null)==='footer'?' aria-current="page"':'').'><strong>Shared footer</strong><span>Edit decorative content above the required safety and legal links.</span></a>'
+                    .(($workspace['layout_region']??null)!==null?'<a class="live-editor-workspace-card" href="/?edit=1"><strong>Return to homepage editor</strong></a>':'')
+                :'')
+            .'<a class="live-editor-workspace-card" href="/admin/design#visual-navigation"><strong>Navigation</strong><span>Manage the core navigation separately from decorative regions.</span></a></section>';
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
     }
 
