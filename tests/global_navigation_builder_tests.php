@@ -55,15 +55,17 @@ $hiddenHtml=Layout::site('Home','Safe body',[],'Test Site',true,['navigation_set
 $check(!str_contains($hiddenHtml,'class="header-login"')&&!str_contains($hiddenHtml,'class="site-join"'),
     'header action visibility is bounded without changing credential routes or authorization');
 $controller=(string)file_get_contents($root.'/src/Http/DesignController.php');
-$check(str_contains($controller,'navigation_restore')&&str_contains($controller,'navigationPreviewHtml')
-    &&str_contains($controller,'GlobalNavigationSchema::installed')
-    &&str_contains($controller,'navigation-settings-grid')&&str_contains($controller,'navigation-action-card')
-    &&substr_count($controller,'navigation-publication-form')===2
-    &&substr_count($controller,'navigation-publication-confirm')===2,
+$navigationEditor=(string)file_get_contents($root.'/src/Design/NavigationEditor.php');
+$check(str_contains($controller,'navigation_restore')&&str_contains($controller,'NavigationEditor::render')
+    &&str_contains($navigationEditor,'navigationPreviewHtml')
+    &&str_contains($navigationEditor,'GlobalNavigationSchema::installed')
+    &&str_contains($navigationEditor,'navigation-settings-grid')&&str_contains($navigationEditor,'navigation-action-card')
+    &&substr_count($navigationEditor,'navigation-publication-form')===2
+    &&substr_count($navigationEditor,'navigation-publication-confirm')===2,
     'admin workspace reuses draft/history/preview/publish authority with explicit responsive control groups');
-$check(str_contains($controller,'Always routes to <code>/members/login</code>')
-    &&str_contains($controller,'Billing and entitlement decisions remain server-owned')
-    &&str_contains($controller,'Always routes to <code>/members</code>'),'admin copy preserves server-owned member boundaries');
+$check(str_contains($navigationEditor,'Always routes to <code>/members/login</code>')
+    &&str_contains($navigationEditor,'Billing and entitlement decisions remain server-owned')
+    &&str_contains($navigationEditor,'Always routes to <code>/members</code>'),'admin copy preserves server-owned member boundaries');
 $publicSite=(string)file_get_contents($root.'/src/Website/PublicSite.php');
 $check(str_contains($publicSite,'memberAuthenticated')&&str_contains($publicSite,'PasswordRecovery($pdo)')
     &&str_contains($publicSite,'$_COOKIE[\'adultcore_member\']'),'public member action requires an existing revalidated member cookie');
