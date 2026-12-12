@@ -2295,6 +2295,13 @@ try {
         check(await evaluate('JSON.parse(document.querySelector("[data-live-layout-json]").value).rows.length===1'),'Private page layout reloads saved draft');
         const publicStatus=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(publicStatus===404,'New draft remains unavailable through ordinary public URL');
+        const unsignedDraft=await evaluate(`(async()=>{
+            const response=await fetch('/admin/page/preview?id='+${JSON.stringify(draftPage.id)}+'&edit=1',{credentials:'omit',cache:'no-store',redirect:'manual'});
+            const html=await response.text();
+            return {status:response.status,redirect:response.type==='opaqueredirect',leaked:html.includes('Private page body')||html.includes('PRIVATE PAGE EDITOR')};
+        })()`);
+        check(!unsignedDraft.leaked&&(unsignedDraft.redirect||[302,303,401,403].includes(unsignedDraft.status)),
+            'Unauthenticated preview cannot expose the draft '+JSON.stringify(unsignedDraft));
         await visit('/');
         check(await evaluate('!document.querySelector(".site-nav").textContent.includes("Private visual fixture")'),'New private page stays out of published navigation');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
