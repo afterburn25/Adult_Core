@@ -152,6 +152,17 @@ check(assetPreview.hidden&&!assetPreview.hasAttribute('src')&&assetPicker.option
 assetSearch.value='';assetSearch.dispatchEvent(new Event('input',{bubbles:true}));assetPicker.value='43';assetPicker.dispatchEvent(new Event('change',{bubbles:true}));
 q('[data-live-column="1:1"]').click();q('[data-live-component="image"]').click();
 check(doc().rows[1].columns[1].elements.some(item=>item.type==='image'&&item.asset_id===43),'filtered media selection integrates with existing layout image insertion');
+const imageIndex=doc().rows[1].columns[1].elements.findIndex(item=>item.type==='image');
+const imagePath='1:1:'+imageIndex;
+q('[data-live-node="'+imagePath+'"]').click();
+const beforeImageStyle=q('[data-live-layout-json]').value;
+styleChange('rotation',-20);styleChange('radius',16);styleChange('phone_width',65);
+const imageNode=q('[data-live-node="'+imagePath+'"] .structured-image');
+check(imageNode.classList.contains('vl-rotation-n20')&&imageNode.classList.contains('vl-radius-p16')
+    &&imageNode.classList.contains('vl-phone_width-65'),'image appearance uses bounded renderer classes');
+for(let i=0;i<3;i++)q('[data-live-undo]').click();
+check(q('[data-live-layout-json]').value===beforeImageStyle,'image appearance undo preserves the assigned image');
+
 const beforePaging=q('[data-live-layout-json]').value;
 assetFormat.value='';assetFormat.dispatchEvent(new Event('change',{bubbles:true}));
 const settlePage=async()=>{
