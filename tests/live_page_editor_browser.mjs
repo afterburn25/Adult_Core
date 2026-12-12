@@ -108,6 +108,29 @@ q('[data-live-node="1:0:0"]').click();
 check(![...q('[data-live-transfer-destination]').options].some(option=>option.textContent.includes('Container')),'container transfer never offers a nested container');
 q('[data-live-undo]').click();q('[data-live-undo]').click();q('[data-live-undo]').click();
 check(q('[data-live-layout-json]').value===beforeTransfer,'transfer and temporary container creation undo restores original document');
+const beforeAppearance=q('[data-live-layout-json]').value;
+const styleChange=(key,value)=>{
+    const control=qa('[data-live-appearance]').find(node=>node.dataset.liveAppearance===key);
+    if(!control)throw Error('Missing appearance control '+key);
+    control.value=String(value);control.dispatchEvent(new Event('change',{bubbles:true}));
+};
+q('[data-live-node="0:0:0"]').click();
+styleChange('font','mono');styleChange('weight','medium');styleChange('typography.line_height',16);
+styleChange('typography.transform','uppercase');styleChange('phone_size',30);
+check(doc().rows[0].columns[0].elements[0].typography.line_height===16
+    &&q('[data-live-node="0:0:0"] .structured-text').classList.contains('vl-leading-16')
+    &&q('[data-live-node="0:0:0"] .structured-text').classList.contains('vl-family-mono')
+    &&q('[data-live-node="0:0:0"] .structured-text').classList.contains('vl-phone_size-30'),'typography controls update canonical document and actual preview');
+const validAppearance=q('[data-live-layout-json]').value;
+styleChange('phone_size',200);
+check(q('[data-live-layout-json]').value===validAppearance,'invalid appearance input cannot mutate the draft');
+styleChange('effects.entrance','rise');styleChange('effects.duration',600);
+check(doc().rows[0].columns[0].elements[0].effects.duration===600&&q('[data-live-node="0:0:0"] .structured-widget-effect').classList.contains('vl-entrance-rise'),'visual effects update existing renderer classes');
+const showPhone=q('[data-live-visibility="phone"]');showPhone.checked=false;showPhone.dispatchEvent(new Event('change',{bubbles:true}));
+check(doc().rows[0].columns[0].elements[0].hidden_on.includes('phone')&&q('[data-live-node="0:0:0"]').classList.contains('vl-hide-phone'),'visibility is stored in existing device field');
+for(let i=0;i<8;i++)q('[data-live-undo]').click();
+check(q('[data-live-layout-json]').value===beforeAppearance,'appearance and device visibility participate in undo');
+
 q('[data-live-workspace-tab="images"]').click();
 const assetSearch=q('[data-live-asset-search]'),assetFormat=q('[data-live-asset-format]'),assetPicker=q('[data-live-asset-picker]'),assetPreview=q('[data-live-asset-preview]');
 const beforeMedia=q('[data-live-layout-json]').value;
