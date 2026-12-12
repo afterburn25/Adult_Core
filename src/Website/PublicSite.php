@@ -325,7 +325,7 @@ final class PublicSite
                 $domain=is_array($license)?($license['domain']??null):null;
                 if(!is_string($domain))throw new \RuntimeException('Licensed hostname unavailable.');
                 $snapshot=PageSeoSchema::installed($pdo)?(new PageSeo($pdo))->publishedForPage((int)$page['id']):null;
-                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot);
+                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot,$privatePageId!==null);
                 header('X-Robots-Tag: '.$design['seo_metadata']['robots']);
             }catch(Throwable){
                 // Optional/corrupt SEO state must not take a published page
