@@ -1,3 +1,11 @@
+## Live navigation workspace — 2026-12-12
+
+PRs #345 and #346 passed all eight workflows and merged in order. Main `6123056268bc4071e1388b987b1c60ff8f4b4a30` has the same file contents as qualified #346 head. PR #347 was retargeted to main; #347–349 still require installed PHP acceptance.
+
+This branch is stacked on #349. The existing navigation form renderer was extracted into NavigationEditor and reused without adding a new mutation authority. The authenticated homepage scope /?edit=1&navigation=1 previews the saved private navigation in the actual header; the navigation links and guest actions are inert, and the builder's separate preview updates while editing. Existing CSRF, revision checks, validated HTTPS destinations, server-owned account routes, history, and explicit publication remain authoritative. Navigation scope rejects ambiguous region/page requests. Public menu rendering remains published-only. Tests cover private scope, preserved safety links, installed save/restore and anonymous isolation. Actual header preview updates after saving, not on each input. PHP and installed runtime acceptance remain required. Page/template management, autosave/recovery, and beta.14 packaging remain queued; all commercial gates remain open.
+
+---
+
 ## Integrated global colors and typography — 2026-12-12
 
 Stacked on PR #348 at `27f3701c32feafbaf94b56e542e454de4f93f80f`. All four earlier pending PRs have three successful workflows each; installed PHP acceptance remains outstanding. Do not merge unqualified branches.
