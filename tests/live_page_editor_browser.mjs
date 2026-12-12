@@ -130,6 +130,17 @@ const showPhone=q('[data-live-visibility="phone"]');showPhone.checked=false;show
 check(doc().rows[0].columns[0].elements[0].hidden_on.includes('phone')&&q('[data-live-node="0:0:0"]').classList.contains('vl-hide-phone'),'visibility is stored in existing device field');
 for(let i=0;i<8;i++)q('[data-live-undo]').click();
 check(q('[data-live-layout-json]').value===beforeAppearance,'appearance and device visibility participate in undo');
+q('[data-live-node="0:0:0"]').click();
+styleChange('global_color','accent');styleChange('global_text_style','heading');
+const linkedText=q('[data-live-node="0:0:0"] .structured-text');
+check(linkedText.classList.contains('vl-global-color-accent')&&linkedText.classList.contains('vl-global-text-heading'),'text links to canonical site-wide roles');
+styleChange('global_color','none');styleChange('global_text_style','none');
+check(!('global_color' in doc().rows[0].columns[0].elements[0])&&!('global_text_style' in doc().rows[0].columns[0].elements[0]),'unlink removes only role fields');
+q('[data-live-row="0"]').click();styleChange('global_background','surface');
+check(q('[data-live-row="0"]').classList.contains('vl-global-bg-surface'),'row links to global background role');
+for(let i=0;i<5;i++)q('[data-live-undo]').click();
+check(q('[data-live-layout-json]').value===beforeAppearance,'global role assignments participate in private layout undo');
+
 
 q('[data-live-workspace-tab="images"]').click();
 const assetSearch=q('[data-live-asset-search]'),assetFormat=q('[data-live-asset-format]'),assetPicker=q('[data-live-asset-picker]'),assetPreview=q('[data-live-asset-preview]');
