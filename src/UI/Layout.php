@@ -567,6 +567,7 @@ final class Layout
     public static function site(string $title, string $body, array $menu, string $siteName = 'Adult Core', bool $homepage = false, array $design = [], bool $adminPreview = false, ?string $currentSlug = null, ?string $editorMarkup=null, ?string $themeStylesheet='/theme.css', string $adminPreviewReturn='/admin/pages', string $adminPreviewLabel='ADMIN PREVIEW — SAVED PAGE', bool $themeStudioCanvas=false): string
     {
         $siteName = trim($siteName) ?: 'Adult Core';
+        $navigationPreview=$editorMarkup!==null&&($design['live_navigation_preview']??false)===true;
         $nav = '<a class="' . ($homepage ? 'is-active' : '') . '" href="/"' . ($homepage ? ' aria-current="page"' : '') . '>Home</a>';
         foreach ($menu as $page) {
             if (isset($page['external_url'])) {
@@ -744,8 +745,8 @@ final class Layout
         return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses
             .($themeStudioCanvas?' theme-studio-canvas-page':'').($editorMarkup!==null?' live-page-editor-active':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'],$design['seo_metadata']??null,$editorStylesheet)
             . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
-            . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="Main navigation">' . $nav . '</nav>'
-            . '<div class="header-actions">'.$headerActions.'</div></div>'.$globalMarkup['header'].'</header>'
+            . self::brand(false, $siteName) . '<nav class="site-nav" aria-label="'.($navigationPreview?'Saved private navigation preview':'Main navigation').'"'.($navigationPreview?' inert data-live-navigation-preview':'').'>' . $nav . '</nav>'
+            . '<div class="header-actions"'.($navigationPreview?' inert':'').'>'.$headerActions.'</div></div>'.$globalMarkup['header'].'</header>'
             . '<main id="main-content" tabindex="-1" class="site-main'.($editorMarkup!==null?' frontend-edit-main':'').'">'
             . $professional['scene']
             . ($adminPreview ? '<div class="site-container"><div class="panel" role="status">'
