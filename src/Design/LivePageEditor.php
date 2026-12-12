@@ -140,7 +140,7 @@ final class LivePageEditor
         $pagesPanel='<section role="tabpanel" id="live-editor-panel-pages" aria-labelledby="live-editor-tab-pages" data-live-workspace-panel="pages" hidden>'
             .'<h3>Pages</h3><p>Switch between published pages and private visual drafts. Page settings control text, URL, visibility and history separately.</p>'
             .'<details class="live-editor-create-page"><summary>Create private page</summary>'
-            .'<form class="live-editor-global-style-form" method="post" action="/admin/page" data-live-create-page>'
+            .'<form class="live-editor-page-create-form" method="post" action="/admin/page" data-live-create-page>'
             .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'"><input type="hidden" name="action" value="create_live_draft">'
             .'<label>Title<input name="title" maxlength="190" required></label>'
             .'<label>URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required placeholder="new-page"></label>'
