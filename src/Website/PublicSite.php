@@ -56,6 +56,10 @@ final class PublicSite
             http_response_code(404); $this->show('Page not found', 'There is no published page at this address.', []); return;
         }
         $slug = $path === '/' ? 'home' : $m[1];
+        $liveNavigation=$liveEditor&&array_key_exists('navigation',$_GET);
+        if ($liveNavigation&&($_GET['navigation']!=='1'||$slug!=='home'||array_key_exists('layout_region',$_GET)||array_key_exists('layout_page',$_GET))) {
+            http_response_code(400);echo 'Invalid live navigation scope.';return;
+        }
         $liveRegion=null;
         if ($liveEditor&&array_key_exists('layout_region',$_GET)) {
             try {
@@ -75,7 +79,12 @@ final class PublicSite
             }
             $repo = new PageRepository($pdo);
             $page = $repo->published($slug);
-            $publishedNavigation=(new VisualNavigation($pdo))->published();
+            $navigation=new VisualNavigation($pdo);
+            $publishedNavigation=$navigation->published();
+            if ($liveNavigation) {
+                if (!VisualNavigation::installed($pdo)||!\AdultCore\Design\GlobalNavigationSchema::installed($pdo)) throw new \RuntimeException('Live navigation editing is not configured.');
+                $publishedNavigation=$navigation->preview();
+            }
             $menu = $publishedNavigation['items'] ?? $repo->publishedMenu();
             $navigationSettings=$publishedNavigation['settings']??VisualNavigation::defaultSettings();
             if ($page === null) {
@@ -180,7 +189,7 @@ final class PublicSite
             $liveEditorThemeId=null;$liveEditorThemePage='home';$liveEditorThemeState=null;
             try {
                 $presenter=new ThemePublicPresentation($this->root,$pdo);
-                $presentation=$liveEditor&&$liveRegion===null?$presenter->resolveStudio($slug):$presenter->resolve($slug);
+                $presentation=$liveEditor&&$liveRegion===null&&!$liveNavigation?$presenter->resolveStudio($slug):$presenter->resolve($slug);
                 if ($presentation !== null) {
                     if($liveEditor&&is_array($presentation['editor_state']??null)){
                         $liveEditorThemeState=$presentation['editor_state'];unset($presentation['editor_state']);
@@ -313,6 +322,8 @@ final class PublicSite
                     ?(new \AdultCore\Design\GlobalColors($pdo))->load():null;
                 $globalStyles=\AdultCore\Design\GlobalTextStyles::installed($pdo)
                     ?(new \AdultCore\Design\GlobalTextStyles($pdo))->load():null;
+                if ($liveNavigation) $design['live_navigation_preview']=true;
+                $navigationMarkup=$liveNavigation?\AdultCore\Design\NavigationEditor::render($pdo,AdminSession::csrf(),true):null;
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     'published',AdminSession::csrf(),$liveLayoutPublished,
@@ -320,7 +331,8 @@ final class PublicSite
                         'theme_page'=>$liveEditorThemePage,'theme_editor'=>$liveEditorThemeState,
                         'assets'=>$liveEditorAssets,'assets_next_before'=>$liveEditorNextBefore,
                         'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion,
-                        'global_colors'=>$globalColors,'global_styles'=>$globalStyles],
+                        'global_colors'=>$globalColors,'global_styles'=>$globalStyles,
+                        'live_navigation'=>$liveNavigation,'navigation_markup'=>$navigationMarkup],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }
