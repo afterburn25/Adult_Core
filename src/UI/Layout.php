@@ -671,13 +671,17 @@ final class Layout
         }
         $secondary.='</section>';
         $globalMarkup=['header'=>'','footer'=>''];
+        $liveRegion=$editorMarkup!==null&&in_array($design['live_editor_region']??null,['header','footer'],true)
+            ?$design['live_editor_region']:null;
         if (!$adminPreview) {
             foreach (['header','footer'] as $region) {
                 $globalLayout=$design['global_'.$region.'_layout']??null;
                 $globalAssets=$design['global_'.$region.'_assets']??[];
                 if (is_array($globalLayout)&&is_array($globalAssets)) {
                     $globalMarkup[$region]='<div class="global-visual-'.$region.'">'
-                        .\AdultCore\Design\VisualLayoutRenderer::render($globalLayout,$globalAssets,null,$region).'</div>';
+                        .($liveRegion===$region
+                            ?\AdultCore\Design\VisualLayoutRenderer::renderAdminEditor($globalLayout,$globalAssets)
+                            :\AdultCore\Design\VisualLayoutRenderer::render($globalLayout,$globalAssets,null,$region)).'</div>';
                 }
             }
         }
@@ -735,7 +739,8 @@ final class Layout
                     :\AdultCore\Design\VisualLayoutRenderer::render($design['page_visual_layout'],$ids,$layoutPageId);
             }
         }
-        $editorStylesheet=$liveEditorPrivate?'/admin/design/live.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId):null;
+        $editorStylesheet=$liveRegion!==null?'/admin/design/live.css?layout_region='.$liveRegion
+            :($liveEditorPrivate?'/admin/design/live.css'.($layoutPageId===null?'':'?layout_page='.$layoutPageId):null);
         return self::head($title, 'public-site theme-' . $theme . ' image-' . $side . ' image-size-' . $size.$professional['classes'].$navigationClasses
             .($themeStudioCanvas?' theme-studio-canvas-page':'').($editorMarkup!==null?' live-page-editor-active':''), $siteName, $layoutPageId, $themeStylesheet,$professional['stylesheet'],$design['seo_metadata']??null,$editorStylesheet)
             . '<div class="site-frame"><header class="site-header'.($professional['composition']===null?'':' theme-public-header').'"><div class="site-container site-header-inner">'
