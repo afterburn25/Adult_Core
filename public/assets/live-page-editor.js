@@ -655,8 +655,8 @@
       control.value = value ?? '';
     }
   }
-  function select(next, focus = false) {
-    selected = next; renderPanels();
+  function select(next, focus = false, fromLayers = false) {
+    selected = next; revealSelectedLayer(); renderPanels();
     window.dispatchEvent(new CustomEvent('adultcore-live-layout-select'));
     document.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
     const selector = selected?.kind === 'row' ? `[data-live-row="${selected.row}"]`
@@ -665,7 +665,10 @@
     const node = selector ? canvas.querySelector(selector) : null;
     node?.classList.add('live-editor-selected');
     if (focus) node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (mobileEditor.matches) setMobilePanel(selected?.kind === 'widget' ? 'inspector' : null);
+    if (mobileEditor.matches) {
+      if (fromLayers) setMobilePanel('layers');
+      else setMobilePanel(selected?.kind === 'widget' ? 'inspector' : null);
+    }
   }
 
   function renderSections() {
@@ -678,6 +681,99 @@
     });
     sectionList.append(list);
   }
+  const collapsedLayers = new WeakSet();
+  function layerKey(next) {
+    return next.kind === 'widget' ? 'widget:' + next.path
+      : next.kind === 'column' ? 'column:' + next.row + ':' + next.column : 'row:' + next.row;
+  }
+  function layerPosition(next) {
+    if (next.kind === 'row') return { items: documentState.rows, index: next.row };
+    if (next.kind === 'column') return { items: documentState.rows[next.row]?.columns, index: next.column };
+    const location = widgetLocation(next.path);
+    return location?.item ? { items: location.owner.elements, index: location.index } : null;
+  }
+  function focusLayer(next, suffix = '') {
+    const key = layerKey(next);
+    const nodes = [...layerTree.querySelectorAll('[data-live-layer-key]')];
+    const target = nodes.find(node => node.dataset.liveLayerKey === key + suffix && !node.disabled)
+      || nodes.find(node => node.dataset.liveLayerKey === key);
+    target?.focus({ preventScroll: true });
+  }
+  function reorderLayer(next, delta, suffix = '') {
+    const position = layerPosition(next);
+    if (!position?.items || !position.items[position.index] || ![-1, 1].includes(delta)
+      || position.index + delta < 0 || position.index + delta >= position.items.length) return false;
+    const moved = { ...next };
+    if (next.kind === 'row') moved.row += delta;
+    else if (next.kind === 'column') moved.column += delta;
+    else {
+      const parsed = parseWidgetPath(next.path);
+      parsed.widgets[parsed.widgets.length - 1] += delta;
+      moved.path = pathFor(parsed.row, parsed.column, parsed.widgets);
+    }
+    const changed = change(() => {
+      if (!move(position.items, position.index, delta)) return false;
+      selected = moved;
+      return true;
+    }, 'Layer reordered in the private draft.');
+    if (changed) {
+      if (mobileEditor.matches) setMobilePanel('layers');
+      focusLayer(moved, suffix);
+    }
+    return changed;
+  }
+  function layerEntry(entry, choose, next, model, branch) {
+    const key = layerKey(next);
+    const active = !!selected && layerKey(selected) === key;
+    choose.dataset.liveLayerKey = key;
+    choose.setAttribute('aria-pressed', String(active));
+    choose.addEventListener('keydown', event => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const previous = next.kind === 'column' ? 'ArrowLeft' : 'ArrowUp';
+      const following = next.kind === 'column' ? 'ArrowRight' : 'ArrowDown';
+      if (event.key !== previous && event.key !== following) return;
+      event.preventDefault(); event.stopPropagation();
+      reorderLayer(next, event.key === previous ? -1 : 1);
+    });
+    const line = el('div', null, 'live-editor-layer-line');
+    if (branch) {
+      const collapsed = collapsedLayers.has(model);
+      const toggle = button(collapsed ? '+' : '−', () => {
+        if (collapsedLayers.has(model)) collapsedLayers.delete(model); else collapsedLayers.add(model);
+        renderLayers(); focusLayer(next, ':toggle');
+      }, (collapsed ? 'Expand ' : 'Collapse ') + choose.textContent);
+      toggle.dataset.liveLayerKey = key + ':toggle';
+      toggle.className = 'live-editor-layer-toggle';
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      branch.hidden = collapsed;
+      line.append(toggle);
+    }
+    line.append(choose); entry.append(line);
+    if (active) {
+      const position = layerPosition(next);
+      const actions = el('div', null, 'live-editor-layer-actions');
+      const sideways = next.kind === 'column';
+      const previous = button(sideways ? '←' : '↑', () => reorderLayer(next, -1, ':previous'), sideways ? 'Move selected column left' : 'Move selected layer up');
+      const following = button(sideways ? '→' : '↓', () => reorderLayer(next, 1, ':following'), sideways ? 'Move selected column right' : 'Move selected layer down');
+      previous.dataset.liveLayerKey = key + ':previous'; following.dataset.liveLayerKey = key + ':following';
+      previous.disabled = !position?.items || position.index === 0;
+      following.disabled = !position?.items || position.index === position.items.length - 1;
+      actions.append(previous, following); entry.append(actions);
+    }
+    if (branch) entry.append(branch);
+  }
+  function revealSelectedLayer() {
+    if (!selected) return;
+    const location = selected.kind === 'widget' ? widgetLocation(selected.path) : selected;
+    if (!location) return;
+    const row = documentState.rows[location.row];
+    if (selected.kind !== 'row' && row) collapsedLayers.delete(row);
+    const column = row?.columns?.[location.column];
+    if (selected.kind === 'widget' && column) {
+      collapsedLayers.delete(column);
+      if (location.widgets.length > 1 && location.owner) collapsedLayers.delete(location.owner);
+    }
+  }
   function renderLayers() {
     layerTree.replaceChildren();
     if (!documentState.rows.length) { layerTree.append(el('p', 'This draft has no sections. Open Components or Sections to add one.', 'live-editor-empty')); return; }
@@ -685,25 +781,29 @@
     const addWidgets = (list, owner, row, column, indexes = []) => owner.elements.forEach((item, index) => {
       const current = [...indexes, index], entry = el('li');
       const path = pathFor(row, column, current);
-      const choose = button('', () => select({ kind: 'widget', path }, true));
-      choose.setAttribute('aria-pressed', String(selected?.kind === 'widget' && selected.path === path));
-      choose.append(el('span', widgetLabel(item)), el('small', item.type)); entry.append(choose);
-      if (item.type === 'container' && item.elements.length) { const branch = el('ol'); addWidgets(branch, item, row, column, current); entry.append(branch); }
+      const next = { kind: 'widget', path };
+      const choose = button('', () => { select(next, true, true); focusLayer(next); });
+      choose.append(el('span', widgetLabel(item)), el('small', item.type));
+      let branch = null;
+      if (item.type === 'container' && item.elements.length) { branch = el('ol'); addWidgets(branch, item, row, column, current); }
+      layerEntry(entry, choose, next, item, branch);
       list.append(entry);
     });
     documentState.rows.forEach((row, rowIndex) => {
-      const rowEntry = el('li'), rowButton = button('', () => select({ kind: 'row', row: rowIndex }, true));
-      rowButton.setAttribute('aria-pressed', String(selected?.kind === 'row' && selected.row === rowIndex));
-      rowButton.append(el('span', `Section ${rowIndex + 1}`), el('small', `${row.columns.length} columns`)); rowEntry.append(rowButton);
+      const rowEntry = el('li'), nextRow = { kind: 'row', row: rowIndex };
+      const rowButton = button('', () => { select(nextRow, true, true); focusLayer(nextRow); });
+      rowButton.append(el('span', `Section ${rowIndex + 1}`), el('small', `${row.columns.length} columns`));
       const columns = el('ol');
       row.columns.forEach((column, columnIndex) => {
-        const columnEntry = el('li'), columnButton = button('', () => select({ kind: 'column', row: rowIndex, column: columnIndex }, true));
-        columnButton.setAttribute('aria-pressed', String(selected?.kind === 'column' && selected.row === rowIndex && selected.column === columnIndex));
-        columnButton.append(el('span', `Column ${columnIndex + 1}`), el('small', `${column.width}/12`)); columnEntry.append(columnButton);
-        if (column.elements.length) { const widgets = el('ol'); addWidgets(widgets, column, rowIndex, columnIndex); columnEntry.append(widgets); }
+        const columnEntry = el('li'), nextColumn = { kind: 'column', row: rowIndex, column: columnIndex };
+        const columnButton = button('', () => { select(nextColumn, true, true); focusLayer(nextColumn); });
+        columnButton.append(el('span', `Column ${columnIndex + 1}`), el('small', `${column.width}/12`));
+        let widgets = null;
+        if (column.elements.length) { widgets = el('ol'); addWidgets(widgets, column, rowIndex, columnIndex); }
+        layerEntry(columnEntry, columnButton, nextColumn, column, widgets);
         columns.append(columnEntry);
       });
-      rowEntry.append(columns); root.append(rowEntry);
+      layerEntry(rowEntry, rowButton, nextRow, row, columns); root.append(rowEntry);
     });
     layerTree.append(root);
   }

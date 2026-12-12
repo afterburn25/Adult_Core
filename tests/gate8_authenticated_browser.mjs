@@ -1921,6 +1921,32 @@ try {
             document.querySelector('[data-live-workspace-tab="layers"]')?.click();
             return added&&JSON.parse(document.querySelector('[data-live-layout-json]').value).rows[0].columns[0].elements.length===before.rows[0].columns[0].elements.length;
         })()`),'Unified live editor adds a native component on the actual canvas and undoes it without leaving the page');
+        const layerActions=await evaluate(`(()=>{
+            const q=key=>[...document.querySelectorAll('[data-live-layer-key]')].find(button=>button.dataset.liveLayerKey===key);
+            const field=document.querySelector('[data-live-layout-json]');
+            const original=field.value;
+            const added=JSON.parse(original).rows.length===1;
+            if(added){
+                document.querySelector('[data-live-workspace-tab="sections"]').click();
+                document.querySelector('[data-live-add-columns="1"]').click();
+                document.querySelector('[data-live-workspace-tab="layers"]').click();
+            }
+            const before=field.value, model=JSON.parse(before);
+            if(model.rows.length<2||!q('row:0:toggle'))return {setup:false,rows:model.rows.length};
+            q('row:0:toggle').click();
+            const collapsed=q('row:0:toggle').getAttribute('aria-expanded')==='false'&&field.value===before;
+            q('row:0:toggle').click();q('row:0').click();
+            q('row:0:following').click();
+            const after=JSON.parse(field.value);
+            const reordered=JSON.stringify(after.rows[1])===JSON.stringify(model.rows[0])
+                &&document.querySelector('[data-live-row="1"]').classList.contains('live-editor-selected');
+            document.querySelector('[data-live-undo]').click();
+            const undoRestored=field.value===before;
+            if(added)document.querySelector('[data-live-undo]').click();
+            return {setup:true,collapsed,reordered,undoRestored,originalRestored:field.value===original};
+        })()`);
+        check(layerActions.setup&&layerActions.collapsed&&layerActions.reordered&&layerActions.undoRestored&&layerActions.originalRestored,
+            'Installed layer tree collapses branches and reorders actual sections with undo '+JSON.stringify(layerActions));
         check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;
