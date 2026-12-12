@@ -137,6 +137,21 @@ final class LivePageEditor
                 .'<a class="live-editor-page-settings" href="/admin/page?id='.$id.'" aria-label="Manage '.Layout::escape($title).'">Page settings</a></li>';
         }
         if($pageItems==='')$pageItems='<li class="live-editor-workspace-empty">No editable pages are available.</li>';
+        $seoPanel='';
+        $seoPageId=$workspace['seo_page_id']??null;
+        if (is_int($seoPageId)&&$seoPageId>0&&($workspace['layout_region']??null)===null&&($workspace['live_navigation']??false)!==true) {
+            if (($workspace['seo_available']??false)===true) {
+                $seoUrl=($workspace['private_page_editor']??false)===true
+                    ?'/admin/page/preview?id='.$seoPageId.'&edit=1&seo=1'
+                    :($current==='home'?'/?edit=1&seo=1':'/p/'.rawurlencode($current).'?edit=1&seo=1');
+                $seoPanel='<a class="live-editor-workspace-card" href="'.Layout::escape($seoUrl).'"'.(($workspace['seo_scope']??false)===true?' aria-current="page"':'').'><strong>Search &amp; social metadata</strong><span>Manage private SEO drafts for this page.</span></a>';
+                if (($workspace['seo_scope']??false)===true&&is_string($workspace['seo_markup']??null)) {
+                    $seoPanel.='<div class="live-editor-seo-workspace" data-live-seo-workspace><p>SEO publication is separate from layout and page publication. Save your visual layout before leaving this workspace.</p>'.$workspace['seo_markup'].'</div>';
+                }
+            } else {
+                $seoPanel='<a class="live-editor-workspace-link" href="/admin/marketing/seo?page='.$seoPageId.'">Configure page SEO in Studio</a>';
+            }
+        }
         $pagesPanel='<section role="tabpanel" id="live-editor-panel-pages" aria-labelledby="live-editor-tab-pages" data-live-workspace-panel="pages" hidden>'
             .'<h3>Pages</h3><p>Switch between published pages and private visual drafts. Page settings control text, URL, visibility and history separately.</p>'
             .'<details class="live-editor-create-page"><summary>Create private page</summary>'
@@ -146,7 +161,7 @@ final class LivePageEditor
             .'<label>URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required placeholder="new-page"></label>'
             .'<label>Page copy (optional)<textarea name="body" maxlength="30000" rows="3"></textarea></label>'
             .'<p>New pages are unpublished and hidden from navigation.</p><button type="submit">Create and edit draft</button></form></details>'
-            .'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
+            .$seoPanel.'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
 
         $componentTypes=[
             'text'=>'Text','image'=>'Image','button'=>'Button','gallery'=>'Gallery','divider'=>'Divider','spacer'=>'Spacer',
