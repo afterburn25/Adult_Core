@@ -56,6 +56,13 @@ final class PublicSite
             http_response_code(404); $this->show('Page not found', 'There is no published page at this address.', []); return;
         }
         $slug = $path === '/' ? 'home' : $m[1];
+        $liveRegion=null;
+        if ($liveEditor&&array_key_exists('layout_region',$_GET)) {
+            try {
+                $liveRegion=GlobalVisualLayouts::region($_GET['layout_region']);
+                if ($slug!=='home'||array_key_exists('layout_page',$_GET)) throw new \RuntimeException('Invalid live region scope.');
+            } catch (Throwable) {http_response_code(400);echo 'Invalid live region scope.';return;}
+        }
         try {
             $pdo = Connection::open($this->root);
             // A safe public holding page is shown until the additive site migration is applied.
@@ -98,7 +105,7 @@ final class PublicSite
                 if ($slug==='home') {
                     $publication=new VisualLayoutPublication($pdo);
                     $snapshot=$publication->snapshot();
-                    if ($liveEditor&&VisualLayoutDrafts::installed($pdo)) {
+                    if ($liveEditor&&$liveRegion===null&&VisualLayoutDrafts::installed($pdo)) {
                         $liveLayoutState=(new VisualLayoutDrafts($pdo))->load();
                         $liveLayoutPublished=$snapshot!==null;
                         $design['visual_layout']=$liveLayoutState['layout'];
@@ -120,7 +127,7 @@ final class PublicSite
                     $pageId=(int)$page['id'];
                     $layouts=new PageVisualLayouts($pdo);
                     $snapshot=$layouts->snapshot($pageId);
-                    if ($liveEditor&&PageVisualLayouts::installed($pdo)) {
+                    if ($liveEditor&&$liveRegion===null&&PageVisualLayouts::installed($pdo)) {
                         $liveLayoutState=$layouts->load($pageId);
                         $liveLayoutPublished=$snapshot!==null;
                         $design['page_visual_layout']=$liveLayoutState['layout'];
@@ -143,6 +150,17 @@ final class PublicSite
                 $global=new GlobalVisualLayouts($pdo);
                 foreach (GlobalVisualLayouts::REGIONS as $region) {
                     $snapshot=$global->snapshot($region);
+                    if ($liveRegion===$region) {
+                        $liveLayoutState=$global->load($region);
+                        $liveLayoutPublished=$snapshot!==null;
+                        $design['live_editor_region']=$region;
+                        $design['global_'.$region.'_layout']=$liveLayoutState['layout'];
+                        $design['global_'.$region.'_assets']=[];
+                        foreach (VisualLayoutPublication::imageIds($liveLayoutState['layout']) as $id) {
+                            if ($designRepo->asset($id)!==null) $design['global_'.$region.'_assets'][]=$id;
+                        }
+                        continue;
+                    }
                     if ($snapshot===null) continue;
                     $design['global_'.$region.'_layout']=$snapshot['layout'];
                     $design['global_'.$region.'_assets']=[];
@@ -162,13 +180,13 @@ final class PublicSite
             $liveEditorThemeId=null;$liveEditorThemePage='home';$liveEditorThemeState=null;
             try {
                 $presenter=new ThemePublicPresentation($this->root,$pdo);
-                $presentation=$liveEditor?$presenter->resolveStudio($slug):$presenter->resolve($slug);
+                $presentation=$liveEditor&&$liveRegion===null?$presenter->resolveStudio($slug):$presenter->resolve($slug);
                 if ($presentation !== null) {
                     if($liveEditor&&is_array($presentation['editor_state']??null)){
                         $liveEditorThemeState=$presentation['editor_state'];unset($presentation['editor_state']);
                     }
                     $design['theme_public_presentation'] = $presentation;
-                    if($liveEditor&&is_string($presentation['theme_id']??null)){
+                    if($liveEditor&&$liveRegion===null&&is_string($presentation['theme_id']??null)){
                         $liveEditorThemeId=$presentation['theme_id'];
                         if(is_string($presentation['page_id']??null))$liveEditorThemePage=$presentation['page_id'];
                     }
@@ -296,7 +314,8 @@ final class PublicSite
                     'published',AdminSession::csrf(),$liveLayoutPublished,
                     ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
                         'theme_page'=>$liveEditorThemePage,'theme_editor'=>$liveEditorThemeState,
-                        'assets'=>$liveEditorAssets,'assets_next_before'=>$liveEditorNextBefore],
+                        'assets'=>$liveEditorAssets,'assets_next_before'=>$liveEditorNextBefore,
+                        'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }
