@@ -2235,6 +2235,37 @@ try {
         })()`);
         check(styleFacts.setup&&styleFacts.saved&&styleFacts.privatePreview&&styleFacts.publicUnchanged&&styleFacts.restored,
             'Integrated global palette draft saves privately, previews in authorized CSS and restores without publishing '+JSON.stringify(styleFacts));
+        await visit('/?edit=1&navigation=1');
+        const navFacts=await evaluate(`(async()=>{
+            const form=document.querySelector('[data-live-navigation-workspace] [data-visual-navigation]');
+            const nav=document.querySelector('[data-live-navigation-preview]');
+            if(!form||!nav)return {setup:false};
+            const original=new FormData(form), changed=new FormData(form);
+            const marker='Private navigation preview '+Date.now();
+            const label='navigation_settings[signin][label]';
+            changed.set(label,marker);changed.set('navigation_settings[signin][visible]','1');
+            const before=await (await fetch('/',{cache:'no-store'})).text();
+            const response=await fetch(form.action,{method:'POST',body:changed,credentials:'same-origin'});
+            const page=new DOMParser().parseFromString(await response.text(),'text/html');
+            const next=page.querySelector('[data-visual-navigation] [name="navigation_revision"]')?.value;
+            const preview=page.querySelector('.header-actions')?.textContent.includes(marker)
+                &&page.querySelector('[data-live-navigation-preview]')?.hasAttribute('inert');
+            const after=await (await fetch('/',{cache:'no-store'})).text();
+            let restored=false;
+            if(next&&Number(next)===Number(original.get('navigation_revision'))+1){
+                original.set('navigation_revision',next);
+                const restore=await fetch(form.action,{method:'POST',body:original,credentials:'same-origin'});
+                const restoredPage=new DOMParser().parseFromString(await restore.text(),'text/html');
+                restored=restore.ok&&restoredPage.querySelector('[data-visual-navigation] [name="'+label+'"]')?.value===original.get(label);
+            }
+            return {setup:true,scope:new URL(response.url).searchParams.get('navigation')==='1',
+                preview:!!preview,publicUnchanged:!before.includes(marker)&&!after.includes(marker),restored};
+        })()`);
+        check(navFacts.setup&&navFacts.scope&&navFacts.preview&&navFacts.publicUnchanged&&navFacts.restored,
+            'Live navigation saves and previews private header without changing public menu '+JSON.stringify(navFacts));
+        await visit('/');
+        check(await evaluate('!document.querySelector("[data-live-navigation-preview]") && !document.querySelector("[data-visual-navigation]")'),
+            'Public page never includes private navigation controls');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){

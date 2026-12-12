@@ -754,6 +754,21 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
     &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+$navigationWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
+    ['live_navigation'=>true,'navigation_markup'=>'<form data-visual-navigation></form>'],
+);
+$navigationPage=Layout::site('Home','Published body',[['slug'=>'about','title'=>'Private draft navigation']], 'Local Studio',true,
+    ['live_navigation_preview'=>true],false,'home',$navigationWorkspace);
+designCheck(str_contains($navigationWorkspace,'data-live-navigation-workspace')
+    &&str_contains($navigationWorkspace,'href="/?edit=1&amp;navigation=1" aria-current="page"')
+    &&str_contains($navigationPage,'inert data-live-navigation-preview')
+    &&str_contains($navigationPage,'Private draft navigation')
+    &&str_contains($navigationPage,'href="/members/report"'),
+    'Authenticated navigation scope renders inert actual header with fixed safety links');
+designCheck(!str_contains(Layout::site('Home','Published body',[], 'Local Studio',true,
+    ['live_navigation_preview'=>true],false,'home'),'data-live-navigation-preview'),
+    'Navigation preview flag cannot enable private controls without editor markup');
 $globalStyleWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
     ['global_colors'=>['revision'=>4,'published_revision'=>2,'styles'=>GlobalColors::defaults()],
