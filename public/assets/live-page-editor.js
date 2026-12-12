@@ -1097,7 +1097,10 @@
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
   setupAssetLibrary();
-  if (['colors-updated', 'styles-updated'].includes(new URLSearchParams(location.search).get('result'))) {
+  if (editor.querySelector('[data-live-navigation-workspace]')) {
+    activateWorkspace('styles'); announce('Private navigation preview. Save the menu to refresh the actual header; publish separately.');
+    if (mobileEditor.matches) setMobilePanel('layers');
+  } else if (['colors-updated', 'styles-updated'].includes(new URLSearchParams(location.search).get('result'))) {
     activateWorkspace('styles'); announce('Global style action completed. The editor previews saved private style drafts.');
   } else activateWorkspace('layers');
   syncToolbarHeight(); updateHistory(); render();
