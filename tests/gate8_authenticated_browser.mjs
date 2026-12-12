@@ -2208,6 +2208,33 @@ try {
         check(await evaluate('document.querySelector("[data-live-layout-json]").value==='+JSON.stringify(sharedOriginal.footer)),'Header draft save cannot change footer draft');
         await visit('/');
         check(await evaluate('!document.querySelector("[data-live-layout-canvas]") && !document.body.innerText.includes('+JSON.stringify(sharedMarker)+')'),'Anonymous page excludes shared private draft');
+        await visit('/?edit=1');
+        const styleFacts=await evaluate(`(async()=>{
+            const forms=[...document.querySelectorAll('.live-editor-global-style-form')];
+            const save=forms.find(form=>form.querySelector('[name="design_action"]')?.value==='global_colors_save');
+            if(!save||forms.length!==4)return {setup:false};
+            const original=new FormData(save), changed=new FormData(save);
+            const marker=original.get('colors[primary]')==='#123456'?'#234567':'#123456';
+            changed.set('colors[primary]',marker);
+            const publicBefore=await (await fetch('/design.css',{cache:'no-store'})).text();
+            const response=await fetch(save.action,{method:'POST',body:changed,credentials:'same-origin'});
+            const result=new URL(response.url).searchParams.get('result');
+            const page=new DOMParser().parseFromString(await response.text(),'text/html');
+            const next=page.querySelector('input[name="colors_revision"]')?.value;
+            const css=await (await fetch('/admin/design/live.css',{cache:'no-store'})).text();
+            const publicAfter=await (await fetch('/design.css',{cache:'no-store'})).text();
+            let restored=false;
+            if(next&&Number(next)===Number(original.get('colors_revision'))+1){
+                original.set('colors_revision',next);
+                const restore=await fetch(save.action,{method:'POST',body:original,credentials:'same-origin'});
+                const restoredCss=await (await fetch('/admin/design/live.css',{cache:'no-store'})).text();
+                restored=restore.ok&&restoredCss.includes('.structured-text.vl-global-color-primary{color:'+original.get('colors[primary]')+'}');
+            }
+            return {setup:true,saved:response.ok&&result==='colors-updated',privatePreview:css.includes('.structured-text.vl-global-color-primary{color:'+marker+'}'),
+                publicUnchanged:publicBefore===publicAfter,restored};
+        })()`);
+        check(styleFacts.setup&&styleFacts.saved&&styleFacts.privatePreview&&styleFacts.publicUnchanged&&styleFacts.restored,
+            'Integrated global palette draft saves privately, previews in authorized CSS and restores without publishing '+JSON.stringify(styleFacts));
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){
