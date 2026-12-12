@@ -44,7 +44,7 @@ final class PublicSite
         }
         header('Cache-Control: private, no-store, max-age=0');
         header('X-Robots-Tag: noindex, nofollow');
-        $this->handleRequest($path,$method,true);
+        $this->handleRequest($path,$method,true,null,(int)$admin['id']);
     }
 
     /** Authorized non-home saved draft canvas; ordinary public routes remain published-only. */
@@ -57,10 +57,10 @@ final class PublicSite
         }
         header('Cache-Control: private, no-store, max-age=0');
         header('X-Robots-Tag: noindex, nofollow');
-        $this->handleRequest('/',$method,true,$id);
+        $this->handleRequest('/',$method,true,$id,(int)$admin['id']);
     }
 
-    private function handleRequest(string $path,string $method,bool $liveEditor,?int $privatePageId=null):void
+    private function handleRequest(string $path,string $method,bool $liveEditor,?int $privatePageId=null,?int $actorId=null):void
     {
         if ($method !== 'GET' && $method !== 'HEAD') {
             header('Allow: GET, HEAD'); http_response_code(405); return;
@@ -72,6 +72,10 @@ final class PublicSite
         $liveNavigation=$liveEditor&&array_key_exists('navigation',$_GET);
         if ($liveNavigation&&($_GET['navigation']!=='1'||$slug!=='home'||array_key_exists('layout_region',$_GET)||array_key_exists('layout_page',$_GET))) {
             http_response_code(400);echo 'Invalid live navigation scope.';return;
+        }
+        $liveSeo=$liveEditor&&array_key_exists('seo',$_GET);
+        if ($liveSeo&&($_GET['seo']!=='1'||$liveNavigation||array_key_exists('layout_region',$_GET)||array_key_exists('layout_page',$_GET))) {
+            http_response_code(400);echo 'Invalid live SEO scope.';return;
         }
         $liveRegion=null;
         if ($liveEditor&&array_key_exists('layout_region',$_GET)) {
@@ -325,7 +329,7 @@ final class PublicSite
                 $domain=is_array($license)?($license['domain']??null):null;
                 if(!is_string($domain))throw new \RuntimeException('Licensed hostname unavailable.');
                 $snapshot=PageSeoSchema::installed($pdo)?(new PageSeo($pdo))->publishedForPage((int)$page['id']):null;
-                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot,$privatePageId!==null);
+                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot,$liveEditor);
                 header('X-Robots-Tag: '.$design['seo_metadata']['robots']);
             }catch(Throwable){
                 // Optional/corrupt SEO state must not take a published page
@@ -345,6 +349,11 @@ final class PublicSite
                     ?(new \AdultCore\Design\GlobalTextStyles($pdo))->load():null;
                 if ($liveNavigation) $design['live_navigation_preview']=true;
                 $navigationMarkup=$liveNavigation?\AdultCore\Design\NavigationEditor::render($pdo,AdminSession::csrf(),true):null;
+                $seoMarkup=null;
+                if ($liveSeo&&$actorId!==null&&PageSeoSchema::installed($pdo)) {
+                    $seoState=(new PageSeo($pdo))->state($actorId,(int)$page['id']);
+                    $seoMarkup=\AdultCore\Http\PageSeoController::editorFields($seoState,AdminSession::csrf(),is_string($_GET['seo_result']??null)?$_GET['seo_result']:null,true);
+                }
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     $privatePageId!==null?'draft':'published',AdminSession::csrf(),$liveLayoutPublished,
@@ -354,7 +363,9 @@ final class PublicSite
                         'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion,
                         'global_colors'=>$globalColors,'global_styles'=>$globalStyles,
                         'live_navigation'=>$liveNavigation,'navigation_markup'=>$navigationMarkup,
-                        'private_page_editor'=>$privatePageId!==null],
+                        'private_page_editor'=>$privatePageId!==null,'seo_markup'=>$seoMarkup,
+                        'seo_available'=>PageSeoSchema::installed($pdo),'seo_scope'=>$liveSeo,
+                        'seo_page_id'=>(int)$page['id']],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }
