@@ -225,7 +225,7 @@ final class LivePageEditor
             .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
             .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
-            .'<a class="live-editor-workspace-card" href="/admin/design#global-colors"><strong>Colors and typography</strong><span>Edit validated global style drafts.</span></a>'
+            .self::globalStyleForms($workspace,$csrf)
             .(($workspace['global_regions_available']??false)===true
                 ?'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=header"'.(($workspace['layout_region']??null)==='header'?' aria-current="page"':'').'><strong>Shared header</strong><span>Edit decorative content beneath the core navigation.</span></a>'
                     .'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=footer"'.(($workspace['layout_region']??null)==='footer'?' aria-current="page"':'').'><strong>Shared footer</strong><span>Edit decorative content above the required safety and legal links.</span></a>'
@@ -233,6 +233,46 @@ final class LivePageEditor
                 :'')
             .'<a class="live-editor-workspace-card" href="/admin/design#visual-navigation"><strong>Navigation</strong><span>Manage the core navigation separately from decorative regions.</span></a></section>';
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
+    }
+
+    private static function globalStyleForms(array $workspace,string $csrf):string
+    {
+        $html='<p>Linked styles only. The canvas previews saved private global drafts. Save palette and typography separately, then explicitly publish the saved revision. These forms return to the homepage editor; save any page or region changes first.</p>';
+        foreach (['colors','styles'] as $kind) {
+            $record=$workspace['global_'.$kind]??null;
+            if (!is_array($record)||!is_int($record['revision']??null)||$record['revision']<1) {
+                $html.='<a class="live-editor-workspace-link" href="/admin/design?global_'.$kind.'=1">Manage global '.$kind.' in Studio</a>';
+                continue;
+            }
+            $values=$kind==='colors'?GlobalColors::validate($record['styles']??null):GlobalTextStyles::validate($record['styles']??null);
+            $published=$record['published_revision']??null;
+            $title=$kind==='colors'?'Global palette':'Global typography';
+            $start='<form class="live-editor-global-style-form" method="post" action="/admin/design?live=1">'
+                .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
+                .'<input type="hidden" name="'.$kind.'_revision" value="'.$record['revision'].'">';
+            $html.='<fieldset class="live-editor-global-style-group"><legend>'.$title.'</legend>'
+                .'<p>Draft r'.$record['revision'].' · Published '.(is_int($published)?'r'.$published:'defaults').'</p>'
+                .$start.'<input type="hidden" name="design_action" value="global_'.$kind.'_save">';
+            foreach ($values as $key=>$value) {
+                if ($kind==='colors') {
+                    $html.='<label>'.ucfirst($key).'<input type="color" name="colors['.$key.']" value="'.Layout::escape($value).'" required></label>';
+                    continue;
+                }
+                $html.='<fieldset><legend>'.ucfirst($key).'</legend>';
+                foreach (['font'=>VisualLayout::FONTS,'weight'=>VisualLayout::WEIGHTS] as $field=>$options) {
+                    $html.='<label>'.ucfirst($field).'<select name="styles['.$key.']['.$field.']">';
+                    foreach ($options as $option) $html.='<option value="'.$option.'"'.($value[$field]===$option?' selected':'').'>'.ucfirst($option).'</option>';
+                    $html.='</select></label>';
+                }
+                $html.='<label>Color (inherit or #RRGGBB)<input name="styles['.$key.'][color]" value="'.Layout::escape($value['color']).'" maxlength="7" required></label>'
+                    .'<label>Line height × 0.1<input type="number" name="styles['.$key.'][line_height]" value="'.$value['line_height'].'" min="10" max="22" step="1" required></label></fieldset>';
+            }
+            $html.='<button type="submit">Save private '.$kind.'</button></form>'.$start
+                .'<input type="hidden" name="design_action" value="global_'.$kind.'_publish">'
+                .'<label class="live-editor-global-confirm"><input type="checkbox" name="confirm_'.$kind.'" value="1" required> Apply saved revision to all linked published layouts.</label>'
+                .'<button type="submit">Publish global '.$kind.'</button></form></fieldset>';
+        }
+        return $html;
     }
 
     /** @param array<string,mixed> $workspace */
