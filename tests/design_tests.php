@@ -754,6 +754,20 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
     &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+$privatePageWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'current_slug'=>'private-page','pages'=>[
+        ['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft']]],
+);
+designCheck(str_contains($privatePageWorkspace,'PRIVATE PAGE EDITOR')
+    &&str_contains($privatePageWorkspace,'Publish layout only')
+    &&str_contains($privatePageWorkspace,'href="/admin/page/preview?id=37&amp;edit=1" aria-current="page"')
+    &&str_contains($privatePageWorkspace,'href="/admin/page?id=37"')
+    &&substr_count($privatePageWorkspace,'name="layout_page" value="37"')===2
+    &&str_contains($privatePageWorkspace,'data-live-create-page')
+    &&str_contains($privatePageWorkspace,'name="action" value="create_live_draft"')
+    &&!str_contains($privatePageWorkspace,'name="status" value="published"'),
+    'Private visual page workspace uses existing scoped layout forms and draft-only creation');
 $navigationWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
     ['live_navigation'=>true,'navigation_markup'=>'<form data-visual-navigation></form>'],
