@@ -755,6 +755,14 @@
       choice('Text weight', 'weight', 'normal', ['normal', 'medium', 'bold']);
       choice('Heading', 'heading', 'body', ['body', 'h2', 'h3', 'h4']);
       choice('Palette color', 'color', 'inherit', ['inherit', 'white', 'ink', 'gold', 'rose', 'violet', 'muted']);
+      appearanceChoice(group, 'Linked global color', 'global_color', item.global_color || 'none',
+        ['none', 'primary', 'secondary', 'surface', 'text', 'accent'], value => {
+          if (value === 'none') delete item.global_color; else item.global_color = value;
+        });
+      appearanceChoice(group, 'Linked global typography', 'global_text_style', item.global_text_style || 'none',
+        ['none', 'body', 'heading', 'caption'], value => {
+          if (value === 'none') delete item.global_text_style; else item.global_text_style = value;
+        });
       number('Tablet text size (px)', 'tablet_size', item.size, 12, 96);
       number('Phone text size (px)', 'phone_size', item.size, 12, 96);
       const typography = { line_height: 14, letter_spacing: 0, style: 'normal', transform: 'none', decoration: 'none', ...item.typography };
@@ -817,7 +825,12 @@
         fieldControl('Background', 'select', row.background || 'none', value => change(() => { row.background = value; }), ['none', 'ink', 'slate', 'plum', 'burgundy', 'ivory']),
         actionBar([['Use selected image as background', () => change(() => { const asset = selectedAsset(); if (!asset) { announce('Choose an image in Images first.'); return false; } row.background_asset_id = asset; })], ['Remove background image', () => change(() => { if (!row.background_asset_id) return false; delete row.background_asset_id; })]]),
       );
-      structureFields.append(visibilityControls(row), effectsControls(row));
+      const globalBackground=appearanceGroup('Linked global background');
+      appearanceChoice(globalBackground, 'Palette role', 'global_background', row.global_background || 'none',
+        ['none', 'primary', 'secondary', 'surface', 'text', 'accent'], value => {
+          if (value === 'none') delete row.global_background; else row.global_background = value;
+        });
+      structureFields.append(globalBackground, visibilityControls(row), effectsControls(row));
     } else if (selected.kind === 'column') {
       const row = documentState.rows[selected.row], column = row.columns[selected.column];
       selectionLabel.textContent = `Section ${selected.row + 1} · Column ${selected.column + 1}`;
@@ -1084,5 +1097,8 @@
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
   setupAssetLibrary();
-  activateWorkspace('layers'); syncToolbarHeight(); updateHistory(); render();
+  if (['colors-updated', 'styles-updated'].includes(new URLSearchParams(location.search).get('result'))) {
+    activateWorkspace('styles'); announce('Global style action completed. The editor previews saved private style drafts.');
+  } else activateWorkspace('layers');
+  syncToolbarHeight(); updateHistory(); render();
 })();

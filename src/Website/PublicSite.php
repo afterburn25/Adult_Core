@@ -309,13 +309,18 @@ final class PublicSite
             $editorMarkup=null;
             if ($liveEditor) {
                 if ($liveLayoutState===null) throw new \RuntimeException('Live page layout editing is not configured.');
+                $globalColors=\AdultCore\Design\GlobalColors::installed($pdo)
+                    ?(new \AdultCore\Design\GlobalColors($pdo))->load():null;
+                $globalStyles=\AdultCore\Design\GlobalTextStyles::installed($pdo)
+                    ?(new \AdultCore\Design\GlobalTextStyles($pdo))->load():null;
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     'published',AdminSession::csrf(),$liveLayoutPublished,
                     ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
                         'theme_page'=>$liveEditorThemePage,'theme_editor'=>$liveEditorThemeState,
                         'assets'=>$liveEditorAssets,'assets_next_before'=>$liveEditorNextBefore,
-                        'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion],
+                        'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion,
+                        'global_colors'=>$globalColors,'global_styles'=>$globalStyles],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }

@@ -1,3 +1,11 @@
+## Integrated global colors and typography — 2026-12-12
+
+Stacked on PR #348 at `27f3701c32feafbaf94b56e542e454de4f93f80f`. All four earlier pending PRs have three successful workflows each; installed PHP acceptance remains outstanding. Do not merge unqualified branches.
+
+The live Global styles workspace now projects validated palette and text style drafts, including independent revisions and explicit publication confirmation. Existing GlobalColors and GlobalTextStyles save/publish authority is reused; no new schema or arbitrary CSS input. The authorized live stylesheet previews saved draft global roles; ordinary /design.css still uses published values. Text controls can link/unlink global color and typography roles, and rows can link/unlink global background roles using the existing private layout history. Local unlinked widgets remain unchanged. Global form submissions return to the homepage editor and reopen Styles; users should save page/region changes first. Unsaved color picker changes are not yet previewed. Added PHP markup, browser role/undo and installed palette save/restore/private CSS regression tests. Full runtime qualification remains pending. Navigation, page/template management, autosave/recovery and beta.14 packaging remain open; all ten commercial gates remain open.
+
+---
+
 ## Shared header and footer live editor — 2026-12-12
 
 Stacked on PR #347 at `f4c2354483eaa561a6ee893002e0d7db3ac82e1f`. Parent #345 has three successful workflows with installed PHP acceptance running; #346 and #347 remain pending. Do not merge unqualified branches.
