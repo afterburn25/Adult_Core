@@ -3758,6 +3758,16 @@ body.visual-workspace-active{overflow:hidden}
 .live-editor-inspector-empty,.live-editor-fields{margin:14px}.live-editor-inspector-empty{padding:18px;border:1px dashed #45516a;border-radius:8px;color:#aeb8cb;text-align:center}.live-editor-fields{display:grid;gap:12px}.live-editor-fields[hidden]{display:none}.live-editor-fields label{display:grid;gap:5px;color:#cbd4e5}.live-editor-fields input,.live-editor-fields textarea,.live-editor-fields select{width:100%;padding:9px;border:1px solid #44516a;border-radius:6px;background:#0a0f19;color:#f4f7ff}.live-editor-tip{padding:10px;border-left:3px solid #6f91ff;background:#192238;color:#bfc9dc;font-size:11px}
 .live-editor-structure-fields{display:grid;gap:10px;margin:14px;padding-bottom:14px;border-bottom:1px solid #303a50}.live-editor-structure-fields[hidden]{display:none}.live-editor-structure-fields label{display:grid;gap:5px;color:#cbd4e5}.live-editor-structure-fields input,.live-editor-structure-fields select{width:100%;padding:9px;border:1px solid #44516a;border-radius:6px;background:#0a0f19;color:#f4f7ff}.live-editor-structure-actions{display:flex;flex-wrap:wrap;gap:6px}.live-editor-structure-actions button,.live-editor-add-section button{padding:7px 9px;border:1px solid #4b5b78;border-radius:6px;background:#202a3c;color:#eef3ff;cursor:pointer}.live-editor-structure-actions button:hover,.live-editor-add-section button:hover{border-color:#8da7dc;background:#2a3851}.live-editor-structure-actions button:disabled{opacity:.38;cursor:not-allowed}
 .live-editor-appearance{display:grid;gap:8px;min-width:0;margin:0;padding:10px;border:1px solid #34405a;border-radius:8px}
+.live-editor-global-style-group,.live-editor-global-style-form fieldset{display:grid;gap:8px;min-width:0;margin:10px 0;padding:8px;border:1px solid #34405a;border-radius:6px}
+.live-editor-global-style-group legend{color:#e6edfb;font-weight:600}
+.live-editor-global-style-group p{font-size:11px;color:#aeb8cb;margin:0}
+.live-editor-global-style-form{display:grid;gap:8px;min-width:0}
+.live-editor-global-style-form label{display:grid;gap:4px;color:#cbd4e5;font-size:12px}
+.live-editor-global-style-form select,.live-editor-global-style-form input:not([type=checkbox]){min-width:0;max-width:100%;width:100%;padding:6px;color:#eef3ff;background:#101722;border:1px solid #42516e;border-radius:4px}
+.live-editor-global-style-form input[type=color]{height:32px;padding:2px}
+.live-editor-global-style-form .live-editor-global-confirm{display:flex;align-items:flex-start;gap:5px}
+.live-editor-global-style-form button{padding:7px 9px;border:1px solid #4b5b78;border-radius:6px;background:#202a3c;color:#eef3ff;cursor:pointer}
+
 .live-editor-appearance legend{padding:0 5px;color:#dce7ff;font-weight:600;font-size:12px}
 .live-editor-appearance input,.live-editor-appearance select{min-width:0;max-width:100%}
 .live-editor-appearance .live-editor-visibility-option{display:flex;align-items:center;gap:8px}
