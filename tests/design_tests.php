@@ -754,6 +754,21 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
     &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+$globalStyleWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
+    ['global_colors'=>['revision'=>4,'published_revision'=>2,'styles'=>GlobalColors::defaults()],
+        'global_styles'=>['revision'=>5,'published_revision'=>null,'styles'=>GlobalTextStyles::defaults()]],
+);
+designCheck(substr_count($globalStyleWorkspace,'class="live-editor-global-style-form"')===4
+    &&substr_count($globalStyleWorkspace,'name="colors_revision" value="4"')===2
+    &&substr_count($globalStyleWorkspace,'name="styles_revision" value="5"')===2
+    &&str_contains($globalStyleWorkspace,'name="colors[primary]"')
+    &&str_contains($globalStyleWorkspace,'name="styles[heading][line_height]"')
+    &&str_contains($globalStyleWorkspace,'name="confirm_colors" value="1" required')
+    &&str_contains($globalStyleWorkspace,'name="confirm_styles" value="1" required')
+    &&str_contains($globalStyleWorkspace,'value="global_colors_save"')
+    &&str_contains($globalStyleWorkspace,'value="global_styles_publish"'),
+    'Live global style forms reuse independent revision and explicit publication authorities');
 $liveWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
     ['current_slug'=>'home','theme_id'=>'midnight-luxury','theme_page'=>'home','pages'=>[
