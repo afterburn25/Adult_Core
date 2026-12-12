@@ -330,9 +330,81 @@
   function selectedColumn() {
     if (!selected) return null;
     if (selected.kind === 'column') return documentState.rows[selected.row]?.columns?.[selected.column] || null;
-    if (selected.kind === 'widget') return widgetLocation(selected.path)?.owner || null;
+    if (selected.kind === 'widget') {
+      const location = widgetLocation(selected.path);
+      return location?.item?.type === 'container' ? location.item : location?.owner || null;
+    }
     if (selected.kind === 'row') return documentState.rows[selected.row]?.columns?.[0] || null;
     return null;
+  }
+  function widgetPathFor(item) {
+    for (let row = 0; row < documentState.rows.length; row++) {
+      const columns = documentState.rows[row].columns;
+      for (let column = 0; column < columns.length; column++) {
+        const elements = columns[column].elements;
+        for (let index = 0; index < elements.length; index++) {
+          if (elements[index] === item) return pathFor(row, column, [index]);
+          if (elements[index].type === 'container') {
+            const child = elements[index].elements.indexOf(item);
+            if (child >= 0) return pathFor(row, column, [index, child]);
+          }
+        }
+      }
+    }
+    return null;
+  }
+  function canTransfer(source, item, destination) {
+    return !!item && Array.isArray(source?.elements) && source.elements.includes(item)
+      && Array.isArray(destination?.elements) && item !== destination
+      && (destination.type !== 'container' || item.type !== 'container')
+      && (source === destination || destination.elements.length < (destination.type === 'container' ? 12 : 20));
+  }
+  function transferWidget(source, item, destination) {
+    if (!canTransfer(source, item, destination)) return false;
+    const index = source.elements.indexOf(item);
+    if (source === destination && index === source.elements.length - 1) return false;
+    source.elements.splice(index, 1);
+    destination.elements.push(item);
+    const path = widgetPathFor(item);
+    if (path === null) {
+      destination.elements.pop(); source.elements.splice(index, 0, item);
+      return false;
+    }
+    selected = { kind: 'widget', path };
+    return true;
+  }
+  function widgetDestinations(source, item) {
+    const destinations = [];
+    documentState.rows.forEach((row, r) => row.columns.forEach((column, c) => {
+      const prefix = 'Section ' + (r + 1) + ' · Column ' + (c + 1);
+      if (column !== source && canTransfer(source, item, column)) destinations.push({ owner: column, label: prefix });
+      column.elements.forEach((container, i) => {
+        if (container.type === 'container' && container !== source && canTransfer(source, item, container)) {
+          destinations.push({ owner: container, label: prefix + ' · Container ' + (i + 1) });
+        }
+      });
+    }));
+    return destinations;
+  }
+  function transferControl(location) {
+    const destinations = widgetDestinations(location.owner, location.item);
+    const panel = el('div', null, 'live-editor-transfer-control');
+    const label = el('label', 'Move component to');
+    const picker = el('select');
+    picker.dataset.liveTransferDestination = '';
+    picker.append(new Option('Choose destination', ''));
+    destinations.forEach((destination, i) => picker.append(new Option(destination.label, String(i))));
+    const submit = button('Move to destination', () => {
+      if (picker.value === '') return;
+      const destination = destinations[Number(picker.value)];
+      if (!destination) return;
+      change(() => transferWidget(location.owner, location.item, destination.owner), 'Component moved in the private draft.');
+    });
+    submit.dataset.liveTransferSubmit = ''; submit.disabled = true;
+    picker.disabled = destinations.length === 0;
+    picker.addEventListener('change', () => { submit.disabled = picker.value === ''; });
+    label.append(picker); panel.append(label, submit);
+    return panel;
   }
   function selectionExists() {
     if (!selected) return false;
@@ -505,6 +577,12 @@
         }
         applyVisibility(holder, child); holder.append(renderElement(child, `${path}/${index}`)); group.append(holder);
       });
+      group.dataset.liveContainerDrop = path;
+      if (!item.elements.length) {
+        const drop = el('div', 'Drop a component into this container', 'live-editor-container-drop');
+        drop.setAttribute('aria-hidden', 'true'); group.append(drop);
+      }
+      bindColumnDrop(group, item);
       content.append(group);
     }
     wrapper.addEventListener('click', event => {
@@ -516,33 +594,41 @@
     });
     wrapper.draggable = true;
     wrapper.addEventListener('dragstart', event => {
-      if (event.target.closest('[contenteditable=true]')) { event.preventDefault(); return; }
-      const location = widgetLocation(path); if (!location) return;
-      drag = { kind: 'widget', source: location.owner, index: location.index };
+      // Nested leaf drag events must not bubble into the enclosing container's drag handler.
+      event.stopPropagation();
+      if (event.target.closest('[contenteditable]:not([contenteditable="false"])')) { event.preventDefault(); return; }
+      const location = widgetLocation(path); if (!location?.item || !event.dataTransfer) return;
+      drag = { kind: 'widget', source: location.owner, item: location.item };
       event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', 'live-widget');
     });
-    wrapper.addEventListener('dragend', () => { drag = null; clearDropTargets(); });
+    wrapper.addEventListener('dragend', event => { event.stopPropagation(); drag = null; clearDropTargets(); });
     return wrapper;
   }
 
   function clearDropTargets() { canvas.querySelectorAll('.live-editor-drop-target').forEach(node => node.classList.remove('live-editor-drop-target')); }
   function bindColumnDrop(node, column) {
+    const allowed = current => current?.kind === 'component'
+      ? column.elements.length < (column.type === 'container' ? 12 : 20)
+        && (column.type !== 'container' || current.type !== 'container') && elementCount() < 200
+      : current?.kind === 'widget' && canTransfer(current.source, current.item, column);
     node.addEventListener('dragover', event => {
-      if (!drag || column.elements.length >= 20) return;
-      if (drag.kind === 'component' && drag.type === 'container' && column.type === 'container') return;
+      if (!drag) return;
+      event.stopPropagation(); clearDropTargets();
+      if (!allowed(drag)) return;
       event.preventDefault(); node.classList.add('live-editor-drop-target');
+      if (event.dataTransfer) event.dataTransfer.dropEffect = drag.kind === 'component' ? 'copy' : 'move';
     });
-    node.addEventListener('dragleave', () => node.classList.remove('live-editor-drop-target'));
+    node.addEventListener('dragleave', event => {
+      if (!node.contains(event.relatedTarget)) node.classList.remove('live-editor-drop-target');
+    });
     node.addEventListener('drop', event => {
       if (!drag) return;
       event.preventDefault(); event.stopPropagation(); const current = drag; drag = null;
-      node.classList.remove('live-editor-drop-target');
+      clearDropTargets();
+      if (!allowed(current)) { announce('This component cannot be moved into that destination.'); return; }
       if (current.kind === 'component') change(() => addComponent(current.type, column));
-      else if (current.kind === 'widget') change(() => {
-        const item = current.source.elements[current.index];
-        if (!item || (column !== current.source && column.elements.length >= 20) || (column.type === 'container' && item.type === 'container')) return false;
-        current.source.elements.splice(current.index, 1); column.elements.push(item); selected = null; return true;
-      });
+      else if (current.kind === 'widget') change(() => transferWidget(current.source, current.item, column),
+        'Component moved in the private draft.');
     });
   }
   function renderCanvas() {
@@ -639,6 +725,7 @@
         ['Duplicate', () => change(() => { if (location.owner.elements.length >= 20 || elementCount() >= 200) return false; location.owner.elements.splice(location.index + 1, 0, clone(item)); })],
         ['Delete', () => change(() => { location.owner.elements.splice(location.index, 1); selected = null; })],
       ]));
+      structureFields.append(transferControl(location));
       fields.hidden = false;
       setField('text', item.text, item.type === 'text'); setField('label', item.label, item.type === 'button');
       setField('target', item.target, item.type === 'button'); setField('alt', item.alt, item.type === 'image');
