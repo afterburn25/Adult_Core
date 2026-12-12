@@ -46,6 +46,8 @@ final class LivePageEditor
         $identity=$privatePage?'PRIVATE PAGE EDITOR':($region!==null?'SHARED '.strtoupper($region).' EDITOR':'LIVE PAGE EDITOR');
         $scopeTitle=$region!==null?'All public pages · decorative '.$region:$pageTitle;
         $scopeNotice=$privatePage?'This page is unpublished. Saving or preparing its layout snapshot does not publish the page itself. Manage page visibility separately.':($region!==null?'This shared draft affects every public page only after explicit publication. Core navigation and safety links cannot be edited here.':'Build the page here. Save the draft, then publish it separately when ready.');
+        $workspace['library_revision']=$revision;
+        $workspace['library_scope']=$scope;
         $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl,$csrf);
         $themeForm=$region===null?self::themeForm($workspace,$csrf):'';
         $publicationLabel=$published?'Published snapshot exists':'No published layout snapshot';
@@ -184,7 +186,7 @@ final class LivePageEditor
             .'<button type="button" data-live-add-columns="1">+ One column</button>'
             .'<button type="button" data-live-add-columns="2">+ Two columns</button>'
             .'<button type="button" data-live-add-columns="3">+ Three columns</button></div>'
-            .'<div data-live-section-list>'.$sections.'</div></section>';
+            .'<div data-live-section-list>'.$sections.'</div>'.self::libraryForms($layout,$workspace,$csrf,'section').'</section>';
         $themeEditor=is_array($workspace['theme_editor']??null);
         $layersPanel='<section role="tabpanel" id="live-editor-panel-layers" aria-labelledby="live-editor-tab-layers" data-live-workspace-panel="layers">'
             .'<h3>Layers</h3><p>Select rendered layers. Collapse branches or use the selected page layer’s arrows (Alt + arrow keys) to reorder. On mobile, use Properties to edit the selected layer. Page and theme drafts remain separate.</p>'
@@ -247,6 +249,7 @@ final class LivePageEditor
                 :'<p>No freshly verified active theme artwork is editable on this page.</p>')
             .'<a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open installed theme previews and activation.</span></a></section>';
         $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
+            .self::libraryForms($layout,$workspace,$csrf,'template')
             .'<p>Apply validated starter layouts or manage the private site design bundle.</p><a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a>'
             .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
@@ -263,6 +266,58 @@ final class LivePageEditor
                 :'')
             .'</section>';
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
+    }
+
+    private static function libraryForms(array $layout,array $workspace,string $csrf,string $kind):string
+    {
+        $isTemplate=$kind==='template';
+        $records=$workspace[$isTemplate?'saved_templates':'saved_sections']??null;
+        if (!is_array($records)) return '';
+        $revision=(int)($workspace['library_revision']??0);
+        $scope=(string)($workspace['library_scope']??'');
+        $name=$isTemplate?'template':'section';
+        $limit=$isTemplate?VisualPageTemplates::MAX_TEMPLATES:VisualSectionLibrary::MAX_SECTIONS;
+        $html='<div class="live-editor-library" data-live-library="'.$name.'"><h4>'.($isTemplate?'Saved page templates':'Reusable sections').'</h4>'
+            .'<p>'.count($records).' of '.$limit.' slots used. Save visual changes before submitting library forms.</p>';
+        $start='<form class="live-editor-library-form" method="post" action="/admin/design?live=1">'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'.$scope;
+        $rev='<input type="hidden" name="layout_revision" value="'.$revision.'">';
+        if ($revision>0&&$layout['rows']!==[]) {
+            $html.=$start.$rev.'<input type="hidden" name="design_action" value="'.$name.'_save">';
+            if (!$isTemplate) {
+                $html.='<label>Saved section<select name="section_row" required>';
+                foreach ($layout['rows'] as $index=>$row) $html.='<option value="'.$index.'">Section '.($index+1).'</option>';
+                $html.='</select></label>';
+            }
+            $html.='<label>Name<input name="'.$name.'_name" maxlength="80" required></label>'
+                .'<button type="submit">Save '.($isTemplate?'layout as template':'reusable section').'</button></form>';
+        }
+        $options='';
+        foreach (array_slice($records,0,$limit) as $record) {
+            $id=(int)($record['id']??0);
+            if ($id<1) continue;
+            $label=Layout::escape((string)$record['name']);
+            $options.='<option value="'.$id.'">'.$label.'</option>';
+            if (!$isTemplate) {
+                $row=VisualSectionLibrary::validateSection($record['row']);
+                $json=json_encode($row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+                $html.='<button type="button" data-live-insert-section="'.Layout::escape($json).'">Insert '.$label.'</button>';
+            }
+        }
+        if ($options!=='') {
+            $select='<label>Saved '.$name.'<select name="'.$name.'_id" required>'.$options.'</select></label>';
+            if ($isTemplate) {
+                $html.=$start.$rev.'<input type="hidden" name="design_action" value="template_apply">'.$select
+                    .'<label><input type="checkbox" name="confirm_template" value="1" required> Replace the saved private layout.</label>'
+                    .'<button type="submit">Apply saved template</button></form>';
+            }
+            $html.=$start.'<input type="hidden" name="design_action" value="'.$name.'_duplicate">'.$select
+                .'<label>Copy name<input name="'.$name.'_name" maxlength="80" required></label><button type="submit">Duplicate '.$name.'</button></form>';
+            $html.=$start.'<input type="hidden" name="design_action" value="'.$name.'_delete">'.$select
+                .'<label><input type="checkbox" name="'.($isTemplate?'confirm_template':'confirm_delete').'" value="1" required> Remove library item only.</label>'
+                .'<button type="submit">Delete '.$name.'</button></form>';
+        }
+        return $html.'</div>';
     }
 
     private static function globalStyleForms(array $workspace,string $csrf):string
