@@ -231,7 +231,11 @@ final class LivePageEditor
                     .'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=footer"'.(($workspace['layout_region']??null)==='footer'?' aria-current="page"':'').'><strong>Shared footer</strong><span>Edit decorative content above the required safety and legal links.</span></a>'
                     .(($workspace['layout_region']??null)!==null?'<a class="live-editor-workspace-card" href="/?edit=1"><strong>Return to homepage editor</strong></a>':'')
                 :'')
-            .'<a class="live-editor-workspace-card" href="/admin/design#visual-navigation"><strong>Navigation</strong><span>Manage the core navigation separately from decorative regions.</span></a></section>';
+            .'<a class="live-editor-workspace-card" href="/?edit=1&amp;navigation=1"'.(($workspace['live_navigation']??false)===true?' aria-current="page"':'').'><strong>Live navigation</strong><span>Edit the private menu and preview saved settings in the actual site header.</span></a>'
+            .(($workspace['live_navigation']??false)===true&&is_string($workspace['navigation_markup']??null)
+                ?'<div class="live-editor-navigation-workspace" data-live-navigation-workspace><p>The actual header previews the saved private menu. The builder preview updates before saving. Save page changes before leaving this scope.</p>'.$workspace['navigation_markup'].'</div>'
+                :'')
+            .'</section>';
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
     }
 
