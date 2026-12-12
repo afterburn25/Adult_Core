@@ -65,6 +65,8 @@ final class DesignController
                 header('Cache-Control: private, no-store, max-age=0');
                 header('X-Content-Type-Options: nosniff');
                 echo VisualLayoutRenderer::colorsCss($draft['layout']);
+                if (GlobalTextStyles::installed($pdo)) echo "\n".GlobalTextStyles::css((new GlobalTextStyles($pdo))->load()['styles']);
+                if (GlobalColors::installed($pdo)) echo "\n".GlobalColors::css((new GlobalColors($pdo))->load()['styles']);
             } catch (Throwable) {http_response_code(404);}
             return;
         }
@@ -254,6 +256,7 @@ final class DesignController
                         if (($_POST['confirm_colors']??null)!=='1') throw new RuntimeException('Confirm site-wide palette publication.');
                         $palette->publish($revision);
                     }
+                    if ($live) {header('Location: /?edit=1&result=colors-updated',true,303);return;}
                     header('Location: /admin/design?global_colors=1&result=colors-updated',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['global_styles_save','global_styles_publish'],true)) {
@@ -274,6 +277,7 @@ final class DesignController
                         if (($_POST['confirm_styles']??null)!=='1') throw new RuntimeException('Confirm site-wide style publication.');
                         $styles->publish($revision);
                     }
+                    if ($live) {header('Location: /?edit=1&result=styles-updated',true,303);return;}
                     header('Location: /admin/design?global_styles=1&result=styles-updated',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['navigation_save','navigation_publish','navigation_reset','navigation_restore'],true)) {
