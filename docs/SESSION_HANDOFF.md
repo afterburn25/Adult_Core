@@ -1,3 +1,11 @@
+## Integrated per-page SEO workspace — 2026-12-12
+
+PR #350 passed all four workflows and merged to main `28cc055ae3112d34eaee5d9487d353aec967a389`, verified file-identical to qualified head. PR #351 initially failed a global-style form count assertion because the page-create form shared its CSS class. Corrected form identity and dedicated CSS in two commits; corrected head `a4459b30603eaa3a07985a5e0df7b2080633f36c` requires new qualification.
+
+This branch adds the per-page Search & social metadata workspace to the live Pages panel, including authenticated unpublished pages. Reuses PageSeoController::editorFields and the existing manager-only PageSeo::state, saveDraft, publish and unpublish authority, with independent revision/CSRF checks and exact typed confirmations. Saved actions return to server-derived page scope; no user-supplied redirect/canonical URL. All live editor SEO metadata is explicitly noindex; ordinary public SEO stays published-only. No new persistence, arbitrary markup, media or URL controls. Added markup and installed browser tests for scoped draft save, noindex, incorrect confirmation rejection, and continued private page exclusion from public URLs and sitemap. Syntax checks are not full runtime acceptance. Remaining editor work: integrated templates and reusable sections, autosave/recovery, final audit and beta.14 packaging. All ten commercial gates remain open.
+
+---
+
 ## Private page creation and visual draft editing — 2026-12-12
 
 PRs #347, #348 and #349 passed all twelve acceptance workflows and merged in order. Main `0c8fcc5a2ea38e64f4079a572ff70bb490a3c1fa` has the same file contents as qualified #349 head. PR #350 originally failed the m42 source-location assertion after moving its markup into NavigationEditor. Corrected the test to inspect the shared renderer and controller delegation, retaining its server-owned route and publication assertions. Corrected #350 head `3eca41665f40d0d852e034b0e3c1e500f69d0745` still needs fresh acceptance.
