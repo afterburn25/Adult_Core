@@ -1,3 +1,11 @@
+## Private page creation and visual draft editing — 2026-12-12
+
+PRs #347, #348 and #349 passed all twelve acceptance workflows and merged in order. Main `0c8fcc5a2ea38e64f4079a572ff70bb490a3c1fa` has the same file contents as qualified #349 head. PR #350 originally failed the m42 source-location assertion after moving its markup into NavigationEditor. Corrected the test to inspect the shared renderer and controller delegation, retaining its server-owned route and publication assertions. Corrected #350 head `3eca41665f40d0d852e034b0e3c1e500f69d0745` still needs fresh acceptance.
+
+This stacked branch adds a Pages workspace creation form and direct visual editing of saved non-home drafts through the existing authenticated /admin/page/preview?id=ID&edit=1 route. Ordinary public /p/slug lookup remains PageRepository::published(), including edit-mode public routes. Creation reuses the existing CSRF, manager, revision/history and validation authority; forces draft status and unlisted menu state even if submitted publication fields are forged. PageRepository::save returns the ID from its existing atomic save. Private preview uses its own authenticated scope, no-store/noindex, same-origin editor CSP, and no theme Studio draft. Visual layout save/snapshot actions return to private preview; page publication remains independent, with metadata, visibility and history managed through Page settings. Added PHP projection and installed browser tests for creation, scoped save, public 404, absence from menu and unauthenticated denial. Full PHP and installed acceptance pending. Remaining editor work: SEO, template integration, autosave/recovery, packaging; all commercial gates remain open.
+
+---
+
 ## Live navigation workspace — 2026-12-12
 
 PRs #345 and #346 passed all eight workflows and merged in order. Main `6123056268bc4071e1388b987b1c60ff8f4b4a30` has the same file contents as qualified #346 head. PR #347 was retargeted to main; #347–349 still require installed PHP acceptance.
