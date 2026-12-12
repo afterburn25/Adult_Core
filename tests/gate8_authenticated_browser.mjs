@@ -2274,7 +2274,7 @@ try {
             const data=new FormData(form);
             data.set('slug',${JSON.stringify(newDraftSlug)});data.set('title','Private visual fixture');
             data.set('body','Private page body');data.set('status','published');data.set('show_in_menu','1');
-            const response=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin'});
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin'});
             const url=new URL(response.url),page=new DOMParser().parseFromString(await response.text(),'text/html');
             return {setup:true,ok:response.ok,path:url.pathname,id:url.searchParams.get('id'),edit:url.searchParams.get('edit'),
                 privateEditor:page.body.textContent.includes('PRIVATE PAGE EDITOR'),privateBody:page.body.textContent.includes('Private page body')};
@@ -2312,7 +2312,7 @@ try {
             const payload=new FormData(form),marker='Private SEO '+Date.now();
             payload.set('meta_title',marker);payload.set('meta_description','Private draft search description');
             payload.set('social_title','Private social title');
-            const response=await fetch(form.action,{method:'POST',body:payload,credentials:'same-origin'});
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
             const url=new URL(response.url),html=await response.text(),doc=new DOMParser().parseFromString(html,'text/html');
             const next=doc.querySelector('[data-live-seo-workspace] form:has([name="action"][value="publish"])');
             const saved=doc.querySelector('[data-live-seo-workspace] input[name="meta_title"]')?.value===marker;
