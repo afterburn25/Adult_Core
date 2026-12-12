@@ -754,6 +754,26 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
     &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+$seoStateFixture=[
+    'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
+    'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),
+    'published_revision'=>null,'published'=>null,
+];
+$seoFieldsFixture=\AdultCore\Http\PageSeoController::editorFields($seoStateFixture,'private-csrf',null,true);
+$seoWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'current_slug'=>'private-page','seo_page_id'=>37,
+        'seo_available'=>true,'seo_scope'=>true,'seo_markup'=>$seoFieldsFixture],
+);
+designCheck(str_contains($seoWorkspace,'data-live-seo-workspace')
+    &&str_contains($seoWorkspace,'/admin/page/preview?id=37&amp;edit=1&amp;seo=1')
+    &&substr_count($seoFieldsFixture,'action="/admin/marketing/seo?live=1"')===2
+    &&substr_count($seoFieldsFixture,'name="page_id" value="37"')===2
+    &&substr_count($seoFieldsFixture,'name="revision" value="4"')===2
+    &&str_contains($seoFieldsFixture,'name="meta_description"')
+    &&str_contains($seoFieldsFixture,'PUBLISH PAGE SEO')
+    &&!str_contains($seoFieldsFixture,'name="canonical"'),
+    'Private page SEO uses the same bounded forms, page identity and independent publication authority');
 $privatePageWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
     ['private_page_editor'=>true,'current_slug'=>'private-page','pages'=>[
