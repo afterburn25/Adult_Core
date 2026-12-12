@@ -53,9 +53,14 @@ final class DesignController
             if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
             try {
                 $pdo=Connection::open($this->root);
-                $draft=array_key_exists('layout_page',$_GET)
-                    ?(new PageVisualLayouts($pdo))->load(self::layoutPageId($_GET['layout_page']))
-                    :(new VisualLayoutDrafts($pdo))->load();
+                if (array_key_exists('layout_region',$_GET)&&array_key_exists('layout_page',$_GET)) {
+                    throw new RuntimeException('Ambiguous live layout scope.');
+                }
+                $draft=array_key_exists('layout_region',$_GET)
+                    ?(new GlobalVisualLayouts($pdo))->load(GlobalVisualLayouts::region($_GET['layout_region']))
+                    :(array_key_exists('layout_page',$_GET)
+                        ?(new PageVisualLayouts($pdo))->load(self::layoutPageId($_GET['layout_page']))
+                        :(new VisualLayoutDrafts($pdo))->load());
                 header('Content-Type: text/css; charset=UTF-8');
                 header('Cache-Control: private, no-store, max-age=0');
                 header('X-Content-Type-Options: nosniff');
@@ -294,6 +299,7 @@ final class DesignController
                 }
                 if (in_array(($_POST['design_action']??null),['global_layout_draft','global_layout_publish','global_layout_unpublish'],true)) {
                     $region=GlobalVisualLayouts::region($_POST['layout_region']??null);
+                    if (array_key_exists('layout_page',$_POST)) throw new RuntimeException('Ambiguous global layout scope.');
                     $revision=$_POST['layout_revision']??null;
                     $revision=is_string($revision)?filter_var($revision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     if (!is_int($revision)) throw new RuntimeException('Invalid global layout revision.');
@@ -312,6 +318,7 @@ final class DesignController
                             $global->unpublish($region,$revision);$result='layout-unpublished';
                         }
                     }
+                    if ($live) {header('Location: /?edit=1&layout_region='.$region.'&result='.$result,true,303);return;}
                     header('Location: /admin/design?'.$frontendQuery.'layout_region='.$region.'&result='.$result.'#visual-layout',true,303); return;
                 }
                 if (($_POST['design_action']??null)==='layout_restore') {
