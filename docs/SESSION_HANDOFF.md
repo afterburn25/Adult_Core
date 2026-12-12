@@ -1,3 +1,9 @@
+## Component appearance and device controls — 2026-12-12
+
+Stacked on PR #346 at `7ced338a89febd18ad358f52fdf6fe66d091da5e` while the parent installed workflows are pending. The live Properties inspector now exposes existing canonical VisualLayout controls for typography, responsive text/image sizing, image rotation/offset/layer/radius, button variants, container spacing/direction, gallery spacing/columns, divider and spacer sizing, plus per-device visibility and bounded entrance/shadow/hover effects. All mutations use existing layout history and private save authority, with explicit numeric bounds and enumerated choices; no new CSS/HTML input, schema, storage or publication path. Custom palette/global-style editing remains separate. Tests cover actual renderer classes, invalid value rejection, image assignment preservation and undo. JavaScript syntax checks do not establish installed acceptance. Require parent and child workflows before merging. Global shell/navigation, page/template management, autosave/recovery and beta.14 packaging remain open; all ten commercial gates remain open.
+
+---
+
 ## Cross-container movement — 2026-12-12
 
 PR #345 initially passed rendered and S3 acceptance but failed the structural focus smoke and installed section reorder assertion. Corrected the focus fixture to open the Layers tab and the installed test to provision a second section if necessary, assert every action, and undo the temporary section. Corrected head `154eaac74f46996a60a19c321691e41db328d2bb` requires fresh acceptance; no failed PR was merged.

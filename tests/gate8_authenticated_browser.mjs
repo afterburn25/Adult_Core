@@ -1981,6 +1981,36 @@ try {
         })()`);
         check(transferFacts.setup&&transferFacts.inside&&transferFacts.transferred&&transferFacts.returned&&transferFacts.restored,
             'Installed container transfer through destination picker and drag preserves the private draft on undo '+JSON.stringify(transferFacts));
+        const appearanceFacts=await evaluate(`(()=>{
+            const q=selector=>document.querySelector(selector), field=q('[data-live-layout-json]');
+            const original=field.value;
+            const text=[...document.querySelectorAll('[data-live-node][data-live-type="text"]')][0];
+            if(!text)return {setup:false};
+            const path=text.dataset.liveNode;
+            const node=()=>[...document.querySelectorAll('[data-live-node]')].find(item=>item.dataset.liveNode===path);
+            text.click();
+            const change=(key,value)=>{
+                const control=[...document.querySelectorAll('[data-live-appearance]')].find(item=>item.dataset.liveAppearance===key);
+                if(!control)return false;
+                control.value=String(value);control.dispatchEvent(new Event('change',{bubbles:true}));return true;
+            };
+            const family=change('font','mono');
+            const weight=change('weight','medium');
+            const line=change('typography.line_height',18);
+            const effect=change('effects.entrance','rise');
+            const preview=node()?.querySelector('.structured-text');
+            const rendered=preview?.classList.contains('vl-family-mono')
+                &&preview.classList.contains('vl-weight-medium')&&preview.classList.contains('vl-leading-18')
+                &&node()?.querySelector('.structured-widget-effect')?.classList.contains('vl-entrance-rise');
+            const valid=field.value;
+            const invalid=change('phone_size',200)&&field.value===valid;
+            let undoCount=0;
+            while(field.value!==original&&undoCount<4){q('[data-live-undo]').click();undoCount++;}
+            return {setup:true,family,weight,line,effect,rendered,invalid,restored:field.value===original};
+        })()`);
+        check(appearanceFacts.setup&&appearanceFacts.family&&appearanceFacts.weight&&appearanceFacts.line&&appearanceFacts.effect
+            &&appearanceFacts.rendered&&appearanceFacts.invalid&&appearanceFacts.restored,
+            'Installed appearance controls use bounded canonical fields and undo restores private document '+JSON.stringify(appearanceFacts));
         check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;

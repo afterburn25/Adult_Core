@@ -685,6 +685,120 @@
     actions.forEach(([label, action, disabled = false]) => { const node = button(label, action); node.disabled = disabled; bar.append(node); });
     return bar;
   }
+  // Use only fields and ranges already accepted by VisualLayout. No CSS or HTML input.
+  function appearanceGroup(title) {
+    const group = el('fieldset', null, 'live-editor-appearance');
+    group.append(el('legend', title));
+    return group;
+  }
+  function appearanceChoice(group, label, key, value, choices, write) {
+    const control = fieldControl(label, 'select', value, next => {
+      if (!choices.includes(next)) return;
+      change(() => write(next), 'Appearance change is private and unsaved.');
+    }, choices);
+    control.querySelector('select').dataset.liveAppearance = key;
+    group.append(control);
+  }
+  function appearanceNumber(group, label, key, value, min, max, step, write) {
+    const control = fieldControl(label, 'number', value, next => {
+      const number = Number(next);
+      if (next.trim() === '' || !Number.isFinite(number) || !Number.isInteger(number)
+        || number < min || number > max || (number - min) % step !== 0) {
+        renderInspector(); announce('Choose a whole number within the displayed limits.'); return;
+      }
+      change(() => write(number), 'Appearance change is private and unsaved.');
+    });
+    const input = control.querySelector('input');
+    input.min = String(min); input.max = String(max); input.step = String(step);
+    input.dataset.liveAppearance = key;
+    group.append(control);
+  }
+  function visibilityControls(item) {
+    const group = appearanceGroup('Device visibility');
+    for (const device of ['desktop', 'tablet', 'phone']) {
+      const label = el('label', null, 'live-editor-visibility-option');
+      const input = el('input'); input.type = 'checkbox';
+      input.dataset.liveVisibility = device;
+      input.checked = !(item.hidden_on || []).includes(device);
+      input.addEventListener('change', () => change(() => {
+        const hidden = new Set(item.hidden_on || []);
+        if (input.checked) hidden.delete(device); else hidden.add(device);
+        item.hidden_on = ['desktop', 'tablet', 'phone'].filter(value => hidden.has(value));
+        if (!item.hidden_on.length) delete item.hidden_on;
+      }, 'Device visibility change is private and unsaved.'));
+      label.append(input, document.createTextNode('Show on ' + device));
+      group.append(label);
+    }
+    return group;
+  }
+  function effectsControls(item) {
+    const group = appearanceGroup('Visual effects');
+    const defaults = { entrance: 'none', duration: 400, delay: 0, shadow: 'none', hover: 'none' };
+    const current = { ...defaults, ...item.effects };
+    const write = (key, value) => { item.effects = { ...current, [key]: value }; };
+    for (const [label, key, choices] of [
+      ['Entrance', 'entrance', ['none', 'fade', 'rise', 'zoom']],
+      ['Shadow', 'shadow', ['none', 'soft', 'deep', 'glow']],
+      ['Hover effect', 'hover', ['none', 'lift', 'grow']],
+    ]) appearanceChoice(group, label, 'effects.' + key, current[key], choices, value => write(key, value));
+    appearanceNumber(group, 'Duration (ms)', 'effects.duration', current.duration, 200, 800, 200, value => write('duration', value));
+    appearanceNumber(group, 'Delay (ms)', 'effects.delay', current.delay, 0, 300, 100, value => write('delay', value));
+    group.append(actionBar([['Reset effects', () => change(() => { delete item.effects; }), !item.effects]]));
+    return group;
+  }
+  function widgetAppearance(item) {
+    const group = appearanceGroup('Component appearance');
+    const choice = (label, key, fallback, choices) => appearanceChoice(group, label, key, item[key] ?? fallback, choices, value => { item[key] = value; });
+    const number = (label, key, fallback, min, max, step = 1) => appearanceNumber(group, label, key, item[key] ?? fallback, min, max, step, value => { item[key] = value; });
+    if (item.type === 'text') {
+      choice('Font family', 'font', 'inherit', ['inherit', 'sans', 'serif', 'mono']);
+      choice('Text weight', 'weight', 'normal', ['normal', 'medium', 'bold']);
+      choice('Heading', 'heading', 'body', ['body', 'h2', 'h3', 'h4']);
+      choice('Palette color', 'color', 'inherit', ['inherit', 'white', 'ink', 'gold', 'rose', 'violet', 'muted']);
+      number('Tablet text size (px)', 'tablet_size', item.size, 12, 96);
+      number('Phone text size (px)', 'phone_size', item.size, 12, 96);
+      const typography = { line_height: 14, letter_spacing: 0, style: 'normal', transform: 'none', decoration: 'none', ...item.typography };
+      const write = (key, value) => { item.typography = { ...typography, [key]: value }; };
+      appearanceNumber(group, 'Line height (tenths)', 'typography.line_height', typography.line_height, 10, 22, 1, value => write('line_height', value));
+      appearanceNumber(group, 'Letter spacing', 'typography.letter_spacing', typography.letter_spacing, -2, 8, 1, value => write('letter_spacing', value));
+      for (const [label, key, choices] of [
+        ['Font style', 'style', ['normal', 'italic']],
+        ['Text case', 'transform', ['none', 'uppercase', 'lowercase', 'capitalize']],
+        ['Decoration', 'decoration', ['none', 'underline', 'line-through']],
+      ]) appearanceChoice(group, label, 'typography.' + key, typography[key], choices, value => write(key, value));
+      group.append(actionBar([['Reset typography', () => change(() => { delete item.typography; }), !item.typography],
+        ['Use desktop size on all devices', () => change(() => { delete item.tablet_size; delete item.phone_size; }), item.tablet_size === undefined && item.phone_size === undefined]]));
+    } else if (item.type === 'image') {
+      number('Tablet image width (%)', 'tablet_width', item.width, 10, 100);
+      number('Phone image width (%)', 'phone_width', item.width, 10, 100);
+      number('Rotation (degrees)', 'rotation', 0, -180, 180);
+      number('Horizontal offset (px)', 'offset_x', 0, -48, 48);
+      number('Vertical offset (px)', 'offset_y', 0, -48, 48);
+      number('Image layer', 'layer', 0, 0, 5);
+      number('Corner radius (px)', 'radius', 0, 0, 48);
+      group.append(actionBar([['Reset image appearance', () => change(() => {
+        for (const key of ['tablet_width', 'phone_width', 'rotation', 'offset_x', 'offset_y', 'layer', 'radius']) delete item[key];
+      })]]));
+    } else if (item.type === 'button') {
+      choice('Button style', 'variant', 'solid', ['solid', 'outline']);
+    } else if (item.type === 'container') {
+      choice('Container direction', 'direction', 'stack', ['stack', 'row', 'free']);
+      choice('Background', 'background', 'none', ['none', 'ink', 'slate', 'plum', 'burgundy', 'ivory']);
+      number('Gap (px)', 'gap', 12, 0, 64);
+      number('Padding (px)', 'padding', 16, 0, 64);
+      if (item.direction === 'free') number('Canvas height (px)', 'canvas_height', 360, 160, 800, 20);
+    } else if (item.type === 'gallery') {
+      number('Gallery columns', 'columns', 2, 1, 4);
+      number('Gallery gap (px)', 'gap', 12, 0, 32);
+    } else if (item.type === 'divider') {
+      number('Divider width (%)', 'width', 100, 10, 100);
+      number('Divider weight (px)', 'weight', 1, 1, 8);
+      choice('Divider color', 'color', 'inherit', ['inherit', 'white', 'ink', 'gold', 'rose', 'violet', 'muted']);
+    } else if (item.type === 'spacer') {
+      number('Spacer height (px)', 'height', 24, 4, 160);
+    }
+    return group.children.length > 1 ? group : null;
+  }
   function renderInspector() {
     fields.hidden = true; structureFields.hidden = true; empty.hidden = false;
     if (!selectionExists()) { selected = null; selectionLabel.textContent = 'No component selected'; empty.textContent = 'Click a section, column, or component on the page.'; return; }
@@ -703,6 +817,7 @@
         fieldControl('Background', 'select', row.background || 'none', value => change(() => { row.background = value; }), ['none', 'ink', 'slate', 'plum', 'burgundy', 'ivory']),
         actionBar([['Use selected image as background', () => change(() => { const asset = selectedAsset(); if (!asset) { announce('Choose an image in Images first.'); return false; } row.background_asset_id = asset; })], ['Remove background image', () => change(() => { if (!row.background_asset_id) return false; delete row.background_asset_id; })]]),
       );
+      structureFields.append(visibilityControls(row), effectsControls(row));
     } else if (selected.kind === 'column') {
       const row = documentState.rows[selected.row], column = row.columns[selected.column];
       selectionLabel.textContent = `Section ${selected.row + 1} · Column ${selected.column + 1}`;
@@ -712,6 +827,7 @@
         ['Split', () => change(() => { if (row.columns.length >= 6 || column.width < 2) return false; const width = Math.floor(column.width / 2); column.width -= width; row.columns.splice(selected.column + 1, 0, { width, elements: [] }); })],
         ['Merge', () => change(() => { if (row.columns.length === 1) return false; const targetIndex = selected.column === 0 ? 1 : selected.column - 1, target = row.columns[targetIndex]; if (target.elements.length + column.elements.length > 20) return false; target.width += column.width; target.elements.push(...column.elements); const mergedIndex = selected.column === 0 ? 0 : selected.column - 1; row.columns.splice(selected.column, 1); selected = { kind: 'column', row: selected.row, column: mergedIndex }; })],
       ]));
+      structureFields.append(visibilityControls(column));
       if (selected.column < row.columns.length - 1) {
         const next = row.columns[selected.column + 1], total = column.width + next.width;
         structureFields.append(fieldControl('Column width (balanced to next column)', 'range', column.width, value => change(() => { const width = Math.max(1, Math.min(total - 1, Number(value))); next.width += column.width - width; column.width = width; })));
@@ -726,10 +842,13 @@
         ['Delete', () => change(() => { location.owner.elements.splice(location.index, 1); selected = null; })],
       ]));
       structureFields.append(transferControl(location));
+      const appearance = widgetAppearance(item);
+      if (appearance) structureFields.append(appearance);
+      structureFields.append(visibilityControls(item), effectsControls(item));
       fields.hidden = false;
       setField('text', item.text, item.type === 'text'); setField('label', item.label, item.type === 'button');
       setField('target', item.target, item.type === 'button'); setField('alt', item.alt, item.type === 'image');
-      setField('align', item.align, ['text', 'button', 'image'].includes(item.type));
+      setField('align', item.align ?? (item.type === 'image' ? 'center' : 'left'), ['text', 'button', 'image'].includes(item.type));
       setField('size', item.size, item.type === 'text'); setField('width', item.width, item.type === 'image');
       if (item.type === 'image') structureFields.append(actionBar([['Replace with selected image', () => change(() => { const asset = selectedAsset(); if (!asset) { announce('Choose an image in Images first.'); return false; } item.asset_id = asset; })]]));
     }
