@@ -137,6 +137,13 @@ final class SiteAdminController
                     $this->render(405,'Method not allowed','<p>Preview is read-only.</p>');
                     return;
                 }
+                if (($_GET['edit']??null)==='1') {
+                    $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+                    if (!is_int($id)) {$this->render(404,'Preview unavailable','<p>Saved page not found.</p>');return;}
+                    header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+                    (new \AdultCore\Website\PublicSite($this->root))->handleDraftEditor($id,$method,$admin);
+                    return;
+                }
                 $this->preview($pdo);
                 return;
             }
@@ -525,9 +532,24 @@ final class SiteAdminController
         $entry = $id > 0 ? $repo->byId($id) : null;
         if ($id > 0 && $entry === null) { $this->render(404, 'Page missing', '<p>Page not found.</p>'); return; }
         $action=$_POST['action']??'save';
-        if ($method==='POST' && !in_array($action,['save','duplicate','restore'],true)) {
+        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft'],true)) {
             $this->render(422,'Invalid page action','<p>Unknown page action.</p>');
             return;
+        }
+        if ($method==='POST' && $action==='create_live_draft') {
+            if ($id!==0||array_key_exists('id',$_GET)||array_key_exists('id',$_POST)) {
+                $this->render(422,'Invalid page action','<p>New page creation cannot target an existing page.</p>');return;
+            }
+            $slug=$_POST['slug']??null;$title=$_POST['title']??null;$body=$_POST['body']??'';
+            if (!is_string($slug)||!is_string($title)||!is_string($body)) {
+                $this->render(422,'Invalid page fields','<p>Choose a valid slug, title and plain text.</p>');return;
+            }
+            try {
+                $newId=$repo->save(0,trim($slug),trim($title),$body,'draft',null,false,100);
+                header('Location: /admin/page/preview?id='.$newId.'&edit=1',true,303);return;
+            } catch (Throwable) {
+                $this->render(422,'Could not create draft','<p>Check the page fields and choose a unique non-home slug. <a href="/?edit=1">Return to live editor</a>.</p>');return;
+            }
         }
         if ($method==='POST' && $action==='restore') {
             try {
