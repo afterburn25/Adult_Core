@@ -45,6 +45,7 @@ check(q('[data-live-selection-label]').textContent.startsWith('Text · 0:0:0'),'
 check(q('[data-live-layer-tree] button[aria-pressed="true"]')?.textContent.includes('Live heading'),'canvas selection highlights the corresponding structural layer');
 window.dispatchEvent(new CustomEvent('adultcore-live-theme-select'));
 check(!q('[data-live-layer-tree] button[aria-pressed="true"]')&&!q('[data-live-layout-canvas] .live-editor-selected'),'switching to theme selection clears the structural selection and canvas outline');
+q('[data-live-workspace-tab="layers"]').click();
 const layerButton=qa('[data-live-layer-tree] button').find(button=>button.textContent.includes('Live heading'));
 layerButton.click();check(q('[data-live-node="0:0:0"]').classList.contains('live-editor-selected')&&q('[data-live-layer-tree] button[aria-pressed="true"]')?.textContent.includes('Live heading'),'structural layer selection highlights the matching rendered canvas node');
 const beforeLayers=q('[data-live-layout-json]').value;
