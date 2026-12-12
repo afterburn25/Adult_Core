@@ -1,3 +1,13 @@
+## Cross-container movement — 2026-12-12
+
+PR #345 initially passed rendered and S3 acceptance but failed the structural focus smoke and installed section reorder assertion. Corrected the focus fixture to open the Layers tab and the installed test to provision a second section if necessary, assert every action, and undo the temporary section. Corrected head `154eaac74f46996a60a19c321691e41db328d2bb` requires fresh acceptance; no failed PR was merged.
+
+This stacked branch extends existing page-layout transfers: selection of a container makes it the insertion target; its canvas has a bounded drop target; nested leaf drag events cannot overwrite the source with the parent container. Shared transfer validation prevents nested containers and enforces the existing 12-child/20-column limits. Moves preserve the widget document and recompute the selected path after relocation. An accessible Properties destination picker uses the same operation on touch/keyboard devices. Moves append to the destination; existing layer arrows handle sibling ordering. Theme artwork persistence and publication are unchanged.
+
+Added browser and installed HTTP editor regressions for cross-container drag, child ownership, invalid nesting, touch/keyboard transfer and undo restoration. JavaScript syntax checks are not acceptance. Qualify parent and stacked branch before merging. Expanded styling, global shell/navigation, page/template management, recovery and beta.14 packaging remain queued. All commercial gates remain open.
+
+---
+
 ## Direct structural layer management — 2026-12-10
 
 PR #344 passed all four reported workflows (PHP including installed HTTP/Chromium, rendered acceptance, visual browser, S3) and merged to main at `95c99e1f3618e779dcac5b8c770fe97b3157c88f`. Verified main file contents equal qualified head `8f7f34f30a1849eac8e4add3d5ec92b580f75935`.
