@@ -140,7 +140,7 @@ final class LivePageEditor
         }
         $components.='</div>';
         $componentsPanel='<section role="tabpanel" id="live-editor-panel-components" aria-labelledby="live-editor-tab-components" data-live-workspace-panel="components" hidden>'
-            .'<h3>Components</h3><p>Drag a component into a column, or select a column and click to add it.</p>'.$components.'</section>';
+            .'<h3>Components</h3><p>Drag a component into a column or container, or select a destination and click to add it. Use Properties to move an existing component without dragging.</p>'.$components.'</section>';
 
         $sections=self::sections($layout);
         $sectionsPanel='<section role="tabpanel" id="live-editor-panel-sections" aria-labelledby="live-editor-tab-sections" data-live-workspace-panel="sections" hidden>'

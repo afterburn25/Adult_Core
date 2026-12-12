@@ -1947,6 +1947,40 @@ try {
         })()`);
         check(layerActions.setup&&layerActions.collapsed&&layerActions.reordered&&layerActions.undoRestored&&layerActions.originalRestored,
             'Installed layer tree collapses branches and reorders actual sections with undo '+JSON.stringify(layerActions));
+        const transferFacts=await evaluate(`(()=>{
+            const q=selector=>document.querySelector(selector), field=q('[data-live-layout-json]');
+            const original=field.value, row=JSON.parse(original).rows.length;
+            q('[data-live-workspace-tab="sections"]').click();
+            q('[data-live-add-columns="2"]').click();
+            if(JSON.parse(field.value).rows.length!==row+1)return {setup:false};
+            q('[data-live-column="'+row+':0"]').click();
+            q('[data-live-workspace-tab="components"]').click();
+            q('[data-live-component="container"]').click();
+            q('[data-live-node="'+row+':0:0"]').click();
+            q('[data-live-component="callout"]').click();
+            const inside=JSON.parse(field.value).rows[row].columns[0].elements[0]?.elements?.[0]?.type==='callout';
+            const source=q('[data-live-node="'+row+':0:0/0"]');
+            if(!inside||!source)return {setup:false,inside};
+            source.click();
+            const picker=q('[data-live-transfer-destination]');
+            const target=[...picker.options].find(option=>option.textContent==='Section '+(row+1)+' · Column 2');
+            if(!target)return {setup:false,inside,target:false};
+            picker.value=target.value;picker.dispatchEvent(new Event('change',{bubbles:true}));
+            q('[data-live-transfer-submit]').click();
+            const moved=JSON.parse(field.value).rows[row];
+            const transferred=moved.columns[0].elements[0].elements.length===0
+                &&moved.columns[1].elements[0]?.type==='callout'
+                &&q('[data-live-node="'+row+':1:0"]').classList.contains('live-editor-selected');
+            const dataTransfer=new DataTransfer();
+            q('[data-live-node="'+row+':1:0"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer}));
+            q('[data-live-container-drop="'+row+':0:0"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
+            const returned=JSON.parse(field.value).rows[row].columns[0].elements[0].elements[0]?.type==='callout';
+            for(let i=0;i<5;i++)q('[data-live-undo]').click();
+            q('[data-live-workspace-tab="layers"]').click();
+            return {setup:true,inside,transferred,returned,restored:field.value===original};
+        })()`);
+        check(transferFacts.setup&&transferFacts.inside&&transferFacts.transferred&&transferFacts.returned&&transferFacts.restored,
+            'Installed container transfer through destination picker and drag preserves the private draft on undo '+JSON.stringify(transferFacts));
         check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;

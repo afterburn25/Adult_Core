@@ -78,6 +78,36 @@ layerKey('widget:0:0:0').click();
 
 const transfer=new DataTransfer();q('[data-live-component="callout"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}));q('[data-live-column="1:1"]').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
 check(doc().rows[1].columns[1].elements[0].type==='callout','palette drag drop');
+const beforeTransfer=q('[data-live-layout-json]').value;
+q('[data-live-column="1:0"]').click();
+q('[data-live-component="container"]').click();
+check(doc().rows[1].columns[0].elements[0].type==='container'&&q('[data-live-container-drop="1:0:0"]'),'empty container has a real drop target');
+const transferDrag=(source,destination)=>{
+    const dataTransfer=new DataTransfer();
+    source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer}));
+    destination.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer}));
+    destination.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
+};
+transferDrag(q('[data-live-node="1:1:0"]'),q('[data-live-container-drop="1:0:0"]'));
+check(doc().rows[1].columns[1].elements.length===0&&doc().rows[1].columns[0].elements[0].elements[0].type==='callout'
+    &&q('[data-live-node="1:0:0/0"]').classList.contains('live-editor-selected'),'cross-container drag moves actual widget and keeps selection');
+const inContainer=q('[data-live-layout-json]').value;
+transferDrag(q('[data-live-component="container"]'),q('[data-live-container-drop="1:0:0"]'));
+check(q('[data-live-layout-json]').value===inContainer,'container drop rejects nested containers without falling through to column');
+transferDrag(q('[data-live-node="1:0:0/0"]'),q('[data-live-column="1:1"]'));
+check(doc().rows[1].columns[0].elements[0].elements.length===0&&doc().rows[1].columns[1].elements[0].type==='callout'
+    &&q('[data-live-node="1:1:0"]').classList.contains('live-editor-selected'),'nested drag moves only the leaf, not its containing widget');
+q('[data-live-undo]').click();check(q('[data-live-layout-json]').value===inContainer,'undo restores cross-container move');
+q('[data-live-node="1:0:0/0"]').click();
+const destinationPicker=q('[data-live-transfer-destination]');
+const target=[...destinationPicker.options].find(option=>option.textContent==='Section 2 · Column 2');
+check(!!target,'keyboard and touch transfer offers valid column destination');
+destinationPicker.value=target.value;destinationPicker.dispatchEvent(new Event('change',{bubbles:true}));q('[data-live-transfer-submit]').click();
+check(doc().rows[1].columns[1].elements[0].type==='callout'&&q('[data-live-node="1:1:0"]').classList.contains('live-editor-selected'),'destination picker uses same private transfer operation');
+q('[data-live-node="1:0:0"]').click();
+check(![...q('[data-live-transfer-destination]').options].some(option=>option.textContent.includes('Container')),'container transfer never offers a nested container');
+q('[data-live-undo]').click();q('[data-live-undo]').click();q('[data-live-undo]').click();
+check(q('[data-live-layout-json]').value===beforeTransfer,'transfer and temporary container creation undo restores original document');
 q('[data-live-workspace-tab="images"]').click();
 const assetSearch=q('[data-live-asset-search]'),assetFormat=q('[data-live-asset-format]'),assetPicker=q('[data-live-asset-picker]'),assetPreview=q('[data-live-asset-preview]');
 const beforeMedia=q('[data-live-layout-json]').value;
