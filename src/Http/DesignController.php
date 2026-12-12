@@ -674,6 +674,14 @@ final class DesignController
             if (preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1) {
                 throw new RuntimeException('Invalid live editor page route.');
             }
+            if (($page['status']??null)==='draft') {
+                $query='id='.$pageId.'&edit=1';
+                if ($result!==null) {
+                    if (!in_array($result,['layout-saved','layout-published','layout-unpublished'],true)) throw new RuntimeException('Invalid live editor result.');
+                    $query.='&result='.rawurlencode($result);
+                }
+                return '/admin/page/preview?'.$query;
+            }
             $path='/p/'.rawurlencode($slug);
         }
         $query='edit=1';
