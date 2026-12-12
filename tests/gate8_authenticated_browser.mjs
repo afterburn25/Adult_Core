@@ -2166,6 +2166,48 @@ try {
             'Saved direct edit reloads inside the actual page canvas');
         await visit('/');
         check(await evaluate('!document.body.innerText.includes('+JSON.stringify(marker)+') && !document.querySelector("[data-visual-layout-editor]")'),'Private draft absent from public rendering');
+        const sharedOriginal={};
+        for(const region of ['header','footer']){
+            await visit('/?edit=1&layout_region='+region);
+            const facts=await evaluate(`(()=>{
+                const region=${JSON.stringify(region)}, q=s=>document.querySelector(s);
+                const canvas=q('[data-live-layout-canvas]');
+                const save=q('#live-editor-save'),publish=q('#live-editor-publish');
+                return {scope:canvas?.closest('.global-visual-'+region)!==null&&document.querySelectorAll('[data-live-layout-canvas]').length===1,
+                    save:save?.querySelector('[name="layout_region"]')?.value===region&&save?.querySelector('[name="design_action"]')?.value==='global_layout_draft',
+                    publish:publish?.querySelector('[name="layout_region"]')?.value===region&&publish?.querySelector('[name="design_action"]')?.value==='global_layout_publish',
+                    noPage:!save?.querySelector('[name="layout_page"]'),
+                    safety:!!q('.site-safety-links a[href="/members/report"]')&&!!q('.site-nav'),
+                    noTheme:!q('[data-live-theme-customization]'),draft:q('[data-live-layout-json]')?.value||''};
+            })()`);
+            check(facts.scope&&facts.save&&facts.publish&&facts.noPage&&facts.safety&&facts.noTheme&&facts.draft,
+                'Shared '+region+' is the sole editable canvas and has scoped forms '+JSON.stringify({...facts,draft:!!facts.draft}));
+            sharedOriginal[region]=facts.draft;
+        }
+        await visit('/?edit=1&layout_region=header');
+        const sharedMarker='Private shared header '+Date.now();
+        const changed=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s),field=q('[data-live-layout-json]');
+            q('[data-live-workspace-tab="sections"]').click();
+            q('[data-live-add-columns="1"]').click();
+            q('[data-live-workspace-tab="components"]').click();q('[data-live-component="text"]').click();
+            const last=JSON.parse(field.value).rows.length-1;
+            const node=q('[data-live-node="'+last+':0:0"] .structured-text');
+            if(!node)return false;
+            node.focus();node.textContent=${JSON.stringify(sharedMarker)};node.dispatchEvent(new Event('input',{bubbles:true}));
+            return field.value.includes(${JSON.stringify(sharedMarker)});
+        })()`);
+        check(changed,'Shared header supports direct editing on its real canvas');
+        await evaluate('document.querySelector(".live-editor-save").click()');
+        await until(async()=>{try{return await evaluate('new URL(location.href).searchParams.get("layout_region")==="header" && new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}catch{return false;}},
+            'Shared header draft save did not return to its own scope');
+        check(await evaluate('document.querySelector("[data-live-layout-json]").value.includes('+JSON.stringify(sharedMarker)+')'),'Shared header reloads its own saved private draft');
+        await evaluate(`(()=>{const field=document.querySelector('[data-live-layout-json]');field.value=${JSON.stringify(sharedOriginal.header)};document.getElementById('live-editor-save').submit();})()`);
+        await until(async()=>{try{return await evaluate('document.querySelector("[data-live-layout-json]")?.value==='+JSON.stringify(sharedOriginal.header));}catch{return false;}},'Original shared header draft was not restored');
+        await visit('/?edit=1&layout_region=footer');
+        check(await evaluate('document.querySelector("[data-live-layout-json]").value==='+JSON.stringify(sharedOriginal.footer)),'Header draft save cannot change footer draft');
+        await visit('/');
+        check(await evaluate('!document.querySelector("[data-live-layout-canvas]") && !document.body.innerText.includes('+JSON.stringify(sharedMarker)+')'),'Anonymous page excludes shared private draft');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){
