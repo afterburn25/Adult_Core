@@ -301,7 +301,7 @@ final class PageRepository
 
     public function save(int $id, string $slug, string $title, string $body, string $status,
                          ?int $expectedRevision=null, ?bool $showInMenu=null,
-                         ?int $navPosition=null): void
+                         ?int $navPosition=null): int
     {
         $this->historyReady();
         self::validate($slug,$title,$body,$status);
@@ -315,8 +315,8 @@ final class PageRepository
         if ($id===0 && $expectedRevision!==null) {
             throw new RuntimeException('New pages cannot supply an existing page revision.');
         }
-        $this->atomic(function () use ($id,$slug,$title,$body,$status,
-                                        $expectedRevision,$showInMenu,$navPosition): void {
+        return $this->atomic(function () use ($id,$slug,$title,$body,$status,
+                                        $expectedRevision,$showInMenu,$navPosition): int {
             if ($id>0) {
                 $q=$this->pdo->prepare('SELECT slug,revision FROM ac_pages WHERE id=? FOR UPDATE');
                 $q->execute([$id]);
@@ -340,7 +340,7 @@ final class PageRepository
                     throw new RuntimeException('Page changed; reload before saving.');
                 }
                 $this->recordHistory($id);
-                return;
+                return $id;
             }
             $q=$this->pdo->prepare('INSERT INTO ac_pages
                 (slug,title,body,status,show_in_menu,nav_position,updated_at,created_at)
@@ -349,6 +349,7 @@ final class PageRepository
                 $showInMenu===null?1:($showInMenu?1:0),$navPosition??100]);
             $newId=(int)$this->pdo->lastInsertId();
             $this->recordHistory($newId);
+            return $newId;
         });
     }
 }

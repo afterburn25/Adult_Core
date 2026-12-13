@@ -39,11 +39,13 @@ final class LivePageEditor
             :($pageId===null?'':'<input type="hidden" name="layout_page" value="'.$pageId.'">');
         $draftAction=$region!==null?'global_layout_draft':($pageId===null?'layout_draft':'page_layout_draft');
         $publishAction=$region!==null?'global_layout_publish':($pageId===null?'layout_publish':'page_layout_publish');
-        $publicUrl=$pageId===null?'/':self::publicUrlFromRequest();
+        $privatePage=($workspace['private_page_editor']??false)===true;
+        if ($privatePage&&($pageId===null||$pageStatus!=='draft'||$region!==null)) throw new \InvalidArgumentException('Invalid private page scope.');
+        $publicUrl=$privatePage?'/admin/page?id='.$pageId:($pageId===null?'/':self::publicUrlFromRequest());
         $studioUrl='/admin/design'.($region!==null?'?layout_region='.$region:($pageId===null?'':'?layout_page='.$pageId)).'#visual-layout';
-        $identity=$region!==null?'SHARED '.strtoupper($region).' EDITOR':'LIVE PAGE EDITOR';
+        $identity=$privatePage?'PRIVATE PAGE EDITOR':($region!==null?'SHARED '.strtoupper($region).' EDITOR':'LIVE PAGE EDITOR');
         $scopeTitle=$region!==null?'All public pages · decorative '.$region:$pageTitle;
-        $scopeNotice=$region!==null?'This shared draft affects every public page only after explicit publication. Core navigation and safety links cannot be edited here.':'Build the page here. Save the draft, then publish it separately when ready.';
+        $scopeNotice=$privatePage?'This page is unpublished. Saving or preparing its layout snapshot does not publish the page itself. Manage page visibility separately.':($region!==null?'This shared draft affects every public page only after explicit publication. Core navigation and safety links cannot be edited here.':'Build the page here. Save the draft, then publish it separately when ready.');
         $workspaceMarkup=self::workspace($layout,$workspace,$studioUrl,$csrf);
         $themeForm=$region===null?self::themeForm($workspace,$csrf):'';
         $publicationLabel=$published?'Published snapshot exists':'No published layout snapshot';
@@ -63,7 +65,7 @@ final class LivePageEditor
             .'<button type="button" data-live-redo disabled>Redo</button></div>'
             .'<div class="live-editor-actions"><button type="button" data-live-preview aria-pressed="false">Preview</button>'
             .'<button type="submit" form="live-editor-save" class="live-editor-save">Save draft</button>'
-            .'<button type="submit" form="live-editor-publish" class="live-editor-publish"'.$publishDisabled.'>'.($region!==null?'Publish shared draft':'Publish saved draft').'</button>'
+            .'<button type="submit" form="live-editor-publish" class="live-editor-publish"'.$publishDisabled.'>'.($privatePage?'Publish layout only':($region!==null?'Publish shared draft':'Publish saved draft')).'</button>'
             .'<a href="'.Layout::escape($publicUrl).'">Exit</a></div></header>'
             .'<aside class="live-editor-panel live-editor-layers" aria-label="Website workspace"><div class="live-editor-panel-heading">'
             .'<div><strong>Website</strong><span>Pages, structure, and assets</span></div><button type="button" data-live-collapse="layers" aria-label="Close workspace">‹</button></div>'
@@ -128,13 +130,22 @@ final class LivePageEditor
             if($id<1||preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1||!in_array($status,['draft','published'],true))continue;
             $title=trim((string)($page['title']??''));if($title==='')$title=$slug;
             $active=$slug===$current;
-            $url=$status==='published'?($slug==='home'?'/?edit=1':'/p/'.rawurlencode($slug).'?edit=1'):'/admin/page?id='.$id;
+            $url=$status==='published'?($slug==='home'?'/?edit=1':'/p/'.rawurlencode($slug).'?edit=1')
+                :($slug==='home'?'/admin/page?id='.$id:'/admin/page/preview?id='.$id.'&edit=1');
             $pageItems.='<li><a href="'.Layout::escape($url).'"'.($active?' aria-current="page"':'').'>'
-                .'<span>'.Layout::escape($title).'</span><small>'.Layout::escape($status).'</small></a></li>';
+                .'<span>'.Layout::escape($title).'</span><small>'.Layout::escape($status).'</small></a>'
+                .'<a class="live-editor-page-settings" href="/admin/page?id='.$id.'" aria-label="Manage '.Layout::escape($title).'">Page settings</a></li>';
         }
         if($pageItems==='')$pageItems='<li class="live-editor-workspace-empty">No editable pages are available.</li>';
         $pagesPanel='<section role="tabpanel" id="live-editor-panel-pages" aria-labelledby="live-editor-tab-pages" data-live-workspace-panel="pages" hidden>'
-            .'<h3>Pages</h3><p>Switch between published pages without leaving editor mode. Draft-only pages open in Pages for review.</p>'
+            .'<h3>Pages</h3><p>Switch between published pages and private visual drafts. Page settings control text, URL, visibility and history separately.</p>'
+            .'<details class="live-editor-create-page"><summary>Create private page</summary>'
+            .'<form class="live-editor-page-create-form" method="post" action="/admin/page" data-live-create-page>'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'"><input type="hidden" name="action" value="create_live_draft">'
+            .'<label>Title<input name="title" maxlength="190" required></label>'
+            .'<label>URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required placeholder="new-page"></label>'
+            .'<label>Page copy (optional)<textarea name="body" maxlength="30000" rows="3"></textarea></label>'
+            .'<p>New pages are unpublished and hidden from navigation.</p><button type="submit">Create and edit draft</button></form></details>'
             .'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
 
         $componentTypes=[

@@ -47,7 +47,20 @@ final class PublicSite
         $this->handleRequest($path,$method,true);
     }
 
-    private function handleRequest(string $path,string $method,bool $liveEditor):void
+    /** Authorized non-home saved draft canvas; ordinary public routes remain published-only. */
+    public function handleDraftEditor(int $id,string $method,array $admin):void
+    {
+        if (!RolePolicy::allows($admin['role'],'site.settings.manage')) {http_response_code(403);return;}
+        if ($method!=='GET') {header('Allow: GET');http_response_code(405);return;}
+        if ($id<1||array_key_exists('layout_region',$_GET)||array_key_exists('navigation',$_GET)||array_key_exists('layout_page',$_GET)) {
+            http_response_code(400);echo 'Invalid private page scope.';return;
+        }
+        header('Cache-Control: private, no-store, max-age=0');
+        header('X-Robots-Tag: noindex, nofollow');
+        $this->handleRequest('/',$method,true,$id);
+    }
+
+    private function handleRequest(string $path,string $method,bool $liveEditor,?int $privatePageId=null):void
     {
         if ($method !== 'GET' && $method !== 'HEAD') {
             header('Allow: GET, HEAD'); http_response_code(405); return;
@@ -78,7 +91,15 @@ final class PublicSite
                 return;
             }
             $repo = new PageRepository($pdo);
-            $page = $repo->published($slug);
+            if ($liveEditor&&$privatePageId!==null) {
+                $page=$repo->byId($privatePageId);
+                if ($page===null||$page['slug']==='home'||$page['status']!=='draft') {
+                    http_response_code(404);echo 'Private non-home draft not found.';return;
+                }
+                $slug=(string)$page['slug'];
+            } else {
+                $page = $repo->published($slug);
+            }
             $navigation=new VisualNavigation($pdo);
             $publishedNavigation=$navigation->published();
             if ($liveNavigation) {
@@ -189,7 +210,7 @@ final class PublicSite
             $liveEditorThemeId=null;$liveEditorThemePage='home';$liveEditorThemeState=null;
             try {
                 $presenter=new ThemePublicPresentation($this->root,$pdo);
-                $presentation=$liveEditor&&$liveRegion===null&&!$liveNavigation?$presenter->resolveStudio($slug):$presenter->resolve($slug);
+                $presentation=$privatePageId!==null?null:($liveEditor&&$liveRegion===null&&!$liveNavigation?$presenter->resolveStudio($slug):$presenter->resolve($slug));
                 if ($presentation !== null) {
                     if($liveEditor&&is_array($presentation['editor_state']??null)){
                         $liveEditorThemeState=$presentation['editor_state'];unset($presentation['editor_state']);
@@ -304,7 +325,7 @@ final class PublicSite
                 $domain=is_array($license)?($license['domain']??null):null;
                 if(!is_string($domain))throw new \RuntimeException('Licensed hostname unavailable.');
                 $snapshot=PageSeoSchema::installed($pdo)?(new PageSeo($pdo))->publishedForPage((int)$page['id']):null;
-                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot);
+                $design['seo_metadata']=PageSeo::presentation($domain,$slug,(string)$page['title'],$snapshot,$privatePageId!==null);
                 header('X-Robots-Tag: '.$design['seo_metadata']['robots']);
             }catch(Throwable){
                 // Optional/corrupt SEO state must not take a published page
@@ -326,13 +347,14 @@ final class PublicSite
                 $navigationMarkup=$liveNavigation?\AdultCore\Design\NavigationEditor::render($pdo,AdminSession::csrf(),true):null;
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
-                    'published',AdminSession::csrf(),$liveLayoutPublished,
+                    $privatePageId!==null?'draft':'published',AdminSession::csrf(),$liveLayoutPublished,
                     ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
                         'theme_page'=>$liveEditorThemePage,'theme_editor'=>$liveEditorThemeState,
                         'assets'=>$liveEditorAssets,'assets_next_before'=>$liveEditorNextBefore,
                         'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion,
                         'global_colors'=>$globalColors,'global_styles'=>$globalStyles,
-                        'live_navigation'=>$liveNavigation,'navigation_markup'=>$navigationMarkup],
+                        'live_navigation'=>$liveNavigation,'navigation_markup'=>$navigationMarkup,
+                        'private_page_editor'=>$privatePageId!==null],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }

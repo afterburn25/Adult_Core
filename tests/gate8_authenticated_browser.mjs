@@ -2266,6 +2266,44 @@ try {
         await visit('/');
         check(await evaluate('!document.querySelector("[data-live-navigation-preview]") && !document.querySelector("[data-visual-navigation]")'),
             'Public page never includes private navigation controls');
+        await visit('/?edit=1');
+        const newDraftSlug='private-visual-'+Date.now();
+        const draftPage=await evaluate(`(async()=>{
+            const form=document.querySelector('[data-live-create-page]');
+            if(!form)return {setup:false};
+            const data=new FormData(form);
+            data.set('slug',${JSON.stringify(newDraftSlug)});data.set('title','Private visual fixture');
+            data.set('body','Private page body');data.set('status','published');data.set('show_in_menu','1');
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin'});
+            const url=new URL(response.url),page=new DOMParser().parseFromString(await response.text(),'text/html');
+            return {setup:true,ok:response.ok,path:url.pathname,id:url.searchParams.get('id'),edit:url.searchParams.get('edit'),
+                privateEditor:page.body.textContent.includes('PRIVATE PAGE EDITOR'),privateBody:page.body.textContent.includes('Private page body')};
+        })()`);
+        check(draftPage.setup&&draftPage.ok&&draftPage.path==='/admin/page/preview'&&Number.isSafeInteger(Number(draftPage.id))&&Number(draftPage.id)>0&&String(Number(draftPage.id))===draftPage.id&&draftPage.edit==='1'
+            &&draftPage.privateEditor&&draftPage.privateBody,'New page is forced to private visual draft despite injected publication fields '+JSON.stringify(draftPage));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        const draftLayoutFacts=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s);
+            const form=q('#live-editor-save');
+            q('[data-live-workspace-tab="sections"]').click();q('[data-live-add-columns="1"]').click();
+            return {scope:form.querySelector('[name="layout_page"]').value===${JSON.stringify(draftPage.id)},
+                rows:JSON.parse(q('[data-live-layout-json]').value).rows.length};
+        })()`);
+        check(draftLayoutFacts.scope&&draftLayoutFacts.rows===1,'New private page accepts layout editing in its own scope');
+        await evaluate('document.querySelector(".live-editor-save").click()');
+        await until(async()=>{try{return await evaluate('location.pathname==="/admin/page/preview" && new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}catch{return false;}},'Private page layout did not save back to private preview');
+        check(await evaluate('JSON.parse(document.querySelector("[data-live-layout-json]").value).rows.length===1'),'Private page layout reloads saved draft');
+        const publicStatus=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
+        check(publicStatus===404,'New draft remains unavailable through ordinary public URL');
+        const unsignedDraft=await evaluate(`(async()=>{
+            const response=await fetch('/admin/page/preview?id='+${JSON.stringify(draftPage.id)}+'&edit=1',{credentials:'omit',cache:'no-store',redirect:'manual'});
+            const html=await response.text();
+            return {status:response.status,redirect:response.type==='opaqueredirect',leaked:html.includes('Private page body')||html.includes('PRIVATE PAGE EDITOR')};
+        })()`);
+        check(!unsignedDraft.leaked&&(unsignedDraft.redirect||[302,303,401,403].includes(unsignedDraft.status)),
+            'Unauthenticated preview cannot expose the draft '+JSON.stringify(unsignedDraft));
+        await visit('/');
+        check(await evaluate('!document.querySelector(".site-nav").textContent.includes("Private visual fixture")'),'New private page stays out of published navigation');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){
