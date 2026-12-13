@@ -773,6 +773,14 @@ designCheck(str_contains($historyWorkspace,'class="live-editor-history-form"')
     &&!str_contains($historyWorkspace,'<option value="4">Revision 4')
     &&!str_contains($historyWorkspace,'<option value="5">Revision 5'),
     'Live history projects earlier scoped revision metadata, escaped dates and explicit confirmation');
+$unavailableHistoryWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>4,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'layout_history_unavailable'=>true,'layout_history'=>[['revision'=>2,'saved_at'=>'old']]],
+);
+designCheck(str_contains($unavailableHistoryWorkspace,'data-live-layout-history-unavailable')
+    &&str_contains($unavailableHistoryWorkspace,'id="live-editor-save"')
+    &&!str_contains($unavailableHistoryWorkspace,'class="live-editor-history-form"'),
+    'Unavailable history remains visible but cannot disable private editing or offer an unverified restore');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),

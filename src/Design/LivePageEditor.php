@@ -79,7 +79,9 @@ final class LivePageEditor
             .'<button type="button" data-live-recovery-show hidden>Show unsaved recovery copy</button>'
             .'<div data-live-recovery-panel hidden><label>Private recovery JSON (copy before reloading)<textarea data-live-recovery-json readonly rows="5"></textarea></label>'
             .'<p>Keep this copy private. Reload to inspect the newer saved revision; never overwrite it blindly.</p></div>'
-            .self::revisionHistory($workspace['layout_history']??null,$revision,$scope,$csrf).'</div></aside>'
+            .(($workspace['layout_history_unavailable']??false)===true
+                ?'<p data-live-layout-history-unavailable role="status">Saved layout history is unavailable. Reload or check Site Health before restoring.</p>'
+                :self::revisionHistory($workspace['layout_history']??null,$revision,$scope,$csrf)).'</div></aside>'
             .'<aside class="live-editor-panel live-editor-inspector" aria-label="Selected component properties">'
             .'<div class="live-editor-panel-heading"><div><strong>Properties</strong><span data-live-selection-label>No component selected</span></div>'
             .'<button type="button" data-live-collapse="inspector" aria-label="Collapse properties">›</button></div>'

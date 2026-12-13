@@ -1207,10 +1207,25 @@ try {
         for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/p/videos?edit=1');
-            await until(async()=>await evaluate(`!!document.querySelector('[data-live-theme-layer-tree] button')
-                &&!!document.querySelector('[data-live-theme-customization]')
-                &&!!document.querySelector('[data-live-theme-inspector]')`),
-                device+' installed live theme editor did not become ready');
+            // Keep the same readiness assertion; report redacted DOM state if it fails.
+            let liveThemeReadiness;
+            try {
+                await until(async()=>{
+                    liveThemeReadiness=await evaluate(`({
+                        editor:!!document.querySelector('[data-live-page-editor]'),
+                        tree:!!document.querySelector('[data-live-theme-layer-tree]'),
+                        layerButtons:document.querySelectorAll('[data-live-theme-layer-tree] button').length,
+                        customization:!!document.querySelector('[data-live-theme-customization]'),
+                        inspector:!!document.querySelector('[data-live-theme-inspector]'),
+                        artwork:document.querySelectorAll('[data-theme-role][data-canvas-slot-index]').length,
+                        historyUnavailable:!!document.querySelector('[data-live-layout-history-unavailable]'),
+                        maintenance:document.title.includes('Temporarily unavailable')
+                    })`);
+                    return liveThemeReadiness.layerButtons>0&&liveThemeReadiness.customization&&liveThemeReadiness.inspector;
+                },device+' installed live theme editor did not become ready');
+            } catch(error) {
+                throw Error(device+' installed live theme editor readiness '+JSON.stringify(liveThemeReadiness),{cause:error});
+            }
             const liveTheme=await evaluate(`(()=>{
                 const field=document.querySelector('[data-live-theme-customization]');
                 const background=document.querySelector('[data-theme-role="section_backgrounds"][data-canvas-slot-index]');

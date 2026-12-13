@@ -358,9 +358,22 @@ final class PublicSite
                     ?(new \AdultCore\Design\VisualPageTemplates($pdo))->all():null;
                 $sections=\AdultCore\Design\VisualSectionLibrary::installed($pdo)
                     ?(new \AdultCore\Design\VisualSectionLibrary($pdo))->all():null;
-                $history=$liveRegion!==null
-                    ?(\AdultCore\Design\GlobalVisualLayoutHistory::installed($pdo)?(new \AdultCore\Design\GlobalVisualLayoutHistory($pdo))->all($liveRegion):null)
-                    :(\AdultCore\Design\VisualLayoutHistory::installed($pdo)?(new \AdultCore\Design\VisualLayoutHistory($pdo))->all($slug==='home'?null:(int)$page['id']):null);
+                // An optional history inventory must not prevent ordinary draft editing.
+                // No earlier revision can exist before revision 2.
+                $history=null;$historyUnavailable=false;
+                try {
+                    $historyInstalled=$liveRegion!==null
+                        ?\AdultCore\Design\GlobalVisualLayoutHistory::installed($pdo)
+                        :\AdultCore\Design\VisualLayoutHistory::installed($pdo);
+                    if ($historyInstalled) {
+                        $history=$liveLayoutState['revision']<2?[]:($liveRegion!==null
+                            ?(new \AdultCore\Design\GlobalVisualLayoutHistory($pdo))->all($liveRegion)
+                            :(new \AdultCore\Design\VisualLayoutHistory($pdo))->all($slug==='home'?null:(int)$page['id']));
+                    }
+                } catch (Throwable) {
+                    // Do not expose SQL details or construct a restore form without inventory.
+                    $historyUnavailable=true;
+                }
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     $privatePageId!==null?'draft':'published',AdminSession::csrf(),$liveLayoutPublished,
@@ -372,7 +385,7 @@ final class PublicSite
                         'live_navigation'=>$liveNavigation,'navigation_markup'=>$navigationMarkup,
                         'private_page_editor'=>$privatePageId!==null,'seo_markup'=>$seoMarkup,
                         'seo_available'=>PageSeoSchema::installed($pdo),'seo_scope'=>$liveSeo,
-                        'seo_page_id'=>(int)$page['id'],'saved_templates'=>$templates,'saved_sections'=>$sections,'layout_history'=>$history],
+                        'seo_page_id'=>(int)$page['id'],'saved_templates'=>$templates,'saved_sections'=>$sections,'layout_history'=>$history,'layout_history_unavailable'=>$historyUnavailable],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }
