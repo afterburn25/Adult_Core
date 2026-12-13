@@ -482,6 +482,20 @@ final class DesignController
                 echo '{"error":"Image upload unsuccessful. Check the format, size and metadata, or reload the editor."}';
                 return;
             }
+            if ($path==='/admin/design'&&$method==='POST'&&($_POST['layout_autosave']??null)==='1'
+                &&in_array($_POST['design_action']??null,['layout_draft','page_layout_draft','global_layout_draft'],true)) {
+                $conflict=$e instanceof RuntimeException&&in_array($e->getMessage(),[
+                    'Draft changed in another session. Reload before saving.',
+                    'Page layout changed in another session. Reload before saving.',
+                    'Global layout changed in another session. Reload before saving.',
+                ],true);
+                http_response_code($conflict?409:422);
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Cache-Control: private, no-store, max-age=0');
+                header('X-Content-Type-Options: nosniff');
+                echo json_encode(['saved'=>false,'error'=>$conflict?'revision_conflict':'save_refused'],JSON_THROW_ON_ERROR);
+                return;
+            }
             $message = $e instanceof RuntimeException ? $e->getMessage() : 'The design studio is temporarily unavailable.';
             $this->render(422, 'Design action unsuccessful', '<p role="alert">' . self::e($message) . '</p>');
         }
