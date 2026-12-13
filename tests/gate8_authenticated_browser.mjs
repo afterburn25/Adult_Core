@@ -2416,7 +2416,11 @@ try {
         })()`);
         check(recovered,'Conflicting local edits remain available without a forced overwrite or publication');
         check(await evaluate('!document.querySelector(".live-editor-history-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Conflict blocks history restoration');
-        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        // A same-URL navigation can satisfy visit() before the old document is replaced.
+        // Use a distinct URL and require the competing saved revision, not the stale form.
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&result=layout-saved');
+        await until(async()=>await evaluate('Number(document.querySelector("#live-editor-save [name=layout_revision]")?.value)==='+String(autoStart.revision+2)+' && !document.querySelector("[data-live-autosave]")?.disabled'),
+            'Reload must expose the competing saved revision and fresh editor');
         const restored=await evaluate(`(async()=>{
             const q=s=>document.querySelector(s),form=q('.live-editor-history-form'),field=q('[data-live-layout-json]');
             if(!form||!field)return {setup:false};
@@ -2428,14 +2432,18 @@ try {
             q('[data-live-add-columns="1"]').click();
             const blocked=!form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
             q('[data-live-undo]').click();
-            const payload=new FormData(form);payload.set('confirm_restore','1');
+            const payload=new FormData(form);
+            const refused=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            payload.set('confirm_restore','1');
             const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
             const doc=new DOMParser().parseFromString(await response.text(),'text/html');
-            return {setup:true,blocked,ok:response.ok,scope:response.url.includes('/admin/page/preview?id=')&&response.url.includes('result=layout-restored'),
+            return {setup:true,blocked,confirmationRequired:refused.status===422,status:response.status,before,previous,
+                reason:response.ok?'':(doc.querySelector('[role="alert"]')?.textContent||'').slice(0,180),
+                ok:response.ok,scope:response.url.includes('/admin/page/preview?id=')&&response.url.includes('result=layout-restored'),
                 revision:Number(doc.querySelector('#live-editor-save [name="layout_revision"]')?.value)===before+1,
                 rows:JSON.parse(doc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===${JSON.stringify(autoStart.rows)}};
         })()`);
-        check(restored.setup&&restored.blocked&&restored.ok&&restored.scope&&restored.revision&&restored.rows,
+        check(restored.setup&&restored.blocked&&restored.confirmationRequired&&restored.ok&&restored.scope&&restored.revision&&restored.rows,
             'Live history restores an earlier layout as a new scoped private revision '+JSON.stringify(restored));
         const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(autoPublic===404,'Autosaving private layout does not publish draft page');
