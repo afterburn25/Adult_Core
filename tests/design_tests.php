@@ -756,6 +756,12 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped && !externalFormsStale) return; event.preventDefault();')
     &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped) return; event.preventDefault();'),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+designCheck(str_contains($liveEditorSource,'data-live-recovery-download')
+    &&str_contains($liveEditorJs,'if (!autoStopped || !recoveryJson || !recoveryPanel || recoveryPanel.hidden) return;')
+    &&str_contains($liveEditorJs,'new Blob([captured],')
+    &&str_contains($liveEditorJs,'URL.revokeObjectURL(url)')
+    &&str_contains($liveEditorJs,"link.download = 'adult-core-private-layout-recovery.json'"),
+    'Recovery download is explicit, conflict-only and contains only the current layout');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),

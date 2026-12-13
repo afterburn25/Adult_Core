@@ -42,6 +42,7 @@
   const recoveryShow = editor.querySelector('[data-live-recovery-show]');
   const recoveryPanel = editor.querySelector('[data-live-recovery-panel]');
   const recoveryJson = editor.querySelector('[data-live-recovery-json]');
+  const recoveryDownload = editor.querySelector('[data-live-recovery-download]');
   let savedSnapshot = snapshot(), autosaveTimer = null, autosaving = false, autoStopped = false, submitting = false, externalFormsStale = false;
   const showAutoNotice = message => { if (autoNotice) { autoNotice.hidden = false; autoNotice.textContent = message; } };
   function scheduleAutosave() {
@@ -98,6 +99,28 @@
   autoToggle?.addEventListener('change', () => { if (!autoToggle.checked) clearTimeout(autosaveTimer); else scheduleAutosave(); });
   recoveryShow?.addEventListener('click', () => {
     if (recoveryPanel && recoveryJson) { recoveryPanel.hidden = false; recoveryJson.value = snapshot(); recoveryJson.focus(); recoveryJson.select(); }
+  });
+  recoveryDownload?.addEventListener('click', () => {
+    if (!autoStopped || !recoveryJson || !recoveryPanel || recoveryPanel.hidden) return;
+    const captured = snapshot();
+    // Export only the current layout, never session tokens, form fields or account data.
+    recoveryJson.value = captured;
+    if (encoder.encode(captured).length > 131072) {
+      announce('Recovery copy exceeds the layout size limit. Copy the text manually.'); return;
+    }
+    let url = null, link = null;
+    try {
+      url = URL.createObjectURL(new Blob([captured], {type:'application/json'}));
+      link = document.createElement('a');
+      link.href = url; link.download = 'adult-core-private-layout-recovery.json';
+      document.body.append(link); link.click();
+      announce('Recovery download requested. Keep the file private; nothing has been saved or published to the site.');
+    } catch (_) {
+      announce('Download unavailable. Select and copy the recovery JSON instead.');
+    } finally {
+      link?.remove();
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   });
   const announce = message => { if (status) status.textContent = message; };
   const boundedText = (value, limit) => {
