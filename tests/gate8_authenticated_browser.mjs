@@ -2011,6 +2011,37 @@ try {
         check(appearanceFacts.setup&&appearanceFacts.family&&appearanceFacts.weight&&appearanceFacts.line&&appearanceFacts.effect
             &&appearanceFacts.rendered&&appearanceFacts.invalid&&appearanceFacts.restored,
             'Installed appearance controls use bounded canonical fields and undo restores private document '+JSON.stringify(appearanceFacts));
+        const responsiveFacts=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s), field=q('[data-live-layout-json]'), original=field.value;
+            const row=q('[data-live-row="0"]');
+            if(!row)return {setup:false};
+            row.click();
+            const read=()=>JSON.parse(field.value).rows[0];
+            const write=(key,value)=>{
+                const control=q('[data-live-appearance="'+key+'"]');
+                if(!control)return false;
+                control.value=String(value);control.dispatchEvent(new Event('change',{bubbles:true}));return true;
+            };
+            const originalRow=read(), tablet=originalRow.tablet_gap===23?24:23, phone=originalRow.phone_padding===9?10:9;
+            const setTablet=write('tablet_gap',tablet), setPhone=write('phone_padding',phone);
+            const rendered=q('[data-live-row="0"]').classList.contains('vl-tablet_gap-'+tablet)
+                &&q('[data-live-row="0"]').classList.contains('vl-phone_padding-'+phone);
+            const desktopUnchanged=read().gap===originalRow.gap&&read().padding===originalRow.padding;
+            const valid=field.value, rejected=write('phone_padding',65)&&field.value===valid;
+            const reset=q('[data-live-reset-override="tablet_gap"]');
+            if(!reset)return {setup:false};
+            reset.click();
+            const independent=!Object.hasOwn(read(),'tablet_gap')&&read().phone_padding===phone
+                &&q('[data-live-reset-override="tablet_gap"]').disabled
+                &&q('[data-live-appearance="tablet_gap"]').value===String(originalRow.gap);
+            q('[data-live-undo]').click();
+            const undoReset=read().tablet_gap===tablet;
+            q('[data-live-undo]').click();q('[data-live-undo]').click();
+            return {setup:true,setTablet,setPhone,rendered,desktopUnchanged,rejected,independent,undoReset,restored:field.value===original};
+        })()`);
+        check(responsiveFacts.setup&&responsiveFacts.setTablet&&responsiveFacts.setPhone&&responsiveFacts.rendered
+            &&responsiveFacts.desktopUnchanged&&responsiveFacts.rejected&&responsiveFacts.independent&&responsiveFacts.undoReset&&responsiveFacts.restored,
+            'Live section responsive overrides inherit independently, reject invalid values and undo safely '+JSON.stringify(responsiveFacts));
         check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;

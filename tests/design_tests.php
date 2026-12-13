@@ -762,6 +762,14 @@ designCheck(str_contains($liveEditorSource,'data-live-recovery-download')
     &&str_contains($liveEditorJs,'URL.revokeObjectURL(url)')
     &&str_contains($liveEditorJs,"link.download = 'adult-core-private-layout-recovery.json'"),
     'Recovery download is explicit, conflict-only and contains only the current layout');
+designCheck(str_contains($liveEditorJs,'function responsiveOverride')
+    &&str_contains($liveEditorJs,'delete item[field]')
+    &&str_contains($liveEditorJs,"responsiveOverride(group, row, 'gap',")
+    &&str_contains($liveEditorJs,"responsiveOverride(group, row, 'padding',")
+    &&str_contains($liveEditorJs,"responsiveOverride(group, item, 'size',")
+    &&str_contains($liveEditorJs,"responsiveOverride(group, item, 'width',")
+    &&str_contains($liveEditorJs,'rowResponsiveControls(row)'),
+    'Live responsive overrides reuse bounded canonical fields with independent inheritance resets');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),
