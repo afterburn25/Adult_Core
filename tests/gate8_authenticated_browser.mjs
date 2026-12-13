@@ -2400,6 +2400,28 @@ try {
                 &&q('[data-live-autosave-notice]').textContent.includes('newer revision');
         })()`);
         check(recovered,'Conflicting local edits remain available without a forced overwrite or publication');
+        check(await evaluate('!document.querySelector(".live-editor-history-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Conflict blocks history restoration');
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        const restored=await evaluate(`(async()=>{
+            const q=s=>document.querySelector(s),form=q('.live-editor-history-form'),field=q('[data-live-layout-json]');
+            if(!form||!field)return {setup:false};
+            const before=Number(form.querySelector('[name="layout_revision"]').value);
+            const previous=${JSON.stringify(autoStart.revision)};
+            const select=form.querySelector('[name="source_revision"]');
+            select.value=String(previous);
+            if(select.value!==String(previous))return {setup:false};
+            q('[data-live-add-columns="1"]').click();
+            const blocked=!form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+            q('[data-live-undo]').click();
+            const payload=new FormData(form);payload.set('confirm_restore','1');
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+            return {setup:true,blocked,ok:response.ok,scope:response.url.includes('/admin/page/preview?id=')&&response.url.includes('result=layout-restored'),
+                revision:Number(doc.querySelector('#live-editor-save [name="layout_revision"]')?.value)===before+1,
+                rows:JSON.parse(doc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===${JSON.stringify(autoStart.rows)}};
+        })()`);
+        check(restored.setup&&restored.blocked&&restored.ok&&restored.scope&&restored.revision&&restored.rows,
+            'Live history restores an earlier layout as a new scoped private revision '+JSON.stringify(restored));
         const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(autoPublic===404,'Autosaving private layout does not publish draft page');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');

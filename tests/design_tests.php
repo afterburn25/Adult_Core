@@ -756,6 +756,23 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped && !externalFormsStale) return; event.preventDefault();')
     &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped) return; event.preventDefault();'),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+$historyWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>4,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'layout_history'=>[
+        ['revision'=>4,'saved_at'=>'2026-12-12 12:00:00'],
+        ['revision'=>2,'saved_at'=>'<unsafe>'],
+        ['revision'=>5,'saved_at'=>'future'],
+    ]],
+);
+designCheck(str_contains($historyWorkspace,'class="live-editor-history-form"')
+    &&str_contains($historyWorkspace,'name="design_action" value="layout_restore"')
+    &&str_contains($historyWorkspace,'name="layout_page" value="37"')
+    &&str_contains($historyWorkspace,'name="confirm_restore" value="1" required')
+    &&str_contains($historyWorkspace,'<option value="2">Revision 2')
+    &&str_contains($historyWorkspace,'&lt;unsafe&gt;')
+    &&!str_contains($historyWorkspace,'<option value="4">Revision 4')
+    &&!str_contains($historyWorkspace,'<option value="5">Revision 5'),
+    'Live history projects earlier scoped revision metadata, escaped dates and explicit confirmation');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),

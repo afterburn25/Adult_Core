@@ -78,7 +78,8 @@ final class LivePageEditor
             .'<p data-live-autosave-notice role="status" hidden></p>'
             .'<button type="button" data-live-recovery-show hidden>Show unsaved recovery copy</button>'
             .'<div data-live-recovery-panel hidden><label>Private recovery JSON (copy before reloading)<textarea data-live-recovery-json readonly rows="5"></textarea></label>'
-            .'<p>Keep this copy private. Reload to inspect the newer saved revision; never overwrite it blindly.</p></div></div></aside>'
+            .'<p>Keep this copy private. Reload to inspect the newer saved revision; never overwrite it blindly.</p></div>'
+            .self::revisionHistory($workspace['layout_history']??null,$revision,$scope,$csrf).'</div></aside>'
             .'<aside class="live-editor-panel live-editor-inspector" aria-label="Selected component properties">'
             .'<div class="live-editor-panel-heading"><div><strong>Properties</strong><span data-live-selection-label>No component selected</span></div>'
             .'<button type="button" data-live-collapse="inspector" aria-label="Collapse properties">›</button></div>'
@@ -107,6 +108,28 @@ final class LivePageEditor
             .$themeForm
             .'<div class="live-editor-status" role="status" aria-live="polite" data-live-status>'
             .Layout::escape($publicationLabel).'</div></div>';
+    }
+
+    /** Project existing scoped history metadata only; restore remains server-authoritative. */
+    private static function revisionHistory(?array $history,int $revision,string $scope,string $csrf):string
+    {
+        if ($history===null) return '';
+        $options='';
+        foreach (array_slice($history,0,30) as $entry) {
+            $source=(int)($entry['revision']??0);
+            if ($source<1||$source>=$revision) continue;
+            $options.='<option value="'.$source.'">Revision '.$source.' — '.Layout::escape((string)($entry['saved_at']??'')).' UTC</option>';
+        }
+        $html='<details data-live-layout-history><summary>Saved layout revisions</summary>'
+            .'<p>Restoring creates a new private draft. Published content stays unchanged.</p>';
+        if ($options==='') return $html.'<p>No earlier saved revisions yet.</p></details>';
+        return $html.'<form method="post" action="/admin/design?live=1" class="live-editor-history-form">'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'.$scope
+            .'<input type="hidden" name="design_action" value="layout_restore">'
+            .'<input type="hidden" name="layout_revision" value="'.$revision.'">'
+            .'<label>Earlier saved draft<select name="source_revision" required><option value="">Choose revision</option>'.$options.'</select></label>'
+            .'<label><input type="checkbox" name="confirm_restore" value="1" required> Replace current private draft with this revision.</label>'
+            .'<button type="submit">Restore as private draft</button></form></details>';
     }
 
     /** @param array<string,mixed> $layout @param array<string,mixed> $workspace */
