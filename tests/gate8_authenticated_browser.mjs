@@ -2415,6 +2415,28 @@ try {
                 &&q('[data-live-autosave-notice]').textContent.includes('newer revision');
         })()`);
         check(recovered,'Conflicting local edits remain available without a forced overwrite or publication');
+        const exported=await evaluate(`(async()=>{
+            const q=s=>document.querySelector(s),expected=q('[data-live-layout-json]').value;
+            const button=q('[data-live-recovery-download]');
+            if(!button)return {setup:false};
+            const originalCreate=URL.createObjectURL,originalClick=HTMLAnchorElement.prototype.click;
+            let blob=null,filename=null,clicks=0;
+            try {
+                URL.createObjectURL=function(value){blob=value;return originalCreate.call(URL,value);};
+                HTMLAnchorElement.prototype.click=function(){clicks++;filename=this.download;};
+                const revision=q('#live-editor-save [name="layout_revision"]').value;
+                button.click();
+                const content=blob?await blob.text():null;
+                return {setup:true,exact:content===expected,format:blob?.type==='application/json',
+                    filename:filename==='adult-core-private-layout-recovery.json',clicks,
+                    revisionUnchanged:q('#live-editor-save [name="layout_revision"]').value===revision,
+                    blocked:q('.live-editor-save').disabled};
+            } finally {
+                URL.createObjectURL=originalCreate;HTMLAnchorElement.prototype.click=originalClick;
+            }
+        })()`);
+        check(exported.setup&&exported.exact&&exported.format&&exported.filename&&exported.clicks===1&&exported.revisionUnchanged&&exported.blocked,
+            'Explicit recovery export contains only the unsaved layout and preserves the conflict guard '+JSON.stringify(exported));
         check(await evaluate('!document.querySelector(".live-editor-history-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Conflict blocks history restoration');
         // A same-URL navigation can satisfy visit() before the old document is replaced.
         // Use a distinct URL and require the competing saved revision, not the stale form.

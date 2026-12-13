@@ -78,7 +78,8 @@ final class LivePageEditor
             .'<p data-live-autosave-notice role="status" hidden></p>'
             .'<button type="button" data-live-recovery-show hidden>Show unsaved recovery copy</button>'
             .'<div data-live-recovery-panel hidden><label>Private recovery JSON (copy before reloading)<textarea data-live-recovery-json readonly rows="5"></textarea></label>'
-            .'<p>Keep this copy private. Reload to inspect the newer saved revision; never overwrite it blindly.</p></div>'
+            .'<button type="button" data-live-recovery-download>Download private recovery JSON</button>'
+            .'<p>Keep this copy private. Downloading saves a file on this device only; it does not change the website. Reload to inspect the newer saved revision; never overwrite it blindly.</p></div>'
             .(($workspace['layout_history_unavailable']??false)===true
                 ?'<p data-live-layout-history-unavailable role="status">Saved layout history is unavailable. Reload or check Site Health before restoring.</p>'
                 :self::revisionHistory($workspace['layout_history']??null,$revision,$scope,$csrf)).'</div></aside>'

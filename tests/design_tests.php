@@ -756,6 +756,12 @@ designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($li
     &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped && !externalFormsStale) return; event.preventDefault();')
     &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped) return; event.preventDefault();'),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
+designCheck(str_contains($liveEditorSource,'data-live-recovery-download')
+    &&str_contains($liveEditorJs,'if (!autoStopped || !recoveryJson || !recoveryPanel || recoveryPanel.hidden) return;')
+    &&str_contains($liveEditorJs,'new Blob([captured],')
+    &&str_contains($liveEditorJs,'URL.revokeObjectURL(url)')
+    &&str_contains($liveEditorJs,"link.download = 'adult-core-private-layout-recovery.json'"),
+    'Recovery download is explicit, conflict-only and contains only the current layout');
 $historyWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>4,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
     ['private_page_editor'=>true,'layout_history'=>[
