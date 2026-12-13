@@ -73,7 +73,12 @@ final class LivePageEditor
             .'<div><strong>Website</strong><span>Pages, structure, and assets</span></div><button type="button" data-live-collapse="layers" aria-label="Close workspace">‹</button></div>'
             .$workspaceMarkup
             .'<div class="live-editor-panel-footer"><strong>Private visual draft</strong>'
-            .'<span>'.Layout::escape($scopeNotice).'</span></div></aside>'
+            .'<span>'.Layout::escape($scopeNotice).'</span>'
+            .'<label class="live-editor-autosave-option"><input type="checkbox" data-live-autosave> Automatically save private layout changes</label>'
+            .'<p data-live-autosave-notice role="status" hidden></p>'
+            .'<button type="button" data-live-recovery-show hidden>Show unsaved recovery copy</button>'
+            .'<div data-live-recovery-panel hidden><label>Private recovery JSON (copy before reloading)<textarea data-live-recovery-json readonly rows="5"></textarea></label>'
+            .'<p>Keep this copy private. Reload to inspect the newer saved revision; never overwrite it blindly.</p></div></div></aside>'
             .'<aside class="live-editor-panel live-editor-inspector" aria-label="Selected component properties">'
             .'<div class="live-editor-panel-heading"><div><strong>Properties</strong><span data-live-selection-label>No component selected</span></div>'
             .'<button type="button" data-live-collapse="inspector" aria-label="Collapse properties">›</button></div>'

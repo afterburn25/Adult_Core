@@ -752,7 +752,9 @@ $liveEditorJs=(string)file_get_contents(dirname(__DIR__).'/public/assets/live-pa
 $liveThemeEditorJs=(string)file_get_contents(dirname(__DIR__).'/public/assets/live-theme-editor.js');
 designCheck(str_contains($liveEditorSource,'LIVE PAGE EDITOR')&&str_contains($liveEditorSource,'Publish saved draft')
     &&str_contains($liveEditorJs,'contenteditable')&&str_contains($liveEditorJs,'beforeunload')
-    &&str_contains($liveEditorJs,"Save the private draft before publishing it."),
+    &&str_contains($liveEditorJs,"Save and reload the private draft before publishing it.")
+    &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped && !externalFormsStale) return; event.preventDefault();')
+    &&str_contains($liveEditorJs,'if (!dirty && !autosaving && !autoStopped) return; event.preventDefault();'),
     'Live editor supplies direct editing, device preview, draft save, dirty-state protection and separate publication');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],

@@ -2365,6 +2365,43 @@ try {
         })()`);
         check(insertedFacts.setup&&insertedFacts.copied&&insertedFacts.blocked&&insertedFacts.restored,
             'Reusable section inserts independent private copy, blocks unsaved library actions and supports undo '+JSON.stringify(insertedFacts));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        const autoStart=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s),form=q('#live-editor-save');
+            const revision=Number(form.querySelector('[name="layout_revision"]').value);
+            const rows=JSON.parse(q('[data-live-layout-json]').value).rows.length;
+            const toggle=q('[data-live-autosave]');
+            if(!toggle||toggle.checked)return {setup:false};
+            toggle.click();q('[data-live-add-columns="1"]').click();
+            return {setup:true,revision,rows};
+        })()`);
+        check(autoStart.setup,'Layout autosave is opt-in');
+        await until(async()=>{try{return await evaluate('Number(document.querySelector("#live-editor-save [name=layout_revision]").value)==='+String(autoStart.revision+1)+' && document.querySelector(".live-editor-publish").disabled');}catch{return false;}},'Private autosave did not advance revision and disable stale publication');
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        check(await evaluate('JSON.parse(document.querySelector("[data-live-layout-json]").value).rows.length==='+String(autoStart.rows+1)),'Autosaved rows persist after reload');
+        const competing=await evaluate(`(async()=>{
+            const q=s=>document.querySelector(s),form=q('#live-editor-save'),payload=new FormData(form);
+            const revision=Number(payload.get('layout_revision'));
+            payload.set('layout_autosave','1');
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            const result=await response.json();
+            if(!response.ok||result.revision!==revision+1)return false;
+            q('[data-live-autosave]').click();q('[data-live-add-columns="1"]').click();
+            return true;
+        })()`);
+        check(competing,'Simulated concurrent saved revision uses existing private draft authority');
+        await until(async()=>{try{return await evaluate('document.querySelector("[data-live-autosave]").disabled && !document.querySelector("[data-live-recovery-show]").hidden');}catch{return false;}},'Autosave conflict did not stop and expose recovery');
+        const recovered=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s),original=q('[data-live-layout-json]').value;
+            q('[data-live-recovery-show]').click();
+            return q('[data-live-recovery-json]').value===original
+                &&q('.live-editor-save').disabled
+                &&!q('#live-editor-publish').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))
+                &&q('[data-live-autosave-notice]').textContent.includes('newer revision');
+        })()`);
+        check(recovered,'Conflicting local edits remain available without a forced overwrite or publication');
+        const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
+        check(autoPublic===404,'Autosaving private layout does not publish draft page');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){

@@ -1,3 +1,11 @@
+## Opt-in live layout autosave and conflict recovery — 2026-12-12
+
+PRs #351–353 failed the installed create-page assertion despite successful HTTP responses with the expected private editor, positive ID and private body. The outer JavaScript regex was over-escaped. Corrected all three branches with canonical positive safe-integer identity checks; new heads #351 `18f440bf40605c0355ccd63f6c870cb957e06b58`, #352 `9e6607131949c2f0f35e77c984a8f05e1825ba`, #353 `c952f42a99cea1a2843047d73a37da39a81c717c`. Require fresh qualification; no failed PR merged.
+
+This branch adds opt-in 1.5-second debounced live layout autosave for the existing home, page and region draft endpoint. Serialized requests use CSRF and the exact optimistic revision; successful responses advance only the draft revision and saved baseline, retain undo/redo, and disable stale library/publication controls pending reload or manual save. Conflicts return bounded 409 JSON; other refused autosaves return bounded 422 JSON. Failure stops autosave and exposes an in-memory private recovery JSON copy without automatic retries, browser persistence or forced overwrite. Recovery currently requires manual copying and reconciliation; it does not automatically merge changes or restore a closed tab. Theme, navigation, SEO and global-style drafts remain separate. Added installed browser coverage for opt-in, persistence, stale revision, recovery and public exclusion. Syntax checks do not establish installed acceptance. Remaining: full runtime qualification, recovery workflow completion, library management, final live editor audit and beta.14 packaging; all ten commercial gates remain open.
+
+---
+
 ## Live template and section library — 2026-12-12
 
 PRs #351 and #352 initially passed three workflows but failed the installed browser create-page request because a hidden input named action shadowed form.action. Corrected browser requests to read the explicit form action attribute (including SEO). Parent #351 head `cafd60fec7899405db2afe3d766f5166105ed178`; #352 head `3ec485250e5021e4ee3de271c4e55efac74d6634` contains the same correction plus SEO-specific fix. Require fresh exact-head qualification; no failed PR was merged.
