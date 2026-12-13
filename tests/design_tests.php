@@ -762,6 +762,14 @@ designCheck(str_contains($liveEditorSource,'data-live-recovery-download')
     &&str_contains($liveEditorJs,'URL.revokeObjectURL(url)')
     &&str_contains($liveEditorJs,"link.download = 'adult-core-private-layout-recovery.json'"),
     'Recovery download is explicit, conflict-only and contains only the current layout');
+designCheck(str_contains($liveEditorSource,'data-live-recovery-import')
+    &&str_contains($liveEditorSource,'name="confirm_recovery_import" value="1" required')
+    &&str_contains($liveEditorJs,'const raw = await file.text();')
+    &&str_contains($liveEditorJs,'snapshot() !== savedSnapshot')
+    &&str_contains($source,"array_key_exists('layout_recovery_import',\$_POST)")
+    &&str_contains($source,"array_key_exists('layout_autosave',\$_POST)")
+    &&str_contains($source,'Invalid recovery layout scope.'),
+    'Recovery import uses explicit confirmation, a fresh private draft and the existing scoped save authority');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),
