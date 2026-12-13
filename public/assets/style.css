@@ -3759,6 +3759,12 @@ body.visual-workspace-active{overflow:hidden}
 .live-editor-structure-fields{display:grid;gap:10px;margin:14px;padding-bottom:14px;border-bottom:1px solid #303a50}.live-editor-structure-fields[hidden]{display:none}.live-editor-structure-fields label{display:grid;gap:5px;color:#cbd4e5}.live-editor-structure-fields input,.live-editor-structure-fields select{width:100%;padding:9px;border:1px solid #44516a;border-radius:6px;background:#0a0f19;color:#f4f7ff}.live-editor-structure-actions{display:flex;flex-wrap:wrap;gap:6px}.live-editor-structure-actions button,.live-editor-add-section button{padding:7px 9px;border:1px solid #4b5b78;border-radius:6px;background:#202a3c;color:#eef3ff;cursor:pointer}.live-editor-structure-actions button:hover,.live-editor-add-section button:hover{border-color:#8da7dc;background:#2a3851}.live-editor-structure-actions button:disabled{opacity:.38;cursor:not-allowed}
 .live-editor-appearance{display:grid;gap:8px;min-width:0;margin:0;padding:10px;border:1px solid #34405a;border-radius:8px}
 .live-editor-navigation-workspace{min-width:0;display:grid;gap:10px;margin-top:12px}
+.live-editor-seo-workspace{min-width:0;display:grid;gap:10px;margin:10px 0}
+.live-editor-seo-workspace .panel{min-width:0;padding:9px;margin:0}
+.live-editor-seo-workspace form,.live-editor-seo-workspace .public-membership-publication-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.live-editor-seo-workspace input:not([type=checkbox]),.live-editor-seo-workspace textarea{width:100%;min-width:0;max-width:100%}
+.live-editor-seo-workspace .summary-list dd{overflow-wrap:anywhere}
+
 .live-editor-navigation-workspace .panel{min-width:0;padding:9px;margin:0}
 .live-editor-navigation-workspace form,.live-editor-navigation-workspace fieldset{min-width:0;display:grid;gap:6px}
 .live-editor-navigation-workspace .navigation-settings-grid,.live-editor-navigation-workspace .navigation-action-grid{grid-template-columns:minmax(0,1fr)}

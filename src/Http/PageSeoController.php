@@ -55,6 +55,17 @@ final class PageSeoController
                 }elseif($action==='unpublish'){
                     $seo->unpublish((int)$admin['id'],$pageId,self::positive($_POST['published_revision']??null),self::string($_POST['confirmation']??null));$result='unpublished';
                 }else throw new RuntimeException('Unsupported page SEO action.');
+                if (($_GET['live']??null)==='1') {
+                    $saved=$seo->state((int)$admin['id'],$pageId)['page'];
+                    $slug=$saved['slug'];
+                    if ($saved['status']==='draft') {
+                        $target=$slug==='home'?'/admin/page?id='.$pageId:'/admin/page/preview?id='.$pageId.'&edit=1&seo=1';
+                        header('Location: '.$target.'&seo_result='.$result,true,303);return;
+                    }
+                    if (preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1) throw new RuntimeException('Choose an existing public page.');
+                    $target=$slug==='home'?'/':'/p/'.rawurlencode($slug);
+                    header('Location: '.$target.'?edit=1&seo=1&seo_result='.$result,true,303);return;
+                }
                 header('Location: /admin/marketing/seo?page='.$pageId.'&result='.$result,true,303);return;
             }
             $state=$seo->state((int)$admin['id'],$pageId);
@@ -81,6 +92,18 @@ final class PageSeoController
             $options.='<option value="'.$candidate['id'].'"'.($candidate['id']===$page['id']?' selected':'').'>'
                 .self::e($candidate['title']).' · '.self::e($candidate['slug']).' · '.self::e($candidate['status']).'</option>';
         }
+        return '<p class="eyebrow">MARKETING / PUBLIC DISCOVERY</p><h1>Search &amp; social metadata</h1>'
+            .'<p class="intro">Configure plain public metadata for one CMS page at a time. Canonical URLs and sitemap locations are derived only from the licensed HTTPS hostname. There are no fields for URLs, markup, scripts, private media, prices, entitlements, or member records.</p>'
+            .'<section class="panel"><h2>Choose page</h2><form method="get" action="/admin/marketing/seo" class="install-form">'
+            .'<label for="seo-page">Website page</label><select id="seo-page" name="page">'.$options.'</select><button class="button-secondary" type="submit">Open SEO draft</button></form></section>'
+            .self::editorFields($state,AdminSession::csrf(),$result);
+    }
+
+    /** Reuse the same bounded per-page forms in Design Studio. State must come from PageSeo::state. */
+    public static function editorFields(array $state,string $csrf,?string $result=null,bool $live=false):string
+    {
+        $page=$state['page'];
+        $action=$live?'/admin/marketing/seo?live=1':'/admin/marketing/seo';
         $notice=match($result){
             'draft'=>'<p role="status">Private SEO draft saved. Public metadata and discovery files were not changed.</p>',
             'published'=>'<p role="status">SEO snapshot published. Only this page’s bounded public metadata changed.</p>',
@@ -92,13 +115,9 @@ final class PageSeoController
             :'<dl class="summary-list"><div><dt>Search title</dt><dd>'.self::e($published['meta_title']!==''?$published['meta_title']:'CMS page title').'</dd></div>'
                 .'<div><dt>Indexing</dt><dd>'.($published['indexable']?'Index and follow':'No index, no follow').'</dd></div>'
                 .'<div><dt>Meta description</dt><dd>'.self::e($published['meta_description']!==''?$published['meta_description']:'Not set').'</dd></div></dl>';
-        $csrf=self::e(AdminSession::csrf());$id=(int)$page['id'];$revision=(int)$state['revision'];
-        return '<p class="eyebrow">MARKETING / PUBLIC DISCOVERY</p><h1>Search &amp; social metadata</h1>'
-            .'<p class="intro">Configure plain public metadata for one CMS page at a time. Canonical URLs and sitemap locations are derived only from the licensed HTTPS hostname. There are no fields for URLs, markup, scripts, private media, prices, entitlements, or member records.</p>'
-            .$notice.'<section class="panel"><h2>Choose page</h2><form method="get" action="/admin/marketing/seo" class="install-form">'
-            .'<label for="seo-page">Website page</label><select id="seo-page" name="page">'.$options.'</select><button class="button-secondary" type="submit">Open SEO draft</button></form></section>'
-            .'<section class="panel"><h2>Private SEO draft — '.self::e($page['title']).'</h2><p><strong>Page status:</strong> '.self::e($page['status']).'</p>'
-            .'<form method="post" action="/admin/marketing/seo" class="install-form">'
+        $csrf=self::e($csrf);$id=(int)$page['id'];$revision=(int)$state['revision'];
+        return $notice.'<section class="panel"><h2>Private SEO draft — '.self::e($page['title']).'</h2><p><strong>Page status:</strong> '.self::e($page['status']).'</p>'
+            .'<form method="post" action="'.$action.'" class="install-form">'
             .'<input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save"><input type="hidden" name="page_id" value="'.$id.'"><input type="hidden" name="revision" value="'.$revision.'">'
             .'<label for="seo-title">Search title (optional, 70 bytes)<input id="seo-title" name="meta_title" maxlength="70" value="'.self::e($draft['meta_title']).'"></label>'
             .'<label for="seo-description">Meta description (optional, 10–300 bytes)<textarea id="seo-description" name="meta_description" maxlength="300">'.self::e($draft['meta_description']).'</textarea></label>'
@@ -107,9 +126,9 @@ final class PageSeoController
             .'<label><input type="checkbox" name="indexable" value="1"'.($draft['indexable']?' checked':'').'> Allow search indexing and sitemap inclusion while the CMS page is published</label>'
             .'<button class="button-secondary" type="submit">Save private SEO draft</button></form></section>'
             .'<section class="panel"><h2>Explicit publication</h2>'.$status.'<div class="public-membership-publication-grid">'
-            .'<form method="post" action="/admin/marketing/seo" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="publish"><input type="hidden" name="page_id" value="'.$id.'"><input type="hidden" name="revision" value="'.$revision.'">'
+            .'<form method="post" action="'.$action.'" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="publish"><input type="hidden" name="page_id" value="'.$id.'"><input type="hidden" name="revision" value="'.$revision.'">'
             .'<label>Type <code>'.PageSeo::PUBLISH_CONFIRMATION.'</code> to publish this saved metadata<input name="confirmation" autocomplete="off" required></label><button class="install-button" type="submit"'.($revision<1?' disabled':'').'>Publish SEO snapshot</button></form>'
-            .(is_int($publishedRevision)?'<form method="post" action="/admin/marketing/seo" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="unpublish"><input type="hidden" name="page_id" value="'.$id.'"><input type="hidden" name="published_revision" value="'.$publishedRevision.'">'
+            .(is_int($publishedRevision)?'<form method="post" action="'.$action.'" class="install-form"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="unpublish"><input type="hidden" name="page_id" value="'.$id.'"><input type="hidden" name="published_revision" value="'.$publishedRevision.'">'
                 .'<label>Type <code>'.PageSeo::UNPUBLISH_CONFIRMATION.'</code> to remove this snapshot<input name="confirmation" autocomplete="off" required></label><button class="button-secondary" type="submit">Remove SEO snapshot</button></form>':'')
             .'</div><p class="muted">Publishing SEO never publishes a draft CMS page, media, membership, offer, or entitlement. Unpublishing the CMS page immediately removes it from the sitemap.</p></section>';
     }

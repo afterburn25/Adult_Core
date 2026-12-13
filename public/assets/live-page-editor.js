@@ -1097,7 +1097,10 @@
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
   setupAssetLibrary();
-  if (editor.querySelector('[data-live-navigation-workspace]')) {
+  if (editor.querySelector('[data-live-seo-workspace]')) {
+    activateWorkspace('pages'); announce('Private page SEO draft. Save and explicitly publish metadata independently.');
+    if (mobileEditor.matches) setMobilePanel('layers');
+  } else if (editor.querySelector('[data-live-navigation-workspace]')) {
     activateWorkspace('styles'); announce('Private navigation preview. Save the menu to refresh the actual header; publish separately.');
     if (mobileEditor.matches) setMobilePanel('layers');
   } else if (['colors-updated', 'styles-updated'].includes(new URLSearchParams(location.search).get('result'))) {

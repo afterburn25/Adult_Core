@@ -2304,6 +2304,30 @@ try {
             'Unauthenticated preview cannot expose the draft '+JSON.stringify(unsignedDraft));
         await visit('/');
         check(await evaluate('!document.querySelector(".site-nav").textContent.includes("Private visual fixture")'),'New private page stays out of published navigation');
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&seo=1');
+        const seoFacts=await evaluate(`(async()=>{
+            const workspace=document.querySelector('[data-live-seo-workspace]');
+            const form=workspace?.querySelector('form:has([name="action"][value="save"])');
+            if(!form)return {setup:false};
+            const payload=new FormData(form),marker='Private SEO '+Date.now();
+            payload.set('meta_title',marker);payload.set('meta_description','Private draft search description');
+            payload.set('social_title','Private social title');
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            const url=new URL(response.url),html=await response.text(),doc=new DOMParser().parseFromString(html,'text/html');
+            const next=doc.querySelector('[data-live-seo-workspace] form:has([name="action"][value="publish"])');
+            const saved=doc.querySelector('[data-live-seo-workspace] input[name="meta_title"]')?.value===marker;
+            if(!next)return {setup:true,saved,publishForm:false};
+            const publish=new FormData(next);
+            publish.set('confirmation','wrong');
+            const rejected=await fetch(new URL(next.getAttribute('action'),response.url),{method:'POST',body:publish,credentials:'same-origin'});
+            const sitemap=await (await fetch('/sitemap.xml',{cache:'no-store'})).text();
+            const publicResponse=await fetch('/p/'+${JSON.stringify(newDraftSlug)},{cache:'no-store'});
+            return {setup:true,saved,publishForm:true,scope:url.pathname==='/admin/page/preview'&&url.searchParams.get('id')===${JSON.stringify(draftPage.id)}&&url.searchParams.get('seo_result')==='draft',
+                noindex:doc.querySelector('meta[name="robots"]')?.content.includes('noindex')===true,
+                wrongConfirmationRejected:rejected.status===422,publicHidden:publicResponse.status===404&&!sitemap.includes('/p/'+${JSON.stringify(newDraftSlug)})};
+        })()`);
+        check(seoFacts.setup&&seoFacts.saved&&seoFacts.publishForm&&seoFacts.scope&&seoFacts.noindex&&seoFacts.wrongConfirmationRejected&&seoFacts.publicHidden,
+            'Integrated private SEO save remains page-scoped, noindex, and requires explicit publication '+JSON.stringify(seoFacts));
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){
