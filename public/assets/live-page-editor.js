@@ -1035,6 +1035,30 @@
     documentState.rows.push({ columns: Array.from({ length: count }, (_, index) => ({ width: Math.floor(12 / count) + (index < 12 % count ? 1 : 0), elements: [] })), gap: 16, padding: 16 });
     selected = { kind: 'row', row: documentState.rows.length - 1 }; return true;
   })));
+  editor.querySelectorAll('[data-live-insert-section]').forEach(button => button.addEventListener('click', () => {
+    let row;
+    try { row = JSON.parse(button.dataset.liveInsertSection); } catch (_) { announce('Saved section is unavailable.'); return; }
+    if (!row || !Array.isArray(row.columns) || row.columns.length < 1
+      || row.columns.some(column => !Array.isArray(column.elements))) return;
+    const count = row.columns.reduce((sum, column) => sum + column.elements.reduce((n, item) =>
+      n + 1 + (item.type === 'container' ? item.elements.length : 0), 0), 0);
+    const next = { ...documentState, rows: [...documentState.rows, row] };
+    if (documentState.rows.length >= 30 || elementCount() + count > 200
+      || encoder.encode(JSON.stringify(next)).length > 131072) {
+      announce('This section exceeds the remaining layout capacity.'); return;
+    }
+    change(() => {
+      documentState.rows.push(clone(row));
+      selected = { kind: 'row', row: documentState.rows.length - 1 };
+    }, 'Reusable section inserted as an independent private copy.');
+  }));
+  const savedLibraryLayout = snapshot();
+  editor.querySelectorAll('.live-editor-library-form').forEach(form => form.addEventListener('submit', event => {
+    if (snapshot() !== savedLibraryLayout) {
+      event.preventDefault();
+      announce('Save the private layout before submitting library changes.');
+    }
+  }));
   editor.querySelectorAll('[data-live-component]').forEach(item => {
     item.addEventListener('click', () => change(() => addComponent(item.dataset.liveComponent)));
     item.addEventListener('dragstart', event => { drag = { kind: 'component', type: item.dataset.liveComponent }; event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('text/plain', 'live-component'); });
@@ -1097,7 +1121,11 @@
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
   setupAssetLibrary();
-  if (editor.querySelector('[data-live-seo-workspace]')) {
+  if (result === 'template-updated' || result === 'section-updated') {
+    activateWorkspace(result === 'template-updated' ? 'templates' : 'sections');
+    announce('Private library action completed. Public content remains unchanged.');
+    if (mobileEditor.matches) setMobilePanel('layers');
+  } else if (editor.querySelector('[data-live-seo-workspace]')) {
     activateWorkspace('pages'); announce('Private page SEO draft. Save and explicitly publish metadata independently.');
     if (mobileEditor.matches) setMobilePanel('layers');
   } else if (editor.querySelector('[data-live-navigation-workspace]')) {

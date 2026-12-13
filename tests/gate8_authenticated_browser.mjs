@@ -2328,6 +2328,43 @@ try {
         })()`);
         check(seoFacts.setup&&seoFacts.saved&&seoFacts.publishForm&&seoFacts.scope&&seoFacts.noindex&&seoFacts.wrongConfirmationRejected&&seoFacts.publicHidden,
             'Integrated private SEO save remains page-scoped, noindex, and requires explicit publication '+JSON.stringify(seoFacts));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        const libraryFacts=await evaluate(`(async()=>{
+            const q=(doc,action)=>doc.querySelector('.live-editor-library-form:has([name="design_action"][value="'+action+'"])');
+            const save=q(document,'template_save'),section=q(document,'section_save');
+            if(!save||!section)return {setup:false};
+            const name='Gate 8 library '+Date.now();
+            const post=async(form,fields)=>{
+                const body=new FormData(form);for(const [key,value] of Object.entries(fields))body.set(key,value);
+                const response=await fetch(form.getAttribute('action'),{method:'POST',body,credentials:'same-origin'});
+                return {response,doc:new DOMParser().parseFromString(await response.text(),'text/html')};
+            };
+            const template=await post(save,{template_name:name});
+            const reusable=await post(section,{section_name:name,section_row:'0'});
+            const apply=q(template.doc,'template_apply');
+            const option=apply&&[...apply.querySelectorAll('option')].find(item=>item.textContent===name);
+            const inserted=[...reusable.doc.querySelectorAll('[data-live-insert-section]')].some(item=>item.textContent==='Insert '+name);
+            return {setup:true,name,templateSaved:template.response.ok&&!!option,
+                sectionSaved:reusable.response.ok&&inserted,
+                privateScope:new URL(reusable.response.url).pathname==='/admin/page/preview',
+                sameLayout:template.doc.querySelector('[data-live-layout-json]')?.value===document.querySelector('[data-live-layout-json]').value};
+        })()`);
+        check(libraryFacts.setup&&libraryFacts.templateSaved&&libraryFacts.sectionSaved&&libraryFacts.privateScope&&libraryFacts.sameLayout,
+            'Private template and section creation preserves the current layout and returns to draft scope '+JSON.stringify(libraryFacts));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
+        const insertedFacts=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s),field=q('[data-live-layout-json]'),original=field.value;
+            const insert=[...document.querySelectorAll('[data-live-insert-section]')].find(item=>item.textContent==='Insert '+${JSON.stringify(libraryFacts.name)});
+            if(!insert)return {setup:false};
+            insert.click();
+            const copied=JSON.parse(field.value).rows.length===JSON.parse(original).rows.length+1;
+            const form=q('.live-editor-library-form:has([name="design_action"][value="template_save"])');
+            const blocked=!form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+            q('[data-live-undo]').click();
+            return {setup:true,copied,blocked,restored:field.value===original};
+        })()`);
+        check(insertedFacts.setup&&insertedFacts.copied&&insertedFacts.blocked&&insertedFacts.restored,
+            'Reusable section inserts independent private copy, blocks unsaved library actions and supports undo '+JSON.stringify(insertedFacts));
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');
     }else{
     for(const width of [320,390,768,1280]){

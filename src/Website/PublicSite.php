@@ -354,6 +354,10 @@ final class PublicSite
                     $seoState=(new PageSeo($pdo))->state($actorId,(int)$page['id']);
                     $seoMarkup=\AdultCore\Http\PageSeoController::editorFields($seoState,AdminSession::csrf(),is_string($_GET['seo_result']??null)?$_GET['seo_result']:null,true);
                 }
+                $templates=\AdultCore\Design\VisualPageTemplates::installed($pdo)
+                    ?(new \AdultCore\Design\VisualPageTemplates($pdo))->all():null;
+                $sections=\AdultCore\Design\VisualSectionLibrary::installed($pdo)
+                    ?(new \AdultCore\Design\VisualSectionLibrary($pdo))->all():null;
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     $privatePageId!==null?'draft':'published',AdminSession::csrf(),$liveLayoutPublished,
@@ -365,7 +369,7 @@ final class PublicSite
                         'live_navigation'=>$liveNavigation,'navigation_markup'=>$navigationMarkup,
                         'private_page_editor'=>$privatePageId!==null,'seo_markup'=>$seoMarkup,
                         'seo_available'=>PageSeoSchema::installed($pdo),'seo_scope'=>$liveSeo,
-                        'seo_page_id'=>(int)$page['id']],
+                        'seo_page_id'=>(int)$page['id'],'saved_templates'=>$templates,'saved_sections'=>$sections],
                 );
                 header('X-Robots-Tag: noindex, nofollow');
             }

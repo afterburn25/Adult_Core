@@ -1,3 +1,11 @@
+## Live template and section library — 2026-12-12
+
+PRs #351 and #352 initially passed three workflows but failed the installed browser create-page request because a hidden input named action shadowed form.action. Corrected browser requests to read the explicit form action attribute (including SEO). Parent #351 head `cafd60fec7899405db2afe3d766f5166105ed178`; #352 head `3ec485250e5021e4ee3de271c4e55efac74d6634` contains the same correction plus SEO-specific fix. Require fresh exact-head qualification; no failed PR was merged.
+
+Live editor Templates and Sections panels now expose existing saved library inventories and scoped forms for saving, applying templates, duplicating and deleting library items. Saved sections insert independent validated row copies through existing layout history with row, component and serialized-byte bounds. Library submissions require the layout to match its saved baseline; existing controller revisions, confirmations, authorization, CSRF and storage remain authoritative. Return to the matching live page, private draft or shared region after actions; no automatic publication. Rename, portable import/export and full library administration remain in Studio. Added installed browser regression for saving private library items, section insertion, undo and guard. JavaScript syntax verification is not installed acceptance. Autosave/recovery, integrated library completion, audit and beta.14 packaging remain queued; all commercial gates remain open.
+
+---
+
 ## Integrated per-page SEO workspace — 2026-12-12
 
 PR #350 passed all four workflows and merged to main `28cc055ae3112d34eaee5d9487d353aec967a389`, verified file-identical to qualified head. PR #351 initially failed a global-style form count assertion because the page-create form shared its CSS class. Corrected form identity and dedicated CSS in two commits; corrected head `a4459b30603eaa3a07985a5e0df7b2080633f36c` requires new qualification.

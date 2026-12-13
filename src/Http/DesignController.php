@@ -210,6 +210,10 @@ final class DesignController
                         header('X-Content-Type-Options: nosniff');
                         echo $json; return;
                     }
+                    if ($live) {
+                        $target=$region!==null?'/?edit=1&layout_region='.$region:$this->liveEditorLocation($pdo,$pageId,null);
+                        header('Location: '.$target.'&result=template-updated',true,303);return;
+                    }
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=template-updated#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['site_bundle_export','site_bundle_import'],true)) {
@@ -370,6 +374,10 @@ final class DesignController
                     } else {
                         if (($_POST['confirm_delete']??null)!=='1') throw new RuntimeException('Confirm section removal first.');
                         $library->delete(self::layoutPageId($_POST['section_id']??null));
+                    }
+                    if ($live) {
+                        $target=$region!==null?'/?edit=1&layout_region='.$region:$this->liveEditorLocation($pdo,$pageId,null);
+                        header('Location: '.$target.'&result=section-updated',true,303);return;
                     }
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=section-updated#visual-layout',true,303); return;
                 }
