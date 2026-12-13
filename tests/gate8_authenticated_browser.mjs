@@ -2279,7 +2279,7 @@ try {
             return {setup:true,ok:response.ok,path:url.pathname,id:url.searchParams.get('id'),edit:url.searchParams.get('edit'),
                 privateEditor:page.body.textContent.includes('PRIVATE PAGE EDITOR'),privateBody:page.body.textContent.includes('Private page body')};
         })()`);
-        check(draftPage.setup&&draftPage.ok&&draftPage.path==='/admin/page/preview'&&/^\\d+$/.test(draftPage.id)&&draftPage.edit==='1'
+        check(draftPage.setup&&draftPage.ok&&draftPage.path==='/admin/page/preview'&&Number.isSafeInteger(Number(draftPage.id))&&Number(draftPage.id)>0&&String(Number(draftPage.id))===draftPage.id&&draftPage.edit==='1'
             &&draftPage.privateEditor&&draftPage.privateBody,'New page is forced to private visual draft despite injected publication fields '+JSON.stringify(draftPage));
         await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
         const draftLayoutFacts=await evaluate(`(()=>{
