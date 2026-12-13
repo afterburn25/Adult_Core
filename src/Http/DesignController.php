@@ -141,6 +141,20 @@ final class DesignController
             $frontendQuery=$frontend?'frontend=1&':'';
             $live=($_GET['live']??null)==='1';
             if ($method === 'POST') {
+                if (array_key_exists('layout_recovery_import',$_POST)) {
+                    if (!$live||$path!=='/admin/design'||($_POST['layout_recovery_import']??null)!=='1'
+                        ||($_POST['confirm_recovery_import']??null)!=='1'
+                        ||array_key_exists('layout_autosave',$_POST)
+                        ||!in_array($_POST['design_action']??null,['layout_draft','page_layout_draft','global_layout_draft'],true)) {
+                        throw new RuntimeException('Confirm recovery into the current private layout draft.');
+                    }
+                    $recoveryAction=$_POST['design_action'];
+                    $hasPage=array_key_exists('layout_page',$_POST);
+                    $hasRegion=array_key_exists('layout_region',$_POST);
+                    if ($hasPage!==($recoveryAction==='page_layout_draft')||$hasRegion!==($recoveryAction==='global_layout_draft')) {
+                        throw new RuntimeException('Invalid recovery layout scope.');
+                    }
+                }
                 if ($path === '/admin/design/upload') {
                     $public = ($_POST['public_use_confirm'] ?? null) === '1';
                     if (!$public && ($_POST['public_use_confirm'] ?? null) !== null) {
