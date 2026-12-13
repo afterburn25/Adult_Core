@@ -35,6 +35,70 @@
 
   const clone = value => JSON.parse(JSON.stringify(value));
   const snapshot = () => JSON.stringify(documentState);
+  const draftForm = document.getElementById('live-editor-save');
+  const revisionField = draftForm?.querySelector('[name="layout_revision"]');
+  const autoToggle = editor.querySelector('[data-live-autosave]');
+  const autoNotice = editor.querySelector('[data-live-autosave-notice]');
+  const recoveryShow = editor.querySelector('[data-live-recovery-show]');
+  const recoveryPanel = editor.querySelector('[data-live-recovery-panel]');
+  const recoveryJson = editor.querySelector('[data-live-recovery-json]');
+  let savedSnapshot = snapshot(), autosaveTimer = null, autosaving = false, autoStopped = false, submitting = false, externalFormsStale = false;
+  const showAutoNotice = message => { if (autoNotice) { autoNotice.hidden = false; autoNotice.textContent = message; } };
+  function scheduleAutosave() {
+    clearTimeout(autosaveTimer);
+    if (!autoToggle?.checked || !revisionField || autosaving || autoStopped || submitting || snapshot() === savedSnapshot) return;
+    autosaveTimer = setTimeout(runAutosave, 1500);
+  }
+  function setAutosaveBusy(busy) {
+    autosaving = busy;
+    const saveButton = editor.querySelector('.live-editor-save');
+    if (saveButton) saveButton.disabled = busy || autoStopped;
+  }
+  async function runAutosave() {
+    if (!autoToggle?.checked || !revisionField || autosaving || autoStopped || submitting || snapshot() === savedSnapshot) return;
+    const captured = snapshot(), expected = Number(revisionField.value);
+    if (!Number.isSafeInteger(expected) || expected < 0 || expected >= 4294967295 || encoder.encode(captured).length > 131072) {
+      stopAutosave('Autosave stopped: invalid revision or layout size. Copy your work before reloading.'); return;
+    }
+    const payload = new FormData(draftForm);
+    payload.set('layout_autosave', '1'); payload.set('layout_json', captured);
+    setAutosaveBusy(true); showAutoNotice('Saving private layout…');
+    try {
+      const response = await fetch(draftForm.getAttribute('action'), {method:'POST',body:payload,credentials:'same-origin',redirect:'error',cache:'no-store'});
+      if (response.status === 409) {
+        stopAutosave('Another session saved a newer revision. Your unsaved work remains here. Copy it before reloading.'); return;
+      }
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Error('Save refused');
+      const result = await response.json();
+      if (result.saved !== true || result.revision !== expected + 1) throw Error('Invalid revision response');
+      revisionField.value = String(result.revision); editor.dataset.liveRevision = String(result.revision);
+      savedSnapshot = captured; dirty = snapshot() !== savedSnapshot;
+      externalFormsStale = true;
+      editor.querySelectorAll('form').forEach(form => {
+        if (form === draftForm || !form.querySelector('[name="layout_revision"]')) return;
+        form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button => {button.disabled = true;});
+      });
+      const publish = editor.querySelector('.live-editor-publish');
+      if (publish) publish.disabled = true;
+      showAutoNotice('Private layout autosaved at revision '+result.revision+'. Reload or use Save draft to refresh publication and library controls.');
+    } catch (_) {
+      stopAutosave('Autosave could not confirm a save. Your work remains here. Copy it before reloading to check the saved revision.');
+    } finally {
+      setAutosaveBusy(false); scheduleAutosave();
+    }
+  }
+  function stopAutosave(message) {
+    clearTimeout(autosaveTimer); autoStopped = true;
+    if (autoToggle) {autoToggle.checked = false; autoToggle.disabled = true;}
+    if (recoveryShow) recoveryShow.hidden = false;
+    if (recoveryJson) recoveryJson.value = snapshot();
+    if (editor.querySelector('.live-editor-save')) editor.querySelector('.live-editor-save').disabled = true;
+    showAutoNotice(message); announce(message);
+  }
+  autoToggle?.addEventListener('change', () => { if (!autoToggle.checked) clearTimeout(autosaveTimer); else scheduleAutosave(); });
+  recoveryShow?.addEventListener('click', () => {
+    if (recoveryPanel && recoveryJson) { recoveryPanel.hidden = false; recoveryJson.value = snapshot(); recoveryJson.focus(); recoveryJson.select(); }
+  });
   const announce = message => { if (status) status.textContent = message; };
   const boundedText = (value, limit) => {
     let result = '';
@@ -256,9 +320,10 @@
     updateHistory();
   }
   function sync(message = 'Unsaved private changes.') {
-    dirty = true;
+    dirty = snapshot() !== savedSnapshot;
     jsonField.value = snapshot();
-    announce(message);
+    if (autoStopped && recoveryJson) recoveryJson.value = jsonField.value;
+    announce(message); scheduleAutosave();
   }
   function change(callback, message = 'Layout change is private and unsaved.') {
     const before = snapshot();
@@ -1052,9 +1117,8 @@
       selected = { kind: 'row', row: documentState.rows.length - 1 };
     }, 'Reusable section inserted as an independent private copy.');
   }));
-  const savedLibraryLayout = snapshot();
   editor.querySelectorAll('.live-editor-library-form').forEach(form => form.addEventListener('submit', event => {
-    if (snapshot() !== savedLibraryLayout) {
+    if (autosaving || autoStopped || externalFormsStale || snapshot() !== savedSnapshot) {
       event.preventDefault();
       announce('Save the private layout before submitting library changes.');
     }
@@ -1113,9 +1177,12 @@
   });
   if (typeof ResizeObserver !== 'undefined' && toolbar) new ResizeObserver(syncToolbarHeight).observe(toolbar);
   if (typeof mobileEditor.addEventListener === 'function') mobileEditor.addEventListener('change', () => { setMobilePanel(null); syncToolbarHeight(); });
-  document.getElementById('live-editor-save')?.addEventListener('submit', () => { jsonField.value = snapshot(); dirty = false; });
-  document.getElementById('live-editor-publish')?.addEventListener('submit', event => { if (!dirty) return; event.preventDefault(); announce('Save the private draft before publishing it.'); });
-  window.addEventListener('beforeunload', event => { if (!dirty) return; event.preventDefault(); event.returnValue = ''; });
+  draftForm?.addEventListener('submit', event => {
+    if (autosaving || autoStopped) {event.preventDefault(); announce('Resolve the outstanding autosave before saving.'); return;}
+    clearTimeout(autosaveTimer); submitting = true; jsonField.value = snapshot(); dirty = false;
+  });
+  document.getElementById('live-editor-publish')?.addEventListener('submit', event => { if (!dirty && !autosaving && !autoStopped && !externalFormsStale) return; event.preventDefault(); announce('Save and reload the private draft before publishing it.'); });
+  window.addEventListener('beforeunload', event => { if (!dirty && !autosaving && !autoStopped) return; event.preventDefault(); event.returnValue = ''; });
 
   const result = new URLSearchParams(location.search).get('result');
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
