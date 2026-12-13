@@ -1239,6 +1239,9 @@ try {
                 const inspector=q('[data-live-theme-inspector]');
                 const original=field?.value,layoutBefore=layout?.value;
                 if(!tree||!inspector||!original)return {setup:false};
+                q('[data-live-workspace-tab="layers"]').click();
+                if(matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('live-editor-mobile-layers'))
+                    q('[data-live-mobile-panel="layers"]').click();
                 const selected=()=>tree.querySelector('[data-live-theme-layer-action="select"][aria-pressed="true"]');
                 if(!selected())return {setup:false};
                 const key=selected().dataset.liveThemeLayerKey;
@@ -1257,6 +1260,9 @@ try {
                 const keyboard=Number(layer()?.value)===before;
                 q('[data-live-theme-undo]').click();q('[data-live-theme-undo]').click();
                 if(unlock)q('[data-live-theme-undo]').click();
+                q('[data-live-workspace-tab="themes"]').click();
+                if(matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('live-editor-mobile-inspector'))
+                    q('[data-live-mobile-panel="inspector"]').click();
                 return {setup:true,lockedSafe,changed,focus,keyboard,restored:field.value===original,layoutUnchanged:layout?.value===layoutBefore};
             })()`);
             check(stackFacts.setup&&stackFacts.lockedSafe&&stackFacts.changed&&stackFacts.focus&&stackFacts.keyboard&&stackFacts.restored&&stackFacts.layoutUnchanged,
