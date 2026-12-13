@@ -2437,6 +2437,8 @@ try {
         })()`);
         check(exported.setup&&exported.exact&&exported.format&&exported.filename&&exported.clicks===1&&exported.revisionUnchanged&&exported.blocked,
             'Explicit recovery export contains only the unsaved layout and preserves the conflict guard '+JSON.stringify(exported));
+        const recoveryCopy=await evaluate('document.querySelector("[data-live-recovery-json]").value');
+        check(await evaluate('!document.querySelector(".live-editor-recovery-import-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Unresolved conflict blocks recovery import');
         check(await evaluate('!document.querySelector(".live-editor-history-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Conflict blocks history restoration');
         // A same-URL navigation can satisfy visit() before the old document is replaced.
         // Use a distinct URL and require the competing saved revision, not the stale form.
@@ -2467,6 +2469,39 @@ try {
         })()`);
         check(restored.setup&&restored.blocked&&restored.confirmationRequired&&restored.ok&&restored.scope&&restored.revision&&restored.rows,
             'Live history restores an earlier layout as a new scoped private revision '+JSON.stringify(restored));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&result=layout-restored');
+        await until(async()=>await evaluate('Number(document.querySelector("#live-editor-save [name=layout_revision]")?.value)==='+String(autoStart.revision+3)+' && !document.querySelector("[data-live-autosave]")?.disabled'),
+            'Recovery import requires the freshly loaded competing revision');
+        const importFacts=await evaluate(`(async()=>{
+            const q=s=>document.querySelector(s),form=q('.live-editor-recovery-import-form');
+            if(!form)return {setup:false};
+            const before=q('[data-live-layout-json]').value;
+            const revision=Number(form.querySelector('[name="layout_revision"]').value);
+            const json=form.querySelector('[data-live-recovery-import-json]');
+            const file=form.querySelector('[data-live-recovery-file]');
+            const recovery=${JSON.stringify(recoveryCopy)};
+            const transfer=new DataTransfer();transfer.items.add(new File([recovery],'recovery.json',{type:'application/json'}));
+            file.files=transfer.files;file.dispatchEvent(new Event('change'));
+            for(let i=0;i<30&&json.value!==recovery;i++)await new Promise(resolve=>setTimeout(resolve,50));
+            const localOnly=json.value===recovery&&q('[data-live-layout-json]').value===before;
+            const payload=new FormData(form);
+            const unconfirmed=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            payload.set('confirm_recovery_import','1');
+            payload.set('layout_json','{"version":1,"rows":[{"bad":true}]}');
+            const malformed=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            payload.set('layout_json',recovery);
+            payload.set('layout_revision',String(revision-1));
+            const stale=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            payload.set('layout_revision',String(revision));
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+            return {setup:true,localOnly,unconfirmed:unconfirmed.status===422,malformed:malformed.status===422,stale:stale.status===422,
+                saved:response.ok&&response.url.includes('result=layout-saved'),
+                revision:Number(doc.querySelector('#live-editor-save [name="layout_revision"]')?.value)===revision+1,
+                rows:JSON.parse(doc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===JSON.parse(recovery).rows.length};
+        })()`);
+        check(importFacts.setup&&importFacts.localOnly&&importFacts.unconfirmed&&importFacts.malformed&&importFacts.stale&&importFacts.saved&&importFacts.revision&&importFacts.rows,
+            'Recovery file loads locally, rejects unsafe or stale submissions and saves only a new private draft '+JSON.stringify(importFacts));
         const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(autoPublic===404,'Autosaving private layout does not publish draft page');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');

@@ -515,7 +515,9 @@ designCheck(substr_count($regionPage,'data-live-layout-canvas')===1
     &&str_contains($regionPage,'href="/members/report"')
     &&str_contains($regionPage,'href="/members/login"'),
     'Shared header editing mounts exactly one private canvas without replacing core navigation or safety links');
-designCheck(substr_count($regionEditor,'name="layout_region" value="header"')===2
+designCheck(substr_count($regionEditor,'name="layout_region" value="header"')===3
+    &&substr_count($regionEditor,'name="design_action" value="global_layout_draft"')===2
+    &&substr_count($regionEditor,'name="layout_recovery_import" value="1"')===1
     &&str_contains($regionEditor,'name="design_action" value="global_layout_draft"')
     &&str_contains($regionEditor,'name="design_action" value="global_layout_publish"')
     &&!str_contains($regionEditor,'name="layout_page"')
@@ -762,6 +764,14 @@ designCheck(str_contains($liveEditorSource,'data-live-recovery-download')
     &&str_contains($liveEditorJs,'URL.revokeObjectURL(url)')
     &&str_contains($liveEditorJs,"link.download = 'adult-core-private-layout-recovery.json'"),
     'Recovery download is explicit, conflict-only and contains only the current layout');
+designCheck(str_contains($liveEditorSource,'data-live-recovery-import')
+    &&str_contains($liveEditorSource,'name="confirm_recovery_import" value="1" required')
+    &&str_contains($liveEditorJs,'const raw = await file.text();')
+    &&str_contains($liveEditorJs,'snapshot() !== savedSnapshot')
+    &&str_contains($source,"array_key_exists('layout_recovery_import',\$_POST)")
+    &&str_contains($source,"array_key_exists('layout_autosave',\$_POST)")
+    &&str_contains($source,'Invalid recovery layout scope.'),
+    'Recovery import uses explicit confirmation, a fresh private draft and the existing scoped save authority');
 $historyWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>4,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
     ['private_page_editor'=>true,'layout_history'=>[
@@ -816,7 +826,9 @@ designCheck(str_contains($privatePageWorkspace,'PRIVATE PAGE EDITOR')
     &&str_contains($privatePageWorkspace,'Publish layout only')
     &&str_contains($privatePageWorkspace,'href="/admin/page/preview?id=37&amp;edit=1" aria-current="page"')
     &&str_contains($privatePageWorkspace,'href="/admin/page?id=37"')
-    &&substr_count($privatePageWorkspace,'name="layout_page" value="37"')===2
+    &&substr_count($privatePageWorkspace,'name="layout_page" value="37"')===3
+    &&substr_count($privatePageWorkspace,'name="design_action" value="page_layout_draft"')===2
+    &&substr_count($privatePageWorkspace,'name="layout_recovery_import" value="1"')===1
     &&str_contains($privatePageWorkspace,'data-live-create-page')
     &&str_contains($privatePageWorkspace,'name="action" value="create_live_draft"')
     &&!str_contains($privatePageWorkspace,'name="status" value="published"'),

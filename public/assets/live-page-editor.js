@@ -1146,6 +1146,56 @@
       announce('Save or reload the private layout before restoring a saved revision.');
     }
   }));
+  const importForm = editor.querySelector('.live-editor-recovery-import-form');
+  const importFile = importForm?.querySelector('[data-live-recovery-file]');
+  const importJson = importForm?.querySelector('[data-live-recovery-import-json]');
+  const importStatus = importForm?.querySelector('[data-live-recovery-import-status]');
+  const importConfirmation = importForm?.querySelector('[name="confirm_recovery_import"]');
+  const importMessage = message => { if (importStatus) importStatus.textContent = message; };
+  let importGeneration = 0, importReading = false;
+  importJson?.addEventListener('input', () => {
+    ++importGeneration; importReading = false;
+    if (importConfirmation) importConfirmation.checked = false;
+  });
+  importFile?.addEventListener('change', async () => {
+    const generation = ++importGeneration, file = importFile.files?.[0];
+    if (!importJson) return;
+    importJson.value = ''; importReading = false;
+    if (importConfirmation) importConfirmation.checked = false;
+    if (!file) { importMessage('No recovery file selected.'); return; }
+    if (file.size < 1 || file.size > 131072) {
+      importMessage('Choose a nonempty recovery JSON file no larger than 128 KiB.'); return;
+    }
+    importReading = true;
+    try {
+      const raw = await file.text();
+      if (generation !== importGeneration) return;
+      if (encoder.encode(raw).length > 131072) throw Error('File too large');
+      importJson.value = raw;
+      importMessage('File loaded locally. Review the current draft before confirming replacement.');
+    } catch (_) {
+      if (generation === importGeneration) importMessage('Unable to read this recovery file.');
+    } finally {
+      if (generation === importGeneration) importReading = false;
+    }
+  });
+  importForm?.addEventListener('submit', event => {
+    if (importReading || autosaving || autoStopped || externalFormsStale || submitting || snapshot() !== savedSnapshot) {
+      event.preventDefault(); importMessage('Finish saving or reload the current private layout before importing.'); return;
+    }
+    if (!importConfirmation?.checked || !importJson || encoder.encode(importJson.value).length > 131072) {
+      event.preventDefault(); importMessage('Confirm replacement and provide recovery JSON no larger than 128 KiB.'); return;
+    }
+    try {
+      const candidate = JSON.parse(importJson.value);
+      if (!candidate || candidate.version !== 1 || !Array.isArray(candidate.rows)) throw Error('Invalid layout');
+    } catch (_) {
+      event.preventDefault(); importMessage('Choose a valid layout recovery JSON file.'); return;
+    }
+    // Never put imported bytes in documentState or render them on the client.
+    // The existing scoped draft endpoint validates every field before saving.
+    clearTimeout(autosaveTimer); submitting = true;
+  });
   editor.querySelectorAll('.live-editor-library-form').forEach(form => form.addEventListener('submit', event => {
     if (autosaving || autoStopped || externalFormsStale || snapshot() !== savedSnapshot) {
       event.preventDefault();
