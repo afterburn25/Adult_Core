@@ -527,7 +527,13 @@ final class SiteAdminController
     private function edit(PDO $pdo, string $method): void
     {
         $repo = new PageRepository($pdo);
-        $id = filter_var($_REQUEST['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+        // Use explicit request fields, never the configurable GET/POST/cookie merge.
+        $rawId=$_GET['id']??($_POST['id']??0);
+        if (array_key_exists('id',$_GET)&&array_key_exists('id',$_POST)
+            &&(!is_string($_GET['id'])||!is_string($_POST['id'])||$_GET['id']!==$_POST['id'])) {
+            $this->render(422,'Invalid page selection','<p>Conflicting page identity.</p>');return;
+        }
+        $id = filter_var($rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
         $error = null;
         $entry = $id > 0 ? $repo->byId($id) : null;
         if ($id > 0 && $entry === null) { $this->render(404, 'Page missing', '<p>Page not found.</p>'); return; }

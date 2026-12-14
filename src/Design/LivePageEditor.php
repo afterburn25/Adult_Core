@@ -321,16 +321,16 @@ final class LivePageEditor
         if ($id<1||$revision<1||preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1
             ||!in_array($status,['draft','published'],true)) return '';
         $common='<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
-            .'<input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="revision" value="'.$revision.'">';
+            .'<input type="hidden" name="revision" value="'.$revision.'">';
         $html='<details data-live-page-details><summary>Current page settings</summary>';
         if ($status==='draft'&&$slug!=='home') {
-            $html.='<form method="post" action="/admin/page" class="live-editor-page-details-form">'.$common
+            $html.='<form method="post" action="/admin/page?id='.$id.'" class="live-editor-page-details-form">'.$common
                 .'<input type="hidden" name="action" value="rename_live_draft">'
                 .'<label>Draft title<input name="title" maxlength="190" required value="'.Layout::escape($title).'"></label>'
                 .'<label>Draft URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required value="'.Layout::escape($slug).'"></label>'
                 .'<button type="submit">Rename private draft</button></form>';
         }
-        return $html.'<form method="post" action="/admin/page" class="live-editor-page-details-form">'.$common
+        return $html.'<form method="post" action="/admin/page?id='.$id.'" class="live-editor-page-details-form">'.$common
             .'<input type="hidden" name="action" value="duplicate_live_draft">'
             .'<label>New page URL slug<input name="new_slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required></label>'
             .'<p>Copy the saved page title and text only. Layout, media, SEO, navigation and publication are not copied. The new page is private.</p>'
