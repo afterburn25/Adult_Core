@@ -797,6 +797,14 @@ designCheck(str_contains($unavailableHistoryWorkspace,'data-live-layout-history-
     &&str_contains($unavailableHistoryWorkspace,'id="live-editor-save"')
     &&!str_contains($unavailableHistoryWorkspace,'class="live-editor-history-form"'),
     'Unavailable history remains visible but cannot disable private editing or offer an unverified restore');
+designCheck(str_contains($liveEditorJs,'function responsiveOverride')
+    &&str_contains($liveEditorJs,'delete item[field]')
+    &&str_contains($liveEditorJs,"responsiveOverride(group, row, 'gap',")
+    &&str_contains($liveEditorJs,"responsiveOverride(group, row, 'padding',")
+    &&str_contains($liveEditorJs,"responsiveOverride(group, item, 'size',")
+    &&str_contains($liveEditorJs,"responsiveOverride(group, item, 'width',")
+    &&str_contains($liveEditorJs,'rowResponsiveControls(row)'),
+    'Live responsive overrides reuse bounded canonical fields with independent inheritance resets');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),
