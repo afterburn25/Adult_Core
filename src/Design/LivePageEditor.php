@@ -206,7 +206,7 @@ final class LivePageEditor
             .'<label>URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required placeholder="new-page"></label>'
             .'<label>Page copy (optional)<textarea name="body" maxlength="30000" rows="3"></textarea></label>'
             .'<p>New pages are unpublished and hidden from navigation.</p><button type="submit">Create and edit draft</button></form></details>'
-            .self::pageDetailsForms($workspace['page_details']??null,$csrf)
+            .self::pageDetailsForms($workspace['page_details']??null,$csrf,(int)($workspace['library_revision']??0))
             .$seoPanel.'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
 
         $componentTypes=[
@@ -312,7 +312,7 @@ final class LivePageEditor
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
     }
 
-    private static function pageDetailsForms(?array $page,string $csrf):string
+    private static function pageDetailsForms(?array $page,string $csrf,int $layoutRevision):string
     {
         if ($page===null) return '';
         $id=(int)($page['id']??0);$revision=(int)($page['revision']??0);
@@ -329,6 +329,15 @@ final class LivePageEditor
                 .'<label>Draft title<input name="title" maxlength="190" required value="'.Layout::escape($title).'"></label>'
                 .'<label>Draft URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required value="'.Layout::escape($slug).'"></label>'
                 .'<button type="submit">Rename private draft</button></form>';
+        }
+        if ($slug!=='home'&&$layoutRevision>0) {
+            $html.='<form method="post" action="/admin/page" class="live-editor-page-details-form">'.$common
+                .'<input type="hidden" name="action" value="duplicate_live_visual_draft">'
+                .'<input type="hidden" name="layout_revision" value="'.$layoutRevision.'">'
+                .'<label>New visual page URL slug<input name="new_slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required></label>'
+                .'<p>Copy saved page text and the saved private layout. Local Design Image references are reused; no media bytes, theme artwork, SEO, navigation or publication state are copied.</p>'
+                .'<label><input type="checkbox" name="confirm_visual_copy" value="1" required> Create a separate unpublished visual draft.</label>'
+                .'<button type="submit">Duplicate saved visual page</button></form>';
         }
         return $html.'<form method="post" action="/admin/page" class="live-editor-page-details-form">'.$common
             .'<input type="hidden" name="action" value="duplicate_live_draft">'

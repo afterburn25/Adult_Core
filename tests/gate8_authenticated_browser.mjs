@@ -2618,16 +2618,36 @@ try {
             const copyData=new FormData(next);copyData.set('new_slug',${JSON.stringify(pageCopySlug)});copyData.set('status','published');
             const copied=await fetch(new URL(next.getAttribute('action'),renamed.url),{method:'POST',body:copyData,credentials:'same-origin'});
             const copiedDoc=new DOMParser().parseFromString(await copied.text(),'text/html'),url=new URL(copied.url);
-            const hidden=await Promise.all([${JSON.stringify(pageRenameSlug)},${JSON.stringify(pageCopySlug)}].map(slug=>fetch('/p/'+slug,{cache:'no-store'}).then(r=>r.status)));
+            const visual=q(doc,'duplicate_live_visual_draft');
+            if(!visual)return {setup:false,visualForm:false};
+            const visualSlug=${JSON.stringify(pageCopySlug)}+'-visual';
+            const visualData=new FormData(visual),layoutRevision=Number(visualData.get('layout_revision'));
+            const visualAction=new URL(visual.getAttribute('action'),renamed.url);
+            visualData.set('new_slug',visualSlug);
+            const missingConfirm=await fetch(visualAction,{method:'POST',body:visualData,credentials:'same-origin'});
+            visualData.set('confirm_visual_copy','1');
+            visualData.set('layout_revision',String(layoutRevision+1));
+            const staleLayout=await fetch(visualAction,{method:'POST',body:visualData,credentials:'same-origin'});
+            visualData.set('layout_revision',String(layoutRevision));
+            visualData.set('status','published');visualData.set('layout_json','{"version":1,"rows":[]}');
+            const visualCopy=await fetch(visualAction,{method:'POST',body:visualData,credentials:'same-origin'});
+            const visualDoc=new DOMParser().parseFromString(await visualCopy.text(),'text/html');
+            const sourceLayout=doc.querySelector('[data-live-layout-json]')?.value;
+            const copiedLayout=visualDoc.querySelector('[data-live-layout-json]')?.value;
+            const visualExact=visualCopy.ok&&sourceLayout===copiedLayout&&JSON.parse(copiedLayout||'{}').rows?.length>0
+                &&visualDoc.querySelector('#live-editor-save [name="layout_revision"]')?.value==='1'
+                &&new URL(visualCopy.url).searchParams.get('id')!==${JSON.stringify(draftPage.id)};
+            const hidden=await Promise.all([${JSON.stringify(pageRenameSlug)},${JSON.stringify(pageCopySlug)},visualSlug].map(slug=>fetch('/p/'+slug,{cache:'no-store'}).then(r=>r.status)));
             return {setup:true,stale:stale.status===422,renamed:renamed.ok&&doc.body.textContent.includes('Renamed private page'),
                 revision:Number(copyData.get('revision'))===originalRevision+1,
                 copy:copied.ok&&url.pathname==='/admin/page/preview'&&url.searchParams.get('id')!==${JSON.stringify(draftPage.id)}
                     &&copiedDoc.body.textContent.includes('PRIVATE PAGE EDITOR')&&copiedDoc.body.textContent.includes('Private page body')
                     &&!copiedDoc.body.textContent.includes('Untrusted replacement'),
                 noLayout:JSON.parse(copiedDoc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===0,
+                visualExact,missingConfirm:missingConfirm.status===422,staleLayout:staleLayout.status===422,
                 hidden:hidden.every(status=>status===404)};
         })()`);
-        check(pageDetails.setup&&pageDetails.stale&&pageDetails.renamed&&pageDetails.revision&&pageDetails.copy&&pageDetails.noLayout&&pageDetails.hidden,
+        check(pageDetails.setup&&pageDetails.stale&&pageDetails.renamed&&pageDetails.revision&&pageDetails.copy&&pageDetails.noLayout&&pageDetails.visualExact&&pageDetails.missingConfirm&&pageDetails.staleLayout&&pageDetails.hidden,
             'Live draft rename and text duplication retain revision, body, private visibility and independent layout scope '+JSON.stringify(pageDetails));
         const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(autoPublic===404,'Autosaving private layout does not publish draft page');

@@ -268,10 +268,12 @@ final class PageRepository
 
     /**
      * Owner-only operation invoked only after authenticated admin/CSRF gates.
-     * Copy safe text into an unlisted UNPUBLISHED draft; do not copy media,
-     * member entitlements, publication state, or the original revision number.
+     * Copy safe text into an unlisted UNPUBLISHED draft. An explicit layout
+     * revision optionally copies the validated saved non-home visual draft
+     * (local image references only), never media bytes, entitlements, SEO,
+     * navigation, publication state or original revision numbers.
      */
-    public function duplicateAsDraft(int $sourceId,int $expectedRevision,string $newSlug): int
+    public function duplicateAsDraft(int $sourceId,int $expectedRevision,string $newSlug,?int $expectedLayoutRevision=null): int
     {
         $this->historyReady();
         if ($sourceId<1 || $expectedRevision<1) {
@@ -280,13 +282,25 @@ final class PageRepository
         if ($newSlug==='home') {
             throw new RuntimeException('The homepage URL slug is reserved.');
         }
-        return $this->atomic(function () use ($sourceId,$expectedRevision,$newSlug): int {
-            $q=$this->pdo->prepare('SELECT title,body,revision FROM ac_pages WHERE id=? FOR UPDATE');
+        return $this->atomic(function () use ($sourceId,$expectedRevision,$newSlug,$expectedLayoutRevision): int {
+            $q=$this->pdo->prepare('SELECT slug,title,body,revision FROM ac_pages WHERE id=? FOR UPDATE');
             $q->execute([$sourceId]);
             $source=$q->fetch(PDO::FETCH_ASSOC);
             if (!is_array($source)) throw new RuntimeException('Page not found.');
             if ((int)$source['revision']!==$expectedRevision) {
                 throw new RuntimeException('Page changed; reload before copying.');
+            }
+            $layoutJson=null;
+            if ($expectedLayoutRevision!==null) {
+                if ($expectedLayoutRevision<1||$source['slug']==='home') {
+                    throw new RuntimeException('Choose a saved non-home visual layout to copy.');
+                }
+                $layouts=new \AdultCore\Design\PageVisualLayouts($this->pdo);
+                $layout=$layouts->load($sourceId);
+                if ($layout['revision']!==$expectedLayoutRevision) {
+                    throw new RuntimeException('Page layout changed; reload before copying.');
+                }
+                $layoutJson=json_encode($layout['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
             }
             self::validate($newSlug,(string)$source['title'],(string)$source['body'],'draft');
             $q=$this->pdo->prepare("INSERT INTO ac_pages
@@ -295,6 +309,11 @@ final class PageRepository
             $q->execute([$newSlug,(string)$source['title'],(string)$source['body']]);
             $newId=(int)$this->pdo->lastInsertId();
             $this->recordHistory($newId);
+            // The owning layout saver validates references and appends its
+            // independent first revision. Its savepoint is inside this transaction.
+            if ($layoutJson!==null) {
+                (new \AdultCore\Design\PageVisualLayouts($this->pdo))->save($newId,$layoutJson,0);
+            }
             return $newId;
         });
     }
