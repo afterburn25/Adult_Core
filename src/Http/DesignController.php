@@ -357,6 +357,10 @@ final class DesignController
                     if (!is_int($revision)||!is_int($source)) throw new RuntimeException('Invalid layout revision.');
                     if ($region!==null) (new GlobalVisualLayoutHistory($pdo))->restore($region,$revision,$source);
                     else (new VisualLayoutHistory($pdo))->restore($pageId,$revision,$source);
+                    if ($live) {
+                        $target=$region!==null?'/?edit=1&layout_region='.$region.'&result=layout-restored':$this->liveEditorLocation($pdo,$pageId,'layout-restored');
+                        header('Location: '.$target,true,303);return;
+                    }
                     header('Location: /admin/design?'.$frontendQuery.$scope.'result=layout-restored#visual-layout',true,303); return;
                 }
                 if (in_array(($_POST['design_action']??null),['section_save','section_delete','section_rename','section_duplicate'],true)) {
@@ -713,7 +717,7 @@ final class DesignController
             if (($page['status']??null)==='draft') {
                 $query='id='.$pageId.'&edit=1';
                 if ($result!==null) {
-                    if (!in_array($result,['layout-saved','layout-published','layout-unpublished'],true)) throw new RuntimeException('Invalid live editor result.');
+                    if (!in_array($result,['layout-saved','layout-published','layout-unpublished','layout-restored'],true)) throw new RuntimeException('Invalid live editor result.');
                     $query.='&result='.rawurlencode($result);
                 }
                 return '/admin/page/preview?'.$query;
@@ -722,7 +726,7 @@ final class DesignController
         }
         $query='edit=1';
         if ($result!==null) {
-            if (!in_array($result,['layout-saved','layout-published','layout-unpublished'],true)) {
+            if (!in_array($result,['layout-saved','layout-published','layout-unpublished','layout-restored'],true)) {
                 throw new RuntimeException('Invalid live editor result.');
             }
             $query.='&result='.rawurlencode($result);
