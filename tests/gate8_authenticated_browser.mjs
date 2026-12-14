@@ -1248,6 +1248,40 @@ try {
                     accessible:parent?.getAttribute('aria-hidden')===null};
             })()`);
             check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
+            const stackFacts=await evaluate(`(()=>{
+                const q=s=>document.querySelector(s), field=q('[data-live-theme-customization]');
+                const tree=q('[data-live-theme-unified-layer-tree]'),layout=q('[data-live-layout-json]');
+                const inspector=q('[data-live-theme-inspector]');
+                const original=field?.value,layoutBefore=layout?.value;
+                if(!tree||!inspector||!original)return {setup:false};
+                q('[data-live-workspace-tab="layers"]').click();
+                if(matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('live-editor-mobile-layers'))
+                    q('[data-live-mobile-panel="layers"]').click();
+                const selected=()=>tree.querySelector('[data-live-theme-layer-action="select"][aria-pressed="true"]');
+                if(!selected())return {setup:false};
+                const key=selected().dataset.liveThemeLayerKey;
+                const find=kind=>[...tree.querySelectorAll('[data-live-theme-layer-key]')].find(node=>node.dataset.liveThemeLayerKey===key&&node.dataset.liveThemeLayerAction===kind);
+                const unlock=[...inspector.querySelectorAll('button')].find(button=>button.textContent==='Unlock layer');
+                const lockedSafe=!unlock||(find('forward')?.disabled&&find('backward')?.disabled);
+                unlock?.click();
+                const layer=()=>[...inspector.querySelectorAll('label')].find(label=>label.firstChild?.textContent==='Layer order')?.querySelector('input');
+                const before=Number(layer()?.value);
+                const delta=find('forward')?.disabled?-1:1,kind=delta===1?'forward':'backward';
+                if(!find(kind)||find(kind).disabled||!Number.isInteger(before))return {setup:false,lockedSafe};
+                find(kind).click();
+                const changed=Number(layer()?.value)===before+delta&&field.value!==original;
+                const focus=document.activeElement?.dataset.liveThemeLayerKey===key;
+                find('select').dispatchEvent(new KeyboardEvent('keydown',{key:delta===1?'ArrowDown':'ArrowUp',altKey:true,bubbles:true,cancelable:true}));
+                const keyboard=Number(layer()?.value)===before;
+                q('[data-live-theme-undo]').click();q('[data-live-theme-undo]').click();
+                if(unlock)q('[data-live-theme-undo]').click();
+                q('[data-live-workspace-tab="themes"]').click();
+                if(matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('live-editor-mobile-inspector'))
+                    q('[data-live-mobile-panel="inspector"]').click();
+                return {setup:true,lockedSafe,changed,focus,keyboard,restored:field.value===original,layoutUnchanged:layout?.value===layoutBefore};
+            })()`);
+            check(stackFacts.setup&&stackFacts.lockedSafe&&stackFacts.changed&&stackFacts.focus&&stackFacts.keyboard&&stackFacts.restored&&stackFacts.layoutUnchanged,
+                device+' unified Layers artwork ordering preserves separate layout history, lock rules and keyboard focus '+JSON.stringify(stackFacts));
             const handleEvidence=await evaluate(`(()=>{
                 const handles=[...document.querySelectorAll('.live-theme-handle')];
                 const shown=handles.filter(handle=>getComputedStyle(handle).display!=='none');
