@@ -811,6 +811,17 @@ designCheck(str_contains($liveEditorSource,'data-live-history-context="layout"')
     &&str_contains($liveEditorJs,"themeHistoryButton('undo')")
     &&str_contains($liveThemeEditorJs,'adultcore-live-theme-history-updated'),
     'Toolbar history follows selected editing context and delegates artwork undo to its existing history');
+$pageDetailsWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'page_details'=>['id'=>37,'revision'=>8,'slug'=>'private-page','title'=>'<private>','status'=>'draft']],
+);
+designCheck(str_contains($pageDetailsWorkspace,'data-live-page-details')
+    &&str_contains($pageDetailsWorkspace,'name="action" value="rename_live_draft"')
+    &&str_contains($pageDetailsWorkspace,'name="action" value="duplicate_live_draft"')
+    &&substr_count($pageDetailsWorkspace,'name="revision" value="8"')===2
+    &&str_contains($pageDetailsWorkspace,'value="&lt;private&gt;"')
+    &&!str_contains($pageDetailsWorkspace,'name="status"'),
+    'Live page details expose only revision-bound private rename and text copy forms');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),

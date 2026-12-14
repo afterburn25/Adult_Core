@@ -2600,6 +2600,35 @@ try {
         })()`);
         check(importFacts.setup&&importFacts.localOnly&&importFacts.unconfirmed&&importFacts.malformed&&importFacts.stale&&importFacts.saved&&importFacts.revision&&importFacts.rows,
             'Recovery file loads locally, rejects unsafe or stale submissions and saves only a new private draft '+JSON.stringify(importFacts));
+        const pageCopySlug=newDraftSlug+'-copy';
+        const pageRenameSlug=newDraftSlug+'-renamed';
+        const pageDetails=await evaluate(`(async()=>{
+            const q=(doc,action)=>doc.querySelector('.live-editor-page-details-form:has([name="action"][value="'+action+'"])');
+            const rename=q(document,'rename_live_draft'),copy=q(document,'duplicate_live_draft');
+            if(!rename||!copy)return {setup:false};
+            const payload=new FormData(rename),originalRevision=Number(payload.get('revision'));
+            payload.set('title','Renamed private page');payload.set('slug',${JSON.stringify(pageRenameSlug)});
+            payload.set('revision',String(originalRevision+1));
+            const stale=await fetch(rename.action,{method:'POST',body:payload,credentials:'same-origin'});
+            payload.set('revision',String(originalRevision));payload.set('status','published');payload.set('body','Untrusted replacement');
+            const renamed=await fetch(rename.action,{method:'POST',body:payload,credentials:'same-origin'});
+            const doc=new DOMParser().parseFromString(await renamed.text(),'text/html');
+            const next=q(doc,'duplicate_live_draft');
+            if(!next)return {setup:false,stale:stale.status,renameStatus:renamed.status};
+            const copyData=new FormData(next);copyData.set('new_slug',${JSON.stringify(pageCopySlug)});copyData.set('status','published');
+            const copied=await fetch(new URL(next.getAttribute('action'),renamed.url),{method:'POST',body:copyData,credentials:'same-origin'});
+            const copiedDoc=new DOMParser().parseFromString(await copied.text(),'text/html'),url=new URL(copied.url);
+            const hidden=await Promise.all([${JSON.stringify(pageRenameSlug)},${JSON.stringify(pageCopySlug)}].map(slug=>fetch('/p/'+slug,{cache:'no-store'}).then(r=>r.status)));
+            return {setup:true,stale:stale.status===422,renamed:renamed.ok&&doc.body.textContent.includes('Renamed private page'),
+                revision:Number(copyData.get('revision'))===originalRevision+1,
+                copy:copied.ok&&url.pathname==='/admin/page/preview'&&url.searchParams.get('id')!==${JSON.stringify(draftPage.id)}
+                    &&copiedDoc.body.textContent.includes('PRIVATE PAGE EDITOR')&&copiedDoc.body.textContent.includes('Private page body')
+                    &&!copiedDoc.body.textContent.includes('Untrusted replacement'),
+                noLayout:JSON.parse(copiedDoc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===0,
+                hidden:hidden.every(status=>status===404)};
+        })()`);
+        check(pageDetails.setup&&pageDetails.stale&&pageDetails.renamed&&pageDetails.revision&&pageDetails.copy&&pageDetails.noLayout&&pageDetails.hidden,
+            'Live draft rename and text duplication retain revision, body, private visibility and independent layout scope '+JSON.stringify(pageDetails));
         const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(autoPublic===404,'Autosaving private layout does not publish draft page');
         console.log('Gate 8 disposable browser editor persistence: '+checks+' checks.');

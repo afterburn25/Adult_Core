@@ -374,10 +374,15 @@ final class PublicSite
                     // Do not expose SQL details or construct a restore form without inventory.
                     $historyUnavailable=true;
                 }
+                $pageDetails=null;
+                if ($liveRegion===null&&!$liveNavigation&&!$liveSeo
+                    &&PageRevisionSchema::installed($pdo)&&PageNavigationSchema::installed($pdo)&&PageHistorySchema::installed($pdo)) {
+                    $pageDetails=$repo->byId((int)$page['id']);
+                }
                 $editorMarkup=LivePageEditor::render(
                     $liveLayoutState,$slug==='home'?null:(int)$page['id'],(string)$page['title'],
                     $privatePageId!==null?'draft':'published',AdminSession::csrf(),$liveLayoutPublished,
-                    ['pages'=>$repo->all(),'current_slug'=>$slug,'theme_id'=>$liveEditorThemeId,
+                    ['pages'=>$repo->all(),'current_slug'=>$slug,'page_details'=>$pageDetails,'theme_id'=>$liveEditorThemeId,
                         'theme_page'=>$liveEditorThemePage,'theme_editor'=>$liveEditorThemeState,
                         'assets'=>$liveEditorAssets,'assets_next_before'=>$liveEditorNextBefore,
                         'global_regions_available'=>GlobalVisualLayouts::installed($pdo),'layout_region'=>$liveRegion,

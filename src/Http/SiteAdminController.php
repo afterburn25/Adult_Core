@@ -532,7 +532,7 @@ final class SiteAdminController
         $entry = $id > 0 ? $repo->byId($id) : null;
         if ($id > 0 && $entry === null) { $this->render(404, 'Page missing', '<p>Page not found.</p>'); return; }
         $action=$_POST['action']??'save';
-        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft'],true)) {
+        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft','rename_live_draft','duplicate_live_draft'],true)) {
             $this->render(422,'Invalid page action','<p>Unknown page action.</p>');
             return;
         }
@@ -549,6 +549,21 @@ final class SiteAdminController
                 header('Location: /admin/page/preview?id='.$newId.'&edit=1',true,303);return;
             } catch (Throwable) {
                 $this->render(422,'Could not create draft','<p>Check the page fields and choose a unique non-home slug. <a href="/?edit=1">Return to live editor</a>.</p>');return;
+            }
+        }
+        if ($method==='POST' && $action==='rename_live_draft') {
+            $rawRevision=$_POST['revision']??null;
+            $revision=is_string($rawRevision)?filter_var($rawRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+            $slug=$_POST['slug']??null;$title=$_POST['title']??null;
+            if ($id<1||$entry===null||$entry['status']!=='draft'||$entry['slug']==='home'
+                ||!is_int($revision)||!is_string($slug)||!is_string($title)) {
+                $this->render(422,'Invalid draft rename','<p>Only an existing private non-home draft can be renamed here.</p>');return;
+            }
+            try {
+                $repo->save($id,trim($slug),trim($title),(string)$entry['body'],'draft',$revision);
+                header('Location: /admin/page/preview?id='.$id.'&edit=1',true,303);return;
+            } catch (Throwable) {
+                $this->render(422,'Could not rename draft','<p>Reload the current draft and choose a valid, unique non-home slug.</p>');return;
             }
         }
         if ($method==='POST' && $action==='restore') {
@@ -574,7 +589,7 @@ final class SiteAdminController
             } catch (Throwable) {
                 $error='Could not restore the private page revision.';
             }
-        } elseif ($method==='POST' && $action==='duplicate') {
+        } elseif ($method==='POST' && in_array($action,['duplicate','duplicate_live_draft'],true)) {
             try {
                 $rawRevision=$_POST['revision']??null;
                 $revision=is_string($rawRevision)
@@ -585,7 +600,9 @@ final class SiteAdminController
                     throw new RuntimeException('Invalid private page copy request.');
                 }
                 $newId=$repo->duplicateAsDraft($id,$revision,trim($rawSlug));
-                header('Location: /admin/page?id='.$newId.'&result=duplicated',true,303);
+                header('Location: '.($action==='duplicate_live_draft'
+                    ?'/admin/page/preview?id='.$newId.'&edit=1'
+                    :'/admin/page?id='.$newId.'&result=duplicated'),true,303);
                 return;
             } catch (RuntimeException $e) {
                 $error=in_array($e->getMessage(),[
