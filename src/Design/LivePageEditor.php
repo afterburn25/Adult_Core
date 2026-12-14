@@ -330,6 +330,17 @@ final class LivePageEditor
                 .'<label>Draft URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required value="'.Layout::escape($slug).'"></label>'
                 .'<button type="submit">Rename private draft</button></form>';
         }
+        if ($slug!=='home') {
+            $publishing=$status==='draft';
+            $confirmation=$publishing?'PUBLISH PAGE':'UNPUBLISH PAGE';
+            $html.='<form method="post" action="/admin/page?id='.$id.'" class="live-editor-page-details-form" data-live-page-visibility>'.$common
+                .'<input type="hidden" name="action" value="'.($publishing?'publish_live_page':'unpublish_live_page').'">'
+                .'<p>'.($publishing
+                    ?'Make the saved page publicly accessible at its URL. Existing published layout and SEO snapshots may become visible again; unsaved or private visual changes are not published. Publish the layout and SEO separately if needed.'
+                    :'Remove the page from public access. Saved text, layout, SEO snapshots and history remain retained.').'</p>'
+                .'<label>Type '.Layout::escape($confirmation).'<input name="page_confirmation" maxlength="14" autocomplete="off" required></label>'
+                .'<button type="submit">'.($publishing?'Publish saved page':'Unpublish page').'</button></form>';
+        }
         if ($slug!=='home'&&$layoutRevision>0) {
             $html.='<form method="post" action="/admin/page?id='.$id.'" class="live-editor-page-details-form">'.$common
                 .'<input type="hidden" name="action" value="duplicate_live_visual_draft">'

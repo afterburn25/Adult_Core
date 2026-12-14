@@ -2641,7 +2641,33 @@ try {
                 &&visualDoc.querySelector('#live-editor-save [name="layout_revision"]')?.value==='1'
                 &&new URL(visualCopy.url).searchParams.get('id')!==${JSON.stringify(draftPage.id)};
             const hidden=await Promise.all([${JSON.stringify(pageRenameSlug)},${JSON.stringify(pageCopySlug)},visualSlug].map(slug=>fetch('/p/'+slug,{cache:'no-store'}).then(r=>r.status)));
-            return {setup:true,stale:stale.status===422,renamed:renamed.ok&&doc.body.textContent.includes('Renamed private page'),
+            const publish=q(visualDoc,'publish_live_page');
+            if(!publish)return {setup:false,publishForm:false};
+            const publishAction=new URL(publish.getAttribute('action'),visualCopy.url);
+            const publishData=new FormData(publish),pageRevision=Number(publishData.get('revision'));
+            const wrong=await fetch(publishAction,{method:'POST',body:publishData,credentials:'same-origin'});
+            publishData.set('page_confirmation','PUBLISH PAGE');publishData.set('revision',String(pageRevision+1));
+            const stalePublish=await fetch(publishAction,{method:'POST',body:publishData,credentials:'same-origin'});
+            publishData.set('revision',String(pageRevision));publishData.set('body','Untrusted replacement');
+            const published=await fetch(publishAction,{method:'POST',body:publishData,credentials:'same-origin'});
+            const publishedDoc=new DOMParser().parseFromString(await published.text(),'text/html');
+            const unpublish=q(publishedDoc,'unpublish_live_page');
+            const publicResponse=await fetch('/p/'+visualSlug,{cache:'no-store'});
+            const publicDoc=new DOMParser().parseFromString(await publicResponse.text(),'text/html');
+            const publicSafe=publicResponse.ok&&publicDoc.body.textContent.includes('Private page body')
+                &&!publicDoc.body.textContent.includes('Untrusted replacement')
+                &&!publicDoc.querySelector('[data-live-layout-json]');
+            if(!unpublish)return {setup:false,published:published.status,publicSafe};
+            const unpublishData=new FormData(unpublish),unpublishAction=new URL(unpublish.getAttribute('action'),published.url);
+            unpublishData.set('page_confirmation','UNPUBLISH PAGE');
+            const unpublished=await fetch(unpublishAction,{method:'POST',body:unpublishData,credentials:'same-origin'});
+            const privateDoc=new DOMParser().parseFromString(await unpublished.text(),'text/html');
+            const visibilityCycle=wrong.status===422&&stalePublish.status===422&&published.ok
+                &&new URL(published.url).pathname==='/p/'+visualSlug&&Number(unpublishData.get('revision'))===pageRevision+1
+                &&publicSafe&&unpublished.ok&&new URL(unpublished.url).pathname==='/admin/page/preview'
+                &&privateDoc.querySelector('[data-live-layout-json]')?.value===copiedLayout
+                &&(await fetch('/p/'+visualSlug,{cache:'no-store'})).status===404;
+            return {setup:true,visibilityCycle,stale:stale.status===422,renamed:renamed.ok&&doc.body.textContent.includes('Renamed private page'),
                 revision:Number(copyData.get('revision'))===originalRevision+1,
                 copy:copied.ok&&url.pathname==='/admin/page/preview'&&url.searchParams.get('id')!==${JSON.stringify(draftPage.id)}
                     &&copiedDoc.body.textContent.includes('PRIVATE PAGE EDITOR')&&copiedDoc.body.textContent.includes('Private page body')
@@ -2650,7 +2676,7 @@ try {
                 visualExact,missingConfirm:missingConfirm.status===422,staleLayout:staleLayout.status===422,
                 hidden:hidden.every(status=>status===404)};
         })()`);
-        check(pageDetails.setup&&pageDetails.stale&&pageDetails.renamed&&pageDetails.revision&&pageDetails.copy&&pageDetails.noLayout&&pageDetails.visualExact&&pageDetails.missingConfirm&&pageDetails.staleLayout&&pageDetails.hidden,
+        check(pageDetails.setup&&pageDetails.stale&&pageDetails.renamed&&pageDetails.revision&&pageDetails.copy&&pageDetails.noLayout&&pageDetails.visualExact&&pageDetails.missingConfirm&&pageDetails.staleLayout&&pageDetails.hidden&&pageDetails.visibilityCycle,
             'Live draft rename and text duplication retain revision, body, private visibility and independent layout scope '+JSON.stringify(pageDetails));
         const autoPublic=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(autoPublic===404,'Autosaving private layout does not publish draft page');
