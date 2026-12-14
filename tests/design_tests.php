@@ -805,6 +805,12 @@ designCheck(str_contains($liveEditorJs,'function responsiveOverride')
     &&str_contains($liveEditorJs,"responsiveOverride(group, item, 'width',")
     &&str_contains($liveEditorJs,'rowResponsiveControls(row)'),
     'Live responsive overrides reuse bounded canonical fields with independent inheritance resets');
+designCheck(str_contains($liveEditorSource,'data-live-history-context="layout"')
+    &&str_contains($liveEditorJs,"setHistoryContext('theme')")
+    &&str_contains($liveEditorJs,"setHistoryContext('layout')")
+    &&str_contains($liveEditorJs,"themeHistoryButton('undo')")
+    &&str_contains($liveThemeEditorJs,'adultcore-live-theme-history-updated'),
+    'Toolbar history follows selected editing context and delegates artwork undo to its existing history');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),
