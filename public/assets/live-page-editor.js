@@ -801,6 +801,30 @@
     input.dataset.liveAppearance = key;
     group.append(control);
   }
+  function responsiveOverride(group, item, key, label, fallback, min, max) {
+    for (const [device, name] of [['tablet', 'Tablet'], ['phone', 'Phone']]) {
+      const field = device + '_' + key;
+      const inherited = !Object.hasOwn(item, field);
+      appearanceNumber(group, name + ' ' + label + (inherited ? ' (inherited)' : ' (override)'),
+        field, inherited ? fallback : item[field], min, max, 1, value => { item[field] = value; });
+      const reset = button('Reset ' + name.toLowerCase() + ' ' + label, () => change(() => {
+        delete item[field];
+      }, 'Responsive override removed; desktop value inherited.'));
+      reset.dataset.liveResetOverride = field;
+      reset.disabled = inherited;
+      group.append(reset);
+    }
+  }
+  function rowResponsiveControls(row) {
+    const group = appearanceGroup('Responsive section layout');
+    responsiveOverride(group, row, 'gap', 'column gap (px)', row.gap, 0, 64);
+    responsiveOverride(group, row, 'padding', 'section padding (px)', row.padding ?? 0, 0, 64);
+    appearanceChoice(group, 'Phone column order', 'phone_order', row.phone_order ?? 'normal',
+      ['normal', 'reverse'], value => { row.phone_order = value; });
+    appearanceChoice(group, 'Vertical alignment', 'vertical_align', row.vertical_align ?? 'stretch',
+      ['stretch', 'start', 'center', 'end'], value => { row.vertical_align = value; });
+    return group;
+  }
   function visibilityControls(item) {
     const group = appearanceGroup('Device visibility');
     for (const device of ['desktop', 'tablet', 'phone']) {
@@ -851,8 +875,7 @@
         ['none', 'body', 'heading', 'caption'], value => {
           if (value === 'none') delete item.global_text_style; else item.global_text_style = value;
         });
-      number('Tablet text size (px)', 'tablet_size', item.size, 12, 96);
-      number('Phone text size (px)', 'phone_size', item.size, 12, 96);
+      responsiveOverride(group, item, 'size', 'text size (px)', item.size, 12, 96);
       const typography = { line_height: 14, letter_spacing: 0, style: 'normal', transform: 'none', decoration: 'none', ...item.typography };
       const write = (key, value) => { item.typography = { ...typography, [key]: value }; };
       appearanceNumber(group, 'Line height (tenths)', 'typography.line_height', typography.line_height, 10, 22, 1, value => write('line_height', value));
@@ -865,8 +888,7 @@
       group.append(actionBar([['Reset typography', () => change(() => { delete item.typography; }), !item.typography],
         ['Use desktop size on all devices', () => change(() => { delete item.tablet_size; delete item.phone_size; }), item.tablet_size === undefined && item.phone_size === undefined]]));
     } else if (item.type === 'image') {
-      number('Tablet image width (%)', 'tablet_width', item.width, 10, 100);
-      number('Phone image width (%)', 'phone_width', item.width, 10, 100);
+      responsiveOverride(group, item, 'width', 'image width (%)', item.width, 10, 100);
       number('Rotation (degrees)', 'rotation', 0, -180, 180);
       number('Horizontal offset (px)', 'offset_x', 0, -48, 48);
       number('Vertical offset (px)', 'offset_y', 0, -48, 48);
@@ -918,7 +940,7 @@
         ['none', 'primary', 'secondary', 'surface', 'text', 'accent'], value => {
           if (value === 'none') delete row.global_background; else row.global_background = value;
         });
-      structureFields.append(globalBackground, visibilityControls(row), effectsControls(row));
+      structureFields.append(globalBackground, rowResponsiveControls(row), visibilityControls(row), effectsControls(row));
     } else if (selected.kind === 'column') {
       const row = documentState.rows[selected.row], column = row.columns[selected.column];
       selectionLabel.textContent = `Section ${selected.row + 1} · Column ${selected.column + 1}`;
