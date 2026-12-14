@@ -164,6 +164,23 @@
     if (focus) ref.node.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  function changeLayerOrder(ref, delta, tree, focusKind = 'select') {
+    const layer = effective(ref)?.responsive?.[device]?.layer;
+    if (![-1, 1].includes(delta) || !Number.isInteger(layer) || isDemo(ref)
+      || rawFor(ref)?.editor?.locked || layer + delta < -100 || layer + delta > 100) return false;
+    if (!change(() => {
+      const item = ensureAssignment(ref);
+      if (!item) return false;
+      item.responsive[device].layer = layer + delta;
+    }, 'Theme layer order changed for ' + device + ' in the private draft.')) return false;
+    const replacement = [...tree.querySelectorAll('[data-live-theme-layer-key]')].find(node =>
+      node.dataset.liveThemeLayerKey === keyFor(ref) && node.dataset.liveThemeLayerAction === focusKind && !node.disabled);
+    const fallback = [...tree.querySelectorAll('[data-live-theme-layer-key]')].find(node =>
+      node.dataset.liveThemeLayerKey === keyFor(ref) && node.dataset.liveThemeLayerAction === 'select');
+    (replacement || fallback)?.focus({preventScroll:true});
+    return true;
+  }
+
   function renderLayers() {
     const trees = [layerTree, editor.querySelector('[data-live-theme-unified-layer-tree]')].filter(Boolean);
     const sorted = [...references].sort((a, b) => {
@@ -181,7 +198,28 @@
         const active = !!selected && keyFor(selected) === keyFor(ref);
         button.append(thumb, copy, detail); button.classList.toggle('is-selected', active);
         button.setAttribute('aria-pressed', String(active));
-        item.append(button); list.append(item);
+        button.dataset.liveThemeLayerKey = keyFor(ref);
+        button.dataset.liveThemeLayerAction = 'select';
+        button.addEventListener('keydown', event => {
+          if (!active || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+            || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+          event.preventDefault(); event.stopPropagation();
+          changeLayerOrder(ref, event.key === 'ArrowUp' ? 1 : -1, tree);
+        });
+        item.append(button);
+        if (active) {
+          const actions = document.createElement('div'); actions.className = 'live-editor-layer-actions';
+          const unavailable = isDemo(ref) || rawFor(ref)?.editor?.locked === true || !Number.isInteger(current?.layer);
+          for (const [delta, kind, text] of [[1,'forward','Bring forward'],[-1,'backward','Send backward']]) {
+            const order = action(text, () => changeLayerOrder(ref, delta, tree, kind),
+              unavailable || current.layer + delta < -100 || current.layer + delta > 100);
+            order.dataset.liveThemeLayerKey = keyFor(ref); order.dataset.liveThemeLayerAction = kind;
+            order.setAttribute('aria-label', text + ' ' + label(ref.role) + ' on ' + device);
+            actions.append(order);
+          }
+          item.append(actions);
+        }
+        list.append(item);
       });
       tree.append(list);
     }

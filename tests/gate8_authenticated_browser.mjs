@@ -1281,6 +1281,40 @@ try {
             check(contextFacts.setup&&contextFacts.themeContext&&contextFacts.changed&&contextFacts.undid&&contextFacts.redid
                 &&contextFacts.themeRestored&&contextFacts.layoutContext&&contextFacts.layoutRestored,
                 device+' toolbar history follows selected artwork or layout without crossing draft boundaries '+JSON.stringify(contextFacts));
+            const stackFacts=await evaluate(`(()=>{
+                const q=s=>document.querySelector(s), field=q('[data-live-theme-customization]');
+                const tree=q('[data-live-theme-unified-layer-tree]'),layout=q('[data-live-layout-json]');
+                const inspector=q('[data-live-theme-inspector]');
+                const original=field?.value,layoutBefore=layout?.value;
+                if(!tree||!inspector||!original)return {setup:false};
+                q('[data-live-workspace-tab="layers"]').click();
+                if(matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('live-editor-mobile-layers'))
+                    q('[data-live-mobile-panel="layers"]').click();
+                const selected=()=>tree.querySelector('[data-live-theme-layer-action="select"][aria-pressed="true"]');
+                if(!selected())return {setup:false};
+                const key=selected().dataset.liveThemeLayerKey;
+                const find=kind=>[...tree.querySelectorAll('[data-live-theme-layer-key]')].find(node=>node.dataset.liveThemeLayerKey===key&&node.dataset.liveThemeLayerAction===kind);
+                const unlock=[...inspector.querySelectorAll('button')].find(button=>button.textContent==='Unlock layer');
+                const lockedSafe=!unlock||(find('forward')?.disabled&&find('backward')?.disabled);
+                unlock?.click();
+                const layer=()=>[...inspector.querySelectorAll('label')].find(label=>label.firstChild?.textContent==='Layer order')?.querySelector('input');
+                const before=Number(layer()?.value);
+                const delta=find('forward')?.disabled?-1:1,kind=delta===1?'forward':'backward';
+                if(!find(kind)||find(kind).disabled||!Number.isInteger(before))return {setup:false,lockedSafe};
+                find(kind).click();
+                const changed=Number(layer()?.value)===before+delta&&field.value!==original;
+                const focus=document.activeElement?.dataset.liveThemeLayerKey===key;
+                find('select').dispatchEvent(new KeyboardEvent('keydown',{key:delta===1?'ArrowDown':'ArrowUp',altKey:true,bubbles:true,cancelable:true}));
+                const keyboard=Number(layer()?.value)===before;
+                q('[data-live-theme-undo]').click();q('[data-live-theme-undo]').click();
+                if(unlock)q('[data-live-theme-undo]').click();
+                q('[data-live-workspace-tab="themes"]').click();
+                if(matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('live-editor-mobile-inspector'))
+                    q('[data-live-mobile-panel="inspector"]').click();
+                return {setup:true,lockedSafe,changed,focus,keyboard,restored:field.value===original,layoutUnchanged:layout?.value===layoutBefore};
+            })()`);
+            check(stackFacts.setup&&stackFacts.lockedSafe&&stackFacts.changed&&stackFacts.focus&&stackFacts.keyboard&&stackFacts.restored&&stackFacts.layoutUnchanged,
+                device+' unified Layers artwork ordering preserves separate layout history, lock rules and keyboard focus '+JSON.stringify(stackFacts));
             const handleEvidence=await evaluate(`(()=>{
                 const handles=[...document.querySelectorAll('.live-theme-handle')];
                 const shown=handles.filter(handle=>getComputedStyle(handle).display!=='none');
@@ -2059,6 +2093,37 @@ try {
         check(appearanceFacts.setup&&appearanceFacts.family&&appearanceFacts.weight&&appearanceFacts.line&&appearanceFacts.effect
             &&appearanceFacts.rendered&&appearanceFacts.invalid&&appearanceFacts.restored,
             'Installed appearance controls use bounded canonical fields and undo restores private document '+JSON.stringify(appearanceFacts));
+        const responsiveFacts=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s), field=q('[data-live-layout-json]'), original=field.value;
+            const row=q('[data-live-row="0"]');
+            if(!row)return {setup:false};
+            row.click();
+            const read=()=>JSON.parse(field.value).rows[0];
+            const write=(key,value)=>{
+                const control=q('[data-live-appearance="'+key+'"]');
+                if(!control)return false;
+                control.value=String(value);control.dispatchEvent(new Event('change',{bubbles:true}));return true;
+            };
+            const originalRow=read(), tablet=originalRow.tablet_gap===23?24:23, phone=originalRow.phone_padding===9?10:9;
+            const setTablet=write('tablet_gap',tablet), setPhone=write('phone_padding',phone);
+            const rendered=q('[data-live-row="0"]').classList.contains('vl-tablet_gap-'+tablet)
+                &&q('[data-live-row="0"]').classList.contains('vl-phone_padding-'+phone);
+            const desktopUnchanged=read().gap===originalRow.gap&&read().padding===originalRow.padding;
+            const valid=field.value, rejected=write('phone_padding',65)&&field.value===valid;
+            const reset=q('[data-live-reset-override="tablet_gap"]');
+            if(!reset)return {setup:false};
+            reset.click();
+            const independent=!Object.hasOwn(read(),'tablet_gap')&&read().phone_padding===phone
+                &&q('[data-live-reset-override="tablet_gap"]').disabled
+                &&q('[data-live-appearance="tablet_gap"]').value===String(originalRow.gap);
+            q('[data-live-undo]').click();
+            const undoReset=read().tablet_gap===tablet;
+            q('[data-live-undo]').click();q('[data-live-undo]').click();
+            return {setup:true,setTablet,setPhone,rendered,desktopUnchanged,rejected,independent,undoReset,restored:field.value===original};
+        })()`);
+        check(responsiveFacts.setup&&responsiveFacts.setTablet&&responsiveFacts.setPhone&&responsiveFacts.rendered
+            &&responsiveFacts.desktopUnchanged&&responsiveFacts.rejected&&responsiveFacts.independent&&responsiveFacts.undoReset&&responsiveFacts.restored,
+            'Live section responsive overrides inherit independently, reject invalid values and undo safely '+JSON.stringify(responsiveFacts));
         check(await evaluate(`(()=>{
             const node=[...document.querySelectorAll('[data-live-node]')].find(item=>item.textContent.includes(${JSON.stringify(marker)}));
             if(!node)return false;
