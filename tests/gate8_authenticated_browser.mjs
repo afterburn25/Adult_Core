@@ -1207,10 +1207,25 @@ try {
         for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
             await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
             await visit('/p/videos?edit=1');
-            await until(async()=>await evaluate(`!!document.querySelector('[data-live-theme-layer-tree] button')
-                &&!!document.querySelector('[data-live-theme-customization]')
-                &&!!document.querySelector('[data-live-theme-inspector]')`),
-                device+' installed live theme editor did not become ready');
+            // Keep the same readiness assertion; report redacted DOM state if it fails.
+            let liveThemeReadiness;
+            try {
+                await until(async()=>{
+                    liveThemeReadiness=await evaluate(`({
+                        editor:!!document.querySelector('[data-live-page-editor]'),
+                        tree:!!document.querySelector('[data-live-theme-layer-tree]'),
+                        layerButtons:document.querySelectorAll('[data-live-theme-layer-tree] button').length,
+                        customization:!!document.querySelector('[data-live-theme-customization]'),
+                        inspector:!!document.querySelector('[data-live-theme-inspector]'),
+                        artwork:document.querySelectorAll('[data-theme-role][data-canvas-slot-index]').length,
+                        historyUnavailable:!!document.querySelector('[data-live-layout-history-unavailable]'),
+                        maintenance:document.title.includes('Temporarily unavailable')
+                    })`);
+                    return liveThemeReadiness.layerButtons>0&&liveThemeReadiness.customization&&liveThemeReadiness.inspector;
+                },device+' installed live theme editor did not become ready');
+            } catch(error) {
+                throw Error(device+' installed live theme editor readiness '+JSON.stringify(liveThemeReadiness),{cause:error});
+            }
             const liveTheme=await evaluate(`(()=>{
                 const field=document.querySelector('[data-live-theme-customization]');
                 const background=document.querySelector('[data-theme-role="section_backgrounds"][data-canvas-slot-index]');
@@ -2455,8 +2470,38 @@ try {
             'Explicit recovery export contains only the unsaved layout and preserves the conflict guard '+JSON.stringify(exported));
         const recoveryCopy=await evaluate('document.querySelector("[data-live-recovery-json]").value');
         check(await evaluate('!document.querySelector(".live-editor-recovery-import-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Unresolved conflict blocks recovery import');
+        check(await evaluate('!document.querySelector(".live-editor-history-form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))'),'Conflict blocks history restoration');
+        // A same-URL navigation can satisfy visit() before the old document is replaced.
+        // Use a distinct URL and require the competing saved revision, not the stale form.
         await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&result=layout-saved');
         await until(async()=>await evaluate('Number(document.querySelector("#live-editor-save [name=layout_revision]")?.value)==='+String(autoStart.revision+2)+' && !document.querySelector("[data-live-autosave]")?.disabled'),
+            'Reload must expose the competing saved revision and fresh editor');
+        const restored=await evaluate(`(async()=>{
+            const q=s=>document.querySelector(s),form=q('.live-editor-history-form'),field=q('[data-live-layout-json]');
+            if(!form||!field)return {setup:false};
+            const before=Number(form.querySelector('[name="layout_revision"]').value);
+            const previous=${JSON.stringify(autoStart.revision)};
+            const select=form.querySelector('[name="source_revision"]');
+            select.value=String(previous);
+            if(select.value!==String(previous))return {setup:false};
+            q('[data-live-add-columns="1"]').click();
+            const blocked=!form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+            q('[data-live-undo]').click();
+            const payload=new FormData(form);
+            const refused=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            payload.set('confirm_restore','1');
+            const response=await fetch(form.getAttribute('action'),{method:'POST',body:payload,credentials:'same-origin'});
+            const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+            return {setup:true,blocked,confirmationRequired:refused.status===422,status:response.status,before,previous,
+                reason:response.ok?'':(doc.querySelector('[role="alert"]')?.textContent||'').slice(0,180),
+                ok:response.ok,scope:response.url.includes('/admin/page/preview?id=')&&response.url.includes('result=layout-restored'),
+                revision:Number(doc.querySelector('#live-editor-save [name="layout_revision"]')?.value)===before+1,
+                rows:JSON.parse(doc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===${JSON.stringify(autoStart.rows)}};
+        })()`);
+        check(restored.setup&&restored.blocked&&restored.confirmationRequired&&restored.ok&&restored.scope&&restored.revision&&restored.rows,
+            'Live history restores an earlier layout as a new scoped private revision '+JSON.stringify(restored));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&result=layout-restored');
+        await until(async()=>await evaluate('Number(document.querySelector("#live-editor-save [name=layout_revision]")?.value)==='+String(autoStart.revision+3)+' && !document.querySelector("[data-live-autosave]")?.disabled'),
             'Recovery import requires the freshly loaded competing revision');
         const importFacts=await evaluate(`(async()=>{
             const q=s=>document.querySelector(s),form=q('.live-editor-recovery-import-form');

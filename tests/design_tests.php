@@ -772,6 +772,31 @@ designCheck(str_contains($liveEditorSource,'data-live-recovery-import')
     &&str_contains($source,"array_key_exists('layout_autosave',\$_POST)")
     &&str_contains($source,'Invalid recovery layout scope.'),
     'Recovery import uses explicit confirmation, a fresh private draft and the existing scoped save authority');
+$historyWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>4,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'layout_history'=>[
+        ['revision'=>4,'saved_at'=>'2026-12-12 12:00:00'],
+        ['revision'=>2,'saved_at'=>'<unsafe>'],
+        ['revision'=>5,'saved_at'=>'future'],
+    ]],
+);
+designCheck(str_contains($historyWorkspace,'class="live-editor-history-form"')
+    &&str_contains($historyWorkspace,'name="design_action" value="layout_restore"')
+    &&str_contains($historyWorkspace,'name="layout_page" value="37"')
+    &&str_contains($historyWorkspace,'name="confirm_restore" value="1" required')
+    &&str_contains($historyWorkspace,'<option value="2">Revision 2')
+    &&str_contains($historyWorkspace,'&lt;unsafe&gt;')
+    &&!str_contains($historyWorkspace,'<option value="4">Revision 4')
+    &&!str_contains($historyWorkspace,'<option value="5">Revision 5'),
+    'Live history projects earlier scoped revision metadata, escaped dates and explicit confirmation');
+$unavailableHistoryWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>4,'layout'=>$custom],37,'Private page','draft','private-csrf',false,
+    ['private_page_editor'=>true,'layout_history_unavailable'=>true,'layout_history'=>[['revision'=>2,'saved_at'=>'old']]],
+);
+designCheck(str_contains($unavailableHistoryWorkspace,'data-live-layout-history-unavailable')
+    &&str_contains($unavailableHistoryWorkspace,'id="live-editor-save"')
+    &&!str_contains($unavailableHistoryWorkspace,'class="live-editor-history-form"'),
+    'Unavailable history remains visible but cannot disable private editing or offer an unverified restore');
 designCheck(str_contains($liveEditorJs,'function responsiveOverride')
     &&str_contains($liveEditorJs,'delete item[field]')
     &&str_contains($liveEditorJs,"responsiveOverride(group, row, 'gap',")

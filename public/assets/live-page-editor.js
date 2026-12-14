@@ -1162,6 +1162,12 @@
       selected = { kind: 'row', row: documentState.rows.length - 1 };
     }, 'Reusable section inserted as an independent private copy.');
   }));
+  editor.querySelectorAll('.live-editor-history-form').forEach(form => form.addEventListener('submit', event => {
+    if (autosaving || autoStopped || externalFormsStale || snapshot() !== savedSnapshot) {
+      event.preventDefault();
+      announce('Save or reload the private layout before restoring a saved revision.');
+    }
+  }));
   const importForm = editor.querySelector('.live-editor-recovery-import-form');
   const importFile = importForm?.querySelector('[data-live-recovery-file]');
   const importJson = importForm?.querySelector('[data-live-recovery-import-json]');
@@ -1282,6 +1288,11 @@
   const result = new URLSearchParams(location.search).get('result');
   if (result === 'layout-saved') announce('Private draft saved. The live website is unchanged.');
   if (result === 'layout-published') announce('Saved layout published to the live website.');
+  if (result === 'layout-restored') {
+    const history = editor.querySelector('[data-live-layout-history]');
+    if (history) history.open = true;
+    announce('Earlier layout restored as a new private draft. Public content is unchanged.');
+  }
   setupAssetLibrary();
   if (result === 'template-updated' || result === 'section-updated') {
     activateWorkspace(result === 'template-updated' ? 'templates' : 'sections');
