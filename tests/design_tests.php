@@ -797,6 +797,12 @@ designCheck(str_contains($unavailableHistoryWorkspace,'data-live-layout-history-
     &&str_contains($unavailableHistoryWorkspace,'id="live-editor-save"')
     &&!str_contains($unavailableHistoryWorkspace,'class="live-editor-history-form"'),
     'Unavailable history remains visible but cannot disable private editing or offer an unverified restore');
+designCheck(str_contains($liveEditorSource,'data-live-history-context="layout"')
+    &&str_contains($liveEditorJs,"setHistoryContext('theme')")
+    &&str_contains($liveEditorJs,"setHistoryContext('layout')")
+    &&str_contains($liveEditorJs,"themeHistoryButton('undo')")
+    &&str_contains($liveThemeEditorJs,'adultcore-live-theme-history-updated'),
+    'Toolbar history follows selected editing context and delegates artwork undo to its existing history');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),

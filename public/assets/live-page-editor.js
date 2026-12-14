@@ -31,6 +31,7 @@
   const mobileEditor = window.matchMedia('(max-width: 760px)');
   const encoder = new TextEncoder();
   const undo = [], redo = [];
+  let historyContext = 'layout';
   let selected = null, dirty = false, drag = null, directSnapshot = null;
 
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -332,11 +333,25 @@
     node.addEventListener('click', action);
     return node;
   }
+  function themeHistoryButton(direction) {
+    return editor.querySelector(direction === 'undo' ? '[data-live-theme-undo]' : '[data-live-theme-redo]');
+  }
   function updateHistory() {
-    undoButton.disabled = undo.length === 0;
-    redoButton.disabled = redo.length === 0;
+    const theme = historyContext === 'theme';
+    for (const [direction, control, stack] of [['undo', undoButton, undo], ['redo', redoButton, redo]]) {
+      const target = theme ? themeHistoryButton(direction) : null;
+      const label = (direction === 'undo' ? 'Undo' : 'Redo') + (theme ? ' artwork' : ' layout');
+      control.textContent = label;
+      control.setAttribute('aria-label', label);
+      control.dataset.liveHistoryContext = historyContext;
+      control.disabled = theme ? !target || target.disabled : stack.length === 0;
+    }
+  }
+  function setHistoryContext(context) {
+    historyContext = context; updateHistory();
   }
   function remember(value = snapshot()) {
+    historyContext = 'layout';
     if (undo[undo.length - 1] !== value) undo.push(value);
     if (undo.length > 80) undo.shift();
     redo.length = 0;
@@ -963,7 +978,7 @@
     }
   }
   function select(next, focus = false, fromLayers = false) {
-    selected = next; revealSelectedLayer(); renderPanels();
+    selected = next; setHistoryContext('layout'); revealSelectedLayer(); renderPanels();
     window.dispatchEvent(new CustomEvent('adultcore-live-layout-select'));
     document.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
     const selector = selected?.kind === 'row' ? `[data-live-row="${selected.row}"]`
@@ -1220,9 +1235,11 @@
     });
   });
   undoButton.addEventListener('click', () => {
+    if (historyContext === 'theme') { const target = themeHistoryButton('undo'); if (target && !target.disabled) target.click(); return; }
     if (!undo.length) return; redo.push(snapshot()); documentState = JSON.parse(undo.pop()); selected = null; sync('Undid the last private change.'); updateHistory(); render();
   });
   redoButton.addEventListener('click', () => {
+    if (historyContext === 'theme') { const target = themeHistoryButton('redo'); if (target && !target.disabled) target.click(); return; }
     if (!redo.length) return; undo.push(snapshot()); documentState = JSON.parse(redo.pop()); selected = null; sync('Redid the private change.'); updateHistory(); render();
   });
   editor.querySelectorAll('[data-live-device]').forEach(item => item.addEventListener('click', () => {
@@ -1248,7 +1265,9 @@
     }
   });
   window.addEventListener('resize', syncToolbarHeight);
+  window.addEventListener('adultcore-live-theme-history-updated', updateHistory);
   window.addEventListener('adultcore-live-theme-select', () => {
+    setHistoryContext('theme');
     selected = null;
     canvas.querySelectorAll('.live-editor-selected').forEach(node => node.classList.remove('live-editor-selected'));
     renderPanels();

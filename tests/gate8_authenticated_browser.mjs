@@ -1248,6 +1248,39 @@ try {
                     accessible:parent?.getAttribute('aria-hidden')===null};
             })()`);
             check(liveTheme.passed,device+' installed live editor directly edits the real m40 theme layer '+JSON.stringify(liveTheme));
+            const contextFacts=await evaluate(`(()=>{
+                const q=s=>document.querySelector(s),layout=q('[data-live-layout-json]'),theme=q('[data-live-theme-customization]');
+                const background=q('[data-theme-role="section_backgrounds"][data-canvas-slot-index]');
+                const undo=q('[data-live-undo]'),redo=q('[data-live-redo]');
+                if(!layout||!theme||!background||!undo||!redo)return {setup:false};
+                const originalLayout=layout.value,originalTheme=theme.value;
+                background.click();
+                const themeContext=undo.dataset.liveHistoryContext==='theme'&&undo.textContent==='Undo artwork';
+                const inspector=q('[data-live-theme-inspector]');
+                const unlock=[...inspector.querySelectorAll('button')].find(button=>button.textContent==='Unlock layer');
+                unlock?.click();
+                const position=[...inspector.querySelectorAll('label')].find(label=>label.firstChild?.textContent==='Horizontal position (%)')?.querySelector('input');
+                if(!position||position.disabled)return {setup:false};
+                const before=theme.value;
+                position.value=String(Number(position.value)===200?199:Number(position.value)+1);
+                position.dispatchEvent(new Event('change',{bubbles:true}));
+                const modified=theme.value,changed=modified!==before&&!undo.disabled;
+                undo.click();
+                const undid=theme.value===before&&layout.value===originalLayout&&!redo.disabled;
+                redo.click();
+                const redid=theme.value===modified&&layout.value===originalLayout;
+                undo.click();if(unlock)undo.click();
+                const themeRestored=theme.value===originalTheme;
+                q('[data-live-add-columns="1"]').click();
+                const layoutContext=undo.dataset.liveHistoryContext==='layout'&&undo.textContent==='Undo layout'&&layout.value!==originalLayout;
+                undo.click();
+                const layoutRestored=layout.value===originalLayout&&theme.value===originalTheme;
+                background.click();
+                return {setup:true,themeContext,changed,undid,redid,themeRestored,layoutContext,layoutRestored};
+            })()`);
+            check(contextFacts.setup&&contextFacts.themeContext&&contextFacts.changed&&contextFacts.undid&&contextFacts.redid
+                &&contextFacts.themeRestored&&contextFacts.layoutContext&&contextFacts.layoutRestored,
+                device+' toolbar history follows selected artwork or layout without crossing draft boundaries '+JSON.stringify(contextFacts));
             const handleEvidence=await evaluate(`(()=>{
                 const handles=[...document.querySelectorAll('.live-theme-handle')];
                 const shown=handles.filter(handle=>getComputedStyle(handle).display!=='none');

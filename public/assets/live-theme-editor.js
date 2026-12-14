@@ -94,6 +94,7 @@
   function updateHistory() {
     if (undoButton) undoButton.disabled = undo.length === 0;
     if (redoButton) redoButton.disabled = redo.length === 0;
+    window.dispatchEvent(new CustomEvent('adultcore-live-theme-history-updated'));
   }
   function sync(message) {
     customizationField.value = snapshot(); dirty = customizationField.value !== savedSnapshot;
