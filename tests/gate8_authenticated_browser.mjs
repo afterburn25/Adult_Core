@@ -2606,15 +2606,18 @@ try {
             const q=(doc,action)=>doc.querySelector('.live-editor-page-details-form:has([name="action"][value="'+action+'"])');
             const rename=q(document,'rename_live_draft'),copy=q(document,'duplicate_live_draft');
             if(!rename||!copy)return {setup:false};
+            const target=new URL(rename.getAttribute('action'),location.href);
+            if(target.searchParams.get('id')!==${JSON.stringify(draftPage.id)})return {setup:false,scope:false};
             const payload=new FormData(rename),originalRevision=Number(payload.get('revision'));
             payload.set('title','Renamed private page');payload.set('slug',${JSON.stringify(pageRenameSlug)});
             payload.set('revision',String(originalRevision+1));
-            const stale=await fetch(rename.action,{method:'POST',body:payload,credentials:'same-origin'});
+            const stale=await fetch(target,{method:'POST',body:payload,credentials:'same-origin'});
             payload.set('revision',String(originalRevision));payload.set('status','published');payload.set('body','Untrusted replacement');
-            const renamed=await fetch(rename.action,{method:'POST',body:payload,credentials:'same-origin'});
+            const renamed=await fetch(target,{method:'POST',body:payload,credentials:'same-origin'});
             const doc=new DOMParser().parseFromString(await renamed.text(),'text/html');
             const next=q(doc,'duplicate_live_draft');
-            if(!next)return {setup:false,stale:stale.status,renameStatus:renamed.status};
+            if(!next)return {setup:false,stale:stale.status,renameStatus:renamed.status,
+                path:new URL(renamed.url).pathname,reason:(doc.querySelector('[role="alert"],h1')?.textContent||'').slice(0,160)};
             const copyData=new FormData(next);copyData.set('new_slug',${JSON.stringify(pageCopySlug)});copyData.set('status','published');
             const copied=await fetch(new URL(next.getAttribute('action'),renamed.url),{method:'POST',body:copyData,credentials:'same-origin'});
             const copiedDoc=new DOMParser().parseFromString(await copied.text(),'text/html'),url=new URL(copied.url);
