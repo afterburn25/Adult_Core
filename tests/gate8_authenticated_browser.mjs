@@ -2611,9 +2611,9 @@ try {
             const payload=new FormData(rename),originalRevision=Number(payload.get('revision'));
             payload.set('title','Renamed private page');payload.set('slug',${JSON.stringify(pageRenameSlug)});
             payload.set('revision',String(originalRevision+1));
-            const stale=await fetch(rename.action,{method:'POST',body:payload,credentials:'same-origin'});
+            const stale=await fetch(target,{method:'POST',body:payload,credentials:'same-origin'});
             payload.set('revision',String(originalRevision));payload.set('status','published');payload.set('body','Untrusted replacement');
-            const renamed=await fetch(rename.action,{method:'POST',body:payload,credentials:'same-origin'});
+            const renamed=await fetch(target,{method:'POST',body:payload,credentials:'same-origin'});
             const doc=new DOMParser().parseFromString(await renamed.text(),'text/html');
             const next=q(doc,'duplicate_live_draft');
             if(!next)return {setup:false,stale:stale.status,renameStatus:renamed.status,
