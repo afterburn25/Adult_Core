@@ -1260,9 +1260,36 @@
       announce('Save the private layout before submitting library changes.');
     }
   }));
-  editor.querySelectorAll('[data-live-component]').forEach(item => {
-    item.addEventListener('click', () => change(() => addComponent(item.dataset.liveComponent)));
-    item.addEventListener('dragstart', event => { drag = { kind: 'component', type: item.dataset.liveComponent }; event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('text/plain', 'live-component'); });
+  const componentSearch = editor.querySelector('[data-live-component-search]');
+  const componentClear = editor.querySelector('[data-live-component-clear]');
+  const componentResults = editor.querySelector('[data-live-component-results]');
+  const componentButtons = [...editor.querySelectorAll('[data-live-component]')];
+  function filterComponents() {
+    const query = (componentSearch?.value ?? '').slice(0, 80).trim().toLowerCase();
+    const terms = query.split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const item of componentButtons) {
+      const haystack = [item.dataset.liveComponent.replaceAll('_', ' '), item.querySelector('strong')?.textContent,
+        item.dataset.liveComponentKeywords].join(' ').toLowerCase();
+      const matches = terms.every(term => haystack.includes(term));
+      item.hidden = !matches;
+      if (matches) count++;
+    }
+    if (componentClear) componentClear.disabled = !componentSearch?.value;
+    if (componentResults) componentResults.textContent = count
+      ? count + (count === 1 ? ' component available.' : ' components available.')
+      : 'No matching components. Try another term or clear search.';
+  }
+  componentSearch?.addEventListener('input', filterComponents);
+  componentSearch?.addEventListener('search', filterComponents);
+  componentClear?.addEventListener('click', () => {
+    if (!componentSearch) return;
+    componentSearch.value = ''; filterComponents(); componentSearch.focus();
+  });
+  filterComponents();
+  componentButtons.forEach(item => {
+    item.addEventListener('click', () => { if (!item.hidden) change(() => addComponent(item.dataset.liveComponent)); });
+    item.addEventListener('dragstart', event => { if (item.hidden) { event.preventDefault(); return; } drag = { kind: 'component', type: item.dataset.liveComponent }; event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('text/plain', 'live-component'); });
     item.addEventListener('dragend', () => { drag = null; clearDropTargets(); });
   });
   fields.querySelectorAll('[data-live-field]').forEach(control => {

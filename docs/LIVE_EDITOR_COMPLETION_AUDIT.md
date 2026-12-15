@@ -1,13 +1,13 @@
 # Unified front-end live editor completion audit
 
 Date: 2026-12-15  
-Verified main: `e2defb7fe39956e1dae82147c26a4467c4610c62` (through PR #362).  
-Cumulative candidate: `c160f0f61fe47b68c6ddda8c9ad0c2e409dd9d49` (PR #364; includes #363).  
+Verified main: `8f93abb3f545ce8afbc1c33f8135786a7ff00e85` (through PR #365).  
+Merged feature candidate: `c160f0f61fe47b68c6ddda8c9ad0c2e409dd9d49` (PR #364; includes #363).  
 Scope: the complete front-end editor specification; not a commercial acceptance receipt.
 
 ## Evidence boundary
 
-Main includes #362 with exact tested tree `c69274532b7ed420333c9e26a01ec274c3b3e236`. Its four workflows passed (PHP 49614554211, Visual layout browser 49614554164, Rendered site acceptance 49614554204, S3 49614554099). The cumulative #364 candidate passed all four (PHP 49615099356, Visual layout browser 49615099349, Rendered site acceptance 49615099345, S3 49615099427); its tested tree is `e150408652d4ca0b3787adb15d6c86439942ee58`. The PHP workflow includes successful installed administrator/member/Gate 8 Chromium, exact six-theme installed HTTP/Chromium and disposable MariaDB 10.11 jobs. Candidate results do not imply merge or commercial acceptance. #363's isolated rendered-site workflow 49614610866 initially failed synthetic Firefox HLS on a browser deadline; a failed-job retry was requested on Dec 15 and remains unqualified until completed successfully. The cumulative candidate passed that workflow separately.
+Main includes #362 with exact tested tree `c69274532b7ed420333c9e26a01ec274c3b3e236`. Its four workflows passed (PHP 49614554211, Visual layout browser 49614554164, Rendered site acceptance 49614554204, S3 49614554099). The cumulative #364 candidate passed all four (PHP 49615099356, Visual layout browser 49615099349, Rendered site acceptance 49615099345, S3 49615099427); its tested tree is `e150408652d4ca0b3787adb15d6c86439942ee58`. The PHP workflow includes successful installed administrator/member/Gate 8 Chromium, exact six-theme installed HTTP/Chromium and disposable MariaDB 10.11 jobs. Candidate results do not imply merge or commercial acceptance. #363's isolated rendered-site workflow 49614610866 initially failed synthetic Firefox HLS on a browser deadline; the failed-job retry succeeded on Dec 15 (attempt 2). PRs #363, #364 and #365 then merged with exact-tree verification. The cumulative candidate passed that workflow separately.
 
 - **Verified (bounded)**: merged implementation with installed CI evidence for the named scope, not every possible use.
 - **Candidate verified**: implemented and tested on the exact cumulative candidate but not yet merged at audit time.
@@ -30,8 +30,8 @@ Main includes #362 with exact tested tree `c69274532b7ed420333c9e26a01ec274c3b3e
 | 9 | Global styling | Partial | Global colors/type (#349), layout appearance and responsive inheritance (#347, #358). Complete button/card/container design-token and brand-preset workflow remains to assess. |
 | 10 | Responsive editing | Verified (bounded) | Desktop/tablet/phone preview, theme responsive placement and layout row/widget override/reset controls (#358). Comprehensive intermediate-width and cross-browser editor exercise remains open. |
 | 11 | Reusable sections/templates | Partial | Existing reusable page templates and sections integrated (#353), bounded saved-layout replacement, independent insertion. Full template-library editing, bundle import/export and shared-region starter workflow still need scope review. |
-| 12 | Page management | Candidate verified / partial | Main supports private page creation, SEO, rename, text and saved visual duplication (#351–352, #361–362). #363 adds typed-confirmation non-home publication/removal; included in passing #364. Published rename, homepage reassignment and complete content lifecycle not integrated. |
-| 13 | Undo, redo, autosave and recovery | Candidate verified / partial | Private opt-in layout autosave, conflict detection, recovery export/import and saved revision restore (#354–357, #355); contextual undo/redo (#360). #364 adds session-only optional chronological ordering and cross-context redo invalidation. No cross-document persistence, theme/global autosave or automatic crash recovery; saved history is separately authoritative. |
+| 12 | Page management | Partial | Main supports private page creation, SEO, rename, text and saved visual duplication (#351–352, #361–362). #363 adds typed-confirmation non-home publication/removal; included in passing #364. Published rename, homepage reassignment and complete content lifecycle not integrated. |
+| 13 | Undo, redo, autosave and recovery | Partial | Private opt-in layout autosave, conflict detection, recovery export/import and saved revision restore (#354–357, #355); contextual undo/redo (#360). #364 adds session-only optional chronological ordering and cross-context redo invalidation. No cross-document persistence, theme/global autosave or automatic crash recovery; saved history is separately authoritative. |
 | 14 | Editor usability | Partial | Keyboard selection/reordering, mobile drawers, status, contextual/chronological controls, search/filter for media, explicit confirmations. Component search, full alignment aids, large-layout responsiveness and manual assistive-technology exercise remain. |
 | 15 | Six approved themes | External | Six exact-theme synthetic HTTP/Chromium jobs pass. Owner concept fidelity/visual signoff, rights-cleared non-explicit lingerie art, approved publisher signing and real hosting remain absent. |
 | 16 | Lite/Pro compatibility | External | PHP/JS runtime, disposable MySQL/MariaDB and installed fixture evidence. Actual Apache/cPanel Lite and supervised Pro VPS acceptance, upgrade/rollback and resource measurements remain open. |
@@ -44,7 +44,7 @@ Main includes #362 with exact tested tree `c69274532b7ed420333c9e26a01ec274c3b3e
 
 ## Next implementation and acceptance sequence
 
-1. Qualify #363 and merge #363/#364 only after checking the exact tested source/merge tree. If base changes alter the tree, rerun acceptance. Do not treat the earlier Firefox timeout as a pass.
+1. #363, #364 and #365 are now merged with exact-tree verification. Qualify future feature changes against the same installed acceptance boundary.
 2. Build a named installed workflow checklist mapping each required authoring operation to concrete assertions and evidence artifacts. Add missing component-search and scope-aware usability tests; keep core marketing/member authorities closed.
 3. Review remaining page management and media in-use safety, global styles/presets and shared-region template workflows. Implement only through existing validated repositories and controllers. Record unsupported signed-artwork operations explicitly rather than inventing unsafe schema fields.
 4. Exercise one complete administrator session at desktop, tablet and mobile on the cumulative installed build, including navigation, cutout replacement, recovery, revision restoration, private-to-public changes, and anonymous isolation. Capture non-sensitive screenshots; run cross-browser checks and report any untested browsers.
@@ -61,3 +61,5 @@ Main includes #362 with exact tested tree `c69274532b7ed420333c9e26a01ec274c3b3e
 - Session history is non-authoritative; no combined server-side artwork/layout save.
 
 All ten commercial gates remain OPEN (0/10 accepted). This audit is an implementation/evidence inventory, not a commercial receipt, owner approval, production deployment or publication authorization.
+
+Component search is implemented on the follow-up feature branch (not yet qualified at this audit update): names and bounded catalog keywords, empty result and clear controls, accessible result status, and no layout mutation from filtering. Existing component types and validation remain unchanged. Installed acceptance pending.
