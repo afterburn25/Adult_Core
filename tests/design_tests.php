@@ -812,7 +812,10 @@ designCheck(str_contains($liveEditorSource,'data-live-history-context="layout"')
     &&str_contains($liveEditorSource,'data-live-chronological-history')
     &&str_contains($liveEditorJs,'function historyTarget(direction)')
     &&str_contains($liveThemeEditorJs,'adultcore-live-clear-layout-redo')
-    &&str_contains($liveThemeEditorJs,'adultcore-live-theme-history-updated'),
+    &&str_contains($liveThemeEditorJs,'adultcore-live-theme-history-updated')
+    &&str_contains($liveThemeEditorJs,'const alignmentAnchors = [0, 25, 50, 75, 100]')
+    &&str_contains($liveThemeEditorJs,'pointer.altKey')
+    &&str_contains($liveThemeEditorJs,'clearAlignmentGuides()'),
     'Toolbar history follows selected editing context and delegates artwork undo to its existing history');
 $pageDetailsWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],37,'Private page','draft','private-csrf',false,

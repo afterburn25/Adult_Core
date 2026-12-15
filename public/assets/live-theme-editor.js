@@ -117,6 +117,7 @@
     updateHistory();
   }
   function change(callback, message) {
+    activeDrag?.(true);
     const before = snapshot(); const result = callback();
     if (result === false || snapshot() === before) return false;
     remember(before); sync(message); applyAll(); renderLayers(); renderInspector(); return true;
@@ -164,6 +165,7 @@
   }
 
   function selectTheme(ref, focus = false) {
+    activeDrag?.(true);
     selected = ref; window.dispatchEvent(new CustomEvent('adultcore-live-theme-select'));
     editor.querySelector('[data-live-empty]').hidden = true;
     editor.querySelector('[data-live-fields]').hidden = true;
@@ -403,6 +405,7 @@
   const moveHandle = action('✥', () => {}), resizeHandle = action('↘', () => {});
   moveHandle.className = 'live-theme-handle live-theme-move-handle'; moveHandle.setAttribute('aria-label', 'Move selected theme layer');
   resizeHandle.className = 'live-theme-handle live-theme-resize-handle'; resizeHandle.setAttribute('aria-label', 'Resize selected theme layer');
+  moveHandle.title = 'Drag to align at quarter-stage anchors; hold Alt for precise movement. Arrow keys move by 1%, Shift by 10%.';
   document.body.append(moveHandle, resizeHandle);
   function positionHandles() {
     const hide = () => { moveHandle.hidden = true; resizeHandle.hidden = true; };
@@ -443,27 +446,86 @@
     if (bottom - top < inset * 4) resizeHandle.hidden = true;
     else place(resizeHandle, right - inset, bottom - inset);
   }
+  // Match the standalone Studio's quarter-stage alignment vocabulary.
+  const alignmentAnchors = [0, 25, 50, 75, 100];
+  let activeDrag = null, alignmentGuides = [];
+  function clearAlignmentGuides() {
+    alignmentGuides.forEach(node => node.remove()); alignmentGuides = [];
+  }
+  function snapPosition(value, bypass) {
+    const bounded = clamp(value, -100, 200);
+    const anchor = !bypass ? alignmentAnchors.find(candidate => Math.abs(candidate - bounded) <= 2) : undefined;
+    return { value: anchor ?? bounded, snapped: anchor !== undefined };
+  }
+  function showAlignmentGuides(stage, x, y, scale = null) {
+    clearAlignmentGuides();
+    for (const [axis, result] of [['x', x], ['y', y]]) {
+      if (!result?.snapped) continue;
+      const guide = document.createElement('span');
+      guide.className = 'live-theme-alignment-guide is-' + axis;
+      guide.setAttribute('aria-hidden', 'true');
+      guide.style[axis === 'x' ? 'left' : 'top'] = result.value + '%';
+      stage.append(guide); alignmentGuides.push(guide);
+    }
+    const feedback = document.createElement('span');
+    feedback.className = 'live-theme-alignment-feedback'; feedback.setAttribute('aria-hidden', 'true');
+    feedback.textContent = scale === null ? 'X ' + x.value + '% · Y ' + y.value + '%' : 'Scale ' + scale + '%';
+    stage.append(feedback); alignmentGuides.push(feedback);
+  }
   function bindHandle(handle, mode) {
     handle.addEventListener('pointerdown', event => {
-      if (!selected || isDemo(selected) || rawFor(selected)?.editor?.locked) return;
-      const stage = selected.node.closest('.theme-v2-section-art,.theme-public-scene,.site-main')?.getBoundingClientRect();
-      if (!stage?.width || !stage?.height) return;
-      const assignment = ensureAssignment(selected); if (!assignment) return;
-      event.preventDefault(); handle.setPointerCapture(event.pointerId);
-      const before = snapshot(), start = { x: event.clientX, y: event.clientY, transform: clone(assignment.responsive[device]) };
+      if (activeDrag || event.button !== 0 || !selected || isDemo(selected) || rawFor(selected)?.editor?.locked) return;
+      const ref = selected, breakpoint = device;
+      const stage = ref.node.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
+      const bounds = stage?.getBoundingClientRect(), transform = effective(ref)?.responsive?.[breakpoint];
+      if (!bounds?.width || !bounds?.height || !transform) return;
+      const before = snapshot(), start = { x: event.clientX, y: event.clientY, transform: clone(transform),
+        width: Math.max(80, ref.node.getBoundingClientRect().width) };
+      const pointerId = event.pointerId;
+      event.preventDefault();
+      try { handle.setPointerCapture(pointerId); } catch (_) { /* document listeners still own the gesture */ }
       const move = pointer => {
-        const current = assignment.responsive[device];
+        if (pointer.pointerId !== pointerId) return;
+        if (selected !== ref || device !== breakpoint || rawFor(ref)?.editor?.locked) { finish(true); return; }
+        const dx = pointer.clientX - start.x, dy = pointer.clientY - start.y;
+        if (!dx && !dy && snapshot() === before) return;
+        let x, y, scale;
         if (mode === 'move') {
-          current.x = clamp(start.transform.x + ((pointer.clientX - start.x) / stage.width) * 100, -100, 200);
-          current.y = clamp(start.transform.y + ((pointer.clientY - start.y) / stage.height) * 100, -100, 200);
-        } else current.scale = clamp(start.transform.scale + ((pointer.clientX - start.x) / Math.max(80, selected.node.getBoundingClientRect().width)) * 100, 10, 300);
-        customizationField.value = snapshot(); applyAll();
+          x = snapPosition(start.transform.x + dx / bounds.width * 100, pointer.altKey);
+          y = snapPosition(start.transform.y + dy / bounds.height * 100, pointer.altKey);
+        } else scale = clamp(start.transform.scale + dx / start.width * 100, 10, 300);
+        const changed = mode === 'move' ? x.value !== start.transform.x || y.value !== start.transform.y : scale !== start.transform.scale;
+        if (!changed) {
+          if (snapshot() !== before) { customization = JSON.parse(before); customizationField.value = before; applyAll(); }
+        } else {
+          const assignment = ensureAssignment(ref); if (!assignment) { finish(true); return; }
+          const current = assignment.responsive[breakpoint];
+          if (mode === 'move') { current.x = x.value; current.y = y.value; }
+          else current.scale = scale;
+          customizationField.value = snapshot(); applyAll();
+        }
+        showAlignmentGuides(stage, x, y, mode === 'resize' ? scale : null);
       };
-      const end = () => {
-        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end);
-        if (snapshot() !== before) { remember(before); sync(`${label(selected.role)} ${mode === 'move' ? 'position' : 'scale'} is private and unsaved.`); renderLayers(); renderInspector(); }
-      };
-      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+      const end = pointer => { if (pointer.pointerId === pointerId) finish(pointer.type !== 'pointerup'); };
+      const escape = key => { if (key.key === 'Escape') { key.preventDefault(); finish(true); } };
+      function finish(cancelled) {
+        if (activeDrag !== finish) return;
+        activeDrag = null;
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end);
+        document.removeEventListener('pointercancel', end); document.removeEventListener('keydown', escape);
+        handle.removeEventListener('lostpointercapture', end);
+        clearAlignmentGuides();
+        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+        if (cancelled) {
+          customization = JSON.parse(before); customizationField.value = before;
+          applyAll(); renderLayers(); renderInspector(); return;
+        }
+        if (snapshot() !== before) { remember(before); sync(label(ref.role) + ' ' + (mode === 'move' ? 'position' : 'scale') + ' is private and unsaved.'); renderLayers(); renderInspector(); }
+      }
+      activeDrag = finish;
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', end);
+      document.addEventListener('pointercancel', end); document.addEventListener('keydown', escape);
+      handle.addEventListener('lostpointercapture', end);
     });
     handle.addEventListener('keydown', event => {
       if (!selected || isDemo(selected) || rawFor(selected)?.editor?.locked
@@ -482,11 +544,13 @@
     ref.node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectTheme(ref); } });
   });
   undoButton?.addEventListener('click', () => {
+    activeDrag?.(true);
     if (!undo.length) return;
     redo.push({ snapshot: snapshot(), order: nextHistoryOrder() });
     customization = JSON.parse(undo.pop().snapshot); sync('Undid the last private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
   });
   redoButton?.addEventListener('click', () => {
+    activeDrag?.(true);
     if (!redo.length) return;
     undo.push({ snapshot: snapshot(), order: nextHistoryOrder() });
     customization = JSON.parse(redo.pop().snapshot); sync('Redid the private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
@@ -496,10 +560,12 @@
     withoutCutouts = !withoutCutouts; cutoutToggle.textContent = withoutCutouts ? 'Show creator cutouts' : 'Preview without creator cutouts'; applyAll(); announce(withoutCutouts ? 'Creator cutouts are hidden in this private preview.' : 'Creator cutouts are visible in this private preview.');
   });
   editor.querySelectorAll('[data-live-device]').forEach(button => button.addEventListener('click', () => {
+    activeDrag?.(true);
     device = button.dataset.liveDevice === 'phone' ? 'mobile' : button.dataset.liveDevice;
     applyAll(); renderLayers(); renderInspector();
   }));
   window.addEventListener('adultcore-live-layout-select', () => {
+    activeDrag?.(true);
     selected = null; references.forEach(ref => ref.node.classList.remove('live-theme-selected')); inspector.hidden = true; positionHandles(); renderLayers();
   });
   // A successful upload is inventory only. It never selects, assigns or publishes a theme source.
@@ -528,7 +594,7 @@
     const frame = document.querySelector('.site-frame'); if (frame) observer.observe(frame);
   }
   editor.addEventListener('transitionend', positionHandles);
-  form.addEventListener('submit', () => { customizationField.value = snapshot(); savedSnapshot = customizationField.value; dirty = false; if (saveButton) saveButton.disabled = true; });
+  form.addEventListener('submit', () => { activeDrag?.(true); customizationField.value = snapshot(); savedSnapshot = customizationField.value; dirty = false; if (saveButton) saveButton.disabled = true; });
   window.addEventListener('beforeunload', event => { if (!dirty) return; event.preventDefault(); event.returnValue = ''; });
   if (new URLSearchParams(location.search).get('result') === 'theme-saved') announce('Private theme imagery draft saved. The anonymous website is unchanged.');
   renderLayers(); applyAll(); updateHistory();
