@@ -820,10 +820,22 @@ designCheck(str_contains($pageDetailsWorkspace,'data-live-page-details')
     &&str_contains($pageDetailsWorkspace,'name="action" value="duplicate_live_draft"')
     &&str_contains($pageDetailsWorkspace,'name="action" value="duplicate_live_visual_draft"')
     &&str_contains($pageDetailsWorkspace,'name="confirm_visual_copy" value="1" required')
-    &&substr_count($pageDetailsWorkspace,'name="revision" value="8"')===3
+    &&str_contains($pageDetailsWorkspace,'name="action" value="publish_live_page"')
+    &&str_contains($pageDetailsWorkspace,'Type PUBLISH PAGE')
+    &&!str_contains($pageDetailsWorkspace,'name="action" value="unpublish_live_page"')
+    &&substr_count($pageDetailsWorkspace,'name="revision" value="8"')===4
     &&str_contains($pageDetailsWorkspace,'value="&lt;private&gt;"')
     &&!str_contains($pageDetailsWorkspace,'name="status"'),
-    'Live page details expose only revision-bound private rename and text copy forms');
+    'Live page details expose revision-bound rename, copy and explicit page visibility forms without a status input');
+$publishedDetailsWorkspace=\AdultCore\Design\LivePageEditor::render(
+    ['revision'=>1,'layout'=>$custom],37,'Public page','published','private-csrf',false,
+    ['page_details'=>['id'=>37,'revision'=>8,'slug'=>'public-page','title'=>'Public page','status'=>'published']],
+);
+designCheck(str_contains($publishedDetailsWorkspace,'name="action" value="unpublish_live_page"')
+    &&str_contains($publishedDetailsWorkspace,'Type UNPUBLISH PAGE')
+    &&!str_contains($publishedDetailsWorkspace,'name="action" value="publish_live_page"')
+    &&!str_contains($publishedDetailsWorkspace,'name="action" value="rename_live_draft"'),
+    'Published page visibility action is explicit and cannot use private rename');
 $seoStateFixture=[
     'page'=>['id'=>37,'slug'=>'private-page','title'=>'Private page','status'=>'draft'],
     'revision'=>4,'draft'=>\AdultCore\Website\PageSeo::defaults(),

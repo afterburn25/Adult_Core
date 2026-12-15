@@ -538,7 +538,7 @@ final class SiteAdminController
         $entry = $id > 0 ? $repo->byId($id) : null;
         if ($id > 0 && $entry === null) { $this->render(404, 'Page missing', '<p>Page not found.</p>'); return; }
         $action=$_POST['action']??'save';
-        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft','rename_live_draft','duplicate_live_draft','duplicate_live_visual_draft'],true)) {
+        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft','rename_live_draft','duplicate_live_draft','duplicate_live_visual_draft','publish_live_page','unpublish_live_page'],true)) {
             $this->render(422,'Invalid page action','<p>Unknown page action.</p>');
             return;
         }
@@ -555,6 +555,27 @@ final class SiteAdminController
                 header('Location: /admin/page/preview?id='.$newId.'&edit=1',true,303);return;
             } catch (Throwable) {
                 $this->render(422,'Could not create draft','<p>Check the page fields and choose a unique non-home slug. <a href="/?edit=1">Return to live editor</a>.</p>');return;
+            }
+        }
+        if ($method==='POST' && in_array($action,['publish_live_page','unpublish_live_page'],true)) {
+            $publishing=$action==='publish_live_page';
+            $expected=$publishing?'draft':'published';
+            $nextStatus=$publishing?'published':'draft';
+            $confirmation=$publishing?'PUBLISH PAGE':'UNPUBLISH PAGE';
+            $rawRevision=$_POST['revision']??null;
+            $revision=is_string($rawRevision)?filter_var($rawRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+            if ($id<1||$entry===null||$entry['slug']==='home'||$entry['status']!==$expected
+                ||!is_int($revision)||($_POST['page_confirmation']??null)!==$confirmation) {
+                $this->render(422,'Page visibility change refused','<p>Reload the saved non-home page and enter the exact confirmation.</p>');return;
+            }
+            try {
+                // Preserve the current saved CMS text and navigation. This action
+                // does not publish layout, SEO, theme or protected media drafts.
+                $repo->save($id,(string)$entry['slug'],(string)$entry['title'],(string)$entry['body'],$nextStatus,$revision);
+                $target=$publishing?'/p/'.rawurlencode((string)$entry['slug']).'?edit=1':'/admin/page/preview?id='.$id.'&edit=1';
+                header('Location: '.$target,true,303);return;
+            } catch (Throwable) {
+                $this->render(422,'Could not change page visibility','<p>Reload the current saved page and try again.</p>');return;
             }
         }
         if ($method==='POST' && $action==='rename_live_draft') {
