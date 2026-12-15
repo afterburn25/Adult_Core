@@ -1,3 +1,9 @@
+## Unified live editor cumulative candidate; Gate 8 remains open — 2026-12-15
+
+Main through #362 contains direct responsive editing, reusable sections/templates, integrated media selection/upload, scoped navigation/global regions/styles, layout autosave/recovery and saved revision restoration, contextual artwork/layout history, and private page rename/text/visual duplication. Candidate #364 additionally contains explicit non-home CMS publication/removal (#363) and optional chronological session history. Its exact tree passed the four disposable workflows on Dec 15; #363's isolated Firefox synthetic HLS deadline failure has a retry pending at audit time. See `docs/LIVE_EDITOR_COMPLETION_AUDIT.md` for exact run IDs, merge status and remaining requirements. These are implementation results, not completed real-host, owner visual, rights, independent accessibility/security, commercial or packaging acceptance. Gate 8 and all ten commercial gates remain OPEN.
+
+---
+
 ## True live editor workspace implemented locally; Gate 8 remains open — 2026-12-07
 
 The merged authenticated live editor is now being extended with one main left workspace for Pages, Sections, Layers, Images, Themes and Templates. The workspace routes each operation to its existing private authority: CMS pages, validated structural layouts, freshly verified signed theme slots, the Replace Creator Images wizard, package management and design bundles. Mobile geometry is measured from the rendered toolbar and drawer screen positions are asserted after transitions. Focused local design and theme-slot suites pass; exact-head installed HTTP/Chromium evidence, merge, real Lite/Pro hosting, manual accessibility/security review, final theme visual approval, rights-cleared cutouts and staging packages remain absent. No commercial gate is closed.
