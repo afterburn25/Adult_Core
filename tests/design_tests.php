@@ -809,6 +809,9 @@ designCheck(str_contains($liveEditorSource,'data-live-history-context="layout"')
     &&str_contains($liveEditorJs,"setHistoryContext('theme')")
     &&str_contains($liveEditorJs,"setHistoryContext('layout')")
     &&str_contains($liveEditorJs,"themeHistoryButton('undo')")
+    &&str_contains($liveEditorSource,'data-live-chronological-history')
+    &&str_contains($liveEditorJs,'function historyTarget(direction)')
+    &&str_contains($liveThemeEditorJs,'adultcore-live-clear-layout-redo')
     &&str_contains($liveThemeEditorJs,'adultcore-live-theme-history-updated'),
     'Toolbar history follows selected editing context and delegates artwork undo to its existing history');
 $pageDetailsWorkspace=\AdultCore\Design\LivePageEditor::render(

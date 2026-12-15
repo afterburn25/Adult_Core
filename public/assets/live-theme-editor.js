@@ -32,6 +32,12 @@
   let savedSnapshot = JSON.stringify(customization);
   let selected = null, device = 'desktop', dirty = false, withoutCutouts = false;
   const undo = [], redo = [];
+  let fallbackOrder = 0;
+  const nextHistoryOrder = () => {
+    const detail = { order: 0 };
+    window.dispatchEvent(new CustomEvent('adultcore-live-history-order', { detail }));
+    return detail.order || ++fallbackOrder;
+  };
   const nodes = [...document.querySelectorAll('[data-theme-role][data-canvas-slot-index]')];
   if (!nodes.length) return;
 
@@ -94,7 +100,9 @@
   function updateHistory() {
     if (undoButton) undoButton.disabled = undo.length === 0;
     if (redoButton) redoButton.disabled = redo.length === 0;
-    window.dispatchEvent(new CustomEvent('adultcore-live-theme-history-updated'));
+    window.dispatchEvent(new CustomEvent('adultcore-live-theme-history-updated', {
+      detail: { undo: undo.at(-1)?.order ?? 0, redo: redo.at(-1)?.order ?? 0 }
+    }));
   }
   function sync(message) {
     customizationField.value = snapshot(); dirty = customizationField.value !== savedSnapshot;
@@ -102,9 +110,11 @@
     announce(dirty ? (message || 'Theme imagery change is private and unsaved.') : 'Theme imagery draft matches its saved revision.');
   }
   function remember(before) {
-    if (undo.at(-1) !== before) undo.push(before);
+    undo.push({ snapshot: before, order: nextHistoryOrder() });
     if (undo.length > 60) undo.shift();
-    redo.length = 0; updateHistory();
+    redo.length = 0;
+    window.dispatchEvent(new CustomEvent('adultcore-live-clear-layout-redo'));
+    updateHistory();
   }
   function change(callback, message) {
     const before = snapshot(); const result = callback();
@@ -472,11 +482,16 @@
     ref.node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectTheme(ref); } });
   });
   undoButton?.addEventListener('click', () => {
-    if (!undo.length) return; redo.push(snapshot()); customization = JSON.parse(undo.pop()); sync('Undid the last private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
+    if (!undo.length) return;
+    redo.push({ snapshot: snapshot(), order: nextHistoryOrder() });
+    customization = JSON.parse(undo.pop().snapshot); sync('Undid the last private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
   });
   redoButton?.addEventListener('click', () => {
-    if (!redo.length) return; undo.push(snapshot()); customization = JSON.parse(redo.pop()); sync('Redid the private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
+    if (!redo.length) return;
+    undo.push({ snapshot: snapshot(), order: nextHistoryOrder() });
+    customization = JSON.parse(redo.pop().snapshot); sync('Redid the private theme change.'); updateHistory(); applyAll(); renderLayers(); renderInspector();
   });
+  window.addEventListener('adultcore-live-clear-theme-redo', () => { redo.length = 0; updateHistory(); });
   cutoutToggle?.addEventListener('click', () => {
     withoutCutouts = !withoutCutouts; cutoutToggle.textContent = withoutCutouts ? 'Show creator cutouts' : 'Preview without creator cutouts'; applyAll(); announce(withoutCutouts ? 'Creator cutouts are hidden in this private preview.' : 'Creator cutouts are visible in this private preview.');
   });
