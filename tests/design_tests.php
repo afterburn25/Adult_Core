@@ -818,7 +818,9 @@ $pageDetailsWorkspace=\AdultCore\Design\LivePageEditor::render(
 designCheck(str_contains($pageDetailsWorkspace,'data-live-page-details')
     &&str_contains($pageDetailsWorkspace,'name="action" value="rename_live_draft"')
     &&str_contains($pageDetailsWorkspace,'name="action" value="duplicate_live_draft"')
-    &&substr_count($pageDetailsWorkspace,'name="revision" value="8"')===2
+    &&str_contains($pageDetailsWorkspace,'name="action" value="duplicate_live_visual_draft"')
+    &&str_contains($pageDetailsWorkspace,'name="confirm_visual_copy" value="1" required')
+    &&substr_count($pageDetailsWorkspace,'name="revision" value="8"')===3
     &&str_contains($pageDetailsWorkspace,'value="&lt;private&gt;"')
     &&!str_contains($pageDetailsWorkspace,'name="status"'),
     'Live page details expose only revision-bound private rename and text copy forms');

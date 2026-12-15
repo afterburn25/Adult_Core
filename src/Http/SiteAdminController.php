@@ -538,7 +538,7 @@ final class SiteAdminController
         $entry = $id > 0 ? $repo->byId($id) : null;
         if ($id > 0 && $entry === null) { $this->render(404, 'Page missing', '<p>Page not found.</p>'); return; }
         $action=$_POST['action']??'save';
-        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft','rename_live_draft','duplicate_live_draft'],true)) {
+        if ($method==='POST' && !in_array($action,['save','duplicate','restore','create_live_draft','rename_live_draft','duplicate_live_draft','duplicate_live_visual_draft'],true)) {
             $this->render(422,'Invalid page action','<p>Unknown page action.</p>');
             return;
         }
@@ -595,7 +595,7 @@ final class SiteAdminController
             } catch (Throwable) {
                 $error='Could not restore the private page revision.';
             }
-        } elseif ($method==='POST' && in_array($action,['duplicate','duplicate_live_draft'],true)) {
+        } elseif ($method==='POST' && in_array($action,['duplicate','duplicate_live_draft','duplicate_live_visual_draft'],true)) {
             try {
                 $rawRevision=$_POST['revision']??null;
                 $revision=is_string($rawRevision)
@@ -605,8 +605,17 @@ final class SiteAdminController
                 if ($id<1 || !is_int($revision) || !is_string($rawSlug)) {
                     throw new RuntimeException('Invalid private page copy request.');
                 }
-                $newId=$repo->duplicateAsDraft($id,$revision,trim($rawSlug));
-                header('Location: '.($action==='duplicate_live_draft'
+                $layoutRevision=null;
+                if ($action==='duplicate_live_visual_draft') {
+                    $rawLayout=$_POST['layout_revision']??null;
+                    $layoutRevision=is_string($rawLayout)
+                        ?filter_var($rawLayout,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                    if (!is_int($layoutRevision)||($_POST['confirm_visual_copy']??null)!=='1') {
+                        throw new RuntimeException('Confirm copying the saved private visual layout.');
+                    }
+                }
+                $newId=$repo->duplicateAsDraft($id,$revision,trim($rawSlug),$layoutRevision);
+                header('Location: '.($action!=='duplicate'
                     ?'/admin/page/preview?id='.$newId.'&edit=1'
                     :'/admin/page?id='.$newId.'&result=duplicated'),true,303);
                 return;
@@ -614,10 +623,17 @@ final class SiteAdminController
                 $error=in_array($e->getMessage(),[
                     'Page revision required; reload before copying.',
                     'Page changed; reload before copying.',
+                    'Page layout changed; reload before copying.',
+                    'Confirm copying the saved private visual layout.',
+                    'Choose a saved non-home visual layout to copy.',
                     'Invalid page fields. Use a lowercase slug, a title and up to 30 KB of plain text.',
                 ],true)?$e->getMessage():'Could not create a private page copy.';
             } catch (Throwable) {
                 $error='Could not create a private page copy.';
+            }
+            if ($action!=='duplicate') {
+                $this->render(422,'Private page copy refused','<p role="alert">'.self::e($error??'Could not create a private page copy.').'</p>');
+                return;
             }
         } elseif ($method === 'POST') {
             $slug = $_POST['slug'] ?? null;
