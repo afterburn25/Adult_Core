@@ -2628,9 +2628,11 @@ try {
             const visualAction=new URL(visual.getAttribute('action'),renamed.url);
             visualData.set('new_slug',visualSlug);
             const missingConfirm=await fetch(visualAction,{method:'POST',body:visualData,credentials:'same-origin'});
+            const confirmRefused=missingConfirm.status===422&&(await missingConfirm.text()).includes('Confirm copying the saved private visual layout.');
             visualData.set('confirm_visual_copy','1');
             visualData.set('layout_revision',String(layoutRevision+1));
             const staleLayout=await fetch(visualAction,{method:'POST',body:visualData,credentials:'same-origin'});
+            const staleRefused=staleLayout.status===422&&(await staleLayout.text()).includes('Page layout changed; reload before copying.');
             visualData.set('layout_revision',String(layoutRevision));
             visualData.set('status','published');visualData.set('layout_json','{"version":1,"rows":[]}');
             const visualCopy=await fetch(visualAction,{method:'POST',body:visualData,credentials:'same-origin'});
@@ -2673,7 +2675,7 @@ try {
                     &&copiedDoc.body.textContent.includes('PRIVATE PAGE EDITOR')&&copiedDoc.body.textContent.includes('Private page body')
                     &&!copiedDoc.body.textContent.includes('Untrusted replacement'),
                 noLayout:JSON.parse(copiedDoc.querySelector('[data-live-layout-json]')?.value||'{}').rows?.length===0,
-                visualExact,missingConfirm:missingConfirm.status===422,staleLayout:staleLayout.status===422,
+                visualExact,missingConfirm:confirmRefused,staleLayout:staleRefused,
                 hidden:hidden.every(status=>status===404)};
         })()`);
         check(pageDetails.setup&&pageDetails.stale&&pageDetails.renamed&&pageDetails.revision&&pageDetails.copy&&pageDetails.noLayout&&pageDetails.visualExact&&pageDetails.missingConfirm&&pageDetails.staleLayout&&pageDetails.hidden&&pageDetails.visibilityCycle,

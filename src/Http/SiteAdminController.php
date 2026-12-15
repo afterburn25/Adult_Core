@@ -652,6 +652,10 @@ final class SiteAdminController
             } catch (Throwable) {
                 $error='Could not create a private page copy.';
             }
+            if ($action!=='duplicate') {
+                $this->render(422,'Private page copy refused','<p role="alert">'.self::e($error??'Could not create a private page copy.').'</p>');
+                return;
+            }
         } elseif ($method === 'POST') {
             $slug = $_POST['slug'] ?? null;
             $title = $_POST['title'] ?? null;
