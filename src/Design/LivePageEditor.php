@@ -216,9 +216,28 @@ final class LivePageEditor
             'tabs'=>'Tabs','carousel'=>'Carousel','member_links'=>'Member links','benefits'=>'Benefits',
             'accordion'=>'Accordion','callout'=>'Callout','container'=>'Container',
         ];
-        $components='<div class="live-editor-component-list" data-live-component-list>';
+        $componentKeywords=[
+            'text'=>'heading paragraph copy typography description',
+            'image'=>'photo picture artwork graphic',
+            'button'=>'link action cta',
+            'gallery'=>'photos pictures grid album',
+            'divider'=>'line separator rule',
+            'spacer'=>'gap space whitespace',
+            'tabs'=>'tabbed panels content',
+            'carousel'=>'slider slideshow slides',
+            'member_links'=>'membership account sign in navigation',
+            'benefits'=>'membership features perks',
+            'accordion'=>'faq questions collapsible disclosure',
+            'callout'=>'notice highlight information message',
+            'container'=>'group nested layout wrapper',
+        ];
+        $components='<div class="live-editor-component-search">'
+            .'<label>Find a component<input type="search" data-live-component-search maxlength="80" placeholder="Search components" autocomplete="off" aria-controls="live-editor-component-list"></label>'
+            .'<button type="button" data-live-component-clear disabled>Clear search</button>'
+            .'<p role="status" aria-live="polite" data-live-component-results>'.count($componentTypes).' components available.</p></div>'
+            .'<div id="live-editor-component-list" class="live-editor-component-list" data-live-component-list>';
         foreach($componentTypes as $type=>$title){
-            $components.='<button type="button" draggable="true" data-live-component="'.$type.'"><strong>'
+            $components.='<button type="button" draggable="true" data-live-component="'.$type.'" data-live-component-keywords="'.Layout::escape($componentKeywords[$type]).'"><strong>'
                 .Layout::escape($title).'</strong><span>Drag to the page or click to add.</span></button>';
         }
         $components.='</div>';

@@ -2034,6 +2034,31 @@ try {
             document.querySelector('[data-live-workspace-tab="layers"]')?.click();
             return added&&JSON.parse(document.querySelector('[data-live-layout-json]').value).rows[0].columns[0].elements.length===before.rows[0].columns[0].elements.length;
         })()`),'Unified live editor adds a native component on the actual canvas and undoes it without leaving the page');
+        const componentSearchFacts=await evaluate(`(()=>{
+            const q=s=>document.querySelector(s),field=q('[data-live-layout-json]');
+            q('[data-live-workspace-tab="components"]')?.click();
+            const search=q('[data-live-component-search]'),clear=q('[data-live-component-clear]'),result=q('[data-live-component-results]');
+            if(!field||!search||!clear||!result)return {setup:false};
+            const original=field.value,buttons=[...document.querySelectorAll('[data-live-component]')];
+            const visible=()=>buttons.filter(b=>!b.hidden&&getComputedStyle(b).display!=='none').map(b=>b.dataset.liveComponent);
+            const filter=value=>{search.value=value;search.dispatchEvent(new Event('input',{bubbles:true}));return visible();};
+            const all=visible().length===13;
+            const keyword=filter('FAQ  questions').join(',')==='accordion';
+            const byName=filter('MEMBER LINKS').join(',')==='member_links';
+            const none=filter('no-such-component').length===0&&result.textContent.includes('No matching');
+            q('[data-live-component="callout"]').click();
+            const noMutation=field.value===original;
+            clear.click();
+            const cleared=visible().length===13&&clear.disabled&&search.value===''&&document.activeElement===search;
+            filter('notice');q('[data-live-component="callout"]').click();
+            const inserted=field.value!==original;
+            q('[data-live-undo]').click();clear.click();
+            const restored=field.value===original;
+            q('[data-live-workspace-tab="layers"]').click();
+            return {setup:true,all,keyword,byName,none,noMutation,cleared,inserted,restored};
+        })()`);
+        check(Object.values(componentSearchFacts).every(Boolean),
+            'Component palette search supports labels, keywords, empty state, focus, safe filtering and insertion '+JSON.stringify(componentSearchFacts));
         const layerActions=await evaluate(`(()=>{
             const q=key=>[...document.querySelectorAll('[data-live-layer-key]')].find(button=>button.dataset.liveLayerKey===key);
             const field=document.querySelector('[data-live-layout-json]');
