@@ -1281,6 +1281,37 @@ try {
             check(contextFacts.setup&&contextFacts.themeContext&&contextFacts.changed&&contextFacts.undid&&contextFacts.redid
                 &&contextFacts.themeRestored&&contextFacts.layoutContext&&contextFacts.layoutRestored,
                 device+' toolbar history follows selected artwork or layout without crossing draft boundaries '+JSON.stringify(contextFacts));
+            const chronologicalFacts=await evaluate(`(()=>{
+                const q=s=>document.querySelector(s),layout=q('[data-live-layout-json]'),theme=q('[data-live-theme-customization]');
+                const toggle=q('[data-live-chronological-history]'),undo=q('[data-live-undo]'),redo=q('[data-live-redo]');
+                const background=q('[data-theme-role="section_backgrounds"][data-canvas-slot-index]');
+                if(!layout||!theme||!toggle||!undo||!redo||!background)return {setup:false};
+                const originalLayout=layout.value,originalTheme=theme.value;
+                background.click();
+                const inspector=q('[data-live-theme-inspector]');
+                const unlock=[...inspector.querySelectorAll('button')].find(button=>button.textContent==='Unlock layer');
+                unlock?.click();const beforeTheme=theme.value;
+                const position=[...inspector.querySelectorAll('label')].find(label=>label.firstChild?.textContent==='Horizontal position (%)')?.querySelector('input');
+                if(!position||position.disabled)return {setup:false};
+                position.value=String(Number(position.value)===200?199:Number(position.value)+1);
+                position.dispatchEvent(new Event('change',{bubbles:true}));const changedTheme=theme.value;
+                q('[data-live-add-columns="1"]').click();const changedLayout=layout.value;
+                background.click();toggle.checked=true;toggle.dispatchEvent(new Event('change',{bubbles:true}));
+                const nextLayout=undo.dataset.liveHistoryContext==='layout'&&!undo.disabled;
+                undo.click();const layoutFirst=layout.value===originalLayout&&theme.value===changedTheme&&undo.dataset.liveHistoryContext==='theme';
+                undo.click();const themeSecond=theme.value===beforeTheme&&layout.value===originalLayout&&redo.dataset.liveHistoryContext==='theme';
+                redo.click();const themeRedo=theme.value===changedTheme&&layout.value===originalLayout&&redo.dataset.liveHistoryContext==='layout';
+                redo.click();const layoutRedo=layout.value===changedLayout&&theme.value===changedTheme;
+                undo.click();undo.click();if(unlock)undo.click();
+                const restored=layout.value===originalLayout&&theme.value===originalTheme;
+                q('[data-live-add-columns="1"]').click();
+                const redoCleared=redo.disabled&&q('[data-live-theme-redo]').disabled;
+                undo.click();toggle.checked=false;toggle.dispatchEvent(new Event('change',{bubbles:true}));background.click();
+                return {setup:true,nextLayout,layoutFirst,themeSecond,themeRedo,layoutRedo,restored,redoCleared,final:layout.value===originalLayout&&theme.value===originalTheme};
+            })()`);
+            check(chronologicalFacts.setup&&chronologicalFacts.nextLayout&&chronologicalFacts.layoutFirst&&chronologicalFacts.themeSecond
+                &&chronologicalFacts.themeRedo&&chronologicalFacts.layoutRedo&&chronologicalFacts.restored&&chronologicalFacts.redoCleared&&chronologicalFacts.final,
+                device+' chronological history follows actual cross-context edit order and invalidates redo after new changes '+JSON.stringify(chronologicalFacts));
             const stackFacts=await evaluate(`(()=>{
                 const q=s=>document.querySelector(s), field=q('[data-live-theme-customization]');
                 const tree=q('[data-live-theme-unified-layer-tree]'),layout=q('[data-live-layout-json]');

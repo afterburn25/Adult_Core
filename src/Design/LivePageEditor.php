@@ -63,7 +63,7 @@ final class LivePageEditor
             .'<button type="button" data-live-device="desktop" aria-pressed="true">Desktop</button>'
             .'<button type="button" data-live-device="tablet" aria-pressed="false">Tablet</button>'
             .'<button type="button" data-live-device="phone" aria-pressed="false">Mobile</button></div>'
-            .'<div class="live-editor-history" aria-label="History for the selected editing context"><button type="button" data-live-undo data-live-history-context="layout" disabled>Undo layout</button>'
+            .'<div class="live-editor-history" aria-label="Private editing history"><button type="button" data-live-undo data-live-history-context="layout" disabled>Undo layout</button>'
             .'<button type="button" data-live-redo data-live-history-context="layout" disabled>Redo layout</button></div>'
             .'<div class="live-editor-actions"><button type="button" data-live-preview aria-pressed="false">Preview</button>'
             .'<button type="submit" form="live-editor-save" class="live-editor-save">Save draft</button>'
@@ -75,6 +75,8 @@ final class LivePageEditor
             .'<div class="live-editor-panel-footer"><strong>Private visual draft</strong>'
             .'<span>'.Layout::escape($scopeNotice).'</span>'
             .'<label class="live-editor-autosave-option"><input type="checkbox" data-live-autosave> Automatically save private layout changes</label>'
+            .($themeForm!==''?'<label class="live-editor-autosave-option"><input type="checkbox" data-live-chronological-history> Undo and redo latest changes across layout and artwork</label>'
+                .'<p>History is local to this editor session. New changes clear redo in both contexts; saves and publication remain separate.</p>':'')
             .'<p data-live-autosave-notice role="status" hidden></p>'
             .'<button type="button" data-live-recovery-show hidden>Show unsaved recovery copy</button>'
             .'<div data-live-recovery-panel hidden><label>Private recovery JSON (copy before reloading)<textarea data-live-recovery-json readonly rows="5"></textarea></label>'

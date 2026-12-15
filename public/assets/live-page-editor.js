@@ -31,7 +31,13 @@
   const mobileEditor = window.matchMedia('(max-width: 760px)');
   const encoder = new TextEncoder();
   const undo = [], redo = [];
-  let historyContext = 'layout';
+  let historyContext = 'layout', historyOrder = 0;
+  const chronologicalHistory = editor.querySelector('[data-live-chronological-history]');
+  const themeOrders = { undo: 0, redo: 0 };
+  const nextHistoryOrder = () => ++historyOrder;
+  window.addEventListener('adultcore-live-history-order', event => {
+    if (event.detail && typeof event.detail === 'object') event.detail.order = nextHistoryOrder();
+  });
   let selected = null, dirty = false, drag = null, directSnapshot = null;
 
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -336,25 +342,34 @@
   function themeHistoryButton(direction) {
     return editor.querySelector(direction === 'undo' ? '[data-live-theme-undo]' : '[data-live-theme-redo]');
   }
+  function historyTarget(direction) {
+    if (!chronologicalHistory?.checked) return historyContext;
+    const stack = direction === 'undo' ? undo : redo;
+    const theme = themeHistoryButton(direction);
+    const themeOrder = theme && !theme.disabled ? themeOrders[direction] : 0;
+    return themeOrder > (stack.at(-1)?.order ?? 0) ? 'theme' : 'layout';
+  }
   function updateHistory() {
-    const theme = historyContext === 'theme';
     for (const [direction, control, stack] of [['undo', undoButton, undo], ['redo', redoButton, redo]]) {
+      const context = historyTarget(direction), theme = context === 'theme';
       const target = theme ? themeHistoryButton(direction) : null;
       const label = (direction === 'undo' ? 'Undo' : 'Redo') + (theme ? ' artwork' : ' layout');
       control.textContent = label;
       control.setAttribute('aria-label', label);
-      control.dataset.liveHistoryContext = historyContext;
+      control.dataset.liveHistoryContext = context;
       control.disabled = theme ? !target || target.disabled : stack.length === 0;
     }
   }
+  chronologicalHistory?.addEventListener('change', updateHistory);
   function setHistoryContext(context) {
     historyContext = context; updateHistory();
   }
   function remember(value = snapshot()) {
     historyContext = 'layout';
-    if (undo[undo.length - 1] !== value) undo.push(value);
+    undo.push({ snapshot: value, order: nextHistoryOrder() });
     if (undo.length > 80) undo.shift();
     redo.length = 0;
+    window.dispatchEvent(new CustomEvent('adultcore-live-clear-theme-redo'));
     updateHistory();
   }
   function sync(message = 'Unsaved private changes.') {
@@ -1263,12 +1278,16 @@
     });
   });
   undoButton.addEventListener('click', () => {
-    if (historyContext === 'theme') { const target = themeHistoryButton('undo'); if (target && !target.disabled) target.click(); return; }
-    if (!undo.length) return; redo.push(snapshot()); documentState = JSON.parse(undo.pop()); selected = null; sync('Undid the last private change.'); updateHistory(); render();
+    if (historyTarget('undo') === 'theme') { const target = themeHistoryButton('undo'); if (target && !target.disabled) target.click(); return; }
+    if (!undo.length) return;
+    redo.push({ snapshot: snapshot(), order: nextHistoryOrder() });
+    documentState = JSON.parse(undo.pop().snapshot); selected = null; sync('Undid the last private layout change.'); updateHistory(); render();
   });
   redoButton.addEventListener('click', () => {
-    if (historyContext === 'theme') { const target = themeHistoryButton('redo'); if (target && !target.disabled) target.click(); return; }
-    if (!redo.length) return; undo.push(snapshot()); documentState = JSON.parse(redo.pop()); selected = null; sync('Redid the private change.'); updateHistory(); render();
+    if (historyTarget('redo') === 'theme') { const target = themeHistoryButton('redo'); if (target && !target.disabled) target.click(); return; }
+    if (!redo.length) return;
+    undo.push({ snapshot: snapshot(), order: nextHistoryOrder() });
+    documentState = JSON.parse(redo.pop().snapshot); selected = null; sync('Redid the private layout change.'); updateHistory(); render();
   });
   editor.querySelectorAll('[data-live-device]').forEach(item => item.addEventListener('click', () => {
     const device = item.dataset.liveDevice; document.body.dataset.liveDevice = device;
@@ -1293,7 +1312,12 @@
     }
   });
   window.addEventListener('resize', syncToolbarHeight);
-  window.addEventListener('adultcore-live-theme-history-updated', updateHistory);
+  window.addEventListener('adultcore-live-theme-history-updated', event => {
+    themeOrders.undo = Number.isSafeInteger(event.detail?.undo) ? event.detail.undo : 0;
+    themeOrders.redo = Number.isSafeInteger(event.detail?.redo) ? event.detail.redo : 0;
+    updateHistory();
+  });
+  window.addEventListener('adultcore-live-clear-layout-redo', () => { redo.length = 0; updateHistory(); });
   window.addEventListener('adultcore-live-theme-select', () => {
     setHistoryContext('theme');
     selected = null;
