@@ -1177,6 +1177,12 @@
       selected = { kind: 'row', row: documentState.rows.length - 1 };
     }, 'Reusable section inserted as an independent private copy.');
   }));
+  editor.querySelectorAll('.live-editor-page-details-form').forEach(form => form.addEventListener('submit', event => {
+    const themeSave = editor.querySelector('[data-live-theme-save]');
+    if (autosaving || autoStopped || externalFormsStale || submitting || snapshot() !== savedSnapshot || (themeSave && !themeSave.disabled)) {
+      event.preventDefault(); announce('Save or reload private layout and artwork changes before managing pages.');
+    }
+  }));
   editor.querySelectorAll('.live-editor-history-form').forEach(form => form.addEventListener('submit', event => {
     if (autosaving || autoStopped || externalFormsStale || snapshot() !== savedSnapshot) {
       event.preventDefault();

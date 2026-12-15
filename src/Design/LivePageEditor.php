@@ -206,6 +206,7 @@ final class LivePageEditor
             .'<label>URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required placeholder="new-page"></label>'
             .'<label>Page copy (optional)<textarea name="body" maxlength="30000" rows="3"></textarea></label>'
             .'<p>New pages are unpublished and hidden from navigation.</p><button type="submit">Create and edit draft</button></form></details>'
+            .self::pageDetailsForms($workspace['page_details']??null,$csrf)
             .$seoPanel.'<ul class="live-editor-page-list">'.$pageItems.'</ul><a class="live-editor-workspace-link" href="/admin/pages">Manage all pages</a></section>';
 
         $componentTypes=[
@@ -309,6 +310,31 @@ final class LivePageEditor
                 :'')
             .'</section>';
         return $tabMarkup.$pagesPanel.$componentsPanel.$sectionsPanel.$layersPanel.$imagesPanel.$themesPanel.$templatesPanel.$stylesPanel;
+    }
+
+    private static function pageDetailsForms(?array $page,string $csrf):string
+    {
+        if ($page===null) return '';
+        $id=(int)($page['id']??0);$revision=(int)($page['revision']??0);
+        $slug=(string)($page['slug']??'');$title=(string)($page['title']??'');
+        $status=(string)($page['status']??'');
+        if ($id<1||$revision<1||preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$slug)!==1
+            ||!in_array($status,['draft','published'],true)) return '';
+        $common='<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
+            .'<input type="hidden" name="revision" value="'.$revision.'">';
+        $html='<details data-live-page-details><summary>Current page settings</summary>';
+        if ($status==='draft'&&$slug!=='home') {
+            $html.='<form method="post" action="/admin/page?id='.$id.'" class="live-editor-page-details-form">'.$common
+                .'<input type="hidden" name="action" value="rename_live_draft">'
+                .'<label>Draft title<input name="title" maxlength="190" required value="'.Layout::escape($title).'"></label>'
+                .'<label>Draft URL slug<input name="slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required value="'.Layout::escape($slug).'"></label>'
+                .'<button type="submit">Rename private draft</button></form>';
+        }
+        return $html.'<form method="post" action="/admin/page?id='.$id.'" class="live-editor-page-details-form">'.$common
+            .'<input type="hidden" name="action" value="duplicate_live_draft">'
+            .'<label>New page URL slug<input name="new_slug" maxlength="80" pattern="[a-z0-9][a-z0-9\\-]{0,79}" required></label>'
+            .'<p>Copy the saved page title and text only. Layout, media, SEO, navigation and publication are not copied. The new page is private.</p>'
+            .'<button type="submit">Duplicate page text as draft</button></form></details>';
     }
 
     private static function libraryForms(array $layout,array $workspace,string $csrf,string $kind):string
