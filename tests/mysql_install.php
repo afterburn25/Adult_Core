@@ -1376,6 +1376,45 @@ try {
     ThemeCustomizationSchema::migrate($pdo);
     ThemeCustomizationSchema::migrate($pdo);
     ThemeCustomizationSchema::verifyForward($pdo);
+    // Exercise the retirement preflight against the complete installed design
+    // schema, not against a simplified replacement set of tables.
+    $preflight=new \AdultCore\Design\DesignImageRetirementPreflight($pdo);
+    $usedReport=$preflight->inspect($assetId);
+    if ($usedReport['status']!=='referenced'||!$usedReport['complete']
+        ||$usedReport['counts']['hero']!==1||$pdo->inTransaction()) {
+        throw new RuntimeException('Retirement preflight failed to preserve a legacy hero reference.');
+    }
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',120,0,UTC_TIMESTAMP())")
+        ->execute([bin2hex(random_bytes(20)).'.png']);
+    $unusedAsset=(int)$pdo->lastInsertId();
+    $unusedBefore=(new DesignRepository($pdo))->asset($unusedAsset);
+    $unusedReport=$preflight->inspect($unusedAsset);
+    if ($unusedReport['status']!=='no_saved_references_observed'||!$unusedReport['complete']
+        ||array_sum($unusedReport['counts'])!==0||$pdo->inTransaction()
+        ||(new DesignRepository($pdo))->asset($unusedAsset)!==$unusedBefore) {
+        throw new RuntimeException('Unused image preflight did not return a complete non-mutating observation.');
+    }
+    // The earlier result is not a ticket: a subsequent committed writer can
+    // select the asset, and the next fresh check must observe that reference.
+    $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$unusedAsset]);
+    try {
+        $changedReport=$preflight->inspect($unusedAsset);
+        if ($changedReport['status']!=='referenced'||$changedReport['counts']['hero']!==1) {
+            throw new RuntimeException('Preflight reused stale no-reference evidence.');
+        }
+    } finally {
+        $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$assetId]);
+    }
+    $pdo->beginTransaction();
+    try {
+        $refused=false;
+        try {$preflight->inspect($unusedAsset);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'idle');}
+        if (!$refused||!$pdo->inTransaction()) throw new RuntimeException('Preflight accepted or altered a caller transaction.');
+    } finally {$pdo->rollBack();}
+    $refused=false;
+    try {$preflight->inspect(9007199254740991);} catch (RuntimeException $e) {$refused=true;}
+    if (!$refused||$pdo->inTransaction()) throw new RuntimeException('Unknown image preflight did not fail closed.');
+    $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$unusedAsset]);
     $themeMutex=ThemeCustomizationMutex::acquire($pdo,'shared-theme');
     try {
         try {
