@@ -2289,6 +2289,24 @@ try {
         })()`);
         check(pageFacts.ok&&pageFacts.privateCache&&pageFacts.present&&pageFacts.olderOnly&&pageFacts.rejects&&pageFacts.draftUnchanged,
             'Authenticated image pagination uses bounded metadata, strict descending cursors, private cache and read-only access '+JSON.stringify(pageFacts));
+        const usageFacts=await evaluate(`(async()=>{
+            const q=s=>document.querySelector(s),id=Number(${JSON.stringify(uploaded.id)}),endpoint='/admin/design/assets?usage=';
+            const response=await fetch(endpoint+id,{credentials:'same-origin'}),report=await response.json();
+            const invalid=await fetch(endpoint+'0',{credentials:'same-origin'});
+            const mixed=await fetch(endpoint+id+'&before=1',{credentials:'same-origin'});
+            const unknown=await fetch(endpoint+'9007199254740991',{credentials:'same-origin'});
+            const before=q('[data-live-layout-json]').value,check=q('[data-live-asset-usage-check]');
+            if(!check||check.disabled)return {setup:false};
+            check.click();
+            return {setup:true,privateCache:response.headers.get('cache-control')?.includes('no-store'),
+                exact:response.ok&&report.asset_id===id&&typeof report.complete==='boolean'
+                    &&Object.keys(report.counts).length===9&&Object.values(report.counts).every(n=>n===0),
+                rejects:invalid.status===400&&mixed.status===400&&unknown.status===404,
+                unchanged:q('[data-live-layout-json]').value===before};
+        })()`);
+        check(Object.values(usageFacts).every(Boolean),'Read-only image usage reports bounded metadata without modifying private layout '+JSON.stringify(usageFacts));
+        await until(async()=>await evaluate("document.querySelector('[data-live-asset-usage-status]')?.textContent.includes('advisory, not deletion clearance')"),
+            'Live image usage result did not appear');
         if(process.env.AC_BROWSER_ARTIFACT_DIR){
             mkdirSync(process.env.AC_BROWSER_ARTIFACT_DIR,{recursive:true});
             await evaluate('document.querySelector(\'[data-live-workspace-tab="components"]\')?.click()');

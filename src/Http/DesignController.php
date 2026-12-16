@@ -75,6 +75,24 @@ final class DesignController
             header('Content-Type: application/json; charset=UTF-8');
             header('Cache-Control: private, no-store, max-age=0');
             header('X-Content-Type-Options: nosniff');
+            if (array_key_exists('usage',$_GET)) {
+                $raw=$_GET['usage'];
+                $id=is_string($raw)&&preg_match('/^[1-9][0-9]{0,18}$/D',$raw)===1
+                    ?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
+                if (!is_int($id)||array_key_exists('before',$_GET)) {
+                    http_response_code(400);echo '{"error":"Invalid image usage request."}';return;
+                }
+                try {
+                    $pdo=Connection::open($this->root);
+                    if ((new DesignRepository($pdo))->asset($id)===null) {
+                        http_response_code(404);echo '{"error":"Design image not found."}';return;
+                    }
+                    echo json_encode((new \AdultCore\Design\DesignImageUsage($pdo))->inspect($id),JSON_THROW_ON_ERROR);
+                } catch (Throwable) {
+                    http_response_code(503);echo '{"error":"Image usage unavailable."}';
+                }
+                return;
+            }
             $before=null;
             if (array_key_exists('before',$_GET)) {
                 $raw=$_GET['before'];
