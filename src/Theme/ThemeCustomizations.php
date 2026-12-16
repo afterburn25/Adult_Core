@@ -59,9 +59,8 @@ final class ThemeCustomizations
     {
         if ($expectedRevision<0||$expectedRevision>=4294967295) throw new RuntimeException('Invalid theme customization revision.');
         $customization=ThemeCustomization::decode($value,$themeId,$blueprint);
-        $this->assertDesignAssets($customization,false);
         $json=ThemeCustomization::encode($customization);$next=$expectedRevision+1;$now=gmdate('Y-m-d H:i:s');
-        $this->atomic(function () use ($themeId,$json,$expectedRevision,$next,$now):void {
+        $this->atomic(function () use ($themeId,$json,$expectedRevision,$next,$now,$customization):void {
             if ($expectedRevision===0) {
                 try {
                     $q=$this->pdo->prepare('INSERT INTO ac_theme_customizations(theme_id,revision,draft_json,published_revision,published_json,updated_at) VALUES (?,?,?,NULL,NULL,?)');
@@ -75,6 +74,7 @@ final class ThemeCustomizations
                 $q->execute([$json,$now,$themeId,$expectedRevision]);
             }
             if ($q->rowCount()!==1) throw new RuntimeException('Theme customization changed in another session. Reload before saving.');
+            $this->assertDesignAssets($customization,false);
             $q=$this->pdo->prepare('INSERT INTO ac_theme_customization_history(theme_id,revision,customization_json,saved_at) VALUES (?,?,?,?)');
             $q->execute([$themeId,$next,$json,$now]);
             $q=$this->pdo->prepare('DELETE FROM ac_theme_customization_history WHERE theme_id=? AND revision<=?');
@@ -172,11 +172,7 @@ final class ThemeCustomizations
     /** @param array<string,mixed> $customization */
     private function assertDesignAssets(array $customization,bool $public):void
     {
-        foreach (ThemeCustomization::designAssetIds($customization) as $id) {
-            $q=$this->pdo->prepare('SELECT public_ok FROM ac_design_assets WHERE id=?');$q->execute([$id]);$value=$q->fetchColumn();
-            if ($value===false) throw new RuntimeException('Choose an existing local design image.');
-            if ($public&&(int)$value!==1) throw new RuntimeException('A theme customization image is not approved for public decorative use.');
-        }
+        \AdultCore\Design\DesignImageReferenceLocks::require($this->pdo,ThemeCustomization::designAssetIds($customization),$public);
     }
 
     private function forUpdate():string

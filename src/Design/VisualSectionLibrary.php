@@ -84,10 +84,7 @@ final class VisualSectionLibrary
     private function insertLocked(string $name,array $row): int
     {
         $row=self::validateSection($row);
-        $assets=new DesignRepository($this->pdo);
-        foreach (VisualLayoutPublication::imageIds(['version'=>1,'rows'=>[$row]]) as $id) {
-            if ($assets->asset($id)===null) throw new RuntimeException('Section refers to a missing design image.');
-        }
+        DesignImageReferenceLocks::require($this->pdo,VisualLayoutPublication::imageIds(['version'=>1,'rows'=>[$row]]));
         if ((int)$this->pdo->query('SELECT COUNT(*) FROM ac_visual_sections')->fetchColumn()>=self::MAX_SECTIONS) {
             throw new RuntimeException('Section library is full. Remove a saved section first.');
         }
