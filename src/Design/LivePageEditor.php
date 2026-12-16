@@ -295,6 +295,8 @@ final class LivePageEditor
             .'<button type="button" data-live-media-older disabled>Older images</button>'
             .'<p data-live-media-page-status role="status" aria-live="polite"></p></div>'
             .'<img class="live-editor-media-preview" data-live-asset-preview alt="Selected private Design Image preview" hidden>'
+            .'<button type="button" data-live-asset-usage-check disabled>Check saved image usage</button>'
+            .'<p data-live-asset-usage-status role="status" aria-live="polite">Select an image to check retained references. This check cannot authorize deletion.</p>'
             .'<form method="post" action="/admin/design/upload?live=1" enctype="multipart/form-data" data-live-image-upload hidden>'
             .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'
             .'<label class="live-editor-asset-picker">Upload decorative image<input type="file" name="design_image" accept="image/png,image/webp,image/jpeg" required></label>'

@@ -210,6 +210,17 @@ $layout=['version'=>1,'rows'=>[['columns'=>[
     ['width'=>5,'elements'=>[['type'=>'image','asset_id'=>42,'width'=>80,'alt'=>'Sample'],['type'=>'spacer','height'=>20]]],
 ],'gap'=>16]]];
 $layoutClass=\AdultCore\Design\VisualLayout::class;
+$usageTheme=['schema'=>\AdultCore\Theme\ThemeCustomization::SCHEMA,'theme_id'=>'retired-theme','slots'=>[
+    'backgrounds'=>[['source'=>['kind'=>'design','asset_id'=>42]],['source'=>['kind'=>'package','asset'=>'example.webp']]],
+    'cutouts'=>[['source'=>['kind'=>'none']],['source'=>['kind'=>'design','asset_id'=>42]],['source'=>['kind'=>'design','asset_id'=>99]]],
+]];
+designCheck(\AdultCore\Design\DesignImageUsage::retainedThemeIds(json_encode($usageTheme,JSON_THROW_ON_ERROR),'retired-theme')===[42,99],
+    'Advisory theme usage includes retained local IDs without an installed package');
+$usageTheme['slots']['cutouts'][1]['source']['asset_id']='42';
+$usageRejected=false;
+try {\AdultCore\Design\DesignImageUsage::retainedThemeIds(json_encode($usageTheme,JSON_THROW_ON_ERROR),'retired-theme');}
+catch (RuntimeException) {$usageRejected=true;}
+designCheck($usageRejected,'Corrupt retained theme reference cannot produce a complete negative usage scan');
 designCheck($layoutClass::decode(json_encode($layout,JSON_THROW_ON_ERROR))===$layout,'Structured layout round trip');
 designCheck($layoutClass::validate($layoutClass::empty())===['version'=>1,'rows'=>[]],'Empty layout accepted');
 $badLayouts=[];
@@ -941,6 +952,8 @@ designCheck(substr_count($liveWorkspace,'data-live-workspace-tab=')===8
 designCheck(str_contains($liveWorkspace,'data-live-asset-search')
     &&str_contains($liveWorkspace,'data-live-asset-format')
     &&str_contains($liveWorkspace,'data-live-asset-results role="status"')
+    &&str_contains($liveWorkspace,'data-live-asset-usage-check disabled')
+    &&str_contains($liveEditorJs,"/admin/design/assets?usage=")
     &&str_contains($liveWorkspace,'data-live-asset-preview alt="Selected private Design Image preview" hidden')
     &&str_contains($liveWorkspace,'value="101" data-live-asset-mime="image/png" data-live-asset-public="no"')
     &&str_contains($liveWorkspace,'value="102" data-live-asset-mime="image/jpeg" data-live-asset-public="yes"')

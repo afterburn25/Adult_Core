@@ -187,8 +187,47 @@
       older.disabled = loadingPage || uploading || !safeId(nextBefore);
       pageStatus.textContent = message || ('Page ' + (previousPages.length + 1) + ' · Search applies to this page.');
     };
+    const usageCheck = editor.querySelector('[data-live-asset-usage-check]');
+    const usageStatus = editor.querySelector('[data-live-asset-usage-status]');
+    const usageLabels = {hero:'Homepage cutout',layout_drafts:'Layout drafts',layout_publications:'Published layout snapshots',
+      layout_history:'Layout history',templates:'Page templates',sections:'Saved sections',theme_drafts:'Theme drafts',
+      theme_publications:'Published theme snapshots',theme_history:'Theme history'};
+    let usageGeneration = 0, usageSelection = null;
+    const resetUsage = id => {
+      if (id === usageSelection) return;
+      usageSelection = id; usageGeneration++;
+      if (usageCheck) usageCheck.disabled = !id;
+      if (usageStatus) usageStatus.textContent = id
+        ? 'Check saved references for Image #' + id + '. Unsaved changes and other sessions are not included.'
+        : 'Select an image to check retained references. This check cannot authorize deletion.';
+    };
+    usageCheck?.addEventListener('click', async () => {
+      const id = selectedAsset();
+      if (!id || !usageStatus || !knownOption(String(id))) return;
+      const generation = ++usageGeneration;
+      usageCheck.disabled = true; usageStatus.textContent = 'Checking saved image usage…';
+      try {
+        const response = await fetch('/admin/design/assets?usage=' + id, {credentials:'same-origin',redirect:'error',cache:'no-store'});
+        if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw Error('Usage unavailable');
+        const report = await response.json();
+        const keys = Object.keys(usageLabels);
+        if (report.asset_id !== id || typeof report.complete !== 'boolean' || !report.counts
+          || Object.keys(report.counts).length !== keys.length
+          || !keys.every(key => Number.isSafeInteger(report.counts[key]) && report.counts[key] >= 0)) throw Error('Invalid usage report');
+        if (generation !== usageGeneration || selectedAsset() !== id) return;
+        const used = keys.filter(key => report.counts[key] > 0).map(key => usageLabels[key] + ': ' + report.counts[key]);
+        usageStatus.textContent = (report.complete ? '' : 'Partial scan — some references could not be checked. ')
+          + (used.length ? used.join(' · ') : 'No saved references found in scanned records.')
+          + ' This is advisory, not deletion clearance.';
+      } catch (_) {
+        if (generation === usageGeneration) usageStatus.textContent = 'Usage could not be checked. Do not assume this image is unused.';
+      } finally {
+        if (generation === usageGeneration) usageCheck.disabled = !selectedAsset();
+      }
+    });
     const updatePreview = () => {
       const id = selectedAsset();
+      resetUsage(id && knownOption(String(id)) ? id : null);
       if (!id || !knownOption(String(id))) {
         preview.hidden = true;
         preview.removeAttribute('src');
