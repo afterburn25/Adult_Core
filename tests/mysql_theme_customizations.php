@@ -91,6 +91,22 @@ try {
     $check($usage['complete']===false&&$usage['counts']['theme_drafts']===1
         &&$usage['counts']['theme_publications']===1&&$usage['counts']['theme_history']===3,
         'inventory counts retained theme references even when other reference tables are missing');
+    $preflight=new \AdultCore\Design\DesignImageRetirementPreflight($pdo);
+    $partialReport=$preflight->inspect($asset);
+    $check($partialReport['status']==='incomplete'&&!$partialReport['complete']
+        &&$partialReport['counts']['theme_history']===3&&!$pdo->inTransaction(),
+        'retirement preflight refuses incomplete reference coverage and releases its own transaction');
+    $preflightContender=new \AdultCore\Design\DesignImageRetirementPreflight($contender);
+    $pdo->beginTransaction();
+    \AdultCore\Design\DesignImageReferenceLocks::require($pdo,[$asset]);
+    try {
+        $blocked=false;
+        try {$preflightContender->inspect($asset);} catch (PDOException $e) {$blocked=(int)($e->errorInfo[1]??0)===1205;}
+        $check($blocked&&!$contender->inTransaction()&&$pdo->inTransaction(),
+            'preflight contends on the same asset row and rolls back its failed transaction');
+    } finally {$pdo->rollBack();}
+    $check($preflightContender->inspect($asset)['status']==='incomplete'&&!$contender->inTransaction(),
+        'preflight can recheck on a fresh transaction after contention clears');
     // Simulate a damaged legacy reference authority without altering schema.
     // The inventory must preserve known theme counts and report partial status.
     $pdo->exec('RENAME TABLE ac_design_settings TO ac_design_settings_usage_test');
