@@ -1363,6 +1363,34 @@ try {
             check(handleEvidence.count===2&&handleEvidence.within
                 &&(!(liveTheme.unlocked||device==='mobile')||handleEvidence.visible===0),
                 device+' installed artwork handles remain outside editor chrome and hidden when locked or obstructed '+JSON.stringify(handleEvidence));
+            if(device==='desktop'){
+                const alignment=await evaluate(`(()=>{
+                    const q=s=>document.querySelector(s),field=q('[data-live-theme-customization]'),layout=q('[data-live-layout-json]');
+                    const ref=q('[data-theme-role="section_backgrounds"][data-canvas-slot-index]'),inspector=q('[data-live-theme-inspector]');
+                    if(!ref||!field||!layout||!inspector)return {setup:false};
+                    const original=field.value,layoutBefore=layout.value;
+                    ref.click();const unlock=[...inspector.querySelectorAll('button')].find(b=>b.textContent==='Unlock layer');unlock?.click();
+                    const handle=q('.live-theme-move-handle'),stage=ref.closest('.theme-v2-section-art,.theme-public-scene,.site-main');
+                    if(!handle||!stage)return {setup:false};
+                    const before=field.value,rect=stage.getBoundingClientRect(),x=parseFloat(ref.style.left),y=parseFloat(ref.style.top);
+                    const pos=handle.getBoundingClientRect(),startX=pos.left+pos.width/2,startY=pos.top+pos.height/2;
+                    const fire=(target,type,px,py,altKey=false)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:74,button:0,buttons:type==='pointerup'?0:1,clientX:px,clientY:py,altKey}));
+                    const dx=(26-x)*rect.width/100,dy=(49-y)*rect.height/100;
+                    fire(handle,'pointerdown',startX,startY);fire(document,'pointermove',startX+dx,startY+dy);
+                    const snapped=parseFloat(ref.style.left)===25&&parseFloat(ref.style.top)===50&&!!q('.live-theme-alignment-guide.is-x')&&!!q('.live-theme-alignment-guide.is-y');
+                    const feedback=q('.live-theme-alignment-feedback')?.textContent==='X 25% · Y 50%';
+                    fire(document,'pointerup',startX+dx,startY+dy);
+                    const cleanup=!q('.live-theme-alignment-guide')&&!q('.live-theme-alignment-feedback');
+                    q('[data-live-theme-undo]').click();const undo=field.value===before;
+                    fire(handle,'pointerdown',startX,startY);fire(document,'pointermove',startX+dx,startY+dy,true);
+                    const exact=parseFloat(ref.style.left)===26&&parseFloat(ref.style.top)===49&&!q('.live-theme-alignment-guide');
+                    fire(document,'pointercancel',startX+dx,startY+dy,true);
+                    const cancel=field.value===before&&!q('.live-theme-alignment-feedback');
+                    if(unlock)q('[data-live-theme-undo]').click();
+                    return {setup:true,snapped,feedback,cleanup,undo,exact,cancel,restored:field.value===original,layoutUnchanged:layout.value===layoutBefore};
+                })()`);
+                check(Object.values(alignment).every(Boolean),'Live artwork snaps to bounded anchors, supports Alt bypass and cancels cleanly '+JSON.stringify(alignment));
+            }
             if(device==='mobile')check(await evaluate(`(()=>{
                 return document.body.classList.contains('live-editor-mobile-inspector')
                     &&!document.body.classList.contains('live-editor-mobile-layers')
