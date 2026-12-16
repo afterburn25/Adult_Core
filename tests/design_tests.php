@@ -221,6 +221,28 @@ $usageRejected=false;
 try {\AdultCore\Design\DesignImageUsage::retainedThemeIds(json_encode($usageTheme,JSON_THROW_ON_ERROR),'retired-theme');}
 catch (RuntimeException) {$usageRejected=true;}
 designCheck($usageRejected,'Corrupt retained theme reference cannot produce a complete negative usage scan');
+$usageTheme['slots']['cutouts'][1]['source']['asset_id']=42;
+foreach ([
+    ['kind'=>'none','asset_id'=>42],
+    ['kind'=>'package','asset'=>'example.webp','asset_id'=>42],
+    ['kind'=>'package'],
+    ['kind'=>'package','asset'=>''],
+    ['kind'=>'design','asset_id'=>42,'asset'=>'example.webp'],
+] as $invalidSource) {
+    $invalidUsage=$usageTheme;
+    $invalidUsage['slots']['cutouts'][1]['source']=$invalidSource;
+    $usageRejected=false;
+    try {\AdultCore\Design\DesignImageUsage::retainedThemeIds(json_encode($invalidUsage,JSON_THROW_ON_ERROR),'retired-theme');}
+    catch (RuntimeException) {$usageRejected=true;}
+    designCheck($usageRejected,'Contradictory retained theme source fields fail closed');
+}
+$invalidUsage=$usageTheme;$invalidUsage['asset_id']=42;$usageRejected=false;
+try {\AdultCore\Design\DesignImageUsage::retainedThemeIds(json_encode($invalidUsage,JSON_THROW_ON_ERROR),'retired-theme');}
+catch (RuntimeException) {$usageRejected=true;}
+designCheck($usageRejected,'Unexpected theme inventory root fields fail closed');
+designCheck(\AdultCore\Design\DesignImageUsage::retainedThemeIds(
+    json_encode(\AdultCore\Theme\ThemeCustomization::empty('retired-theme'),JSON_THROW_ON_ERROR),'retired-theme')===[],
+    'Canonical empty retained theme remains readable');
 designCheck($layoutClass::decode(json_encode($layout,JSON_THROW_ON_ERROR))===$layout,'Structured layout round trip');
 designCheck($layoutClass::validate($layoutClass::empty())===['version'=>1,'rows'=>[]],'Empty layout accepted');
 $badLayouts=[];

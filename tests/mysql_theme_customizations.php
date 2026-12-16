@@ -87,6 +87,21 @@ try {
     $held->release();
     $check($repo->restore('neon-nights',2,1,$blueprint)===3&&count($repo->history('neon-nights'))===3,
         'history restore creates a new private revision');
+    $usage=(new \AdultCore\Design\DesignImageUsage($pdo))->inspect($asset);
+    $check($usage['complete']===false&&$usage['counts']['theme_drafts']===1
+        &&$usage['counts']['theme_publications']===1&&$usage['counts']['theme_history']===3,
+        'inventory counts retained theme references even when other reference tables are missing');
+    // Simulate a damaged legacy reference authority without altering schema.
+    // The inventory must preserve known theme counts and report partial status.
+    $pdo->exec('RENAME TABLE ac_design_settings TO ac_design_settings_usage_test');
+    try {
+        $partial=(new \AdultCore\Design\DesignImageUsage($pdo))->inspect($asset);
+        $check($partial['complete']===false&&$partial['counts']['theme_drafts']===1
+            &&$partial['counts']['theme_publications']===1&&$partial['counts']['theme_history']===3,
+            'missing legacy hero table yields partial inventory, not a complete negative or exception');
+    } finally {
+        $pdo->exec('RENAME TABLE ac_design_settings_usage_test TO ac_design_settings');
+    }
     try {$repo->save('neon-nights',$customization,2,$blueprint);throw new RuntimeException('stale write accepted');}
     catch (RuntimeException $e) {$check($e->getMessage()!=='stale write accepted','stale revision fails closed');}
     $packageRoot=sys_get_temp_dir().'/ac-mysql-theme-recovery-'.bin2hex(random_bytes(8));

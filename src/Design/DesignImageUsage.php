@@ -29,8 +29,16 @@ final class DesignImageUsage
             'templates'=>0,'sections'=>0,'theme_drafts'=>0,'theme_publications'=>0,'theme_history'=>0];
         $complete=true;
         $bytes=0;
-        $q=$this->pdo->prepare('SELECT COUNT(*) FROM ac_design_settings WHERE hero_asset_id=?');
-        $q->execute([$id]);$counts['hero']=(int)$q->fetchColumn();
+        try {
+            $q=$this->pdo->prepare('SELECT COUNT(*) FROM ac_design_settings WHERE hero_asset_id=?');
+            $q->execute([$id]);
+            $count=$q->fetchColumn();
+            if ($count===false) {$complete=false;} else {$counts['hero']=(int)$count;}
+            $q->closeCursor();
+        } catch (Throwable) {
+            // A missing legacy reference authority is also an incomplete inventory.
+            $complete=false;
+        }
         // Fixed internal identifiers; never interpolate a requested column or table.
         // Retired themes and unpublished pages still retain meaningful references.
         $sources=[
@@ -91,16 +99,26 @@ final class DesignImageUsage
             ||($doc['theme_id']??null)!==$themeId||!is_array($doc['slots']??null)) {
             throw new RuntimeException('Invalid theme inventory.');
         }
+        $keys=array_keys($doc);sort($keys,SORT_STRING);
+        if ($keys!==['schema','slots','theme_id']) throw new RuntimeException('Invalid theme inventory fields.');
         foreach ($doc['slots'] as $role=>$assignments) {
             if (!is_string($role)||!is_array($assignments)||!array_is_list($assignments)||count($assignments)>8) {
                 throw new RuntimeException('Invalid theme inventory.');
             }
             foreach ($assignments as $assignment) {
                 $source=is_array($assignment)?($assignment['source']??null):null;
-                if (!is_array($source)||!in_array($source['kind']??null,['design','package','none'],true)
-                    ||($source['kind']==='design'&&(!is_int($source['asset_id']??null)||$source['asset_id']<1))) {
+                if (!is_array($source)||!in_array($source['kind']??null,['design','package','none'],true)) {
                     throw new RuntimeException('Invalid theme image reference.');
                 }
+                // The source discriminator and exact keys must agree even for
+                // retired packages. A contradictory asset_id is not an unused image.
+                $keys=array_keys($source);sort($keys,SORT_STRING);
+                $valid=match ($source['kind']) {
+                    'design'=>$keys===['asset_id','kind']&&is_int($source['asset_id']??null)&&$source['asset_id']>0,
+                    'package'=>$keys===['asset','kind']&&is_string($source['asset']??null)&&$source['asset']!=='',
+                    'none'=>$keys===['kind'],
+                };
+                if (!$valid) throw new RuntimeException('Invalid theme image reference fields.');
             }
         }
         return ThemeCustomization::designAssetIds($doc);
