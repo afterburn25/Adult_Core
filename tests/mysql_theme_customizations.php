@@ -47,6 +47,18 @@ try {
     $customization['slots']['hero_cutout_primary'][0]['editor']=['label'=>'Lead creator','locked'=>true];
     $repo=new ThemeCustomizations($pdo);
     $contendingRepo=new ThemeCustomizations($contender);
+    // A row lock held by a prospective retire operation must prevent a
+    // reference from committing, including the first revision/history.
+    $contender->exec('SET SESSION innodb_lock_wait_timeout=1');
+    $pdo->beginTransaction();
+    \AdultCore\Design\DesignImageReferenceLocks::require($pdo,[$asset]);
+    $blocked=false;
+    try {$contendingRepo->save('neon-nights',$customization,0,$blueprint);}
+    catch (PDOException $e) {$blocked=(int)($e->errorInfo[1]??0)===1205;}
+    finally {$pdo->rollBack();}
+    $check($blocked&&!$contender->inTransaction(),'locked design image prevents concurrent reference commit and rolls back');
+    $check((int)$pdo->query('SELECT COUNT(*) FROM ac_theme_customizations')->fetchColumn()===0
+        &&(int)$pdo->query('SELECT COUNT(*) FROM ac_theme_customization_history')->fetchColumn()===0,'failed reference write leaves no draft or history');
     $check($repo->save('neon-nights',$customization,0,$blueprint)===1,'first private draft saves');
     $check(($repo->load('neon-nights',$blueprint)['customization']['slots']['hero_cutout_primary'][0]['editor']??null)
         ===['label'=>'Lead creator','locked'=>true],

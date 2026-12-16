@@ -55,10 +55,7 @@ final class VisualPageTemplates
         if ($layout['rows']===[]) throw new RuntimeException('A template must contain at least one row.');
         $json=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($json)>VisualLayout::MAX_BYTES) throw new RuntimeException('Template exceeds size limit.');
-        $repo=new DesignRepository($this->pdo);
-        foreach (VisualLayoutPublication::imageIds($layout) as $id) {
-            if ($repo->asset($id)===null) throw new RuntimeException('Template refers to a missing design image.');
-        }
+        $imageIds=VisualLayoutPublication::imageIds($layout);
         // Serialize insertions on the permanent homepage draft row.
         $this->pdo->beginTransaction();
         try {
@@ -66,6 +63,7 @@ final class VisualPageTemplates
             if ((int)$this->pdo->query('SELECT COUNT(*) FROM ac_visual_page_templates')->fetchColumn()>=self::MAX_TEMPLATES) {
                 throw new RuntimeException('Page template library is full.');
             }
+            DesignImageReferenceLocks::require($this->pdo,$imageIds);
             $q=$this->pdo->prepare('INSERT INTO ac_visual_page_templates(name,layout_json,created_at) VALUES (?,?,UTC_TIMESTAMP())');
             $q->execute([$name,$json]);
             $id=(int)$this->pdo->lastInsertId();

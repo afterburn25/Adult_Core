@@ -45,17 +45,15 @@ final class VisualLayoutDrafts
     {
         if ($revision<1||$revision>=4294967295) throw new RuntimeException('Invalid draft revision.');
         $layout=VisualLayout::decode($json);
-        $assets=new DesignRepository($this->pdo);
-        foreach (VisualLayoutPublication::imageIds($layout) as $id) {
-            if ($assets->asset($id)===null) throw new RuntimeException('Choose an existing local design image.');
-        }
+        $imageIds=VisualLayoutPublication::imageIds($layout);
         $canonical=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($canonical)>VisualLayout::MAX_BYTES) throw new RuntimeException('Layout is too large.');
         $history=new VisualLayoutHistory($this->pdo);
-        $history->atomic(function () use ($canonical,$revision,$history): void {
+        $history->atomic(function () use ($canonical,$revision,$history,$imageIds): void {
             $q=$this->pdo->prepare('UPDATE ac_visual_layout_drafts SET layout_json=?,revision=revision+1,updated_at=UTC_TIMESTAMP() WHERE id=1 AND revision=?');
             $q->execute([$canonical,$revision]);
             if ($q->rowCount()!==1) throw new RuntimeException('Draft changed in another session. Reload before saving.');
+            DesignImageReferenceLocks::require($this->pdo,$imageIds);
             $history->record(null,$revision+1,$canonical);
         });
     }

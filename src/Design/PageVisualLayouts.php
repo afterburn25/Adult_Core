@@ -82,11 +82,7 @@ final class PageVisualLayouts
             if (!is_array($row)||(int)$row['revision']!==$revision) throw new RuntimeException('Page layout changed in another session. Reload before publishing.');
             $layout=VisualLayout::decode((string)$row['layout_json']);
             if ($layout['rows']===[]) throw new RuntimeException('Add a row before publishing.');
-            $assets=new DesignRepository($this->pdo);
-            foreach (VisualLayoutPublication::imageIds($layout) as $id) {
-                $asset=$assets->asset($id);
-                if ($asset===null||(int)$asset['public_ok']!==1) throw new RuntimeException('A layout image is not approved for public decorative use.');
-            }
+            DesignImageReferenceLocks::require($this->pdo,VisualLayoutPublication::imageIds($layout),true);
             $q=$this->pdo->prepare('UPDATE ac_page_visual_layouts SET published_revision=?,published_json=? WHERE page_id=?');
             $q->execute([$revision,(string)$row['layout_json'],$pageId]);
             $this->pdo->commit();
@@ -138,14 +134,11 @@ final class PageVisualLayouts
         $this->page($pageId);
         if ($expectedRevision<0||$expectedRevision>=4294967295) throw new RuntimeException('Invalid page layout revision.');
         $layout=VisualLayout::decode($json);
-        $assets=new DesignRepository($this->pdo);
-        foreach (VisualLayoutPublication::imageIds($layout) as $id) {
-            if ($assets->asset($id)===null) throw new RuntimeException('Choose an existing local design image.');
-        }
+        $imageIds=VisualLayoutPublication::imageIds($layout);
         $canonical=json_encode($layout,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
         if (strlen($canonical)>VisualLayout::MAX_BYTES) throw new RuntimeException('Layout is too large.');
         $history=new VisualLayoutHistory($this->pdo);
-        $history->atomic(function () use ($pageId,$canonical,$expectedRevision,$history): void {
+        $history->atomic(function () use ($pageId,$canonical,$expectedRevision,$history,$imageIds): void {
             if ($expectedRevision===0) {
                 $q=$this->pdo->prepare("INSERT INTO ac_page_visual_layouts(page_id,revision,layout_json,updated_at)
                     SELECT id,1,?,UTC_TIMESTAMP() FROM ac_pages WHERE id=? AND slug<>'home'");
@@ -159,6 +152,7 @@ final class PageVisualLayouts
                 $q->execute([$canonical,$pageId,$expectedRevision]);
             }
             if ($q->rowCount()!==1) throw new RuntimeException('Page layout changed in another session. Reload before saving.');
+            DesignImageReferenceLocks::require($this->pdo,$imageIds);
             $history->record($pageId,$expectedRevision+1,$canonical);
         });
     }

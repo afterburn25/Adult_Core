@@ -67,12 +67,7 @@ final class VisualLayoutPublication
                 throw new RuntimeException('Draft changed in another session. Reload before publishing.');
             $layout=VisualLayout::decode((string)$row['layout_json']);
             if ($layout['rows']===[]) throw new RuntimeException('Add a row before publishing.');
-            $asset=new DesignRepository($this->pdo);
-            foreach (self::imageIds($layout) as $id) {
-                $record=$asset->asset($id);
-                if ($record===null||(int)$record['public_ok']!==1)
-                    throw new RuntimeException('A layout image is not approved for public decorative use.');
-            }
+            DesignImageReferenceLocks::require($this->pdo,self::imageIds($layout),true);
             $q=$this->pdo->prepare('UPDATE ac_visual_layout_drafts SET published_revision=?,published_json=? WHERE id=1');
             $q->execute([$expectedRevision,(string)$row['layout_json']]);
             $this->pdo->commit();
