@@ -1414,6 +1414,40 @@ try {
     $refused=false;
     try {$preflight->inspect(9007199254740991);} catch (RuntimeException $e) {$refused=true;}
     if (!$refused||$pdo->inTransaction()) throw new RuntimeException('Unknown image preflight did not fail closed.');
+    // A reference after the original 200-document limit must not disappear
+    // from a complete inventory. Use real retained template rows and clean
+    // them independently of the existing installed fixture.
+    $usageName='Usage scan fixture '.bin2hex(random_bytes(8));
+    $usageEmpty=json_encode(\AdultCore\Design\VisualLayout::empty(),JSON_THROW_ON_ERROR);
+    $usageLayout=$pageWithImage;
+    $usageLayout['rows'][0]['background_asset_id']=$unusedAsset;
+    $usageWithImage=json_encode($usageLayout,JSON_THROW_ON_ERROR);
+    $usageInsert=$pdo->prepare('INSERT INTO ac_visual_page_templates(name,layout_json,created_at) VALUES (?,?,UTC_TIMESTAMP())');
+    try {
+        $pdo->beginTransaction();
+        for ($i=0;$i<240;++$i) $usageInsert->execute([$usageName,$i===239?$usageWithImage:$usageEmpty]);
+        $pdo->commit();
+        $largeReport=$preflight->inspect($unusedAsset);
+        if (!$largeReport['complete']||$largeReport['status']!=='referenced'
+            ||$largeReport['counts']['templates']!==1||$pdo->inTransaction()) {
+            throw new RuntimeException('Paged retirement inventory missed a reference after 200 documents.');
+        }
+        $advisory=(new \AdultCore\Design\DesignImageUsage($pdo))->inspect($unusedAsset);
+        if ($advisory['counts']!==$largeReport['counts']||!$advisory['complete']||$pdo->inTransaction()) {
+            throw new RuntimeException('Advisory inventory did not own and release its consistent snapshot.');
+        }
+        $pdo->beginTransaction();
+        for ($i=0;$i<4096;++$i) $usageInsert->execute([$usageName,$usageEmpty]);
+        $pdo->commit();
+        $limitedReport=$preflight->inspect($unusedAsset);
+        if ($limitedReport['complete']||$limitedReport['status']!=='incomplete'
+            ||$limitedReport['counts']['templates']!==1||$pdo->inTransaction()) {
+            throw new RuntimeException('Inventory budget exhaustion failed to retain known counts or fail closed.');
+        }
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
+    }
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$unusedAsset]);
     $themeMutex=ThemeCustomizationMutex::acquire($pdo,'shared-theme');
     try {

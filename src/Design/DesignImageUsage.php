@@ -14,13 +14,34 @@ use Throwable;
  */
 final class DesignImageUsage
 {
-    private const MAX_DOCUMENTS=200;
+    private const MAX_DOCUMENTS=4096;
+    private const PAGE_DOCUMENTS=16;
     private const MAX_TOTAL_BYTES=8_388_608;
 
     public function __construct(private readonly PDO $pdo) {}
 
     /** @return array{asset_id:int,complete:bool,counts:array<string,int>} */
     public function inspect(int $id): array
+    {
+        // The advisory HTTP path owns a consistent snapshot across pages.
+        // The retirement preflight already owns its transaction and acquires
+        // the asset lock before this method's first consistent read.
+        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)!=='mysql'
+            ||$this->pdo->getAttribute(PDO::ATTR_ERRMODE)!==PDO::ERRMODE_EXCEPTION) {
+            throw new RuntimeException('Design Image inventory requires an installed database connection.');
+        }
+        if ($this->pdo->inTransaction()) return $this->scan($id);
+        $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $this->pdo->beginTransaction();
+        try {
+            return $this->scan($id);
+        } finally {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+        }
+    }
+
+    /** @return array{asset_id:int,complete:bool,counts:array<string,int>} */
+    private function scan(int $id): array
     {
         if ($id<1||(new DesignRepository($this->pdo))->asset($id)===null) {
             throw new RuntimeException('Design image not found.');
@@ -29,6 +50,7 @@ final class DesignImageUsage
             'templates'=>0,'sections'=>0,'theme_drafts'=>0,'theme_publications'=>0,'theme_history'=>0];
         $complete=true;
         $bytes=0;
+        $documents=0;
         try {
             $q=$this->pdo->prepare('SELECT COUNT(*) FROM ac_design_settings WHERE hero_asset_id=?');
             $q->execute([$id]);
@@ -58,25 +80,36 @@ final class DesignImageUsage
         ];
         foreach ($sources as [$category,$table,$column,$order,$theme]) {
             try {
-                // Limit transferred bytes even if a persisted document is corrupt.
-                $q=$this->pdo->query('SELECT CASE WHEN OCTET_LENGTH('.$column.')<=131072 THEN '.$column.' ELSE NULL END AS document'
-                    .($theme?',theme_id':'').' FROM '.$table.' WHERE '.$column.' IS NOT NULL ORDER BY '.$order
-                    .' LIMIT '.(self::MAX_DOCUMENTS+1));
-                $seen=0;
-                while ($row=$q->fetch(PDO::FETCH_ASSOC)) {
-                    if (++$seen>self::MAX_DOCUMENTS) {$complete=false;break;}
-                    $json=$row['document'];
-                    if (!is_string($json)) {$complete=false;continue;}
-                    $bytes+=strlen($json);
-                    if ($bytes>self::MAX_TOTAL_BYTES) {$complete=false;break;}
+                // The order is a unique primary key (including revision for
+                // history). A consistent snapshot makes bounded offset pages
+                // deterministic. Buffer at most 16 * 128 KiB per query.
+                $offset=0;
+                while (true) {
+                    // One sentinel beyond the remaining budget distinguishes an
+                    // exactly-full inventory from a truncated one.
+                    $limit=min(self::PAGE_DOCUMENTS,self::MAX_DOCUMENTS-$documents+1);
+                    $q=$this->pdo->query('SELECT CASE WHEN OCTET_LENGTH('.$column.')<=131072 THEN '.$column.' ELSE NULL END AS document'
+                        .($theme?',theme_id':'').' FROM '.$table.' WHERE '.$column.' IS NOT NULL ORDER BY '.$order
+                        .' LIMIT '.$limit.' OFFSET '.$offset);
+                    $returned=0;
                     try {
-                        $ids=$theme?self::retainedThemeIds($json,(string)$row['theme_id'])
-                            :VisualLayoutPublication::imageIds(VisualLayout::decode($json));
-                        if (in_array($id,$ids,true)) $counts[$category]++;
-                    } catch (Throwable) {$complete=false;}
+                        while ($row=$q->fetch(PDO::FETCH_ASSOC)) {
+                            ++$returned;
+                            if (++$documents>self::MAX_DOCUMENTS) {$complete=false;break 3;}
+                            $json=$row['document'];
+                            if (!is_string($json)) {$complete=false;continue;}
+                            $bytes+=strlen($json);
+                            if ($bytes>self::MAX_TOTAL_BYTES) {$complete=false;break 3;}
+                            try {
+                                $ids=$theme?self::retainedThemeIds($json,(string)$row['theme_id'])
+                                    :VisualLayoutPublication::imageIds(VisualLayout::decode($json));
+                                if (in_array($id,$ids,true)) $counts[$category]++;
+                            } catch (Throwable) {$complete=false;}
+                        }
+                    } finally {$q->closeCursor();}
+                    if ($returned<$limit) break;
+                    $offset+=$returned;
                 }
-                $q->closeCursor();
-                if ($bytes>self::MAX_TOTAL_BYTES) break;
             } catch (Throwable) {
                 // Missing migrations, unreadable data and scan limits must never
                 // be represented as a complete negative result.
