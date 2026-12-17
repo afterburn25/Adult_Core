@@ -162,6 +162,51 @@ file_put_contents($cleanStored, substr($cleanPng,0,33).$chunk.substr($cleanPng,3
 designCheck(!DesignImages::safeToServe($cleanStored,'image/png',strlen($cleanPng)+strlen($chunk)),
     'Legacy location/text-bearing PNG is denied at serve time');
 unlink($cleanStored);
+// Retirement evidence preserves exact bytes, uses the existing backup path
+// contract and rejects unsafe topology. It never serves, moves or deletes.
+$custodyRoot=sys_get_temp_dir().'/ac-design-custody-'.bin2hex(random_bytes(12));
+$custodyStorage=$custodyRoot.'/storage';$custodyDir=$custodyStorage.'/design-assets';
+mkdir($custodyRoot,0700);mkdir($custodyStorage,0700);mkdir($custodyDir,0700);
+$custodyName=str_repeat('a',40).'.png';$custodyPath=$custodyDir.'/'.$custodyName;
+$custodyAsset=['filename'=>$custodyName,'mime'=>'image/png','byte_size'=>strlen($cleanPng)];
+file_put_contents($custodyPath,$cleanPng);chmod($custodyPath,0600);
+$custody=new \AdultCore\Design\DesignImageFileCustody($custodyRoot);
+$custodyRefuse=static function(array $row)use($custody):bool {
+    try {$custody->inspect($row);return false;} catch (RuntimeException) {return true;}
+};
+try {
+    designCheck($custody->inspect($custodyAsset)===['relative_path'=>'storage/design-assets/'.$custodyName,
+        'bytes'=>strlen($cleanPng),'sha256'=>hash('sha256',$cleanPng)]
+        &&file_get_contents($custodyPath)===$cleanPng,'Retirement custody returns exact backup-compatible digest without mutation');
+    designCheck($custodyRefuse(array_replace($custodyAsset,['filename'=>'../escape.png']))
+        &&$custodyRefuse(array_replace($custodyAsset,['mime'=>'image/jpeg']))
+        &&$custodyRefuse(array_replace($custodyAsset,['byte_size'=>strlen($cleanPng)+1])),
+        'Retirement custody refuses traversal, extension mismatch and length mismatch');
+    chmod($custodyPath,0644);
+    designCheck($custodyRefuse($custodyAsset),'Retirement custody refuses non-private file permissions');
+    chmod($custodyPath,0600);
+    chmod($custodyDir,0755);
+    designCheck($custodyRefuse($custodyAsset),'Retirement custody refuses non-private directory permissions');
+    chmod($custodyDir,0700);
+    if (!link($custodyPath,$custodyDir.'/alias.png')) throw new RuntimeException('Hardlink fixture unavailable.');
+    designCheck($custodyRefuse($custodyAsset),'Retirement custody refuses multiply linked bytes');
+    unlink($custodyDir.'/alias.png');
+    rename($custodyPath,$custodyDir.'/target.png');
+    if (!symlink($custodyDir.'/target.png',$custodyPath)) throw new RuntimeException('Symlink fixture unavailable.');
+    designCheck($custodyRefuse($custodyAsset),'Retirement custody refuses symlinked image');
+    unlink($custodyPath);rename($custodyDir.'/target.png',$custodyPath);
+    rename($custodyDir,$custodyStorage.'/target-dir');
+    if (!symlink($custodyStorage.'/target-dir',$custodyDir)) throw new RuntimeException('Directory link fixture unavailable.');
+    designCheck($custodyRefuse($custodyAsset),'Retirement custody refuses symlinked asset directory');
+    unlink($custodyDir);rename($custodyStorage.'/target-dir',$custodyDir);
+    unlink($custodyPath);
+    designCheck($custodyRefuse($custodyAsset),'Retirement custody refuses missing bytes');
+} finally {
+    @unlink($custodyDir.'/alias.png');@unlink($custodyPath);@unlink($custodyDir.'/target.png');
+    if (is_link($custodyDir)) unlink($custodyDir);
+    @unlink($custodyStorage.'/target-dir/'.$custodyName);@rmdir($custodyStorage.'/target-dir');
+    @rmdir($custodyDir);@rmdir($custodyStorage);@rmdir($custodyRoot);
+}
 unlink($test);
 $css=file_get_contents(dirname(__DIR__).'/public/assets/style.css');
 designCheck(is_string($css)&&str_contains($css,'.theme-rose-ivory')&&str_contains($css,'.theme-velvet-plum'),'Built-in layout CSS exists');
