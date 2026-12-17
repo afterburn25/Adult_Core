@@ -1449,6 +1449,80 @@ try {
         $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
     }
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$unusedAsset]);
+    // Candidate-only migration, not part of install/upgrade registration.
+    \AdultCore\Design\DesignImageRetirementJournalSchema::migrate($pdo);
+    $retirementRoot=sys_get_temp_dir().'/ac-retirement-fixture-'.bin2hex(random_bytes(12));
+    mkdir($retirementRoot,0700);mkdir($retirementRoot.'/storage',0700);mkdir($retirementRoot.'/storage/design-assets',0700);
+    $retirementName=bin2hex(random_bytes(20)).'.png';
+    $retirementPath=$retirementRoot.'/storage/design-assets/'.$retirementName;
+    $retirementBytes=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
+    file_put_contents($retirementPath,$retirementBytes);chmod($retirementPath,0600);
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',?,0,'2020-01-02 03:04:05')")
+        ->execute([$retirementName,strlen($retirementBytes)]);
+    $retirementId=(int)$pdo->lastInsertId();
+    $retirement=new \AdultCore\Design\DesignImageRetirement($pdo,$retirementRoot);
+    $retirementJournal=new \AdultCore\Design\DesignImageRetirementJournal($pdo,$retirementRoot);
+    try {
+        $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$retirementId]);
+        $refused=false;
+        try {$retirement->retire($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'no saved references');}
+        if (!$refused||$retirementJournal->load($retirementId)!==null||$pdo->inTransaction()
+            ||(int)$pdo->query('SELECT hero_asset_id FROM ac_design_settings WHERE id=1')->fetchColumn()!==$retirementId) {
+            throw new RuntimeException('Candidate retirement did not preserve a referenced legacy hero.');
+        }
+        $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$assetId]);
+        $retireLayout=$usageLayout;$retireLayout['rows'][0]['background_asset_id']=$retirementId;
+        $usageInsert->execute([$usageName,json_encode($retireLayout,JSON_THROW_ON_ERROR)]);
+        $refused=false;
+        try {$retirement->retire($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'no saved references');}
+        if (!$refused||$retirementJournal->load($retirementId)!==null||$pdo->inTransaction()) {
+            throw new RuntimeException('Candidate retirement did not preserve a retained template reference.');
+        }
+        $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
+        $pdo->beginTransaction();
+        $retirementJournal->recordObservation($retirementId);
+        $pdo->commit();
+        $refused=false;
+        try {$retirement->retire($retirementId);} catch (PDOException $e) {$refused=(int)($e->errorInfo[1]??0)===1062;}
+        if (!$refused||$pdo->inTransaction()||$retirement->inspectRecovery($retirementId)['status']!=='active_matches_record') {
+            throw new RuntimeException('Journal conflict did not preserve active asset and earlier record.');
+        }
+        // Fixture-only cleanup of observation to exercise a fresh retirement.
+        $pdo->prepare('DELETE FROM ac_design_image_retirements WHERE asset_id=?')->execute([$retirementId]);
+        $record=$retirement->retire($retirementId);
+        if ($record['created_at']!=='2020-01-02 03:04:05'
+            ||$retirementJournal->load($retirementId)!==$record||$pdo->inTransaction()
+            ||(new DesignRepository($pdo))->asset($retirementId)!==null
+            ||file_get_contents($retirementPath)!==$retirementBytes
+            ||$retirement->inspectRecovery($retirementId)['status']!=='retired_bytes_retained') {
+            throw new RuntimeException('Candidate logical retirement did not preserve durable metadata and bytes.');
+        }
+        $refused=false;
+        $pdo->beginTransaction();
+        try {\AdultCore\Design\DesignImageReferenceLocks::require($pdo,[$retirementId]);}
+        catch (RuntimeException) {$refused=true;}
+        finally {$pdo->rollBack();}
+        if (!$refused) throw new RuntimeException('Retired asset remained eligible for new references.');
+        file_put_contents($retirementPath,str_repeat('x',strlen($retirementBytes)));
+        if ($retirement->inspectRecovery($retirementId)['status']!=='bytes_unverified') {
+            throw new RuntimeException('Recovery inspection accepted modified equal-length bytes.');
+        }
+        file_put_contents($retirementPath,$retirementBytes);
+        $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',?,0,UTC_TIMESTAMP())")
+            ->execute([$retirementName,strlen($retirementBytes)]);
+        $conflictId=(int)$pdo->lastInsertId();
+        if ($retirement->inspectRecovery($retirementId)['status']!=='identity_conflict') {
+            throw new RuntimeException('Recovery inspection missed conflicting active filename.');
+        }
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$assetId]);
+        $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
+        $pdo->prepare('DELETE FROM ac_design_image_retirements WHERE asset_id=?')->execute([$retirementId]);
+        $pdo->prepare('DELETE FROM ac_design_assets WHERE filename=?')->execute([$retirementName]);
+        $pdo->exec('DROP TABLE ac_design_image_retirements');
+        @unlink($retirementPath);@rmdir($retirementRoot.'/storage/design-assets');@rmdir($retirementRoot.'/storage');@rmdir($retirementRoot);
+    }
     $themeMutex=ThemeCustomizationMutex::acquire($pdo,'shared-theme');
     try {
         try {

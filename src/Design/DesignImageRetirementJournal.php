@@ -22,7 +22,7 @@ final class DesignImageRetirementJournal
             ||!$this->pdo->inTransaction()) {
             throw new RuntimeException('Retirement journal writes require an owning installed database transaction.');
         }
-        $q=$this->pdo->prepare('SELECT filename,mime,byte_size,public_ok FROM ac_design_assets WHERE id=? FOR UPDATE');
+        $q=$this->pdo->prepare('SELECT filename,mime,byte_size,public_ok,created_at FROM ac_design_assets WHERE id=? FOR UPDATE');
         $q->execute([$id]);$asset=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
         if (!is_array($asset)) throw new RuntimeException('Design Image not found.');
         $custody=(new DesignImageFileCustody($this->root))->inspect($asset);
