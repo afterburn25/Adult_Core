@@ -25,7 +25,7 @@ $pdo=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$u
 $contender=new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 Schema::assertFresh($pdo);
 $checks=0;$check=static function(bool $ok,string $label)use(&$checks):void {if (!$ok) throw new RuntimeException('MySQL theme customization test failed: '.$label);++$checks;};
-$tables=['ac_theme_customization_history','ac_theme_customizations','ac_design_settings','ac_design_assets','ac_schema_migrations'];
+$tables=['ac_design_image_retirements','ac_theme_customization_history','ac_theme_customizations','ac_design_settings','ac_design_assets','ac_schema_migrations'];
 try {
     $pdo->exec('CREATE TABLE ac_schema_migrations (version VARCHAR(80) NOT NULL PRIMARY KEY,applied_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     DesignSchema::migrate($pdo);
@@ -34,6 +34,65 @@ try {
     $check(ThemeCustomizationSchema::installed($pdo),'m40 migrates idempotently and verifies on MySQL/MariaDB');
     $pdo->exec("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES ('".str_repeat('a',40).".webp','image/webp',100,1,UTC_TIMESTAMP())");
     $asset=(int)$pdo->lastInsertId();
+    // The candidate journal is deliberately exercised only in this isolated
+    // fixture until installation, backup and recovery wiring are qualified.
+    \AdultCore\Design\DesignImageRetirementJournalSchema::migrate($pdo);
+    \AdultCore\Design\DesignImageRetirementJournalSchema::migrate($pdo);
+    $journalRoot=sys_get_temp_dir().'/ac-journal-fixture-'.bin2hex(random_bytes(12));
+    mkdir($journalRoot,0700);mkdir($journalRoot.'/storage',0700);mkdir($journalRoot.'/storage/design-assets',0700);
+    $journalBytes=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
+    $journalName=bin2hex(random_bytes(20)).'.png';
+    $journalPath=$journalRoot.'/storage/design-assets/'.$journalName;
+    file_put_contents($journalPath,$journalBytes);chmod($journalPath,0600);
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',?,0,UTC_TIMESTAMP())")
+        ->execute([$journalName,strlen($journalBytes)]);
+    $journalId=(int)$pdo->lastInsertId();
+    $journal=new \AdultCore\Design\DesignImageRetirementJournal($pdo,$journalRoot);
+    $journalOther=new \AdultCore\Design\DesignImageRetirementJournal($contender,$journalRoot);
+    try {
+        $refused=false;
+        try {$journal->recordObservation($journalId);} catch (RuntimeException) {$refused=true;}
+        $check($refused&&$journal->load($journalId)===null,'journal refuses writes outside an owning transaction');
+        $pdo->beginTransaction();
+        $observed=$journal->recordObservation($journalId);
+        $check($observed['sha256']===hash('sha256',$journalBytes)&&$observed['filename']===$journalName
+            &&$observed['byte_size']===strlen($journalBytes)&&$observed['public_ok']===false
+            &&$journal->load($journalId)===$observed&&$journalOther->load($journalId)===null,
+            'journal preserves exact private file evidence and uncommitted records are invisible');
+        $pdo->rollBack();
+        $check($journalOther->load($journalId)===null,'journal rolls back atomically with caller transaction');
+        $pdo->beginTransaction();
+        $observed=$journal->recordObservation($journalId);
+        $pdo->commit();
+        $check($journalOther->load($journalId)===$observed,'committed journal survives a separate connection');
+        $pdo->beginTransaction();
+        $refused=false;
+        try {$journal->recordObservation($journalId);} catch (PDOException) {$refused=true;}
+        finally {$pdo->rollBack();}
+        $check($refused&&$journalOther->load($journalId)===$observed,'duplicate record cannot overwrite evidence');
+        $invalid=$observed;$invalid['filename']='../escape.png';$refused=false;
+        try {\AdultCore\Design\DesignImageRetirementRecord::decode(json_encode($invalid,JSON_THROW_ON_ERROR),$journalId);}
+        catch (RuntimeException) {$refused=true;}
+        $check($refused,'journal rejects stored traversal metadata');
+        $pdo->beginTransaction();
+        $pdo->prepare('UPDATE ac_design_image_retirements SET record_json=? WHERE asset_id=?')->execute([str_repeat('x',2049),$journalId]);
+        $refused=false;
+        try {$journal->load($journalId);} catch (RuntimeException) {$refused=true;}
+        finally {$pdo->rollBack();}
+        $check($refused&&$journalOther->load($journalId)===$observed,'oversized journal records fail closed');
+        $check(file_get_contents($journalPath)===$journalBytes
+            &&(new \AdultCore\Design\DesignRepository($pdo))->asset($journalId)!==null,
+            'journal observation never deletes, moves or retires the original image');
+        // Simulated future removal of the active row in the disposable fixture
+        // proves the journal has no cascading foreign key to that row.
+        $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$journalId]);
+        $check($journalOther->load($journalId)===$observed,'recovery evidence survives active row removal in fixture');
+    } finally {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('DELETE FROM ac_design_image_retirements WHERE asset_id=?')->execute([$journalId]);
+        $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$journalId]);
+        @unlink($journalPath);@rmdir($journalRoot.'/storage/design-assets');@rmdir($journalRoot.'/storage');@rmdir($journalRoot);
+    }
     $blueprint=['schema'=>ThemePackageBlueprint::SCHEMA,'pages'=>[],'slots'=>[]];
     foreach (ThemePackageBlueprint::REQUIRED_SLOTS as $role=>$definition) {
         $slot=['id'=>$role,'role'=>$role,'type'=>$definition['type']];
