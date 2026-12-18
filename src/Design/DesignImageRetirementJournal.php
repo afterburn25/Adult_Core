@@ -34,11 +34,12 @@ final class DesignImageRetirementJournal
         return $record;
     }
 
-    public function load(int $id):?array
+    public function load(int $id,bool $lock=false):?array
     {
         if ($id<1) throw new RuntimeException('Invalid retirement record identity.');
+        if ($lock&&!$this->pdo->inTransaction()) throw new RuntimeException('Retirement record lock requires an owning transaction.');
         $q=$this->pdo->prepare('SELECT CASE WHEN OCTET_LENGTH(record_json)<=2048 THEN record_json ELSE NULL END
-            FROM ac_design_image_retirements WHERE asset_id=?');
+            FROM ac_design_image_retirements WHERE asset_id=?'.($lock?' FOR UPDATE':''));
         $q->execute([$id]);$value=$q->fetchColumn();$q->closeCursor();
         if ($value===false) return null;
         if (!is_string($value)) throw new RuntimeException('Retirement record is unreadable or oversized.');

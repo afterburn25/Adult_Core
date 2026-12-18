@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Candidate logical retirement. Retains the original private bytes in the
- * existing backup namespace; no rename, unlink, restore or public endpoint.
+ * existing backup namespace; no rename, unlink or public endpoint.
  * Not wired into installation or runtime until the authority audit,
  * migration, recovery and backup acceptance are complete.
  */
@@ -47,6 +47,56 @@ final class DesignImageRetirement
     }
 
     /**
+     * Restore the exact original identity and retained bytes as a private image.
+     * Historical public approval remains in the immutable journal, but is not
+     * automatically reinstated. Never overwrite an active row or consume the
+     * journal. A subsequent retirement cycle requires a future journal design.
+     */
+    public function restore(int $id):array
+    {
+        $this->begin($id);
+        try {
+            // Same lock order as retirement: asset identity before journal.
+            // InnoDB locks the missing key range; unique constraints are an
+            // additional guard against a concurrent identity claimant.
+            $q=$this->pdo->prepare('SELECT id FROM ac_design_assets WHERE id=? FOR UPDATE');
+            $q->execute([$id]);$existing=$q->fetchColumn();$q->closeCursor();
+            if ($existing!==false) throw new RuntimeException('Restore refuses an existing active asset identity.');
+            $record=(new DesignImageRetirementJournal($this->pdo,$this->root))->load($id,true);
+            if ($record===null) throw new RuntimeException('No retirement record exists.');
+            $q=$this->pdo->prepare('SELECT id FROM ac_design_assets WHERE filename=? FOR UPDATE');
+            $q->execute([$record['filename']]);$existing=$q->fetchColumn();$q->closeCursor();
+            if ($existing!==false) throw new RuntimeException('Restore refuses an existing active filename.');
+            $custody=new DesignImageFileCustody($this->root);
+            $bytes=$custody->inspect($record);
+            if (!hash_equals($record['sha256'],$bytes['sha256'])) {
+                throw new RuntimeException('Retained Design Image bytes do not match the retirement record.');
+            }
+            // Reinsert only within this transaction; the inventory requires
+            // an existing asset row. No other connection sees it yet.
+            $q=$this->pdo->prepare('INSERT INTO ac_design_assets(id,filename,mime,byte_size,public_ok,created_at)
+                VALUES (?,?,?,?,0,?)');
+            $q->execute([$id,$record['filename'],$record['mime'],$record['byte_size'],$record['created_at']]);
+            if ($q->rowCount()!==1) throw new RuntimeException('Restore did not create exactly one active row.');
+            // A stale or damaged retained document must not silently become
+            // live again when its formerly absent image ID is restored.
+            $usage=(new DesignImageUsage($this->pdo))->inspect($id);
+            if (!$usage['complete']||array_sum($usage['counts'])!==0) {
+                throw new RuntimeException('Restore requires a complete inventory with no saved references.');
+            }
+            $verified=$custody->inspect($record);
+            if (!hash_equals($record['sha256'],$verified['sha256'])) {
+                throw new RuntimeException('Retained Design Image bytes changed during restoration.');
+            }
+            $this->pdo->commit();
+            return ['asset_id'=>$id,'status'=>'restored_private','public_ok'=>false];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
      * Read-only recovery inspection. Status is evidence of current state,
      * not permission to restore or delete; an unreadable record throws.
      * @return array{asset_id:int,status:string}
@@ -70,7 +120,11 @@ final class DesignImageRetirement
             if (!hash_equals($record['sha256'],$bytes['sha256'])) return ['asset_id'=>$id,'status'=>'bytes_unverified'];
             if ($rows===[]) return ['asset_id'=>$id,'status'=>'retired_bytes_retained'];
             $active=DesignImageRetirementRecord::fromCustody($id,$rows[0],$bytes);
-            return ['asset_id'=>$id,'status'=>$active===$record?'active_matches_record':'identity_conflict'];
+            if ($active===$record) return ['asset_id'=>$id,'status'=>'active_matches_record'];
+            // A restored private row can deliberately differ from an
+            // originally approved asset by the public approval flag only.
+            $privateRecord=$record;$privateRecord['public_ok']=false;
+            return ['asset_id'=>$id,'status'=>$active===$privateRecord?'active_matches_private_record':'identity_conflict'];
         } finally {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
         }
