@@ -1457,7 +1457,7 @@ try {
     $retirementPath=$retirementRoot.'/storage/design-assets/'.$retirementName;
     $retirementBytes=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC',true);
     file_put_contents($retirementPath,$retirementBytes);chmod($retirementPath,0600);
-    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',?,0,'2020-01-02 03:04:05')")
+    $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',?,1,'2020-01-02 03:04:05')")
         ->execute([$retirementName,strlen($retirementBytes)]);
     $retirementId=(int)$pdo->lastInsertId();
     $retirement=new \AdultCore\Design\DesignImageRetirement($pdo,$retirementRoot);
@@ -1507,6 +1507,12 @@ try {
         if ($retirement->inspectRecovery($retirementId)['status']!=='bytes_unverified') {
             throw new RuntimeException('Recovery inspection accepted modified equal-length bytes.');
         }
+        $refused=false;
+        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=true;}
+        if (!$refused||$pdo->inTransaction()||(new DesignRepository($pdo))->asset($retirementId)!==null
+            ||$retirementJournal->load($retirementId)!==$record) {
+            throw new RuntimeException('Restore accepted modified retained bytes or changed the journal.');
+        }
         file_put_contents($retirementPath,$retirementBytes);
         $pdo->prepare("INSERT INTO ac_design_assets(filename,mime,byte_size,public_ok,created_at) VALUES (?,'image/png',?,0,UTC_TIMESTAMP())")
             ->execute([$retirementName,strlen($retirementBytes)]);
@@ -1514,6 +1520,46 @@ try {
         if ($retirement->inspectRecovery($retirementId)['status']!=='identity_conflict') {
             throw new RuntimeException('Recovery inspection missed conflicting active filename.');
         }
+        $refused=false;
+        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'filename');}
+        if (!$refused||$pdo->inTransaction()||(new DesignRepository($pdo))->asset($conflictId)===null) {
+            throw new RuntimeException('Restore overwrote an unrelated active filename.');
+        }
+        $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$conflictId]);
+        // Simulate damaged persisted references while the ID is absent.
+        // A restoration must not reactivate them even in private drafts.
+        $usageInsert->execute([$usageName,json_encode($retireLayout,JSON_THROW_ON_ERROR)]);
+        $refused=false;
+        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'no saved references');}
+        if (!$refused||$pdo->inTransaction()||(new DesignRepository($pdo))->asset($retirementId)!==null
+            ||$retirementJournal->load($retirementId)!==$record) {
+            throw new RuntimeException('Restore reactivated a dangling retained reference or failed rollback.');
+        }
+        $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
+        $restored=$retirement->restore($retirementId);
+        $q=$pdo->prepare('SELECT id,filename,mime,byte_size,public_ok,created_at FROM ac_design_assets WHERE id=?');
+        $q->execute([$retirementId]);$restoredRow=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
+        if ($restored!==['asset_id'=>$retirementId,'status'=>'restored_private','public_ok'=>false]
+            ||!is_array($restoredRow)||(int)$restoredRow['id']!==$retirementId
+            ||$restoredRow['filename']!==$retirementName||$restoredRow['mime']!=='image/png'
+            ||(int)$restoredRow['byte_size']!==strlen($retirementBytes)||(int)$restoredRow['public_ok']!==0
+            ||$restoredRow['created_at']!=='2020-01-02 03:04:05'||$record['public_ok']!==true
+            ||$retirementJournal->load($retirementId)!==$record||$pdo->inTransaction()
+            ||file_get_contents($retirementPath)!==$retirementBytes
+            ||$retirement->inspectRecovery($retirementId)['status']!=='active_matches_private_record') {
+            throw new RuntimeException('Restore failed original identity, private approval or journal preservation.');
+        }
+        $refused=false;
+        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'identity');}
+        if (!$refused||$pdo->inTransaction()) throw new RuntimeException('Duplicate restore accepted an active identity.');
+        $pdo->beginTransaction();
+        try {
+            \AdultCore\Design\DesignImageReferenceLocks::require($pdo,[$retirementId]);
+            $refused=false;
+            try {\AdultCore\Design\DesignImageReferenceLocks::require($pdo,[$retirementId],true);}
+            catch (RuntimeException) {$refused=true;}
+            if (!$refused) throw new RuntimeException('Restored image regained public approval automatically.');
+        } finally {$pdo->rollBack();}
     } finally {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$assetId]);
