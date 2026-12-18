@@ -27,22 +27,65 @@ final class DesignImageRetirementJournal
         if (!is_array($asset)) throw new RuntimeException('Design Image not found.');
         $custody=(new DesignImageFileCustody($this->root))->inspect($asset);
         $record=DesignImageRetirementRecord::fromCustody($id,$asset,$custody);
-        // A plain INSERT rejects a duplicate, never overwriting prior evidence.
-        $q=$this->pdo->prepare('INSERT INTO ac_design_image_retirements(asset_id,record_json,created_at) VALUES (?,?,UTC_TIMESTAMP())');
-        $q->execute([$id,json_encode($record,JSON_THROW_ON_ERROR)]);
+        $previous=$this->latest($id,true);
+        $cycle=1;
+        if ($previous!==null) {
+            if ($previous['restored_at']===null||$previous['cycle']>=2147483647) {
+                throw new RuntimeException('Retirement journal already has an unresolved cycle or has reached its cycle limit.');
+            }
+            // Original identity and bytes must persist; public approval may differ.
+            $prior=$previous['record'];$prior['public_ok']=$record['public_ok'];
+            if ($prior!==$record) throw new RuntimeException('Active image no longer matches its retirement history.');
+            $this->requireOpenCycle($id,null);
+            $cycle=$previous['cycle']+1;
+        }
+        $q=$this->pdo->prepare('INSERT INTO ac_design_image_retirements(asset_id,cycle,record_json,created_at) VALUES (?,?,?,UTC_TIMESTAMP())');
+        $q->execute([$id,$cycle,json_encode($record,JSON_THROW_ON_ERROR)]);
         if ($q->rowCount()!==1) throw new RuntimeException('Retirement observation was not recorded.');
         return $record;
     }
 
     public function load(int $id,bool $lock=false):?array
     {
+        return $this->latest($id,$lock)['record']??null;
+    }
+
+    /** @return array{cycle:int,restored_at:?string,record:array}|null */
+    public function latest(int $id,bool $lock=false):?array
+    {
         if ($id<1) throw new RuntimeException('Invalid retirement record identity.');
         if ($lock&&!$this->pdo->inTransaction()) throw new RuntimeException('Retirement record lock requires an owning transaction.');
-        $q=$this->pdo->prepare('SELECT CASE WHEN OCTET_LENGTH(record_json)<=2048 THEN record_json ELSE NULL END
-            FROM ac_design_image_retirements WHERE asset_id=?'.($lock?' FOR UPDATE':''));
-        $q->execute([$id]);$value=$q->fetchColumn();$q->closeCursor();
-        if ($value===false) return null;
-        if (!is_string($value)) throw new RuntimeException('Retirement record is unreadable or oversized.');
-        return DesignImageRetirementRecord::decode($value,$id);
+        $q=$this->pdo->prepare('SELECT cycle,restored_at,CASE WHEN OCTET_LENGTH(record_json)<=2048 THEN record_json ELSE NULL END AS record_json
+            FROM ac_design_image_retirements WHERE asset_id=? ORDER BY cycle DESC LIMIT 1'.($lock?' FOR UPDATE':''));
+        $q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
+        if ($row===false) return null;
+        $cycle=filter_var($row['cycle'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>2147483647]]);
+        if (!is_int($cycle)||!is_string($row['record_json'])
+            ||($row['restored_at']!==null&&(!is_string($row['restored_at'])||$row['restored_at']==='0000-00-00 00:00:00'))) {
+            throw new RuntimeException('Retirement record is unreadable or oversized.');
+        }
+        return ['cycle'=>$cycle,'restored_at'=>$row['restored_at'],
+            'record'=>DesignImageRetirementRecord::decode($row['record_json'],$id)];
+    }
+
+    /** Current-read check for exactly the expected unresolved cycle, or none. */
+    public function requireOpenCycle(int $id,?int $expected):void
+    {
+        if ($id<1||!$this->pdo->inTransaction()) throw new RuntimeException('Retirement cycle check requires an owning transaction.');
+        $q=$this->pdo->prepare('SELECT cycle FROM ac_design_image_retirements
+            WHERE asset_id=? AND restored_at IS NULL ORDER BY cycle LIMIT 2 FOR UPDATE');
+        $q->execute([$id]);$cycles=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));$q->closeCursor();
+        if ($cycles!==($expected===null?[]:[$expected])) throw new RuntimeException('Retirement history contains unexpected unresolved cycles.');
+    }
+
+    /** Close one cycle in the same transaction that restored the active row. */
+    public function markRestored(int $id,int $cycle):void
+    {
+        if ($id<1||$cycle<1||!$this->pdo->inTransaction()) throw new RuntimeException('Retirement cycle closure requires an owning transaction.');
+        $this->requireOpenCycle($id,$cycle);
+        $q=$this->pdo->prepare('UPDATE ac_design_image_retirements SET restored_at=UTC_TIMESTAMP()
+            WHERE asset_id=? AND cycle=? AND restored_at IS NULL');
+        $q->execute([$id,$cycle]);
+        if ($q->rowCount()!==1) throw new RuntimeException('Retirement cycle closure failed.');
     }
 }

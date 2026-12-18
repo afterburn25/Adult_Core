@@ -50,10 +50,11 @@ final class DesignImageRetirement
      * Restore the exact original identity and retained bytes as a private image.
      * Historical public approval remains in the immutable journal, but is not
      * automatically reinstated. Never overwrite an active row or consume the
-     * journal. A subsequent retirement cycle requires a future journal design.
+     * journal. Restoration closes precisely the requested unresolved cycle.
      */
-    public function restore(int $id):array
+    public function restore(int $id,int $expectedCycle):array
     {
+        if ($expectedCycle<1) throw new RuntimeException('Invalid retirement cycle.');
         $this->begin($id);
         try {
             // Same lock order as retirement: asset identity before journal.
@@ -62,8 +63,13 @@ final class DesignImageRetirement
             $q=$this->pdo->prepare('SELECT id FROM ac_design_assets WHERE id=? FOR UPDATE');
             $q->execute([$id]);$existing=$q->fetchColumn();$q->closeCursor();
             if ($existing!==false) throw new RuntimeException('Restore refuses an existing active asset identity.');
-            $record=(new DesignImageRetirementJournal($this->pdo,$this->root))->load($id,true);
-            if ($record===null) throw new RuntimeException('No retirement record exists.');
+            $journal=new DesignImageRetirementJournal($this->pdo,$this->root);
+            $latest=$journal->latest($id,true);
+            if ($latest===null||$latest['cycle']!==$expectedCycle||$latest['restored_at']!==null) {
+                throw new RuntimeException('Restore refuses a missing, stale or already restored retirement cycle.');
+            }
+            $journal->requireOpenCycle($id,$expectedCycle);
+            $record=$latest['record'];
             $q=$this->pdo->prepare('SELECT id FROM ac_design_assets WHERE filename=? FOR UPDATE');
             $q->execute([$record['filename']]);$existing=$q->fetchColumn();$q->closeCursor();
             if ($existing!==false) throw new RuntimeException('Restore refuses an existing active filename.');
@@ -88,6 +94,7 @@ final class DesignImageRetirement
             if (!hash_equals($record['sha256'],$verified['sha256'])) {
                 throw new RuntimeException('Retained Design Image bytes changed during restoration.');
             }
+            $journal->markRestored($id,$expectedCycle);
             $this->pdo->commit();
             return ['asset_id'=>$id,'status'=>'restored_private','public_ok'=>false];
         } catch (Throwable $e) {
@@ -105,8 +112,9 @@ final class DesignImageRetirement
     {
         $this->begin($id);
         try {
-            $record=(new DesignImageRetirementJournal($this->pdo,$this->root))->load($id);
-            if ($record===null) return ['asset_id'=>$id,'status'=>'no_record'];
+            $latest=(new DesignImageRetirementJournal($this->pdo,$this->root))->latest($id);
+            if ($latest===null) return ['asset_id'=>$id,'status'=>'no_record'];
+            $record=$latest['record'];
             $q=$this->pdo->prepare('SELECT id,filename,mime,byte_size,public_ok,created_at FROM ac_design_assets WHERE id=? OR filename=?');
             $q->execute([$id,$record['filename']]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);$q->closeCursor();
             if (count($rows)>1||(count($rows)===1&&(string)$rows[0]['id']!==(string)$id)) {
@@ -118,7 +126,7 @@ final class DesignImageRetirement
                 return ['asset_id'=>$id,'status'=>'bytes_unverified'];
             }
             if (!hash_equals($record['sha256'],$bytes['sha256'])) return ['asset_id'=>$id,'status'=>'bytes_unverified'];
-            if ($rows===[]) return ['asset_id'=>$id,'status'=>'retired_bytes_retained'];
+            if ($rows===[]) return ['asset_id'=>$id,'status'=>$latest['restored_at']===null?'retired_bytes_retained':'identity_conflict'];
             $active=DesignImageRetirementRecord::fromCustody($id,$rows[0],$bytes);
             if ($active===$record) return ['asset_id'=>$id,'status'=>'active_matches_record'];
             // A restored private row can deliberately differ from an

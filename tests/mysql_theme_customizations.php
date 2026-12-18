@@ -67,7 +67,7 @@ try {
         $check($journalOther->load($journalId)===$observed,'committed journal survives a separate connection');
         $pdo->beginTransaction();
         $refused=false;
-        try {$journal->recordObservation($journalId);} catch (PDOException) {$refused=true;}
+        try {$journal->recordObservation($journalId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'unresolved cycle');}
         finally {$pdo->rollBack();}
         $check($refused&&$journalOther->load($journalId)===$observed,'duplicate record cannot overwrite evidence');
         $invalid=$observed;$invalid['filename']='../escape.png';$refused=false;

@@ -24,9 +24,12 @@ final class DesignImageRetirementJournalSchema
         // No FK to the active asset: recovery evidence must survive a future
         // intentional removal of its active row.
         $pdo->exec("CREATE TABLE IF NOT EXISTS ac_design_image_retirements (
-            asset_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+            asset_id BIGINT UNSIGNED NOT NULL,
+            cycle INT UNSIGNED NOT NULL,
             record_json TEXT NOT NULL,
-            created_at DATETIME NOT NULL
+            created_at DATETIME NOT NULL,
+            restored_at DATETIME NULL,
+            PRIMARY KEY(asset_id,cycle)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         self::verify($pdo);
     }
@@ -44,19 +47,20 @@ final class DesignImageRetirementJournalSchema
             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_design_image_retirements'");
         $columns=[];
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) $columns[$row['COLUMN_NAME']]=$row;
-        $expected=['asset_id'=>'bigint','record_json'=>'text','created_at'=>'datetime'];
+        $expected=['asset_id'=>'bigint','cycle'=>'int','record_json'=>'text','created_at'=>'datetime','restored_at'=>'datetime'];
         if (count($columns)!==count($expected)) throw new RuntimeException('Invalid retirement journal columns.');
         foreach ($expected as $name=>$type) {
             $row=$columns[$name]??null;
-            if (!is_array($row)||$row['DATA_TYPE']!==$type||$row['IS_NULLABLE']!=='NO'
-                ||($name==='asset_id'&&!str_contains(strtolower((string)$row['COLUMN_TYPE']),'unsigned'))) {
+            if (!is_array($row)||$row['DATA_TYPE']!==$type||$row['IS_NULLABLE']!==($name==='restored_at'?'YES':'NO')
+                ||(in_array($name,['asset_id','cycle'],true)&&!str_contains(strtolower((string)$row['COLUMN_TYPE']),'unsigned'))) {
                 throw new RuntimeException('Invalid retirement journal column.');
             }
         }
         $q=$pdo->query("SELECT COLUMN_NAME,NON_UNIQUE FROM information_schema.STATISTICS
-            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_design_image_retirements' AND INDEX_NAME='PRIMARY'");
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ac_design_image_retirements' AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX");
         $keys=$q->fetchAll(PDO::FETCH_ASSOC);
-        if (count($keys)!==1||$keys[0]['COLUMN_NAME']!=='asset_id'||(int)$keys[0]['NON_UNIQUE']!==0) {
+        if (count($keys)!==2||$keys[0]['COLUMN_NAME']!=='asset_id'||$keys[1]['COLUMN_NAME']!=='cycle'
+            ||(int)$keys[0]['NON_UNIQUE']!==0||(int)$keys[1]['NON_UNIQUE']!==0) {
             throw new RuntimeException('Invalid retirement journal primary key.');
         }
     }
