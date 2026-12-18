@@ -1483,7 +1483,7 @@ try {
         $retirementJournal->recordObservation($retirementId);
         $pdo->commit();
         $refused=false;
-        try {$retirement->retire($retirementId);} catch (PDOException $e) {$refused=(int)($e->errorInfo[1]??0)===1062;}
+        try {$retirement->retire($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'unresolved cycle');}
         if (!$refused||$pdo->inTransaction()||$retirement->inspectRecovery($retirementId)['status']!=='active_matches_record') {
             throw new RuntimeException('Journal conflict did not preserve active asset and earlier record.');
         }
@@ -1508,7 +1508,7 @@ try {
             throw new RuntimeException('Recovery inspection accepted modified equal-length bytes.');
         }
         $refused=false;
-        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=true;}
+        try {$retirement->restore($retirementId,1);} catch (RuntimeException $e) {$refused=true;}
         if (!$refused||$pdo->inTransaction()||(new DesignRepository($pdo))->asset($retirementId)!==null
             ||$retirementJournal->load($retirementId)!==$record) {
             throw new RuntimeException('Restore accepted modified retained bytes or changed the journal.');
@@ -1521,7 +1521,7 @@ try {
             throw new RuntimeException('Recovery inspection missed conflicting active filename.');
         }
         $refused=false;
-        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'filename');}
+        try {$retirement->restore($retirementId,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'filename');}
         if (!$refused||$pdo->inTransaction()||(new DesignRepository($pdo))->asset($conflictId)===null) {
             throw new RuntimeException('Restore overwrote an unrelated active filename.');
         }
@@ -1530,13 +1530,13 @@ try {
         // A restoration must not reactivate them even in private drafts.
         $usageInsert->execute([$usageName,json_encode($retireLayout,JSON_THROW_ON_ERROR)]);
         $refused=false;
-        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'no saved references');}
+        try {$retirement->restore($retirementId,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'no saved references');}
         if (!$refused||$pdo->inTransaction()||(new DesignRepository($pdo))->asset($retirementId)!==null
             ||$retirementJournal->load($retirementId)!==$record) {
             throw new RuntimeException('Restore reactivated a dangling retained reference or failed rollback.');
         }
         $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
-        $restored=$retirement->restore($retirementId);
+        $restored=$retirement->restore($retirementId,1);
         $q=$pdo->prepare('SELECT id,filename,mime,byte_size,public_ok,created_at FROM ac_design_assets WHERE id=?');
         $q->execute([$retirementId]);$restoredRow=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
         if ($restored!==['asset_id'=>$retirementId,'status'=>'restored_private','public_ok'=>false]
@@ -1550,7 +1550,7 @@ try {
             throw new RuntimeException('Restore failed original identity, private approval or journal preservation.');
         }
         $refused=false;
-        try {$retirement->restore($retirementId);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'identity');}
+        try {$retirement->restore($retirementId,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'identity');}
         if (!$refused||$pdo->inTransaction()) throw new RuntimeException('Duplicate restore accepted an active identity.');
         $pdo->beginTransaction();
         try {
@@ -1560,6 +1560,40 @@ try {
             catch (RuntimeException) {$refused=true;}
             if (!$refused) throw new RuntimeException('Restored image regained public approval automatically.');
         } finally {$pdo->rollBack();}
+        $firstCycle=$retirementJournal->latest($retirementId);
+        if ($firstCycle['cycle']!==1||$firstCycle['restored_at']===null||$firstCycle['record']!==$record) {
+            throw new RuntimeException('First restoration did not close its journal cycle.');
+        }
+        $secondRecord=$retirement->retire($retirementId);
+        $secondCycle=$retirementJournal->latest($retirementId);
+        if ($secondCycle['cycle']!==2||$secondCycle['restored_at']!==null||$secondRecord['public_ok']!==false
+            ||(new DesignRepository($pdo))->asset($retirementId)!==null) {
+            throw new RuntimeException('Second retirement did not append a distinct unresolved cycle.');
+        }
+        $refused=false;
+        try {$retirement->restore($retirementId,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'stale');}
+        if (!$refused||$pdo->inTransaction()||$retirementJournal->latest($retirementId)!==$secondCycle) {
+            throw new RuntimeException('Stale restore request changed a later cycle.');
+        }
+        $retirement->restore($retirementId,2);
+        $q=$pdo->prepare('SELECT cycle,record_json,restored_at FROM ac_design_image_retirements WHERE asset_id=? ORDER BY cycle');
+        $q->execute([$retirementId]);$cycles=$q->fetchAll(PDO::FETCH_ASSOC);$q->closeCursor();
+        if (count($cycles)!==2||(int)$cycles[0]['cycle']!==1||(int)$cycles[1]['cycle']!==2
+            ||json_decode($cycles[0]['record_json'],true,8,JSON_THROW_ON_ERROR)!==$record
+            ||json_decode($cycles[1]['record_json'],true,8,JSON_THROW_ON_ERROR)!==$secondRecord
+            ||$cycles[0]['restored_at']!==$firstCycle['restored_at']||$cycles[1]['restored_at']===null
+            ||file_get_contents($retirementPath)!==$retirementBytes) {
+            throw new RuntimeException('Repeated retirement/restore did not preserve both historical records and original bytes.');
+        }
+        // A missing active row after a completed restoration is damage,
+        // not a new retirement that can be replayed.
+        $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$retirementId]);
+        if ($retirement->inspectRecovery($retirementId)['status']!=='identity_conflict') {
+            throw new RuntimeException('Closed cycle was misclassified as a new retirement.');
+        }
+        $refused=false;
+        try {$retirement->restore($retirementId,2);} catch (RuntimeException $e) {$refused=true;}
+        if (!$refused||$pdo->inTransaction()) throw new RuntimeException('Closed cycle was replayable.');
     } finally {
         if ($pdo->inTransaction()) $pdo->rollBack();
         $pdo->prepare('UPDATE ac_design_settings SET hero_asset_id=? WHERE id=1')->execute([$assetId]);
