@@ -44,7 +44,7 @@ The fixed HTTPS service accepts `POST https://cajunwebpro.com/api/validate.php` 
 {"license_key":"REDACTED-KEY","domain":"example.com","product_id":"SOFTWARE-ADULT-CORE-LITE-MONTH"}
 ```
 
-The installer checks the six recognized SKUs, requiring an unambiguous authorized result before any DB work; transient errors or conflicting positive results cause fail-closed installation. Because the existing authority validates one SKU per call, a first-time install may make up to six requests, within Cajun Web Pro's existing 10/minute/IP rate limit when no other validation is in flight. Host requirements are checked *after* the verified SKU determines the edition, *before* the database is accessed. Installed sites recheck only their exact stored SKU approximately hourly.
+The installer requires six conclusive SKU responses with exactly one authorization before any DB work. Discovery stops on the first inconclusive response, including HTTP 429, or on a second authorization. This avoids spending additional issuer requests once the current attempt cannot succeed. Because the authority validates one SKU per call, a first-time install may make up to six requests, within Cajun Web Pro's existing 10/minute/IP rate limit when no other validation is in flight. Host requirements are checked *after* the verified SKU determines the edition, *before* the database is accessed. Installed sites recheck only their exact stored SKU approximately hourly.
 
 - HTTP **200, `authorized:true`**: license validated for this exact SKU/domain. The authority must have checked status, seat limit, paid-through term/expiry, and any financing restrictions.
 - HTTP **200, `authorized:false`**: explicit denial; no install or runtime feature access.

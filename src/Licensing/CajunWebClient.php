@@ -85,18 +85,18 @@ final class CajunWebClient
         // API is product-bound, not a discovery endpoint. Maximum six attempts per initial key;
         // never guess from host type or an untrusted edition field.
         $valid = null;
-        $transient = false;
         foreach (self::PRODUCT_MAP as $sku => $product) {
             $answer = $this->validate($key, $domain, $sku);
+            // A conclusive result for every SKU is required. Further calls
+            // after a transient response cannot complete this discovery.
+            if ($answer === 'transient') {
+                throw new \RuntimeException('Cajun Web Pro validation is temporarily unavailable. Installation was not started.');
+            }
             if ($answer === 'valid') {
                 if ($valid !== null) throw new \RuntimeException('License was authorized for multiple products. Contact Cajun Web Pro.');
                 $valid = ['edition' => $product['edition'], 'term' => $product['term'], 'sku' => $sku];
-            } elseif ($answer === 'transient') $transient = true;
+            }
         }
-        // Product discovery is exhaustive: a successful reply for one SKU does
-        // not prove uniqueness if another SKU could not be checked. Never
-        // write installation state until all six responses are conclusive.
-        if ($transient) throw new \RuntimeException('Cajun Web Pro validation is temporarily unavailable. Installation was not started.');
         return $valid;
     }
 
