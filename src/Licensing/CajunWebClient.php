@@ -112,6 +112,10 @@ final class CajunWebClient
         // Neither production nor the operator CLI may send a key to an arbitrary host.
         $endpoint = CwpStagingAudit::endpoint($endpoint, true);
         if (strlen($body) > 4096) throw new InvalidArgumentException('Licensing payload too large.');
+        if (!filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOL)
+            || !in_array('https', stream_get_wrappers(), true)) {
+            return self::postWithCurl($endpoint, $body);
+        }
         $context = stream_context_create([
             'http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\nAccept: application/json\r\nConnection: close\r\n",
                 'content' => $body, 'timeout' => 4, 'ignore_errors' => true,
@@ -130,5 +134,52 @@ final class CajunWebClient
             if (!is_string($result)) throw new \RuntimeException('Invalid licensing payload.');
             return ['status' => (int) $match[1], 'body' => $result];
         } finally { fclose($handle); }
+    }
+
+    /** @return array{status:int,body:string} */
+    private static function postWithCurl(string $endpoint, #[\SensitiveParameter] string $body): array
+    {
+        $failure = 'License validation service unavailable.';
+        if (!function_exists('curl_init')) {
+            throw new \RuntimeException($failure);
+        }
+        $curl = curl_init($endpoint);
+        if ($curl === false) {
+            throw new \RuntimeException($failure);
+        }
+
+        $result = '';
+        try {
+            $configured = curl_setopt_array($curl, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $body,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Connection: close'],
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_PROXY => '',
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => 4,
+                CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$result): int {
+                    $length = strlen($chunk);
+                    if (strlen($result) + $length > 4096) {
+                        return 0;
+                    }
+                    $result .= $chunk;
+                    return $length;
+                },
+            ]);
+            if (!$configured || curl_exec($curl) === false) {
+                throw new \RuntimeException($failure);
+            }
+            $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            if ($status < 100 || $status > 599) {
+                throw new \RuntimeException($failure);
+            }
+            return ['status' => $status, 'body' => $result];
+        } finally {
+            curl_close($curl);
+        }
     }
 }

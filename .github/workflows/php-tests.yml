@@ -33,7 +33,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, pdo_sqlite, openssl, fileinfo, phar, zip, gd
+          extensions: pdo_mysql, pdo_sqlite, openssl, fileinfo, phar, zip, gd, curl
           coverage: none
       - uses: ./.github/actions/setup-ci-ffmpeg
       - name: Lint all PHP files
@@ -41,6 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r -d '' f; do php -l "$f"; done < <(find src install public tests scripts -type f -name '*.php' -print0)
+      - name: Cajun Web Pro HTTPS transport with PHP URL wrappers disabled
+        run: python3 tests/cwp_https_fallback.py
       - name: Beta.7 to beta.11 installed-upgrade harness syntax
         shell: bash
         run: |

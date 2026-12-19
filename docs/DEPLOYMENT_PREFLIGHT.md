@@ -53,6 +53,15 @@ The command requires explicit `--document-root`, `--expected-edition` and `--pha
 - Presence of the bundled front controller, router and Apache `.htaccess`; unexpected public executables, dotfiles, symbolic links or a private directory accidentally copied or linked into `public/` block the local check. The **browser installer and Lite-to-Pro host prerequisites now reuse the same public-tree scan** before accepting the existing `public_docroot` capability; this prevents installation on a correct-looking document root containing unsafe files. A real HTTPS routing/privacy audit is still required, because PHP cannot prove the effective Apache configuration. **Apache `mod_rewrite`, FPM identity, symlink behavior and request routing must be checked on the actual host**—the existence of `.htaccess` does not prove it is applied.
 - `--phase=preinstall` requires `install/` present and no generated database/app-key/license/cache/signed install files. `--phase=installed` requires a valid signed completion marker, physically removed `install/`, and edition consistency with the local recorded licensed SKU. Both phases preserve the fail-closed installation policy.
 
+## License validation on restricted PHP hosting
+
+License validation uses PHP's HTTPS URL wrapper when it is enabled. On hosts
+that disable URL wrappers through `allow_url_fopen`, enable the PHP cURL
+extension and ensure the web PHP runtime can reach the issuer over HTTPS using
+its configured CA trust store. The fallback still verifies the issuer's
+certificate and hostname and refuses redirects. Check the web PHP runtime
+because hosting providers may configure it separately from CLI PHP.
+
 ## Additional remote HTTPS acceptance
 
 After the local report, run `python3 scripts/staging-host-audit.py --url=https://YOUR-STAGING-HOST --phase=preinstall --confirm-staging-readonly` on the **actual owned staging domain** and repeat with `--phase=installed` after successful installation and `install/` removal. See [HTTPS staging host acceptance](STAGING_HOST_HTTP_ACCEPTANCE.md). This remote check never selects an edition or accesses payment endpoints; passing it is not hosting certification.
