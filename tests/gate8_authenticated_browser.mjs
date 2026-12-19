@@ -2425,6 +2425,7 @@ try {
         await until(async()=>{try{return await evaluate('document.querySelector("[data-live-layout-json]")?.value==='+JSON.stringify(sharedOriginal.header));}catch{return false;}},'Original shared header draft was not restored');
         await visit('/?edit=1&layout_region=footer');
         check(await evaluate('document.querySelector("[data-live-layout-json]").value==='+JSON.stringify(sharedOriginal.footer)),'Header draft save cannot change footer draft');
+        check(await evaluate('!document.querySelector("[data-live-page-starters]")'),'Full page starters are absent from shared region editors');
         const recipeFacts=await evaluate(`(async()=>{
             const form=(doc,action)=>doc.querySelector('form:has(input[name="design_action"][value="'+action+'"])');
             const recipe=form(document,'brand_style_apply'),color=form(document,'global_colors_save'),style=form(document,'global_styles_save');
@@ -2544,6 +2545,25 @@ try {
         await evaluate('document.querySelector(".live-editor-save").click()');
         await until(async()=>{try{return await evaluate('location.pathname==="/admin/page/preview" && new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}catch{return false;}},'Private page layout did not save back to private preview');
         check(await evaluate('JSON.parse(document.querySelector("[data-live-layout-json]").value).rows.length===1'),'Private page layout reloads saved draft');
+        const starterFacts=await evaluate(`(async()=>{
+            const q=selector=>document.querySelector(selector),field=q('[data-live-layout-json]');
+            const original=field.value,scope=q('#live-editor-save [name="layout_revision"]').value;
+            const select=q('[data-live-starter-select]'),confirm=q('[data-live-starter-confirm]'),load=q('[data-live-starter-apply]');
+            if(!select||!confirm||!load)return {setup:false};
+            q('[data-live-workspace-tab="templates"]').click();q('[data-live-page-starters]').open=true;
+            select.value='noir-gold';select.dispatchEvent(new Event('change',{bubbles:true}));
+            const acknowledgement=load.disabled&&field.value===original;
+            confirm.click();load.click();
+            const changed=field.value!==original&&q('[data-live-layout-canvas]').textContent.includes('Make the first impression unmistakably yours.')&&!confirm.checked;
+            const response=await fetch(location.href,{cache:'no-store'});
+            const saved=new DOMParser().parseFromString(await response.text(),'text/html');
+            const privateDraft= response.ok&&saved.querySelector('[data-live-layout-json]')?.value===original
+                &&saved.querySelector('#live-editor-save [name="layout_revision"]')?.value===scope;
+            q('[data-live-undo]').click();
+            return {setup:true,acknowledgement,changed,privateDraft,restored:field.value===original};
+        })()`);
+        check(Object.values(starterFacts).every(value=>value===true)&&starterFacts.restored===true,
+            'Starter loads into the real private canvas, stays unsaved and is undoable '+JSON.stringify(starterFacts));
         const publicStatus=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(publicStatus===404,'New draft remains unavailable through ordinary public URL');
         const unsignedDraft=await evaluate(`(async()=>{

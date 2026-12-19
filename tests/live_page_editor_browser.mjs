@@ -11,6 +11,7 @@ try{
     copyFileSync(fileURLToPath(new URL('../public/assets/style.css',import.meta.url)),join(directory,'style.css'));
     const layout={version:1,rows:[{columns:[{width:6,elements:[{type:'text',text:'Live heading',size:40,align:'left',font:'serif',color:'gold',weight:'bold',tablet_size:32,phone_size:24,typography:{line_height:140,letter_spacing:-1,style:'italic',transform:'none',decoration:'none'}}]},{width:6,elements:[]}],gap:16,padding:16,background:'ink',tablet_gap:12,phone_gap:8,effects:{entrance:'fade',duration:400,delay:100,shadow:'soft',hover:'none'}}]};
     const componentTypes=['text','image','button','gallery','divider','spacer','tabs','carousel','member_links','benefits','accordion','callout','container'];
+    const starterData=JSON.stringify(layout).replace('Live heading','Starter heading').replaceAll('"','&quot;');
     const tabs=['pages','components','sections','layers','images','themes','templates','styles'];
     const tabMarkup=tabs.map(name=>`<button type="button" data-live-workspace-tab="${name}">${name}</button>`).join('');
     const panels=tabs.map(name=>name==='components'
@@ -21,7 +22,8 @@ try{
             +'<form id="rename-template" class="live-editor-library-form"><select><option value="1">First</option><option value="2" data-live-library-original="Café &amp; ivory">Second</option></select><input type="hidden" data-live-library-expected-name></form>'
             +'<form id="export-template" class="live-editor-library-form"><input type="hidden" data-live-template-export></form>'
             +'<form id="import-template" class="live-editor-library-form"><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-max-bytes="131072"><output data-live-template-file-status></output><button type="submit" disabled>Import</button></form>'
-            +'<form id="import-bundle" class="live-editor-library-form"><input type="hidden" data-live-replace-style-drafts><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-bundle data-max-bytes="1048576"><output data-live-template-file-status></output><button type="submit" disabled>Import site design</button></form></section>'
+            +'<form id="import-bundle" class="live-editor-library-form"><input type="hidden" data-live-replace-style-drafts><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-bundle data-max-bytes="1048576"><output data-live-template-file-status></output><button type="submit" disabled>Import site design</button></form>'
+            +'<details data-live-page-starters><select data-live-starter-select><option value="">Choose</option><option value="start" data-live-starter-layout="'+starterData+'">Starter</option></select><input type="checkbox" data-live-starter-confirm><button type="button" data-live-starter-apply disabled>Load starter layout</button></details></section>'
         :name==='styles'?'<section data-live-workspace-panel="styles" hidden><form id="brand-style" class="live-editor-library-form"><input type="hidden" data-live-replace-style-drafts></form><button type="button" data-live-theme-save disabled>Save artwork</button></section>'
         :name==='images'?`<section data-live-workspace-panel="images" data-live-media-pagination data-live-media-next-before="42" hidden><input type="search" data-live-asset-search><select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select><select data-live-asset-picker><option value="">Choose an image</option><option value="42" data-live-asset-mime="image/png" data-live-asset-public="no">Image #42 · png · Private</option><option value="43" data-live-asset-mime="image/jpeg" data-live-asset-public="yes">Image #43 · jpeg · Public-safe</option></select><p data-live-asset-results></p><img data-live-asset-preview hidden><div data-live-media-page-controls hidden><button type="button" data-live-media-newer disabled>Newer</button><button type="button" data-live-media-older disabled>Older</button><p data-live-media-page-status></p></div></section>`
         :`<section data-live-workspace-panel="${name}" hidden></section>`).join('');
@@ -33,6 +35,13 @@ try{
     writeFileSync(join(directory,'assertions.js'),`(async()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);};const doc=()=>JSON.parse(q('[data-live-layout-json]').value);const clickText=(scope,text)=>{const item=[...scope.querySelectorAll('button')].find(button=>button.textContent===text);if(!item)throw Error('Missing button '+text);item.click();};try{
 check(q('[data-live-layout-canvas] [data-live-row="0"]'),'actual canvas rendered');
 const initialLibraryLayout=q('[data-live-layout-json]').value;
+const starterSelect=q('[data-live-starter-select]'),starterConfirm=q('[data-live-starter-confirm]'),starterApply=q('[data-live-starter-apply]');
+starterSelect.value='start';starterSelect.dispatchEvent(new Event('change'));
+check(starterApply.disabled,'starter replacement requires acknowledgement');
+starterConfirm.click();starterApply.click();
+check(starterApply.disabled&&q('[data-live-layout-canvas]').textContent.includes('Starter heading'),'confirmed starter updates the canvas and clears confirmation');
+q('[data-live-undo]').click();
+check(q('[data-live-layout-json]').value===initialLibraryLayout,'starter replacement participates in the existing layout history');
 const renameTemplate=q('#rename-template'),templateFile=q('[data-live-template-file]'),templateJson=q('[data-live-template-json]');
 const importTemplate=q('#import-template'),importButton=importTemplate.querySelector('button'),templateFileStatus=q('[data-live-template-file-status]');
 const submit=form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
