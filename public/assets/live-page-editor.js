@@ -1305,12 +1305,21 @@
     if (expectedName) expectedName.value = form.querySelector('select')?.selectedOptions[0]?.dataset.liveLibraryOriginal ?? '';
     const templateJson = form.querySelector('[data-live-template-json]');
     if (templateJson && !templateJson.value) event.preventDefault();
+    if (templateJson?.hasAttribute('data-bundle')) {
+      const themeSave = editor.querySelector('[data-live-theme-save]');
+      if (submitting || (themeSave && !themeSave.disabled)) {
+        event.preventDefault();
+        announce('Save or reload private layout and artwork changes before importing a site design.');
+      }
+    }
   }));
   editor.querySelectorAll('[data-live-template-file]').forEach(fileInput => {
     const form = fileInput.form;
     const json = form.querySelector('[data-live-template-json]');
     const status = form.querySelector('[data-live-template-file-status]');
     const submit = form.querySelector('button[type="submit"]');
+    const isBundle = json.hasAttribute('data-bundle');
+    const label = isBundle ? 'Site design bundle' : 'Template';
     let fileGeneration = 0;
     fileInput.addEventListener('change', async () => {
       const generation = ++fileGeneration;
@@ -1320,19 +1329,21 @@
       status.textContent = '';
       if (!file) return;
       if (file.size > Number(json.dataset.maxBytes)) {
-        status.textContent = 'The template file exceeds the size limit.';
+        status.textContent = label + ' file exceeds the size limit.';
         return;
       }
       try {
         const raw = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
-        const template = JSON.parse(raw);
-        if (!template || template.version !== 1 || !Array.isArray(template.rows)) throw Error('Invalid template');
+        const document = JSON.parse(raw);
+        if (!document || document.version !== 1 || !Array.isArray(isBundle ? document.layouts : document.rows)) {
+          throw Error('Invalid portable design file');
+        }
         if (generation !== fileGeneration) return;
         json.value = raw;
         submit.disabled = false;
-        status.textContent = 'Template file ready to import.';
+        status.textContent = label + ' file ready to import.';
       } catch (_) {
-        if (generation === fileGeneration) status.textContent = 'Choose a valid portable template JSON file.';
+        if (generation === fileGeneration) status.textContent = 'Choose a valid ' + label.toLowerCase() + ' JSON file.';
       }
     });
   });
@@ -1446,9 +1457,11 @@
     announce('Earlier layout restored as a new private draft. Public content is unchanged.');
   }
   setupAssetLibrary();
-  if (result === 'template-updated' || result === 'section-updated') {
-    activateWorkspace(result === 'template-updated' ? 'templates' : 'sections');
-    announce('Private library action completed. Public content remains unchanged.');
+  if (result === 'template-updated' || result === 'section-updated' || result === 'bundle-imported') {
+    activateWorkspace(result === 'section-updated' ? 'sections' : 'templates');
+    announce(result === 'bundle-imported'
+      ? 'Site design imported to private templates and style drafts.'
+      : 'Private library action completed. Public content remains unchanged.');
     if (mobileEditor.matches) setMobilePanel('layers');
   } else if (editor.querySelector('[data-live-seo-workspace]')) {
     activateWorkspace('pages'); announce('Private page SEO draft. Save and explicitly publish metadata independently.');

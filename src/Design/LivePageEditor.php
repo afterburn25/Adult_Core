@@ -318,8 +318,8 @@ final class LivePageEditor
             .'<a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open installed theme previews and activation.</span></a></section>';
         $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
             .self::libraryForms($layout,$workspace,$csrf,'template')
-            .'<p>Apply validated starter layouts or manage the private site design bundle.</p><a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a>'
-            .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
+            .self::siteBundleForms($workspace,$csrf)
+            .'<a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a></section>';
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
             .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
             .self::globalStyleForms($workspace,$csrf)
@@ -451,6 +451,30 @@ final class LivePageEditor
             $html.='<details><summary>Manage '.($isTemplate?'saved templates':'saved sections').'</summary>'.$management.'</details>';
         }
         return $html.'</div>';
+    }
+
+    private static function siteBundleForms(array $workspace,string $csrf):string
+    {
+        $colors=$workspace['global_colors']['revision']??null;
+        $styles=$workspace['global_styles']['revision']??null;
+        if (!is_int($colors)||$colors<1||!is_int($styles)||$styles<1
+            ||($workspace['global_regions_available']??false)!==true) {
+            return '<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle setup</a>';
+        }
+        $scope=(string)($workspace['library_scope']??'');
+        $start='<form method="post" action="/admin/design?frontend=1&amp;live=1" class="live-editor-library-form">'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'">'.$scope;
+        return '<details><summary>Portable site design bundle</summary>'
+            .'<p>Download published visual layouts, colors and typography for reuse. Local image assignments are omitted.</p>'
+            .$start.'<input type="hidden" name="design_action" value="site_bundle_export" data-live-template-export>'
+            .'<button type="submit">Download published site design</button></form>'
+            .$start.'<input type="hidden" name="design_action" value="site_bundle_import">'
+            .'<input type="hidden" name="colors_revision" value="'.$colors.'"><input type="hidden" name="styles_revision" value="'.$styles.'">'
+            .'<label>Site design bundle JSON<input type="file" accept=".json,application/json" data-live-template-file required></label>'
+            .'<input type="hidden" name="bundle_json" data-live-template-json data-bundle data-max-bytes="'.SiteDesignBundle::MAX_BYTES.'">'
+            .'<p role="status" data-live-template-file-status></p>'
+            .'<label><input type="checkbox" name="confirm_bundle" value="1" required> Add private templates and replace the saved color and typography drafts.</label>'
+            .'<button type="submit" disabled>Import private site design</button></form></details>';
     }
 
     private static function globalStyleForms(array $workspace,string $csrf):string
