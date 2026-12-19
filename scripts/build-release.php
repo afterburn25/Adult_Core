@@ -138,6 +138,7 @@ try {
         'src/Website/PublicCatalogs.php','src/Website/PublicCatalogSchema.php',
         'src/Http/PublicCatalogController.php','src/Http/PublicCatalogAssetController.php',
         'src/Website/PageSeo.php','src/Website/PageSeoSchema.php','src/Http/PageSeoController.php','src/Http/PublicDiscoveryController.php',
+        'src/Design/DesignImageRetirementJournalSchema.php','docs/DESIGN_IMAGE_RETIREMENT_JOURNAL.md',
         'docs/MEMBERSHIP_PROMOTION_DRAFTS.md','docs/PUBLIC_MEMBERSHIP_SNAPSHOT.md','docs/PUBLIC_TEASER_SNAPSHOTS.md','docs/PUBLIC_CATALOG_SNAPSHOTS.md','docs/MARKETING_SEO.md',
         'src/Auth/StaffRepository.php','src/Auth/StaffSchema.php','src/Auth/StaffPasswordRecovery.php','src/Auth/StaffPasswordRecoverySchema.php','src/Http/StaffController.php','src/Http/AdminPasswordRecoveryController.php',
         'public/assets/page-editor.js', 'public/assets/visual-layout-editor.js', 'public/assets/visual-navigation.js', 'public/assets/membership-wizard.js', 'docs/VISUAL_LAYOUT_BUILDER.md',

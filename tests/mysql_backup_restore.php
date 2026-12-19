@@ -596,7 +596,7 @@ try{
     verifyRecovery($usage['complete'] && array_intersect_key($usage['counts'], $publicPreviews) === $publicPreviews,
         'Installed inventory counts separate retained catalog and teaser drafts and publications');
 
-    // Install the candidate journal explicitly in this disposable fixture.
+    // Apply the registered additive schema before exercising retained records.
     DesignImageRetirementJournalSchema::migrate($pdo);
     $retirement = new DesignImageRetirement($pdo, $src);
     try {
@@ -1013,7 +1013,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1','m46_public_page_seo_v1')")->fetchColumn()===27,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1','m46_public_page_seo_v1','m47_design_image_retirement_journal_v1')")->fetchColumn()===28,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $afterMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')
@@ -1111,6 +1111,7 @@ try{
     verifyRecovery($pdo->query("SELECT password_hash FROM ac_users WHERE email='owner@example.test'")->fetchColumn()===$originalMfaHash,'Password hash retained');
     verifyRecovery(file_get_contents($dst.'/storage/design-assets/creator.png')===$asset,'Design images recover byte-identically');
     $recoveredRetirement = new DesignImageRetirement($pdo, $dst);
+    DesignImageRetirementJournalSchema::verifyForward($pdo);
     verifyRecovery($readRetirementRows() === $beforeRetirementRows
         && (new DesignRepository($pdo))->asset($retiredId) === null
         && file_get_contents($dst . $retiredPath) === $catalogAsset

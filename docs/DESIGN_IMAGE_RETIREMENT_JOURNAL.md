@@ -1,14 +1,26 @@
-# Design Image retirement journal — candidate boundary
+# Design Image retirement journal
 
-The journal is internal, not yet registered in the release migration sequence or exposed through a controller, CLI command or public route. It stores one immutable observation per asset ID and numbered retirement cycle using an ordinary InnoDB table and canonical bounded JSON. The original filename, MIME, byte size, public approval and SHA-256 are recorded under the active row lock; the owning transaction controls commit/rollback. Existing active assets and files are unchanged. A duplicate insert refuses rather than overwriting evidence. There is deliberately no foreign key from the journal to the active asset: a future committed retirement must not cascade away its recovery evidence.
+`m47_design_image_retirement_journal_v1` is additive. Admin Setup applies it
+after m46 and the signed database contract lists it at revision 26. The
+migration verifies the table shape and accepts a retry after an interrupted
+empty table creation. It refuses to adopt an unregistered table containing
+records. Rollback checks the table shape and removes only an empty journal.
+Operators must preserve any recorded recovery evidence.
+
+The migration prepares the schema. Retirement and restoration mutations are
+still confined to the internal implementation and disposable qualifications.
+
+## Original candidate design
+
+The journal stores one immutable observation per asset ID and numbered retirement cycle using an ordinary InnoDB table and canonical bounded JSON. The original filename, MIME, byte size, public approval and SHA-256 are recorded under the active row lock. The owning transaction controls commit and rollback. A duplicate insert refuses rather than overwriting evidence. There is deliberately no foreign key from the journal to the active asset, so removing an active row preserves its recovery evidence.
 
 The journal is **not** a deletion ticket, proof that no references exist, or a complete state machine. A future mutator must own a fresh transaction, lock the asset before its first consistent read, require a complete zero-reference scan, recheck the exact bytes, and coordinate state transitions with the journal and the existing private file/backup authority. A committed observation does not prevent subsequent references today. Do not add any live caller until this is resolved.
 
-The existing backup format includes ordinary ac_ InnoDB tables and canonical design-asset files. That is a compatibility boundary, not proof of journal restore or file recovery. Keep original bytes under storage/design-assets until an explicit, qualified disposition design exists. Never hide recoverable bytes in excluded temporary paths. Full migration registration, install/update/health/backup-restore acceptance, crash/retry tests, operator recovery and exact staging packaging remain required before enabling retirement. Permanent deletion, production hosting and all ten commercial gates remain open.
+Keep original bytes under storage/design-assets until an explicit, qualified disposition design exists. The disposable encrypted backup round trip covers journal records and retained bytes. Installed upgrade, interruption, operator recovery and exact staging packaging still require qualification before enabling retirement. Permanent deletion, production hosting and all ten commercial gates remain open.
 
 ## Candidate logical retirement and recovery inspection
 
-The follow-up candidate combines a fresh locked zero-reference scan, journal INSERT, current-read legacy-hero guard and active-row DELETE in one InnoDB transaction. Original bytes stay at their existing private filename; there is no filesystem transition to recover. An interrupted uncommitted transaction rolls back both changes. A completed transaction leaves the record and original bytes available for recovery inspection, even after the active row is absent. The record now includes the original asset creation timestamp. This candidate record format is still unregistered and not deployed; no customer records require migration.
+The internal retirement path combines a fresh locked zero-reference scan, journal INSERT, current-read legacy-hero guard and active-row DELETE in one InnoDB transaction. Original bytes stay at their existing private filename. An interrupted uncommitted transaction rolls back both SQL changes. A completed transaction leaves the record and original bytes available for recovery inspection, even after the active row is absent. The record includes the original asset creation timestamp.
 
 Recovery inspection reports missing record, matching active observation, retired bytes retained, identity conflict, or unverified bytes; malformed persisted records throw. It is read-only and never permits restore from stale evidence. No live caller, permanent file deletion, restoration command, new public permission or commercial gate is introduced. The installed fixture exercises the candidate schema explicitly and removes it afterward. Reference authority audit, production migration registration, full backup/restore and interrupted-process qualification remain prerequisites. The storage cost of retained retired images is unchanged.
 
@@ -18,4 +30,4 @@ Restore owns an idle-connection transaction, locks the original asset identity b
 
 ## Repeated retirement and restoration cycles
 
-The candidate journal now uses (asset_id, cycle) as its primary key, with nullable restored_at. Retirement appends the next sequential record only after the latest cycle is closed, no earlier unresolved cycle exists, and original identity, timestamp, MIME, length and digest match prior evidence (public approval may differ). Restore requires the exact expected cycle, checks that it is the only unresolved cycle, and closes it in the same transaction as inserting the private asset. An older or closed cycle cannot be replayed; a missing active row after a closed cycle is an identity conflict. No historical record JSON is overwritten. Earlier candidate table shapes fail schema verification rather than being silently altered; there is no registered customer migration yet. Full installation/upgrade, authority audit, independent restore and backup verification remain prerequisites to a live caller.
+The journal uses (asset_id, cycle) as its primary key, with nullable restored_at. Retirement appends the next sequential record only after the latest cycle is closed, no earlier unresolved cycle exists, and original identity, timestamp, MIME, length and digest match prior evidence (public approval may differ). Restore requires the exact expected cycle, checks that it is the only unresolved cycle, and closes it in the same transaction as inserting the private asset. An older or closed cycle cannot be replayed. A missing active row after a closed cycle is an identity conflict. No historical record JSON is overwritten. Earlier candidate table shapes fail schema verification rather than being silently altered. Full installation and upgrade, authority review and independent recovery verification remain prerequisites to a live caller.

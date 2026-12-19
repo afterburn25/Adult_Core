@@ -81,8 +81,8 @@ $check(str_contains($front,"['/sitemap.xml','/robots.txt']")
 $contract=json_decode((string)file_get_contents($root.'/src/Database/release-schema-contract.json'),true,32,JSON_THROW_ON_ERROR);
 $registry=json_decode((string)file_get_contents($root.'/src/Database/release-migration-registry.json'),true,32,JSON_THROW_ON_ERROR);
 $entry=null;foreach($registry['migrations']??[] as $candidate)if(($candidate['id']??null)===PageSeoSchema::VERSION)$entry=$candidate;
-$check(($contract['revision']??null)===25&&end($contract['declared_migrations'])===PageSeoSchema::VERSION,
-    'signed database contract appends m46');
+$check(($contract['revision']??null)===26&&array_slice($contract['declared_migrations'],-2)===[PageSeoSchema::VERSION,'m47_design_image_retirement_journal_v1'],
+    'signed database contract retains m46 before m47');
 $check(($entry['path']??null)==='src/Website/PageSeoSchema.php'
     &&($entry['sha256']??null)===hash_file('sha256',$root.'/src/Website/PageSeoSchema.php')
     &&($entry['verify_forward']??null)==='verifyForward'&&($entry['rollback']??null)==='rollback',
