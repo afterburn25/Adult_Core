@@ -1,5 +1,12 @@
 ## Private license write boundary
 
+Edition upgrade and rollback share the verified atomic writer for the three
+edition files. Before rollback changes the database, check every restore
+destination against the writer's private-file requirements. A missing
+destination may be recreated from the authenticated snapshot during recovery.
+Clear the pending marker only after readback of each expected file and
+verification of the final installed edition.
+
 For HTTP callers, same-edition replacement and Lite-to-Pro upgrade use the
 installer's normalized request-host comparison before issuer contact. A
 domain move therefore takes effect only through the new registered hostname.

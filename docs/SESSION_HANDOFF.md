@@ -1,5 +1,11 @@
 ## Private core license replacement
 
+Lite-to-Pro upgrade checks all three private state paths before issuer
+contact. Rollback checks them before SQL changes and can recreate a missing
+state file from its authenticated snapshot. Disposable MySQL coverage checks
+unsafe upgrade preflight, interrupted rollback refusal and exact restoration
+before a successful Pro upgrade.
+
 Browser license replacement and Lite-to-Pro preflight now verify the requested
 binding against the actual browser hostname before licensing calls. The
 disposable HTTP fixture checks both refusal paths, zero issuer dispatch and

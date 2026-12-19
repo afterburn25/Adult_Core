@@ -30,6 +30,7 @@ final class EditionUpgrade
 {
     public const PENDING = '/storage/.edition-upgrade-pending';
     private const BACKUP = '/storage/.edition-upgrade-backup';
+    private const MAX_STATE_BYTES = 20000;
     private const FILES = ['license.php' => '/config/license.php', 'license-cache.json' => '/storage/license-cache.json',
         'install-state.json' => '/storage/install-state.json'];
 
@@ -78,6 +79,7 @@ final class EditionUpgrade
         if (PHP_SAPI !== 'cli') {
             InstallInput::assertRequestHost($domain, (string) ($_SERVER['HTTP_HOST'] ?? ''));
         }
+        $this->assertStateTargets(requireExisting: true);
         $missing = $this->prerequisites();
         if ($missing !== []) {
             throw new RuntimeException('Pro hosting is not ready: ' . implode(', ', $missing) . '. Nothing was changed.');
@@ -130,11 +132,13 @@ final class EditionUpgrade
                     $databaseLock->assertHeld();
                     $record = ['license_key' => $key, 'domain' => $plan['domain'], 'sku' => $plan['sku'],
                         'edition' => 'pro', 'term' => $plan['term']];
-                    $this->replace(self::FILES['license.php'], $this->configCode($record));
-                    $this->replace(self::FILES['license-cache.json'], LicenseState::encode(
-                        $key, $plan['domain'], $appKey, 'valid', time(), time(), $plan['sku']));
-                    $this->replace(self::FILES['install-state.json'], InstallationState::encode(
-                        'pro', $appKey, $oldState['installed_at']));
+                    $issuedAt = time();
+                    $this->publishState([
+                        'license.php' => $this->configCode($record),
+                        'license-cache.json' => LicenseState::encode(
+                            $key, $plan['domain'], $appKey, 'valid', $issuedAt, $issuedAt, $plan['sku']),
+                        'install-state.json' => InstallationState::encode('pro', $appKey, $oldState['installed_at']),
+                    ], requireExisting: true);
                     $this->assertEdition($pdo, 'pro');
                     if ((new LicenseManager($this->root))->config()['sku'] !== $plan['sku']) {
                         throw new RuntimeException('Pro edition receipt did not verify.');
@@ -189,6 +193,7 @@ final class EditionUpgrade
     {
         $databaseLock->assertHeld();
         $originals = $this->readBackup($appKey);
+        $this->assertStateTargets(requireExisting: false);
         $pdo->beginTransaction();
         try {
             $q = $pdo->prepare("UPDATE ac_installations SET edition='lite' WHERE id=1 AND edition IN ('lite','pro')");
@@ -201,7 +206,7 @@ final class EditionUpgrade
             throw $error;
         }
         $databaseLock->assertHeld();
-        foreach (self::FILES as $name => $path) $this->replace($path, $originals[$name]);
+        $this->publishState($originals, requireExisting: false);
         $current = (new LicenseManager($this->root))->config();
         if ($current === null || $current['edition'] !== 'lite') throw new RuntimeException('Restored Lite state is not verifiable.');
         if (!unlink($this->root . self::PENDING)) throw new RuntimeException('Could not clear pending upgrade lock.');
@@ -241,8 +246,10 @@ final class EditionUpgrade
             foreach (self::FILES as $name => $path) {
                 $source = $this->root . $path;
                 if (!is_file($source) || is_link($source)) throw new RuntimeException('Private edition metadata is incomplete.');
-                $data = file_get_contents($source);
-                if (!is_string($data) || strlen($data) > 20000) throw new RuntimeException('Private edition metadata is invalid.');
+                $data = file_get_contents($source, false, null, 0, self::MAX_STATE_BYTES + 1);
+                if (!is_string($data) || strlen($data) > self::MAX_STATE_BYTES) {
+                    throw new RuntimeException('Private edition metadata is invalid.');
+                }
                 AtomicFile::write($dir . '/' . $name, $data);
                 $hashes[$name] = hash('sha256', $data);
             }
@@ -275,8 +282,9 @@ final class EditionUpgrade
         foreach (self::FILES as $name => $_) {
             $path = $dir . '/' . $name;
             if (!is_file($path) || is_link($path)) throw new RuntimeException('Edition backup file missing.');
-            $data = file_get_contents($path);
-            if (!is_string($data) || strlen($data) > 20000 || !hash_equals((string)($meta['hashes'][$name] ?? ''), hash('sha256', $data))) {
+            $data = file_get_contents($path, false, null, 0, self::MAX_STATE_BYTES + 1);
+            if (!is_string($data) || strlen($data) > self::MAX_STATE_BYTES
+                || !hash_equals((string)($meta['hashes'][$name] ?? ''), hash('sha256', $data))) {
                 throw new RuntimeException('Edition backup integrity verification failed.');
             }
             $originals[$name]=$data;
@@ -299,19 +307,30 @@ final class EditionUpgrade
         if (is_dir($dir) && !rmdir($dir)) throw new RuntimeException('Could not remove private recovery directory.');
     }
 
-    private function replace(string $relative, string $value): void
+    private function assertStateTargets(bool $requireExisting): void
     {
-        $path = $this->root . $relative;
-        $dir = dirname($path);
-        if (!is_dir($dir) || is_link($dir) || is_link($path) || !is_file($path)) {
-            throw new RuntimeException('Private installation state cannot be safely replaced.');
+        foreach (self::FILES as $relative) {
+            $path = $this->root . $relative;
+            AtomicFile::assertReplaceable($path);
+            if ($requireExisting && !is_file($path)) {
+                throw new RuntimeException('Private edition metadata is incomplete.');
+            }
         }
-        $temp = tempnam($dir, '.edition-');
-        if ($temp === false) throw new RuntimeException('Could not write private installation state.');
-        try {
-            if (!chmod($temp, 0600) || file_put_contents($temp, $value, LOCK_EX) !== strlen($value)
-                || !rename($temp, $path)) throw new RuntimeException('Could not atomically update private installation state.');
-        } finally { if (is_file($temp)) unlink($temp); }
+    }
+
+    /** @param array<string,string> $contents */
+    private function publishState(#[\SensitiveParameter] array $contents, bool $requireExisting): void
+    {
+        $this->assertStateTargets($requireExisting);
+        foreach (self::FILES as $name => $relative) {
+            AtomicFile::replace($this->root . $relative, $contents[$name]);
+        }
+        foreach (self::FILES as $name => $relative) {
+            $saved = @file_get_contents($this->root . $relative, false, null, 0, self::MAX_STATE_BYTES + 1);
+            if ($saved !== $contents[$name]) {
+                throw new RuntimeException('Persisted private edition state did not verify.');
+            }
+        }
     }
 
     private function configCode(array $record): string
