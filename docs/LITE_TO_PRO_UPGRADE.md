@@ -17,6 +17,12 @@ Open `/admin/upgrade` over HTTPS as an admin with `site.settings.manage`. The fo
 
 ## In-place transition and crash recovery
 
+The browser upgrade holds the site's exclusive local request lock before
+checking the current administrator password and applying changes. If another
+local request or cooperating receipt writer is active, wait for it to finish
+and retry the form. The lock covers this host's dynamic request entry points.
+Schedule a maintenance window for independent workers and external writers.
+
 The upgrade checks native synchronization of the private directories before requesting issuer validation. After verification, the server atomically creates `storage/.edition-upgrade-pending`. This owner-only file both locks HTTP access and holds the authenticated snapshot of `config/license.php`, `storage/license-cache.json`, and `storage/install-state.json`. The server synchronizes and verifies that file before changing the database edition. It then verifies all new private state and synchronizes the state directories before removing the marker. The Pro key takes effect without replacing member or content data.
 
 Ordinary write failures invoke best-effort automatic rollback of the edition and the three original files. If PHP crashes midway, the site remains locked. After checking your trusted external backup and server DB access, execute from the **project root on the server terminal**:

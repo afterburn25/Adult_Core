@@ -331,6 +331,35 @@ def main():
             ensure('An edition upgrade requires the current registered site hostname',
                    code == 422 and 'hostname does not match the registered license domain' in mismatch
                    and issuer_attempts.read_text(encoding='utf-8') == '')
+            holder = subprocess.Popen([
+                'php', '-r',
+                "require $argv[1].'/src/Support/Autoload.php';"
+                "$lock=\\AdultCore\\Release\\SourceHttpRequestLock::enter($argv[1]);"
+                "echo \"request active\\n\"; fflush(STDOUT); fgets(STDIN);",
+                '--', str(root),
+            ], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            try:
+                ensure('Independent PHP worker holds a local request lock',
+                       holder.stdout.readline() == 'request active\n')
+                code, busy = req('/admin/upgrade', {
+                    'csrf': license_csrf.group(1), 'pro_license_key': 'PRO-MONTH-2026-TEST',
+                    'admin_password': 'strong-example-admin-password', 'backup_confirm': '1',
+                    'upgrade_confirm': 'UPGRADE',
+                })
+                ensure('A validated upgrade form returns a busy response while another request is active',
+                       code == 409 and 'Edition upgrade is busy' in busy
+                       and issuer_attempts.read_text(encoding='utf-8') == '')
+            finally:
+                holder.communicate(input='\n', timeout=HTTP_TIMEOUT)
+            ensure('Independent worker released the request lock', holder.returncode == 0)
+            code, preflight = req('/admin/upgrade', {
+                'csrf': license_csrf.group(1), 'pro_license_key': 'PRO-MONTH-2026-TEST',
+                'admin_password': 'strong-example-admin-password', 'backup_confirm': '1',
+                'upgrade_confirm': 'UPGRADE',
+            })
+            ensure('After requests drain, normal upgrade preflight checks the Lite host',
+                   code == 422 and 'Pro hosting is not ready' in preflight
+                   and issuer_attempts.read_text(encoding='utf-8') == '')
             ensure('Hostname refusals preserve the license, cache and installation state',
                    [path.read_bytes() for path in license_files] == saved_license_files
                    and not (root / 'storage/.license-update-pending').exists()

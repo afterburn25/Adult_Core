@@ -1,5 +1,10 @@
 ## Private core license replacement
 
+The browser upgrade now promotes its request lock to exclusive before
+reauthentication and edition state changes. The disposable HTTP test holds
+the lock in an independent PHP worker, checks the busy response and absence
+of issuer traffic, then releases the worker and checks ordinary preflight.
+
 Lite-to-Pro upgrade publishes one private authenticated marker containing
 its rollback metadata before changing SQL. The installed database fixture
 now exits a dedicated PHP worker immediately after committing the edition

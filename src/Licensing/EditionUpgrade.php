@@ -15,6 +15,7 @@ use AdultCore\Installer\InstallationState;
 use AdultCore\Installer\InstallInput;
 use AdultCore\Release\ConsoleRecoveryGuard;
 use AdultCore\Release\SourceFilesystemDurability;
+use AdultCore\Release\SourceHttpRequestLock;
 use Closure;
 use PDO;
 use RuntimeException;
@@ -105,8 +106,30 @@ final class EditionUpgrade
         return ['edition' => 'pro', 'term' => $record['term'], 'sku' => $record['sku'], 'domain' => $domain];
     }
 
-    /** Reauthentication, CSRF and rate limiting are enforced by the admin controller. */
-    public function upgrade(string $candidateKey, string $domain): void
+    /**
+     * @param resource|null $requestLock The authenticated HTTP request's lifetime lock.
+     * @param \Closure():void|null $reauthenticate Verifies the acting administrator under the exclusive guard.
+     * @return bool False when an HTTP caller must return a fixed busy response.
+     */
+    public function upgrade(string $candidateKey, string $domain, $requestLock = null, ?Closure $reauthenticate = null): bool
+    {
+        $consoleGuard = null;
+        if (PHP_SAPI === 'cli') {
+            $consoleGuard = SourceHttpRequestLock::exclusive($this->root);
+        } elseif ($reauthenticate === null || !SourceHttpRequestLock::tryPromote($this->root, $requestLock)) {
+            return false;
+        }
+        try {
+            if ($reauthenticate !== null) $reauthenticate();
+            $this->applyUpgrade($candidateKey, $domain);
+            return true;
+        } finally {
+            if (is_resource($consoleGuard)) fclose($consoleGuard);
+            // The front controller owns the browser handle until the response ends.
+        }
+    }
+
+    private function applyUpgrade(string $candidateKey, string $domain): void
     {
         $this->locked(function () use ($candidateKey, $domain): void {
             $pdo = Connection::open($this->root);
