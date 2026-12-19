@@ -2298,9 +2298,13 @@ try {
             const before=q('[data-live-layout-json]').value,check=q('[data-live-asset-usage-check]');
             if(!check||check.disabled)return {setup:false};
             check.click();
+            const expected=['catalog_drafts','catalog_publications','hero','layout_drafts','layout_history',
+                'layout_publications','sections','teaser_drafts','teaser_publications','templates',
+                'theme_drafts','theme_history','theme_publications'];
             return {setup:true,privateCache:response.headers.get('cache-control')?.includes('no-store'),
                 exact:response.ok&&report.asset_id===id&&typeof report.complete==='boolean'
-                    &&Object.keys(report.counts).length===9&&Object.values(report.counts).every(n=>n===0),
+                    &&Object.keys(report.counts).sort().join(',')===expected.join(',')
+                    &&expected.every(key=>report.counts[key]===0),
                 rejects:invalid.status===400&&mixed.status===400&&unknown.status===404,
                 unchanged:q('[data-live-layout-json]').value===before};
         })()`);

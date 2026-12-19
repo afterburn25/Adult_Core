@@ -1,3 +1,7 @@
+## Design Image reference checking
+
+The first installed Chromium run on PR #385 failed because the editor and its browser assertion still expected nine usage categories after the API added four for public catalogs and teasers. The correction keeps an exact 13-category contract in the browser. Its installed result and independent review are pending. Keep the retirement and restoration commands internal until the journal, reference authority and recovery qualification are approved.
+
 ## Opt-in live layout autosave and conflict recovery — 2026-12-12
 
 PRs #351–353 failed the installed create-page assertion despite successful HTTP responses with the expected private editor, positive ID and private body. The outer JavaScript regex was over-escaped. Corrected all three branches with canonical positive safe-integer identity checks; new heads #351 `18f440bf40605c0355ccd63f6c870cb957e06b58`, #352 `9e6607131949c2f0f35e77c984a8f05e1825ba`, #353 `c952f42a99cea1a2843047d73a37da39a81c717c`. Require fresh qualification; no failed PR merged.
