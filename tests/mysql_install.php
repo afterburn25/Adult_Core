@@ -5392,8 +5392,10 @@ PHP;
     $interruptEdition = <<<'PHP'
 require $argv[1];
 $root = $argv[2];
+$mode = $argv[3];
 $proKey = 'PRO-YEAR-2026-TEST';
-$client = new \AdultCore\Licensing\CajunWebClient(static function (string $request) use ($proKey): array {
+$client = new \AdultCore\Licensing\CajunWebClient(static function (string $request) use ($proKey, $mode): array {
+    if ($mode === 'no-sync') exit(77);
     $payload = json_decode($request, true, 8, JSON_THROW_ON_ERROR);
     $allowed = $payload['license_key'] === $proKey
         && $payload['domain'] === '127.0.0.1'
@@ -5404,15 +5406,29 @@ $capabilityProbe = static fn(): array => (new \AdultCore\Edition\EditionSelector
     ->manifest('pro')['required_capabilities'];
 $upgrade = new \AdultCore\Licensing\EditionUpgrade($root, $client, $capabilityProbe,
     static function (): never { exit(79); });
-$upgrade->upgrade($proKey, '127.0.0.1');
+try {
+    $upgrade->upgrade($proKey, '127.0.0.1');
+} catch (RuntimeException $error) {
+    if ($mode === 'no-sync' && $error->getMessage() === 'Native filesystem synchronization is unavailable.') exit(78);
+    throw $error;
+}
 exit(80);
 PHP;
-    $editionWorker = proc_open([PHP_BINARY,'-r',$interruptEdition,'--',
-        dirname(__DIR__).'/src/Support/Autoload.php',$root],
-        [0=>['pipe','r'],1=>STDOUT,2=>STDERR],$editionPipes);
-    if (!is_resource($editionWorker)) throw new RuntimeException('Could not start disposable edition upgrade worker.');
-    fclose($editionPipes[0]);
-    if (proc_close($editionWorker)!==79
+    $runEditionWorker = static function (string $mode, array $options = []) use ($interruptEdition,$root): int {
+        $worker = proc_open([PHP_BINARY,...$options,'-r',$interruptEdition,'--',
+            dirname(__DIR__).'/src/Support/Autoload.php',$root,$mode],
+            [0=>['pipe','r'],1=>STDOUT,2=>STDERR],$pipes);
+        if (!is_resource($worker)) throw new RuntimeException('Could not start disposable edition upgrade worker.');
+        fclose($pipes[0]);
+        return proc_close($worker);
+    };
+    if ($runEditionWorker('no-sync',['-d','disable_functions=fsync'])!==78
+        || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+        || (new InstallationGate($root))->status()!==InstallationGate::READY
+        || file_exists($root.'/storage/.edition-upgrade-pending')) {
+        throw new RuntimeException('Unavailable synchronization contacted the issuer or changed the installation.');
+    }
+    if ($runEditionWorker('interrupt')!==79
         || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'
         || (new InstallationGate($root))->status()!==InstallationGate::EDITION_UPGRADE_PENDING
         || file_exists($root.'/storage/.edition-upgrade-backup')) {

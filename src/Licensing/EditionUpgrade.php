@@ -87,6 +87,7 @@ final class EditionUpgrade
         if ($missing !== []) {
             throw new RuntimeException('Pro hosting is not ready: ' . implode(', ', $missing) . '. Nothing was changed.');
         }
+        $this->syncStateDirectories();
         $pdo ??= Connection::open($this->root);
         $this->assertEdition($pdo, 'lite');
         Schema::verify($pdo);
@@ -209,7 +210,7 @@ final class EditionUpgrade
         $this->publishState($originals, requireExisting: false);
         $current = (new LicenseManager($this->root))->config();
         if ($current === null || $current['edition'] !== 'lite') throw new RuntimeException('Restored Lite state is not verifiable.');
-        $this->syncStateDirectories();
+        if (!$legacy) $this->syncStateDirectories();
         if (!unlink($this->root . self::PENDING)) throw new RuntimeException('Could not clear pending upgrade lock.');
         if ($legacy) $this->cleanBackup();
     }
