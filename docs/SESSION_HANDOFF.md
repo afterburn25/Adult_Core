@@ -1,5 +1,11 @@
 ## Private core license replacement
 
+Lite-to-Pro upgrade publishes one private authenticated marker containing
+its rollback metadata before changing SQL. The installed database fixture
+now exits a dedicated PHP worker immediately after committing the edition
+change, then checks authentication refusal, exact recovery and recovery
+from the preceding format.
+
 Lite-to-Pro upgrade checks all three private state paths before issuer
 contact. Rollback checks them before SQL changes and can recreate a missing
 state file from its authenticated snapshot. Disposable MySQL coverage checks

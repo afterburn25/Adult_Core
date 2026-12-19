@@ -1,5 +1,6 @@
 ## Unreleased — private license writes
 
+- Lite-to-Pro upgrade publishes its maintenance marker and authenticated recovery snapshot together before changing the database.
 - Lite-to-Pro upgrade and recovery verify their private files before use and confirm all published bytes before clearing the maintenance marker.
 - Browser license replacement and Lite-to-Pro upgrade verify the site hostname before contacting Cajun Web Pro.
 - A core license check records its pending state before contacting the issuer. If the process stops or cannot save a denial, the previous approval stays unavailable until a conclusive check.

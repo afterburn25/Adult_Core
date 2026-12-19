@@ -14,6 +14,7 @@ use AdultCore\Installer\InstallationGate;
 use AdultCore\Installer\InstallationState;
 use AdultCore\Installer\InstallInput;
 use AdultCore\Release\ConsoleRecoveryGuard;
+use AdultCore\Release\SourceFilesystemDurability;
 use Closure;
 use PDO;
 use RuntimeException;
@@ -30,7 +31,9 @@ final class EditionUpgrade
 {
     public const PENDING = '/storage/.edition-upgrade-pending';
     private const BACKUP = '/storage/.edition-upgrade-backup';
+    private const LEGACY_PENDING = "Upgrade in progress; do not remove this file manually.\n";
     private const MAX_STATE_BYTES = 20000;
+    private const MAX_PENDING_BYTES = 90000;
     private const FILES = ['license.php' => '/config/license.php', 'license-cache.json' => '/storage/license-cache.json',
         'install-state.json' => '/storage/install-state.json'];
 
@@ -112,11 +115,12 @@ final class EditionUpgrade
                 $key = CajunWebClient::key($candidateKey);
                 $appKey = $this->appKey();
                 $oldState = $this->existingState($appKey);
-                $this->takeBackup($appKey);
                 $pending = false;
                 try {
-                    AtomicFile::write($this->root . self::PENDING, "Upgrade in progress; do not remove this file manually.\n");
+                    $this->writePendingSnapshot($appKey);
                     $pending = true;
+                    $this->syncStateDirectories();
+                    $this->readPendingSnapshot($appKey);
                     // No schema change: preserve all existing data and installed_at.
                     $pdo->beginTransaction();
                     try {
@@ -144,13 +148,9 @@ final class EditionUpgrade
                         throw new RuntimeException('Pro edition receipt did not verify.');
                     }
                     // Only remove maintenance mode after every persisted state agrees.
+                    $this->syncStateDirectories();
                     if (!unlink($this->root . self::PENDING)) throw new RuntimeException('Could not clear maintenance lock.');
                     $pending = false;
-                    // Once the signed Pro state and DB agree, the website is live.
-                    // A cleanup failure cannot safely be reported as a failed
-                    // transition; leave private backups for operator cleanup.
-                    try { $this->cleanBackup(); }
-                    catch (Throwable) { error_log('Adult_Core edition upgrade succeeded; private recovery-file cleanup needs review.'); }
                 } catch (Throwable $error) {
                     if ($pending) {
                         try { $this->rollbackLocked($pdo, $appKey, $databaseLock); }
@@ -192,7 +192,7 @@ final class EditionUpgrade
     private function rollbackLocked(PDO $pdo, string $appKey, ProvisioningLock $databaseLock): void
     {
         $databaseLock->assertHeld();
-        $originals = $this->readBackup($appKey);
+        [$originals, $legacy] = $this->readPendingSnapshot($appKey);
         $this->assertStateTargets(requireExisting: false);
         $pdo->beginTransaction();
         try {
@@ -209,8 +209,9 @@ final class EditionUpgrade
         $this->publishState($originals, requireExisting: false);
         $current = (new LicenseManager($this->root))->config();
         if ($current === null || $current['edition'] !== 'lite') throw new RuntimeException('Restored Lite state is not verifiable.');
+        $this->syncStateDirectories();
         if (!unlink($this->root . self::PENDING)) throw new RuntimeException('Could not clear pending upgrade lock.');
-        $this->cleanBackup();
+        if ($legacy) $this->cleanBackup();
     }
 
     private function appKey(): string
@@ -237,41 +238,91 @@ final class EditionUpgrade
         return $state;
     }
 
-    private function takeBackup(string $appKey): void
+    private function writePendingSnapshot(#[\SensitiveParameter] string $appKey): void
     {
-        $dir = $this->root . self::BACKUP;
-        if (!mkdir($dir, 0700) || !chmod($dir, 0700)) throw new RuntimeException('Secure upgrade backup could not be created.');
-        try {
-            $hashes = [];
-            foreach (self::FILES as $name => $path) {
-                $source = $this->root . $path;
-                if (!is_file($source) || is_link($source)) throw new RuntimeException('Private edition metadata is incomplete.');
-                $data = file_get_contents($source, false, null, 0, self::MAX_STATE_BYTES + 1);
-                if (!is_string($data) || strlen($data) > self::MAX_STATE_BYTES) {
-                    throw new RuntimeException('Private edition metadata is invalid.');
-                }
-                AtomicFile::write($dir . '/' . $name, $data);
-                $hashes[$name] = hash('sha256', $data);
+        $files = [];
+        foreach (self::FILES as $name => $relative) {
+            $source = $this->root . $relative;
+            if (!is_file($source) || is_link($source)) throw new RuntimeException('Private edition metadata is incomplete.');
+            $data = @file_get_contents($source, false, null, 0, self::MAX_STATE_BYTES + 1);
+            if (!is_string($data) || strlen($data) > self::MAX_STATE_BYTES) {
+                throw new RuntimeException('Private edition metadata is invalid.');
             }
-            $body = json_encode(['edition' => 'lite', 'hashes' => $hashes], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-            AtomicFile::write($dir . '/manifest.json', json_encode([
-                'data' => $body, 'mac' => hash_hmac('sha256', $body, hex2bin($appKey))
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
-        } catch (Throwable $failure) {
-            // No pending marker exists yet, so the site is still unchanged.
-            // A partial secret-bearing snapshot must not be left behind.
-            try { $this->cleanBackup(); } catch (Throwable) { /* Operator review required. */ }
-            throw $failure;
+            $files[$name] = base64_encode($data);
         }
+        $data = json_encode(['schema' => 1, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        AtomicFile::write($this->root . self::PENDING, json_encode([
+            'data' => $data, 'mac' => self::snapshotMac($data, $appKey),
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** @return array{0:array<string,string>,1:bool} */
+    private function readPendingSnapshot(#[\SensitiveParameter] string $appKey): array
+    {
+        $raw = LicenseState::read($this->root . self::PENDING, self::MAX_PENDING_BYTES, ownerOnly: true);
+        if ($raw === null) throw new RuntimeException('Private edition recovery snapshot is unavailable.');
+        $legacy = $raw === self::LEGACY_PENDING;
+        $originals = $legacy ? $this->readLegacyBackup($appKey) : $this->decodeSnapshot($raw, $appKey);
+        if (!InstallationState::valid($originals['install-state.json'], $appKey)
+            || (json_decode($originals['install-state.json'], true, 8, JSON_THROW_ON_ERROR)['edition'] ?? null) !== 'lite') {
+            throw new RuntimeException('Original signed Lite state is invalid.');
+        }
+        return [$originals, $legacy];
     }
 
     /** @return array<string,string> */
-    private function readBackup(string $appKey): array
+    private function decodeSnapshot(#[\SensitiveParameter] string $raw, #[\SensitiveParameter] string $appKey): array
+    {
+        try {
+            $envelope = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+            if (!is_array($envelope) || count($envelope) !== 2 || !is_string($envelope['data'] ?? null)
+                || !is_string($envelope['mac'] ?? null)
+                || !hash_equals(self::snapshotMac($envelope['data'], $appKey), $envelope['mac'])) {
+                throw new RuntimeException('Edition recovery snapshot failed authentication.');
+            }
+            $snapshot = json_decode($envelope['data'], true, 8, JSON_THROW_ON_ERROR);
+            if (!is_array($snapshot) || count($snapshot) !== 2 || ($snapshot['schema'] ?? null) !== 1
+                || !is_array($snapshot['files'] ?? null) || array_keys($snapshot['files']) !== array_keys(self::FILES)) {
+                throw new RuntimeException('Edition recovery snapshot has invalid metadata.');
+            }
+            $originals = [];
+            foreach ($snapshot['files'] as $name => $encoded) {
+                $data = is_string($encoded) ? base64_decode($encoded, true) : false;
+                if ($data === false || strlen($data) > self::MAX_STATE_BYTES) {
+                    throw new RuntimeException('Edition recovery snapshot has invalid private file bytes.');
+                }
+                $originals[$name] = $data;
+            }
+            return $originals;
+        } catch (\JsonException) {
+            throw new RuntimeException('Edition recovery snapshot is unreadable.');
+        }
+    }
+
+    private static function snapshotMac(#[\SensitiveParameter] string $data, #[\SensitiveParameter] string $appKey): string
+    {
+        return hash_hmac('sha256', "adult-core-edition-upgrade-v1\0" . $data, hex2bin($appKey));
+    }
+
+    private function syncStateDirectories(): void
+    {
+        $directories = [];
+        foreach (['config', 'storage'] as $directory) {
+            $path = realpath($this->root . '/' . $directory);
+            if ($path === false) throw new RuntimeException('Private edition state directory is unavailable.');
+            $directories[] = $path;
+        }
+        SourceFilesystemDurability::syncDirectories($directories);
+    }
+
+    /** @return array<string,string> */
+    private function readLegacyBackup(string $appKey): array
     {
         $dir = $this->root . self::BACKUP;
         $manifest = $dir . '/manifest.json';
         if (!is_dir($dir) || is_link($dir) || !is_file($manifest) || is_link($manifest)) throw new RuntimeException('Secure rollback files missing.');
-        $m = json_decode((string)file_get_contents($manifest), true, 8, JSON_THROW_ON_ERROR);
+        $raw = LicenseState::read($manifest, 4096, ownerOnly: true);
+        $m = $raw === null ? null : json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
         if (!is_array($m) || !is_string($m['data'] ?? null) || !is_string($m['mac'] ?? null)
             || !hash_equals(hash_hmac('sha256', $m['data'], hex2bin($appKey)), $m['mac'])) {
             throw new RuntimeException('Upgrade recovery manifest failed authentication.');
@@ -288,10 +339,6 @@ final class EditionUpgrade
                 throw new RuntimeException('Edition backup integrity verification failed.');
             }
             $originals[$name]=$data;
-        }
-        if (!InstallationState::valid($originals['install-state.json'], $appKey)
-            || (json_decode($originals['install-state.json'], true, 8, JSON_THROW_ON_ERROR)['edition'] ?? null) !== 'lite') {
-            throw new RuntimeException('Original signed Lite state is invalid.');
         }
         return $originals;
     }
