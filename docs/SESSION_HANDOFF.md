@@ -1,5 +1,10 @@
 ## Private core license replacement
 
+Browser license replacement and Lite-to-Pro preflight now verify the requested
+binding against the actual browser hostname before licensing calls. The
+disposable HTTP fixture checks both refusal paths, zero issuer dispatch and
+byte-for-byte preservation of the local licensing files.
+
 Core refresh uses a signed checking receipt to keep an old approval from
 surviving an interrupted check or failed denial write. The focused fixture
 checks a concurrent read, an issuer denial whose cache write fails, a PHP child

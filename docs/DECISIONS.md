@@ -1,5 +1,9 @@
 ## Private license write boundary
 
+For HTTP callers, same-edition replacement and Lite-to-Pro upgrade use the
+installer's normalized request-host comparison before issuer contact. A
+domain move therefore takes effect only through the new registered hostname.
+
 Under the refresh lock, replace an existing approval with a signed checking
 receipt before contacting the issuer. That receipt grants neither access nor
 outage grace. Only the same completed transient attempt can restore the

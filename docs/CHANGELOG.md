@@ -1,5 +1,6 @@
 ## Unreleased — private license writes
 
+- Browser license replacement and Lite-to-Pro upgrade verify the site hostname before contacting Cajun Web Pro.
 - A core license check records its pending state before contacting the issuer. If the process stops or cannot save a denial, the previous approval stays unavailable until a conclusive check.
 - Opening the license recovery page or rendering a refused check reads the signed local receipt. An approved manual check makes one issuer request.
 - Core license refresh, replacement and rollback share the private atomic writer. They verify the temporary file and destination before publishing a license record or signed cache.

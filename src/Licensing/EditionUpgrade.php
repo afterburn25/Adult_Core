@@ -12,6 +12,7 @@ use AdultCore\Edition\EditionSelector;
 use AdultCore\Installer\AtomicFile;
 use AdultCore\Installer\InstallationGate;
 use AdultCore\Installer\InstallationState;
+use AdultCore\Installer\InstallInput;
 use AdultCore\Release\ConsoleRecoveryGuard;
 use Closure;
 use PDO;
@@ -73,6 +74,9 @@ final class EditionUpgrade
         $domain = CajunWebClient::domain($domain);
         if (!hash_equals($current['domain'], $domain)) {
             throw new RuntimeException('Upgrade license must be registered to this existing installation domain.');
+        }
+        if (PHP_SAPI !== 'cli') {
+            InstallInput::assertRequestHost($domain, (string) ($_SERVER['HTTP_HOST'] ?? ''));
         }
         $missing = $this->prerequisites();
         if ($missing !== []) {

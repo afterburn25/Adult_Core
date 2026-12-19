@@ -88,10 +88,13 @@ def main():
             opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             checks = 0
 
-            def req(path, data=None):
+            def req(path, data=None, host=None):
                 payload = urllib.parse.urlencode(data).encode() if data is not None else None
+                request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=payload)
+                if host is not None:
+                    request.add_header('Host', host)
                 try:
-                    resp = opener.open(f'http://127.0.0.1:{port}{path}', data=payload, timeout=HTTP_TIMEOUT)
+                    resp = opener.open(request, timeout=HTTP_TIMEOUT)
                 except urllib.error.HTTPError as err:
                     resp = err
                 with resp:
@@ -310,6 +313,28 @@ def main():
             ensure('Invalid license CSRF rejected', code == 403)
             code, _ = req('/admin/license', {'csrf': license_csrf.group(1),'license_key':'short','license_domain':'127.0.0.1'})
             ensure('Malformed license replacement rejected', code == 422)
+            license_files = [root / 'config/license.php', signed_cache, root / 'storage/install-state.json']
+            saved_license_files = [path.read_bytes() for path in license_files]
+            issuer_attempts.write_text('', encoding='utf-8')
+            code, mismatch = req('/admin/license', {
+                'csrf': license_csrf.group(1), 'license_action': 'replace',
+                'license_key': 'ABCD-EF12-3456-7890', 'license_domain': 'new-site.example',
+            })
+            ensure('An installed site refuses replacement for a hostname other than the browser host',
+                   code == 422 and 'hostname does not match the registered license domain' in mismatch
+                   and issuer_attempts.read_text(encoding='utf-8') == '')
+            code, mismatch = req('/admin/upgrade', {
+                'csrf': license_csrf.group(1), 'pro_license_key': 'PRO-MONTH-2026-TEST',
+                'admin_password': 'strong-example-admin-password', 'backup_confirm': '1',
+                'upgrade_confirm': 'UPGRADE',
+            }, host='localhost')
+            ensure('An edition upgrade requires the current registered site hostname',
+                   code == 422 and 'hostname does not match the registered license domain' in mismatch
+                   and issuer_attempts.read_text(encoding='utf-8') == '')
+            ensure('Hostname refusals preserve the license, cache and installation state',
+                   [path.read_bytes() for path in license_files] == saved_license_files
+                   and not (root / 'storage/.license-update-pending').exists()
+                   and not (root / 'storage/.edition-upgrade-pending').exists())
             # Removing the private license blocks real authenticated pages, not repair.
             installed_license = root / 'config/license.php'
             private_contents = installed_license.read_bytes()
