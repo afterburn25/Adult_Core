@@ -1,3 +1,7 @@
+## Design Image reference check
+
+Catalog and teaser drafts and published snapshots retain references through their existing validators and reference locks. The manager's usage summary reports bounded counts and identifies an incomplete scan. A count never grants deletion or restoration authority.
+
 ## Decision: live structural editing mutates the existing validated document — 2026-12-07
 
 The main front-end editor must not introduce a second page model merely to support direct layout work. Its section, column and component operations therefore mutate the same bounded `VisualLayout` version-one document already owned by `VisualLayoutDrafts` or `PageVisualLayouts`. The browser may project that private document into the actual canvas and maintain transient selection/undo state, but `/admin/design?live=1` remains the only write boundary and `VisualLayout::validate()` remains authoritative on save.
