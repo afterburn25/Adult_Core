@@ -1,5 +1,11 @@
 ## Private core license replacement
 
+Core refresh uses a signed checking receipt to keep an old approval from
+surviving an interrupted check or failed denial write. The focused fixture
+checks a concurrent read, an issuer denial whose cache write fails, a PHP child
+exit inside the transport, normal signed outage grace and recovery through a
+conclusive response.
+
 The license page reads the signed local receipt. Only a permitted manual
 action contacts the issuer from that screen. The disposable HTTP fixture
 counts actual outbound dispatch attempts for a stale receipt, invalid CSRF,

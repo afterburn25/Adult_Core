@@ -28,6 +28,12 @@ approval is older than one hour, the page prompts the administrator to check
 again. A refused or rate-limited form submission uses the same local status.
 Normal site visits continue to refresh an expired receipt automatically.
 
+When a refresh starts from a saved approval, the site records that the check
+is in progress before contacting Cajun Web Pro. If the check is interrupted
+or its result cannot be saved, the site requires a conclusive issuer response
+before reopening. A temporary issuer failure from a completed check preserves
+only the previous approval's remaining outage window.
+
 The administrator's `/admin/license` screen has **Check license now**: an authenticated CSRF-protected, rate-limited POST, available only to `site.settings.manage`. It bypasses the usual one-hour signed verdict cache while keeping single-flight locking, exact SKU/domain and 72-hour grace semantics. It displays `valid`/`denied`/`transient` *for the current attempt* without exposing keys or treating an outage as revocation. The same edition remains selected by the already-validated key; check now never changes edition. Six catalog entries, pricing and real subscription staging work remain pending at Cajun Web Pro; see `docs/CWP_CATALOG_SETUP.md`.
 
 # Adult_Core licensing — Cajun Web Pro integration (1.0.0-beta.2 staging)
