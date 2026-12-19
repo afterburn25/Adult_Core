@@ -143,12 +143,15 @@ def run():
             assert not (root / 'storage' / 'install-state.json').exists(), 'Unsafe layout created install marker'
             exposed.unlink()
 
-            # Neither edition can install with unsafe private directories.
+            # Exercise the pre-issuer check with the existing lock file still
+            # writable. World-writable directories are rejected by an earlier gate.
             for directory in ('config', 'storage'):
                 private = root / directory
                 original_mode = private.stat().st_mode & 0o777
-                private.chmod(0o777)
+                private.chmod(0o555)
                 try:
+                    if os.access(private, os.W_OK):
+                        continue  # A privileged test process can still write here.
                     status, body = fetch(f'http://127.0.0.1:{port}/?case=match')
                     assert (status, body) == (409, 'PRIVATE_DIRECTORY_REJECTED'), (directory, status, body)
                     assert not (root / 'storage' / 'issuer-called').exists(), f'Unsafe {directory} reached issuer'
