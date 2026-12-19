@@ -139,6 +139,44 @@ $inputs = [
     'admin_password' => 'super-secret-example-password',
 ];
 try {
+    $freshDatabaseClient = new \AdultCore\Licensing\CajunWebClient(static function (string $body): array {
+        $request = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
+        return ['status' => 200, 'body' => ($request['product_id'] ?? null) === \AdultCore\Licensing\CajunWebClient::SKU_LITE_ONCE
+            ? '{"authorized":true}' : '{"authorized":false}'];
+    });
+    foreach ([
+        'TABLE' => 'CREATE TABLE other_app_fixture (id INT PRIMARY KEY) ENGINE=InnoDB',
+        'VIEW' => 'CREATE VIEW other_app_fixture AS SELECT 73 AS id',
+    ] as $type => $create) {
+        $pdo->exec($create);
+        try {
+            if ($type === 'TABLE') {
+                $pdo->exec('INSERT INTO other_app_fixture (id) VALUES (73)');
+            }
+            try {
+                (new InstallService($root, $freshDatabaseClient))->install($inputs);
+                throw new RuntimeException('Installer accepted a database containing a foreign ' . $type . '.');
+            } catch (RuntimeException $error) {
+                if ($error->getMessage() !== Schema::DATABASE_NOT_EMPTY) {
+                    throw $error;
+                }
+            }
+            $objects = $pdo->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(PDO::FETCH_COLUMN);
+            if ($objects !== ['other_app_fixture']
+                || (int) $pdo->query('SELECT id FROM other_app_fixture')->fetchColumn() !== 73) {
+                throw new RuntimeException('Rejected installation changed the foreign database object or added an Adult Core table.');
+            }
+            if (file_exists($root . '/config/database.php') || file_exists($root . '/config/app-key.php')
+                || file_exists($root . '/config/license.php') || file_exists($root . '/storage/license-cache.json')
+                || file_exists($root . '/storage/install-state.json')) {
+                throw new RuntimeException('Rejected installation wrote private installation state.');
+            }
+        } finally {
+            $pdo->exec('DROP ' . $type . ' other_app_fixture');
+        }
+        Schema::assertFresh($pdo);
+    }
+
     // The same single-line UTF-8 name policy applies to fresh installation,
     // BEFORE transmitting any paid key or opening the installation database.
     foreach (["Bad\x00Name","Line\nBreak",'Trailing name'."\0"] as $invalidName) {

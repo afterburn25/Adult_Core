@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // Included ONLY by public/index.php while InstallationGate::SETUP_REQUIRED.
 use AdultCore\Capability\HostInspector;
+use AdultCore\Database\Schema;
 use AdultCore\Edition\EditionSelector;
 use AdultCore\Installer\InstallInput;
 use AdultCore\Installer\InstallRateLimiter;
@@ -89,7 +90,7 @@ if (!extension_loaded('session')) {
                     // Safe, constant errors for known operator actions; no secrets.
                     $message = $exception->getMessage();
                     if (str_starts_with($message, 'Too many installation attempts')
-                        || str_starts_with($message, 'Database already contains Adult Core tables')
+                        || $message === Schema::DATABASE_NOT_EMPTY
                         || str_starts_with($message, 'Installation already running')
                         || str_starts_with($message, 'Installation files already exist')) {
                         $errorMessage = $message;
