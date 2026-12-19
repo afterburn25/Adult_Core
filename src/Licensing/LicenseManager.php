@@ -6,6 +6,7 @@ namespace AdultCore\Licensing;
 
 use AdultCore\Installer\AtomicFile;
 use AdultCore\Installer\InstallationState;
+use AdultCore\Installer\InstallInput;
 use RuntimeException;
 
 /** Install-time activation, server-side renewal, and online Cajun Web Pro revocation enforcement. */
@@ -52,6 +53,9 @@ final class LicenseManager
         $marker = $this->root . LicenseUpdateRecovery::MARKER;
         if (file_exists($marker) || is_link($marker)) {
             throw new RuntimeException('Interrupted license update requires server-console rollback.');
+        }
+        if (PHP_SAPI !== 'cli') {
+            InstallInput::assertRequestHost($domain, (string) ($_SERVER['HTTP_HOST'] ?? ''));
         }
         $record = $this->verifyForInstall($key, $domain);
         $appKey = $this->appKey();

@@ -1,5 +1,11 @@
 ## Private core license updates
 
+For a domain move, register the replacement hostname in Cajun Web Pro and
+open the existing installation on that hostname before replacing its license.
+For a Lite-to-Pro upgrade, open the existing registered hostname. Both
+actions compare the browser hostname with the requested license binding before
+contacting the issuer.
+
 Core license refresh, replacement and console rollback stage writes as
 owner-only files beside their destination in `config/` or `storage/`. The
 writer refuses linked or unsafe destinations. If a replacement was interrupted
