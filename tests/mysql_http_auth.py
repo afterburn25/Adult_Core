@@ -65,18 +65,36 @@ def main():
                 "'username'=>'fixture-user','password'=>'fixture-password','timeout'=>3]];",
                 encoding='utf-8')
             email_config.chmod(0o600)
+            # Observe attempted issuer connections on this disposable PHP server.
+            # The test process never sends a synthetic key to the live endpoint.
+            issuer_attempts = pathlib.Path(tmp) / 'issuer-attempts.log'
+            issuer_guard = pathlib.Path(tmp) / 'issuer-guard.php'
+            issuer_guard.write_text(
+                "<?php\nnamespace AdultCore\\Licensing;\n"
+                "function fopen(string $path, ...$args) {\n"
+                "    if ($path === CajunWebClient::ENDPOINT) {\n"
+                "        file_put_contents(__DIR__ . '/issuer-attempts.log', \"attempt\\n\", FILE_APPEND | LOCK_EX);\n"
+                "        return false;\n"
+                "    }\n"
+                "    return \\fopen($path, ...$args);\n"
+                "}\n"
+                "return require __DIR__ . '/Adult_Core/public/router.php';\n",
+                encoding='utf-8')
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
                 port = sock.getsockname()[1]
-            server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'],
+            server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', str(issuer_guard)],
                                       cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             checks = 0
 
-            def req(path, data=None):
+            def req(path, data=None, host=None):
                 payload = urllib.parse.urlencode(data).encode() if data is not None else None
+                request = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=payload)
+                if host is not None:
+                    request.add_header('Host', host)
                 try:
-                    resp = opener.open(f'http://127.0.0.1:{port}{path}', data=payload, timeout=HTTP_TIMEOUT)
+                    resp = opener.open(request, timeout=HTTP_TIMEOUT)
                 except urllib.error.HTTPError as err:
                     resp = err
                 with resp:
@@ -233,6 +251,42 @@ def main():
             ensure('Manual issuer check rejects invalid CSRF without API call', code == 403)
             code, _ = req('/admin/license', {'csrf': license_csrf.group(1),'license_action':'unknown'})
             ensure('Unknown license mutation rejected before vendor API call', code == 422)
+            signed_cache = root / 'storage/license-cache.json'
+            saved_cache = signed_cache.read_bytes()
+            limiter_file = root / 'storage' / ('.install-attempts-' + hashlib.sha256(b'license:127.0.0.1').hexdigest())
+            saved_limiter = limiter_file.read_bytes() if limiter_file.exists() else None
+            try:
+                subprocess.check_call(php_fixture + ['age-license-cache'], cwd=root)
+                issuer_attempts.write_text('', encoding='utf-8')
+                code, passive_page = req('/admin/license')
+                ensure('A stale signed receipt is displayed without an issuer request',
+                       code == 200 and 'Cached approval needs a fresh check.' in passive_page
+                       and issuer_attempts.read_text(encoding='utf-8') == '')
+                code, _ = req('/admin/license', {'csrf': 'invalid', 'license_action': 'check'})
+                ensure('An invalid token cannot trigger a refresh of a stale receipt',
+                       code == 403 and issuer_attempts.read_text(encoding='utf-8') == '')
+                code, checked_page = req('/admin/license', {'csrf': license_csrf.group(1), 'license_action': 'check'})
+                ensure('An explicit authorized check uses one issuer attempt and reports a transport outage',
+                       code == 200 and 'Cajun Web Pro could not be reached' in checked_page
+                       and issuer_attempts.read_text(encoding='utf-8') == 'attempt\n')
+                limiter_file.write_text(json.dumps([int(time.time())] * 5), encoding='utf-8')
+                code, limited_page = req('/admin/license', {'csrf': license_csrf.group(1), 'license_action': 'check'})
+                ensure('A limited check cannot trigger a refresh while rendering its error',
+                       code == 422 and 'Too many installation attempts' in limited_page
+                       and issuer_attempts.read_text(encoding='utf-8') == 'attempt\n')
+                # This licensed route can serve before the additive page setup.
+                code, robot_policy = req('/robots.txt')
+                transport_log = issuer_attempts.read_text(encoding='utf-8').splitlines()
+                ensure(f'Ordinary site traffic makes one additional issuer attempt (observed {len(transport_log) - 1})',
+                       transport_log == ['attempt', 'attempt'])
+                ensure(f'Signed outage grace permits the licensed robots response (HTTP {code})',
+                       code == 200 and 'User-agent: *' in robot_policy)
+            finally:
+                signed_cache.write_bytes(saved_cache)
+                if saved_limiter is None:
+                    limiter_file.unlink(missing_ok=True)
+                else:
+                    limiter_file.write_bytes(saved_limiter)
             code, upgrade_page = req('/admin/upgrade')
             ensure('Edition upgrade form is authenticated and identifies current Lite edition',
                    code == 200 and 'Upgrade Lite to Pro' in upgrade_page and 'LITE' in upgrade_page)
@@ -259,6 +313,57 @@ def main():
             ensure('Invalid license CSRF rejected', code == 403)
             code, _ = req('/admin/license', {'csrf': license_csrf.group(1),'license_key':'short','license_domain':'127.0.0.1'})
             ensure('Malformed license replacement rejected', code == 422)
+            license_files = [root / 'config/license.php', signed_cache, root / 'storage/install-state.json']
+            saved_license_files = [path.read_bytes() for path in license_files]
+            issuer_attempts.write_text('', encoding='utf-8')
+            code, mismatch = req('/admin/license', {
+                'csrf': license_csrf.group(1), 'license_action': 'replace',
+                'license_key': 'ABCD-EF12-3456-7890', 'license_domain': 'new-site.example',
+            })
+            ensure('An installed site refuses replacement for a hostname other than the browser host',
+                   code == 422 and 'hostname does not match the registered license domain' in mismatch
+                   and issuer_attempts.read_text(encoding='utf-8') == '')
+            code, mismatch = req('/admin/upgrade', {
+                'csrf': license_csrf.group(1), 'pro_license_key': 'PRO-MONTH-2026-TEST',
+                'admin_password': 'strong-example-admin-password', 'backup_confirm': '1',
+                'upgrade_confirm': 'UPGRADE',
+            }, host='localhost')
+            ensure('An edition upgrade requires the current registered site hostname',
+                   code == 422 and 'hostname does not match the registered license domain' in mismatch
+                   and issuer_attempts.read_text(encoding='utf-8') == '')
+            holder = subprocess.Popen([
+                'php', '-r',
+                "require $argv[1].'/src/Support/Autoload.php';"
+                "$lock=\\AdultCore\\Release\\SourceHttpRequestLock::enter($argv[1]);"
+                "echo \"request active\\n\"; fflush(STDOUT); fgets(STDIN);",
+                '--', str(root),
+            ], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            try:
+                ensure('Independent PHP worker holds a local request lock',
+                       holder.stdout.readline() == 'request active\n')
+                code, busy = req('/admin/upgrade', {
+                    'csrf': license_csrf.group(1), 'pro_license_key': 'PRO-MONTH-2026-TEST',
+                    'admin_password': 'strong-example-admin-password', 'backup_confirm': '1',
+                    'upgrade_confirm': 'UPGRADE',
+                })
+                ensure('A validated upgrade form returns a busy response while another request is active',
+                       code == 409 and 'Edition upgrade is busy' in busy
+                       and issuer_attempts.read_text(encoding='utf-8') == '')
+            finally:
+                holder.communicate(input='\n', timeout=HTTP_TIMEOUT)
+            ensure('Independent worker released the request lock', holder.returncode == 0)
+            code, preflight = req('/admin/upgrade', {
+                'csrf': license_csrf.group(1), 'pro_license_key': 'PRO-MONTH-2026-TEST',
+                'admin_password': 'strong-example-admin-password', 'backup_confirm': '1',
+                'upgrade_confirm': 'UPGRADE',
+            })
+            ensure('After requests drain, normal upgrade preflight checks the Lite host',
+                   code == 422 and 'Pro hosting is not ready' in preflight
+                   and issuer_attempts.read_text(encoding='utf-8') == '')
+            ensure('Hostname refusals preserve the license, cache and installation state',
+                   [path.read_bytes() for path in license_files] == saved_license_files
+                   and not (root / 'storage/.license-update-pending').exists()
+                   and not (root / 'storage/.edition-upgrade-pending').exists())
             # Removing the private license blocks real authenticated pages, not repair.
             installed_license = root / 'config/license.php'
             private_contents = installed_license.read_bytes()

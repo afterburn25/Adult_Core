@@ -284,10 +284,23 @@ try{
         'Maintenance cannot start with in-flight requests');
     $check(!file_exists($site.'/storage/.source-update-maintenance'),
         'A rejected maintenance begin never publishes an early marker');
+    $check(!SourceHttpRequestLock::tryPromote($site,$requestLease),
+        'An in-flight request prevents promoting a second request to maintenance');
     fclose($requestLease);
     $reject(static fn()=>SourceUpdateMaintenance::begin($site,$coord,$token),
         'One remaining active request blocks maintenance');
     fclose($secondLease);
+
+    $singleRequest=SourceHttpRequestLock::enter($site);
+    try {
+        $check(SourceHttpRequestLock::tryPromote($site,$singleRequest),
+            'The last local request can acquire exclusive maintenance');
+        $reject(static fn()=>SourceHttpRequestLock::enter($site),
+            'An exclusive request denies admission of another local request');
+    } finally { fclose($singleRequest); }
+    $afterPromotion=SourceHttpRequestLock::enter($site);
+    $check(is_resource($afterPromotion),'Ordinary requests can enter after the promoted handle closes');
+    fclose($afterPromotion);
 
     // A different PHP process must honor the same filesystem lock.
     $code='require '.var_export($repo.'/src/Support/Autoload.php',true).';'

@@ -139,6 +139,44 @@ $inputs = [
     'admin_password' => 'super-secret-example-password',
 ];
 try {
+    $freshDatabaseClient = new \AdultCore\Licensing\CajunWebClient(static function (string $body): array {
+        $request = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
+        return ['status' => 200, 'body' => ($request['product_id'] ?? null) === \AdultCore\Licensing\CajunWebClient::SKU_LITE_ONCE
+            ? '{"authorized":true}' : '{"authorized":false}'];
+    });
+    foreach ([
+        'TABLE' => 'CREATE TABLE other_app_fixture (id INT PRIMARY KEY) ENGINE=InnoDB',
+        'VIEW' => 'CREATE VIEW other_app_fixture AS SELECT 73 AS id',
+    ] as $type => $create) {
+        $pdo->exec($create);
+        try {
+            if ($type === 'TABLE') {
+                $pdo->exec('INSERT INTO other_app_fixture (id) VALUES (73)');
+            }
+            try {
+                (new InstallService($root, $freshDatabaseClient))->install($inputs);
+                throw new RuntimeException('Installer accepted a database containing a foreign ' . $type . '.');
+            } catch (RuntimeException $error) {
+                if ($error->getMessage() !== Schema::DATABASE_NOT_EMPTY) {
+                    throw $error;
+                }
+            }
+            $objects = $pdo->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(PDO::FETCH_COLUMN);
+            if ($objects !== ['other_app_fixture']
+                || (int) $pdo->query('SELECT id FROM other_app_fixture')->fetchColumn() !== 73) {
+                throw new RuntimeException('Rejected installation changed the foreign database object or added an Adult Core table.');
+            }
+            if (file_exists($root . '/config/database.php') || file_exists($root . '/config/app-key.php')
+                || file_exists($root . '/config/license.php') || file_exists($root . '/storage/license-cache.json')
+                || file_exists($root . '/storage/install-state.json')) {
+                throw new RuntimeException('Rejected installation wrote private installation state.');
+            }
+        } finally {
+            $pdo->exec('DROP ' . $type . ' other_app_fixture');
+        }
+        Schema::assertFresh($pdo);
+    }
+
     // The same single-line UTF-8 name policy applies to fresh installation,
     // BEFORE transmitting any paid key or opening the installation database.
     foreach (["Bad\x00Name","Line\nBreak",'Trailing name'."\0"] as $invalidName) {
@@ -5282,8 +5320,10 @@ PHP;
     // Upgrade the original installation in place, preserving real MySQL content,
     // themes, members and moderation history, with fault-injected rollback first.
     $proKey='PRO-YEAR-2026-TEST';
+    $proCalls=0;
     $proClient=new \AdultCore\Licensing\CajunWebClient(
-        static function(string $request)use($proKey):array{
+        static function(string $request)use($proKey, &$proCalls):array{
+            ++$proCalls;
             $payload=json_decode($request,true,8,JSON_THROW_ON_ERROR);
             $allowed=($payload['license_key']??null)===$proKey
                 &&($payload['domain']??null)==='127.0.0.1'
@@ -5316,6 +5356,30 @@ PHP;
     } finally {
         chmod($root.'/storage',0700);
         clearstatcache(true,$root.'/storage');
+    }
+
+    $editionCache=$root.'/storage/license-cache.json';
+    $editionCacheAlias=$root.'/storage/edition-cache-alias';
+    $priorUpgradeCache=file_get_contents($editionCache);
+    if (!link($editionCache,$editionCacheAlias)) throw new RuntimeException('Could not create disposable upgrade cache alias.');
+    $callsBeforeUnsafeUpgrade=$proCalls;
+    try {
+        try {
+            $normalUpgrade->upgrade($proKey,'127.0.0.1');
+            throw new RuntimeException('Unsafe private cache allowed a Pro upgrade.');
+        } catch (RuntimeException $error) {
+            if (!str_contains($error->getMessage(),'Secure configuration target unavailable')) throw $error;
+        }
+        if ($proCalls!==$callsBeforeUnsafeUpgrade
+            || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+            || file_get_contents($editionCache)!==$priorUpgradeCache
+            || file_get_contents($root.'/storage/install-state.json')!==$priorUpgradeState
+            || file_exists($root.'/storage/.edition-upgrade-pending')
+            || file_exists($root.'/storage/.edition-upgrade-backup')) {
+            throw new RuntimeException('Unsafe edition destination preflight contacted the issuer or modified the installation.');
+        }
+    } finally {
+        unlink($editionCacheAlias);
     }
 
     $beforeCount=(int)$pdo->query('SELECT COUNT(*) FROM ac_users')->fetchColumn();
@@ -5362,19 +5426,76 @@ PHP;
         || is_file($root.'/storage/.edition-upgrade-pending')) {
         throw new RuntimeException('Failed Pro upgrade did not atomically recover Lite metadata and gate.');
     }
-    // Simulate a hard process stop after the DB commit: no catch handler has
-    // restored files. The signed maintenance sentinel must block HTTP until
-    // explicit operator CLI-equivalent rollback recovers the original Lite.
-    $takeBackup = new ReflectionMethod(\AdultCore\Licensing\EditionUpgrade::class, 'takeBackup');
-    $takeBackup->invoke($normalUpgrade, (string)(require $root.'/config/app-key.php'));
-    \AdultCore\Installer\AtomicFile::write($root.'/storage/.edition-upgrade-pending', 'synthetic crash');
-    $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1 AND edition='lite'");
-    if ((new InstallationGate($root))->status()!==InstallationGate::EDITION_UPGRADE_PENDING)
-        throw new RuntimeException('Crashed upgrade failed to lock every site route.');
+    // Exit a real upgrade process after DB commit, before private state publication.
+    $interruptEdition = <<<'PHP'
+require $argv[1];
+$root = $argv[2];
+$mode = $argv[3];
+$proKey = 'PRO-YEAR-2026-TEST';
+$client = new \AdultCore\Licensing\CajunWebClient(static function (string $request) use ($proKey, $mode): array {
+    if ($mode === 'no-sync') exit(77);
+    $payload = json_decode($request, true, 8, JSON_THROW_ON_ERROR);
+    $allowed = $payload['license_key'] === $proKey
+        && $payload['domain'] === '127.0.0.1'
+        && $payload['product_id'] === \AdultCore\Licensing\CajunWebClient::SKU_PRO_YEAR;
+    return ['status'=>200, 'body'=>json_encode(['authorized'=>$allowed], JSON_THROW_ON_ERROR)];
+});
+$capabilityProbe = static fn(): array => (new \AdultCore\Edition\EditionSelector($root.'/config/editions'))
+    ->manifest('pro')['required_capabilities'];
+$upgrade = new \AdultCore\Licensing\EditionUpgrade($root, $client, $capabilityProbe,
+    static function (): never { exit(79); });
+try {
+    $upgrade->upgrade($proKey, '127.0.0.1');
+} catch (RuntimeException $error) {
+    if ($mode === 'no-sync' && $error->getMessage() === 'Native filesystem synchronization is unavailable.') exit(78);
+    throw $error;
+}
+exit(80);
+PHP;
+    $runEditionWorker = static function (string $mode, array $options = []) use ($interruptEdition,$root): int {
+        $worker = proc_open([PHP_BINARY,...$options,'-r',$interruptEdition,'--',
+            dirname(__DIR__).'/src/Support/Autoload.php',$root,$mode],
+            [0=>['pipe','r'],1=>STDOUT,2=>STDERR],$pipes);
+        if (!is_resource($worker)) throw new RuntimeException('Could not start disposable edition upgrade worker.');
+        fclose($pipes[0]);
+        return proc_close($worker);
+    };
+    if ($runEditionWorker('no-sync',['-d','disable_functions=fsync'])!==78
+        || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+        || (new InstallationGate($root))->status()!==InstallationGate::READY
+        || file_exists($root.'/storage/.edition-upgrade-pending')) {
+        throw new RuntimeException('Unavailable synchronization contacted the issuer or changed the installation.');
+    }
+    if ($runEditionWorker('interrupt')!==79
+        || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'
+        || (new InstallationGate($root))->status()!==InstallationGate::EDITION_UPGRADE_PENDING
+        || file_exists($root.'/storage/.edition-upgrade-backup')) {
+        throw new RuntimeException('Interrupted upgrade did not retain an integrated recovery snapshot and gate.');
+    }
     $pendingEdition=$root.'/storage/.edition-upgrade-pending';
     $beforeRollbackMarker=file_get_contents($pendingEdition);
     $beforeRollbackConfig=file_get_contents($root.'/config/license.php');
     $beforeRollbackState=file_get_contents($root.'/storage/install-state.json');
+    $invalidSnapshot = json_decode($beforeRollbackMarker,true,8,JSON_THROW_ON_ERROR);
+    $invalidSnapshot['mac'][0] = $invalidSnapshot['mac'][0] === '0' ? '1' : '0';
+    $invalidBytes = json_encode($invalidSnapshot,JSON_THROW_ON_ERROR);
+    \AdultCore\Installer\AtomicFile::replace($pendingEdition,$invalidBytes);
+    try {
+        try {
+            $normalUpgrade->rollback();
+            throw new RuntimeException('A corrupt authenticated edition snapshot was accepted.');
+        } catch (RuntimeException $error) {
+            if ($error->getMessage()!=='Edition recovery snapshot failed authentication.') throw $error;
+        }
+        if ($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='pro'
+            || file_get_contents($pendingEdition)!==$invalidBytes
+            || file_get_contents($root.'/config/license.php')!==$beforeRollbackConfig
+            || file_get_contents($root.'/storage/install-state.json')!==$beforeRollbackState) {
+            throw new RuntimeException('Refused edition journal authentication changed SQL or private state.');
+        }
+    } finally {
+        \AdultCore\Installer\AtomicFile::replace($pendingEdition,$beforeRollbackMarker);
+    }
     $assertEditionRecoveryUnchanged=static function()use(
         $pdo,$root,$pendingEdition,$beforeRollbackMarker,$beforeRollbackConfig,$beforeRollbackState
     ):void {
@@ -5408,11 +5529,56 @@ PHP;
     }
     $dbBusy=\AdultCore\Database\ProvisioningLock::acquire($pdo);
     try{$rejectEditionRecovery();$dbBusy->assertHeld();}finally{$dbBusy->release();}
+    if (!link($editionCache,$editionCacheAlias)) throw new RuntimeException('Could not create disposable recovery cache alias.');
+    try {
+        $rejectEditionRecovery();
+        if (file_get_contents($editionCache)!==$priorUpgradeCache) {
+            throw new RuntimeException('Refused recovery changed the previous edition cache.');
+        }
+    } finally {
+        unlink($editionCacheAlias);
+    }
+    // Recovery recreates a missing private file from the authenticated snapshot.
+    if (!unlink($root.'/storage/install-state.json')) throw new RuntimeException('Could not prepare missing edition state fixture.');
     $normalUpgrade->rollback();
     if ((new InstallationGate($root))->status()!==InstallationGate::READY
         || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
-        || (new \AdultCore\Licensing\LicenseManager($root))->config()['edition']!=='lite') {
+        || (new \AdultCore\Licensing\LicenseManager($root))->config()['edition']!=='lite'
+        || file_get_contents($editionCache)!==$priorUpgradeCache
+        || file_get_contents($root.'/storage/install-state.json')!==$beforeRollbackState) {
         throw new RuntimeException('CLI recovery failed to restore Lite after a simulated hard crash.');
+    }
+    // The previous release stored a fixed sentinel and a separate signed backup.
+    $legacyBackup = $root.'/storage/.edition-upgrade-backup';
+    if (!mkdir($legacyBackup,0700)) throw new RuntimeException('Could not create disposable legacy upgrade backup.');
+    $legacyFiles = [
+        'license.php' => $root.'/config/license.php',
+        'license-cache.json' => $editionCache,
+        'install-state.json' => $root.'/storage/install-state.json',
+    ];
+    $legacyHashes = [];
+    foreach ($legacyFiles as $name => $path) {
+        $data = file_get_contents($path);
+        \AdultCore\Installer\AtomicFile::write($legacyBackup.'/'.$name,$data);
+        $legacyHashes[$name] = hash('sha256',$data);
+    }
+    $legacyManifest = json_encode(['edition'=>'lite','hashes'=>$legacyHashes],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+    $appKey = require $root.'/config/app-key.php';
+    \AdultCore\Installer\AtomicFile::write($legacyBackup.'/manifest.json',json_encode([
+        'data'=>$legacyManifest,'mac'=>hash_hmac('sha256',$legacyManifest,hex2bin($appKey)),
+    ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+    \AdultCore\Installer\AtomicFile::write($pendingEdition,"Upgrade in progress; do not remove this file manually.\n");
+    $pdo->exec("UPDATE ac_installations SET edition='pro' WHERE id=1 AND edition='lite'");
+    $normalUpgrade->rollback();
+    if ($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+        || (new InstallationGate($root))->status()!==InstallationGate::READY
+        || file_exists($legacyBackup) || file_exists($pendingEdition)) {
+        throw new RuntimeException('The previous edition recovery format did not restore Lite.');
+    }
+    foreach ($legacyFiles as $name => $path) {
+        if (hash_file('sha256',$path)!==$legacyHashes[$name]) {
+            throw new RuntimeException('Legacy edition recovery altered a private original.');
+        }
     }
     $normalUpgrade->upgrade($proKey,'127.0.0.1');
     $newLicense=(new \AdultCore\Licensing\LicenseManager($root))->config();

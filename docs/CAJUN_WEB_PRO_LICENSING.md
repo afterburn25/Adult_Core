@@ -1,3 +1,17 @@
+## Private core license updates
+
+For a domain move, register the replacement hostname in Cajun Web Pro and
+open the existing installation on that hostname before replacing its license.
+For a Lite-to-Pro upgrade, open the existing registered hostname. Both
+actions compare the browser hostname with the requested license binding before
+contacting the issuer.
+
+Core license refresh, replacement and console rollback stage writes as
+owner-only files beside their destination in `config/` or `storage/`. The
+writer refuses linked or unsafe destinations. If a replacement was interrupted
+and its pending marker remains, correct file custody and follow the console
+rollback procedure in the [installation lifecycle guide](INSTALLATION_LIFECYCLE.md).
+
 ## Paid add-on license defense in depth — 2026-11-21
 
 - Paid modules retain **separate Cajun Web Pro module-SKU license keys** and HMAC-signed receipts. A module's successful receipt does **not** override an incomplete installation or an expired, revoked, wrong-domain, or unavailable **core** license.
@@ -14,6 +28,17 @@
 Automated isolated HTTP contract simulation exercises product binding, initial monthly and annual activation, paid-through expiration, renewal/restoration, cancellation, definitive revocation, wrong domains, rate limits and transient service failures with the actual Adult_Core resolver and signed license cache. `tests/cwp_subscription_contract.py` **does not use the actual Cajun Web Pro issuer server**. The license screen explicitly states that key replacement cannot cancel monthly or annual payments and that Adult_Core does not know the next bill date; the billing link remains `https://cajunwebpro.com`. Real Cajun Web Pro catalog and approved merchant sandbox acceptance are still required. See `docs/SUBSCRIPTION_ACTIVATION_TESTING.md`.
 
 ## Manual license health check (0.8.6.6-license-health-dev)
+
+Opening the license page reads the locally signed receipt. If the saved
+approval is older than one hour, the page prompts the administrator to check
+again. A refused or rate-limited form submission uses the same local status.
+Normal site visits continue to refresh an expired receipt automatically.
+
+When a refresh starts from a saved approval, the site records that the check
+is in progress before contacting Cajun Web Pro. If the check is interrupted
+or its result cannot be saved, the site requires a conclusive issuer response
+before reopening. A temporary issuer failure from a completed check preserves
+only the previous approval's remaining outage window.
 
 The administrator's `/admin/license` screen has **Check license now**: an authenticated CSRF-protected, rate-limited POST, available only to `site.settings.manage`. It bypasses the usual one-hour signed verdict cache while keeping single-flight locking, exact SKU/domain and 72-hour grace semantics. It displays `valid`/`denied`/`transient` *for the current attempt* without exposing keys or treating an outage as revocation. The same edition remains selected by the already-validated key; check now never changes edition. Six catalog entries, pricing and real subscription staging work remain pending at Cajun Web Pro; see `docs/CWP_CATALOG_SETUP.md`.
 
@@ -44,7 +69,7 @@ The fixed HTTPS service accepts `POST https://cajunwebpro.com/api/validate.php` 
 {"license_key":"REDACTED-KEY","domain":"example.com","product_id":"SOFTWARE-ADULT-CORE-LITE-MONTH"}
 ```
 
-The installer checks the six recognized SKUs, requiring an unambiguous authorized result before any DB work; transient errors or conflicting positive results cause fail-closed installation. Because the existing authority validates one SKU per call, a first-time install may make up to six requests, within Cajun Web Pro's existing 10/minute/IP rate limit when no other validation is in flight. Host requirements are checked *after* the verified SKU determines the edition, *before* the database is accessed. Installed sites recheck only their exact stored SKU approximately hourly.
+The installer requires six conclusive SKU responses with exactly one authorization before any DB work. Discovery stops on the first inconclusive response, including HTTP 429, or on a second authorization. This avoids spending additional issuer requests once the current attempt cannot succeed. Because the authority validates one SKU per call, a first-time install may make up to six requests, within Cajun Web Pro's existing 10/minute/IP rate limit when no other validation is in flight. Host requirements are checked *after* the verified SKU determines the edition, *before* the database is accessed. Installed sites recheck only their exact stored SKU approximately hourly.
 
 - HTTP **200, `authorized:true`**: license validated for this exact SKU/domain. The authority must have checked status, seat limit, paid-through term/expiry, and any financing restrictions.
 - HTTP **200, `authorized:false`**: explicit denial; no install or runtime feature access.

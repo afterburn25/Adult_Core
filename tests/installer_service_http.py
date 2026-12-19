@@ -61,7 +61,8 @@ try {
     echo str_contains($error->getMessage(), 'License not authorized')
         ? 'ISSUER_DENIED' : (str_contains($error->getMessage(), 'Unsafe installation lock file')
             ? 'LOCK_REJECTED' : (str_contains($error->getMessage(), 'Unsafe web document root')
-                ? 'LAYOUT_REJECTED' : 'UNEXPECTED_ERROR'));
+                ? 'LAYOUT_REJECTED' : (str_contains($error->getMessage(), 'Unsafe or unwritable private storage')
+                    ? 'PRIVATE_DIRECTORY_REJECTED' : 'UNEXPECTED_ERROR')));
 }
 """
 
@@ -141,6 +142,23 @@ def run():
             assert not (root / 'storage' / 'issuer-called').exists(), 'Unsafe layout reached issuer'
             assert not (root / 'storage' / 'install-state.json').exists(), 'Unsafe layout created install marker'
             exposed.unlink()
+
+            # Exercise the pre-issuer check with the existing lock file still
+            # writable. World-writable directories are rejected by an earlier gate.
+            for directory in ('config', 'storage'):
+                private = root / directory
+                original_mode = private.stat().st_mode & 0o777
+                private.chmod(0o555)
+                try:
+                    if os.access(private, os.W_OK):
+                        continue  # A privileged test process can still write here.
+                    status, body = fetch(f'http://127.0.0.1:{port}/?case=match')
+                    assert (status, body) == (409, 'PRIVATE_DIRECTORY_REJECTED'), (directory, status, body)
+                    assert not (root / 'storage' / 'issuer-called').exists(), f'Unsafe {directory} reached issuer'
+                    assert not (root / 'storage' / 'install-state.json').exists()
+                    assert not (root / 'config' / 'license.php').exists()
+                finally:
+                    private.chmod(original_mode)
 
             # An attacker-controlled filesystem alias must never be
             # opened as the installer mutex before the vendor boundary.

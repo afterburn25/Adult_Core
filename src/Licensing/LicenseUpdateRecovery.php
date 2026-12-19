@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AdultCore\Licensing;
 
-use AdultCore\Installer\InstallationState;
+use AdultCore\Installer\AtomicFile;
 use AdultCore\Installer\InstallationGate;
+use AdultCore\Installer\InstallationState;
 use AdultCore\Release\ConsoleRecoveryGuard;
 use RuntimeException;
 use Throwable;
@@ -145,8 +146,8 @@ final class LicenseUpdateRecovery
                 $previous = self::decode($raw, $appKey, $installedEdition);
                 $licensePath = $this->root . '/config/license.php';
                 $cachePath = $storage . '/license-cache.json';
-                self::assertReplaceable($licensePath);
-                self::assertReplaceable($cachePath);
+                AtomicFile::assertReplaceable($licensePath);
+                AtomicFile::assertReplaceable($cachePath);
                 $record = [
                     'license_key' => $previous['license_key'],
                     'domain' => $previous['domain'],
@@ -157,9 +158,9 @@ final class LicenseUpdateRecovery
                 $code = "<?php\n// Cajun Web Pro license (private; NEVER commit, display or log this key).\nreturn "
                     . var_export($record, true) . ";\n";
                 // The marker remains in place until both restorations finish.
-                self::replacePrivate($licensePath, $code);
+                AtomicFile::replace($licensePath, $code);
                 if ($previous['cache'] !== null) {
-                    self::replacePrivate($cachePath, $previous['cache']);
+                    AtomicFile::replace($cachePath, $previous['cache']);
                 } elseif (file_exists($cachePath) && !@unlink($cachePath)) {
                     throw new RuntimeException('Could not remove replaced license cache.');
                 }
@@ -195,31 +196,6 @@ final class LicenseUpdateRecovery
                 'edition' => $product['edition']];
         } catch (Throwable) {
             throw new RuntimeException('Invalid license rollback identity.');
-        }
-    }
-
-    private static function assertReplaceable(string $path): void
-    {
-        $directory = dirname($path);
-        if (!is_dir($directory) || !is_writable($directory) || is_link($path)
-            || (file_exists($path) && !is_file($path))) {
-            throw new RuntimeException('Private rollback destination unavailable.');
-        }
-    }
-
-    private static function replacePrivate(string $path, string $data): void
-    {
-        self::assertReplaceable($path);
-        $temporary = tempnam(dirname($path), '.license-rollback-');
-        if ($temporary === false) throw new RuntimeException('Private rollback storage unavailable.');
-        try {
-            if (!chmod($temporary, 0600)
-                || file_put_contents($temporary, $data, LOCK_EX) !== strlen($data)
-                || !rename($temporary, $path)) {
-                throw new RuntimeException('Could not restore private licensing file.');
-            }
-        } finally {
-            if (is_file($temporary)) unlink($temporary);
         }
     }
 }

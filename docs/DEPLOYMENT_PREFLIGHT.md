@@ -18,7 +18,7 @@ This evidence does **not** prove the operator's actual Apache vhost configuratio
 
 ## One codebase, license-selected edition
 
-Before sending a license key to the vendor, the installer now checks that the actual public document root, bundled routing files and public-tree hygiene are safe. Unsafe layouts are rejected without issuer contact, installation state or MySQL schema changes. This is still a local-only check and is not proof that Apache enforces its rules.
+Before sending a license key to the vendor, the installer checks the actual public document root, bundled routing files, public-tree hygiene and the writable private `storage/` and `config/` directories. Unsafe layouts are rejected without issuer contact, installation state or MySQL schema changes. This local check cannot verify actual Apache rule enforcement.
 
 The universal installer validates a **Cajun Web Pro** key against six product-bound SKUs: Lite/Pro × one-time/monthly/annual. The **verified license key**, not this script, chooses the edition and term. A Pro key must meet additional authenticated local agent and persistent-process requirements; the installer must not silently fall back to Lite. A separate edition-upgrade workflow handles an existing site; switching the script's `--expected-edition` cannot upgrade it.
 
@@ -52,6 +52,15 @@ The command requires explicit `--document-root`, `--expected-edition` and `--pha
 - A Pro expected deployment additionally requires a **successful token-authenticated loopback status call** from the local Pro service and its declared persistent-process capability; this is not a video-transcoding or production worker check. The included `scripts/pro-agent-demo.py` is a DEVELOPMENT-ONLY test responder, **never a production background daemon**.
 - Presence of the bundled front controller, router and Apache `.htaccess`; unexpected public executables, dotfiles, symbolic links or a private directory accidentally copied or linked into `public/` block the local check. The **browser installer and Lite-to-Pro host prerequisites now reuse the same public-tree scan** before accepting the existing `public_docroot` capability; this prevents installation on a correct-looking document root containing unsafe files. A real HTTPS routing/privacy audit is still required, because PHP cannot prove the effective Apache configuration. **Apache `mod_rewrite`, FPM identity, symlink behavior and request routing must be checked on the actual host**—the existence of `.htaccess` does not prove it is applied.
 - `--phase=preinstall` requires `install/` present and no generated database/app-key/license/cache/signed install files. `--phase=installed` requires a valid signed completion marker, physically removed `install/`, and edition consistency with the local recorded licensed SKU. Both phases preserve the fail-closed installation policy.
+
+## License validation on restricted PHP hosting
+
+License validation uses PHP's HTTPS URL wrapper when it is enabled. On hosts
+that disable URL wrappers through `allow_url_fopen`, enable the PHP cURL
+extension and ensure the web PHP runtime can reach the issuer over HTTPS using
+its configured CA trust store. The fallback still verifies the issuer's
+certificate and hostname and refuses redirects. Check the web PHP runtime
+because hosting providers may configure it separately from CLI PHP.
 
 ## Additional remote HTTPS acceptance
 

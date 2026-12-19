@@ -85,18 +85,18 @@ final class CajunWebClient
         // API is product-bound, not a discovery endpoint. Maximum six attempts per initial key;
         // never guess from host type or an untrusted edition field.
         $valid = null;
-        $transient = false;
         foreach (self::PRODUCT_MAP as $sku => $product) {
             $answer = $this->validate($key, $domain, $sku);
+            // A conclusive result for every SKU is required. Further calls
+            // after a transient response cannot complete this discovery.
+            if ($answer === 'transient') {
+                throw new \RuntimeException('Cajun Web Pro validation is temporarily unavailable. Installation was not started.');
+            }
             if ($answer === 'valid') {
                 if ($valid !== null) throw new \RuntimeException('License was authorized for multiple products. Contact Cajun Web Pro.');
                 $valid = ['edition' => $product['edition'], 'term' => $product['term'], 'sku' => $sku];
-            } elseif ($answer === 'transient') $transient = true;
+            }
         }
-        // Product discovery is exhaustive: a successful reply for one SKU does
-        // not prove uniqueness if another SKU could not be checked. Never
-        // write installation state until all six responses are conclusive.
-        if ($transient) throw new \RuntimeException('Cajun Web Pro validation is temporarily unavailable. Installation was not started.');
         return $valid;
     }
 
@@ -106,12 +106,35 @@ final class CajunWebClient
         return self::postToEndpoint(self::ENDPOINT, $body);
     }
 
+    /** Report the locally available HTTPS transport without contacting the issuer. */
+    public static function httpsTransport(): ?string
+    {
+        if (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOL)
+            && in_array('https', stream_get_wrappers(), true)
+            && is_callable('fopen')) {
+            return 'stream';
+        }
+        foreach (['curl_init', 'curl_setopt_array', 'curl_exec', 'curl_getinfo', 'curl_close', 'curl_version'] as $function) {
+            if (!is_callable($function)) {
+                return null;
+            }
+        }
+        return in_array('https', curl_version()['protocols'] ?? [], true) ? 'curl' : null;
+    }
+
     /** Shared bounded HTTPS transport used by production and the opted-in staging probe. */
     public static function postToEndpoint(string $endpoint, #[\SensitiveParameter] string $body): array
     {
         // Neither production nor the operator CLI may send a key to an arbitrary host.
         $endpoint = CwpStagingAudit::endpoint($endpoint, true);
         if (strlen($body) > 4096) throw new InvalidArgumentException('Licensing payload too large.');
+        $transport = self::httpsTransport();
+        if ($transport === null) {
+            throw new \RuntimeException('License validation service unavailable.');
+        }
+        if ($transport === 'curl') {
+            return self::postWithCurl($endpoint, $body);
+        }
         $context = stream_context_create([
             'http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\nAccept: application/json\r\nConnection: close\r\n",
                 'content' => $body, 'timeout' => 4, 'ignore_errors' => true,
@@ -130,5 +153,49 @@ final class CajunWebClient
             if (!is_string($result)) throw new \RuntimeException('Invalid licensing payload.');
             return ['status' => (int) $match[1], 'body' => $result];
         } finally { fclose($handle); }
+    }
+
+    /** @return array{status:int,body:string} */
+    private static function postWithCurl(string $endpoint, #[\SensitiveParameter] string $body): array
+    {
+        $failure = 'License validation service unavailable.';
+        $curl = curl_init($endpoint);
+        if ($curl === false) {
+            throw new \RuntimeException($failure);
+        }
+
+        $result = '';
+        try {
+            $configured = curl_setopt_array($curl, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $body,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Connection: close'],
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_PROXY => '',
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => 4,
+                CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$result): int {
+                    $length = strlen($chunk);
+                    if (strlen($result) + $length > 4096) {
+                        return 0;
+                    }
+                    $result .= $chunk;
+                    return $length;
+                },
+            ]);
+            if (!$configured || curl_exec($curl) === false) {
+                throw new \RuntimeException($failure);
+            }
+            $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            if ($status < 100 || $status > 599) {
+                throw new \RuntimeException($failure);
+            }
+            return ['status' => $status, 'body' => $result];
+        } finally {
+            curl_close($curl);
+        }
     }
 }

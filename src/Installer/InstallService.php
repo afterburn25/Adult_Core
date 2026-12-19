@@ -100,8 +100,14 @@ final class InstallService
             $actualDocroot = PHP_SAPI === 'cli' ? $this->root . '/public'
                 : (is_string($_SERVER['DOCUMENT_ROOT'] ?? null) ? $_SERVER['DOCUMENT_ROOT'] : null);
             $capabilities = (new HostInspector($this->root))->inspect($actualDocroot)['capabilities'];
+            if (!in_array(HostInspector::LICENSE_HTTPS, $capabilities, true)) {
+                throw new RuntimeException('Cajun Web Pro license validation requires PHP HTTPS streams or PHP cURL with HTTPS support.');
+            }
             if (!in_array('public_docroot', $capabilities, true)) {
                 throw new RuntimeException('Unsafe web document root or public file layout; installation was not started.');
+            }
+            if (array_diff(['storage_writable', 'config_writable'], $capabilities) !== []) {
+                throw new RuntimeException('Unsafe or unwritable private storage or configuration directory; installation was not started.');
             }
             // Denied or unreachable licensing means zero database creation and no completion marker.
             $licensing = new LicenseManager($this->root, $this->licenseClient);
