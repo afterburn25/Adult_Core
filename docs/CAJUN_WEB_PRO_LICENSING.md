@@ -1,3 +1,11 @@
+## Private core license updates
+
+Core license refresh, replacement and console rollback stage writes as
+owner-only files beside their destination in `config/` or `storage/`. The
+writer refuses linked or unsafe destinations. If a replacement was interrupted
+and its pending marker remains, correct file custody and follow the console
+rollback procedure in the [installation lifecycle guide](INSTALLATION_LIFECYCLE.md).
+
 ## Paid add-on license defense in depth — 2026-11-21
 
 - Paid modules retain **separate Cajun Web Pro module-SKU license keys** and HMAC-signed receipts. A module's successful receipt does **not** override an incomplete installation or an expired, revoked, wrong-domain, or unavailable **core** license.

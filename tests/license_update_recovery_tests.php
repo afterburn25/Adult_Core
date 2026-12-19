@@ -52,6 +52,34 @@ try {
         && !file_exists($root.LicenseUpdateRecovery::MARKER));
     $check('Replacement cache remains valid', $once->status($domain) === 'valid');
 
+    $cacheFile = $root . '/storage/license-cache.json';
+    $revoked = new LicenseManager($root, $client(CajunWebClient::SKU_LITE_MONTH));
+    $check('A live forced refresh records a definitive denial in a private cache',
+        $revoked->status($domain, true) === 'denied' && $once->status($domain) === 'denied'
+        && (fileperms($cacheFile) & 0077) === 0);
+    $check('A subsequent authorized refresh replaces the denial',
+        $once->status($domain, true) === 'valid' && $once->status($domain) === 'valid');
+
+    $existingCache = file_get_contents($cacheFile);
+    $linkedCache = $root . '/storage/linked-cache-fixture';
+    if (!link($cacheFile, $linkedCache)) {
+        throw new RuntimeException('Could not create linked cache fixture.');
+    }
+    try {
+        $check('Refresh refuses to replace multiply linked private cache',
+            $revoked->status($domain, true) === 'unavailable'
+            && file_get_contents($cacheFile) === $existingCache
+            && file_get_contents($linkedCache) === $existingCache);
+        try { $manager->replaceLicense($key, $domain); $blocked = false; }
+        catch (RuntimeException) { $blocked = true; }
+        $check('Replacement preflight preserves license and cache before writing a rollback marker',
+            $blocked && $manager->config()['sku'] === CajunWebClient::SKU_LITE_YEAR
+            && !file_exists($root . LicenseUpdateRecovery::MARKER)
+            && file_get_contents($cacheFile) === $existingCache);
+    } finally {
+        unlink($linkedCache);
+    }
+
     // Neither live replacement nor a manual status refresh may follow lock
     // symlinks into arbitrary private paths.
     foreach (['.license-update.lock', '.license-refresh.lock'] as $lockName) {
