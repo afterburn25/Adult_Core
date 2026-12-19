@@ -1,5 +1,11 @@
 ## Private license write boundary
 
+Under the refresh lock, replace an existing approval with a signed checking
+receipt before contacting the issuer. That receipt grants neither access nor
+outage grace. Only the same completed transient attempt can restore the
+previous signed approval with its original timestamps. A check interrupted
+before publishing its outcome requires a fresh conclusive issuer response.
+
 The sign-in and license repair routes have their own authorization checks.
 Skip automatic issuer checks at their front-controller entry. The license
 page reads the signed local receipt until a permitted POST explicitly checks

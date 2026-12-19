@@ -8,6 +8,7 @@ namespace AdultCore\Licensing;
 final class LicenseState
 {
     public const MAX_BYTES = 4096;
+    public const CHECKING = 'checking';
     private const FIELDS = ['schema','sku','fingerprint','verdict','checked_at','last_success','mac'];
     public static function fingerprint(string $key, string $domain, string $sku): string
     {
@@ -16,7 +17,7 @@ final class LicenseState
 
     public static function encode(string $key, string $domain, string $appKey, string $verdict, int $checkedAt, int $lastSuccess, string $sku): string
     {
-        if (!in_array($verdict, ['valid', 'denied'], true) || (CajunWebClient::identity($sku) === null && !ModuleLicenseManager::sku($sku))) {
+        if (!self::supportsVerdict($sku, $verdict)) {
             throw new \InvalidArgumentException('Invalid licensed product or verdict.');
         }
         $data = [
@@ -27,6 +28,14 @@ final class LicenseState
         $canonical = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $data['mac'] = hash_hmac('sha256', $canonical, $appKey);
         return json_encode($data, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+    }
+
+    private static function supportsVerdict(string $sku, mixed $verdict): bool
+    {
+        if (CajunWebClient::identity($sku) !== null) {
+            return in_array($verdict, ['valid', 'denied', self::CHECKING], true);
+        }
+        return ModuleLicenseManager::sku($sku) && in_array($verdict, ['valid', 'denied'], true);
     }
 
     /**
@@ -71,9 +80,8 @@ final class LicenseState
             $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
             if (!is_array($data) || count($data)!==count(self::FIELDS)
                 || array_diff(array_keys($data),self::FIELDS)!==[] || ($data['schema'] ?? null) !== 1 || ($data['sku'] ?? null) !== $sku
-                || (CajunWebClient::identity($sku) === null && !ModuleLicenseManager::sku($sku))
                 || ($data['fingerprint'] ?? null) !== self::fingerprint($key, $domain, $sku)
-                || !in_array($data['verdict'] ?? null, ['valid', 'denied'], true)
+                || !self::supportsVerdict($sku, $data['verdict'] ?? null)
                 || !is_int($data['checked_at'] ?? null) || !is_int($data['last_success'] ?? null)
                 || !is_string($data['mac'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $data['mac'])) return null;
             $canonical = json_encode([
@@ -85,7 +93,7 @@ final class LicenseState
             $now ??= time();
             if ($data['checked_at'] < 0 || $data['checked_at'] > $now + 300
                 || $data['last_success'] < 0 || $data['last_success'] > $data['checked_at']
-                || ($data['verdict']==='valid' && $data['last_success']===0)) return null;
+                || ($data['verdict'] !== 'denied' && $data['last_success'] === 0)) return null;
             return ['verdict' => $data['verdict'], 'checked_at' => $data['checked_at'], 'last_success' => $data['last_success']];
         } catch (\Throwable) { return null; }
     }

@@ -173,9 +173,58 @@ try{
     $temporarilyUnavailable = new LicenseManager($root,new CajunWebClient(static fn(string $body):array=>[
         'status'=>503,'body'=>'{"authorized":false}'
     ]));
+    $receiptBeforeOutage = file_get_contents($boundedPath);
     $check('Manual check distinguishes temporary issuer outage', $temporarilyUnavailable->status('example.test',true)==='valid'
         && $temporarilyUnavailable->lastAuthorityResponse()==='transient');
-    $check('Temporary failure does not replace positive receipt', $manager->status('example.test')==='valid');
+    $check('A completed transient attempt restores the exact previous receipt with its original grace bound',
+        $manager->status($domain)==='valid' && file_get_contents($boundedPath)===$receiptBeforeOutage);
+
+    $heldCache = $root.'/storage/receipt-held-during-refresh';
+    $observedProtection = false;
+    $failedPublication = new LicenseManager($root, new CajunWebClient(
+        static function (string $payload) use ($temporarilyUnavailable, $domain, $boundedPath, $heldCache, &$observedProtection): array {
+            $observedProtection = $temporarilyUnavailable->status($domain) === 'unavailable'
+                && $temporarilyUnavailable->lastAuthorityResponse() === null;
+            if (!link($boundedPath, $heldCache)) throw new RuntimeException('Cannot hold disposable cache fixture.');
+            return ['status'=>200, 'body'=>'{"authorized":false}'];
+        }
+    ));
+    try {
+        $check('An observed denial with a failed cache publication keeps concurrent reads locked',
+            $failedPublication->status($domain, true) === 'unavailable'
+            && $failedPublication->lastAuthorityResponse() === 'denied' && $observedProtection);
+    } finally {
+        if (is_file($heldCache)) unlink($heldCache);
+    }
+    $checkingReceipt = LicenseState::read($boundedPath);
+    $check('The pending signed receipt survives an unsaved denial without granting outage grace',
+        is_string($checkingReceipt)
+        && (LicenseState::decode($checkingReceipt,$key,$domain,$secret,CajunWebClient::SKU_LITE_MONTH)['verdict'] ?? null) === LicenseState::CHECKING
+        && $temporarilyUnavailable->recordedStatus($domain) === 'unavailable'
+        && $temporarilyUnavailable->status($domain) === 'unavailable'
+        && LicenseState::read($boundedPath) === $checkingReceipt);
+    $check('A fresh issuer approval recovers an interrupted refresh',
+        $manager->status($domain) === 'valid' && $manager->recordedStatus($domain) === 'valid');
+
+    $interrupt = <<<'PHP'
+require $argv[1];
+$issuer = new \AdultCore\Licensing\CajunWebClient(static function (string $payload): never {
+    exit(71);
+});
+(new \AdultCore\Licensing\LicenseManager($argv[2], $issuer))->status($argv[3], true);
+exit(72);
+PHP;
+    $process = proc_open([PHP_BINARY, '-r', $interrupt, '--',
+        dirname(__DIR__).'/src/Support/Autoload.php', $root, $domain],
+        [0=>['pipe','r'], 1=>STDOUT, 2=>STDERR], $pipes);
+    if (!is_resource($process)) throw new RuntimeException('Cannot start interrupted refresh fixture.');
+    fclose($pipes[0]);
+    $check('License refresh worker exits after staging and before returning a verdict', proc_close($process) === 71);
+    $check('The next worker requires a conclusive issuer verdict after that process exit',
+        $temporarilyUnavailable->recordedStatus($domain) === 'unavailable'
+        && $temporarilyUnavailable->status($domain) === 'unavailable'
+        && $forced->status($domain) === 'denied');
+    $check('A renewed authorization after interruption can be recorded', $manager->status($domain,true) === 'valid');
 
     // A signed configuration may change during an outbound refresh (e.g.
     // an independent operator recovery). Simulate only local synthetic keys,
@@ -195,10 +244,13 @@ try{
         try{
             $check('Changed license during refresh rejects old issuer result '.$answer,
                 $racing->status($domain,true)==='unavailable'&&$racing->lastAuthorityResponse()===null);
-            $check('Changed license cannot overwrite cache '.$answer,
-                file_get_contents($root.'/storage/license-cache.json')===$originalCache);
+            $checking = LicenseState::read($boundedPath);
+            $check('Changed license cannot publish an issuer result over its pending receipt '.$answer,
+                is_string($checking)
+                && (LicenseState::decode($checking,$key,$domain,$secret,CajunWebClient::SKU_LITE_MONTH)['verdict'] ?? null) === LicenseState::CHECKING);
         }finally{
             file_put_contents($licenseFile,$originalConfig);
+            file_put_contents($boundedPath,$originalCache);
             if(function_exists('opcache_invalidate'))@opcache_invalidate($licenseFile,true);
         }
     }

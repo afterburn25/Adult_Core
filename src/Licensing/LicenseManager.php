@@ -155,41 +155,62 @@ final class LicenseManager
         }
         $cached = $this->cache($record, $appKey);
         $now = time();
-        if ($cached !== null) {
-            if (!$forceRefresh && $cached['checked_at'] + self::REFRESH_SECONDS > $now) {
-                return $this->sameSnapshot($record,$appKey) ? $cached['verdict'] : 'unavailable';
-            }
+        if (!$forceRefresh && ($fresh = self::freshVerdict($cached, $now)) !== null) {
+            return $this->sameSnapshot($record, $appKey) ? $fresh : 'unavailable';
         }
         if (!$allowRefresh) {
-            if ($cached === null || !$this->sameSnapshot($record, $appKey)) return 'unavailable';
+            if ($cached === null || $cached['verdict'] === LicenseState::CHECKING
+                || !$this->sameSnapshot($record, $appKey)) return 'unavailable';
             return $cached['verdict'] === 'denied' ? 'denied' : 'refresh_required';
         }
         // A single in-flight network refresh per installation. No nonblocking
         // request can bypass the grace bound or a recorded explicit denial.
         $fp = @fopen($refreshPath, 'c+');
-        if ($fp === false) return $this->sameSnapshot($record,$appKey) ? $this->transientVerdict($cached,$now) : 'unavailable';
+        if ($fp === false) {
+            return $this->sameSnapshot($record, $appKey)
+                ? $this->transientVerdict($this->cache($record, $appKey), $now) : 'unavailable';
+        }
         try {
             if (!flock($fp, LOCK_EX | LOCK_NB)) {
                 // A competing replacement may have changed the active key,
                 // SKU or signed installation while this request was waiting.
-                return $this->sameSnapshot($record,$appKey) ? $this->transientVerdict($cached,$now) : 'unavailable';
+                return $this->sameSnapshot($record, $appKey)
+                    ? $this->transientVerdict($this->cache($record, $appKey), $now) : 'unavailable';
             }
             // The snapshot read before acquiring the refresh lock is not an
             // authority to refresh a newly replaced configuration.
             if (!$this->sameSnapshot($record,$appKey)) return 'unavailable';
             $cached = $this->cache($record, $appKey);
-            if (!$forceRefresh && $cached !== null && $cached['checked_at'] + self::REFRESH_SECONDS > $now) return $cached['verdict'];
+            if (!$forceRefresh && ($fresh = self::freshVerdict($cached, $now)) !== null) return $fresh;
+            $hasPreviousApproval = ($cached['verdict'] ?? null) === 'valid';
+            // Retire cached authority before asking for a new issuer verdict.
+            // If the process exits or publication fails, only this request
+            // remembered the prior approval and disk contains no usable grant.
+            if ($hasPreviousApproval) {
+                try {
+                    $this->writeCache($record, $appKey, LicenseState::CHECKING, $now, $cached['last_success']);
+                } catch (\Throwable) {
+                    return 'unavailable';
+                }
+            }
             $verdict = $this->authority()->validate($record['license_key'], $record['domain'], $record['sku']);
             // Even a valid response is unusable if the installed identity
             // changed while the network call was outstanding.
             if (!$this->sameSnapshot($record,$appKey)) return 'unavailable';
             $this->lastAuthorityResponse = $verdict;
-            if ($verdict === 'valid' || $verdict === 'denied') {
-                $last = $verdict === 'valid' ? $now : ($cached['last_success'] ?? 0);
-                $raw = LicenseState::encode($record['license_key'], $record['domain'], $appKey, $verdict, $now, $last, $record['sku']);
-                try { AtomicFile::replace($this->root . '/storage/license-cache.json', $raw); }
-                catch (\Throwable) { return 'unavailable'; }
-                return $verdict;
+            try {
+                if ($verdict !== 'transient') {
+                    $this->writeCache($record, $appKey, $verdict, $now,
+                        $verdict === 'valid' ? $now : ($cached['last_success'] ?? 0));
+                    return $verdict;
+                }
+                // Only a completed transient attempt that staged a known
+                // approval may restore it, retaining its exact time limits.
+                if ($hasPreviousApproval) {
+                    $this->writeCache($record, $appKey, 'valid', $cached['checked_at'], $cached['last_success']);
+                }
+            } catch (\Throwable) {
+                return 'unavailable';
             }
             return $this->transientVerdict($cached, $now);
         } finally {
@@ -247,6 +268,20 @@ final class LicenseManager
         $path = $this->root . '/storage/license-cache.json';
         $raw = LicenseState::read($path);
         return is_string($raw) ? LicenseState::decode($raw, $record['license_key'], $record['domain'], $appKey, $record['sku']) : null;
+    }
+
+    private function writeCache(#[\SensitiveParameter] array $record, #[\SensitiveParameter] string $appKey,
+        string $verdict, int $checkedAt, int $lastSuccess): void
+    {
+        AtomicFile::replace($this->root . '/storage/license-cache.json', LicenseState::encode(
+            $record['license_key'], $record['domain'], $appKey, $verdict, $checkedAt, $lastSuccess, $record['sku']
+        ));
+    }
+
+    private static function freshVerdict(?array $cached, int $now): ?string
+    {
+        return $cached !== null && $cached['verdict'] !== LicenseState::CHECKING
+            && $cached['checked_at'] + self::REFRESH_SECONDS > $now ? $cached['verdict'] : null;
     }
 
     private function sameSnapshot(#[\SensitiveParameter] array $record, #[\SensitiveParameter] string $appKey): bool
