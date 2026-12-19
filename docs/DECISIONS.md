@@ -1,5 +1,11 @@
 ## Private license write boundary
 
+The edition upgrade maintenance marker contains the authenticated pre-upgrade
+files. Publish and synchronize it before changing SQL. Authenticate the
+snapshot before rollback and synchronize the restored directories before
+clearing maintenance. Preserve compatibility with authenticated pending
+operations that use the previous directory-based snapshot.
+
 Edition upgrade and rollback share the verified atomic writer for the three
 edition files. Before rollback changes the database, check every restore
 destination against the writer's private-file requirements. A missing

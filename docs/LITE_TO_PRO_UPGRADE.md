@@ -17,7 +17,7 @@ Open `/admin/upgrade` over HTTPS as an admin with `site.settings.manage`. The fo
 
 ## In-place transition and crash recovery
 
-After verification, the server takes a private restricted-permission, HMAC-authenticated snapshot of `config/license.php`, `storage/license-cache.json`, `storage/install-state.json` in `storage/.edition-upgrade-backup/`, then writes `storage/.edition-upgrade-pending` before updating the DB. **All HTTP access locks** while that file is present. Upon verified success, the marker is removed and backup files cleaned; installed Lite data remains intact in-place, but the Pro key and edition are active.
+The upgrade checks native synchronization of the private directories before requesting issuer validation. After verification, the server atomically creates `storage/.edition-upgrade-pending`. This owner-only file both locks HTTP access and holds the authenticated snapshot of `config/license.php`, `storage/license-cache.json`, and `storage/install-state.json`. The server synchronizes and verifies that file before changing the database edition. It then verifies all new private state and synchronizes the state directories before removing the marker. The Pro key takes effect without replacing member or content data.
 
 Ordinary write failures invoke best-effort automatic rollback of the edition and the three original files. If PHP crashes midway, the site remains locked. After checking your trusted external backup and server DB access, execute from the **project root on the server terminal**:
 
@@ -25,7 +25,7 @@ Ordinary write failures invoke best-effort automatic rollback of the edition and
 php scripts/recover-edition-upgrade.php --rollback
 ```
 
-The recovery script is CLI-only and verifies the snapshot signature and file hashes before restoring Lite. It will not migrate, overwrite or recover user/content tables. **Do not manually delete the pending file**, remove the backup or edit the signed marker. If CLI recovery fails, keep the site offline and restore your verified external backup before involving a developer. Re-run all MySQL/host checks and publish only when the site is consistent.
+The recovery script is CLI-only and authenticates the exact saved private files before restoring the Lite edition. It also accepts the previous release's pending marker and authenticated `storage/.edition-upgrade-backup/` directory. Preserve all pending recovery files and keep them private. If CLI recovery fails, keep the site offline and restore from the verified external backup with the operator. Re-run the MySQL and host checks before reopening.
 
 ## Test and release limits
 

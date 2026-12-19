@@ -43,13 +43,14 @@ final class LicenseState
      * replaced file or bytes read across an in-place write. This is a local
      * custody check, not a substitute for the signed receipt verification.
      */
-    public static function read(string $path): ?string
+    public static function read(string $path, int $limit = self::MAX_BYTES, bool $ownerOnly = false): ?string
     {
         clearstatcache(true,$path);
         $before=@lstat($path);
         $safe=static fn($s):bool=>is_array($s)
             && ($s['mode'] & 0170000)===0100000 && $s['nlink']===1
-            && $s['size']>0 && $s['size']<=self::MAX_BYTES;
+            && $s['size']>0 && $s['size']<=$limit
+            && (!$ownerOnly || ($s['mode'] & 0077) === 0);
         if(!$safe($before))return null;
         $fp=@fopen($path,'rb');
         if(!is_resource($fp))return null;
@@ -62,7 +63,7 @@ final class LicenseState
             };
             $opened=fstat($fp);
             if(!$safe($opened)||!$same($before,$opened))return null;
-            $raw=stream_get_contents($fp,self::MAX_BYTES+1);
+            $raw=stream_get_contents($fp,$limit+1);
             $after=fstat($fp);
             clearstatcache(true,$path);
             $current=@lstat($path);
