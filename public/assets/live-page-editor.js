@@ -1296,11 +1296,46 @@
     clearTimeout(autosaveTimer); submitting = true;
   });
   editor.querySelectorAll('.live-editor-library-form').forEach(form => form.addEventListener('submit', event => {
+    if (form.querySelector('[data-live-template-export]')) return;
     if (autosaving || autoStopped || externalFormsStale || snapshot() !== savedSnapshot) {
       event.preventDefault();
       announce('Save the private layout before submitting library changes.');
     }
+    const expectedName = form.querySelector('[data-live-library-expected-name]');
+    if (expectedName) expectedName.value = form.querySelector('select')?.selectedOptions[0]?.dataset.liveLibraryOriginal ?? '';
+    const templateJson = form.querySelector('[data-live-template-json]');
+    if (templateJson && !templateJson.value) event.preventDefault();
   }));
+  editor.querySelectorAll('[data-live-template-file]').forEach(fileInput => {
+    const form = fileInput.form;
+    const json = form.querySelector('[data-live-template-json]');
+    const status = form.querySelector('[data-live-template-file-status]');
+    const submit = form.querySelector('button[type="submit"]');
+    let fileGeneration = 0;
+    fileInput.addEventListener('change', async () => {
+      const generation = ++fileGeneration;
+      const file = fileInput.files[0];
+      submit.disabled = true;
+      json.value = '';
+      status.textContent = '';
+      if (!file) return;
+      if (file.size > Number(json.dataset.maxBytes)) {
+        status.textContent = 'The template file exceeds the size limit.';
+        return;
+      }
+      try {
+        const raw = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
+        const template = JSON.parse(raw);
+        if (!template || template.version !== 1 || !Array.isArray(template.rows)) throw Error('Invalid template');
+        if (generation !== fileGeneration) return;
+        json.value = raw;
+        submit.disabled = false;
+        status.textContent = 'Template file ready to import.';
+      } catch (_) {
+        if (generation === fileGeneration) status.textContent = 'Choose a valid portable template JSON file.';
+      }
+    });
+  });
   const componentSearch = editor.querySelector('[data-live-component-search]');
   const componentClear = editor.querySelector('[data-live-component-clear]');
   const componentResults = editor.querySelector('[data-live-component-results]');

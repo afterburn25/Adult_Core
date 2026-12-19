@@ -1,5 +1,11 @@
 ## Design Image reference check
 
+Live library controls reuse the existing private rename, export and import
+endpoints. Rename carries the name seen when the page loaded. Portable
+export strips local artwork bindings. Import reads a bounded UTF-8 JSON
+file and submits it to the existing repository validator. The browser
+does not apply the imported layout to the canvas.
+
 Catalog and teaser drafts and published snapshots retain references through their existing validators and reference locks. The manager's usage summary reports bounded counts and identifies an incomplete scan. A count never grants deletion or restoration authority.
 
 ## Decision: live structural editing mutates the existing validated document — 2026-12-07

@@ -1,5 +1,6 @@
 ## Unreleased — Design Image reference checking
 
+- The live editor can rename saved sections and templates, download portable templates and import portable JSON without leaving the page editor.
 - The live editor checks saved catalog and teaser drafts and published snapshots for Design Image references alongside layouts, themes and other retained records.
 
 ## Unreleased — unified live editor theme artwork
