@@ -1,3 +1,7 @@
+## Design Image reference checking
+
+Catalog and teaser references are included in the advisory image usage check. Encrypted recovery tests cover retained journal records and bytes. Installed browser confirmation, independent review and real-host recovery qualification are required before the Studio can offer retirement or restoration.
+
 ## Unified front-end live editor — theme artwork integration implemented locally
 
 The merged structural editor is now followed by a direct m40 integration branch. Actual rendered signed backgrounds and creator cutouts can be selected from the main editor, replaced with verified package artwork or existing Design Images, positioned independently for desktop/tablet/mobile, layered, hidden and styled with the existing closed effect vocabulary. Signed-default restore, cutout-free preview and bounded theme undo/redo update the real canvas; saving still goes through the canonical optimistic m40 draft under the required package-lock/theme-mutex order and never publishes.
