@@ -5282,8 +5282,10 @@ PHP;
     // Upgrade the original installation in place, preserving real MySQL content,
     // themes, members and moderation history, with fault-injected rollback first.
     $proKey='PRO-YEAR-2026-TEST';
+    $proCalls=0;
     $proClient=new \AdultCore\Licensing\CajunWebClient(
-        static function(string $request)use($proKey):array{
+        static function(string $request)use($proKey, &$proCalls):array{
+            ++$proCalls;
             $payload=json_decode($request,true,8,JSON_THROW_ON_ERROR);
             $allowed=($payload['license_key']??null)===$proKey
                 &&($payload['domain']??null)==='127.0.0.1'
@@ -5316,6 +5318,30 @@ PHP;
     } finally {
         chmod($root.'/storage',0700);
         clearstatcache(true,$root.'/storage');
+    }
+
+    $editionCache=$root.'/storage/license-cache.json';
+    $editionCacheAlias=$root.'/storage/edition-cache-alias';
+    $priorUpgradeCache=file_get_contents($editionCache);
+    if (!link($editionCache,$editionCacheAlias)) throw new RuntimeException('Could not create disposable upgrade cache alias.');
+    $callsBeforeUnsafeUpgrade=$proCalls;
+    try {
+        try {
+            $normalUpgrade->upgrade($proKey,'127.0.0.1');
+            throw new RuntimeException('Unsafe private cache allowed a Pro upgrade.');
+        } catch (RuntimeException $error) {
+            if (!str_contains($error->getMessage(),'Secure configuration target unavailable')) throw $error;
+        }
+        if ($proCalls!==$callsBeforeUnsafeUpgrade
+            || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
+            || file_get_contents($editionCache)!==$priorUpgradeCache
+            || file_get_contents($root.'/storage/install-state.json')!==$priorUpgradeState
+            || file_exists($root.'/storage/.edition-upgrade-pending')
+            || file_exists($root.'/storage/.edition-upgrade-backup')) {
+            throw new RuntimeException('Unsafe edition destination preflight contacted the issuer or modified the installation.');
+        }
+    } finally {
+        unlink($editionCacheAlias);
     }
 
     $beforeCount=(int)$pdo->query('SELECT COUNT(*) FROM ac_users')->fetchColumn();
@@ -5408,10 +5434,23 @@ PHP;
     }
     $dbBusy=\AdultCore\Database\ProvisioningLock::acquire($pdo);
     try{$rejectEditionRecovery();$dbBusy->assertHeld();}finally{$dbBusy->release();}
+    if (!link($editionCache,$editionCacheAlias)) throw new RuntimeException('Could not create disposable recovery cache alias.');
+    try {
+        $rejectEditionRecovery();
+        if (file_get_contents($editionCache)!==$priorUpgradeCache) {
+            throw new RuntimeException('Refused recovery changed the previous edition cache.');
+        }
+    } finally {
+        unlink($editionCacheAlias);
+    }
+    // Recovery recreates a missing private file from the authenticated snapshot.
+    if (!unlink($root.'/storage/install-state.json')) throw new RuntimeException('Could not prepare missing edition state fixture.');
     $normalUpgrade->rollback();
     if ((new InstallationGate($root))->status()!==InstallationGate::READY
         || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()!=='lite'
-        || (new \AdultCore\Licensing\LicenseManager($root))->config()['edition']!=='lite') {
+        || (new \AdultCore\Licensing\LicenseManager($root))->config()['edition']!=='lite'
+        || file_get_contents($editionCache)!==$priorUpgradeCache
+        || file_get_contents($root.'/storage/install-state.json')!==$beforeRollbackState) {
         throw new RuntimeException('CLI recovery failed to restore Lite after a simulated hard crash.');
     }
     $normalUpgrade->upgrade($proKey,'127.0.0.1');
