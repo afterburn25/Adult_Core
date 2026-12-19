@@ -284,8 +284,44 @@ def main():
                    and 'Pending' in setup)
             setup_token = re.search(r'name="csrf" value="([a-f0-9]{64})"', setup)
             ensure('Setup has CSRF token', setup_token is not None)
+            recovery_path = '/admin/design/image-recovery'
+            code, recovery = req(recovery_path)
+            ensure('Image recovery waits for the journal migration',
+                   code == 503 and 'journal migration' in recovery)
             code, _ = req('/admin/setup', {'csrf': setup_token.group(1)})
             ensure('Schema setup redirects after migrations', code == 303)
+            code, recovery = req(recovery_path)
+            ensure('Image recovery lists an empty installed journal',
+                   code == 200 and 'No recovery records on this page' in recovery)
+            recovery_fixture = json.loads(subprocess.check_output(
+                php_fixture + ['seed-design-recovery'], cwd=root, text=True))
+            recovery_ids = sorted((item['id'] for item in recovery_fixture['images']), reverse=True)
+            code, headers, recovery = req_headers(recovery_path)
+            ensure('Manager recovery listing is private and paginates newest first',
+                   code == 200 and 'no-store' in headers.get('Cache-Control', '')
+                   and 'noindex' in headers.get('X-Robots-Tag', '')
+                   and [int(value) for value in re.findall(r'Inspect Image #(\d+)', recovery)] == recovery_ids[:24]
+                   and f'?before={recovery_ids[23]}">Older recovery records' in recovery)
+            code, recovery = req(f'{recovery_path}?before={recovery_ids[23]}')
+            ensure('Older recovery records are reachable without duplicate rows',
+                   code == 200 and [int(value) for value in re.findall(r'Inspect Image #(\d+)', recovery)] == recovery_ids[24:]
+                   and 'Older recovery records' not in recovery and 'Newest recovery records' in recovery)
+            recovery_detail = f'{recovery_path}?image={recovery_ids[0]}'
+            code, recovery = req(recovery_detail)
+            ensure('Manager can verify retired bytes without disclosing storage identifiers',
+                   code == 200 and 'retained bytes match the journal' in recovery
+                   and recovery_fixture['sha256'] not in recovery
+                   and all(item['filename'] not in recovery for item in recovery_fixture['images'])
+                   and f'/admin/design/asset/{recovery_ids[0]}' not in recovery)
+            code, _ = req(f'/admin/design/asset/{recovery_ids[0]}')
+            ensure('Retired image remains unavailable at its former preview URL', code == 404)
+            for invalid_recovery in ('image[]=1', 'before=2&image=1', 'image=0', 'image=9999999999999999999'):
+                code, _ = req(f'{recovery_path}?{invalid_recovery}')
+                ensure('Recovery rejects an invalid image or cursor query', code == 400)
+            code, recovery = req(f'{recovery_path}?image=2147483647')
+            ensure('Recovery provides a missing record response for an unknown image', code == 404)
+            code, headers, _ = req_headers(recovery_detail, 'POST')
+            ensure('Image recovery allows only reads', code == 405 and headers.get('Allow') == 'GET')
             # Signed theme-slot persistence intentionally requires the installed
             # additive schema. Exercise package installation and its private
             # editor and content calendar only after the real setup route has applied m40/m41.
@@ -1338,6 +1374,7 @@ def main():
                    and '/assets/live-page-editor.js' in themed
                    and 'data-live-workspace-panel="components"' in themed
                    and 'data-live-component="text"' in themed
+                   and 'href="/admin/design/image-recovery"' in themed
                    and 'data-live-workspace-panel="styles"' in themed
                    and 'data-live-structure-fields' in themed
                    and 'Open structural builder' not in themed)
@@ -3445,6 +3482,13 @@ def main():
                    and 'name="action"' not in moderator_content)
             code, moderator_schedule=mod_req('/admin/content',{'csrf':'0'*64,'action':'process_due'})
             ensure('Restricted moderator cannot execute scheduled publication',code==403)
+            code, recovery = mod_req(recovery_detail)
+            ensure('Restricted moderator cannot see image recovery records',
+                   code == 403 and 'retained bytes match' not in recovery)
+            code, headers, recovery = anonymous(recovery_detail)
+            ensure('Anonymous image recovery requests redirect without custody details',
+                   code == 302 and headers.get('Location') == '/admin/login'
+                   and 'retained bytes match' not in recovery)
             anonymous_code,anonymous_headers,anonymous_content=anonymous('/admin/content')
             ensure('Anonymous content operations request redirects without private metadata',
                    anonymous_code==302 and anonymous_headers.get('Location')=='/admin/login'

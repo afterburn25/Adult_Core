@@ -303,7 +303,8 @@ final class LivePageEditor
             .'<p>PNG, WebP or JPEG; maximum 5 MB and 4096 px. Metadata-free, non-explicit decorative artwork only.</p>'
             .'<label><input type="checkbox" name="public_use_confirm" value="1"> I confirm this is non-explicit, rights-cleared imagery suitable for the public website. Otherwise keep it private for preview.</label>'
             .'<button type="submit">Upload image</button><p data-live-upload-status role="status" aria-live="polite"></p></form>'
-            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Manage Design Images in Studio</a></div>';
+            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Manage Design Images in Studio</a>'
+            .'<a class="live-editor-workspace-link" href="/admin/design/image-recovery" target="_blank" rel="noopener noreferrer">Image recovery (opens in a new tab)</a></div>';
         $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
             .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
         $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Theme artwork</h3>'
