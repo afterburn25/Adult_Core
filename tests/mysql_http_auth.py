@@ -65,10 +65,25 @@ def main():
                 "'username'=>'fixture-user','password'=>'fixture-password','timeout'=>3]];",
                 encoding='utf-8')
             email_config.chmod(0o600)
+            # Observe attempted issuer connections on this disposable PHP server.
+            # The test process never sends a synthetic key to the live endpoint.
+            issuer_attempts = pathlib.Path(tmp) / 'issuer-attempts.log'
+            issuer_guard = pathlib.Path(tmp) / 'issuer-guard.php'
+            issuer_guard.write_text(
+                "<?php\nnamespace AdultCore\\Licensing;\n"
+                "function fopen(string $path, ...$args) {\n"
+                "    if ($path === CajunWebClient::ENDPOINT) {\n"
+                "        file_put_contents(__DIR__ . '/issuer-attempts.log', \"attempt\\n\", FILE_APPEND | LOCK_EX);\n"
+                "        return false;\n"
+                "    }\n"
+                "    return \\fopen($path, ...$args);\n"
+                "}\n"
+                "return require __DIR__ . '/Adult_Core/public/router.php';\n",
+                encoding='utf-8')
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
                 port = sock.getsockname()[1]
-            server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'],
+            server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', str(issuer_guard)],
                                       cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             checks = 0
@@ -233,6 +248,38 @@ def main():
             ensure('Manual issuer check rejects invalid CSRF without API call', code == 403)
             code, _ = req('/admin/license', {'csrf': license_csrf.group(1),'license_action':'unknown'})
             ensure('Unknown license mutation rejected before vendor API call', code == 422)
+            signed_cache = root / 'storage/license-cache.json'
+            saved_cache = signed_cache.read_bytes()
+            limiter_file = root / 'storage' / ('.install-attempts-' + hashlib.sha256(b'license:127.0.0.1').hexdigest())
+            saved_limiter = limiter_file.read_bytes() if limiter_file.exists() else None
+            try:
+                subprocess.check_call(php_fixture + ['age-license-cache'], cwd=root)
+                issuer_attempts.write_text('', encoding='utf-8')
+                code, passive_page = req('/admin/license')
+                ensure('A stale signed receipt is displayed without an issuer request',
+                       code == 200 and 'Cached approval needs a fresh check.' in passive_page
+                       and issuer_attempts.read_text(encoding='utf-8') == '')
+                code, _ = req('/admin/license', {'csrf': 'invalid', 'license_action': 'check'})
+                ensure('An invalid token cannot trigger a refresh of a stale receipt',
+                       code == 403 and issuer_attempts.read_text(encoding='utf-8') == '')
+                code, checked_page = req('/admin/license', {'csrf': license_csrf.group(1), 'license_action': 'check'})
+                ensure('An explicit authorized check uses one issuer attempt and reports a transport outage',
+                       code == 200 and 'Cajun Web Pro could not be reached' in checked_page
+                       and issuer_attempts.read_text(encoding='utf-8') == 'attempt\n')
+                limiter_file.write_text(json.dumps([int(time.time())] * 5), encoding='utf-8')
+                code, limited_page = req('/admin/license', {'csrf': license_csrf.group(1), 'license_action': 'check'})
+                ensure('A limited check cannot trigger a refresh while rendering its error',
+                       code == 422 and 'Too many installation attempts' in limited_page
+                       and issuer_attempts.read_text(encoding='utf-8') == 'attempt\n')
+                code, _ = req('/')
+                ensure('Ordinary site traffic still revalidates and uses signed outage grace',
+                       code == 200 and issuer_attempts.read_text(encoding='utf-8') == 'attempt\nattempt\n')
+            finally:
+                signed_cache.write_bytes(saved_cache)
+                if saved_limiter is None:
+                    limiter_file.unlink(missing_ok=True)
+                else:
+                    limiter_file.write_bytes(saved_limiter)
             code, upgrade_page = req('/admin/upgrade')
             ensure('Edition upgrade form is authenticated and identifies current Lite edition',
                    code == 200 and 'Upgrade Lite to Pro' in upgrade_page and 'LITE' in upgrade_page)

@@ -1,5 +1,11 @@
 ## Private license write boundary
 
+The sign-in and license repair routes have their own authorization checks.
+Skip automatic issuer checks at their front-controller entry. The license
+page reads the signed local receipt until a permitted POST explicitly checks
+or replaces the license. Other site routes continue to require the active
+runtime license verdict.
+
 Core license writes use the same private atomic publication path as initial
 installation. Renewal and revocation cache updates keep the refresh lock.
 Replacement and console rollback keep both license locks and the signed pending

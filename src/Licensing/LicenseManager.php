@@ -117,6 +117,17 @@ final class LicenseManager
      */
     public function status(?string $host = null, bool $forceRefresh = false): string
     {
+        return $this->evaluateStatus($host, $forceRefresh, allowRefresh: true);
+    }
+
+    /** Read the local receipt for display without making or implying an issuer check. */
+    public function recordedStatus(?string $host = null): string
+    {
+        return $this->evaluateStatus($host, forceRefresh: false, allowRefresh: false);
+    }
+
+    private function evaluateStatus(?string $host, bool $forceRefresh, bool $allowRefresh): string
+    {
         $this->lastAuthorityResponse = null;
         $marker = $this->root . LicenseUpdateRecovery::MARKER;
         if (file_exists($marker) || is_link($marker)) return 'unavailable';
@@ -148,6 +159,10 @@ final class LicenseManager
             if (!$forceRefresh && $cached['checked_at'] + self::REFRESH_SECONDS > $now) {
                 return $this->sameSnapshot($record,$appKey) ? $cached['verdict'] : 'unavailable';
             }
+        }
+        if (!$allowRefresh) {
+            if ($cached === null || !$this->sameSnapshot($record, $appKey)) return 'unavailable';
+            return $cached['verdict'] === 'denied' ? 'denied' : 'refresh_required';
         }
         // A single in-flight network refresh per installation. No nonblocking
         // request can bypass the grace bound or a recorded explicit denial.
