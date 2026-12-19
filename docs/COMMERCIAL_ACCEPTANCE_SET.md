@@ -186,6 +186,14 @@ real system, that a reviewer is competent or authorized, or that the supplied
 policy fingerprint was obtained independently. Preserve those facts in the
 owner's external change-control and evidence-custody system.
 
+To check a receipt as it arrives, append `--gate=1` through `--gate=9` to the
+same command using the private parent directory containing that gate's files.
+The command authenticates the complete policy and verifies the selected
+receipt using the same reviewer, criteria, freshness, custody and evidence
+digest rules. It reports the selected receipt with candidate identity and keeps
+complete-set verification and all authorization flags false. Follow the
+complete-set procedure for Gate 10 and release qualification.
+
 ## End-to-end candidate verification
 
 After genuine receipts are reviewed, deliberately update the repository gate

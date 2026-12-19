@@ -6,10 +6,17 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Support\CommercialAcceptance;
 
-if (PHP_SAPI !== 'cli' || count($argv) !== 7) {
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+$gate = null;
+if (count($argv) === 8 && preg_match('/^--gate=([1-9])$/D', $argv[7], $match) === 1) {
+    $gate = (int) $match[1];
+} elseif (count($argv) !== 7) {
     fwrite(
         STDERR,
-        "Usage: php scripts/verify-commercial-acceptance.php candidate.json policy.json policy.sig policy-authority.pem pinned-policy-key-sha256 acceptance-directory\n"
+        "Usage: php scripts/verify-commercial-acceptance.php candidate.json policy.json policy.sig policy-authority.pem pinned-policy-key-sha256 acceptance-directory [--gate=1..9]\n"
     );
     exit(64);
 }
@@ -50,21 +57,26 @@ try {
         }
     };
 
-    $report = CommercialAcceptance::verify(
+    $inputs = [
         $read($argv[1], 16384),
         $read($argv[2], 65536),
         $read($argv[3], 8192),
         $read($argv[4], 8192),
         $argv[5],
         $argv[6]
-    );
+    ];
+    $report = $gate === null
+        ? CommercialAcceptance::verify(...$inputs)
+        : CommercialAcceptance::verifyGate($gate, ...$inputs);
     echo json_encode(
         $report,
         JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
     ), "\n";
     fwrite(
         STDERR,
-        "All ten signed receipts verified against the supplied trust anchor. Owner and publication authorization remain false.\n"
+        $gate === null
+            ? "All ten signed receipts verified against the supplied trust anchor. Owner and publication authorization remain false.\n"
+            : "Gate {$gate} receipt verified against the supplied trust anchor. Complete-set and release authorization remain pending.\n"
     );
 } catch (Throwable) {
     fwrite(STDERR, "Commercial acceptance set refused.\n");

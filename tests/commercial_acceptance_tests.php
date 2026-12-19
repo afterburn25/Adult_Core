@@ -446,6 +446,62 @@ try {
         throw new RuntimeException('Commercial acceptance CLI rejected valid fixture or crossed authorization boundary.');
     }
 
+    $single = $base . '/individual';
+    $gateDirectory = $acceptance . '/gate-01';
+    if (!mkdir($single, 0700) || !chmod($single, 0700)
+        || !rename($gateDirectory, $single . '/gate-01')) {
+        throw new RuntimeException('Cannot isolate individual commercial receipt.');
+    }
+    try {
+        $verifyGate = static fn(int $gate, ?string $pin = null): array => CommercialAcceptance::verifyGate(
+            $gate, $candidateJson, $policyJson, $policySignature, $policyPublic,
+            $pin ?? $policyPin, $single, $now
+        );
+        $singleReport = $verifyGate(1);
+        if ($singleReport['schema'] !== 'adult-core-commercial-gate-receipt-verification-v1'
+            || $singleReport['candidate_sha256'] !== $report['candidate_sha256']
+            || $singleReport['receipt'] !== $report['gates'][0]
+            || $singleReport['all_gate_receipts_verified'] !== false
+            || $singleReport['candidate_ready_for_owner_authorization'] !== false
+            || $singleReport['owner_authorized'] !== false
+            || $singleReport['publication_authorized'] !== false
+            || $singleReport['production_ready'] !== false
+            || isset($singleReport['accepted_gate_count'])) {
+            throw new RuntimeException('Individual receipt report changed scope or acceptance authority.');
+        }
+        $reject(static fn() => $verifyGate(1, str_repeat('0', 64)));
+        $reject(static fn() => $verifyGate(2));
+        $reject(static fn() => $verifyGate(10));
+
+        $arguments = [
+            PHP_BINARY, dirname(__DIR__) . '/scripts/verify-commercial-acceptance.php',
+            $inputs . '/candidate.json', $inputs . '/policy.json', $inputs . '/policy.sig',
+            $inputs . '/policy-authority.pem', $policyPin, $single,
+        ];
+        if ($run([...$arguments, '--gate=1'], $singleOutput) !== 0
+            || !str_contains(implode("\n", $singleOutput), '"signed_acceptance_verified": true')
+            || $run($arguments) !== 1
+            || $run([...$arguments, '--gate=10']) !== 64) {
+            throw new RuntimeException('Receipt CLI did not distinguish individual and complete-set verification.');
+        }
+
+        $evidenceFile = $single . '/gate-01/evidence/' . CommercialAcceptance::CRITERIA[1][0] . '.json';
+        $evidenceBytes = file_get_contents($evidenceFile);
+        if (!is_string($evidenceBytes)) {
+            throw new RuntimeException('Cannot read individual gate evidence fixture.');
+        }
+        $write($evidenceFile, $evidenceBytes . "\n");
+        try {
+            $reject(static fn() => $verifyGate(1));
+        } finally {
+            $write($evidenceFile, $evidenceBytes);
+        }
+    } finally {
+        if (!rename($single . '/gate-01', $gateDirectory)) {
+            throw new RuntimeException('Cannot return individual receipt fixture.');
+        }
+    }
+
     $integratedArguments = static fn(
         string $matrix,
         string $setManifest,

@@ -17,6 +17,8 @@ use RuntimeException;
  */
 final class CommercialAcceptance
 {
+    private const TRUST_LIMITATION = 'Cryptographic verification does not establish evidence truth or signer authority; independently establish the policy-key pin and reviewer authority.';
+
     public const ROLES = [
         1 => 'licensing_reviewer',
         2 => 'deployment_reviewer',
@@ -116,6 +118,97 @@ final class CommercialAcceptance
         string $acceptanceDirectory,
         ?int $now = null
     ): array {
+        [$candidate, $candidateHash, $policy, $now] = self::authenticateInputs(
+            $candidateJson, $policyJson, $policySignature, $policyPublicKey,
+            $trustedPolicyKeyFingerprint, $now
+        );
+        $root = self::privateDirectory($acceptanceDirectory, 'acceptance set');
+        $expectedGates = [];
+        for ($gate = 1; $gate <= 10; ++$gate) {
+            $expectedGates[] = sprintf('gate-%02d', $gate);
+        }
+        self::exactDirectoryEntries($root, $expectedGates, 'acceptance set');
+
+        $gateReports = [];
+        foreach ($policy['gates'] as $index => $gatePolicy) {
+            $gateReports[] = self::gate(
+                $root,
+                $index + 1,
+                $gatePolicy,
+                $candidateHash,
+                $policy['issued_at_utc'],
+                $policy['expires_at_utc'],
+                $now
+            );
+        }
+
+        return [
+            'schema' => 'adult-core-commercial-acceptance-set-verification-v1',
+            'candidate_sha256' => $candidateHash,
+            'candidate' => $candidate,
+            'policy' => [
+                'trusted_key_sha256' => $trustedPolicyKeyFingerprint,
+                'issued_at_utc' => $policy['issued_at_utc'],
+                'expires_at_utc' => $policy['expires_at_utc'],
+            ],
+            'gates' => $gateReports,
+            'accepted_gate_count' => 10,
+            'open_gate_count' => 0,
+            'all_gate_receipts_verified' => true,
+            'candidate_ready_for_owner_authorization' => true,
+            'owner_authorized' => false,
+            'publication_authorized' => false,
+            'production_ready' => false,
+            'trust_limitation' => self::TRUST_LIMITATION,
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    public static function verifyGate(
+        int $gate,
+        string $candidateJson,
+        string $policyJson,
+        string $policySignature,
+        string $policyPublicKey,
+        string $trustedPolicyKeyFingerprint,
+        string $acceptanceDirectory,
+        ?int $now = null
+    ): array {
+        if ($gate < 1 || $gate > 9) {
+            throw new RuntimeException('Individual receipt verification supports gates 1 through 9.');
+        }
+        [$candidate, $candidateHash, $policy, $now] = self::authenticateInputs(
+            $candidateJson, $policyJson, $policySignature, $policyPublicKey,
+            $trustedPolicyKeyFingerprint, $now
+        );
+        $root = self::privateDirectory($acceptanceDirectory, 'acceptance set');
+        $receipt = self::gate(
+            $root, $gate, $policy['gates'][$gate - 1], $candidateHash,
+            $policy['issued_at_utc'], $policy['expires_at_utc'], $now
+        );
+        return [
+            'schema' => 'adult-core-commercial-gate-receipt-verification-v1',
+            'candidate_sha256' => $candidateHash,
+            'candidate' => $candidate,
+            'receipt' => $receipt,
+            'all_gate_receipts_verified' => false,
+            'candidate_ready_for_owner_authorization' => false,
+            'owner_authorized' => false,
+            'publication_authorized' => false,
+            'production_ready' => false,
+            'trust_limitation' => self::TRUST_LIMITATION,
+        ];
+    }
+
+    /** @return array{array<string,mixed>,string,array<string,mixed>,int} */
+    private static function authenticateInputs(
+        string $candidateJson,
+        string $policyJson,
+        string $policySignature,
+        string $policyPublicKey,
+        string $trustedPolicyKeyFingerprint,
+        ?int $now
+    ): array {
         $now ??= time();
         if ($now < 1 || strlen($candidateJson) < 1 || strlen($candidateJson) > 16384
             || strlen($policyJson) < 1 || strlen($policyJson) > 65536
@@ -160,46 +253,7 @@ final class CommercialAcceptance
             $reviewerFingerprints[$fingerprint] = true;
         }
 
-        $root = self::privateDirectory($acceptanceDirectory, 'acceptance set');
-        $expectedGates = [];
-        for ($gate = 1; $gate <= 10; ++$gate) {
-            $expectedGates[] = sprintf('gate-%02d', $gate);
-        }
-        self::exactDirectoryEntries($root, $expectedGates, 'acceptance set');
-
-        $gateReports = [];
-        foreach ($policy['gates'] as $index => $gatePolicy) {
-            $gate = $index + 1;
-            $gateReports[] = self::gate(
-                $root,
-                $gate,
-                $gatePolicy,
-                $candidateHash,
-                $policy['issued_at_utc'],
-                $policy['expires_at_utc'],
-                $now
-            );
-        }
-
-        return [
-            'schema' => 'adult-core-commercial-acceptance-set-verification-v1',
-            'candidate_sha256' => $candidateHash,
-            'candidate' => $candidate,
-            'policy' => [
-                'trusted_key_sha256' => $trustedPolicyKeyFingerprint,
-                'issued_at_utc' => $policy['issued_at_utc'],
-                'expires_at_utc' => $policy['expires_at_utc'],
-            ],
-            'gates' => $gateReports,
-            'accepted_gate_count' => 10,
-            'open_gate_count' => 0,
-            'all_gate_receipts_verified' => true,
-            'candidate_ready_for_owner_authorization' => true,
-            'owner_authorized' => false,
-            'publication_authorized' => false,
-            'production_ready' => false,
-            'trust_limitation' => 'Cryptographic verification does not establish evidence truth or signer authority; independently establish the policy-key pin and reviewer authority.',
-        ];
+        return [$candidate, $candidateHash, $policy, $now];
     }
 
     /** @return array<string,mixed> */
