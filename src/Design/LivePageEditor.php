@@ -391,7 +391,7 @@ final class LivePageEditor
         $name=$isTemplate?'template':'section';
         $limit=$isTemplate?VisualPageTemplates::MAX_TEMPLATES:VisualSectionLibrary::MAX_SECTIONS;
         $html='<div class="live-editor-library" data-live-library="'.$name.'"><h4>'.($isTemplate?'Saved page templates':'Reusable sections').'</h4>'
-            .'<p>'.count($records).' of '.$limit.' slots used. Save visual changes before submitting library forms.</p>';
+            .'<p>'.count($records).' of '.$limit.' slots used. Save visual changes before changing the library.</p>';
         $start='<form class="live-editor-library-form" method="post" action="/admin/design?live=1">'
             .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'.$scope;
         $rev='<input type="hidden" name="layout_revision" value="'.$revision.'">';
@@ -410,13 +410,14 @@ final class LivePageEditor
             $id=(int)($record['id']??0);
             if ($id<1) continue;
             $label=Layout::escape((string)$record['name']);
-            $options.='<option value="'.$id.'">'.$label.'</option>';
+            $options.='<option value="'.$id.'" data-live-library-original="'.$label.'">'.$label.'</option>';
             if (!$isTemplate) {
                 $row=VisualSectionLibrary::validateSection($record['row']);
                 $json=json_encode($row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
                 $html.='<button type="button" data-live-insert-section="'.Layout::escape($json).'">Insert '.$label.'</button>';
             }
         }
+        $management='';
         if ($options!=='') {
             $select='<label>Saved '.$name.'<select name="'.$name.'_id" required>'.$options.'</select></label>';
             if ($isTemplate) {
@@ -429,6 +430,25 @@ final class LivePageEditor
             $html.=$start.'<input type="hidden" name="design_action" value="'.$name.'_delete">'.$select
                 .'<label><input type="checkbox" name="'.($isTemplate?'confirm_template':'confirm_delete').'" value="1" required> Remove library item only.</label>'
                 .'<button type="submit">Delete '.$name.'</button></form>';
+            $management.=$start.'<input type="hidden" name="design_action" value="'.$name.'_rename">'.$select
+                .'<input type="hidden" name="'.$name.'_expected_name" data-live-library-expected-name>'
+                .'<label>New name<input name="'.$name.'_name" maxlength="80" required></label>'
+                .'<button type="submit">Rename '.$name.'</button></form>';
+            if ($isTemplate) {
+                $management.=$start.'<input type="hidden" name="design_action" value="template_export" data-live-template-export>'
+                    .$select.'<button type="submit">Download portable template</button></form>';
+            }
+        }
+        if ($isTemplate) {
+            $management.=$start.'<input type="hidden" name="design_action" value="template_import">'
+                .'<label>Template name<input name="template_name" maxlength="80" required></label>'
+                .'<label>Portable template JSON<input type="file" accept=".json,application/json" data-live-template-file required></label>'
+                .'<input type="hidden" name="template_json" data-live-template-json data-max-bytes="'.VisualLayout::MAX_BYTES.'">'
+                .'<p role="status" data-live-template-file-status></p>'
+                .'<button type="submit" disabled>Import portable template</button></form>';
+        }
+        if ($management!=='') {
+            $html.='<details><summary>Manage '.($isTemplate?'saved templates':'saved sections').'</summary>'.$management.'</details>';
         }
         return $html.'</div>';
     }

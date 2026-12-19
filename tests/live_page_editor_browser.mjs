@@ -2,7 +2,7 @@ import {copyFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const directory=mkdtempSync(join(tmpdir(),'adult-core-live-editor-'));
 try{
@@ -17,6 +17,10 @@ try{
         ?`<section data-live-workspace-panel="components" hidden>${componentTypes.map(type=>`<button type="button" draggable="true" data-live-component="${type}">${type}</button>`).join('')}</section>`
         :name==='sections'?`<section data-live-workspace-panel="sections" hidden><button type="button" data-live-add-columns="2">two columns</button><div data-live-section-list></div></section>`
         :name==='layers'?`<section data-live-workspace-panel="layers"><nav data-live-layer-tree></nav></section>`
+        :name==='templates'?'<section data-live-workspace-panel="templates" hidden>'
+            +'<form id="rename-template" class="live-editor-library-form"><select><option value="1">First</option><option value="2" data-live-library-original="Café &amp; ivory">Second</option></select><input type="hidden" data-live-library-expected-name></form>'
+            +'<form id="export-template" class="live-editor-library-form"><input type="hidden" data-live-template-export></form>'
+            +'<form id="import-template" class="live-editor-library-form"><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-max-bytes="131072"><output data-live-template-file-status></output><button type="submit" disabled>Import</button></form></section>'
         :name==='images'?`<section data-live-workspace-panel="images" data-live-media-pagination data-live-media-next-before="42" hidden><input type="search" data-live-asset-search><select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select><select data-live-asset-picker><option value="">Choose an image</option><option value="42" data-live-asset-mime="image/png" data-live-asset-public="no">Image #42 · png · Private</option><option value="43" data-live-asset-mime="image/jpeg" data-live-asset-public="yes">Image #43 · jpeg · Public-safe</option></select><p data-live-asset-results></p><img data-live-asset-preview hidden><div data-live-media-page-controls hidden><button type="button" data-live-media-newer disabled>Newer</button><button type="button" data-live-media-older disabled>Older</button><p data-live-media-page-status></p></div></section>`
         :`<section data-live-workspace-panel="${name}" hidden></section>`).join('');
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body class="live-page-editor-active"><div class="site-frame"><main class="frontend-edit-main"><section class="structured-layout site-container live-editable-layout" data-live-layout-canvas></section></main></div>
@@ -26,9 +30,23 @@ try{
 <form id="live-editor-save"><textarea data-live-layout-json>${JSON.stringify(layout)}</textarea></form><form id="live-editor-publish"></form><output data-live-status></output></div><output id="result">NOT RUN</output><script src="widgets.js"></script><script src="editor.js"></script><script src="assertions.js"></script></body></html>`);
     writeFileSync(join(directory,'assertions.js'),`(async()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],check=(value,message)=>{if(!value)throw Error(message);};const doc=()=>JSON.parse(q('[data-live-layout-json]').value);const clickText=(scope,text)=>{const item=[...scope.querySelectorAll('button')].find(button=>button.textContent===text);if(!item)throw Error('Missing button '+text);item.click();};try{
 check(q('[data-live-layout-canvas] [data-live-row="0"]'),'actual canvas rendered');
+const initialLibraryLayout=q('[data-live-layout-json]').value;
+const renameTemplate=q('#rename-template'),templateFile=q('[data-live-template-file]'),templateJson=q('[data-live-template-json]');
+const importTemplate=q('#import-template'),importButton=importTemplate.querySelector('button'),templateFileStatus=q('[data-live-template-file-status]');
+const submit=form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+renameTemplate.querySelector('select').value='2';
+check(submit(renameTemplate)&&q('[data-live-library-expected-name]').value==='Café & ivory','rename submits the selected exact original name');
+check(!submit(importTemplate),'empty import cannot submit');
+const chooseTemplateFile=file=>{const files=new DataTransfer();files.items.add(file);templateFile.files=files.files;templateFile.dispatchEvent(new Event('change'));};
+chooseTemplateFile(new File([new Uint8Array(131073)],'too-large.json'));
+check(importButton.disabled&&templateJson.value===''&&templateFileStatus.textContent.includes('size limit'),'oversized file cannot submit');
+chooseTemplateFile(new File([initialLibraryLayout],'layout.json',{type:'application/json'}));
+for(let i=0;i<40&&importButton.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
+check(!importButton.disabled&&templateJson.value===initialLibraryLayout&&q('[data-live-layout-json]').value===initialLibraryLayout,'bounded file import waits for server acceptance without changing the layout');
 check(q('[data-live-row="0"].vl-tablet_gap-12.vl-phone_gap-8.vl-entrance-fade.vl-shadow-soft')&&q('.structured-text.vl-family-serif.vl-color-gold.vl-weight-bold.vl-tablet_size-32.vl-phone_size-24.vl-tracking-n1'),'existing responsive and typography presentation survives client projection');
 check(qa('[data-live-layer-tree] [data-live-node]').length===0&&q('[data-live-layer-tree]').textContent.includes('Live heading'),'layer tree mirrors rendered text');
 q('[data-live-workspace-tab="components"]').click();q('[data-live-component="button"]').click();
+check(submit(q('#export-template'))&&!submit(importTemplate),'unsaved changes allow export and block library mutations');
 check(doc().rows[0].columns[0].elements[1].type==='button','component click adds to real selected/default column');
 check(qa('[data-live-layout-canvas] [data-live-node]').length===2,'component addition re-renders actual canvas');
 q('[data-live-workspace-tab="sections"]').click();q('[data-live-add-columns="2"]').click();
@@ -211,7 +229,7 @@ q('#live-editor-save').dispatchEvent(new Event('submit',{bubbles:true,cancelable
 q('#result').textContent='LIVE_EDITOR_BROWSER_PASS';}catch(error){q('#result').textContent='LIVE_EDITOR_BROWSER_FAIL: '+error.message;}})();`);
     const binary=process.env.CHROMIUM_BIN||(process.platform==='win32'?'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe':'chromium');
     for(const [device,size] of [['desktop','1440,1000'],['mobile','390,844']]){
-        const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--window-size='+size,'--virtual-time-budget=12000','--user-data-dir='+join(directory,'profile-'+device),'file://'+join(directory,'index.html')],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
+        const run=spawnSync(binary,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files','--dump-dom','--window-size='+size,'--virtual-time-budget=12000','--user-data-dir='+join(directory,'profile-'+device),pathToFileURL(join(directory,'index.html')).href],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});
         if(run.error||run.status!==0||!run.stdout?.includes('<output id="result">LIVE_EDITOR_BROWSER_PASS</output>')){
             console.error(run.error||run.stderr||'Browser failed at '+device);
             console.error(run.stdout?.match(/<output id="result">.*?<\/output>/)?.[0]||'Browser result missing');

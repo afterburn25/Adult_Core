@@ -2584,6 +2584,72 @@ try {
         })()`);
         check(insertedFacts.setup&&insertedFacts.copied&&insertedFacts.blocked&&insertedFacts.restored,
             'Reusable section inserts independent private copy, blocks unsaved library actions and supports undo '+JSON.stringify(insertedFacts));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&result=template-updated');
+        const management = await evaluate(`(async()=>{
+            const q=(doc,action)=>doc.querySelector('.live-editor-library-form:has([name="design_action"][value="'+action+'"])');
+            const detail=document.querySelector('[data-live-layout-json]'),original=detail?.value;
+            const currentName=${JSON.stringify(libraryFacts.name)}, renamed=currentName+' renamed', portableName=currentName+' portable';
+            const template=q(document,'template_rename'),section=q(document,'section_rename');
+            const exportForm=q(document,'template_export'),importForm=q(document,'template_import');
+            if(!template||!section||!exportForm||!importForm||!original)return {setup:false};
+            const choose=(form,name)=>{
+                const select=form?.querySelector('select');
+                if(!select)return false;
+                const option=[...select.options].find(item=>item.textContent===name);
+                if(option)select.value=option.value;
+                return !!option;
+            };
+            if(![template,section,exportForm].every(form=>choose(form,currentName)))return {setup:false};
+            const send=async form=>{
+                if(!form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))return null;
+                return fetch(form.getAttribute('action'),{method:'POST',body:new FormData(form),credentials:'same-origin'});
+            };
+            const savedScope=response=>{
+                const url=new URL(response.url);
+                return response.ok&&url.pathname==='/admin/page/preview'
+                    &&url.searchParams.get('id')===${JSON.stringify(draftPage.id)};
+            };
+            const doc=async response=>new DOMParser().parseFromString(await response.text(),'text/html');
+            template.querySelector('[name="template_name"]').value=renamed;
+            const templateResponse=await send(template);
+            const stale=await send(template);
+            section.querySelector('[name="section_name"]').value=renamed;
+            const sectionResponse=await send(section);
+            const exported=await send(exportForm);
+            if(!templateResponse||!sectionResponse||!exported)return {setup:true,formsSubmitted:false};
+            const templateDoc=await doc(templateResponse),sectionDoc=await doc(sectionResponse);
+            const portableJson=await exported.text();
+            let portable;
+            try{portable=JSON.parse(portableJson);}catch(_){return {setup:true,exported:false,exportCode:exported.status};}
+            const fileInput=importForm.querySelector('input[type="file"]'),button=importForm.querySelector('button[type="submit"]');
+            const field=importForm.querySelector('[name="template_json"]'),status=importForm.querySelector('[role="status"]');
+            const setFile=file=>{
+                const transfer=new DataTransfer();
+                transfer.items.add(file);
+                fileInput.files=transfer.files;
+                fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+            };
+            setFile(new File([new Uint8Array(Number(field.dataset.maxBytes)+1)],'too-large.json',{type:'application/json'}));
+            const oversizedDenied=button.disabled&&field.value===''&&status.textContent.includes('size limit');
+            setFile(new File([portableJson],'portable.json',{type:'application/json'}));
+            for(let i=0;i<40&&button.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
+            const ready=!button.disabled&&field.value===portableJson;
+            importForm.querySelector('[name="template_name"]').value=portableName;
+            const imported=ready?await send(importForm):null;
+            const importedDoc=imported?await doc(imported):null;
+            return {setup:true,formsSubmitted:true,
+                renamedTemplate:savedScope(templateResponse)&&choose(q(templateDoc,'template_rename'),renamed),
+                renamedSection:savedScope(sectionResponse)&&choose(q(sectionDoc,'section_rename'),renamed),
+                staleDenied:stale?.status===422,
+                exported:exported.ok&&exported.headers.get('content-disposition')?.startsWith('attachment;')
+                    &&exported.headers.get('cache-control')?.includes('no-store')&&portable.version===1
+                    &&Array.isArray(portable.rows)&&!portableJson.includes('"asset_id"')&&!portableJson.includes('"background_asset_id"'),
+                oversizedDenied,ready,
+                imported:!!imported&&savedScope(imported)&&choose(q(importedDoc,'template_apply'),portableName),
+                sameDraft:importedDoc?.querySelector('[data-live-layout-json]')?.value===original&&detail.value===original};
+        })()`);
+        check(Object.values(management).every(value=>value===true)&&management.imported===true,
+            'Live library renames managed items, refuses stale names, exports and imports portable templates without changing the private draft '+JSON.stringify(management));
         await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
         const autoStart=await evaluate(`(()=>{
             const q=s=>document.querySelector(s),form=q('#live-editor-save');

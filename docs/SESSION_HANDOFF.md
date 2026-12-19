@@ -1,5 +1,11 @@
 ## Design Image reference checking
 
+Live template and section management now includes rename. Templates also
+support portable JSON download and file import through the existing private
+controllers. Installed browser coverage checks reload scope, stale rename
+refusal, export filtering, bounded file selection and preservation of the
+active draft.
+
 The first installed Chromium run on PR #385 failed because the editor and its browser assertion still expected nine usage categories after the API added four for public catalogs and teasers. The correction keeps an exact 13-category contract in the browser. Its installed result and independent review are pending. Keep the retirement and restoration commands internal until the journal, reference authority and recovery qualification are approved.
 
 ## Opt-in live layout autosave and conflict recovery — 2026-12-12
