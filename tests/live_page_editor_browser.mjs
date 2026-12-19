@@ -21,7 +21,8 @@ try{
             +'<form id="rename-template" class="live-editor-library-form"><select><option value="1">First</option><option value="2" data-live-library-original="Café &amp; ivory">Second</option></select><input type="hidden" data-live-library-expected-name></form>'
             +'<form id="export-template" class="live-editor-library-form"><input type="hidden" data-live-template-export></form>'
             +'<form id="import-template" class="live-editor-library-form"><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-max-bytes="131072"><output data-live-template-file-status></output><button type="submit" disabled>Import</button></form>'
-            +'<form id="import-bundle" class="live-editor-library-form"><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-bundle data-max-bytes="1048576"><output data-live-template-file-status></output><button type="submit" disabled>Import site design</button></form></section>'
+            +'<form id="import-bundle" class="live-editor-library-form"><input type="hidden" data-live-replace-style-drafts><input type="file" data-live-template-file><input type="hidden" data-live-template-json data-bundle data-max-bytes="1048576"><output data-live-template-file-status></output><button type="submit" disabled>Import site design</button></form></section>'
+        :name==='styles'?'<section data-live-workspace-panel="styles" hidden><form id="brand-style" class="live-editor-library-form"><input type="hidden" data-live-replace-style-drafts></form><button type="button" data-live-theme-save disabled>Save artwork</button></section>'
         :name==='images'?`<section data-live-workspace-panel="images" data-live-media-pagination data-live-media-next-before="42" hidden><input type="search" data-live-asset-search><select data-live-asset-format><option value="">All formats</option><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select><select data-live-asset-picker><option value="">Choose an image</option><option value="42" data-live-asset-mime="image/png" data-live-asset-public="no">Image #42 · png · Private</option><option value="43" data-live-asset-mime="image/jpeg" data-live-asset-public="yes">Image #43 · jpeg · Public-safe</option></select><p data-live-asset-results></p><img data-live-asset-preview hidden><div data-live-media-page-controls hidden><button type="button" data-live-media-newer disabled>Newer</button><button type="button" data-live-media-older disabled>Older</button><p data-live-media-page-status></p></div></section>`
         :`<section data-live-workspace-panel="${name}" hidden></section>`).join('');
     writeFileSync(join(directory,'index.html'),`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self'"><link rel="stylesheet" href="style.css"></head><body class="live-page-editor-active"><div class="site-frame"><main class="frontend-edit-main"><section class="structured-layout site-container live-editable-layout" data-live-layout-canvas></section></main></div>
@@ -59,10 +60,15 @@ check(bundleButton.disabled&&bundleStatus.textContent.includes('valid'),'site bu
 const bundleJson=JSON.stringify({version:1,layouts:[],colors:{},text_styles:{}});
 await chooseBundle(bundleJson);
 check(!bundleButton.disabled&&bundleForm.querySelector('[data-live-template-json]').value===bundleJson&&submit(bundleForm),'site bundle passes raw JSON to the server validation form');
+const recipeForm=q('#brand-style'),artworkSave=q('[data-live-theme-save]');
+check(submit(recipeForm),'saved layout and artwork allow recipe submission');
+artworkSave.disabled=false;
+check(!submit(recipeForm)&&!submit(bundleForm),'unsaved artwork blocks replacement of private style drafts');
+artworkSave.disabled=true;
 check(q('[data-live-row="0"].vl-tablet_gap-12.vl-phone_gap-8.vl-entrance-fade.vl-shadow-soft')&&q('.structured-text.vl-family-serif.vl-color-gold.vl-weight-bold.vl-tablet_size-32.vl-phone_size-24.vl-tracking-n1'),'existing responsive and typography presentation survives client projection');
 check(qa('[data-live-layer-tree] [data-live-node]').length===0&&q('[data-live-layer-tree]').textContent.includes('Live heading'),'layer tree mirrors rendered text');
 q('[data-live-workspace-tab="components"]').click();q('[data-live-component="button"]').click();
-check(submit(q('#export-template'))&&!submit(importTemplate)&&!submit(bundleForm),'unsaved changes allow export and block library mutations');
+check(submit(q('#export-template'))&&!submit(importTemplate)&&!submit(bundleForm)&&!submit(recipeForm),'unsaved changes allow export and block library mutations');
 check(doc().rows[0].columns[0].elements[1].type==='button','component click adds to real selected/default column');
 check(qa('[data-live-layout-canvas] [data-live-node]').length===2,'component addition re-renders actual canvas');
 q('[data-live-workspace-tab="sections"]').click();q('[data-live-add-columns="2"]').click();

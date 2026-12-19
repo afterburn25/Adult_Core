@@ -323,6 +323,7 @@ final class LivePageEditor
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
             .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
             .self::globalStyleForms($workspace,$csrf)
+            .self::brandStyleForm($workspace,$csrf)
             .(($workspace['global_regions_available']??false)===true
                 ?'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=header"'.(($workspace['layout_region']??null)==='header'?' aria-current="page"':'').'><strong>Shared header</strong><span>Edit decorative content beneath the core navigation.</span></a>'
                     .'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=footer"'.(($workspace['layout_region']??null)==='footer'?' aria-current="page"':'').'><strong>Shared footer</strong><span>Edit decorative content above the required safety and legal links.</span></a>'
@@ -468,13 +469,33 @@ final class LivePageEditor
             .'<p>Download published visual layouts, colors and typography for reuse. Local image assignments are omitted.</p>'
             .$start.'<input type="hidden" name="design_action" value="site_bundle_export" data-live-template-export>'
             .'<button type="submit">Download published site design</button></form>'
-            .$start.'<input type="hidden" name="design_action" value="site_bundle_import">'
+            .$start.'<input type="hidden" name="design_action" value="site_bundle_import" data-live-replace-style-drafts>'
             .'<input type="hidden" name="colors_revision" value="'.$colors.'"><input type="hidden" name="styles_revision" value="'.$styles.'">'
             .'<label>Site design bundle JSON<input type="file" accept=".json,application/json" data-live-template-file required></label>'
             .'<input type="hidden" name="bundle_json" data-live-template-json data-bundle data-max-bytes="'.SiteDesignBundle::MAX_BYTES.'">'
             .'<p role="status" data-live-template-file-status></p>'
             .'<label><input type="checkbox" name="confirm_bundle" value="1" required> Add private templates and replace the saved color and typography drafts.</label>'
             .'<button type="submit" disabled>Import private site design</button></form></details>';
+    }
+
+    private static function brandStyleForm(array $workspace,string $csrf):string
+    {
+        $colors=$workspace['global_colors']['revision']??null;
+        $styles=$workspace['global_styles']['revision']??null;
+        if (!is_int($colors)||$colors<1||!is_int($styles)||$styles<1) return '';
+        $options='';
+        foreach (BrandStylePresets::PRESETS as $id=>$preset) {
+            $options.='<option value="'.Layout::escape($id).'">'.Layout::escape($preset['name']).'</option>';
+        }
+        $scope=(string)($workspace['library_scope']??'');
+        return '<details><summary>Brand style recipes</summary>'
+            .'<form method="post" action="/admin/design?live=1" class="live-editor-library-form">'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'.$scope
+            .'<input type="hidden" name="design_action" value="brand_style_apply" data-live-replace-style-drafts>'
+            .'<input type="hidden" name="colors_revision" value="'.$colors.'"><input type="hidden" name="styles_revision" value="'.$styles.'">'
+            .'<label>Recipe<select name="brand_style_id" required><option value="">Choose a recipe</option>'.$options.'</select></label>'
+            .'<label><input type="checkbox" name="confirm_brand_style" value="1" required> Replace both saved private style drafts.</label>'
+            .'<button type="submit">Apply recipe to private drafts</button></form></details>';
     }
 
     private static function globalStyleForms(array $workspace,string $csrf):string
