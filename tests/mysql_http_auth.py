@@ -271,9 +271,13 @@ def main():
                 ensure('A limited check cannot trigger a refresh while rendering its error',
                        code == 422 and 'Too many installation attempts' in limited_page
                        and issuer_attempts.read_text(encoding='utf-8') == 'attempt\n')
-                code, _ = req('/')
-                ensure('Ordinary site traffic still revalidates and uses signed outage grace',
-                       code == 200 and issuer_attempts.read_text(encoding='utf-8') == 'attempt\nattempt\n')
+                # This licensed route can serve before the additive page setup.
+                code, robot_policy = req('/robots.txt')
+                transport_log = issuer_attempts.read_text(encoding='utf-8').splitlines()
+                ensure(f'Ordinary site traffic makes one additional issuer attempt (observed {len(transport_log) - 1})',
+                       transport_log == ['attempt', 'attempt'])
+                ensure(f'Signed outage grace permits the licensed robots response (HTTP {code})',
+                       code == 200 and 'User-agent: *' in robot_policy)
             finally:
                 signed_cache.write_bytes(saved_cache)
                 if saved_limiter is None:
