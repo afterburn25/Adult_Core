@@ -265,8 +265,15 @@ final class DesignController
                     $colorRevision=is_string($colorRevision)?filter_var($colorRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     $textRevision=is_string($textRevision)?filter_var($textRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     if (!is_string($json)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid bundle import form.');
+                    $target='/admin/design?site_bundle=1';
+                    if ($live) {
+                        $pageId=array_key_exists('layout_page',$_POST)?self::layoutPageId($_POST['layout_page']):null;
+                        $region=array_key_exists('layout_region',$_POST)?GlobalVisualLayouts::region($_POST['layout_region']):null;
+                        if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous design bundle scope.');
+                        $target=$region===null?$this->liveEditorLocation($pdo,$pageId,null):'/?edit=1&layout_region='.$region;
+                    }
                     $bundle->import($json,$colorRevision,$textRevision);
-                    header('Location: /admin/design?site_bundle=1&result=bundle-imported',true,303);return;
+                    header('Location: '.$target.'&result=bundle-imported',true,303);return;
                 }
                 if (($_POST['design_action']??null)==='brand_style_apply') {
                     if (($_POST['confirm_brand_style']??null)!=='1') throw new RuntimeException('Confirm replacing both private style drafts.');

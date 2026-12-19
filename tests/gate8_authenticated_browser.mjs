@@ -2650,6 +2650,36 @@ try {
         })()`);
         check(Object.values(management).every(value=>value===true)&&management.imported===true,
             'Live library renames managed items, refuses stale names, exports and imports portable templates without changing the private draft '+JSON.stringify(management));
+        const bundle = await evaluate(`(async()=>{
+            const form=(doc,action)=>doc.querySelector('.live-editor-library-form:has([name="design_action"][value="'+action+'"])');
+            const exported=form(document,'site_bundle_export'),imported=form(document,'site_bundle_import');
+            const draft=document.querySelector('[data-live-layout-json]').value;
+            if(!exported||!imported)return {setup:false};
+            const post=(target,body)=>fetch(target.getAttribute('action'),{method:'POST',body,credentials:'same-origin'});
+            const download=await post(exported,new FormData(exported));
+            const raw=await download.text();
+            if(!download.ok||!download.headers.get('content-disposition')?.includes('site-design-bundle.json'))return {setup:true,exportCode:download.status};
+            const file=imported.querySelector('[type="file"]'),button=imported.querySelector('button[type="submit"]');
+            const transfer=new DataTransfer();transfer.items.add(new File([raw],'site-design-bundle.json',{type:'application/json'}));
+            file.files=transfer.files;file.dispatchEvent(new Event('change',{bubbles:true}));
+            for(let i=0;i<40&&button.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
+            if(button.disabled||!imported.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))return {setup:true,fileReady:false};
+            const input=new FormData(imported);
+            const unconfirmed=await post(imported,input);
+            input.set('confirm_bundle','1');
+            const result=await post(imported,input);
+            const url=new URL(result.url);
+            const doc=new DOMParser().parseFromString(await result.text(),'text/html');
+            const next=form(doc,'site_bundle_import');
+            const stale=await post(imported,input);
+            return {setup:true,fileReady:true,confirmation:unconfirmed.status===422,stale:stale.status===422,
+                scope:result.ok&&url.pathname==='/admin/page/preview'&&url.searchParams.get('id')===${JSON.stringify(draftPage.id)}
+                    &&url.searchParams.get('result')==='bundle-imported',
+                revisions:['colors_revision','styles_revision'].every(name=>Number(next?.elements.namedItem(name)?.value)===Number(input.get(name))+1),
+                sameDraft:doc.querySelector('[data-live-layout-json]')?.value===draft};
+        })()`);
+        check(bundle.setup&&bundle.fileReady&&bundle.confirmation&&bundle.stale&&bundle.scope&&bundle.revisions&&bundle.sameDraft,
+            'Portable site bundle imports privately and returns to the original live draft '+JSON.stringify(bundle));
         await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
         const autoStart=await evaluate(`(()=>{
             const q=s=>document.querySelector(s),form=q('#live-editor-save');
