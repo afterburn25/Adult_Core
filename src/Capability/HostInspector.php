@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace AdultCore\Capability;
 
+use AdultCore\Licensing\CajunWebClient;
+
 final class HostInspector
 {
+    public const LICENSE_HTTPS = 'license_https';
+
     public function __construct(private readonly string $root, private readonly ProAgentClient $proAgent = new ProAgentClient())
     {
     }
@@ -43,6 +47,12 @@ final class HostInspector
         $check('pdo_mysql', 'PDO MySQL driver', extension_loaded('pdo_mysql'), 'Required to connect to MySQL/MariaDB.');
         $check('json', 'JSON extension', extension_loaded('json'), 'Required for manifests and configuration.');
         $check('openssl', 'OpenSSL extension', extension_loaded('openssl'), 'Required for secure cryptographic operations.');
+        $licenseTransport = CajunWebClient::httpsTransport();
+        $check(self::LICENSE_HTTPS, 'License issuer HTTPS transport', $licenseTransport !== null, match ($licenseTransport) {
+            'stream' => 'PHP HTTPS streams are available. Issuer reachability is checked when the license is submitted.',
+            'curl' => 'PHP cURL is available. Issuer reachability is checked when the license is submitted.',
+            default => 'Enable PHP HTTPS streams (allow_url_fopen and OpenSSL) or PHP cURL with HTTPS support.',
+        });
         $check('fileinfo', 'Fileinfo extension', extension_loaded('fileinfo'), 'Required for media-type checks.');
         $check('sessions', 'PHP session extension', extension_loaded('session'), 'Required for the browser installer and user sessions.');
         $check('image_normalization', 'GD JPEG/PNG/WebP image normalization',

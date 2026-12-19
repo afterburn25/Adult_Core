@@ -106,14 +106,33 @@ final class CajunWebClient
         return self::postToEndpoint(self::ENDPOINT, $body);
     }
 
+    /** Report the locally available HTTPS transport without contacting the issuer. */
+    public static function httpsTransport(): ?string
+    {
+        if (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOL)
+            && in_array('https', stream_get_wrappers(), true)
+            && is_callable('fopen')) {
+            return 'stream';
+        }
+        foreach (['curl_init', 'curl_setopt_array', 'curl_exec', 'curl_getinfo', 'curl_close', 'curl_version'] as $function) {
+            if (!is_callable($function)) {
+                return null;
+            }
+        }
+        return in_array('https', curl_version()['protocols'] ?? [], true) ? 'curl' : null;
+    }
+
     /** Shared bounded HTTPS transport used by production and the opted-in staging probe. */
     public static function postToEndpoint(string $endpoint, #[\SensitiveParameter] string $body): array
     {
         // Neither production nor the operator CLI may send a key to an arbitrary host.
         $endpoint = CwpStagingAudit::endpoint($endpoint, true);
         if (strlen($body) > 4096) throw new InvalidArgumentException('Licensing payload too large.');
-        if (!filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOL)
-            || !in_array('https', stream_get_wrappers(), true)) {
+        $transport = self::httpsTransport();
+        if ($transport === null) {
+            throw new \RuntimeException('License validation service unavailable.');
+        }
+        if ($transport === 'curl') {
             return self::postWithCurl($endpoint, $body);
         }
         $context = stream_context_create([
@@ -140,9 +159,6 @@ final class CajunWebClient
     private static function postWithCurl(string $endpoint, #[\SensitiveParameter] string $body): array
     {
         $failure = 'License validation service unavailable.';
-        if (!function_exists('curl_init')) {
-            throw new \RuntimeException($failure);
-        }
         $curl = curl_init($endpoint);
         if ($curl === false) {
             throw new \RuntimeException($failure);

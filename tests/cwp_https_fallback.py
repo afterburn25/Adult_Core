@@ -3,6 +3,7 @@
 import http.server
 import json
 import pathlib
+import shutil
 import ssl
 import subprocess
 import tempfile
@@ -37,12 +38,76 @@ class Issuer(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def php(script, *args, ca=None):
-    command = ["php", "-d", "allow_url_fopen=0"]
+def php(script, *args, ca=None, streams=False, disable_curl=False):
+    command = ["php", "-d", f"allow_url_fopen={int(streams)}"]
+    if disable_curl:
+        command += ["-d", "disable_functions=curl_exec"]
     if ca is not None:
         command += ["-d", f"curl.cainfo={ca}"]
     return subprocess.run(command + ["-r", script, *args], cwd=ROOT, check=True,
                           capture_output=True, text=True, timeout=10).stdout
+
+
+def installer_preflight():
+    script = r"""
+require 'src/Support/Autoload.php';
+$fixture = $argv[1];
+$report = (new \AdultCore\Capability\DeploymentPreflight($fixture))
+    ->inspect($fixture . '/public', 'lite', 'preinstall');
+$checks = array_column($report['checks'], 'pass', 'id');
+$calls = 0;
+$client = new \AdultCore\Licensing\CajunWebClient(static function () use (&$calls): array {
+    $calls++;
+    return ['status' => 200, 'body' => '{"authorized":false}'];
+});
+$error = null;
+try {
+    (new \AdultCore\Installer\InstallService($fixture, $client))->install([
+        'license_key' => 'SYNTHETIC-TEST-KEY', 'license_domain' => 'licensed.example',
+        'db_host' => 'localhost', 'db_port' => 3306, 'db_name' => 'disposable',
+        'db_user' => 'fixture', 'db_password' => 'unused', 'site_name' => 'Test site',
+        'admin_email' => 'admin@example.test', 'admin_password' => 'synthetic-long-password',
+    ]);
+} catch (RuntimeException $exception) {
+    $error = $exception->getMessage();
+}
+$_SERVER['DOCUMENT_ROOT'] = getcwd() . '/public';
+$_SERVER['HTTP_HOST'] = 'licensed.example';
+$_SERVER['HTTPS'] = 'on';
+$_SERVER['REQUEST_METHOD'] = 'GET';
+ob_start();
+require 'install/index.php';
+$html = ob_get_clean();
+echo json_encode([
+    'transport' => \AdultCore\Licensing\CajunWebClient::httpsTransport(),
+    'cli_check' => $checks['host_license_issuer_https_transport'],
+    'issuer_requests' => $calls, 'service_error' => $error,
+    'browser_check' => str_contains($html, 'License issuer HTTPS transport'),
+    'browser_form' => str_contains($html, '<form method="post" action="/install/"'),
+], JSON_THROW_ON_ERROR);
+"""
+    with tempfile.TemporaryDirectory() as temporary:
+        root = pathlib.Path(temporary)
+        for directory in ("public", "storage", "install", "config/editions"):
+            (root / directory).mkdir(parents=True)
+        for path in ("public/index.php", "public/router.php", "public/.htaccess",
+                     "config/editions/lite.json", "config/editions/pro.json"):
+            shutil.copyfile(ROOT / path, root / path)
+
+        unavailable = json.loads(php(script, str(root), disable_curl=True))
+        assert unavailable == {
+            "transport": None, "cli_check": False, "issuer_requests": 0,
+            "service_error": "Cajun Web Pro license validation requires PHP HTTPS streams or PHP cURL with HTTPS support.",
+            "browser_check": True, "browser_form": False,
+        }
+        available = json.loads(php(script, str(root)))
+        assert available["transport"] == "curl" and available["cli_check"]
+        assert available["issuer_requests"] == 6 and available["browser_form"]
+        with_streams = json.loads(php(script, str(root), streams=True))
+        assert with_streams["transport"] == "stream" and with_streams["cli_check"]
+        assert with_streams["issuer_requests"] == 6 and with_streams["browser_form"]
+        for path in ("config/database.php", "config/license.php", "storage/install-state.json"):
+            assert not (root / path).exists(), path
 
 
 def main():
@@ -62,6 +127,7 @@ namespace {
     endpoint = "https://cajunwebpro.com/api/validate.php"
     assert php(selection, endpoint) == endpoint + " unavailable"
     assert php(selection, "https://localhost/api/validate.php") == " refused"
+    installer_preflight()
 
     script = r"""
 require 'src/Support/Autoload.php';

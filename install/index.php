@@ -25,7 +25,8 @@ $root = dirname(__DIR__);
 $host = new HostInspector($root);
 $report = $host->inspect($_SERVER['DOCUMENT_ROOT'] ?? null);
 $choice = (new EditionSelector($root . '/config/editions'))->select($report['capabilities']);
-$edition = $choice['missing_lite'] === [] ? 'lite' : null; // Host readiness only; the key determines installed edition.
+$licenseTransportReady = in_array(HostInspector::LICENSE_HTTPS, $report['capabilities'], true);
+$edition = $choice['missing_lite'] === [] && $licenseTransportReady ? 'lite' : null; // Host readiness only.
 $modules = [];
 $compatibility = new ModuleCompatibility();
 foreach (glob($root . '/modules/*/module.json') ?: [] as $manifestPath) {
@@ -129,7 +130,7 @@ if (!extension_loaded('session')) {
             <div>
                 <div class="muted small">LICENSE-SELECTED EDITION · HOST CAPABILITY CHECK</div>
                 <h2><?= $edition === null ? 'Installation blocked' : 'Lite hosting requirements passed' ?></h2>
-                <p><?= $edition === null ? 'Fix minimum PHP and storage requirements.' : 'Your license key determines which edition is installed. Pro keys additionally require a verified Pro agent and background worker capability.' ?></p>
+                <p><?= $edition === null ? 'Resolve the failed server requirements below.' : 'Your license key determines which edition is installed. Pro keys additionally require a verified Pro agent and background worker capability.' ?></p>
             </div>
             <div class="pill <?= $edition === null ? 'pill-no' : 'pill-yes' ?>"><?= $edition === null ? 'BLOCKED' : 'ELIGIBLE' ?></div>
         </section>
