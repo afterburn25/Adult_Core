@@ -62,10 +62,15 @@ $check('Contradictory issuer success cannot start installation', $contradictoryB
 $denier=new CajunWebClient(static fn(string $body):array=>['status'=>200,'body'=>'{"authorized":false}']);
 $check('Unregistered key has no product',$denier->resolve($key,$domain)===null);
 foreach([400,429,500,302] as $status){
-    $client=new CajunWebClient(static fn(string $body):array=>['status'=>$status,'body'=>'{"authorized":false}']);
+    $calls = 0;
+    $client = new CajunWebClient(static function (string $body) use ($status, &$calls): array {
+        $calls++;
+        return ['status' => $status, 'body' => '{"authorized":false}'];
+    });
     $check('Non200 is inconclusive '.$status,$client->validate($key,$domain,CajunWebClient::SKU_LITE_ONCE)==='transient');
+    $calls = 0;
     try {$client->resolve($key,$domain);$ok=false;}catch(RuntimeException){$ok=true;}
-    $check('Cannot install when one or more product checks were inconclusive '.$status,$ok);
+    $check('Discovery stops at the first inconclusive HTTP response '.$status, $ok && $calls === 1);
 }
 
 // One authorized SKU is not sufficient when another SKU has an inconclusive response:
@@ -73,17 +78,23 @@ foreach([400,429,500,302] as $status){
 foreach (array_keys($products) as $authorizedSku) {
     foreach (array_keys($products) as $uncertainSku) {
         if ($authorizedSku === $uncertainSku) continue;
-        $mixed = new CajunWebClient(static function (string $body) use ($authorizedSku, $uncertainSku): array {
+        $probes = [];
+        $mixed = new CajunWebClient(static function (string $body) use ($authorizedSku, $uncertainSku, &$probes): array {
             $sku = json_decode($body, true, 8, JSON_THROW_ON_ERROR)['product_id'] ?? '';
+            $probes[] = $sku;
             if ($sku === $uncertainSku) return ['status' => 503, 'body' => '{}'];
             return ['status' => 200, 'body' => json_encode(['authorized' => $sku === $authorizedSku], JSON_THROW_ON_ERROR)];
         });
         try { $mixed->resolve($key, $domain); $blocked = false; }
         catch (RuntimeException) { $blocked = true; }
         $check('Authorized SKU cannot install with uncertain SKU '.$authorizedSku.' / '.$uncertainSku, $blocked);
+        $productOrder = array_keys($products);
+        $uncertainPosition = array_search($uncertainSku, $productOrder, true);
+        $check('No discovery calls after the uncertain SKU '.$authorizedSku.' / '.$uncertainSku,
+            $probes === array_slice($productOrder, 0, $uncertainPosition + 1));
     }
 }
-// Every SKU must be checked even after one positive response. A key that
+// Discovery must continue after one positive response. A key that
 // resolves to multiple products is ambiguous and must never select an edition.
 $probes = [];
 $duplicate = new CajunWebClient(static function (string $body) use (&$probes): array {
