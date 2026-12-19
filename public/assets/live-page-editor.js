@@ -191,7 +191,9 @@
     const usageStatus = editor.querySelector('[data-live-asset-usage-status]');
     const usageLabels = {hero:'Homepage cutout',layout_drafts:'Layout drafts',layout_publications:'Published layout snapshots',
       layout_history:'Layout history',templates:'Page templates',sections:'Saved sections',theme_drafts:'Theme drafts',
-      theme_publications:'Published theme snapshots',theme_history:'Theme history'};
+      theme_publications:'Published theme snapshots',theme_history:'Theme history',
+      catalog_drafts:'Catalog drafts',catalog_publications:'Published catalogs',
+      teaser_drafts:'Teaser drafts',teaser_publications:'Published teasers'};
     let usageGeneration = 0, usageSelection = null;
     const resetUsage = id => {
       if (id === usageSelection) return;

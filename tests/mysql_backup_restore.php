@@ -11,6 +11,11 @@ use AdultCore\Backup\BackupVault;
 use AdultCore\Release\SourceHttpRequestLock;
 use AdultCore\Database\Schema;
 use AdultCore\Database\Connection;
+use AdultCore\Design\DesignImageRetirement;
+use AdultCore\Design\DesignImageRetirementJournal;
+use AdultCore\Design\DesignImageRetirementJournalSchema;
+use AdultCore\Design\DesignImageUsage;
+use AdultCore\Design\DesignRepository;
 use AdultCore\Installer\InstallService;
 use AdultCore\Installer\InstallationGate;
 use AdultCore\Licensing\CajunWebClient;
@@ -22,6 +27,7 @@ use AdultCore\Website\SiteIdentitySchema;
 use AdultCore\Website\SiteIdentity;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PublicCatalogs;
+use AdultCore\Website\PublicTeasers;
 use AdultCore\Member\MemberSchema;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\PasswordRecoverySchema;
@@ -533,7 +539,7 @@ try{
     $beforeMemberGeneration=(new PasswordRecovery($pdo))->generation($memberId);
     verifyRecovery(count($beforeMemberAudit)===2 && $beforeMemberGeneration===2,
         'Member account safety audit and two session invalidations exist before backup');
-    mkdir($src.'/storage/design-assets');
+    mkdir($src.'/storage/design-assets',0700);
     $asset='\x89PNG\r\n\x1a\n'.random_bytes(300000); // binary-safe data preservation, not a public image
     file_put_contents($src.'/storage/design-assets/creator.png',$asset);
     $catalogAsset=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',true);
@@ -576,6 +582,54 @@ try{
     $seoDraft['social_description']='A later private SEO edit that must remain separate from the published recovery snapshot.';
     $pageSeo->saveDraft($ownerId,$homePageId,2,$seoDraft);
     $beforeSeoState=$pageSeo->state($ownerId,$homePageId);
+    $teasers = new PublicTeasers($src, $pdo);
+    $teaserItems = [[
+        'title' => PublicTeasers::TITLE_OPTIONS[0],
+        'summary' => PublicTeasers::SUMMARY_OPTIONS[0],
+        'preview_asset_id' => $catalogAssetId,
+        'preview_asset_sha256' => null,
+    ]];
+    $teaserRevision = $teasers->saveDraft($ownerId, 'updates', 0, $teaserItems);
+    $teasers->publish($ownerId, 'updates', $teaserRevision, PublicTeasers::PUBLISH_CONFIRMATION);
+    $publicPreviews = ['catalog_drafts' => 2, 'catalog_publications' => 2, 'teaser_drafts' => 1, 'teaser_publications' => 1];
+    $usage = (new DesignImageUsage($pdo))->inspect($catalogAssetId);
+    verifyRecovery($usage['complete'] && array_intersect_key($usage['counts'], $publicPreviews) === $publicPreviews,
+        'Installed inventory counts separate retained catalog and teaser drafts and publications');
+
+    // Install the candidate journal explicitly in this disposable fixture.
+    DesignImageRetirementJournalSchema::migrate($pdo);
+    $retirement = new DesignImageRetirement($pdo, $src);
+    try {
+        $retirement->retire($catalogAssetId);
+        throw new RuntimeException('Retirement unexpectedly accepted a public preview.');
+    } catch (RuntimeException $error) {
+        if (!str_contains($error->getMessage(), 'no saved references')) throw $error;
+    }
+    $journal = new DesignImageRetirementJournal($pdo, $src);
+    verifyRecovery($journal->latest($catalogAssetId) === null && !$pdo->inTransaction(),
+        'Retirement refuses the public preview without changing its journal');
+
+    $retiredFilename = str_repeat('e', 40) . '.png';
+    $retiredPath = '/storage/design-assets/' . $retiredFilename;
+    file_put_contents($src . $retiredPath, $catalogAsset);
+    chmod($src . $retiredPath, 0600);
+    $pdo->prepare("INSERT INTO ac_design_assets (filename,mime,byte_size,public_ok,created_at)
+        VALUES (?,'image/png',?,1,UTC_TIMESTAMP())")->execute([$retiredFilename, strlen($catalogAsset)]);
+    $retiredId = (int) $pdo->lastInsertId();
+    $retirement->retire($retiredId);
+    $retirement->restore($retiredId, 1);
+    $retirement->retire($retiredId);
+    $readRetirementRows = static function () use ($pdo, $retiredId): array {
+        $q = $pdo->prepare('SELECT cycle,record_json,created_at,restored_at
+            FROM ac_design_image_retirements WHERE asset_id=? ORDER BY cycle');
+        $q->execute([$retiredId]);
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    };
+    $beforeRetirementRows = $readRetirementRows();
+    verifyRecovery(count($beforeRetirementRows) === 2
+        && $beforeRetirementRows[0]['restored_at'] !== null && $beforeRetirementRows[1]['restored_at'] === null,
+        'Archive source has one closed cycle and one unresolved retirement');
+
     mkdir($src.'/storage/private-media');file_put_contents($src.'/storage/private-media/private.dat',random_bytes(320000));
     mkdir($src.'/storage/sessions');file_put_contents($src.'/storage/sessions/session-a','secret cookie');
     file_put_contents($src.'/storage/.admin-login-ip-abc','[123]');
@@ -1056,6 +1110,22 @@ try{
     verifyRecovery($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()==='lite','Edition retained');
     verifyRecovery($pdo->query("SELECT password_hash FROM ac_users WHERE email='owner@example.test'")->fetchColumn()===$originalMfaHash,'Password hash retained');
     verifyRecovery(file_get_contents($dst.'/storage/design-assets/creator.png')===$asset,'Design images recover byte-identically');
+    $recoveredRetirement = new DesignImageRetirement($pdo, $dst);
+    verifyRecovery($readRetirementRows() === $beforeRetirementRows
+        && (new DesignRepository($pdo))->asset($retiredId) === null
+        && file_get_contents($dst . $retiredPath) === $catalogAsset
+        && $recoveredRetirement->inspectRecovery($retiredId)['status'] === 'retired_bytes_retained',
+        'Encrypted recovery preserves numbered cycles and exact private bytes without reactivating the retired image');
+    try {
+        $recoveredRetirement->restore($retiredId, 1);
+        throw new RuntimeException('Stale retirement replay unexpectedly succeeded.');
+    } catch (RuntimeException $error) {
+        if (!str_contains($error->getMessage(), 'stale or already restored')) throw $error;
+    }
+    $restoredImage = $recoveredRetirement->restore($retiredId, 2);
+    verifyRecovery($restoredImage === ['asset_id' => $retiredId, 'status' => 'restored_private', 'public_ok' => false]
+        && $recoveredRetirement->inspectRecovery($retiredId)['status'] === 'active_matches_record',
+        'Only the unresolved recovered cycle can restore the original identity with private approval');
     verifyRecovery(hash_file('sha256',$src.'/storage/private-media/private.dat')===hash_file('sha256',$dst.'/storage/private-media/private.dat'),'Private content recovered byte-identically');
     verifyRecovery(file_get_contents($dst.'/storage/install-state.json')===$originalState,'Signed installation state retained');
     verifyRecovery(!is_dir($dst.'/storage/sessions')&&!file_exists($dst.'/storage/.admin-login-ip-abc'),'No sessions or rate counters restored');

@@ -4,6 +4,10 @@ declare(strict_types=1);
 namespace AdultCore\Design;
 
 use AdultCore\Theme\ThemeCustomization;
+use AdultCore\Website\PublicCatalogSchema;
+use AdultCore\Website\PublicCatalogs;
+use AdultCore\Website\PublicTeaserSchema;
+use AdultCore\Website\PublicTeasers;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -47,7 +51,8 @@ final class DesignImageUsage
             throw new RuntimeException('Design image not found.');
         }
         $counts=['hero'=>0,'layout_drafts'=>0,'layout_publications'=>0,'layout_history'=>0,
-            'templates'=>0,'sections'=>0,'theme_drafts'=>0,'theme_publications'=>0,'theme_history'=>0];
+            'templates'=>0,'sections'=>0,'theme_drafts'=>0,'theme_publications'=>0,'theme_history'=>0,
+            'catalog_drafts'=>0,'catalog_publications'=>0,'teaser_drafts'=>0,'teaser_publications'=>0];
         $complete=true;
         $bytes=0;
         $documents=0;
@@ -116,7 +121,71 @@ final class DesignImageUsage
                 $complete=false;
             }
         }
-        return ['asset_id'=>$id,'complete'=>$complete,'counts'=>$counts];
+        $snapshotsComplete = $this->scanPublicPreviews($id, $counts, $documents, $bytes);
+        return ['asset_id'=>$id,'complete'=>$complete && $snapshotsComplete,'counts'=>$counts];
+    }
+
+    private function scanPublicPreviews(int $id, array &$counts, int $documents, int $bytes): bool
+    {
+        $sources = [
+            ['catalog', 'ac_public_catalogs', PublicCatalogSchema::VERSION, PublicCatalogs::SECTIONS,
+                PublicCatalogs::retainedPreviewIds(...)],
+            ['teaser', 'ac_public_teasers', PublicTeaserSchema::VERSION, PublicTeasers::SECTIONS,
+                PublicTeasers::retainedPreviewIds(...)],
+        ];
+        $complete = true;
+        foreach ($sources as [$kind, $table, $migration, $sections, $retainedIds]) {
+            try {
+                $q = $this->pdo->prepare('SELECT EXISTS(SELECT 1 FROM ac_schema_migrations WHERE version=?) AS registered,
+                    (SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?) AS table_type');
+                $q->execute([$migration, $table]);
+                $state = $q->fetch(PDO::FETCH_ASSOC);
+                $q->closeCursor();
+                if (!is_array($state)) {
+                    $complete = false;
+                    continue;
+                }
+                $registered = (int) $state['registered'] === 1;
+                if (!$registered && $state['table_type'] === null) {
+                    continue; // Older installations have no retained snapshots here.
+                }
+                if (!$registered || $state['table_type'] !== 'BASE TABLE') {
+                    $complete = false;
+                    if ($state['table_type'] !== 'BASE TABLE') continue;
+                }
+                $rows = $this->pdo->query('SELECT section_key,revision,published_revision,published_at,
+                    OCTET_LENGTH(draft_json) AS draft_bytes,OCTET_LENGTH(published_json) AS published_bytes,
+                    CASE WHEN OCTET_LENGTH(draft_json)<=131072 THEN draft_json END AS draft_json,
+                    CASE WHEN OCTET_LENGTH(published_json)<=131072 THEN published_json END AS published_json
+                    FROM ' . $table . ' ORDER BY section_key LIMIT ' . (count($sections) + 1))->fetchAll(PDO::FETCH_ASSOC);
+                sort($sections, SORT_STRING);
+                if (array_column($rows, 'section_key') !== $sections) {
+                    $complete = false;
+                }
+                foreach ($rows as $row) {
+                    $documents += $row['published_bytes'] === null ? 1 : 2;
+                    $bytes += (int) $row['draft_bytes'] + (int) $row['published_bytes'];
+                    if ($documents > self::MAX_DOCUMENTS || $bytes > self::MAX_TOTAL_BYTES) {
+                        return false;
+                    }
+                    if (!is_string($row['draft_json'])
+                        || ($row['published_bytes'] !== null && !is_string($row['published_json']))) {
+                        $complete = false;
+                        continue;
+                    }
+                    try {
+                        foreach ($retainedIds($row) as $scope => $ids) {
+                            if (in_array($id, $ids, true)) $counts[$kind . '_' . $scope]++;
+                        }
+                    } catch (RuntimeException) {
+                        $complete = false;
+                    }
+                }
+            } catch (Throwable) {
+                $complete = false;
+            }
+        }
+        return $complete;
     }
 
     /**
