@@ -45,6 +45,40 @@ final class SourceHttpRequestLock
         return self::acquire($installedRoot, LOCK_EX);
     }
 
+    /**
+     * Promote the current HTTP request only after authorizing its maintenance action.
+     * A failed conversion may release the shared lock. The caller must then
+     * return a fixed response without continuing to read or modify site state.
+     *
+     * @param resource $request
+     */
+    public static function tryPromote(string $installedRoot, $request): bool
+    {
+        $root = realpath($installedRoot);
+        if (!is_resource($request) || get_resource_type($request) !== 'stream' || $root === false || $root === '/'
+            || is_link($installedRoot) || is_link($root.'/storage')) {
+            return false;
+        }
+        $lockFile = $root.'/storage/'.self::FILE;
+        $metadata = fstat($request);
+        return self::matchesNamedLock($lockFile, $metadata)
+            && flock($request, LOCK_EX | LOCK_NB)
+            && self::matchesNamedLock($lockFile, $metadata);
+    }
+
+    private static function matchesNamedLock(string $lockFile, array|false $metadata): bool
+    {
+        clearstatcache(true, $lockFile);
+        $named = @lstat($lockFile);
+        return is_array($metadata) && is_array($named)
+            && ($metadata['mode'] & 0170000) === 0100000
+            && ($named['mode'] & 0170000) === 0100000
+            && $metadata['ino'] === $named['ino'] && $metadata['dev'] === $named['dev']
+            && ($metadata['mode'] & 0077) === 0 && ($named['mode'] & 0077) === 0
+            && $metadata['nlink'] === 1 && $named['nlink'] === 1
+            && $metadata['size'] === 0 && $named['size'] === 0;
+    }
+
     /** @return resource */
     private static function acquire(string $installedRoot, int $kind)
     {
@@ -76,19 +110,8 @@ final class SourceHttpRequestLock
             throw new RuntimeException('Cannot open the source HTTP request lock.');
         }
         try {
-            clearstatcache(true, $lockFile);
             $metadata = fstat($handle);
-            $pathMetadata = @lstat($lockFile);
-            if (is_link($lockFile) || !is_array($metadata) || !is_array($pathMetadata)
-                || ($metadata['mode'] & 0170000) !== 0100000
-                || ($pathMetadata['mode'] & 0170000) !== 0100000
-                || $metadata['ino'] !== $pathMetadata['ino']
-                || $metadata['dev'] !== $pathMetadata['dev']
-                || ($metadata['mode'] & 0077) !== 0
-                || ($pathMetadata['mode'] & 0077) !== 0
-                || $metadata['nlink'] !== 1
-                || $pathMetadata['nlink'] !== 1
-                || $metadata['size'] !== 0) {
+            if (!self::matchesNamedLock($lockFile, $metadata)) {
                 throw new RuntimeException('The source HTTP request lock changed or is not private.');
             }
             if (!flock($handle, $kind | LOCK_NB)) {
@@ -98,14 +121,7 @@ final class SourceHttpRequestLock
             }
             // Ensure no one swapped the named lock after acquiring it. The
             // private owner-only site storage is still a trust requirement.
-            clearstatcache(true, $lockFile);
-            $current = @lstat($lockFile);
-            if (!is_array($current) || is_link($lockFile)
-                || $metadata['ino'] !== $current['ino']
-                || $metadata['dev'] !== $current['dev']
-                || $current['nlink'] !== 1
-                || ($current['mode'] & 0077) !== 0
-                || $current['size'] !== 0) {
+            if (!self::matchesNamedLock($lockFile, $metadata)) {
                 throw new RuntimeException('Source HTTP request lock was replaced during acquisition.');
             }
             return $handle;

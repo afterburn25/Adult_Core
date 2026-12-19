@@ -283,7 +283,7 @@ if ($path === '/theme.css') {
 if ($path === '/admin' || str_starts_with($path, '/admin/')) {
     $purchaseProvider=\AdultCore\Billing\PurchaseDeliveryPolicy::approvedProvider($root);
     (new AdminController($root,$purchaseProvider!==null))->handle(
-        $path,(string)($_SERVER['REQUEST_METHOD']??'GET')
+        $path,(string)($_SERVER['REQUEST_METHOD']??'GET'),$activeHttpRequestLock ?? null
     );
     exit;
 }

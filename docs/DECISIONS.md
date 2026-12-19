@@ -1,5 +1,11 @@
 ## Private license write boundary
 
+Edition upgrades use the same exclusive local request guard as console
+rollback. The browser promotes its existing lifetime lock after permission,
+CSRF and rate checks, then reauthenticates the administrator before proceeding.
+A failed lock conversion returns a fixed busy response without reading
+mutable site state afterwards.
+
 The edition upgrade maintenance marker contains the authenticated pre-upgrade
 files. Publish and synchronize it before changing SQL. Authenticate the
 snapshot before rollback and synchronize the restored directories before
