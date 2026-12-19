@@ -49,6 +49,7 @@ use AdultCore\Creator\CreatorEvidenceRetentionSchema;
 use AdultCore\Creator\CreatorGalleryPresentationSchema;
 use AdultCore\Creator\CreatorTakedownAppealSchema;
 use AdultCore\Design\DesignSchema;
+use AdultCore\Design\DesignImageRetirementJournalSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Verification\VerificationSchema;
 use AdultCore\Verification\PerformerConsentScopeSchema;
@@ -144,6 +145,7 @@ final class SiteHealth
             PublicTeaserSchema::VERSION,
             PublicCatalogSchema::VERSION,
             PageSeoSchema::VERSION,
+            DesignImageRetirementJournalSchema::VERSION,
         ];
         $versions=$this->pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN);

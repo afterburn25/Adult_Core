@@ -51,6 +51,7 @@ use AdultCore\Verification\PerformerConsentScopeSchema;
 use AdultCore\Billing\BillingSchema;
 use AdultCore\UI\Layout;
 use AdultCore\Design\DesignSchema;
+use AdultCore\Design\DesignImageRetirementJournalSchema;
 use AdultCore\Design\HighlightSchema;
 use AdultCore\Design\VisualLayoutDrafts;
 use AdultCore\Design\VisualLayoutPublication;
@@ -281,6 +282,7 @@ final class SiteAdminController
             PublicTeaserSchema::migrate($pdo);
             PublicCatalogSchema::migrate($pdo);
             PageSeoSchema::migrate($pdo);
+            DesignImageRetirementJournalSchema::migrate($pdo);
             header('Location: /admin/pages?result=setup', true, 303);
             return;
         }
@@ -345,6 +347,7 @@ final class SiteAdminController
             'Explicit public gallery, video and update teaser snapshots'=>PublicTeaserSchema::VERSION,
             'Explicit public gallery and video catalog snapshots'=>PublicCatalogSchema::VERSION,
             'Per-page search and social metadata snapshots'=>PageSeoSchema::VERSION,
+            'Design Image retirement journal'=>DesignImageRetirementJournalSchema::VERSION,
         ];
         $present=array_fill_keys($pdo->query('SELECT version FROM ac_schema_migrations')
             ->fetchAll(PDO::FETCH_COLUMN),true);

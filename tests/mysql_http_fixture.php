@@ -551,6 +551,7 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_design_image_retirements');
 $pdo->exec('DROP TABLE IF EXISTS ac_page_seo');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_catalogs');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_teasers');

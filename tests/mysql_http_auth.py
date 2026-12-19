@@ -280,6 +280,7 @@ def main():
                    and 'Page revision protection' in setup
                    and 'Page navigation settings' in setup
                    and 'Private page revision history' in setup
+                   and '<td>Design Image retirement journal</td><td>Pending' in setup
                    and 'Pending' in setup)
             setup_token = re.search(r'name="csrf" value="([a-f0-9]{64})"', setup)
             ensure('Setup has CSRF token', setup_token is not None)
@@ -505,6 +506,7 @@ def main():
                    and '<td>Page navigation settings</td><td>Installed</td>' in migrated_setup
                    and '<td>Private page revision history</td><td>Installed</td>' in migrated_setup
                    and '<td>Local site identity</td><td>Installed</td>' in migrated_setup
+                   and '<td>Design Image retirement journal</td><td>Installed</td>' in migrated_setup
                    and '<td>Private creator media intake</td><td>Installed</td>' in migrated_setup
                    and '<td>Retained creator takedown cases</td><td>Installed</td>' in migrated_setup
                    and '<td>Creator takedown notices and appeals</td><td>Installed</td>' in migrated_setup

@@ -1449,8 +1449,19 @@ try {
         $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
     }
     $pdo->prepare('DELETE FROM ac_design_assets WHERE id=?')->execute([$unusedAsset]);
-    // Candidate-only migration, not part of install/upgrade registration.
-    \AdultCore\Design\DesignImageRetirementJournalSchema::migrate($pdo);
+    // Exercise the migration's empty-table rollback before creating evidence.
+    $retirementMigration = \AdultCore\Design\DesignImageRetirementJournalSchema::class;
+    $retirementMigration::migrate($pdo);
+    $retirementMigration::migrate($pdo);
+    $retirementMigration::verifyForward($pdo);
+    $removeRetirementMarker = $pdo->prepare('DELETE FROM ac_schema_migrations WHERE version=?');
+    $removeRetirementMarker->execute([$retirementMigration::VERSION]);
+    // MySQL may have committed an empty CREATE before the ledger write.
+    $retirementMigration::migrate($pdo);
+    $retirementMigration::verifyForward($pdo);
+    $retirementMigration::rollback($pdo);
+    $retirementMigration::verifyRollback($pdo);
+    $retirementMigration::migrate($pdo);
     $retirementRoot=sys_get_temp_dir().'/ac-retirement-fixture-'.bin2hex(random_bytes(12));
     mkdir($retirementRoot,0700);mkdir($retirementRoot.'/storage',0700);mkdir($retirementRoot.'/storage/design-assets',0700);
     $retirementName=bin2hex(random_bytes(20)).'.png';
@@ -1570,6 +1581,32 @@ try {
             ||(new DesignRepository($pdo))->asset($retirementId)!==null) {
             throw new RuntimeException('Second retirement did not append a distinct unresolved cycle.');
         }
+        try {
+            $retirementMigration::rollback($pdo);
+            throw new RuntimeException('Rollback removed a populated retirement journal.');
+        } catch (RuntimeException $error) {
+            if (!str_contains($error->getMessage(), 'requires preservation')) throw $error;
+        }
+        $retirementMigration::verifyForward($pdo);
+        if ($retirementJournal->latest($retirementId) !== $secondCycle) {
+            throw new RuntimeException('Refused rollback changed retirement evidence.');
+        }
+        $removeRetirementMarker->execute([$retirementMigration::VERSION]);
+        try {
+            try {
+                $retirementMigration::migrate($pdo);
+                throw new RuntimeException('Migration adopted unregistered retirement evidence.');
+            } catch (RuntimeException $error) {
+                if (!str_contains($error->getMessage(), 'requires preservation')) throw $error;
+            }
+            if ($retirementMigration::installed($pdo) || $retirementJournal->latest($retirementId) !== $secondCycle) {
+                throw new RuntimeException('Refused adoption changed retirement evidence or marked it installed.');
+            }
+        } finally {
+            // Restore the disposable fixture ledger for the remaining lifecycle checks.
+            $pdo->prepare('INSERT INTO ac_schema_migrations(version,applied_at) VALUES (?,UTC_TIMESTAMP())')
+                ->execute([$retirementMigration::VERSION]);
+        }
         $refused=false;
         try {$retirement->restore($retirementId,1);} catch (RuntimeException $e) {$refused=str_contains($e->getMessage(),'stale');}
         if (!$refused||$pdo->inTransaction()||$retirementJournal->latest($retirementId)!==$secondCycle) {
@@ -1600,7 +1637,7 @@ try {
         $pdo->prepare('DELETE FROM ac_visual_page_templates WHERE name=?')->execute([$usageName]);
         $pdo->prepare('DELETE FROM ac_design_image_retirements WHERE asset_id=?')->execute([$retirementId]);
         $pdo->prepare('DELETE FROM ac_design_assets WHERE filename=?')->execute([$retirementName]);
-        $pdo->exec('DROP TABLE ac_design_image_retirements');
+        $retirementMigration::rollback($pdo);
         @unlink($retirementPath);@rmdir($retirementRoot.'/storage/design-assets');@rmdir($retirementRoot.'/storage');@rmdir($retirementRoot);
     }
     $themeMutex=ThemeCustomizationMutex::acquire($pdo,'shared-theme');
@@ -1650,6 +1687,8 @@ try {
     \AdultCore\Website\PageSeoSchema::migrate($pdo);
     \AdultCore\Website\PageSeoSchema::migrate($pdo);
     \AdultCore\Website\PageSeoSchema::verifyForward($pdo);
+    $retirementMigration::migrate($pdo);
+    $retirementMigration::verifyForward($pdo);
     \AdultCore\Website\PageSeoSchema::rollback($pdo);
     \AdultCore\Website\PageSeoSchema::verifyRollback($pdo);
     \AdultCore\Website\PublicCatalogSchema::rollback($pdo);
@@ -5513,6 +5552,7 @@ PHP;
     echo "Passed real MySQL installation, administrator login/role revocation, signed marker, cleanup and Lite-to-Pro upgrade/rollback tests.\n";
 } finally {
     // Only touch tables created by this test. The database is explicitly disposable.
+    $pdo->exec('DROP TABLE IF EXISTS ac_design_image_retirements');
     $pdo->exec('DROP TABLE IF EXISTS ac_page_seo');
     $pdo->exec('DROP TABLE IF EXISTS ac_public_catalogs');
     $pdo->exec('DROP TABLE IF EXISTS ac_public_teasers');
