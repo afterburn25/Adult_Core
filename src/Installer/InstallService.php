@@ -103,6 +103,9 @@ final class InstallService
             if (!in_array('public_docroot', $capabilities, true)) {
                 throw new RuntimeException('Unsafe web document root or public file layout; installation was not started.');
             }
+            if (array_diff(['storage_writable', 'config_writable'], $capabilities) !== []) {
+                throw new RuntimeException('Unsafe or unwritable private storage or configuration directory; installation was not started.');
+            }
             // Denied or unreachable licensing means zero database creation and no completion marker.
             $licensing = new LicenseManager($this->root, $this->licenseClient);
             $license = $licensing->verifyForInstall((string) ($fields['license_key'] ?? ''), (string) ($fields['license_domain'] ?? ''));

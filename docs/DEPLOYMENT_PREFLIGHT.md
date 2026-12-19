@@ -18,7 +18,7 @@ This evidence does **not** prove the operator's actual Apache vhost configuratio
 
 ## One codebase, license-selected edition
 
-Before sending a license key to the vendor, the installer now checks that the actual public document root, bundled routing files and public-tree hygiene are safe. Unsafe layouts are rejected without issuer contact, installation state or MySQL schema changes. This is still a local-only check and is not proof that Apache enforces its rules.
+Before sending a license key to the vendor, the installer checks the actual public document root, bundled routing files, public-tree hygiene and the writable private `storage/` and `config/` directories. Unsafe layouts are rejected without issuer contact, installation state or MySQL schema changes. This local check cannot verify actual Apache rule enforcement.
 
 The universal installer validates a **Cajun Web Pro** key against six product-bound SKUs: Lite/Pro × one-time/monthly/annual. The **verified license key**, not this script, chooses the edition and term. A Pro key must meet additional authenticated local agent and persistent-process requirements; the installer must not silently fall back to Lite. A separate edition-upgrade workflow handles an existing site; switching the script's `--expected-edition` cannot upgrade it.
 
