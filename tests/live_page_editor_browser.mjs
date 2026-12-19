@@ -45,14 +45,19 @@ chooseTemplateFile(new File([initialLibraryLayout],'layout.json',{type:'applicat
 for(let i=0;i<40&&importButton.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
 check(!importButton.disabled&&templateJson.value===initialLibraryLayout&&q('[data-live-layout-json]').value===initialLibraryLayout,'bounded file import waits for server acceptance without changing the layout');
 const bundleForm=q('#import-bundle'),bundleFile=bundleForm.querySelector('[type="file"]'),bundleButton=bundleForm.querySelector('button');
-const chooseBundle=raw=>{const files=new DataTransfer();files.items.add(new File([raw],'bundle.json'));bundleFile.files=files.files;bundleFile.dispatchEvent(new Event('change'));};
+const chooseBundle=async raw=>{
+    const files=new DataTransfer();files.items.add(new File([raw],'bundle.json'));bundleFile.files=files.files;
+    // Virtual time may advance before a real Blob read completes in headless Chromium.
+    // Installed browser acceptance exercises the native Blob read as well as the server.
+    bundleFile.files[0].arrayBuffer=async()=>new TextEncoder().encode(raw).buffer;
+    bundleFile.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+};
 const bundleStatus=bundleForm.querySelector('output');
-chooseBundle(initialLibraryLayout);
-for(let i=0;i<40&&!bundleStatus.textContent;i++)await new Promise(resolve=>setTimeout(resolve,25));
+await chooseBundle(initialLibraryLayout);
 check(bundleButton.disabled&&bundleStatus.textContent.includes('valid'),'site bundle input rejects page template JSON');
 const bundleJson=JSON.stringify({version:1,layouts:[],colors:{},text_styles:{}});
-chooseBundle(bundleJson);
-for(let i=0;i<40&&bundleButton.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
+await chooseBundle(bundleJson);
 check(!bundleButton.disabled&&bundleForm.querySelector('[data-live-template-json]').value===bundleJson&&submit(bundleForm),'site bundle passes raw JSON to the server validation form');
 check(q('[data-live-row="0"].vl-tablet_gap-12.vl-phone_gap-8.vl-entrance-fade.vl-shadow-soft')&&q('.structured-text.vl-family-serif.vl-color-gold.vl-weight-bold.vl-tablet_size-32.vl-phone_size-24.vl-tracking-n1'),'existing responsive and typography presentation survives client projection');
 check(qa('[data-live-layer-tree] [data-live-node]').length===0&&q('[data-live-layer-tree]').textContent.includes('Live heading'),'layer tree mirrors rendered text');
