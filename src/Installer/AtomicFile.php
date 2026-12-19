@@ -14,19 +14,28 @@ final class AtomicFile
         $directory = dirname($path);
         clearstatcache(true, $directory);
         $parent = @lstat($directory);
+        $canonicalDirectory = realpath($directory);
         if (!is_array($parent) || ($parent['mode'] & 0170000) !== 0040000
-            || ($parent['mode'] & 0002) !== 0 || !is_writable($directory)
+            || $canonicalDirectory === false || ($parent['mode'] & 0002) !== 0 || !is_writable($directory)
             || file_exists($path) || is_link($path)) {
             throw new RuntimeException('Secure configuration target unavailable.');
         }
         // This check lives at the final secret-write boundary, independently
         // of installer/host preflight. It rejects redirected or world-writable
         // parents even when an earlier capability check passed.
-        $temporary = tempnam($directory, '.ac-');
+        $temporary = @tempnam($directory, '.ac-');
         if ($temporary === false) {
             throw new RuntimeException('Could not create private temporary file.');
         }
         try {
+            // PHP can allocate in the system temp directory when the target
+            // directory cannot supply a file. Keep private bytes and the
+            // eventual rename on the destination filesystem.
+            $allocatedDirectory = dirname($temporary);
+            clearstatcache(true, $allocatedDirectory);
+            if (realpath($allocatedDirectory) !== $canonicalDirectory) {
+                throw new RuntimeException('Private temporary file was created outside its destination directory.');
+            }
             if (!chmod($temporary, 0600)) {
                 throw new RuntimeException('Could not secure temporary file.');
             }
@@ -45,7 +54,8 @@ final class AtomicFile
                     && ($info['mode'] & 0077) === 0
                     && $info['nlink'] === 1;
                 if (!$regular($before) || !$regular($opened) || $opened['size'] !== 0
-                    || $opened['ino'] !== $before['ino'] || $opened['dev'] !== $before['dev']) {
+                    || $opened['ino'] !== $before['ino'] || $opened['dev'] !== $before['dev']
+                    || $opened['dev'] !== $parent['dev']) {
                     throw new RuntimeException('Private temporary configuration file was redirected.');
                 }
                 $written = 0;
