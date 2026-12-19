@@ -29,9 +29,18 @@ connection, then exports and restores the retained bytes and numbered cycle
 records. This exercises PHP process loss. Actual host and database power-loss
 qualification remains separate.
 
-Recovery inspection reports missing record, matching active observation, retired bytes retained, identity conflict, or unverified bytes; malformed persisted records throw. It is read-only and never permits restore from stale evidence. No live caller, permanent file deletion, restoration command, new public permission or commercial gate is introduced. The installed fixture exercises the candidate schema explicitly and removes it afterward. Reference authority audit, production migration registration, full backup/restore and interrupted-process qualification remain prerequisites. The storage cost of retained retired images is unchanged.
+Recovery inspection reports missing record, matching active observation, retired bytes retained, identity conflict, or unverified bytes. Malformed persisted records fail inspection. Retained retired images continue to occupy their original private storage. Retirement and restoration commands require independent reference authority, migration and recovery qualification before they can be exposed in the studio.
 
 ## Candidate restoration
+
+Site managers can open **Image recovery** in the live Design Studio workspace
+after applying the journal migration in Admin Setup. Browse image numbers and
+select a record to verify the latest cycle against the retained private bytes.
+Use owner-only directories for `storage/` and `storage/design-assets/` (0700)
+and owner-only files (0600), as required by private Design Image custody.
+If the display reports a conflict or unverified bytes, preserve the journal and
+its retained files for investigation. The screen provides custody status and
+does not serve images or change retirement, restoration or approval state.
 
 Restore owns an idle-connection transaction, locks the original asset identity before the journal, refuses any existing active ID or filename, verifies the retained digest, inserts the original identity/filename/MIME/size/creation timestamp with public_ok=0, and requires a complete zero-reference scan before committing. A second digest check follows the scan. This refuses corrupted or dangling retained references rather than reactivating them. The original approval remains historical evidence; restoring does not republish or automatically approve public use. The immutable journal stays intact, and the recovery inspector can identify an active row matching the private version of the recorded metadata. Repeated restore refuses existing identity, and each subsequent retirement requires the preceding cycle to have been closed. No filesystem operation or production caller is introduced. The existing backup namespace still holds the original bytes. Installed fixture coverage is not a substitute for real restore drills, full migration integration, host qualification or external commercial acceptance.
 
