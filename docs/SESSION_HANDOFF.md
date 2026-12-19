@@ -1,3 +1,12 @@
+## Private core license replacement
+
+Core license refresh, same-edition replacement and console rollback use the
+verified private writer for configuration and cache publication. Coverage
+checks off-directory temporary allocation on both create and replace, signed
+revocation and renewal persistence, and refusal of a multiply linked cache.
+Require hosted PHP and installed regression results on the reviewed head.
+Cajun Web Pro staging and merchant lifecycle qualification remain open.
+
 ## Opt-in live layout autosave and conflict recovery — 2026-12-12
 
 PRs #351–353 failed the installed create-page assertion despite successful HTTP responses with the expected private editor, positive ID and private body. The outer JavaScript regex was over-escaped. Corrected all three branches with canonical positive safe-integer identity checks; new heads #351 `18f440bf40605c0355ccd63f6c870cb957e06b58`, #352 `9e6607131949c2f0f35e77c984a8f05e1825ba`, #353 `c952f42a99cea1a2843047d73a37da39a81c717c`. Require fresh qualification; no failed PR merged.

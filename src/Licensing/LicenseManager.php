@@ -80,8 +80,8 @@ final class LicenseManager
                 if (!flock($refresh, LOCK_EX)) throw new RuntimeException('License refresh lock unavailable.');
                 $licensePath = $this->root . '/config/license.php';
                 $cachePath = $this->root . '/storage/license-cache.json';
-                $this->assertPrivateReplaceable($licensePath);
-                $this->assertPrivateReplaceable($cachePath);
+                AtomicFile::assertReplaceable($licensePath);
+                AtomicFile::assertReplaceable($cachePath);
                 $previous = $this->config();
                 if ($previous === null || $previous['edition'] !== $installed) {
                     throw new RuntimeException('Current installed license could not be verified.');
@@ -94,8 +94,8 @@ final class LicenseManager
                 // Publish a signed rollback snapshot BEFORE either file changes.
                 // If interrupted, the site stays locked until CLI recovery.
                 AtomicFile::write($marker, LicenseUpdateRecovery::snapshot($previous, $oldCache, $appKey));
-                $this->replacePrivate($licensePath, $this->configCode($record));
-                $this->replacePrivate($cachePath, LicenseState::encode(
+                AtomicFile::replace($licensePath, $this->configCode($record));
+                AtomicFile::replace($cachePath, LicenseState::encode(
                     $record['license_key'], $record['domain'], $appKey, 'valid', time(), time(), $record['sku']
                 ));
                 if (!@unlink($marker)) {
@@ -172,7 +172,7 @@ final class LicenseManager
             if ($verdict === 'valid' || $verdict === 'denied') {
                 $last = $verdict === 'valid' ? $now : ($cached['last_success'] ?? 0);
                 $raw = LicenseState::encode($record['license_key'], $record['domain'], $appKey, $verdict, $now, $last, $record['sku']);
-                try { $this->replacePrivate($this->root . '/storage/license-cache.json', $raw); }
+                try { AtomicFile::replace($this->root . '/storage/license-cache.json', $raw); }
                 catch (\Throwable) { return 'unavailable'; }
                 return $verdict;
             }
@@ -256,28 +256,5 @@ final class LicenseManager
     private function configCode(array $record): string
     {
         return "<?php\n// Cajun Web Pro license (private; NEVER commit, display or log this key).\nreturn " . var_export($record, true) . ";\n";
-    }
-
-    private function assertPrivateReplaceable(string $path): void
-    {
-        $dir = dirname($path);
-        if (!is_dir($dir) || !is_writable($dir) || is_link($path)
-            || (file_exists($path) && !is_file($path))) {
-            throw new RuntimeException('Private licensing storage unavailable.');
-        }
-    }
-
-    private function replacePrivate(string $path, string $contents): void
-    {
-        $this->assertPrivateReplaceable($path);
-        $dir = dirname($path);
-        $temp = tempnam($dir, '.license-');
-        if ($temp === false) throw new RuntimeException('Private licensing storage unavailable.');
-        try {
-            if (!chmod($temp, 0600) || file_put_contents($temp, $contents, LOCK_EX) !== strlen($contents)
-                || !rename($temp, $path)) throw new RuntimeException('Could not save private license state.');
-        } finally {
-            if (is_file($temp)) unlink($temp);
-        }
     }
 }

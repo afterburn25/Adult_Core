@@ -1,3 +1,7 @@
+## Unreleased — private license writes
+
+- Core license refresh, replacement and rollback share the private atomic writer. They verify the temporary file and destination before publishing a license record or signed cache.
+
 ## Unreleased — unified live editor theme artwork
 
 - Mounted real rendered Professional Theme background and creator layers in the authenticated front-end editor with bidirectional canvas/layer selection and contextual responsive controls.
