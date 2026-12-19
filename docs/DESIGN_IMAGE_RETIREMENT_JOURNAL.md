@@ -36,6 +36,8 @@ Recovery inspection reports missing record, matching active observation, retired
 Site managers can open **Image recovery** in the live Design Studio workspace
 after applying the journal migration in Admin Setup. Browse image numbers and
 select a record to verify the latest cycle against the retained private bytes.
+Use owner-only directories for `storage/` and `storage/design-assets/` (0700)
+and owner-only files (0600), as required by private Design Image custody.
 If the display reports a conflict or unverified bytes, preserve the journal and
 its retained files for investigation. The screen provides custody status and
 does not serve images or change retirement, restoration or approval state.

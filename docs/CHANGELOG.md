@@ -1,3 +1,7 @@
+## Unreleased — Design Image reference checking
+
+- The live editor checks saved catalog and teaser drafts and published snapshots for Design Image references alongside layouts, themes and other retained records.
+
 ## Unreleased — unified live editor theme artwork
 
 - Mounted real rendered Professional Theme background and creator layers in the authenticated front-end editor with bidirectional canvas/layer selection and contextual responsive controls.

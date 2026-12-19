@@ -293,6 +293,8 @@ def main():
             code, recovery = req(recovery_path)
             ensure('Image recovery lists an empty installed journal',
                    code == 200 and 'No recovery records on this page' in recovery)
+            storage_directory = root / 'storage'
+            storage_directory.chmod(0o700)
             recovery_fixture = json.loads(subprocess.check_output(
                 php_fixture + ['seed-design-recovery'], cwd=root, text=True))
             recovery_ids = sorted((item['id'] for item in recovery_fixture['images']), reverse=True)
@@ -313,6 +315,13 @@ def main():
                    and recovery_fixture['sha256'] not in recovery
                    and all(item['filename'] not in recovery for item in recovery_fixture['images'])
                    and f'/admin/design/asset/{recovery_ids[0]}' not in recovery)
+            storage_directory.chmod(0o755)
+            try:
+                code, recovery = req(recovery_detail)
+                ensure('Image recovery reports unverified bytes when storage permissions are unsafe',
+                       code == 200 and 'retained image bytes could not be verified' in recovery)
+            finally:
+                storage_directory.chmod(0o700)
             code, _ = req(f'/admin/design/asset/{recovery_ids[0]}')
             ensure('Retired image remains unavailable at its former preview URL', code == 404)
             for invalid_recovery in ('image[]=1', 'before=2&image=1', 'image=0', 'image=9999999999999999999'):
