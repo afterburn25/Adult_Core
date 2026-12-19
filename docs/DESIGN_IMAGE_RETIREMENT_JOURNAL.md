@@ -22,6 +22,13 @@ Keep original bytes under storage/design-assets until an explicit, qualified dis
 
 The internal retirement path combines a fresh locked zero-reference scan, journal INSERT, current-read legacy-hero guard and active-row DELETE in one InnoDB transaction. Original bytes stay at their existing private filename. An interrupted uncommitted transaction rolls back both SQL changes. A completed transaction leaves the record and original bytes available for recovery inspection, even after the active row is absent. The record includes the original asset creation timestamp.
 
+The disposable recovery suite terminates real PHP child processes immediately
+before and after the retirement and restoration commits. It waits for the
+database to release the asset lock, checks the committed state on a separate
+connection, then exports and restores the retained bytes and numbered cycle
+records. This exercises PHP process loss. Actual host and database power-loss
+qualification remains separate.
+
 Recovery inspection reports missing record, matching active observation, retired bytes retained, identity conflict, or unverified bytes; malformed persisted records throw. It is read-only and never permits restore from stale evidence. No live caller, permanent file deletion, restoration command, new public permission or commercial gate is introduced. The installed fixture exercises the candidate schema explicitly and removes it afterward. Reference authority audit, production migration registration, full backup/restore and interrupted-process qualification remain prerequisites. The storage cost of retained retired images is unchanged.
 
 ## Candidate restoration

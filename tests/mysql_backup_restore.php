@@ -616,8 +616,64 @@ try{
     $pdo->prepare("INSERT INTO ac_design_assets (filename,mime,byte_size,public_ok,created_at)
         VALUES (?,'image/png',?,1,UTC_TIMESTAMP())")->execute([$retiredFilename, strlen($catalogAsset)]);
     $retiredId = (int) $pdo->lastInsertId();
-    $retirement->retire($retiredId);
-    $retirement->restore($retiredId, 1);
+    $interruptRetirement = static function (string $operation, string $phase) use ($src, $retiredId, $pdo): void {
+        $child = proc_open([
+            PHP_BINARY, __DIR__ . '/fixtures/design_image_retirement_interruption.php',
+            $src, $operation, $phase, (string) $retiredId,
+        ], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+        if (!is_resource($child)) {
+            throw new RuntimeException('Could not start retirement interruption fixture.');
+        }
+        $terminated = false;
+        try {
+            stream_set_timeout($pipes[1], 15);
+            if (fgets($pipes[1]) !== "retirement-commit-boundary\n" || !proc_get_status($child)['running']) {
+                throw new RuntimeException('Retirement worker missed the requested commit boundary.');
+            }
+            $terminated = proc_terminate($child, 9);
+            if (!$terminated) {
+                throw new RuntimeException('Could not stop retirement worker at the commit boundary.');
+            }
+        } finally {
+            if (!$terminated) proc_terminate($child, 9);
+            fclose($pipes[0]);
+            fclose($pipes[1]);
+            proc_close($child);
+        }
+
+        // A locking read waits for the terminated worker's database
+        // transaction to release the asset row or its missing key range.
+        $pdo->beginTransaction();
+        try {
+            $q = $pdo->prepare('SELECT id FROM ac_design_assets WHERE id=? FOR UPDATE');
+            $q->execute([$retiredId]);
+            $q->closeCursor();
+        } finally {
+            $pdo->rollBack();
+        }
+    };
+    $images = new DesignRepository($pdo);
+    $originalImage = $images->asset($retiredId);
+    $interruptRetirement('retire', 'before');
+    verifyRecovery(is_array($originalImage) && $images->asset($retiredId) === $originalImage
+        && $journal->latest($retiredId) === null,
+        'Interrupted retirement before commit preserves the original active row and leaves no journal entry');
+    $interruptRetirement('retire', 'after');
+    $committedRetirement = $journal->latest($retiredId);
+    verifyRecovery($images->asset($retiredId) === null && $committedRetirement['cycle'] === 1
+        && $committedRetirement['restored_at'] === null
+        && $retirement->inspectRecovery($retiredId)['status'] === 'retired_bytes_retained',
+        'Interrupted retirement after commit preserves the complete unresolved cycle and private bytes');
+    $interruptRetirement('restore', 'before');
+    verifyRecovery($images->asset($retiredId) === null && $journal->latest($retiredId) === $committedRetirement,
+        'Interrupted restoration before commit leaves the original cycle open without reactivating the image');
+    $interruptRetirement('restore', 'after');
+    $committedRestore = $journal->latest($retiredId);
+    verifyRecovery($committedRestore['cycle'] === 1 && $committedRestore['restored_at'] !== null
+        && $committedRestore['record'] === $committedRetirement['record']
+        && $retirement->inspectRecovery($retiredId)['status'] === 'active_matches_private_record'
+        && file_get_contents($src . $retiredPath) === $catalogAsset,
+        'Interrupted restoration after commit retains the same private identity and closes only the original cycle');
     $retirement->retire($retiredId);
     $readRetirementRows = static function () use ($pdo, $retiredId): array {
         $q = $pdo->prepare('SELECT cycle,record_json,created_at,restored_at
