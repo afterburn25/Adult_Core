@@ -101,9 +101,10 @@ if ($path === '/install') {
 
 // Cajun Web Pro is the single license authority for Adult_Core. An installed
 // site with a missing, revoked, wrong-domain or stale-unverified license stays
-// inaccessible. Only authenticated license recovery and admin sign-in remain.
-$licenseStatus = (new \AdultCore\Licensing\LicenseManager($root))->status();
-if ($licenseStatus !== 'valid' && !in_array($path, ['/admin/login', '/admin/logout', '/admin/mfa', '/admin/recover', '/admin/recover/reset', '/admin/license', '/admin/upgrade'], true)) {
+// inaccessible. Sign-in and recovery have their own authorization checks and
+// must not trigger an issuer request before those checks run.
+if (!in_array($path, ['/admin/login', '/admin/logout', '/admin/mfa', '/admin/recover', '/admin/recover/reset', '/admin/license', '/admin/upgrade'], true)
+    && (new \AdultCore\Licensing\LicenseManager($root))->status() !== 'valid') {
     http_response_code(503);
     header('Retry-After: 1800');
     $heading = 'Adult_Core license authorization required';

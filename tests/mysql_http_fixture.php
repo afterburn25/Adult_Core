@@ -7,6 +7,8 @@ require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Database\Schema;
 use AdultCore\Installer\InstallService;
+use AdultCore\Licensing\LicenseManager;
+use AdultCore\Licensing\LicenseState;
 use AdultCore\Member\EmailConfirmations;
 use AdultCore\Member\MemberNotifications;
 use AdultCore\Member\PasswordRecovery;
@@ -22,11 +24,26 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'stage-gallery', 'stage-notification', 'stage-library-pagination', 'clear-library-pagination', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
-    'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
+    'age-license-cache', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
     'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due',
     'set-design-public-ok','seed-public-membership','set-public-membership-active',
     'public-membership-state','public-teaser-state','public-catalog-state'], true)) {
     throw new RuntimeException('Expected setup or cleanup action.');
+}
+if ($action === 'age-license-cache') {
+    $root = dirname(__DIR__);
+    $saved = (new LicenseManager($root))->config();
+    $appKey = require $root . '/config/app-key.php';
+    if ($saved === null || !is_string($appKey)) {
+        throw new RuntimeException('Disposable installed license required.');
+    }
+    $checkedAt = time() - LicenseManager::REFRESH_SECONDS - 60;
+    $receipt = LicenseState::encode($saved['license_key'], $saved['domain'], $appKey,
+        'valid', $checkedAt, $checkedAt, $saved['sku']);
+    if (file_put_contents($root . '/storage/license-cache.json', $receipt) !== strlen($receipt)) {
+        throw new RuntimeException('Could not age disposable license receipt.');
+    }
+    exit;
 }
 $host = getenv('AC_TEST_DB_HOST') ?: '127.0.0.1';
 $port = (int) (getenv('AC_TEST_DB_PORT') ?: 3306);

@@ -1,5 +1,10 @@
 ## Private core license replacement
 
+The license page reads the signed local receipt. Only a permitted manual
+action contacts the issuer from that screen. The disposable HTTP fixture
+counts actual outbound dispatch attempts for a stale receipt, invalid CSRF,
+an explicit check, a limited request and ordinary runtime revalidation.
+
 Core license refresh, same-edition replacement and console rollback use the
 verified private writer for configuration and cache publication. Coverage
 checks off-directory temporary allocation on both create and replace, signed

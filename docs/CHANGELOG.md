@@ -1,5 +1,6 @@
 ## Unreleased — private license writes
 
+- Opening the license recovery page or rendering a refused check reads the signed local receipt. An approved manual check makes one issuer request.
 - Core license refresh, replacement and rollback share the private atomic writer. They verify the temporary file and destination before publishing a license record or signed cache.
 
 ## Unreleased — unified live editor theme artwork

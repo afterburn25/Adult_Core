@@ -346,12 +346,13 @@ final class AdminController
             }
         }
         $saved = $manager->config();
-        $state = $checked ?? $manager->status();
+        $state = $checked ?? $manager->recordedStatus();
         $domain = $saved['domain'] ?? '';
         $content = '<p class="eyebrow">CAJUN WEB PRO · PRODUCT LICENSING</p><h1>Adult_Core license</h1>'
             . '<p class="intro">Activation is required to install and use Adult_Core. Licenses are issued and administered by Cajun Web Pro. '
             . 'Your key is stored privately and never displayed in this workspace.</p>'
-            . '<section class="panel"><p><strong>Current status:</strong> ' . self::escape($state) . '</p>'
+            . '<section class="panel"><p><strong>License status:</strong> '
+            . self::escape($state === 'refresh_required' ? 'Cached approval needs a fresh check.' : $state) . '</p>'
             . ($checked === null ? '' : '<p role="status" class="muted"><strong>Fresh validation:</strong> ' . self::escape(match ($issuerVerdict) {
                 'valid' => 'Cajun Web Pro confirmed this license is active.',
                 'denied' => 'Cajun Web Pro rejected this license; access is disabled.',
@@ -370,7 +371,7 @@ final class AdminController
                 : '')
             . '<p><strong>Product SKU:</strong> ' . self::escape((string)($saved['sku'] ?? 'not configured')) . '</p>'
 . '<p><strong>Registered hostname:</strong> ' . self::escape($domain === '' ? 'not configured' : $domain) . '</p>'
-            . '<p class="muted">The status is cached for up to one hour. Check now contacts Cajun Web Pro without displaying your key; a temporary outage is not proof of revocation.</p>'
+            . '<p class="muted">This page reads the saved license receipt. Check license now contacts Cajun Web Pro without displaying your key.</p>'
             . '<form method="post" action="/admin/license"><input type="hidden" name="csrf" value="' . self::escape(AdminSession::csrf()) . '">'
             . '<input type="hidden" name="license_action" value="check"><button type="submit" class="btn btn-outline">Check license now</button></form>'
             . '</section>'
