@@ -7,11 +7,13 @@ to a host, or changes either draft release.
 """
 
 import http.cookiejar
+from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -34,6 +36,54 @@ DATABASE_VERSION_PREFIXES = {"mysql": "8.0.", "mariadb": "10.11."}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, msg, headers, new_url):
         return None
+
+
+@contextmanager
+def pro_agent_fixture(edition):
+    if edition == "lite":
+        yield
+        return
+
+    variable = "AFTERBURN_PRO_AGENT_TOKEN"
+    previous = os.environ.get(variable)
+    token = secrets.token_urlsafe(42)
+    agent = subprocess.Popen(
+        [sys.executable, str(ROOT / "scripts/pro-agent-demo.py")],
+        cwd=ROOT, env=dict(os.environ, AFTERBURN_PRO_AGENT_TOKEN=token),
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+        request = urllib.request.Request(
+            "http://127.0.0.1:8787/v1/status",
+            headers={"Authorization": "Bearer " + token},
+        )
+        for _ in range(50):
+            if agent.poll() is not None:
+                raise AssertionError("Disposable Pro agent stopped before probing.")
+            try:
+                with opener.open(request, timeout=0.3) as response:
+                    status = json.load(response)
+                if status.get("service") == "adult-core-pro-agent" and status.get("status") == "ok":
+                    break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("Authenticated disposable Pro agent is unavailable.")
+        os.environ[variable] = token
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(variable, None)
+        else:
+            os.environ[variable] = previous
+        if agent.poll() is None:
+            agent.terminate()
+            try:
+                agent.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                agent.kill()
+                agent.wait(timeout=5)
 
 
 def fixture_failure(action, returncode, stderr):
@@ -191,6 +241,9 @@ def main():
     expected_engine = os.environ.get("AC_UPGRADE_DATABASE_ENGINE", "mysql")
     if expected_engine not in DATABASE_VERSION_PREFIXES:
         raise SystemExit("Unsupported disposable upgrade database engine.")
+    edition = os.environ.get("AC_UPGRADE_LICENSE_EDITION", "lite")
+    if edition not in ("lite", "pro"):
+        raise SystemExit("Unsupported disposable upgrade license edition.")
     assets = Path(sys.argv[1]).resolve()
     evidence = Path(sys.argv[2]).resolve()
     beta13 = assets / "beta.13"
@@ -206,7 +259,7 @@ def main():
             raise AssertionError(label)
         checks.append(label)
 
-    with tempfile.TemporaryDirectory(prefix="adult-core-beta14-upgrade-") as temp:
+    with pro_agent_fixture(edition), tempfile.TemporaryDirectory(prefix="adult-core-beta14-upgrade-") as temp:
         private = Path(temp)
         os.chmod(private, 0o700)
         site = private / "installed-beta13"
@@ -219,6 +272,7 @@ def main():
             extract_signed_package(beta13 / "adult-core-1.0.0-beta.13.zip", site)
             installed = php("install", site)
             check("preserved beta.13 package installed", installed["version"] == "1.0.0-beta.13")
+            check("license authority selected the intended edition", installed.get("edition") == edition)
             check("installer cleanup is initially required", (site / "install").is_dir())
             shutil.rmtree(site / "install")
             check("browser installer removed before normal access", not (site / "install").exists())
@@ -297,6 +351,8 @@ def main():
                   migrated["users"] == after_source["users"])
             check("private installation files survive additive migration",
                   migrated["private_file_sha256"] == after_source["private_file_sha256"])
+            check("licensed edition persists through the upgrade and migrations",
+                  migrated["edition"] == before["edition"] == edition)
             check("baseline setting survives additive migration", any(
                 row["setting_key"] == "acceptance_beta13_persistence"
                 and row["setting_value"] == "preserve-this-value" for row in migrated["settings"]
@@ -357,6 +413,8 @@ def main():
                 "source_cutover_persistence_sha256": after_source["persistence_sha256"],
                 "post_migration_persistence_sha256": migrated["persistence_sha256"],
                 "synthetic_license_issuer": True,
+                "license_edition": edition,
+                "synthetic_pro_agent": edition == "pro",
                 "ephemeral_theme_publisher": True,
                 "theme_commercial_approval": False,
                 "disposable_mysql": database["engine"] == "mysql",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AdultCore\Installer\InstallService;
 use AdultCore\Licensing\CajunWebClient;
+use AdultCore\Licensing\LicenseManager;
 use AdultCore\Package\PackageStore;
 use AdultCore\Release\ExecutableSourceRollback;
 use AdultCore\Release\SourceArchive;
@@ -79,14 +80,19 @@ if ($action === 'cleanup') {
 
 if ($action === 'install') {
     require $root . '/src/Support/Autoload.php';
+    $edition = getenv('AC_UPGRADE_LICENSE_EDITION') ?: 'lite';
+    if (!in_array($edition, ['lite', 'pro'], true)) {
+        throw new RuntimeException('Unknown disposable upgrade license edition.');
+    }
+    $sku = $edition === 'pro' ? 'SOFTWARE-ADULT-CORE-PRO' : 'SOFTWARE-ADULT-CORE-LITE';
     $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()")
         ->fetchAll(PDO::FETCH_COLUMN);
     if ($tables !== []) throw new RuntimeException('Disposable database must be empty before beta.13 installation.');
     $calls = [];
-    $issuer = new CajunWebClient(static function (string $body) use (&$calls): array {
+    $issuer = new CajunWebClient(static function (string $body) use ($sku, &$calls): array {
         $request = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
         $calls[] = $request['product_id'] ?? null;
-        $authorized = ($request['product_id'] ?? null) === 'SOFTWARE-ADULT-CORE-LITE'
+        $authorized = ($request['product_id'] ?? null) === $sku
             && ($request['domain'] ?? null) === '127.0.0.1'
             && ($request['license_key'] ?? null) === 'ABCD-EF12-3456-7890';
         return ['status' => 200, 'body' => json_encode(['authorized' => $authorized], JSON_THROW_ON_ERROR)];
@@ -106,8 +112,13 @@ if ($action === 'install') {
     if ($calls !== array_keys(CajunWebClient::products())) {
         throw new RuntimeException('Synthetic issuer was not exhaustively product-bound.');
     }
+    $license = (new LicenseManager($root, $issuer))->config();
+    if (($license['sku'] ?? null) !== $sku || ($license['edition'] ?? null) !== $edition
+        || $pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn() !== $edition) {
+        throw new RuntimeException('The disposable installation does not match its synthetic license grant.');
+    }
     $json(['installed' => true, 'version' => trim((string)file_get_contents($root . '/VERSION')),
-        'edition' => 'lite', 'issuer' => 'synthetic', 'production_ready' => false]);
+        'edition' => $edition, 'issuer' => 'synthetic', 'production_ready' => false]);
     exit;
 }
 
@@ -239,7 +250,7 @@ if ($action === 'install-theme') {
     if (!$closed) throw new RuntimeException('Could not close the disposable theme package.');
     $installed = (new PackageStore($root, null, $pdo))->install(
         $package,
-        'lite',
+        (string)$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn(),
         ['fileinfo', 'image_normalization', 'storage_writable'],
     );
     if (($installed['id'] ?? null) !== 'midnight-luxury'
