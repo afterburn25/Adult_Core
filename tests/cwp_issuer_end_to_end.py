@@ -39,8 +39,13 @@ def require(condition, failure):
 
 
 def php(script, args, key=""):
+    restrictions = []
+    if script == "cwp_e2e_issuer.php":
+        restrictions = ["-d", "allow_url_fopen=0", "-d",
+                        "disable_functions=curl_init,curl_exec,curl_multi_exec,mail,stream_socket_client,fsockopen,pfsockopen"]
     completed = subprocess.run(
-        ["php", "-d", "zend.exception_ignore_args=1", "-d", "display_errors=0", str(FIXTURES / script), *map(str, args)],
+        ["php", "-d", "zend.exception_ignore_args=1", "-d", "display_errors=0", *restrictions,
+         str(FIXTURES / script), *map(str, args)],
         input=key, text=True, capture_output=True, timeout=120, cwd=ROOT,
     )
     require(not key or key not in completed.stdout + completed.stderr, "Fixture leaked its input grant")
@@ -166,13 +171,32 @@ def verify_product(index, suffix, identity, issuer_site, directory):
                 f"{sku} refresh did not consume the exact issuer verdict: {report}")
 
         public(200)
-        require(issue("deny")["state"] == ("suspended" if term == "once" else "expired"), f"{sku} denial setup failed")
-        refresh("denied")
-        public(503)
-        require(issue("restore")["state"] == "active", f"{sku} restoration setup failed")
-        refresh("valid")
-        public(200)
-    print(f"PASS {sku}: issued, installed as {edition}/{term}, wrong host denied, blocked and restored", flush=True)
+        if term == "once":
+            require(issue("deny")["state"] == "suspended", f"{sku} suspension setup failed")
+            refresh("denied")
+            public(503)
+            require(issue("restore")["state"] == "active", f"{sku} restoration setup failed")
+            refresh("valid")
+            public(200)
+            lifecycle = "suspension blocked access; resumption restored it"
+        else:
+            require(issue("failed-payment")["state"] == "subscription_payment_failed", f"{sku} payment failure stayed unapplied")
+            refresh("valid")
+            public(200)
+            require(issue("expire")["state"] == "expired", f"{sku} expiration setup failed")
+            refresh("denied")
+            public(503)
+            require(issue("renewal")["state"] == "renewal_recorded", f"{sku} renewal did not settle")
+            refresh("valid")
+            public(200)
+            require(issue("cancel")["state"] == "subscription_cancelled", f"{sku} cancellation stayed unapplied")
+            refresh("valid")
+            public(200)
+            require(issue("expire")["state"] == "expired", f"{sku} cancelled access did not reach its time boundary")
+            refresh("denied")
+            public(503)
+            lifecycle = "failed payment and cancellation preserved paid time; expiry blocked access; renewal restored it"
+    print(f"PASS {sku}: installed as {edition}/{term}; wrong host denied; {lifecycle}", flush=True)
 
 
 def main():

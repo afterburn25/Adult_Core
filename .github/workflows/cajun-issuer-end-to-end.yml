@@ -13,7 +13,7 @@ on:
       - 'config/editions/**'
       - 'public/index.php'
   push:
-    branches: [main]
+    branches: [main, 'qualification/cajun-real-issuer-lifecycle']
     paths:
       - '.github/workflows/cajun-issuer-end-to-end.yml'
       - 'tests/cwp_issuer_end_to_end.py'
