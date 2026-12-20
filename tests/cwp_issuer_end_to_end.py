@@ -409,6 +409,7 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         require(status == 200 and downloaded == package, "Verified recovery did not restore the original package download")
         portal_status("Active")
     print("PASS monthly and annual purchases for the new software preserve edition rules and recover the original key", flush=True)
+    print("PASS failed first payments issued no license and verified capture issued exactly one grant for each new subscription", flush=True)
     print("PASS real Cajun customer download permission and exact shared ZIP through failed payment and verified recovery", flush=True)
 
 

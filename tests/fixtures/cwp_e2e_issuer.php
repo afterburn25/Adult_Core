@@ -83,6 +83,18 @@ function disposable_capture(int $invoice, string $subscription, string $id, stri
     ]];
 }
 
+function disposable_subscription_notice(int $invoice, string $subscription, string $event, string $sent,
+    string $notificationSuffix = ''): array
+{
+    $payload = json_encode([
+        'eventType' => 'net.authorize.customer.subscription.' . $event,
+        'notificationId' => 'fixture-' . $invoice . '-' . $event . $notificationSuffix,
+        'eventDate' => $sent,
+        'payload' => ['entityName' => 'subscription', 'id' => $subscription],
+    ], JSON_THROW_ON_ERROR);
+    return [$payload, 'sha512=' . hash_hmac('sha512', $payload, hex2bin(str_repeat('b', 128)))];
+}
+
 switch ($action) {
     case 'generic-catalog':
     case 'generic-issue':
@@ -185,16 +197,36 @@ switch ($action) {
                 || one('SELECT license_id FROM ' . table('software_entitlements') . ' WHERE invoice_id=?', [$invoice]) !== null) {
                 throw new RuntimeException('Enrollment must not grant access before payment.');
             }
+            if ($newSubscription) {
+                [$payload, $signature] = disposable_subscription_notice($invoice, $gatewayId, 'failed',
+                    '2026-06-29T12:00:00Z', '-first');
+                $failure = software_webhook_process($payload, $signature);
+                $unpaid = one('SELECT s.status,s.billing_access_hold,i.status AS invoice_status FROM '
+                    . table('software_subscriptions') . ' s JOIN ' . table('studio_invoices') . ' i ON i.id=s.invoice_id '
+                    . 'WHERE s.invoice_id=?', [$invoice]);
+                if ($failure !== 'subscription_payment_failed' || !$unpaid || $unpaid['status'] !== 'payment_failed'
+                    || (int)$unpaid['billing_access_hold'] !== 1 || $unpaid['invoice_status'] !== 'issued'
+                    || one('SELECT license_id FROM ' . table('software_entitlements') . ' WHERE invoice_id=?', [$invoice]) !== null
+                    || one('SELECT id FROM ' . table('software_subscription_receipts') . ' WHERE subscription_invoice_id=?', [$invoice]) !== null) {
+                    throw new RuntimeException('A failed first payment must leave the original invoice unpaid and issue no license or receipt.');
+                }
+            }
             $tx = (string)(310000 + $invoice);
             $details = disposable_capture($invoice, $gatewayId, $tx, '2026-06-30T12:00:00Z', $cents);
             if (software_subscription_settle($details, $tx) !== 'first_payment_recorded') {
                 throw new RuntimeException('Synthetic first capture did not settle through the issuer.');
             }
-            $paid = one('SELECT l.id,l.license_key,e.expires_at,e.max_installations,s.amount_cents,s.interval_months,s.status FROM ' . table('software_entitlements')
+            if ($newSubscription && (software_subscription_settle($details, $tx) !== 'replay'
+                || count(all('SELECT license_id FROM ' . table('software_entitlements') . ' WHERE invoice_id=?', [$invoice])) !== 1
+                || count(all('SELECT id FROM ' . table('software_subscription_receipts') . ' WHERE subscription_invoice_id=?', [$invoice])) !== 1)) {
+                throw new RuntimeException('Retrying the verified first payment must preserve one receipt and one grant.');
+            }
+            $paid = one('SELECT l.id,l.license_key,e.expires_at,e.max_installations,s.amount_cents,s.interval_months,s.status,s.billing_access_hold,i.status AS invoice_status FROM ' . table('software_entitlements')
                 . ' e JOIN ' . table('website_licenses') . ' l ON l.id=e.license_id JOIN ' . table('software_subscriptions')
-                . ' s ON s.invoice_id=e.invoice_id WHERE e.invoice_id=? AND l.product_id=?', [$invoice, $sku]);
+                . ' s ON s.invoice_id=e.invoice_id JOIN ' . table('studio_invoices')
+                . ' i ON i.id=e.invoice_id WHERE e.invoice_id=? AND l.product_id=?', [$invoice, $sku]);
             if (!$paid || (int)$paid['interval_months'] !== $months || $paid['status'] !== 'active'
-                || $paid['expires_at'] <= $now) {
+                || (int)$paid['billing_access_hold'] !== 0 || $paid['invoice_status'] !== 'paid' || $paid['expires_at'] <= $now) {
                 throw new RuntimeException('The first recurring capture did not fulfill the exact paid term.');
             }
             $result = ['key' => $paid['license_key']];
@@ -249,14 +281,9 @@ switch ($action) {
         if (in_array($action, ['failed-payment', 'failed-payment-replay', 'forged-failure', 'delayed-failure', 'cancel', 'billing-review'], true)) {
             if ($action === 'cancel') query('DELETE FROM ' . table('rate_limits')); // Begin the cancellation scenario's own window.
             $suffix = match ($action) {'cancel' => 'cancelled', 'billing-review' => 'terminated', default => 'failed'};
-            $event = 'net.authorize.customer.subscription.' . $suffix;
-            $payload = json_encode([
-                'eventType' => $event,
-                'notificationId' => 'fixture-' . $sub['invoice_id'] . '-' . $suffix . ($action === 'delayed-failure' ? '-old' : ''),
-                'eventDate' => $action === 'delayed-failure' ? '2026-07-01T12:30:00.123Z' : '2026-07-02T12:00:00.123Z',
-                'payload' => ['entityName' => 'subscription', 'id' => $gatewayId],
-            ], JSON_THROW_ON_ERROR);
-            $signature = 'sha512=' . hash_hmac('sha512', $payload, hex2bin(str_repeat('b', 128)));
+            $delayed = $action === 'delayed-failure';
+            [$payload, $signature] = disposable_subscription_notice((int)$sub['invoice_id'], $gatewayId, $suffix,
+                $delayed ? '2026-07-01T12:30:00.123Z' : '2026-07-02T12:00:00.123Z', $delayed ? '-old' : '');
             if ($action === 'forged-failure') {
                 try {
                     software_webhook_process($payload . ' ', $signature);
