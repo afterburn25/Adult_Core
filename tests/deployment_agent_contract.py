@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,47 @@ def scan(expected="lite", document_root=None, phase="preinstall", env=None):
     args = PHP + [f"--document-root={document_root or ROOT / 'public'}", f"--expected-edition={expected}", f"--phase={phase}", "--json=1"]
     proc = subprocess.run(args, env=env, capture_output=True, text=True, timeout=15)
     return proc.returncode, json.loads(proc.stdout), proc.stderr
+
+
+def probe_local_token(project, env):
+    proc = subprocess.run([
+        "php", "-r",
+        'require $argv[1]."/src/Support/Autoload.php";'
+        'echo json_encode((new \\AdultCore\\Capability\\ProAgentClient())->detectCapabilities($argv[2]));',
+        str(ROOT), str(project),
+    ], env=env, capture_output=True, text=True, check=True, timeout=10)
+    check(not proc.stderr, "Local token diagnostics remain silent")
+    return "pro_agent" in json.loads(proc.stdout)
+
+
+def check_local_token_custody(token, env):
+    without_env_token = dict(env)
+    without_env_token.pop("AFTERBURN_PRO_AGENT_TOKEN", None)
+    with tempfile.TemporaryDirectory(prefix="adultcore-agent-token-") as directory:
+        project = Path(directory)
+        config = project / "config"
+        config.mkdir(mode=0o700)
+        path = config / "pro-agent-secret.php"
+        path.write_text(f"<?php return '{token}';", encoding="ascii")
+        path.chmod(0o600)
+        check(probe_local_token(project, without_env_token), "Private token file authenticates")
+        path.chmod(0o640)
+        check(not probe_local_token(project, without_env_token), "Group-readable token file refused")
+        check(probe_local_token(project, env), "Environment token takes precedence over the file")
+        path.chmod(0o600)
+        alias = config / ".token-alias"
+        os.link(path, alias)
+        check(not probe_local_token(project, without_env_token), "Multiply linked token file refused")
+        alias.unlink()
+        path.rename(alias)
+        path.symlink_to(alias.name)
+        check(not probe_local_token(project, without_env_token), "Symlinked token file refused")
+        path.unlink()
+        alias.rename(path)
+        config.chmod(0o770)
+        check(not probe_local_token(project, without_env_token), "Group-writable token directory refused")
+        config.chmod(0o700)
+        check(probe_local_token(project, without_env_token), "Restored custody authenticates again")
 
 
 def main():
@@ -72,6 +114,7 @@ def main():
               "Pro capability missing with wrong token")
         check("production-supervised" in " ".join(pro["external_verification_required"]),
               "Local demo not treated as production")
+        check_local_token_custody(token, env)
     finally:
         server.terminate()
         try: server.wait(timeout=3)
