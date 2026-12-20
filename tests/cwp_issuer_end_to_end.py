@@ -352,10 +352,10 @@ def verify_new_software_owner_issue(sku, domain, release_id):
     print("PASS real Cajun owner release approval and reviewed website license issuance for a new software family", flush=True)
 
 
-def send_subscription_notice(subscription_id, event, valid_signature):
+def send_subscription_notice(subscription_id, event, valid_signature, event_time="2026-07-02T12:00:00.123Z", identity="standard"):
     payload = json.dumps({"eventType": f"net.authorize.customer.subscription.{event}",
-                          "notificationId": f"disposable-http-{event}-{subscription_id}",
-                          "eventDate": "2026-07-02T12:00:00.123Z",
+                          "notificationId": f"disposable-http-{event}-{subscription_id}-{identity}",
+                          "eventDate": event_time,
                           "payload": {"entityName": "subscription", "id": subscription_id}}).encode()
     signature = hmac.new(bytes.fromhex("b" * 128), payload, "sha512").hexdigest()
     connection = http.client.HTTPConnection("127.0.0.1", ISSUER_PORT, timeout=5)
@@ -415,6 +415,13 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         portal_status("Active")
         event = "failed" if suffix == "BASE-MONTH" else "suspended"
         subscription_id = grant["subscription_id"]
+        if suffix == "BASE-MONTH":
+            require(send_subscription_notice(subscription_id, "cancelled", True, "2026-07-02T13:00:00Z")
+                    == (200, b"Accepted"), "Cajun did not acknowledge the cancellation notification")
+            authorized(key, True)
+            require(send_subscription_notice(subscription_id, event, True, "2026-07-02T14:00:00Z", "after-cancel")
+                    == (200, b"Accepted"), "Cajun did not acknowledge the later failure notification")
+            authorized(key, True)
         require(send_subscription_notice(subscription_id, event, False) == (403, b"Invalid notification"),
                 f"{suffix} webhook accepted a notification with an invalid signature")
         authorized(key, True)
@@ -424,9 +431,6 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         status, _ = buyer.request(download, binary=True)
         require(status == 404, "A paid license on a failed-payment hold could download its package")
         portal_status("Payment suspended")
-        if suffix == "BASE-MONTH":
-            require(issuer("cancel")["state"] == "subscription_cancelled", "Cancellation did not apply during the hold")
-            portal_status("Payment suspended")
         require(issuer("renewal")["state"] == "renewal_recorded",
                 f"{suffix} subscription did not settle its verified renewal")
         authorized(key, True)
