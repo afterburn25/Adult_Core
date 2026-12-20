@@ -319,7 +319,8 @@ final class LivePageEditor
         $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
             .self::libraryForms($layout,$workspace,$csrf,'template')
             .self::siteBundleForms($workspace,$csrf)
-            .'<a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a></section>';
+            .(($workspace['layout_region']??null)===null?self::pageStarterLayouts():'')
+            .'<a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Visual page builder</strong></a></section>';
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
             .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
             .self::globalStyleForms($workspace,$csrf)
@@ -452,6 +453,21 @@ final class LivePageEditor
             $html.='<details><summary>Manage '.($isTemplate?'saved templates':'saved sections').'</summary>'.$management.'</details>';
         }
         return $html.'</div>';
+    }
+
+    private static function pageStarterLayouts():string
+    {
+        $options='';
+        foreach (ThemeStarterLayouts::all() as $id=>$starter) {
+            $json=json_encode($starter['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+            $options.='<option value="'.Layout::escape($id).'" data-live-starter-layout="'.Layout::escape($json).'">'
+                .Layout::escape($starter['name']).'</option>';
+        }
+        return '<details data-live-page-starters><summary>Starter page layouts</summary>'
+            .'<p>Load an image-free starting point into the private canvas. Use Undo to restore the previous layout. If autosave is on, the new layout can save as a private draft.</p>'
+            .'<label>Starter layout<select data-live-starter-select><option value="">Choose a layout</option>'.$options.'</select></label>'
+            .'<label><input type="checkbox" data-live-starter-confirm> Replace the current canvas layout.</label>'
+            .'<button type="button" data-live-starter-apply disabled>Load starter layout</button></details>';
     }
 
     private static function siteBundleForms(array $workspace,string $csrf):string

@@ -17,6 +17,8 @@ Open **Portable site design bundle** in Templates to download published layouts,
 
 Open **Brand style recipes** in Styles to replace the saved private palette and typography drafts together. After confirming, review the result on the current page or shared region. Publish each draft separately when ready.
 
+Open **Starter page layouts** in Templates to load an image-free layout into the current private page canvas. Confirm the replacement and use Undo to return to the previous layout. Saving the draft and publishing remain separate, and enabled autosave can save the replacement as a private draft.
+
 The completion audit in `LIVE_EDITOR_COMPLETION_AUDIT.md` tracks the remaining work on media usage, layers, cross-authority history, page management and installed qualification.
 
 The entry point is not a public preview token. `public/index.php` invokes the administrator HTTPS/session gate before `PublicSite::handleEditor()` may load `VisualLayoutDrafts`, `PageVisualLayouts`, private theme customization or `/admin/design/asset/` images. Expired/revoked/MFA-invalid sessions and roles without `site.settings.manage` fail before draft access. Editor responses are `private, no-store`, `noindex,nofollow`, same-origin CSP documents. Mutation remains a POST to `/admin/design?live=1` with the existing CSRF token, stable server page identity, optimistic draft revision and validator. Saving never publishes. Publishing is a separate confirmed action against the saved revision and retains every public-safe image check.

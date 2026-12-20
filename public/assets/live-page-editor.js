@@ -1216,6 +1216,34 @@
     documentState.rows.push({ columns: Array.from({ length: count }, (_, index) => ({ width: Math.floor(12 / count) + (index < 12 % count ? 1 : 0), elements: [] })), gap: 16, padding: 16 });
     selected = { kind: 'row', row: documentState.rows.length - 1 }; return true;
   })));
+  const starterPanel = editor.querySelector('[data-live-page-starters]');
+  if (starterPanel) {
+    const select = starterPanel.querySelector('[data-live-starter-select]');
+    const confirm = starterPanel.querySelector('[data-live-starter-confirm]');
+    const apply = starterPanel.querySelector('[data-live-starter-apply]');
+    const syncStarter = () => { apply.disabled = !select.value || !confirm.checked; };
+    select.addEventListener('change', () => { confirm.checked = false; syncStarter(); });
+    confirm.addEventListener('change', syncStarter);
+    apply.addEventListener('click', () => {
+      if (!select.value || !confirm.checked) return;
+      if (autosaving || submitting) {
+        announce('Wait for the current save before loading a starter layout.');
+        return;
+      }
+      const option = select.selectedOptions[0];
+      let starter;
+      try { starter = JSON.parse(option.dataset.liveStarterLayout); }
+      catch (_) { announce('The starter layout is unavailable.'); return; }
+      if (starter?.version !== 1 || !Array.isArray(starter.rows) || !starter.rows.length) {
+        announce('The starter layout is unavailable.');
+        return;
+      }
+      confirm.checked = false;
+      syncStarter();
+      change(() => { documentState = starter; selected = null; }, 'Loaded '+option.textContent+' in the private canvas.');
+    });
+    syncStarter();
+  }
   editor.querySelectorAll('[data-live-insert-section]').forEach(button => button.addEventListener('click', () => {
     let row;
     try { row = JSON.parse(button.dataset.liveInsertSection); } catch (_) { announce('Saved section is unavailable.'); return; }
