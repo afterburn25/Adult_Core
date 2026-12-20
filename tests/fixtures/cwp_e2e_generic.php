@@ -3,82 +3,29 @@
 /** Entered only after the issuer fixture verifies its disposable database and CLI. */
 declare(strict_types=1);
 
-require_once CWP_CODE_ROOT . '/app/licenses/software_onboarding.php';
+require_once CWP_CODE_ROOT . '/app/licenses/software_product_model.php';
 require_once CWP_CODE_ROOT . '/app/licenses/software_license_wizard.php';
 
-function cwp_e2e_create_new_core(string $familySku, string $password): array
+function cwp_e2e_read_new_core(string $familySku): array
 {
-    $name = 'Novel ' . substr($familySku, strlen('SOFTWARE-NOVEL-'));
-    software_product_model_prepare($password);
-    software_onboarding_prepare();
-    $wizard = software_onboarding_wizard_seed();
-    $wizard['completed_step'] = 3;
-    $wizard['name'] = $name;
-    $wizard['description'] = 'A new independently developed software family for disposable issuer tests.';
-    $wizard['editions'] = [];
-    foreach (['Base', 'Plus'] as $index => $editionName) {
-        $editionKey = 'edition-' . ($index + 1);
-        $rules = software_onboarding_wizard_rule_defaults();
-        $rules['max_installations'] = $index + 1;
-        $wizard['editions'][] = ['key' => $editionKey, 'name' => $editionName,
-            'description' => 'Disposable ' . $editionName . ' edition', 'rules' => $rules];
-        foreach (['once' => 4900, 'month' => 900, 'year' => 9000] as $term => $amount) {
-            $wizard['offers'][] = ['edition_key' => $editionKey, 'billing_term' => $term,
-                'amount_cents' => $amount, 'trial_days' => 0];
-        }
-    }
-    $wizard['release'] = ['version' => '1.0.0', 'release_notes' => 'Initial disposable package',
-        'installation_instructions' => 'Use the registered hostname and product code.', 'upgrade_enabled' => false];
-    $wizard = software_onboarding_wizard_store($wizard);
-    $package = config()['storage'] . '/new-core-fixture.zip';
-    $zip = new ZipArchive();
-    if ($zip->open($package, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
-        throw new RuntimeException('Cannot create the disposable universal archive.');
-    }
-    try {
-        $zip->addFromString('cajunwebpro.json', json_encode(['title' => $name, 'version' => '1.0.0'], JSON_THROW_ON_ERROR));
-        $zip->addFromString('README.txt', 'Disposable fixture package');
-    } finally {
-        $zip->close();
-    }
-    try {
-        $staged = software_onboarding_stage($package, 'new-core-fixture.zip', false, 0, $wizard);
-    } finally {
-        unlink($package);
-    }
-    $wizard['completed_step'] = 4;
-    $wizard['request_key'] = $staged['request_key'];
-    $wizard = software_onboarding_wizard_store($wizard);
-    $identity = $_SESSION['software_product_wizard_identity'];
-    $metadata = $staged['metadata'];
-    $metadata['package_role'] = 'full';
-    $metadata['counterpart_request_key'] = null;
-    $metadata['draft_key'] = $identity['request_key'];
-    $metadata['draft_revision'] = $identity['revision'];
-    $metadata['draft_document_hash'] = $identity['document_hash'];
-    query('UPDATE ' . table('software_upload_requests') . ' SET metadata=? WHERE id=?',
-        [json_encode($metadata, JSON_THROW_ON_ERROR), (int)$staged['id']]);
-    $binding = software_onboarding_wizard_form_binding($wizard);
-    $review = software_onboarding_wizard_bound_draft([
-        'wizard_draft_key' => $binding['draft_key'], 'wizard_draft_revision' => (string)$binding['revision'],
-        'wizard_document_hash' => $binding['document_hash'], 'wizard_form_token' => $binding['form_token'],
-    ]);
-    if ($review['request_key'] !== $staged['request_key'] || !software_onboarding_wizard_post_recovery_allowed()) {
-        throw new RuntimeException('New-product review did not bind its uploaded package.');
-    }
-    $created = software_onboarding_finish($staged['request_key'], []);
-    $replay = software_onboarding_finish($staged['request_key'], []);
-    $group = software_product_model_group_record((int)$created['group_id']);
-    if ($created['variant_count'] !== 6 || count($created['asset_ids']) !== 1 || count($group['editions']) !== 2
-        || count($group['packages']) !== 1 || count($group['releases']) !== 1 || !$replay['reused']
-        || $replay['group_id'] !== $created['group_id'] || $replay['release_id'] !== $created['release_id']) {
-        throw new RuntimeException('New-product creation did not retain six offers and a single reusable package.');
+    $product = one('SELECT id FROM ' . table('catalog_products') . ' WHERE sku=?', [$familySku . '-BASE']);
+    $binding = $product ? software_product_model_for_product((int)$product['id']) : null;
+    $group = $binding['group'] ?? null;
+    if (!$group || $group['status'] !== 'draft' || $group['visibility'] !== 'private'
+        || count($group['editions']) !== 2 || count($group['packages']) !== 1 || count($group['releases']) !== 1
+        || $group['packages'][0]['is_published'] || $group['releases'][0]['status'] !== 'draft') {
+        throw new RuntimeException('The owner wizard did not retain its two editions and single private package.');
     }
     $offers = [];
     foreach ($group['editions'] as $edition) {
-        foreach ($edition['offers'] as $offer) $offers[] = $offer['sku'];
+        foreach ($edition['offers'] as $offer) {
+            if ($offer['catalog_status'] !== 'draft') {
+                throw new RuntimeException('Registration published a catalog offer before approval.');
+            }
+            $offers[] = $offer['sku'];
+        }
     }
-    return ['offers' => $offers, 'packages' => count($group['packages']), 'release_id' => (int)$created['release_id']];
+    return ['offers' => $offers, 'packages' => count($group['packages']), 'release_id' => $group['releases'][0]['id']];
 }
 
 function cwp_e2e_issue_new_core_license(string $sku, string $domain): array

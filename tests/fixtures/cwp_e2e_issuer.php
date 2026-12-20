@@ -17,7 +17,7 @@ $terms = [
     'SOFTWARE-ADULT-CORE-LITE-MONTH' => 'month', 'SOFTWARE-ADULT-CORE-LITE-YEAR' => 'year',
     'SOFTWARE-ADULT-CORE-MODULE-E2E' => 'once',
 ];
-$newFamily = $action === 'generic-onboard' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
+$newFamily = $action === 'generic-catalog' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
 $newOffer = $action === 'generic-issue' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)(-MONTH|-YEAR)?$/D', $sku);
 $newSubscription = in_array($action, ['generic-order', 'failed-payment', 'renewal'], true)
     && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)-(MONTH|YEAR)$/D', $sku, $newSubscriptionParts);
@@ -82,10 +82,10 @@ function disposable_capture(int $invoice, string $subscription, string $id, stri
 }
 
 switch ($action) {
-    case 'generic-onboard':
+    case 'generic-catalog':
     case 'generic-issue':
         require __DIR__ . '/cwp_e2e_generic.php';
-        $result = $newFamily ? cwp_e2e_create_new_core($sku, $password) : cwp_e2e_issue_new_core_license($sku, $domain);
+        $result = $newFamily ? cwp_e2e_read_new_core($sku) : cwp_e2e_issue_new_core_license($sku, $domain);
         break;
     case 'billing-migration':
         $subscriptions=table('software_subscriptions');

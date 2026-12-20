@@ -17,7 +17,9 @@ import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlencode
+from io import BytesIO
+from urllib.parse import urlencode, urlsplit
+from zipfile import ZipFile
 
 from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
@@ -37,6 +39,7 @@ PREFIX = "SOFTWARE-ADULT-CORE-"
 ADD_ON = PREFIX + "MODULE-E2E"
 ISSUER_PORT = 18091
 LICENSE_ADMIN = "/admin/index.php?view=studio-licenses"
+CATALOG_ADMIN = "/admin/index.php?view=catalog"
 OWNER_PASSWORD = "Disposable Cajun Web owner password"
 
 
@@ -73,17 +76,29 @@ class AdminForms(HTMLParser):
 class FixtureOwnerSession:
     def __init__(self):
         self.cookies = SimpleCookie()
+        self.location = ""
 
-    def request(self, path, fields=None):
+    def request(self, path, fields=None, package=None):
         connection = http.client.HTTPConnection("127.0.0.1", ISSUER_PORT, timeout=8)
         headers = {"Cookie": "; ".join(f"{key}={value.value}" for key, value in self.cookies.items())}
         try:
             if fields is None:
                 connection.request("GET", path, headers=headers)
             else:
-                headers["Content-Type"] = "application/x-www-form-urlencoded"
-                connection.request("POST", path, body=urlencode(fields), headers=headers)
+                if package is None:
+                    headers["Content-Type"] = "application/x-www-form-urlencoded"
+                    body = urlencode(fields)
+                else:
+                    boundary = "Fixture" + secrets.token_hex(16)
+                    headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+                    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+                             for name, value in fields.items()]
+                    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="package"; '
+                                  'filename="new-core-fixture.zip"\r\nContent-Type: application/zip\r\n\r\n').encode())
+                    body = b"".join([*parts, package, f"\r\n--{boundary}--\r\n".encode()])
+                connection.request("POST", path, body=body, headers=headers)
             response = connection.getresponse()
+            self.location = response.getheader("Location", "")
             for name, value in response.getheaders():
                 if name.lower() == "set-cookie":
                     self.cookies.load(value)
@@ -100,12 +115,15 @@ class FixtureOwnerSession:
         require(status in (302, 303), f"Cajun owner sign-in failed with HTTP {status}")
 
     def license_page(self, query=""):
-        status, page = self.request(LICENSE_ADMIN + query)
-        require(status == 200, f"Authenticated Cajun license page returned HTTP {status}")
+        return self.page(LICENSE_ADMIN + query)
+
+    def page(self, path):
+        status, page = self.request(path)
+        require(status == 200, f"Authenticated Cajun page returned HTTP {status}")
         return page
 
-    def submit(self, fields, **values):
-        status, _ = self.request(LICENSE_ADMIN, {**fields, **values})
+    def submit(self, fields, path=LICENSE_ADMIN, package=None, **values):
+        status, _ = self.request(path, {**fields, **values}, package)
         require(status in (302, 303), f"Cajun owner action {fields['action']} returned HTTP {status}")
 
     def transition(self, page, license_id, transition):
@@ -216,7 +234,8 @@ def verify_new_software(issuer_site):
     expected = {f"{family}-{edition}{suffix}": (term, seats)
                 for edition, seats in (("BASE", 1), ("PLUS", 2))
                 for term, suffix in (("once", ""), ("month", "-MONTH"), ("year", "-YEAR"))}
-    product = php("cwp_e2e_issuer.php", ["generic-onboard", issuer_site, family, domain])
+    verify_new_software_registration("Novel " + name.removeprefix("NOVEL-"))
+    product = php("cwp_e2e_issuer.php", ["generic-catalog", issuer_site, family, domain])
     require(product.get("packages") == 1 and len(product["offers"]) == len(expected)
             and set(product["offers"]) == set(expected), "New software registration lost an edition, term, or shared package")
     for sku, (term, seats) in expected.items():
@@ -237,6 +256,47 @@ def verify_new_software(issuer_site):
     print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
     verify_new_software_owner_issue(family + "-PLUS-YEAR", "owner-" + domain, product["release_id"])
     verify_new_software_purchases(issuer_site, family, "paid-" + domain)
+
+
+def verify_new_software_registration(name):
+    owner = FixtureOwnerSession()
+    owner.login()
+    setup = AdminForms(owner.page(CATALOG_ADMIN)).action("catalog_software_prepare")
+    owner.submit(setup, path=CATALOG_ADMIN, confirm="1", owner_password=OWNER_PASSWORD)
+
+    pricing = {}
+    for index in range(2):
+        for term, price in (("once", "49.00"), ("month", "9.00"), ("year", "90.00")):
+            pricing[f"offer_{index}_{term}"] = "1"
+            pricing[f"price_{index}_{term}"] = price
+    product = {"software_name": name, "software_description": "Disposable universal package for website licensing.",
+               "visibility": "draft", "edition_count": "2", "edition_name_0": "Base", "edition_name_1": "Plus"}
+    rules = {"max_installations_0": "1", "max_installations_1": "2",
+             "domain_mode_0": "required", "domain_mode_1": "required"}
+    for step, fields in enumerate((product, pricing, rules), 1):
+        page = owner.page(f"{CATALOG_ADMIN}&software_wizard_step={step}")
+        form = AdminForms(page).action("catalog_software_wizard_step", wizard_step=str(step))
+        owner.submit(form, path=CATALOG_ADMIN, wizard_target=str(step + 1), **fields)
+
+    package = BytesIO()
+    with ZipFile(package, "w") as archive:
+        archive.writestr("cajunwebpro.json", json.dumps({"title": name, "version": "1.0.0"}))
+        archive.writestr("README.txt", "Disposable fixture package")
+    page = owner.page(f"{CATALOG_ADMIN}&software_wizard_step=4")
+    upload = AdminForms(page).action("catalog_software_wizard_upload", wizard_step="4")
+    owner.submit(upload, path=CATALOG_ADMIN, package=package.getvalue(), version="1.0.0",
+                 release_notes="Initial disposable release", installation_instructions="Use the assigned website domain.")
+    review = urlsplit(owner.location)
+    require(review.path == "/admin/index.php" and not review.netloc and not review.scheme
+            and "software_wizard_step=5" in review.query, "Package upload did not enter the local catalog review")
+    review_path = f"{review.path}?{review.query}"
+    page = owner.page(review_path)
+    require("Create 6 draft offering(s)" in page and "new-core-fixture.zip" in page and name in page,
+            "The owner wizard did not show the named private package and six reviewed offers")
+    owner.submit(AdminForms(page).action("catalog_software_wizard_create"), path=review_path)
+    require("onboarding_variants=6" in urlsplit(owner.location).query,
+            "The owner wizard did not confirm six created draft offers")
+    print("PASS real Cajun owner registered new software and uploaded a reviewed shared package through the catalog wizard", flush=True)
 
 
 def verify_new_software_owner_issue(sku, domain, release_id):
