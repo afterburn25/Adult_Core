@@ -24,8 +24,10 @@ def main():
         fixture = Path(directory)
         app = fixture / "application"
         shutil.copytree(SOURCE, app, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        # The container worker must be able to read the shipped edition manifests.
+        # The fixture has no installed credentials and is mounted read-only.
         for private in ("storage", "config"):
-            (app / private).chmod(0o750)
+            (app / private).chmod(0o755)
 
         socket_dir = fixture / "socket"
         socket_dir.mkdir(mode=0o755)
@@ -65,6 +67,10 @@ def main():
                 "--mount", f"type=bind,src={fpm_config},dst=/usr/local/etc/php-fpm.d/zzzz-ac.conf,readonly",
                 "php:8.3-fpm",
             ], timeout=240))
+            run_command([
+                "docker", "exec", "--user", "www-data", containers[-1], "php", "-r",
+                f'exit(is_readable("{APP_MOUNT}/config/editions/lite.json") ? 0 : 1);',
+            ])
             containers.append(run_command([
                 "docker", "run", "--rm", "-d", "--name", "ac-nginx-" + suffix,
                 "-p", "127.0.0.1::80", "--mount", source_mount, "--mount", socket_mount,
@@ -90,9 +96,10 @@ def main():
             check("The front controller applies the preinstall redirect",
                   status == 302 and headers.get("location") == "/install/")
             status, headers, body = request(port, "/install/")
-            check("The private installer is reached through the front controller",
-                  status == 200 and b"Install Adult Core" in body
-                  and "no-store" in headers.get("cache-control", ""))
+            check(f"The installer returns HTTP 200 (received {status})", status == 200)
+            check("The front controller renders the installer", b"Install Adult Core" in body)
+            check("The installer retains its no-store header",
+                  "no-store" in headers.get("cache-control", ""))
             status, headers, _ = request(port, "/assets/style.css")
             check("Static CSS remains available",
                   status == 200 and headers.get("content-type", "").startswith("text/css"))
@@ -105,7 +112,7 @@ def main():
             check("The fixture did not write installation state or license credentials",
                   not (app / "storage" / "install-state.json").exists()
                   and not (app / "config" / "license.php").exists())
-            print("Passed 9 disposable Nginx preinstall and routing checks.")
+            print("Passed 11 disposable Nginx preinstall and routing checks.")
         finally:
             for container in reversed(containers):
                 subprocess.run(["docker", "rm", "-f", container], capture_output=True, timeout=30)

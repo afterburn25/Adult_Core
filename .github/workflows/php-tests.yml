@@ -50,6 +50,8 @@ jobs:
           bash -n .github/scripts/fetch-beta7-beta11-assets.sh
           python3 -m py_compile tests/beta11_installed_upgrade_acceptance.py
           node --check tests/beta11_upgrade_browser_acceptance.mjs
+      - name: Disposable real Nginx and PHP-FPM staging front-controller smoke
+        run: python3 tests/nginx_preinstall_smoke.py
       - name: Unit and installation-gate tests
         run: php tests/run.php
       - name: Optional member viewing-history privacy boundaries
@@ -207,8 +209,6 @@ jobs:
         run: python3 tests/staging_host_audit_tests.py
       - name: Disposable real Apache rewrite and private-script denial smoke
         run: python3 tests/apache_preinstall_smoke.py
-      - name: Disposable real Nginx and PHP-FPM staging front-controller smoke
-        run: python3 tests/nginx_preinstall_smoke.py
       - name: Public page and member-session tests
         run: php tests/site_member_tests.php
       - name: Real loopback authenticated SMTP delivery and refusal boundaries
