@@ -17,7 +17,9 @@ $terms = [
     'SOFTWARE-ADULT-CORE-LITE-MONTH' => 'month', 'SOFTWARE-ADULT-CORE-LITE-YEAR' => 'year',
     'SOFTWARE-ADULT-CORE-MODULE-E2E' => 'once',
 ];
-if (!isset($terms[$sku]) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
+$newFamily = $action === 'generic-onboard' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
+$newOffer = $action === 'generic-issue' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)(-MONTH|-YEAR)?$/D', $sku);
+if ((!isset($terms[$sku]) && !$newFamily && !$newOffer) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
     throw new RuntimeException('Unexpected disposable catalog identity.');
 }
 umask(0077);
@@ -65,7 +67,7 @@ $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => '127.0.0.1:18091',
 $_SERVER['DOCUMENT_ROOT'] = CWP_ROOT;
 start_session();
 $_SESSION = ['uid' => 1, 'auth_version' => str_repeat('a', 32), 'login_at' => time(), 'last_activity' => time()];
-$term = $terms[$sku];
+$term = $terms[$sku] ?? null;
 $addOn = $sku === 'SOFTWARE-ADULT-CORE-MODULE-E2E';
 
 function disposable_capture(int $invoice, string $subscription, string $id): array
@@ -77,6 +79,11 @@ function disposable_capture(int $invoice, string $subscription, string $id): arr
 }
 
 switch ($action) {
+    case 'generic-onboard':
+    case 'generic-issue':
+        require __DIR__ . '/cwp_e2e_generic.php';
+        $result = $newFamily ? cwp_e2e_create_new_core($sku, $password) : cwp_e2e_issue_new_core_license($sku, $domain);
+        break;
     case 'init':
         software_commerce_prepare($password);
         save_setting('software_gateway_mode', 'production');

@@ -59,10 +59,13 @@ def php(script, args, key=""):
     return json.loads(completed.stdout)
 
 
-def request(port, path, host):
+def request(port, path, host, payload=None):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        connection.request("GET", path, headers={"Host": host})
+        if payload is None:
+            connection.request("GET", path, headers={"Host": host})
+        else:
+            connection.request("POST", path, body=json.dumps(payload), headers={"Host": host, "Content-Type": "application/json"})
         response = connection.getresponse()
         return response.status, response.read(16384)
     finally:
@@ -125,6 +128,34 @@ def prepare_consumer(site):
         shutil.copy2(ROOT / "public" / name, site / "public" / name)
     (site / "install").mkdir()
     (site / "storage").mkdir(mode=0o700)
+
+
+def verify_new_software(issuer_site):
+    name = "NOVEL-" + secrets.token_hex(6).upper()
+    family = "SOFTWARE-" + name
+    domain = name.lower() + ".example.test"
+    expected = {f"{family}-{edition}{suffix}": (term, seats)
+                for edition, seats in (("BASE", 1), ("PLUS", 2))
+                for term, suffix in (("once", ""), ("month", "-MONTH"), ("year", "-YEAR"))}
+    product = php("cwp_e2e_issuer.php", ["generic-onboard", issuer_site, family, domain])
+    require(product.get("packages") == 1 and len(product["offers"]) == len(expected)
+            and set(product["offers"]) == set(expected), "New software registration lost an edition, term, or shared package")
+    for sku, (term, seats) in expected.items():
+        grant = php("cwp_e2e_issuer.php", ["generic-issue", issuer_site, sku, domain])
+        key = grant["key"]
+        require(isinstance(key, str) and len(key) >= 8 and grant["term"] == term and grant["seats"] == seats,
+                f"{sku} did not issue its reviewed term and installation limit")
+        other = next(candidate for candidate in expected if candidate != sku)
+        for control, product_id, requested_domain, allowed in (
+            ("registered offer", sku, domain, True), ("other offering", other, domain, False),
+            ("wrong domain", sku, "unregistered.example.test", False), ("missing SKU", None, domain, False),
+        ):
+            data = {"license_key": key, "domain": requested_domain}
+            if product_id is not None:
+                data["product_id"] = product_id
+            status, body = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091", data)
+            require(status == 200 and json.loads(body).get("authorized") is allowed, f"{sku}: unexpected {control} verdict")
+    print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
 
 
 def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):
@@ -259,6 +290,7 @@ def main():
                 require(status == 405, f"Expected Cajun Web's real POST-only endpoint, got {status}")
                 for index, (suffix, identity) in enumerate(PRODUCTS.items(), start=1):
                     verify_product(index, suffix, identity, config.parent, directory)
+                verify_new_software(config.parent)
         finally:
             config.unlink()
     print("PASS all six products using the pinned Cajun Web issuer and actual Adult Core install/runtime")

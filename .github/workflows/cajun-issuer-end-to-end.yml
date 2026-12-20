@@ -64,7 +64,7 @@ jobs:
       - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, mbstring
+          extensions: pdo_mysql, mbstring, zip
           coverage: none
       - name: Provision empty local fixture databases
         env:
@@ -89,5 +89,6 @@ jobs:
           set -euo pipefail
           php -l tests/fixtures/cwp_e2e_issuer.php
           php -l tests/fixtures/cwp_e2e_consumer.php
+          php -l tests/fixtures/cwp_e2e_generic.php
           python3 -m py_compile tests/cwp_issuer_end_to_end.py
           python3 -B tests/cwp_issuer_end_to_end.py ../cajun
