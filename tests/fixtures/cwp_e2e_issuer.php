@@ -1,0 +1,189 @@
+<?php
+
+/** Seed an isolated Cajun Web database using its actual catalog and grant services. */
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli' || getenv('AC_CWP_E2E') !== 'disposable-local-only' || count($argv) !== 5) {
+    throw new RuntimeException('Expected an explicitly disposable loopback issuer fixture.');
+}
+if (ini_get('allow_url_fopen') || function_exists('curl_init') || function_exists('mail')
+    || function_exists('stream_socket_client') || function_exists('fsockopen')) {
+    throw new RuntimeException('Issuer mutation fixture requires network and mail functions disabled.');
+}
+[$script, $action, $root, $sku, $domain] = $argv;
+$terms = [
+    'SOFTWARE-ADULT-CORE-PRO-MONTH' => 'month', 'SOFTWARE-ADULT-CORE-PRO' => 'once',
+    'SOFTWARE-ADULT-CORE-PRO-YEAR' => 'year', 'SOFTWARE-ADULT-CORE-LITE' => 'once',
+    'SOFTWARE-ADULT-CORE-LITE-MONTH' => 'month', 'SOFTWARE-ADULT-CORE-LITE-YEAR' => 'year',
+];
+if (!isset($terms[$sku]) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
+    throw new RuntimeException('Unexpected disposable catalog identity.');
+}
+umask(0077);
+date_default_timezone_set('UTC');
+define('CWP_BOOT', true);
+// The real settlement service requires its production policy switch even for
+// synthetic verified transaction data. This switch exists only in this CLI.
+define('CWP_SOFTWARE_PRODUCTION_PAYMENTS', true);
+require $root . '/includes/bootstrap.php';
+require CWP_CODE_ROOT . '/database/schema/base.php';
+require_once CWP_CODE_ROOT . '/app/billing/catalog.php';
+require_once CWP_CODE_ROOT . '/app/licenses/software_grants.php';
+require_once CWP_CODE_ROOT . '/app/billing/software_subscription_enroll.php';
+require_once CWP_CODE_ROOT . '/app/billing/software_subscription_settle.php';
+
+$expectedDb = ['host' => '127.0.0.1', 'port' => 33306, 'name' => 'cwp_core_e2e',
+    'user' => 'cwp_e2e', 'pass' => 'disposable-cwp-only', 'prefix' => 'issuer_'];
+$GLOBALS['cwp_config'] = require $root . '/config.php';
+if (config()['db'] !== $expectedDb || config()['site_url'] !== 'http://127.0.0.1:18091') {
+    throw new RuntimeException('Refusing a non-fixture issuer configuration.');
+}
+
+$password = 'Disposable Cajun Web owner password';
+$now = gmdate('Y-m-d H:i:s');
+if ($action === 'init') {
+    if (one('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() LIMIT 1') !== null) {
+        throw new RuntimeException('Issuer fixture database must start empty.');
+    }
+    foreach (schema_statements($expectedDb['prefix']) as $sql) db()->exec($sql);
+    foreach (default_settings() as $name => $value) save_setting($name, $value);
+    foreach (['studio_schema_version' => '2', 'catalog_schema_version' => '1', 'license_schema_version' => '3',
+        'license_invoice_cutover' => '0', 'invoice_ledger_schema_version' => '1', 'payments_schema_version' => '2',
+        'email_mode' => 'disabled'] as $name => $value) {
+        save_setting($name, $value);
+    }
+    query('INSERT INTO ' . table('users') . ' (name,email,password_hash,auth_version,created_at) VALUES (?,?,?,?,?)',
+        ['Owner', 'owner@example.test', password_hash($password, PASSWORD_DEFAULT), str_repeat('a', 32), $now]);
+    staff_seed_owner(1);
+    query('INSERT INTO ' . table('studio_clients') . ' (name,email,password_hash,auth_version,created_at) VALUES (?,?,?,?,?)',
+        ['Disposable buyer', 'buyer@example.test', 'disabled', str_repeat('b', 32), $now]);
+}
+
+$_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => '127.0.0.1:18091',
+    'SCRIPT_NAME' => '/index.php', 'REQUEST_METHOD' => 'GET'];
+$_SERVER['DOCUMENT_ROOT'] = CWP_ROOT;
+start_session();
+$_SESSION = ['uid' => 1, 'auth_version' => str_repeat('a', 32), 'login_at' => time(), 'last_activity' => time()];
+$term = $terms[$sku];
+
+function disposable_capture(int $invoice, string $subscription, string $id): array
+{
+    return ['messages' => ['resultCode' => 'Ok'], 'transaction' => [
+        'transId' => $id, 'transactionStatus' => 'settledSuccessfully', 'authAmount' => '15.00',
+        'subscription' => ['id' => $subscription], 'order' => ['invoiceNumber' => 'CWP-' . $invoice],
+    ]];
+}
+
+switch ($action) {
+    case 'init':
+        software_commerce_prepare($password);
+        save_setting('software_gateway_mode', 'production');
+        save_setting('software_gateway_production_reviewed', '1');
+        payments_save('production', 0, ['api_login_id' => 'disposable-only', 'transaction_key' => 'DisposableOnly00',
+            'signature_key' => str_repeat('b', 128), 'public_client_key' => 'disposable-only'], $password);
+        $result = ['prepared' => software_commerce_ready()];
+        break;
+    case 'issue':
+        // Each product scenario begins with its own disposable rate window.
+        query('DELETE FROM ' . table('rate_limits'));
+        $catalog = ['sku' => $sku, 'title' => $sku, 'family' => 'software',
+            'status' => 'draft', 'term' => $term, 'currency' => 'USD', 'amount' => '15.00', 'setup' => '0.00',
+            'cost' => '', 'provider_ref' => '', 'summary' => 'Disposable product for cross-project testing',
+            'features' => '', 'terms' => 'No real purchase or merchant activity', 'sort_order' => '0'];
+        $product = catalog_save(0, 0, $catalog);
+        if ((int)software_product_policy($product)['revision'] !== 1) {
+            throw new RuntimeException('The issuer did not create its catalog policy.');
+        }
+        if ($term !== 'once') {
+            $catalog['status'] = 'published';
+            catalog_save($product, 1, $catalog);
+            $_SESSION['client_id'] = 1;
+            $_SESSION['client_auth'] = str_repeat('b', 32);
+            $_SESSION['client_last'] = $_SESSION['client_login'] = time();
+            $invoice = software_order_place(['id' => 1], $product, 2, 1, $domain, hash('sha256', $sku), true, 1);
+            $months = $term === 'year' ? 12 : 1;
+            $gatewayId = (string)(200000 + $invoice);
+            query('INSERT INTO ' . table('software_subscriptions') . ' (invoice_id,client_id,interval_months,amount_cents,status,consented_at,created_at) VALUES (?,?,?,?,?,?,?)',
+                [$invoice, 1, $months, 1500, 'creating', $now, $now]);
+            if (software_subscription_enroll_finalize($invoice, $gatewayId, 'pending_first_payment') !== 'pending_first_payment'
+                || one('SELECT license_id FROM ' . table('software_entitlements') . ' WHERE invoice_id=?', [$invoice]) !== null) {
+                throw new RuntimeException('Enrollment must not grant access before payment.');
+            }
+            $tx = (string)(310000 + $invoice);
+            if (software_subscription_settle(disposable_capture($invoice, $gatewayId, $tx), $tx) !== 'first_payment_recorded') {
+                throw new RuntimeException('Synthetic first capture did not settle through the issuer.');
+            }
+            $paid = one('SELECT l.license_key,e.expires_at,s.interval_months,s.status FROM ' . table('software_entitlements')
+                . ' e JOIN ' . table('website_licenses') . ' l ON l.id=e.license_id JOIN ' . table('software_subscriptions')
+                . ' s ON s.invoice_id=e.invoice_id WHERE e.invoice_id=? AND l.product_id=?', [$invoice, $sku]);
+            if (!$paid || (int)$paid['interval_months'] !== $months || $paid['status'] !== 'active'
+                || $paid['expires_at'] <= $now) {
+                throw new RuntimeException('The first recurring capture did not fulfill the exact paid term.');
+            }
+            $result = ['key' => $paid['license_key']];
+            break;
+        }
+        db()->beginTransaction();
+        try {
+            $grant = software_grant_create(1, $sku, 'standard', 'Disposable buyer', $domain, null, 1);
+            db()->commit();
+        } catch (Throwable $error) {
+            if (db()->inTransaction()) db()->rollBack();
+            throw $error;
+        }
+        $result = ['key' => $grant['key']];
+        break;
+    case 'deny':
+    case 'restore':
+        if ($term !== 'once') throw new RuntimeException('Paid recurring products use the billing lifecycle.');
+        $id = (int)(one('SELECT id FROM ' . table('website_licenses') . ' WHERE product_id=? AND customer_id=1', [$sku])['id'] ?? 0);
+        if ($id < 1) throw new RuntimeException('The issuer grant is missing.');
+        $state = software_grant_lifecycle_transition($id, $action === 'deny' ? 'suspend' : 'resume',
+            'Disposable cross-project license lifecycle', 1);
+        $result = ['state' => $state['state']];
+        break;
+    case 'failed-payment':
+    case 'expire':
+    case 'renewal':
+    case 'cancel':
+        if ($term === 'once') throw new RuntimeException('No recurring billing exists for this license.');
+        $sub = one('SELECT s.id,s.invoice_id,s.gateway_subscription_id,e.license_id,e.expires_at FROM ' . table('software_subscriptions')
+            . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id JOIN '
+            . table('website_licenses') . ' l ON l.id=e.license_id WHERE l.product_id=? AND s.client_id=1', [$sku]);
+        if (!$sub || !$sub['gateway_subscription_id']) throw new RuntimeException('Recurring test subscription is missing.');
+        $gatewayId = (string)$sub['gateway_subscription_id'];
+        if ($action === 'failed-payment' || $action === 'cancel') {
+            if ($action === 'cancel') query('DELETE FROM ' . table('rate_limits')); // Begin the cancellation scenario's own window.
+            $event = 'net.authorize.customer.subscription.' . ($action === 'cancel' ? 'cancelled' : 'failed');
+            $state = software_subscription_lifecycle_review($event, $gatewayId);
+            $retained = one('SELECT expires_at FROM ' . table('software_entitlements') . ' WHERE license_id=?', [$sub['license_id']]);
+            if ($retained['expires_at'] !== $sub['expires_at']) throw new RuntimeException('Billing event changed paid-through access.');
+            $result = ['state' => $state];
+        } elseif ($action === 'expire') {
+            // Move the fixture clock boundary without changing subscription or license status.
+            $expiry = gmdate('Y-m-d H:i:s', time() - 3600);
+            if (query('UPDATE ' . table('software_entitlements') . ' SET expires_at=?,updates_until=? WHERE license_id=?',
+                [$expiry, $expiry, $sub['license_id']])->rowCount() !== 1) {
+                throw new RuntimeException('The disposable paid-through boundary did not change.');
+            }
+            $result = ['state' => 'expired'];
+        } else {
+            $invoice = (int)$sub['invoice_id'];
+            $tx = (string)(410000 + $invoice);
+            $details = disposable_capture($invoice, $gatewayId, $tx);
+            $state = software_subscription_settle($details, $tx);
+            $updated = one('SELECT s.status,e.expires_at,e.updates_until FROM ' . table('software_subscriptions')
+                . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id WHERE s.id=? AND e.license_id=?',
+                [$sub['id'], $sub['license_id']]);
+            if ($state !== 'renewal_recorded' || !$updated || $updated['status'] !== 'active'
+                || $updated['expires_at'] <= $now || $updated['expires_at'] !== $updated['updates_until']
+                || software_subscription_settle($details, $tx) !== 'replay') {
+                throw new RuntimeException('Renewal or idempotent replay did not preserve and extend the original grant.');
+            }
+            $result = ['state' => $state];
+        }
+        break;
+    default:
+        throw new RuntimeException('Unknown Cajun Web test operation.');
+}
+echo json_encode($result, JSON_THROW_ON_ERROR), "\n";

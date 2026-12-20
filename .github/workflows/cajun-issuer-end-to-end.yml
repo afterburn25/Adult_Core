@@ -1,0 +1,93 @@
+name: Cajun Web issuer end-to-end
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cajun-issuer-end-to-end.yml'
+      - 'tests/cwp_issuer_end_to_end.py'
+      - 'tests/fixtures/cwp_e2e_*.php'
+      - 'tests/beta14_installed_upgrade_acceptance.py'
+      - 'scripts/pro-agent-demo.py'
+      - 'src/Licensing/**'
+      - 'src/Installer/**'
+      - 'config/editions/**'
+      - 'public/index.php'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cajun-issuer-end-to-end.yml'
+      - 'tests/cwp_issuer_end_to_end.py'
+      - 'tests/fixtures/cwp_e2e_*.php'
+      - 'tests/beta14_installed_upgrade_acceptance.py'
+      - 'scripts/pro-agent-demo.py'
+      - 'src/Licensing/**'
+      - 'src/Installer/**'
+      - 'config/editions/**'
+      - 'public/index.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cajun-issuer-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  installed:
+    name: Real Cajun API and six installed Adult Core products
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      database:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-root-only
+        ports:
+          - 33306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: adult
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: afterburn25/Cajun_Web
+          ref: e6b281caebe0291d2f9fd2c2ff4ee1c7c5f67494
+          persist-credentials: false
+          path: cajun
+      - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - name: Provision empty local fixture databases
+        env:
+          DATABASE_CONTAINER: ${{ job.services.database.id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "CREATE DATABASE cwp_core_e2e CHARACTER SET utf8mb4;"
+            echo "CREATE USER 'cwp_e2e'@'%' IDENTIFIED BY 'disposable-cwp-only';"
+            echo "GRANT ALL ON cwp_core_e2e.* TO 'cwp_e2e'@'%';"
+            echo "CREATE USER 'adult_e2e'@'%' IDENTIFIED BY 'disposable-adult-only';"
+            for number in 1 2 3 4 5 6; do
+              echo "CREATE DATABASE adult_cwp_e2e_${number} CHARACTER SET utf8mb4;"
+              echo "GRANT ALL ON adult_cwp_e2e_${number}.* TO 'adult_e2e'@'%';"
+            done
+          } | docker exec -i -e MYSQL_PWD=disposable-root-only "$DATABASE_CONTAINER" mariadb -uroot
+      - name: Lint and run the installed licensing scenarios
+        working-directory: adult
+        env:
+          AC_CWP_E2E: disposable-local-only
+        run: |
+          set -euo pipefail
+          php -l tests/fixtures/cwp_e2e_issuer.php
+          php -l tests/fixtures/cwp_e2e_consumer.php
+          python3 -m py_compile tests/cwp_issuer_end_to_end.py
+          python3 -B tests/cwp_issuer_end_to_end.py ../cajun
