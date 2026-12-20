@@ -30,6 +30,7 @@ PRODUCTS = {
     "LITE-YEAR": ("lite", "year"),
 }
 PREFIX = "SOFTWARE-ADULT-CORE-"
+ADD_ON = PREFIX + "MODULE-E2E"
 ISSUER_PORT = 18091
 
 
@@ -126,6 +127,45 @@ def prepare_consumer(site):
     (site / "storage").mkdir(mode=0o700)
 
 
+def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):
+    def check(action, key, expected, product=ADD_ON, host=domain, calls=True):
+        report = consumer(action, product, key)
+        requests = [] if not calls else [{"sku": product, "domain": host, "http": 200,
+                                          "authorized": expected == "valid"}]
+        require(report == {"result": {"state": expected}, "requests": requests},
+                f"Paid add-on {action} did not produce the exact expected verdict: {report}")
+
+    core_path = site / "config/license.php"
+    installation_path = site / "storage/install-state.json"
+    core_before = (core_path.read_bytes(), installation_path.read_bytes())
+    key = issuer("issue", ADD_ON)["key"]
+    require(isinstance(key, str) and len(key) >= 8 and key != core_key, "Paid add-on did not receive an independent key")
+    check("addon-reject", core_key, "denied")
+    require(not (site / "storage/packages/module-licenses/e2e-addon.php").exists(),
+            "A rejected core key wrote add-on configuration")
+    check("wrong-domain", key, "denied", host="unregistered.example.test")
+    check("probe", key, "denied", product=core_sku)
+    check("addon-activate", key, "valid")
+
+    require(issuer("deny", ADD_ON)["state"] == "revoked", "Issuer did not revoke the add-on grant")
+    check("addon-refresh", key, "denied")
+    public(200)
+    require(issuer("restore", ADD_ON)["state"] == "active", "Issuer did not restore the add-on grant")
+    check("addon-refresh", key, "valid")
+
+    require(issuer("deny", core_sku)["state"] == "suspended", "Issuer did not suspend the core grant")
+    refresh("denied")
+    public(503)
+    check("addon-status", key, "unavailable", calls=False)
+    require(issuer("restore", core_sku)["state"] == "active", "Issuer did not restore the core grant")
+    refresh("valid")
+    public(200)
+    check("addon-status", key, "valid", calls=False)
+    require((core_path.read_bytes(), installation_path.read_bytes()) == core_before,
+            "Paid add-on changed the installed core key or signed edition")
+    print("PASS paid add-on: own paid grant; cross-SKU and wrong-host refusals; issuer revocation; core access prerequisite", flush=True)
+
+
 def verify_product(index, suffix, identity, issuer_site, directory):
     edition, term = identity
     sku = PREFIX + suffix
@@ -134,11 +174,11 @@ def verify_product(index, suffix, identity, issuer_site, directory):
     site = directory / suffix
     prepare_consumer(site)
 
-    def issue(action):
-        return php("cwp_e2e_issuer.php", [action, issuer_site, sku, domain])
+    def issue(action, product=sku):
+        return php("cwp_e2e_issuer.php", [action, issuer_site, product, domain])
 
-    def consume(action):
-        return php("cwp_e2e_consumer.php", [action, site, db, sku, domain], key)
+    def consume(action, product=sku, credential=None):
+        return php("cwp_e2e_consumer.php", [action, site, db, product, domain], key if credential is None else credential)
 
     key = issue("issue")["key"]
     require(isinstance(key, str) and len(key) >= 8, f"{sku} was not issued a real grant")
@@ -179,6 +219,8 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             refresh("valid")
             public(200)
             lifecycle = "suspension blocked access; resumption restored it"
+            if suffix == "PRO":
+                verify_paid_addon(site, issue, consume, key, sku, domain, refresh, public)
         else:
             require(issue("failed-payment")["state"] == "subscription_payment_failed", f"{sku} payment failure stayed unapplied")
             refresh("valid")
