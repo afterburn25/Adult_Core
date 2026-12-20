@@ -6,8 +6,11 @@ declare(strict_types=1);
 use AdultCore\Installer\InstallationGate;
 use AdultCore\Installer\InstallationState;
 use AdultCore\Installer\InstallService;
+use AdultCore\Installer\AtomicFile;
 use AdultCore\Licensing\CajunWebClient;
 use AdultCore\Licensing\LicenseManager;
+use AdultCore\Licensing\LicenseState;
+use AdultCore\Licensing\ModuleLicenseManager;
 
 if (PHP_SAPI !== 'cli' || getenv('AC_CWP_E2E') !== 'disposable-local-only' || count($argv) !== 6) {
     throw new RuntimeException('Expected a disposable Adult Core consumer fixture.');
@@ -17,6 +20,9 @@ if (!preg_match('/^adult_cwp_e2e_[1-6]$/D', $database) || !preg_match('/^[a-z0-9
     throw new RuntimeException('Unexpected test database or licensed domain.');
 }
 require $site . '/src/Support/Autoload.php';
+// Nested core checks in ModuleLicenseManager may read only the fresh fixture
+// receipt. Disable the production HTTPS transport in this test process.
+if (in_array('https', stream_get_wrappers(), true)) stream_wrapper_unregister('https');
 
 $requests = [];
 $issuer = new CajunWebClient(static function (string $payload) use (&$requests): array {
@@ -72,6 +78,48 @@ try {
         case 'wrong-domain':
             $result = ['state' => $issuer->validate($key, 'unregistered.example.test', $sku)];
             break;
+        case 'probe':
+            $result = ['state' => $issuer->validate($key, $domain, $sku)];
+            break;
+        case 'addon-activate':
+        case 'addon-reject':
+        case 'addon-status':
+        case 'addon-refresh':
+            if ($sku !== 'SOFTWARE-ADULT-CORE-MODULE-E2E') throw new RuntimeException('Unknown fixture add-on.');
+            $modules = new ModuleLicenseManager($site, $issuer);
+            $id = 'e2e-addon';
+            if ($action === 'addon-reject') {
+                try {
+                    $modules->activate($id, $sku, $key);
+                } catch (RuntimeException $failure) {
+                    if ($failure->getMessage() !== 'Cajun Web Pro did not authorize this module license.') throw $failure;
+                    $result = ['state' => 'denied'];
+                    break;
+                }
+                throw new RuntimeException('Core key unexpectedly activated the paid add-on.');
+            }
+            if ($action === 'addon-activate') $modules->activate($id, $sku, $key);
+            if ($action === 'addon-refresh') {
+                // Move the authenticated fixture receipt's check time so the normal status path revalidates it.
+                $directory = $site . '/storage/packages/module-licenses';
+                $lock = fopen($directory . '/.lock', 'rb');
+                if (!is_resource($lock)) throw new RuntimeException('Cannot open the private add-on fixture lock.');
+                try {
+                    if (!flock($lock, LOCK_EX)) throw new RuntimeException('Cannot acquire the private add-on fixture lock.');
+                    $path = $directory . '/' . $id . '.json';
+                    $appKey = require $site . '/config/app-key.php';
+                    $raw = LicenseState::read($path, LicenseState::MAX_BYTES, true);
+                    $receipt = $raw === null ? null : LicenseState::decode($raw, $key, $domain, $appKey, $sku);
+                    if ($receipt === null) throw new RuntimeException('Add-on fixture receipt is not authentic.');
+                    $age = time() - LicenseManager::REFRESH_SECONDS - 5;
+                    AtomicFile::replace($path, LicenseState::encode($key, $domain, $appKey, $receipt['verdict'],
+                        $age, min($age, $receipt['last_success']), $sku));
+                } finally {
+                    fclose($lock);
+                }
+            }
+            $result = ['state' => $modules->status($id, $sku)];
+            break;
         default:
             throw new RuntimeException('Unknown Adult Core test operation.');
     }
@@ -79,7 +127,8 @@ try {
 } catch (Throwable $failure) {
     // Installer/transport diagnostics use fixed messages. Never print arguments, keys, or response bodies.
     $safeMessages = ['Unsafe web document root or public file layout', 'Cajun Web Pro validation is temporarily unavailable',
-        'valid, but this server lacks required capabilities', 'Installation state verification failed'];
+        'valid, but this server lacks required capabilities', 'Installation state verification failed',
+        'Secure configuration target unavailable', 'Add-on fixture receipt is not authentic', 'private add-on fixture lock'];
     foreach ($safeMessages as $message) {
         if (str_contains($failure->getMessage(), $message)) fwrite(STDERR, $message . "\n");
     }

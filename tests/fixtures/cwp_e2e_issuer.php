@@ -15,8 +15,11 @@ $terms = [
     'SOFTWARE-ADULT-CORE-PRO-MONTH' => 'month', 'SOFTWARE-ADULT-CORE-PRO' => 'once',
     'SOFTWARE-ADULT-CORE-PRO-YEAR' => 'year', 'SOFTWARE-ADULT-CORE-LITE' => 'once',
     'SOFTWARE-ADULT-CORE-LITE-MONTH' => 'month', 'SOFTWARE-ADULT-CORE-LITE-YEAR' => 'year',
+    'SOFTWARE-ADULT-CORE-MODULE-E2E' => 'once',
 ];
-if (!isset($terms[$sku]) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
+$newFamily = $action === 'generic-onboard' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
+$newOffer = $action === 'generic-issue' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)(-MONTH|-YEAR)?$/D', $sku);
+if ((!isset($terms[$sku]) && !$newFamily && !$newOffer) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
     throw new RuntimeException('Unexpected disposable catalog identity.');
 }
 umask(0077);
@@ -64,7 +67,8 @@ $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => '127.0.0.1:18091',
 $_SERVER['DOCUMENT_ROOT'] = CWP_ROOT;
 start_session();
 $_SESSION = ['uid' => 1, 'auth_version' => str_repeat('a', 32), 'login_at' => time(), 'last_activity' => time()];
-$term = $terms[$sku];
+$term = $terms[$sku] ?? null;
+$addOn = $sku === 'SOFTWARE-ADULT-CORE-MODULE-E2E';
 
 function disposable_capture(int $invoice, string $subscription, string $id): array
 {
@@ -75,6 +79,11 @@ function disposable_capture(int $invoice, string $subscription, string $id): arr
 }
 
 switch ($action) {
+    case 'generic-onboard':
+    case 'generic-issue':
+        require __DIR__ . '/cwp_e2e_generic.php';
+        $result = $newFamily ? cwp_e2e_create_new_core($sku, $password) : cwp_e2e_issue_new_core_license($sku, $domain);
+        break;
     case 'init':
         software_commerce_prepare($password);
         save_setting('software_gateway_mode', 'production');
@@ -94,13 +103,34 @@ switch ($action) {
         if ((int)software_product_policy($product)['revision'] !== 1) {
             throw new RuntimeException('The issuer did not create its catalog policy.');
         }
-        if ($term !== 'once') {
+        if ($term !== 'once' || $addOn) {
             $catalog['status'] = 'published';
             catalog_save($product, 1, $catalog);
             $_SESSION['client_id'] = 1;
             $_SESSION['client_auth'] = str_repeat('b', 32);
             $_SESSION['client_last'] = $_SESSION['client_login'] = time();
-            $invoice = software_order_place(['id' => 1], $product, 2, 1, $domain, hash('sha256', $sku), true, 1);
+            $invoice = software_order_place(['id' => 1], $product, 2, 1, $domain, hash('sha256', $sku), !$addOn, 1);
+            if ($addOn) {
+                $cents = software_charge_prepare($invoice, 1, hash('sha256', 'fixture-charge:' . $sku));
+                $tx = (string)(510000 + $invoice);
+                $details = ['messages' => ['resultCode' => 'Ok'], 'transaction' => [
+                    'transId' => $tx, 'transactionType' => 'authCaptureTransaction', 'transactionStatus' => 'settledSuccessfully',
+                    'authAmount' => '15.00', 'order' => ['invoiceNumber' => 'CWP-' . $invoice],
+                ]];
+                if ($cents !== 1500 || !software_charge_confirmed($details, $tx, $invoice, $cents)
+                    || one('SELECT license_id FROM ' . table('software_entitlements') . ' WHERE invoice_id=?', [$invoice]) !== null) {
+                    throw new RuntimeException('Add-on pre-payment boundary did not match the disposable order.');
+                }
+                software_charge_record_paid($invoice, $tx, $cents);
+                $paid = one('SELECT l.license_key,e.expires_at,i.status FROM ' . table('software_entitlements')
+                    . ' e JOIN ' . table('website_licenses') . ' l ON l.id=e.license_id JOIN ' . table('studio_invoices')
+                    . ' i ON i.id=e.invoice_id WHERE e.invoice_id=? AND l.product_id=?', [$invoice, $sku]);
+                if (!$paid || $paid['expires_at'] !== null || $paid['status'] !== 'paid') {
+                    throw new RuntimeException('The add-on capture did not fulfill its separate paid grant.');
+                }
+                $result = ['key' => $paid['license_key']];
+                break;
+            }
             $months = $term === 'year' ? 12 : 1;
             $gatewayId = (string)(200000 + $invoice);
             query('INSERT INTO ' . table('software_subscriptions') . ' (invoice_id,client_id,interval_months,amount_cents,status,consented_at,created_at) VALUES (?,?,?,?,?,?,?)',
@@ -138,8 +168,9 @@ switch ($action) {
         if ($term !== 'once') throw new RuntimeException('Paid recurring products use the billing lifecycle.');
         $id = (int)(one('SELECT id FROM ' . table('website_licenses') . ' WHERE product_id=? AND customer_id=1', [$sku])['id'] ?? 0);
         if ($id < 1) throw new RuntimeException('The issuer grant is missing.');
-        $state = software_grant_lifecycle_transition($id, $action === 'deny' ? 'suspend' : 'resume',
-            'Disposable cross-project license lifecycle', 1);
+        $transition = $addOn ? ($action === 'deny' ? 'revoke' : 'restore') : ($action === 'deny' ? 'suspend' : 'resume');
+        $state = software_grant_lifecycle_transition($id, $transition, 'Disposable cross-project license lifecycle',
+            1, $addOn ? $password : null);
         $result = ['state' => $state['state']];
         break;
     case 'failed-payment':

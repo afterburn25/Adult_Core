@@ -30,6 +30,7 @@ PRODUCTS = {
     "LITE-YEAR": ("lite", "year"),
 }
 PREFIX = "SOFTWARE-ADULT-CORE-"
+ADD_ON = PREFIX + "MODULE-E2E"
 ISSUER_PORT = 18091
 
 
@@ -58,10 +59,13 @@ def php(script, args, key=""):
     return json.loads(completed.stdout)
 
 
-def request(port, path, host):
+def request(port, path, host, payload=None):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        connection.request("GET", path, headers={"Host": host})
+        if payload is None:
+            connection.request("GET", path, headers={"Host": host})
+        else:
+            connection.request("POST", path, body=json.dumps(payload), headers={"Host": host, "Content-Type": "application/json"})
         response = connection.getresponse()
         return response.status, response.read(16384)
     finally:
@@ -126,6 +130,73 @@ def prepare_consumer(site):
     (site / "storage").mkdir(mode=0o700)
 
 
+def verify_new_software(issuer_site):
+    name = "NOVEL-" + secrets.token_hex(6).upper()
+    family = "SOFTWARE-" + name
+    domain = name.lower() + ".example.test"
+    expected = {f"{family}-{edition}{suffix}": (term, seats)
+                for edition, seats in (("BASE", 1), ("PLUS", 2))
+                for term, suffix in (("once", ""), ("month", "-MONTH"), ("year", "-YEAR"))}
+    product = php("cwp_e2e_issuer.php", ["generic-onboard", issuer_site, family, domain])
+    require(product.get("packages") == 1 and len(product["offers"]) == len(expected)
+            and set(product["offers"]) == set(expected), "New software registration lost an edition, term, or shared package")
+    for sku, (term, seats) in expected.items():
+        grant = php("cwp_e2e_issuer.php", ["generic-issue", issuer_site, sku, domain])
+        key = grant["key"]
+        require(isinstance(key, str) and len(key) >= 8 and grant["term"] == term and grant["seats"] == seats,
+                f"{sku} did not issue its reviewed term and installation limit")
+        other = next(candidate for candidate in expected if candidate != sku)
+        for control, product_id, requested_domain, allowed in (
+            ("registered offer", sku, domain, True), ("other offering", other, domain, False),
+            ("wrong domain", sku, "unregistered.example.test", False), ("missing SKU", None, domain, False),
+        ):
+            data = {"license_key": key, "domain": requested_domain}
+            if product_id is not None:
+                data["product_id"] = product_id
+            status, body = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091", data)
+            require(status == 200 and json.loads(body).get("authorized") is allowed, f"{sku}: unexpected {control} verdict")
+    print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
+
+
+def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):
+    def check(action, key, expected, product=ADD_ON, host=domain, calls=True):
+        report = consumer(action, product, key)
+        requests = [] if not calls else [{"sku": product, "domain": host, "http": 200,
+                                          "authorized": expected == "valid"}]
+        require(report == {"result": {"state": expected}, "requests": requests},
+                f"Paid add-on {action} did not produce the exact expected verdict: {report}")
+
+    core_path = site / "config/license.php"
+    installation_path = site / "storage/install-state.json"
+    core_before = (core_path.read_bytes(), installation_path.read_bytes())
+    key = issuer("issue", ADD_ON)["key"]
+    require(isinstance(key, str) and len(key) >= 8 and key != core_key, "Paid add-on did not receive an independent key")
+    check("addon-reject", core_key, "denied")
+    require(not (site / "storage/packages/module-licenses/e2e-addon.php").exists(),
+            "A rejected core key wrote add-on configuration")
+    check("wrong-domain", key, "denied", host="unregistered.example.test")
+    check("probe", key, "denied", product=core_sku)
+    check("addon-activate", key, "valid")
+
+    require(issuer("deny", ADD_ON)["state"] == "revoked", "Issuer did not revoke the add-on grant")
+    check("addon-refresh", key, "denied")
+    public(200)
+    require(issuer("restore", ADD_ON)["state"] == "active", "Issuer did not restore the add-on grant")
+    check("addon-refresh", key, "valid")
+
+    require(issuer("deny", core_sku)["state"] == "suspended", "Issuer did not suspend the core grant")
+    refresh("denied")
+    public(503)
+    check("addon-status", key, "unavailable", calls=False)
+    require(issuer("restore", core_sku)["state"] == "active", "Issuer did not restore the core grant")
+    refresh("valid")
+    public(200)
+    check("addon-status", key, "valid", calls=False)
+    require((core_path.read_bytes(), installation_path.read_bytes()) == core_before,
+            "Paid add-on changed the installed core key or signed edition")
+    print("PASS paid add-on: own paid grant; cross-SKU and wrong-host refusals; issuer revocation; core access prerequisite", flush=True)
+
+
 def verify_product(index, suffix, identity, issuer_site, directory):
     edition, term = identity
     sku = PREFIX + suffix
@@ -134,11 +205,11 @@ def verify_product(index, suffix, identity, issuer_site, directory):
     site = directory / suffix
     prepare_consumer(site)
 
-    def issue(action):
-        return php("cwp_e2e_issuer.php", [action, issuer_site, sku, domain])
+    def issue(action, product=sku):
+        return php("cwp_e2e_issuer.php", [action, issuer_site, product, domain])
 
-    def consume(action):
-        return php("cwp_e2e_consumer.php", [action, site, db, sku, domain], key)
+    def consume(action, product=sku, credential=None):
+        return php("cwp_e2e_consumer.php", [action, site, db, product, domain], key if credential is None else credential)
 
     key = issue("issue")["key"]
     require(isinstance(key, str) and len(key) >= 8, f"{sku} was not issued a real grant")
@@ -179,6 +250,8 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             refresh("valid")
             public(200)
             lifecycle = "suspension blocked access; resumption restored it"
+            if suffix == "PRO":
+                verify_paid_addon(site, issue, consume, key, sku, domain, refresh, public)
         else:
             require(issue("failed-payment")["state"] == "subscription_payment_failed", f"{sku} payment failure stayed unapplied")
             refresh("valid")
@@ -217,6 +290,7 @@ def main():
                 require(status == 405, f"Expected Cajun Web's real POST-only endpoint, got {status}")
                 for index, (suffix, identity) in enumerate(PRODUCTS.items(), start=1):
                     verify_product(index, suffix, identity, config.parent, directory)
+                verify_new_software(config.parent)
         finally:
             config.unlink()
     print("PASS all six products using the pinned Cajun Web issuer and actual Adult Core install/runtime")
