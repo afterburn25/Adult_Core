@@ -70,10 +70,10 @@ $_SESSION = ['uid' => 1, 'auth_version' => str_repeat('a', 32), 'login_at' => ti
 $term = $terms[$sku] ?? null;
 $addOn = $sku === 'SOFTWARE-ADULT-CORE-MODULE-E2E';
 
-function disposable_capture(int $invoice, string $subscription, string $id): array
+function disposable_capture(int $invoice, string $subscription, string $id, string $submitted): array
 {
     return ['messages' => ['resultCode' => 'Ok'], 'transaction' => [
-        'transId' => $id, 'transactionStatus' => 'settledSuccessfully', 'authAmount' => '15.00',
+        'transId' => $id, 'transactionStatus' => 'settledSuccessfully', 'authAmount' => '15.00', 'submitTimeUTC' => $submitted,
         'subscription' => ['id' => $subscription], 'order' => ['invoiceNumber' => 'CWP-' . $invoice],
     ]];
 }
@@ -93,7 +93,7 @@ switch ($action) {
         query('UPDATE '.$subscriptions.' SET status=? WHERE id=?',['payment_failed',$failed['id']]);
         query('UPDATE '.$subscriptions.' SET status=? WHERE id=?',['active',$active['id']]);
         $before=all('SELECT s.id,s.invoice_id,s.status,e.license_id,e.expires_at FROM '.$subscriptions.' s JOIN '.table('software_entitlements').' e ON e.invoice_id=s.invoice_id ORDER BY s.id,e.license_id');
-        db()->exec('ALTER TABLE '.$subscriptions.' DROP COLUMN billing_access_hold');
+        db()->exec('ALTER TABLE '.$subscriptions.' DROP COLUMN billing_access_hold, DROP COLUMN billing_access_hold_at, DROP COLUMN billing_last_payment_at');
         if(software_commerce_ready())throw new RuntimeException('Unmigrated subscription storage reported ready.');
         software_commerce_prepare($password);
         software_commerce_prepare($password);
@@ -161,7 +161,7 @@ switch ($action) {
                 throw new RuntimeException('Enrollment must not grant access before payment.');
             }
             $tx = (string)(310000 + $invoice);
-            if (software_subscription_settle(disposable_capture($invoice, $gatewayId, $tx), $tx) !== 'first_payment_recorded') {
+            if (software_subscription_settle(disposable_capture($invoice, $gatewayId, $tx, '2026-06-30T12:00:00Z'), $tx) !== 'first_payment_recorded') {
                 throw new RuntimeException('Synthetic first capture did not settle through the issuer.');
             }
             $paid = one('SELECT l.license_key,e.expires_at,s.interval_months,s.status FROM ' . table('software_entitlements')
@@ -197,11 +197,13 @@ switch ($action) {
     case 'failed-payment':
     case 'failed-payment-replay':
     case 'forged-failure':
+    case 'delayed-failure':
     case 'billing-review':
     case 'expire':
     case 'renewal':
     case 'renewal-manually-revoked':
     case 'renewal-wrong-amount':
+    case 'delayed-payment':
     case 'cancel':
     case 'manual-revoke':
     case 'manual-restore':
@@ -211,13 +213,14 @@ switch ($action) {
             . table('website_licenses') . ' l ON l.id=e.license_id WHERE l.product_id=? AND s.client_id=1', [$sku]);
         if (!$sub || !$sub['gateway_subscription_id']) throw new RuntimeException('Recurring test subscription is missing.');
         $gatewayId = (string)$sub['gateway_subscription_id'];
-        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'forged-failure', 'cancel', 'billing-review'], true)) {
+        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'forged-failure', 'delayed-failure', 'cancel', 'billing-review'], true)) {
             if ($action === 'cancel') query('DELETE FROM ' . table('rate_limits')); // Begin the cancellation scenario's own window.
             $suffix = match ($action) {'cancel' => 'cancelled', 'billing-review' => 'terminated', default => 'failed'};
             $event = 'net.authorize.customer.subscription.' . $suffix;
             $payload = json_encode([
                 'eventType' => $event,
-                'notificationId' => 'fixture-' . $sub['invoice_id'] . '-' . $suffix,
+                'notificationId' => 'fixture-' . $sub['invoice_id'] . '-' . $suffix . ($action === 'delayed-failure' ? '-old' : ''),
+                'eventDate' => $action === 'delayed-failure' ? '2026-07-01T12:30:00.123Z' : '2026-07-02T12:00:00.123Z',
                 'payload' => ['entityName' => 'subscription', 'id' => $gatewayId],
             ], JSON_THROW_ON_ERROR);
             $signature = 'sha512=' . hash_hmac('sha512', $payload, hex2bin(str_repeat('b', 128)));
@@ -253,8 +256,9 @@ switch ($action) {
         } else {
             query('DELETE FROM ' . table('rate_limits')); // Independent payment recovery phase in disposable CI.
             $invoice = (int)$sub['invoice_id'];
-            $tx = (string)(410000 + $invoice);
-            $details = disposable_capture($invoice, $gatewayId, $tx);
+            $delayed = $action === 'delayed-payment';
+            $tx = (string)(($delayed ? 420000 : 410000) + $invoice);
+            $details = disposable_capture($invoice, $gatewayId, $tx, $delayed ? '2026-07-01T12:00:00Z' : '2026-07-03T12:00:00Z');
             if ($action === 'renewal-wrong-amount') {
                 $details['transaction']['authAmount'] = '14.99';
                 try {
@@ -271,9 +275,9 @@ switch ($action) {
                 . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id WHERE s.id=? AND e.license_id=?',
                 [$sub['id'], $sub['license_id']]);
             $manual = $action === 'renewal-manually-revoked';
-            $expectedStatus = $manual ? 'review' : (in_array($sub['status'], ['cancelled', 'review'], true) ? $sub['status'] : 'active');
+            $expectedStatus = $manual ? 'review' : ($delayed || in_array($sub['status'], ['cancelled', 'review'], true) ? $sub['status'] : 'active');
             if ($state !== ($manual ? 'renewal_recorded_review' : 'renewal_recorded') || !$updated || $updated['status'] !== $expectedStatus
-                || (int)$updated['billing_access_hold'] !== 0
+                || (int)$updated['billing_access_hold'] !== ($delayed ? 1 : 0)
                 || $updated['expires_at'] <= $now || $updated['expires_at'] !== $updated['updates_until']
                 || software_subscription_settle($details, $tx) !== 'replay') {
                 throw new RuntimeException('Renewal or idempotent replay did not preserve and extend the original grant.');

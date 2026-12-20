@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: afterburn25/Cajun_Web
-          ref: a4d3eb5211535902335ba2ab34b4d43e8de540fb
+          ref: 64a755e86dd469b33e851430c683e6ebdf11f0c0
           persist-credentials: false
           path: cajun
       - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
@@ -88,6 +88,7 @@ jobs:
         run: |
           set -euo pipefail
           php -l ../cajun/site/app/billing/software_subscriptions.php
+          php -l ../cajun/site/app/billing/authorize_net_webhooks.php
           php -l ../cajun/site/app/billing/software_subscription_settle.php
           php -l ../cajun/site/app/billing/software_payment_review.php
           php -l ../cajun/site/app/billing/software_subscription_enroll.php

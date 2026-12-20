@@ -20,7 +20,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "a4d3eb5211535902335ba2ab34b4d43e8de540fb"
+CAJUN_SOURCE = "64a755e86dd469b33e851430c683e6ebdf11f0c0"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
@@ -274,6 +274,9 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             require(issue("expire")["state"] == "expired", f"{sku} expiration setup failed")
             refresh("denied")
             public(503)
+            require(issue("delayed-payment")["state"] == "renewal_recorded", f"{sku} did not retain a verified older payment in the ledger")
+            refresh("denied")
+            public(503)
             manually_revoked = suffix == "PRO-YEAR"
             if manually_revoked:
                 require(issue("manual-revoke")["state"] == "revoked", f"{sku} owner revocation stayed unapplied")
@@ -284,6 +287,8 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             else:
                 require(issue("renewal")["state"] == "renewal_recorded", f"{sku} renewal did not settle")
             require(issue("failed-payment-replay")["state"] == "replay", f"{sku} reapplied an earlier payment notification")
+            require(issue("delayed-failure")["state"] == "ignored_stale_billing_notification",
+                    f"{sku} reapplied a distinct older failed-payment notification after recovery")
             refresh("valid")
             public(200)
             if not (cancelled_during_hold or manually_revoked or retained_review):
@@ -293,7 +298,7 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             require(issue("expire")["state"] == "expired", f"{sku} cancelled access did not reach its time boundary")
             refresh("denied")
             public(503)
-            lifecycle = "failed payment blocked access; wrong amount and old notices could not unlock or re-lock it; verified renewal restored billing access"
+            lifecycle = "failed payment blocked access; replay and out-of-order notices preserved the current decision; verified renewal restored billing access"
     print(f"PASS {sku}: installed as {edition}/{term}; wrong host denied; {lifecycle}", flush=True)
 
 
