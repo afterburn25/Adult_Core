@@ -227,6 +227,9 @@ try {
     ], true) . ';');
     $existing = $tool->inspect($base . '/public', 'lite', 'preinstall');
     ensure(!row($existing,'fresh_private_state')['pass'], 'Preinstall refuses existing license state');
+    ensure(!row($existing,'installation_gate')['pass']
+        && str_contains(row($existing,'installation_gate')['detail'],'check skipped'),
+        'Preinstall skips signed state inspection when private configuration already exists');
 
     $key = bin2hex(random_bytes(32));
     file_put_contents($base . '/config/app-key.php', '<?php return ' . var_export($key, true) . ';');
@@ -254,6 +257,10 @@ try {
         ensure(!row($exposed,'private_installation_file_permissions')['pass']
             && $exposed['result']==='blocked',
             'Installed preflight rejects exposed private file '.$relative);
+        ensure(!row($exposed,'installation_gate')['pass']
+            && str_contains(row($exposed,'installation_gate')['detail'],'check skipped')
+            && !row($exposed,'signed_edition_matches')['pass'],
+            'Unsafe custody prevents signed installation and license checks for '.$relative);
         ensure(!str_contains(json_encode($exposed,JSON_THROW_ON_ERROR),'FAKE-TEST-KEY'),
             'Private file permission failure does not expose license content');
         chmod($path,0600);
@@ -270,6 +277,17 @@ try {
     } finally {
         if (is_link($cachePath)) unlink($cachePath);
         rename($cacheSaved,$cachePath);
+    }
+    $cacheAlias=$base.'/storage/.license-cache-alias';
+    if (!link($cachePath,$cacheAlias)) throw new RuntimeException('Cannot prepare private cache custody fixture.');
+    try {
+        $linked=$tool->inspect($base.'/public','lite','installed');
+        ensure(!row($linked,'private_installation_file_permissions')['pass']
+            && !row($linked,'installation_gate')['pass']
+            && !row($linked,'signed_edition_matches')['pass'],
+            'Installed preflight refuses multiply linked state before signed checks');
+    } finally {
+        unlink($cacheAlias);
     }
     ensure(row($tool->inspect($base.'/public','lite','installed'),
         'private_installation_file_permissions')['pass'],
