@@ -15,7 +15,7 @@ python3 scripts/staging-host-audit.py --url=https://staging.your-domain.com --ph
 python3 scripts/staging-host-audit.py --url=https://staging.your-domain.com --phase=installed --confirm-staging-readonly --json
 ```
 
-The command has **no install/upgrade/payment side effects**, uses at most 27 ordinary GET requests, does not follow HTTP redirects, never reads/prints response bodies, pins a public DNS answer before connecting, and uses verified TLS 1.2+/system certificate trust/hostname verification. It refuses HTTP, nonstandard ports, URL credentials, paths, queries, fragments, IP literals, reserved domains and any DNS response that contains a non-public address. An operator cannot disable TLS verification or supply a direct target IP. A private probe may still appear in the target web server's normal access log.
+The command has **no install/upgrade/payment side effects**, uses at most 31 ordinary GET requests with the current probe list, does not follow HTTP redirects, never reads/prints response bodies, pins a public DNS answer before connecting, and uses verified TLS 1.2+/system certificate trust/hostname verification. It refuses HTTP, nonstandard ports, URL credentials, paths, queries, fragments, IP literals, reserved domains and any DNS response that contains a non-public address. An operator cannot disable TLS verification or supply a direct target IP. A private probe may still appear in the target web server's normal access log.
 
 ### Expected results and exit codes
 
@@ -42,7 +42,7 @@ For **Lite on shared hosting**, use a staging subdomain with `public/` as the ac
 
 For **Pro on a VPS**, repeat all above, then confirm a real long-lived Pro service (systemd or equivalent) runs with restricted credentials and restart policy, is bound to a private listener, and performs real approved background work. The bundled `pro-agent-demo.py` **cannot** pass the production-supervision gate. Confirm a real staging-only Pro key. Require a successful restore drill with workers stopped and writes drained.
 
-For **monthly license plans**, Cajun Web Pro must register the four Adult_Core products, their approved prices and authorized test subscriptions. Verify paid-through, renewal, failed-charge behavior, cancellation and restoration of paid access in the merchant sandbox *separately*. This HTTP tool cannot issue, revoke, renew, charge, or cancel licenses.
+Register or verify all six products in the [Cajun Web Pro catalog](CWP_CATALOG_SETUP.md), covering one-time, monthly, and annual terms for both Lite and Pro. Review the six staging grants using the [issuer preflight](CWP_STAGING_PREFLIGHT.md). Verify paid-through expiry, renewal, failed payment, cancellation and restoration for both monthly and annual plans in the merchant sandbox. This HTTPS audit checks the staging host and takes no licensing or payment action.
 
 Do not enable production customer payments or adult content because this audit passes. Independent security, provider policy, age/identity/consent and legal acceptance remain open.
 
@@ -70,4 +70,4 @@ Only global unicast addresses are eligible for DNS pinning; multicast, reserved 
 
 ## Expanded external HTTPS staging controls (development)
 
-The bounded 30-request staging audit checks direct access to the private installer PHP entrypoint, both edition configuration files, and six private source/backup maintenance or recovery state files, including both source journals and the fixed migration-worker request. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
+The staging audit checks direct access to the private installer PHP entrypoint, both edition configuration files, and source-update and backup state files, including both source journals and the fixed migration-worker request. The expected preinstall redirect remains limited to `/install/`; installed sites must deny these paths. HTTP 429 is inconclusive rather than a successful denial or a confirmed exposure, while any independent failed control still blocks the audit. Synthetic and local PHP HTTP regression coverage is extended; real TLS cPanel/VPS acceptance remains outstanding. All ten commercial release gates remain open.
