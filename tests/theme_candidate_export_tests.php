@@ -168,12 +168,14 @@ try {
         '-----BEGIN PRIVATE KEY-----'), 'instructions contain no private-key material');
 
     $workflow = file_get_contents($repository . '/.github/workflows/export-theme-signing-candidates.yml');
+    $coreVersion = trim((string) file_get_contents($repository . '/VERSION'));
     candidateExportCheck(is_string($workflow)
         && str_contains($workflow, 'permissions:' . "\n" . '  contents: read')
         && str_contains($workflow, "github.ref == 'refs/heads/main'")
         && str_contains($workflow, 'github.actor == github.repository_owner')
         && str_contains($workflow, 'github.triggering_actor == github.repository_owner')
         && str_contains($workflow, 'inputs.exact_main_commit == github.sha')
+        && str_contains($workflow, 'test "$(cat VERSION)" = \'' . $coreVersion . '\'')
         && str_contains($workflow, '[[ ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]')
         && str_contains($workflow, 'find "$first" -type f | wc -l)" -eq 105')
         && str_contains($workflow, '-----BEGIN .*PRIVATE KEY-----|OPENSSH PRIVATE KEY')
