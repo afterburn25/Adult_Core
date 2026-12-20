@@ -28,6 +28,7 @@ FIXTURE = ROOT / "tests/beta14_upgrade_acceptance_fixture.php"
 TIMEOUT = 15
 THEME_SOURCE_PREFIX = "themes/midnight-luxury/"
 THEME_SOURCE_SHA256 = "e40014fd8ef48bd5f3b4d88ee3aac73c15eebcccbc3bf5a7a72f29f56b8df2d6"
+DATABASE_VERSION_PREFIXES = {"mysql": "8.0.", "mariadb": "10.11."}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -187,6 +188,9 @@ def main():
         raise SystemExit("Requires the explicitly disposable local CI database.")
     if len(sys.argv) != 3:
         raise SystemExit("Usage: beta14_installed_upgrade_acceptance.py ASSET_ROOT EVIDENCE_DIR")
+    expected_engine = os.environ.get("AC_UPGRADE_DATABASE_ENGINE", "mysql")
+    if expected_engine not in DATABASE_VERSION_PREFIXES:
+        raise SystemExit("Unsupported disposable upgrade database engine.")
     assets = Path(sys.argv[1]).resolve()
     evidence = Path(sys.argv[2]).resolve()
     beta13 = assets / "beta.13"
@@ -207,6 +211,10 @@ def main():
         os.chmod(private, 0o700)
         site = private / "installed-beta13"
         site.mkdir(mode=0o755)
+        database = php("database", site)
+        check("disposable database is the requested engine and version",
+              database.get("engine") == expected_engine
+              and database.get("version", "").startswith(DATABASE_VERSION_PREFIXES[expected_engine]))
         try:
             extract_signed_package(beta13 / "adult-core-1.0.0-beta.13.zip", site)
             installed = php("install", site)
@@ -351,7 +359,9 @@ def main():
                 "synthetic_license_issuer": True,
                 "ephemeral_theme_publisher": True,
                 "theme_commercial_approval": False,
-                "disposable_mysql": True,
+                "disposable_mysql": database["engine"] == "mysql",
+                "disposable_mariadb": database["engine"] == "mariadb",
+                "disposable_database": database,
                 "real_http": True,
                 "real_chromium": bool(browser),
                 "real_host_verified": False,

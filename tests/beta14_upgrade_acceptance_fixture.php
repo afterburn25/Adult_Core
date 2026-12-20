@@ -22,7 +22,7 @@ if (PHP_SAPI !== 'cli'
 
 $action = $argv[1] ?? '';
 $root = $argv[2] ?? '';
-if (!in_array($action, ['install', 'seed', 'install-theme', 'snapshot', 'transition', 'cleanup'], true)
+if (!in_array($action, ['database', 'install', 'seed', 'install-theme', 'snapshot', 'transition', 'cleanup'], true)
     || !is_dir($root) || is_link($root)) {
     throw new RuntimeException('Invalid beta.14 upgrade acceptance action or root.');
 }
@@ -46,6 +46,18 @@ $read = static function (string $path, int $limit): string {
 $json = static function (array $value): void {
     echo json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
 };
+
+if ($action === 'database') {
+    $version = $pdo->query('SELECT VERSION()')->fetchColumn();
+    if (!is_string($version) || !preg_match('/^\d+\.\d+\.\d+/', $version, $match)) {
+        throw new RuntimeException('Disposable database version is unavailable.');
+    }
+    $json([
+        'engine' => stripos($version, 'MariaDB') !== false ? 'mariadb' : 'mysql',
+        'version' => $match[0],
+    ]);
+    exit;
+}
 
 if ($action === 'cleanup') {
     $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()")
