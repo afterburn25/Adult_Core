@@ -2425,6 +2425,38 @@ try {
         await until(async()=>{try{return await evaluate('document.querySelector("[data-live-layout-json]")?.value==='+JSON.stringify(sharedOriginal.header));}catch{return false;}},'Original shared header draft was not restored');
         await visit('/?edit=1&layout_region=footer');
         check(await evaluate('document.querySelector("[data-live-layout-json]").value==='+JSON.stringify(sharedOriginal.footer)),'Header draft save cannot change footer draft');
+        const recipeFacts=await evaluate(`(async()=>{
+            const form=(doc,action)=>doc.querySelector('form:has(input[name="design_action"][value="'+action+'"])');
+            const recipe=form(document,'brand_style_apply'),color=form(document,'global_colors_save'),style=form(document,'global_styles_save');
+            if(!recipe||!color||!style)return {setup:false};
+            const post=(target,body)=>fetch(target.action,{method:'POST',body,credentials:'same-origin'});
+            const publicCss=async()=>await (await fetch('/design.css',{cache:'no-store'})).text();
+            const before=await publicCss(), oldColor=new FormData(color), oldStyle=new FormData(style);
+            const body=new FormData(recipe);body.set('brand_style_id','midnight-teal');
+            const noConfirmation=await post(recipe,body);
+            body.set('confirm_brand_style','1');
+            body.set('layout_page','1');
+            const ambiguous=await post(recipe,body);body.delete('layout_page');
+            const response=await post(recipe,body),scope=new URL(response.url);
+            const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+            const next=form(doc,'brand_style_apply');
+            if(!next)return {setup:true,status:response.status,scope:scope.search};
+            const nextRevisions=new FormData(next),saved={};
+            for(const field of ['colors_revision','styles_revision']) saved[field]=Number(nextRevisions.get(field))===Number(body.get(field))+1;
+            const draft=form(doc,'global_colors_save')?.elements.namedItem('colors[primary]')?.value==='#6ce0d3'
+                &&form(doc,'global_styles_save')?.elements.namedItem('styles[caption][font]')?.value==='mono';
+            const stale=await post(recipe,body);
+            oldColor.set('colors_revision',nextRevisions.get('colors_revision'));
+            oldStyle.set('styles_revision',nextRevisions.get('styles_revision'));
+            const colorsRestored=(await post(color,oldColor)).ok;
+            const stylesRestored=(await post(style,oldStyle)).ok;
+            return {setup:true,confirmed:noConfirmation.status===422,ambiguous:ambiguous.status===422,stale:stale.status===422,
+                scope:response.ok&&scope.pathname==='/'&&scope.searchParams.get('layout_region')==='footer'
+                    &&scope.searchParams.get('result')==='brand-style-applied',
+                revisions:Object.values(saved).every(Boolean),draft,restored:colorsRestored&&stylesRestored,publicUnchanged:before===await publicCss()};
+        })()`);
+        check(Object.values(recipeFacts).every(value=>value===true)&&recipeFacts.draft===true,
+            'Live brand recipe updates both private drafts atomically and returns to the shared footer '+JSON.stringify(recipeFacts));
         await visit('/');
         check(await evaluate('!document.querySelector("[data-live-layout-canvas]") && !document.body.innerText.includes('+JSON.stringify(sharedMarker)+')'),'Anonymous page excludes shared private draft');
         await visit('/?edit=1');

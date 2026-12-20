@@ -976,16 +976,29 @@ $globalStyleWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['global_colors'=>['revision'=>4,'published_revision'=>2,'styles'=>GlobalColors::defaults()],
         'global_styles'=>['revision'=>5,'published_revision'=>null,'styles'=>GlobalTextStyles::defaults()]],
 );
-designCheck(substr_count($globalStyleWorkspace,'class="live-editor-global-style-form"')===4
-    &&substr_count($globalStyleWorkspace,'name="colors_revision" value="4"')===2
-    &&substr_count($globalStyleWorkspace,'name="styles_revision" value="5"')===2
-    &&str_contains($globalStyleWorkspace,'name="colors[primary]"')
-    &&str_contains($globalStyleWorkspace,'name="styles[heading][line_height]"')
-    &&str_contains($globalStyleWorkspace,'name="confirm_colors" value="1" required')
-    &&str_contains($globalStyleWorkspace,'name="confirm_styles" value="1" required')
-    &&str_contains($globalStyleWorkspace,'value="global_colors_save"')
-    &&str_contains($globalStyleWorkspace,'value="global_styles_publish"'),
+preg_match_all('~<form\b[^>]*>.*?</form>~s',$globalStyleWorkspace,$liveStyleForms);
+$independentStyleForms=array_filter($liveStyleForms[0],static fn(string $form):bool=>
+    str_contains($form,'class="live-editor-global-style-form"'));
+$independentStyles=implode('',$independentStyleForms);
+designCheck(count($independentStyleForms)===4
+    &&substr_count($independentStyles,'name="colors_revision" value="4"')===2
+    &&substr_count($independentStyles,'name="styles_revision" value="5"')===2
+    &&str_contains($independentStyles,'name="colors[primary]"')
+    &&str_contains($independentStyles,'name="styles[heading][line_height]"')
+    &&str_contains($independentStyles,'name="confirm_colors" value="1" required')
+    &&str_contains($independentStyles,'name="confirm_styles" value="1" required')
+    &&str_contains($independentStyles,'value="global_colors_save"')
+    &&str_contains($independentStyles,'value="global_styles_publish"'),
     'Live global style forms reuse independent revision and explicit publication authorities');
+$recipeForms=array_filter($liveStyleForms[0],static fn(string $form):bool=>
+    str_contains($form,'name="design_action" value="brand_style_apply"'));
+$recipeMarkup=implode('',$recipeForms);
+designCheck(count($recipeForms)===1
+    &&substr_count($recipeMarkup,'name="colors_revision" value="4"')===1
+    &&substr_count($recipeMarkup,'name="styles_revision" value="5"')===1
+    &&str_contains($recipeMarkup,'name="confirm_brand_style" value="1" required')
+    &&str_contains($recipeMarkup,'data-live-replace-style-drafts'),
+    'The live brand recipe submits both exact private revisions with explicit confirmation');
 $liveWorkspace=\AdultCore\Design\LivePageEditor::render(
     ['revision'=>1,'layout'=>$custom],null,'Home','published','private-csrf',true,
     ['current_slug'=>'home','theme_id'=>'midnight-luxury','theme_page'=>'home','pages'=>[

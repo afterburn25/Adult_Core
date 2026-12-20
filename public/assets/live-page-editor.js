@@ -1305,11 +1305,11 @@
     if (expectedName) expectedName.value = form.querySelector('select')?.selectedOptions[0]?.dataset.liveLibraryOriginal ?? '';
     const templateJson = form.querySelector('[data-live-template-json]');
     if (templateJson && !templateJson.value) event.preventDefault();
-    if (templateJson?.hasAttribute('data-bundle')) {
+    if (form.querySelector('[data-live-replace-style-drafts]')) {
       const themeSave = editor.querySelector('[data-live-theme-save]');
       if (submitting || (themeSave && !themeSave.disabled)) {
         event.preventDefault();
-        announce('Save or reload private layout and artwork changes before importing a site design.');
+        announce('Save or reload private layout and artwork changes before replacing the style drafts.');
       }
     }
   }));
@@ -1469,7 +1469,7 @@
   } else if (editor.querySelector('[data-live-navigation-workspace]')) {
     activateWorkspace('styles'); announce('Private navigation preview. Save the menu to refresh the actual header; publish separately.');
     if (mobileEditor.matches) setMobilePanel('layers');
-  } else if (['colors-updated', 'styles-updated'].includes(new URLSearchParams(location.search).get('result'))) {
+  } else if (['colors-updated', 'styles-updated', 'brand-style-applied'].includes(result)) {
     activateWorkspace('styles'); announce('Global style action completed. The editor previews saved private style drafts.');
   } else activateWorkspace('layers');
   syncToolbarHeight(); updateHistory(); render();
